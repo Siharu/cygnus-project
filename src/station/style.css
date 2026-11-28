@@ -51,3 +51,24 @@ canvas{display:block;position:fixed;inset:0}
 .wp-actions button:first-child{flex:1;background:#273328;border-color:#789064}
 #wp-close{padding:0 7px;line-height:1}
 @media(max-width:600px){#dc{max-width:calc(100vw - 100px)}#nav-hud{left:8px;top:8px}#nav-compass{min-width:60px;padding:3px;font-size:14px}#nav-compass canvas{width:42px;height:42px}}
+
+/* ---------- "?" help button and controls panel ---------- */
+#help-btn{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:3;width:52px;height:52px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(2px 3px 0 #020304)}
+#help-btn svg{display:block;width:100%;height:100%;overflow:visible;transition:transform .15s}
+#help-btn:hover svg,#help-btn:focus-visible svg{transform:scale(1.12)}#help-btn:active svg{transform:scale(.94)}
+#help-btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:50%}
+.hb-face{fill:#0a0f13;stroke:#806b47;stroke-width:3}
+.hb-wave{fill:none;stroke:#e3b15e;stroke-width:2;transform-origin:24px 24px;animation:hbWave 2.8s ease-out infinite}
+.hb-ring{fill:none;stroke:#c2aa78;stroke-width:1.5;stroke-dasharray:3 4.854;transform-origin:24px 24px;animation:hbSpin 12s linear infinite}
+.hb-q{transform-origin:24px 36px;animation:hbBob 2.8s ease-in-out infinite}
+.hb-q path{fill:none;stroke:#e8dcc0;stroke-width:4;stroke-linecap:square;stroke-dasharray:1 1;animation:hbDraw 5.6s ease-in-out infinite}
+.hb-q rect{fill:#e8a24a}
+@keyframes hbWave{0%{transform:scale(1);opacity:.8}70%,100%{transform:scale(1.5);opacity:0}}
+@keyframes hbSpin{to{transform:rotate(360deg)}}
+@keyframes hbBob{0%,60%,100%{transform:translateY(0) rotate(0)}70%{transform:translateY(-2px) rotate(-8deg)}80%{transform:translateY(0) rotate(6deg)}90%{transform:rotate(-2deg)}}
+@keyframes hbDraw{0%{stroke-dashoffset:.55}12%,100%{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){#help-btn *{animation:none!important}}
+#pn .help{max-height:60vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin:0 0 12px}
+.help div{display:flex;gap:12px;padding:3px 0;line-height:1.15;font-size:22px}
+.help b{flex:0 0 146px;white-space:nowrap;font-weight:400;color:#e8a24a}
+#pn .hd span{white-space:nowrap}

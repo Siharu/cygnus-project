@@ -77,7 +77,7 @@ export function createCompass({ T, cam, ctx }) {
         x = ox + dx * k; y = oy + dy * k; glyph.style.transform = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI + 90) + 'deg)';
       }
       x = clamp(x, hw, innerWidth); y = clamp(y, hh, innerHeight);
-      for (const k of ['dc', 'nav-hud', 'st']) {          // keep clear of the HUD text and the compass button
+      for (const k of ['dc', 'nav-hud', 'st', 'help-btn']) {          // keep clear of the HUD text and the compass button
         const r = document.getElementById(k).getBoundingClientRect();
         if (r.width && x + hw > r.left && x - hw < r.right && y + hh > r.top && y - hh < r.bottom) y = r.top < innerHeight / 2 ? r.bottom + hh + 6 : r.top - hh - 6;
       }

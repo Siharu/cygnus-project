@@ -3,6 +3,12 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-11-29] — Cleaner front screen
+
+### Changed
+- Removed the control instructions from the title screen and the in-game HUD.
+- Added an animated "?" button (bottom right, or press H) that opens a How to Play panel with keyboard or touch controls.
+
 ## [2026-11-28] — Companions at the base
 
 ### Changed
