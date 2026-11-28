@@ -131,11 +131,11 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     setAct('startle');
   }
 
-  // Called when the player presses E beside Shu. She stops, turns toward them and settles.
+  // Called when the player chooses Pet after clicking Shu. She stops, turns toward them and settles.
   // This uses the existing sitting poses; there is no separate petting animation in the source pack.
   function pet(P) {
     const dx = P.x - c.x, dz = P.z - c.z;
-    if (Math.hypot(dx, dz) > 2.15) return false;
+    if (Math.hypot(dx, dz) > 4.6) return false;
     faceRight = playerRight(P);
     viewDir = dir = dirOf(dx, dz);
     turnAcc = 0;
@@ -313,6 +313,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     update,
     mesh,
     pet,
+    hide() { mesh.visible = sh.visible = false; },
     get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp }; },
   };
 }

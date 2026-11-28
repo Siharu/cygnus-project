@@ -165,7 +165,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
 
   function pet(P) {
     const dx = P.x - c.x, dz = P.z - c.z;
-    if (Math.hypot(dx, dz) > 2.5) return false;
+    if (Math.hypot(dx, dz) > 4.6) return false;
     dir = dirOf(dx, dz);
     setAct('sit', 4.2);
     idleClock = 0;
@@ -408,6 +408,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
     update,
     mesh,
     pet,
+    hide() { mesh.visible = shadow.visible = false; },
     get state() {
       return { mode, act, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move' };
     }

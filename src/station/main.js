@@ -226,7 +226,7 @@ const FC={idle:[0,1,2,3,4,5],walking:[0,1,2,3],running:[0,1,2,3,4,5,6,7],swingin
 for(const s in FC){FR[s]=[];for(let d=0;d<8;d++)FR[s].push(FC[s].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(({running:IM.player_run,idle:IM.player_idle,resting:IM.player_idle,swinging:IM.player_swing})[s]||IM.player,c*FW,d*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t}))}
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
-let SHU=null,BIMO=null;const SHUC={};
+let SHU=null,BIMO=null;
 createCompanion({T,sc,pmat}).then(c=>{SHU=c}).catch(e=>console.warn('companion',e));
 createBimo({T,sc,pmat}).then(c=>{BIMO=c}).catch(e=>console.warn('Bimo scout dog',e));
 const shuElev=(x,z)=>MAP==1&&FST?FST.elev(x,z):0;
@@ -345,7 +345,31 @@ function eat(q){const p=q.p;if(q.take)q.take();else{INT.take(p.id);IOB.splice(IO
 function vitTick(dt){VIT.food=Math.max(0,VIT.food-dt/420);VIT.water=Math.max(0,VIT.water-dt/300);
  for(const k of['food','water']){if(VIT[k]<.2&&!VIT.warn[k]){VIT.warn[k]=1;toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.')}}}
 const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
-function act(){if(st!=1||busy)return;if(open){closeP();return}if(!near)return;if(near.t=='s'){if(SHU&&SHU.pet(P))toast('Shu looks up at you and settles beside you.');return}if(near.t=='dog'){if(BIMO&&BIMO.pet(P))toast('Bimo sits proudly beside you, ears up and watching.');return}if(near.t=='r'){bc();return}
+// ---------- companions: they live at the base until recruited; click or tap one for its menu ----------
+const PALS=[
+ {n:'Shu',get:()=>SHU,home:{x:-6,z:3.5},with:false,w:.6,h:.95,pet:'Shu looks up at you and settles beside you.',join:'Shu stretches, then falls in behind you.',stay:'Shu turns her tail up and heads home.'},
+ {n:'Bimo',get:()=>BIMO,home:{x:-.5,z:1.5},with:false,w:.85,h:1.35,pet:'Bimo sits proudly beside you, ears up and watching.',join:'Bimo is up at once, ready to scout.',stay:'Bimo looks back once and trots home.'}];
+const palHere=p=>p.get()&&(p.with||(MAP==0&&IN<0));
+const baseClamp=o=>{o.x=Math.max(-41.5,Math.min(20.5,o.x));o.z=Math.max(-35.5,Math.min(11.8,o.z))}; // inside the base fence (fences.js)
+const pa=new T.Vector3(),pb=new T.Vector3();
+function palAt(mx,my){ // which companion is under this screen point (a box round the body, never smaller than a fingertip)
+ let best=null,bd=1e9;
+ for(const p of PALS){if(!palHere(p))continue;const s=p.get().state,y=MAP==1&&FST&&IN<0?FST.elev(s.x,s.z):0,k=IN>=0?1.4:1;
+  pa.set(s.x,y,s.z);pb.setFromMatrixColumn(cam.matrixWorld,1).add(pa);pa.project(cam);pb.project(cam);if(pa.z>1)continue;
+  const x=(pa.x+1)*innerWidth/2,fy=(1-pa.y)*innerHeight/2,u=Math.abs(pb.y-pa.y)*innerHeight/2*k,hw=Math.max(24,p.w*u),top=fy-Math.max(40,p.h*u),bot=fy+Math.max(10,.3*u);
+  if(Math.abs(mx-x)<hw&&my>top&&my<bot){const d=Math.hypot(mx-x,my-(top+bot)/2);if(d<bd){bd=d;best=p}}}
+ return best}
+function palMenu(p){
+ if(st!=1||busy)return;const s=p.get().state;if(Math.hypot(s.x-P.x,s.z-P.z)>4.5){toast('Walk closer to '+p.n+'.');return}
+ closeP();open='p';const el=$('pn');el.classList.remove('hide','log');
+ el.innerHTML='<div class="hd"><span>'+p.n.toUpperCase()+'</span><button id="wp-close" type="button">×</button></div><div class="wp-panel"><label>'+(p.with?'Travelling with you.':'Staying at the base.')+'</label><div class="wp-actions"><button id="pal-pet" type="button">Pet</button><button id="pal-go" type="button">'+(p.with?'Stay at the base':'Come with me')+'</button></div></div>';
+ $('wp-close').onclick=closeP;
+ $('pal-pet').onclick=()=>{closeP();if(p.get().pet(P))toast(p.pet)};
+ $('pal-go').onclick=()=>{closeP();p.with=!p.with;toast(p.with?p.join:p.stay)}}
+function palClick(x,y){if(st!=1||busy||open)return false;const p=palAt(x,y);if(p)palMenu(p);return !!p}
+addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.target==ren.domElement)palClick(e.clientX,e.clientY)});
+addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
+function act(){if(st!=1||busy)return;if(open){closeP();return}if(!near)return;if(near.t=='r'){bc();return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='KeyM'){muted=!muted;if(aud.mg)aud.mg.gain.value=muted?0:.9}
  if(e.code=='Space'){e.preventDefault();if(st==1&&!open&&!e.repeat){P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false}}
@@ -371,11 +395,13 @@ $('ov').addEventListener('click',start);
    clr();if(m>14){const nx=dx/m,ny=dy/m;K.KeyD=nx>.38;K.KeyA=nx<-.38;K.KeyS=ny>.38;K.KeyW=ny<-.38;K.ShiftLeft=m>80}}
   if(Rr&&e.pointerId==Rr.id&&Math.hypot(e.clientX-Rr.x,e.clientY-Rr.y)>24)Rr.mv=1},{passive:true});
  const up=e=>{if(e.pointerType!='touch')return;
+  {const q=L&&e.pointerId==L.id?L:Rr&&e.pointerId==Rr.id?Rr:null;
+   if(q&&e.type=='pointerup'&&!q.sw&&performance.now()-q.t<300&&!(q==L?L.mv>=12:Rr.mv)&&palClick(e.clientX,e.clientY)){if(q==L){clr();L=null}else{clearTimeout(Rr.tm);Rr=null}return}}
   if(L&&e.pointerId==L.id){clr();const n=performance.now();if(L.mv<12&&n-L.t<250){if(n-lastTap<350){key('KeyR');lastTap=0}else lastTap=n}L=null}
   if(Rr&&e.pointerId==Rr.id){clearTimeout(Rr.tm);if(!Rr.sw&&!Rr.mv&&performance.now()-Rr.t<380){key('KeyE')}Rr=null}};
  addEventListener('pointerup',up);addEventListener('pointercancel',up);
  document.body.style.touchAction='none';document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div')))e.preventDefault()},{passive:false}); // the logbook list may scroll
- if('ontouchstart' in window){$('ovs').insertAdjacentHTML('beforebegin','<p><b>Touch</b> · drag left side to walk (far = run) · tap right = examine · hold right = swing · double-tap left = rest · top-right = logbook</p>')}}
+ if('ontouchstart' in window){$('ovs').insertAdjacentHTML('beforebegin','<p><b>Touch</b> · drag left side to walk (far = run) · tap right = examine · tap Shu or Bimo · hold right = swing · double-tap left = rest · top-right = logbook</p>')}}
 
 $('ovs').innerHTML='<b>Click to begin</b>';
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
@@ -495,9 +521,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const sp=(K.ShiftLeft||K.ShiftRight)?7.2:4.6,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=(MAP==1?FST:CITY).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP==1?FOB:MAP==2?CITY.objects:OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
- if(SHU){const s=SHU.state,sd=Math.hypot(s.x-P.x,s.z-P.z);if(sd<1.9&&sd<bd){bd=sd;near={x:s.x,z:s.z,n:'Shu',t:'s'}}}
- if(BIMO){const b=BIMO.state,bdog=Math.hypot(b.x-P.x,b.z-P.z);if(bdog<2.35&&bdog<bd){bd=bdog;near={x:b.x,z:b.z,n:'Bimo',t:'dog'}}}
- $('pr').textContent=(near&&!open&&!busy)?'[E] '+(near.t=='s'?'Pet Shu':near.t=='dog'?'Pet Bimo':near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'';
+ $('pr').textContent=(near&&!open&&!busy)?'[E] '+(near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'';
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  $('dc').innerHTML='DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span><br><span style="font-size:18px;color:#b7aa8d">SHIFT RUN · SPACE SWING · R REST · N COMPASS · M MUTE</span>';
  $('st').innerHTML=(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':'WNCORE-01<br>88.7 FM')+(IN<0?'<br><span style="font-size:18px;color:#8a8570">'+WX.label+'</span>':'')}
@@ -537,8 +561,12 @@ function anim(dt,t){
   veil.style.opacity=dip}
  aim();ps.quaternion.copy(cam.quaternion);
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
- if(SHU){SHUC.P=P;SHUC.mv=mv;SHUC.swing=P.swingUntil>clock;SHUC.resting=P.resting;SHUC.zone=IN>=0?'i'+IN+':'+BQ:'m'+MAP;SHUC.col=col;SHUC.clamp=shuClamp;SHUC.elev=shuElev;SHUC.scale=IS;SHUC.shade=LGT.shade;SHUC.quat=cam.quaternion;SHUC.turn=turn;SHU.update(t,dt,SHUC)}
- if(BIMO)BIMO.update(t,dt,{P,mv,playerRun:!!(K.ShiftLeft||K.ShiftRight),swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,col,clamp:shuClamp,elev:shuElev,scale:IS,shade:LGT.shade,quat:cam.quaternion,turn});
+ for(const p of PALS){const C=p.get();if(!C)continue;
+  if(!palHere(p)){C.hide();continue}
+  // at the base a companion idles round its own spot; recruited, it tracks the player through every map and room
+  const run=p.with&&!!(K.ShiftLeft||K.ShiftRight),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
+   :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion});C.update(t,dt,ctx)}
  NAV.update(P,{hud:st==1,mark:!busy&&!open});
  // cull + tint sprites
  const asp=innerWidth/innerHeight,hw=VH*asp,hh=VH,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
@@ -559,7 +587,7 @@ function anim(dt,t){
  for(const m of MIST){m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist}}
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(st==1)upd(dt);anim(dt,now/1000);ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 requestAnimationFrame(loop);
 }
 

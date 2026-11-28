@@ -3,6 +3,12 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-11-28] — Companions at the base
+
+### Changed
+- Shu and Bimo now start at WNCORE Station and stay there until recruited.
+- Click or tap a companion for its menu: Pet, Come with me, or Stay at the base. The walk-up pet prompts are gone, so they no longer cover other prompts.
+
 ## [2026-11-28] — Shoreline
 
 ### Changed
