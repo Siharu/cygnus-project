@@ -3,6 +3,13 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-11-28] — Shoreline
+
+### Changed
+- The camera no longer swings round to the sea: it dips to black and cuts, so the building art is never seen against rotated streets.
+- The sea now fades into the sand over an uneven waterline with moving wash, foam, damp sand and a tide line of shells and pebbles.
+- Dune grass and drifted sand break up the edge between the promenade and the beach.
+
 ## [2026-11-28] — The ??? city, ten times over, and the sea
 
 ### Added

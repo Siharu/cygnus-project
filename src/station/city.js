@@ -7,7 +7,7 @@
 // API:  const CITY = await buildCity(ctx, progress)
 //   ctx = { T, sc, IM, META, spr, SPR, sol, circ, LT, viewPt, glowTex, ren }
 //   CITY.objects (examine points)  .notes  .exit  .sign  .spawn  .bounds  .amb  .fog  .fogD  .ground  .habitat
-//   CITY.view(P) -> 0..1 how far the camera should have come round to face the sea
+//   CITY.view(P, now) -> 1 if the camera should face the sea, else 0
 //   CITY.update(t, dt, P, { cam, camPos, view, fog, rain, flash })   CITY.setVisible(bool)   CITY.wrong(P) -> 0..1 screen wrongness
 import { CAT } from './city_catalog.js';
 import * as L from './city_layout.js';
@@ -18,7 +18,7 @@ import { createSea } from './city_sea.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
-const GX0 = -192, GX1 = 192, GZ0 = -224, GZ1 = SHORE.water + 1.5;
+const GX0 = -192, GX1 = 192, GZ0 = -224, GZ1 = SHORE.water + 8;        // the sand carries on under the shallows
 
 // size of a corrected sprite in the world: L.HEIGHT is the height of the art as drawn, in units
 function dims(k) { const m = CAT[k], unit = L.HEIGHT[k] / m.h; return { m, unit, w: m.W * unit, h: m.H * unit }; }
@@ -285,9 +285,24 @@ export async function buildCity(ctx, progress = () => {}) {
   fill(GX0, SHORE.sand, GX1, GZ1, '#5d5250');
   for (let i = 0; i < 2600; i++) blot(rr(GX0, GX1), rr(SHORE.sand, GZ1), rr(.5, 3), i % 2 ? 'rgba(30,24,32,.3)' : 'rgba(150,128,116,.22)');
   for (let i = 0; i < 9000; i++) { const x = rr(GX0, GX1), z = rr(SHORE.sand, GZ1); fill(x, z, x + rr(.08, .5), z + .07, i % 3 ? 'rgba(24,18,24,.45)' : 'rgba(196,176,158,.3)'); }
-  for (let k = 0; k < 6; k++) fill(GX0, SHORE.water - 5.5 + k, GX1, GZ1, 'rgba(10,12,24,.14)');
-  fill(GX0, SHORE.sand, GX1, SHORE.sand + .5, '#2a2730'); fill(GX0, SHORE.sand + .5, GX1, SHORE.sand + 1.1, 'rgba(4,5,10,.5)');
-  fill(GX0, SHORE.sand - .18, GX1, SHORE.sand, LINE);
+  // damp sand deepening toward the water, with an uneven upper edge
+  for (let i = 0; i < 900; i++) blot(rr(GX0, GX1), SHORE.water + rr(-3.5, 2), rr(1.2, 3.6), 'rgba(12,14,28,.34)');
+  paint(GX0, SHORE.water - 6, GX1, GZ1, g => { const q = g.createLinearGradient(0, px(SHORE.water - 6), 0, px(SHORE.water + 1)); q.addColorStop(0, 'rgba(10,12,24,0)'); q.addColorStop(1, 'rgba(10,12,24,.6)'); g.fillStyle = q; g.fillRect(px(GX0), px(SHORE.water - 6), px(GX1 - GX0), px(GZ1 - SHORE.water + 6)); });
+  for (let i = 0; i < 2200; i++) { const x = rr(GX0, GX1), z = SHORE.water + Math.sin(x * .13) * 1.1 + rr(-3.6, .6), r = rr(.05, .17);   // shells and pebbles along the tide line
+    paint(x - r, z - r, x + r, z + r, g => { g.fillStyle = i % 4 ? 'rgba(18,14,22,.75)' : 'rgba(186,176,184,.6)'; g.beginPath(); g.ellipse(px(x), px(z), px(r), px(r * .6), 0, 0, 7); g.fill(); }); }
+  // the promenade gives way to dune grass: drifted sand over its edge, then thick tufts thinning toward the water
+  for (let i = 0; i < 520; i++) blot(rr(GX0, GX1), SHORE.sand + rr(-1.6, .6), rr(.5, 2.1), 'rgba(104,88,84,.5)');
+  const blades = (x, z, r, n) => {
+    const list = Array.from({ length: n }, () => { const a = rr(0, 7), d = Math.sqrt(R()) * r; return [x + Math.cos(a) * d, z + Math.sin(a) * d * .7, rr(-.2, .3), rr(.22, .6), R() * 3 | 0]; });
+    paint(x - r - 1, z - r - 1, x + r + 1, z + r + 1, g => { g.lineWidth = 1.5; for (const [bx, bz, dx, h, c] of list) { g.strokeStyle = ['rgba(52,78,46,.9)', 'rgba(88,108,60,.85)', 'rgba(128,120,84,.7)'][c]; g.beginPath(); g.moveTo(px(bx), px(bz)); g.quadraticCurveTo(px(bx), px(bz - h * .6), px(bx + dx), px(bz - h)); g.stroke(); } });
+  };
+  for (let x = GX0; x < GX1; x += rr(.9, 2.4)) {
+    if (Math.abs(x) < SHORE.pierW + 1) continue;
+    const edge = SHORE.sand + 3 + Math.sin(x * .11) * 1.8 + Math.sin(x * .047 + 2) * 1.4;
+    blot(x, SHORE.sand + rr(0, edge - SHORE.sand), rr(1, 2.6), 'rgba(34,54,34,.5)');
+    for (let i = 0; i < 3; i++) blades(x + rr(-1, 1), SHORE.sand + rr(-.3, edge - SHORE.sand), rr(.5, 1.3), 26);
+    if (R() < .3) blades(x, edge + rr(.5, 4), rr(.3, .7), 12);
+  }
   // cool night wash, darker beyond the walk limit
   fill(GX0, GZ0, GX1, GZ1, 'rgba(14,18,34,.28)');
   const edge = (x0, z0, x1, z1, ax, az, bx, bz) => paint(x0, z0, x1, z1, g => { const gr = g.createLinearGradient(px(ax), px(az), px(bx), px(bz)); gr.addColorStop(0, 'rgba(6,8,14,0)'); gr.addColorStop(1, 'rgba(6,8,14,.78)'); g.fillStyle = gr; g.fillRect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); });
@@ -353,8 +368,8 @@ export async function buildCity(ctx, progress = () => {}) {
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
   return {
     objects, notes, habitat, exit, ground: null,
-    // the camera starts to come round on the promenade and faces the sea at the water's edge
-    view(P) { const f = Math.max(0, Math.min(1, (P.z - OZ - 104) / 22)); return f * f * (3 - 2 * f); },
+    // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
+    view(P, now) { return P.z - OZ > (now ? 121 : 123.5) ? 1 : 0; },
     sign: { x: OX + L.SIGN.x + 3.2, z: OZ + L.SIGN.z + .6 },
     spawn: { x: OX + L.SPAWN.x, z: OZ + L.SPAWN.z },
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
@@ -362,9 +377,9 @@ export async function buildCity(ctx, progress = () => {}) {
     setVisible(v) { grp.visible = v; },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
-      stream(P.x - OX, P.z - OZ - 6, e.view > .02 ? 105 : 62, 1);
+      stream(P.x - OX, P.z - OZ - 6, e.view || P.z - OZ > 112 ? 105 : 62, 1);
       sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash);
-      const reach = e.view > .02 ? 140 : 62;
+      const reach = e.view ? 140 : 62;
       for (const f of flares) {                     // facing the sea, a lamp between you and the camera would hang in the sky
         const dx = f.position.x - P.x, dz = f.position.z - P.z;
         f.visible = !f.userData.taken && Math.abs(dx) < reach && Math.abs(dz) < reach && !e.behind(dx, dz);

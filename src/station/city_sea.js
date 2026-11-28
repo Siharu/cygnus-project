@@ -41,7 +41,10 @@ void main(){vec3 v=normalize(d);vec3 c=skyCol(v,uFog,uRain,uT);float y=max(v.y,0
     uniforms: u, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `uniform float uT,uRain,uFlash,uShore;uniform vec3 uFog;varying vec3 w;${NOISE}
-void main(){float off=w.z-uShore;
+void main(){
+ float coast=uShore+.9+sin(w.x*.13)*.75+sin(w.x*.047+2.)*.55+(n(vec2(w.x*.31,3.))-.5)*1.3;   // an uneven waterline
+ float tide=sin(uT*.62+n(vec2(w.x*.05,7.))*5.)*.5+.5;                                      // the wash running up and back
+ float off=w.z-coast+tide*1.5;
  vec3 v=normalize(w-cameraPosition);float dist=length(w-cameraPosition);
  float fade=1./(1.+dist*.012);
  vec2 p=w.xz;
@@ -55,16 +58,25 @@ void main(){float off=w.z-uShore;
  float col=exp(-pow((v.x-v.z*MOON.x/MOON.z)*(9.-4.*fade),2.));
  float gl=smoothstep(.55,.92,n(p*vec2(.9,2.6)+vec2(uT*.6,-uT*1.3))*.6+a*.4);
  c+=vec3(.78,.74,.86)*col*(gl*.75+.09)*(1.-uRain*.85)*smoothstep(0.,6.,off);
- float edge=off+sin(w.x*.21+uT*.55)*.7+(n(vec2(w.x*.45,uT*.3))-.5)*1.4;
+ float edge=off+(n(vec2(w.x*.9,uT*.3))-.5)*1.1;
  float roll=fract(uT*.085+n(vec2(w.x*.04,1.))*.5);
- float f1=smoothstep(1.5,.0,edge),f2=smoothstep(.8,0.,abs(edge-(1.-roll)*13.))*roll;
+ float f1=smoothstep(1.1,.25,edge)*smoothstep(-.35,.2,edge),f2=smoothstep(.9,0.,abs(edge-1.-(1.-roll)*12.))*roll;
  float lace=.45+.55*n(p*2.4+vec2(0.,uT*.9));
- c=mix(c,vec3(.55,.58,.68),clamp((f1+f2*.8)*lace,0.,1.));
+ float foam=clamp((f1+f2*.8)*lace,0.,1.);
+ c=mix(vec3(.11,.12,.15),c,smoothstep(0.,7.,off));   // shallows take the colour of the sand
+ c=mix(c,vec3(.55,.58,.68),foam);
  c=mix(c,skyCol(vec3(v.x,0.,v.z),uFog,uRain,uT),smoothstep(90.,520.,dist));
  c+=uFlash*.12;
- gl_FragColor=vec4(c,1.);}`,
+ float alpha=smoothstep(-.1,5.5,off);
+ float sheet=smoothstep(-.25,.25,off)*.34;                         // the thin film at the leading edge
+ float wet=smoothstep(-2.8,-.2,w.z-coast)*(1.-step(0.,off))*.34;   // sand the last wave left dark
+ alpha=max(max(alpha,sheet),foam*.9*step(-.35,edge));
+ if(off<0.&&foam<.01){c=vec3(.025,.03,.065);alpha=wet;}
+ gl_FragColor=vec4(c,alpha);}`,
+    blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor,
   }));
-  sea.position.set(ox, -.02, oz + water + 450); sea.renderOrder = -150; sea.frustumCulled = false; grp.add(sea);
+  // drawn after the painted sand (-100) and before the pier, starting a little way up the beach
+  sea.position.set(ox, -.02, oz + water - 5 + 450); sea.renderOrder = -99.5; sea.frustumCulled = false; grp.add(sea);
 
   pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso });
   return {

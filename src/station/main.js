@@ -465,7 +465,7 @@ async function travel(to){
   const Z=to==1?FST:to==2?CITY:null;
   if(Z){P.x=Z.spawn.x;P.z=Z.spawn.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=from==2?CG:TH;P.x=g.x;P.z=g.z-3.8}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
-  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=0;
+  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=0;dip=0;veil.style.opacity=0;
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
  }catch(e){console.error(e);LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
@@ -473,20 +473,18 @@ async function travel(to){
 window.__travel=travel;
 // ---------- 8. LOOP ----------
 let clock=0,cp={x:P.x,z:P.z},wrong=0,burstT=18,burstU=0,last=performance.now();
-const AZ0=Math.PI/4;let view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false; // view 0: the usual isometric camera, 1: facing the sea
-const pm=new T.Matrix4(),pv=new T.PerspectiveCamera(),tgt=new T.Vector3(),look=new T.Vector3();
-const behindYou=(x,z)=>view>.3&&-(x*Math.sin(camAz)+z*Math.cos(camAz))<-(7+33*Math.max(0,(.8-view)/.5));
-function aim(){ // swings the camera from the isometric angle to a low look south, blending ortho into perspective
+const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#05060c;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(veil);
+const AZ0=Math.PI/4;let dip=0,view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false; // view 0: the usual isometric camera, 1: facing the sea (never in between: the building art only suits the first)
+const pv=new T.PerspectiveCamera(52,1,.5,900),tgt=new T.Vector3(),look=new T.Vector3();
+const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between you and the camera
+function aim(){ // either the isometric camera, or a low perspective look south over the water
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
  tgt.set(cp.x,0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
  const D=mix(OFF.length(),29),el=mix(Math.atan(Math.SQRT1_2),.075),h=Math.cos(el)*D;
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
- if(k<=0){if(cam.userData.blend){cam.userData.blend=false;cam.far=400;cam.updateProjectionMatrix()}return}
- cam.userData.blend=true;cam.far=900;cam.updateProjectionMatrix();
- pv.fov=52;pv.aspect=innerWidth/innerHeight;pv.near=.5;pv.far=900;pv.updateProjectionMatrix();
- const m=Math.pow(k,1.6),A=cam.projectionMatrix.elements,B=pv.projectionMatrix.elements;
- for(let i=0;i<16;i++)pm.elements[i]=A[i]*(1-m)+B[i]/D*m;
- cam.projectionMatrix.copy(pm);cam.projectionMatrixInverse.copy(pm).invert()}
+ if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
+ cam.userData.sea=true;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
+ cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 const BIAS=1.6/.816;
 function upd(dt){clock+=dt;let ix=0,iz=0;
  if(!open&&!P.resting&&!busy){ix=(K.KeyD?1:0)+(K.KeyS?1:0)-(K.KeyW?1:0)-(K.KeyA?1:0);iz=(K.KeyS?1:0)+(K.KeyA?1:0)-(K.KeyW?1:0)-(K.KeyD?1:0)}
@@ -507,7 +505,7 @@ const dsq=Math.hypot;
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather: state machine, rain, wind, lightning; then push the smoothed values into fog / lights
- WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,flat:view>.25}); // rain streaks are built for the isometric camera
+ WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,flat:view>0}); // rain streaks are built for the isometric camera
 
  if(outd){const Z=MAP==1?FST:MAP==2?CITY:null,base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.22;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.25;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.3;
@@ -533,7 +531,10 @@ function anim(dt,t){
  const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  // camera: follow + headroom, frame the mast near the station
  const fz=sm(24,10,dm)*3.2/.816+BIAS;const tx=IN>=0?IX-ICX:P.x-fz,tz=IN>=0?IZ-ICZ:P.z-fz;cp.x+=(tx-cp.x)*Math.min(1,dt*4);cp.z+=(tz-cp.z)*Math.min(1,dt*4);
- const wantView=MAP==2&&CITY&&IN<0?CITY.view(P):0;view+=(wantView-view)*Math.min(1,dt*3.2);if(Math.abs(view-wantView)<.002)view=wantView;
+ const wantView=MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
+ if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
+  if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
+  veil.style.opacity=dip}
  aim();ps.quaternion.copy(cam.quaternion);
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  if(SHU){SHUC.P=P;SHUC.mv=mv;SHUC.swing=P.swingUntil>clock;SHUC.resting=P.resting;SHUC.zone=IN>=0?'i'+IN+':'+BQ:'m'+MAP;SHUC.col=col;SHUC.clamp=shuClamp;SHUC.elev=shuElev;SHUC.scale=IS;SHUC.shade=LGT.shade;SHUC.quat=cam.quaternion;SHUC.turn=turn;SHU.update(t,dt,SHUC)}
@@ -544,10 +545,10 @@ function anim(dt,t){
  const pSx=(P.x-cp.x-(P.z-cp.z))*.7071,pSy=-(P.x-cp.x+P.z-cp.z)*.4082+1.1,pD=P.x+P.z;
  for(const s of SPR){const u=s.userData,dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
   let v=!u.hide&&Math.abs(sx)<hw+u.w*.6&&sy>-hh-4&&sy-u.c*u.h<hh+1;
-  if(view>.02&&u.city) // turning to the sea: keep what is round you, drop what comes to stand between you and the camera
+  if(view&&u.city) // facing the sea: keep what is round you, drop what stands between you and the camera
    v=!u.hide&&Math.hypot(dx,dz)<95&&!behindYou(u.x-P.x,u.z-P.z);
   s.visible=v;if(!v)continue;
-  const fu=u.mat.userData.fu;if(fu){const tg=(view<.3&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
+  const fu=u.mat.userData.fu;if(fu){const tg=(!view&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
   let r=AMB[0]*wam[0]+fl,g=AMB[1]*wam[1]+fl,b=AMB[2]*wam[2]+fl;
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*.6;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b))}

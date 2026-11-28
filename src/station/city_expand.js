@@ -126,7 +126,9 @@ export function expand(seed = 0x5EA17) {
   for (let x = -148; x < 140; x += rr(13, 22)) if (Math.abs(x + 4) > 14) out.fences.push([pick(['p35', 'p36', 'p75']), +x.toFixed(1), 119.4, 'x', 1 + (R() * 3 | 0)]);
   claim(0, 126, SHORE.pierW + 2, 10);
   scatter(ROCKS, -150, 122, 150, 131.5, 46, (k, x, z) => out.rubble.push([k, x, z, +rr(.009, .019).toFixed(3)]), 1.4);
-  scatter(['fol_fallen_leafy_branch', 'fol_tall_wild_grass', 'fol_creeping_groundcover'], -150, 120, 150, 130, 55, (k, x, z) => green(k, x, z, rr(.8, 1.8)), .9);
+  scatter(['fol_fallen_leafy_branch', 'fol_creeping_groundcover'], -150, 120, 150, 129, 26, (k, x, z) => green(k, x, z, rr(.8, 1.6)), .9);
+  scatter(['fol_tall_wild_grass', 'fol_tall_wild_grass', 'fol_fern_clump'], -150, 119.6, 150, 123.5, 120, (k, x, z) => green(k, x, z, rr(.7, 1.7)), .5);
+  scatter(['fol_tall_wild_grass'], -150, 123.5, 150, 127.5, 30, (k, x, z) => green(k, x, z, rr(.5, 1)), .5);
   scatter(['p73', 'p65', 'p64', 'p52', 'p60'], -146, 121, 146, 130, 18, prop, 1.5);
   scatter(['p58', 'p71', 'p68'], -145, 113, 145, 117, 14, prop, 1.2);
 
