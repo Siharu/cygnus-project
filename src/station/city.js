@@ -1,19 +1,24 @@
 // ===== DRIFTER — "???" CITY (section 03) =====
-// A city with its name scraped off. Built from the POI sprite library, the station's foliage, rocks and terrain tiles, and the supply props. Layout data is in city_layout.js,
+// A city with its name scraped off. The core is hand-placed; city_expand.js adds the outer districts and city_sea.js the southern ocean and sky.
+// Built from the POI sprite library, the station's foliage, rocks and terrain tiles, and the supply props. Layout data is in city_layout.js,
 // sprite measurements and the angle corrections in city_catalog.js (scripts/city_catalog.py),
 // repainting of the POI art's faults in city_shade.js.
 //
 // API:  const CITY = await buildCity(ctx, progress)
 //   ctx = { T, sc, IM, META, spr, SPR, sol, circ, LT, viewPt, glowTex, ren }
 //   CITY.objects (examine points)  .notes  .exit  .sign  .spawn  .bounds  .amb  .fog  .fogD  .ground  .habitat
-//   CITY.update(t, dt, P)   CITY.setVisible(bool)   CITY.wrong(P) -> 0..1 screen wrongness
+//   CITY.view(P) -> 0..1 how far the camera should have come round to face the sea
+//   CITY.update(t, dt, P, { cam, camPos, view, fog, rain, flash })   CITY.setVisible(bool)   CITY.wrong(P) -> 0..1 screen wrongness
 import { CAT } from './city_catalog.js';
 import * as L from './city_layout.js';
 import { PROPS, PROP_SIZE } from './props.js';
 import { retouch, straighten, GLARE } from './city_shade.js';
+import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
+import { createSea } from './city_sea.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
-const HALF = 75, PPU = 20;          // painted ground: 150 x 150 units
+const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
+const GX0 = -192, GX1 = 192, GZ0 = -224, GZ1 = SHORE.water + 1.5;
 
 // size of a corrected sprite in the world: L.HEIGHT is the height of the art as drawn, in units
 function dims(k) { const m = CAT[k], unit = L.HEIGHT[k] / m.h; return { m, unit, w: m.W * unit, h: m.H * unit }; }
@@ -48,7 +53,10 @@ export async function buildCity(ctx, progress = () => {}) {
   };
 
   // ---------- registries ----------
+  const E = expand();
+  const spr0 = SPR.length, lt0 = LT.length;
   const grp = new T.Group(); grp.visible = false; sc.add(grp);   // ground and light effects
+  const flares = [];
   const shadows = [], windows = [];
   const fadeable = s => {           // tall things dither out when they cover the player (same trick as forest.js)
     const m = s.material; s.userData.f = 1;
@@ -69,12 +77,12 @@ export async function buildCity(ctx, progress = () => {}) {
   const lightAt = (x, z, color, I, Rr, y = 2.4) => { const c = new T.Color(color), l = { x: OX + x, z: OZ + z, y, c: color, I, R: Rr, cc: [c.r, c.g, c.b] }; LT.push(l); return l; };
   function flare(pos, size, color, opacity) {
     const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity, fog: false }));
-    s.position.copy(pos); s.scale.set(size, size, 1); s.frustumCulled = false; grp.add(s); return s;
+    s.position.copy(pos); s.scale.set(size, size, 1); s.frustumCulled = false; grp.add(s); flares.push(s); return s;
   }
   const poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function pool(x, z, size, color, opacity) {     // light lying on the ground
     const m = new T.Mesh(poolGeo, new T.MeshBasicMaterial({ map: glowTex, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity, fog: false }));
-    m.scale.set(size, 1, size); m.position.set(OX + x, .04, OZ + z); m.renderOrder = -98; m.frustumCulled = false; grp.add(m); return m;
+    m.scale.set(size, 1, size); m.position.set(OX + x, .04, OZ + z); m.renderOrder = -98; m.frustumCulled = false; grp.add(m); flares.push(m); return m;
   }
 
   function glare(s, k, c, flip) {                   // city_shade.js: a light beside whatever should not be looked at
@@ -98,7 +106,7 @@ export async function buildCity(ctx, progress = () => {}) {
     fadeable(s);
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
-    if (Math.abs(x) < 50 && Math.abs(z) < 54) lots.push({ x, z, a, b });
+    if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b });
     for (const [u0, v0] of lit || []) {           // somebody left these windows on
       const [u, v] = warped(k, u0, v0);
       const p = viewPt(new T.Vector3(OX + x, 0, OZ + z), ((flip ? 1 - u : u) - s.center.x) * w, (1 - v - c) * h, 12);
@@ -108,7 +116,8 @@ export async function buildCity(ctx, progress = () => {}) {
     if (lit) { const fx = x + a * .5 + 1, fz = z + b * .5 + 1; lightAt(fx, fz, 0xffb060, .8, 10); pool(fx, fz, 9, 0xffa050, .16); }
   }
   for (const [k, x, z, f, lit] of L.BUILDINGS) building(k, x, z, !!f, lit);
-  for (const [k, x, z, f] of L.BACKDROP) { if (CAT[k].axis) plane(k, x, z); else building(k, x, z, !!f); }
+  for (const [k, x, z, f, lit] of E.buildings) building(k, x, z, !!f, lit);
+  for (const [k, x, z, f] of E.backdrop) { if (CAT[k].axis) plane(k, x, z); else building(k, x, z, !!f); }
   progress(.68, 'Counting windows…'); await frame();
 
   // ---------- fences, walls, the sign: upright planes in the world, so they sort correctly along their length ----------
@@ -129,7 +138,7 @@ export async function buildCity(ctx, progress = () => {}) {
     sc.add(s); SPR.push(s);
   }
   const length = k => { const { m, unit } = dims(k); return m.run * unit / .7071; };   // of one piece, along its axis
-  for (const [k, x, z, axis, n] of L.FENCES) {
+  for (const [k, x, z, axis, n] of [...L.FENCES, ...E.fences]) {
     const len = length(k), dx = axis === 'x' ? 1 : 0, dz = 1 - dx;
     for (let i = 0; i < n; i++) {                  // post to post; alternate pieces a hair apart so shared posts do not shimmer
       const o = (i + .5) * len, nudge = (i % 2) * .006;
@@ -143,7 +152,7 @@ export async function buildCity(ctx, progress = () => {}) {
     const len = length('p33'); for (const o of [-len * .36, len * .36]) circ.push({ x: OX + L.SIGN.x + o, z: OZ + L.SIGN.z, r: .45 }); }
 
   // ---------- street furniture ----------
-  for (const [k, x, z] of L.PROPS) {
+  for (const [k, x, z] of [...L.PROPS, ...E.props]) {
     const { w, h } = dims(k), r = (L.SOLID[k] || 0) * w;
     const c = Math.min(.2, w * .16 / h), s = sprite(k, x, z, h, w, .5, c, 0, false);
     if (h >= 3.5) fadeable(s);
@@ -156,10 +165,10 @@ export async function buildCity(ctx, progress = () => {}) {
     if (h >= 3.5) fadeable(s);
     shadows.push({ x, z, rx: s.userData.w * .2, rz: s.userData.w * .16, ht: h });
   };
-  for (const [k, x, z, h] of L.GREEN) { green(k, x, z, h); if (h >= 5) circ.push({ x: OX + x, z: OZ + z, r: .6 }); }
-  for (const [k, x, z, s] of L.RUBBLE) { const m = META[k]; if (!m) continue; green(k, x, z, m.h * s); circ.push({ x: OX + x, z: OZ + z, r: m.w * s * .28 }); }
+  for (const [k, x, z, h] of [...L.GREEN, ...E.green]) { green(k, x, z, h); if (h >= 5) circ.push({ x: OX + x, z: OZ + z, r: .6 }); }
+  for (const [k, x, z, s] of [...L.RUBBLE, ...E.rubble]) { const m = META[k]; if (!m) continue; green(k, x, z, m.h * s); circ.push({ x: OX + x, z: OZ + z, r: m.w * s * .28 }); }
   const blocked = (x, z, pad) => sol.some(s => Math.abs(OX + x - s.x) < s.rx + pad && Math.abs(OZ + z - s.z) < s.rz + pad) || circ.some(c => Math.hypot(OX + x - c.x, OZ + z - c.z) < c.r + pad);
-  const onRoad = (x, z) => Math.abs(x) < 8.8 && z > -15 || z > 3 && z < 16 || Math.abs(x) < 19 && z > -49 && z < -13;
+  const onRoad = (x, z) => Math.abs(x) < 8.8 && z > -15 || z > 3 && z < 16 || Math.abs(x) < 19 && z > -49 && z < -13 || Math.abs(x) < 8.8 && z < -54 || ROADS_X.some(r => Math.abs(x - r) < 7) || ROADS_Z.some(r => Math.abs(z - r) < 7);
   for (let i = 0, n = 0; i < 1400 && n < 90; i++) {   // weeds in the lots
     const x = rr(-52, 52), z = rr(-56, 57); if (onRoad(x, z) || blocked(x, z, .7)) continue;
     const k = ['fol_fern_clump', 'fol_tall_wild_grass', 'fol_creeping_groundcover', 'fol_fallen_leafy_branch', 'fol_broadleaf_plant'][R() * 5 | 0];
@@ -168,7 +177,7 @@ export async function buildCity(ctx, progress = () => {}) {
 
   // ---------- lamps ----------
   const lamps = [];
-  for (const [x, z, dead] of L.LAMPS) {
+  for (const [x, z, dead] of [...L.LAMPS, ...E.lamps]) {
     const { w, h } = dims('p59'), flip = x > 0, foot = warped('p59', .76, .96), top = warped('p59', .26, .1);
     // the art has its post on the right and its head on the left; the post stands on (x, z)
     const s = sprite('p59', x, z, h, w, flip ? 1 - foot[0] : foot[0], 1 - foot[1], 0, flip);
@@ -188,7 +197,7 @@ export async function buildCity(ctx, progress = () => {}) {
 
   // ---------- examine points and supplies ----------
   const objects = [], notes = [];
-  for (const [name, x, z, note] of L.NOTES) { const q = { x: OX + x, z: OZ + z, n: name, note }; objects.push(q); notes.push(q); }
+  for (const [name, x, z, note] of [...L.NOTES, ...SHORE_NOTES]) { const q = { x: OX + x, z: OZ + z, n: name, note }; objects.push(q); notes.push(q); }
   const exit = { x: OX + L.EXIT.x, z: OZ + L.EXIT.z };
   objects.push({ x: exit.x, z: exit.z, n: 'Road back to WNCORE Station', t: 'f', to: 0 });
   const supplies = PROPS.flat();
@@ -196,64 +205,93 @@ export async function buildCity(ctx, progress = () => {}) {
     const p = supplies.find(q => q.id === id);
     const s = sprite(id, x, z, PROP_SIZE, PROP_SIZE, .5, .05, 0, false);
     const glint = flare(new T.Vector3(OX + x, .5, OZ + z), 1.1, 0xfff0c0, .22);
-    const q = { x: OX + x, z: OZ + z, n: p.n, t: 'c', p, take() { s.userData.hide = true; glint.visible = false; objects.splice(objects.indexOf(q), 1); } };
+    const q = { x: OX + x, z: OZ + z, n: p.n, t: 'c', p, take() { s.userData.hide = true; glint.userData.taken = true; glint.visible = false; objects.splice(objects.indexOf(q), 1); } };
     objects.push(q);
   }
 
   // ---------- ground ----------
+  // Everything painted on the ground is first listed once (so it is the same every time), then drawn chunk by chunk.
   progress(.78, 'Painting the avenue…'); await frame();
-  const size = HALF * 2 * PPU, cv = document.createElement('canvas'); cv.width = cv.height = size;
-  const g = cv.getContext('2d'), px = v => (v + HALF) * PPU;
-  const CELL = 7;
+  const CELL = 7, ops = new Map();
+  const paint = (x0, z0, x1, z1, fn) => {           // file a drawing step under every chunk its box touches
+    for (let j = Math.floor((z0 - GZ0) / CHUNK); j <= Math.floor((z1 - GZ0) / CHUNK); j++)
+      for (let i = Math.floor((x0 - GX0) / CHUNK); i <= Math.floor((x1 - GX0) / CHUNK); i++) {
+        const id = i + ',' + j; let list = ops.get(id); if (!list) ops.set(id, list = []); list.push(fn);
+      }
+  };
+  const px = v => v * PPU;                         // the canvas is translated so that px(world) lands in place
   function tiles(m, x0, z0, x1, z1) {              // 7-unit tiles on one shared grid, clipped to the rectangle
-    g.save(); g.beginPath(); g.rect(px(x0), px(z0), (x1 - x0) * PPU, (z1 - z0) * PPU); g.clip();
-    for (let z = Math.floor((z0 + HALF) / CELL); z * CELL - HALF < z1; z++) for (let x = Math.floor((x0 + HALF) / CELL); x * CELL - HALF < x1; x++) {
-      const v = (x * 7 + z * 13 + (x * z & 3)) & 3;
-      g.drawImage(IM['tile_' + m + v], x * CELL * PPU, z * CELL * PPU, CELL * PPU + 1, CELL * PPU + 1);
-    }
-    g.restore();
+    paint(x0, z0, x1, z1, (g, cx, cz) => {
+      const ax = Math.max(x0, cx), az = Math.max(z0, cz), bx = Math.min(x1, cx + CHUNK), bz = Math.min(z1, cz + CHUNK); if (bx <= ax || bz <= az) return;
+      g.save(); g.beginPath(); g.rect(px(ax), px(az), px(bx - ax), px(bz - az)); g.clip();
+      for (let z = Math.floor(az / CELL); z * CELL < bz; z++) for (let x = Math.floor(ax / CELL); x * CELL < bx; x++) {
+        const v = (x * 7 + z * 13 + (x * z & 3)) & 3;
+        g.drawImage(IM['tile_' + m + v], px(x * CELL), px(z * CELL), px(CELL) + 1, px(CELL) + 1);
+      }
+      g.restore();
+    });
   }
-  const fill = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(px(x0), px(z0), (x1 - x0) * PPU, (z1 - z0) * PPU); };
-  tiles('soil', -HALF, -HALF, HALF, HALF);
+  const fill = (x0, z0, x1, z1, c) => paint(x0, z0, x1, z1, g => { g.fillStyle = c; g.fillRect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); });
+  const blot = (x, z, r, c) => paint(x - r, z - r, x + r, z + r, g => { const gr = g.createRadialGradient(px(x), px(z), 0, px(x), px(z), r * PPU); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(px(x - r), px(z - r), px(2 * r), px(2 * r)); });
+  const LINE = 'rgba(196,188,166,.34)', DASH = 'rgba(205,192,150,.4)', ZEBRA = 'rgba(200,194,175,.38)';
+  tiles('soil', GX0, GZ0, GX1, GZ1);
+  // outer districts: paved blocks, yards, park paths
+  for (const b of E.blocks) if (b.kind !== 'P' && b.kind !== 'R' && b.kind !== 'L') tiles('pave', b.x0, b.z0, b.x1, b.z1);
+  for (const [x0, z0, x1, z1] of E.yards) tiles('asphalt', x0, z0, x1, z1);
+  for (const [x0, z0, x1, z1] of E.paving) tiles('pave', x0, z0, x1, z1);
+  // the core, as before
   tiles('pave', -44, -48, -8.5, 2.5); tiles('pave', -44, 19.5, -8.5, 51);
   for (const [x0, z0, x1, z1] of [[-35.5, -46, -30.5, 2], [-46, -26.5, -35.5, -24.5], [-30.5, -15, -20, -12]]) tiles('soil', x0, z0, x1, z1);
-  tiles('asphalt', 11, -50, 48, 1.5);                              // industrial yard
+  tiles('asphalt', 11, -50, 47.5, 1.5);                            // industrial yard
   tiles('asphalt', 8.5, 15.5, 29, 29); tiles('pave', 9, 31, 29, 48);
-  tiles('pave', -HALF, 3.5, HALF, 15.5); tiles('pave', -8.5, -15, 8.5, HALF); tiles('pave', -19, -49, 19, -13);
-  tiles('asphalt', -HALF, 6, HALF, 13); tiles('asphalt', -5, -14, 5, HALF);
-  for (const z of [5.85, 13]) fill(-HALF, z, HALF, z + .16, 'rgba(196,188,166,.34)');
-  for (const x of [-5.16, 5]) { fill(x, -14, x + .16, 6, 'rgba(196,188,166,.34)'); fill(x, 13.1, x + .16, HALF, 'rgba(196,188,166,.34)'); }
-  g.fillStyle = 'rgba(205,192,150,.4)';
-  for (let z = -12; z < HALF; z += 4.6) if (z < 1 || z > 16.5) g.fillRect(px(-.12), px(z), .24 * PPU, 2.2 * PPU);
-  for (let x = -HALF; x < HALF; x += 4.6) if (Math.abs(x + 1.1) > 9) g.fillRect(px(x), px(9.4), 2.2 * PPU, .22 * PPU);
-  for (let i = -4; i <= 4; i++) { fill(i * 1.05 - .26, 2.6, i * 1.05 + .26, 5.6, 'rgba(200,194,175,.38)'); fill(i * 1.05 - .26, 13.4, i * 1.05 + .26, 16.4, 'rgba(200,194,175,.38)'); }
+  // pavements, then carriageways over them
+  const N = -193, S = SHORE.prom, W = -155, X = 155;
+  for (const r of ROADS_X) tiles('pave', r - 6.5, N, r + 6.5, S);
+  for (const r of ROADS_Z) tiles('pave', W, r - 6.5, X, r + 6.5);
+  tiles('pave', W, 3.5, X, 15.5); tiles('pave', -8.5, -15, 8.5, S); tiles('pave', -8.5, N, 8.5, -49); tiles('pave', -19, -49, 19, -13);
+  tiles('pave', W, SHORE.prom - 2, X, SHORE.sand + .5);
+  for (const r of ROADS_X) tiles('asphalt', r - 3.6, N, r + 3.6, S);
+  for (const r of ROADS_Z) tiles('asphalt', W, r - 3.6, X, r + 3.6);
+  tiles('asphalt', W, 6, X, 13); tiles('asphalt', -5, -14, 5, S); tiles('asphalt', -5, N, 5, -55.5);
+  // markings
+  const xs = [...ROADS_X, 0], zs = [...ROADS_Z, 9.5];
+  for (const r of ROADS_X) for (let z = N; z < S; z += 4.6) if (!zs.some(q => Math.abs(z + 1 - q) < 8)) fill(r - .12, z, r + .12, z + 2.2, DASH);
+  for (let z = N; z < S; z += 4.6) if ((z < -58 || z > -12) && !zs.some(q => Math.abs(z + 1 - q) < 8)) fill(-.12, z, .12, z + 2.2, DASH);
+  for (const r of zs) for (let x = W; x < X; x += 4.6) if (!xs.some(q => Math.abs(x + 1.1 - q) < 9)) fill(x, r - .11, x + 2.2, r + .11, DASH);
+  for (const r of ROADS_Z) for (const q of xs) for (let i = -3; i <= 3; i++) { const o = i * 1.02; fill(q + o - .26, r - 7, q + o + .26, r - 4, ZEBRA); fill(q + o - .26, r + 4, q + o + .26, r + 7, ZEBRA); }
+  for (let i = -4; i <= 4; i++) { fill(i * 1.05 - .26, 2.6, i * 1.05 + .26, 5.6, ZEBRA); fill(i * 1.05 - .26, 13.4, i * 1.05 + .26, 16.4, ZEBRA); }
   // the square: a circle where the paving was lifted and laid again, slightly wrong
-  g.save(); g.beginPath(); g.arc(px(0), px(-29), 5.4 * PPU, 0, 7); g.clip(); g.translate(px(0), px(-29)); g.rotate(.4); g.translate(-px(0), -px(-29)); tiles('pave', -9, -38, 9, -20); g.restore();
-  g.strokeStyle = 'rgba(8,10,14,.6)'; g.lineWidth = .18 * PPU; g.beginPath(); g.arc(px(0), px(-29), 5.4 * PPU, 0, 7); g.stroke();
+  tiles('pave', -9, -38, 9, -20);
+  paint(-6, -35, 6, -23, g => { g.strokeStyle = 'rgba(8,10,14,.6)'; g.lineWidth = .18 * PPU; g.beginPath(); g.arc(px(0), px(-29), px(5.4), 0, 7); g.stroke(); });
   // every building stands on a slab laid square to the streets
   for (const { x, z, a, b } of lots) {
     const x0 = x - a / 2 - .45, z0 = z - b / 2 - .45, x1 = x + a / 2 + .45, z1 = z + b / 2 + .45;
     tiles('pave', x0, z0, x1, z1); fill(x0, z0, x1, z1, 'rgba(24,26,38,.22)');
-    g.strokeStyle = 'rgba(170,164,150,.32)'; g.lineWidth = .14 * PPU; g.strokeRect(px(x0), px(z0), (x1 - x0) * PPU, (z1 - z0) * PPU);
+    paint(x0, z0, x1, z1, g => { g.strokeStyle = 'rgba(170,164,150,.32)'; g.lineWidth = .14 * PPU; g.strokeRect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); });
   }
   // moss, grime and cracks
-  const blot = (x, z, r, c) => { const gr = g.createRadialGradient(px(x), px(z), 0, px(x), px(z), r * PPU); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(px(x - r), px(z - r), 2 * r * PPU, 2 * r * PPU); };
-  for (let i = 0; i < 520; i++) blot(rr(-HALF, HALF), rr(-HALF, HALF), rr(1, 4.5), i % 3 ? 'rgba(10,12,18,.34)' : 'rgba(52,74,42,.34)');
-  for (let i = 0; i < 90; i++) {                     // grass pushing through, along cracks
-    let x = rr(-50, 50), z = rr(-54, 56);
+  for (let i = 0; i < 5200; i++) blot(rr(-170, 170), rr(-200, SHORE.sand), rr(1, 4.5), i % 3 ? 'rgba(10,12,18,.34)' : 'rgba(52,74,42,.34)');
+  for (let i = 0; i < 800; i++) {                    // grass pushing through, along cracks
+    let x = rr(-148, 148), z = rr(-188, 108);
     for (let j = 0; j < 7; j++) { blot(x, z, rr(.25, .7), 'rgba(74,104,50,.5)'); x += rr(-.7, .9); z += rr(-.7, .9); }
   }
-  g.lineWidth = 1.3;
-  for (let i = 0; i < 700; i++) {
-    let x = rr(-55, 55), z = rr(-58, 60); g.strokeStyle = 'rgba(5,7,10,' + rr(.25, .55).toFixed(2) + ')'; g.beginPath(); g.moveTo(px(x), px(z));
-    for (let j = 0; j < 4; j++) { x += rr(-.8, .8); z += rr(-.8, .8); g.lineTo(px(x), px(z)); } g.stroke();
+  for (let i = 0; i < 6000; i++) {
+    const pts = [[rr(-155, 155), rr(-195, SHORE.sand)]], c = 'rgba(5,7,10,' + rr(.25, .55).toFixed(2) + ')';
+    for (let j = 0; j < 4; j++) { const [x, z] = pts[j]; pts.push([x + rr(-.8, .8), z + rr(-.8, .8)]); }
+    paint(pts[0][0] - 3, pts[0][1] - 3, pts[0][0] + 3, pts[0][1] + 3, g => { g.lineWidth = 1.1; g.strokeStyle = c; g.beginPath(); pts.forEach(([x, z], j) => g[j ? 'lineTo' : 'moveTo'](px(x), px(z))); g.stroke(); });
   }
-  for (const [x, z] of [[-2.6, 22], [2.8, -4], [-24, 9], [30, 10], [-2, 40]]) { g.fillStyle = 'rgba(6,8,11,.75)'; g.beginPath(); g.arc(px(x), px(z), .75 * PPU, 0, 7); g.fill(); g.strokeStyle = 'rgba(150,146,132,.4)'; g.stroke(); }
+  for (const [x, z] of [[-2.6, 22], [2.8, -4], [-24, 9], [30, 10], [-2, 40], [-54, -30], [52, 84], [-104, 40], [2, -120], [80, -62]]) paint(x - 1, z - 1, x + 1, z + 1, g => { g.fillStyle = 'rgba(6,8,11,.75)'; g.beginPath(); g.arc(px(x), px(z), px(.75), 0, 7); g.fill(); g.strokeStyle = 'rgba(150,146,132,.4)'; g.lineWidth = 1.3; g.stroke(); });
+  // beach: dry sand, wind ripples, grit, a dark wet band at the water, then the seawall edge
+  fill(GX0, SHORE.sand, GX1, GZ1, '#5d5250');
+  for (let i = 0; i < 2600; i++) blot(rr(GX0, GX1), rr(SHORE.sand, GZ1), rr(.5, 3), i % 2 ? 'rgba(30,24,32,.3)' : 'rgba(150,128,116,.22)');
+  for (let i = 0; i < 9000; i++) { const x = rr(GX0, GX1), z = rr(SHORE.sand, GZ1); fill(x, z, x + rr(.08, .5), z + .07, i % 3 ? 'rgba(24,18,24,.45)' : 'rgba(196,176,158,.3)'); }
+  for (let k = 0; k < 6; k++) fill(GX0, SHORE.water - 5.5 + k, GX1, GZ1, 'rgba(10,12,24,.14)');
+  fill(GX0, SHORE.sand, GX1, SHORE.sand + .5, '#2a2730'); fill(GX0, SHORE.sand + .5, GX1, SHORE.sand + 1.1, 'rgba(4,5,10,.5)');
+  fill(GX0, SHORE.sand - .18, GX1, SHORE.sand, LINE);
   // cool night wash, darker beyond the walk limit
-  fill(-HALF, -HALF, HALF, HALF, 'rgba(14,18,34,.28)');
-  const edge = (x0, z0, x1, z1, ax, az, bx, bz) => { const gr = g.createLinearGradient(px(ax), px(az), px(bx), px(bz)); gr.addColorStop(0, 'rgba(6,8,14,0)'); gr.addColorStop(1, 'rgba(6,8,14,.78)'); g.fillStyle = gr; g.fillRect(px(x0), px(z0), (x1 - x0) * PPU, (z1 - z0) * PPU); };
-  edge(-HALF, -HALF, -44, HALF, -44, 0, -68, 0); edge(44, -HALF, HALF, HALF, 44, 0, 68, 0);
-  edge(-HALF, -HALF, HALF, -50, 0, -50, 0, -72); edge(-HALF, 50, HALF, HALF, 0, 50, 0, 72);
+  fill(GX0, GZ0, GX1, GZ1, 'rgba(14,18,34,.28)');
+  const edge = (x0, z0, x1, z1, ax, az, bx, bz) => paint(x0, z0, x1, z1, g => { const gr = g.createLinearGradient(px(ax), px(az), px(bx), px(bz)); gr.addColorStop(0, 'rgba(6,8,14,0)'); gr.addColorStop(1, 'rgba(6,8,14,.78)'); g.fillStyle = gr; g.fillRect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); });
+  edge(GX0, GZ0, -150, SHORE.sand, -150, 0, -174, 0); edge(150, GZ0, GX1, SHORE.sand, 150, 0, 174, 0); edge(-150, GZ0, 150, -190, 0, -190, 0, -212);
   // cast and contact shadows
   for (const s of shadows) {
     if (s.rect) {
@@ -262,32 +300,75 @@ export async function buildCity(ctx, progress = () => {}) {
       blot(s.x, s.z, Math.max(s.rx, s.rz) * 1.5, 'rgba(2,4,8,.4)');
     } else blot(s.x + Math.min(3, s.ht * .12), s.z, Math.max(.7, s.rx * 1.9), 'rgba(2,4,8,.6)');
   }
-  const gtex = new T.CanvasTexture(cv); gtex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); gtex.minFilter = T.LinearMipmapLinearFilter;
-  const ground = new T.Mesh(new T.PlaneGeometry(HALF * 2, HALF * 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: gtex, depthWrite: false, depthTest: false, fog: true }));
-  ground.position.set(OX, 0, OZ); ground.renderOrder = -100; grp.add(ground);
-  { const t = new T.Texture(IM.tile_soil0); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(60, 60); t.needsUpdate = true;
-    const o = new T.Mesh(new T.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, color: 0x1c2029, depthWrite: false, depthTest: false }));
-    o.position.set(OX, -.05, OZ); o.renderOrder = -101; grp.add(o); }
+
+  const chunks = new Map(), chunkGeo = new T.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2);
+  const aniso = Math.min(8, ren.capabilities.getMaxAnisotropy());
+  function makeChunk(i, j) {
+    const x0 = GX0 + i * CHUNK, z0 = GZ0 + j * CHUNK, hz = Math.min(CHUNK, GZ1 - z0);
+    const cv = document.createElement('canvas'); cv.width = CHUNK * PPU; cv.height = CHUNK * PPU;
+    const g = cv.getContext('2d'); g.translate(-x0 * PPU, -z0 * PPU);
+    g.beginPath(); g.rect(x0 * PPU, z0 * PPU, CHUNK * PPU, hz * PPU); g.clip();   // nothing is painted on the sea
+    for (const fn of ops.get(i + ',' + j) || []) fn(g, x0, z0);
+    const t = new T.CanvasTexture(cv); t.anisotropy = aniso; t.minFilter = T.LinearMipmapLinearFilter;
+    const m = new T.Mesh(chunkGeo, new T.MeshBasicMaterial({ map: t, alphaTest: .5, depthWrite: false, depthTest: false, fog: true }));
+    m.position.set(OX + x0 + CHUNK / 2, 0, OZ + z0 + CHUNK / 2); m.renderOrder = -100; m.frustumCulled = true; grp.add(m);
+    chunks.set(i + ',' + j, { m, i, j, x: x0 + CHUNK / 2, z: z0 + CHUNK / 2 });
+  }
+  const NI = Math.ceil((GX1 - GX0) / CHUNK), NJ = Math.ceil((GZ1 - GZ0) / CHUNK);
+  function stream(x, z, reach, budget) {            // x, z local: paint the nearest missing chunks, drop far ones
+    const want = [];
+    for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) {
+      const d = Math.hypot(Math.max(0, Math.abs(GX0 + (i + .5) * CHUNK - x) - CHUNK / 2), Math.max(0, Math.abs(GZ0 + (j + .5) * CHUNK - z) - CHUNK / 2));
+      if (d < reach && !chunks.has(i + ',' + j)) want.push([d, i, j]);
+    }
+    want.sort((a, b) => a[0] - b[0]);
+    for (const [, i, j] of want.slice(0, budget)) makeChunk(i, j);
+    for (const [id, c] of chunks) if (Math.hypot(c.x - x, c.z - z) > reach + 70) { grp.remove(c.m); c.m.material.map.dispose(); c.m.material.dispose(); chunks.delete(id); }
+  }
+  stream(L.SPAWN.x, L.SPAWN.z, 62, 99);
+  const flat = (w, d, z, color, order) => {         // plain land beyond the painted ground
+    const t = new T.Texture(IM.tile_soil0); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / 7, d / 7); t.needsUpdate = true;
+    const o = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, color, depthWrite: false, depthTest: false }));
+    o.position.set(OX, -.01, OZ + z); o.renderOrder = order; o.frustumCulled = false; grp.add(o);
+  };
+  flat(1400, 700, SHORE.sand - 350, 0x1c2029, -101);
+  flat(1400, GZ1 - SHORE.sand, (GZ1 + SHORE.sand) / 2, 0x3a3236, -101);
+  // the sea itself, and no walking into it except along the pier
+  const sea = createSea({ T, grp, ox: OX, oz: OZ, water: SHORE.water, pierW: SHORE.pierW, pierEnd: SHORE.pierEnd, aniso });
+  for (const side of [-1, 1]) sol.push({ x: OX + side * (SHORE.pierW + 100), z: OZ + SHORE.water + 29, rx: 100, rz: 29.4 });
+  // each city sprite only ever needs the lights that can reach it
+  const cityLights = LT.slice(lt0);
+  const light = () => { for (const s of SPR.slice(spr0)) { const u = s.userData; u.L = cityLights.filter(l => Math.hypot(u.x - l.x, u.z - l.z) < l.R); u.city = true; } };
+  light();
   progress(.96, 'Switching on what still works…'); await frame();
 
   // ---------- wildlife: birds on the street, moths at the lamps, eyes in the unlit lots ----------
   const habitat = {
-    birds: [[-3, 30], [5, 10], [-18, 8], [-4, -22], [33, -12], [18, 33]].map(([x, z]) => ({ x: OX + x, z: OZ + z, n: 3 + (R() * 3 | 0) })),
-    moths: lamps.filter((_, i) => i % 2 === 0).map(l => ({ x: l.head.x - .7, y: l.head.y - .7, z: l.head.z - .7 })),
-    eyes: [[-45, -26], [-21, -37], [-44, 9], [-17, 38], [45, -18], [13, -50], [-45, -50], [45, 38], [-18, -14]].map(([x, z]) => ({ x: OX + x, y: rr(.8, 1.7), z: OZ + z })),
+    birds: [[-3, 30], [5, 10], [-18, 8], [-4, -22], [33, -12], [18, 33], [-78, -84], [0, -128], [80, 38], [-78, 90], [54, 62], [-30, 123], [24, 125], [96, 122], [-110, 124], [0, 150]].map(([x, z]) => ({ x: OX + x, z: OZ + z, n: 3 + (R() * 3 | 0) })),
+    moths: lamps.filter((_, i) => i % 4 === 0).map(l => ({ x: l.head.x - .7, y: l.head.y - .7, z: l.head.z - .7 })),
+    eyes: [[-45, -26], [-21, -37], [-44, 9], [-17, 38], [45, -18], [13, -50], [-45, -50], [45, 38], [-18, -14], [-78, -128], [-128, -50], [128, -168], [-132, 38], [80, -40], [-30, -170]].map(([x, z]) => ({ x: OX + x, y: rr(.8, 1.7), z: OZ + z })),
   };
   progress(1, '???');
 
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
   return {
-    objects, notes, habitat, ground, exit,
+    objects, notes, habitat, exit, ground: null,
+    // the camera starts to come round on the promenade and faces the sea at the water's edge
+    view(P) { const f = Math.max(0, Math.min(1, (P.z - OZ - 104) / 22)); return f * f * (3 - 2 * f); },
     sign: { x: OX + L.SIGN.x + 3.2, z: OZ + L.SIGN.z + .6 },
     spawn: { x: OX + L.SPAWN.x, z: OZ + L.SPAWN.z },
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
     amb: [.66, .64, .8], fog: 0x1d1d2e, fogD: .0128,
     setVisible(v) { grp.visible = v; },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
-    update(t, dt, P) {
+    update(t, dt, P, e) {
+      stream(P.x - OX, P.z - OZ - 6, e.view > .02 ? 105 : 62, 1);
+      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash);
+      const reach = e.view > .02 ? 140 : 62;
+      for (const f of flares) {                     // facing the sea, a lamp between you and the camera would hang in the sky
+        const dx = f.position.x - P.x, dz = f.position.z - P.z;
+        f.visible = !f.userData.taken && Math.abs(dx) < reach && Math.abs(dz) < reach && !e.behind(dx, dz);
+      }
       for (const l of lamps) {                      // the lamps sink low as you walk under them
         const target = 1 - .82 * near(P, l, 7.5), flicker = Math.sin(t * 11 + l.ph * 7) > .985 ? .35 : 1;
         l.k += (target - l.k) * Math.min(1, dt * 2.5);

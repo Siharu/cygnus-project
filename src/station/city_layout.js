@@ -2,10 +2,11 @@
 // Local coordinates (city.js adds the world offset). On this camera +x runs down-right and +z down-left, so
 // anything with a larger x+z is nearer the viewer: tall buildings go on the far (-x / -z) side of each street.
 //
-//   x -46..46, z -52..52 is walkable. Avenue along x=0, cross street along z=9.5, square at the north end.
+//   This file is the hand-placed core (x -46..46, z -52..52); city_expand.js grows the rest of the city round it.
+//   Avenue along x=0, cross street along z=9.5, square at the north end. South (+z) leads to the sea.
 //   SW shop row · SE fuel stop and market · NW supermarket, clinic and homes · NE industrial yard
 
-export const BOUNDS = { x0: -46, x1: 46, z0: -52, z1: 52 };
+export const BOUNDS = { x0: -150, x1: 150, z0: -190, z1: 169 };
 export const SPAWN = { x: 0, z: 44 };
 export const EXIT = { x: 0, z: 50.5 };
 
@@ -56,14 +57,6 @@ export const BUILDINGS = [
   ['p23', 0, -43],
 ];
 
-// ruined blocks outside the walk bounds: tall to the north and west, low to the south and east
-export const BACKDROP = [
-  ...[-54, -43, -32, -20, -9, 9, 20, 32, 43, 54].map((x, i) => [['p1', 'p6', 'p8', 'p2', 'p3', 'p7', 'p18', 'p6', 'p1', 'p8'][i], x, -60 - (i % 3), i % 2]),
-  ...[-50, -39, -28, -17, -6, 23, 34, 45, 56].map((z, i) => [['p8', 'p3', 'p6', 'p1', 'p2', 'p7', 'p6', 'p8', 'p3'][i], -55 - (i % 2) * 2, z, i % 2]),
-  ...[-48, -37, -26, -15, -4, 24, 35, 46].map((z, i) => [['p25', 'p27', 'p39', 'p25', 'p27', 'p25', 'p39', 'p27'][i], 54 + (i % 2) * 3, z]),
-  ...[-52, -40, -28, -16, 16, 28, 40, 52].map((x, i) => [['p27', 'p25', 'p32', 'p27', 'p25', 'p32', 'p27', 'p25'][i], x, 59 + (i % 2) * 3]),
-];
-
 // fences and walls, drawn as upright planes and joined end to end: [sprite, x, z, axis, pieces]
 // (x, z) is where the run starts; it goes toward +x or +z. A sprite drawn for the other axis is mirrored.
 export const FENCES = [
@@ -71,9 +64,6 @@ export const FENCES = [
   ['p30', 10.6, -5.8, 'z', 3], ['p38', 10.6, -27, 'z', 5], ['p34', 10.6, -48, 'z', 4],   // west edge, two ways in
   ['p28', 11, 49.6, 'x', 6], ['p29', 37.4, 49.6, 'x', 2], ['p34', 45.6, 31, 'z', 6],     // back of the market
   ['p29', -46, 15.9, 'x', 2], ['p39', -23, -37.5, 'x', 1], ['p32', -21.5, -14.9, 'z', 1],
-  // road ends sealed
-  ['p35', -46.5, 6, 'z', 2], ['p75', -46.5, 10.7, 'z', 2], ['p36', 46.4, 6.4, 'z', 3],
-  ['p76', -4.7, 52.8, 'x', 2], ['p35', -.4, 52.8, 'x', 2],
 ];
 export const SIGN = { x: -9.4, z: 48.6 };         // the city-limits billboard
 
@@ -110,8 +100,6 @@ export const PROPS = [
   ...Array.from({ length: 10 }, (_, i) => ['p74', +(Math.cos(i * Math.PI / 5) * 5.4).toFixed(2), +(-29 + Math.sin(i * Math.PI / 5) * 5.4).toFixed(2)]),
   ['p58', -15.5, -16], ['p58', 8.6, -16.5], ['p58', -15.5, -47.5], ['p57', -16.5, -22], ['p57', -16.5, -39],
   ['p57', 9, -48], ['p60', -9, -49], ['p73', 9, -37],
-  // the sealed ends of the cross street
-  ['p73', -47.5, 5], ['p55', -47.5, 14], ['p60', 47.5, 5.5], ['p73', 47.5, 9.5], ['p55', 47.5, 13.5],
   // weeds
   ...[[-6, 20], [6.3, 17], [-6.5, 45], [6, 54], [-13, 4.6], [27, 4.8], [-29, 14], [4, -12], [-7, -20], [7, -41], [-25, -14], [29, -29], [13, 31], [-44, 24]].map(([x, z], i) => [i % 2 ? 'p78' : 'p77', x, z]),
 ];
@@ -119,8 +107,8 @@ export const PROPS = [
 // reclaiming greenery from the station's own foliage and rock libraries: [key, x, z, height]
 export const GREEN = [
   ['fol_banyan_tree', -44, -49, 13], ['fol_round_canopy_tree', -44.5, 51, 11], ['fol_wide_branching_tree', 45, 51.5, 10],
-  ['fol_slim_canopy_tree', -45, -34, 12], ['fol_young_tree', -19.5, 51, 7], ['fol_banyan_tree', -50, 4, 13],
-  ['fol_round_canopy_tree', -51, 17, 11], ['fol_young_tree', 50, -2, 8], ['fol_sapling', 12.5, -49.5, 5],
+  ['fol_slim_canopy_tree', -45, -34, 12], ['fol_young_tree', -19.5, 51, 7], 
+    ['fol_sapling', 12.5, -49.5, 5],
   ['fol_dense_bush', -44, 15.5, 3.2], ['fol_thorny_shrub', -17, 47.5, 2.8], ['fol_flowering_bush', -33.5, -9.5, 3],
   ['fol_low_wide_bush', -20, -20, 2.8], ['fol_fern_clump', -34, -26, 2.4], ['fol_tall_wild_grass', -34, -34, 3],
   ['fol_creeping_groundcover', -22, 14.8, 2], ['fol_broadleaf_plant', -43.5, 2.5, 2.4], ['fol_fern_clump', 44.5, 49.5, 2.4],

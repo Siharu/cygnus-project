@@ -194,7 +194,7 @@ export function createWeather({ T, sc, FXK }) {
     W.flash = Math.min(1, fl) * (ctx.out ? 1 : .25);
 
     // rain + splashes
-    const rn = ctx.out ? W.rain : 0, on = rn > .03;
+    const rn = ctx.out && !ctx.flat ? W.rain : 0, on = rn > .03;
     const csx = (ctx.cx - ctx.cz) * .7071, csy = -(ctx.cx + ctx.cz) * .4082;
     if (drops) {
       drops.m.visible = on;

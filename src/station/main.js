@@ -419,7 +419,7 @@ async function goB(id,q){if(busy)return;busy=true;fd.style.opacity=1;
 window.__goB=goB;
 // every note in the game, counted up front so the total never changes mid-run
 const SILVAN_NOTES=8; // examinable landmarks built by forest.js (checked after it loads)
-const CITY_NOTES=10; // examine points in city_layout.js (checked after it loads)
+const CITY_NOTES=13; // examine points in city_layout.js and city_expand.js (checked after it loads)
 const isNote=q=>q.t=='n';
 const TOTAL=OB.filter(q=>!q.t||q.t=='b').length+IO.flat().filter(isNote).length+Object.values(HUB.ROOMS).flatMap(r=>r.io).filter(isNote).length+SILVAN_NOTES+CITY_NOTES;
 // ---------- 7b2. field compass + waypoint (src/station/compass.js) ----------
@@ -465,7 +465,7 @@ async function travel(to){
   const Z=to==1?FST:to==2?CITY:null;
   if(Z){P.x=Z.spawn.x;P.z=Z.spawn.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=from==2?CG:TH;P.x=g.x;P.z=g.z-3.8}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
-  cp.x=P.x-BIAS;cp.z=P.z-BIAS;
+  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=0;
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
  }catch(e){console.error(e);LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
@@ -473,10 +473,27 @@ async function travel(to){
 window.__travel=travel;
 // ---------- 8. LOOP ----------
 let clock=0,cp={x:P.x,z:P.z},wrong=0,burstT=18,burstU=0,last=performance.now();
+const AZ0=Math.PI/4;let view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false; // view 0: the usual isometric camera, 1: facing the sea
+const pm=new T.Matrix4(),pv=new T.PerspectiveCamera(),tgt=new T.Vector3(),look=new T.Vector3();
+const behindYou=(x,z)=>view>.3&&-(x*Math.sin(camAz)+z*Math.cos(camAz))<-(7+33*Math.max(0,(.8-view)/.5));
+function aim(){ // swings the camera from the isometric angle to a low look south, blending ortho into perspective
+ const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
+ tgt.set(cp.x,0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
+ const D=mix(OFF.length(),29),el=mix(Math.atan(Math.SQRT1_2),.075),h=Math.cos(el)*D;
+ cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
+ if(k<=0){if(cam.userData.blend){cam.userData.blend=false;cam.far=400;cam.updateProjectionMatrix()}return}
+ cam.userData.blend=true;cam.far=900;cam.updateProjectionMatrix();
+ pv.fov=52;pv.aspect=innerWidth/innerHeight;pv.near=.5;pv.far=900;pv.updateProjectionMatrix();
+ const m=Math.pow(k,1.6),A=cam.projectionMatrix.elements,B=pv.projectionMatrix.elements;
+ for(let i=0;i<16;i++)pm.elements[i]=A[i]*(1-m)+B[i]/D*m;
+ cam.projectionMatrix.copy(pm);cam.projectionMatrixInverse.copy(pm).invert()}
 const BIAS=1.6/.816;
 function upd(dt){clock+=dt;let ix=0,iz=0;
  if(!open&&!P.resting&&!busy){ix=(K.KeyD?1:0)+(K.KeyS?1:0)-(K.KeyW?1:0)-(K.KeyA?1:0);iz=(K.KeyS?1:0)+(K.KeyA?1:0)-(K.KeyW?1:0)-(K.KeyD?1:0)}
- const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;const sx=ix-iz,sy=-(ix+iz)*.577;P.dr=(Math.round(Math.atan2(sx,sy)/(Math.PI/4))+8)%8;P.resting=false}
+ const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
+ if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
+ const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
+ if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
  const sp=(K.ShiftLeft||K.ShiftRight)?7.2:4.6,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=(MAP==1?FST:CITY).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP==1?FOB:MAP==2?CITY.objects:OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
@@ -490,7 +507,8 @@ const dsq=Math.hypot;
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather: state machine, rain, wind, lightning; then push the smoothed values into fog / lights
- WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd});
+ WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,flat:view>.25}); // rain streaks are built for the isometric camera
+
  if(outd){const Z=MAP==1?FST:MAP==2?CITY:null,base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.22;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.25;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.3;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
@@ -498,7 +516,7 @@ function anim(dt,t){
  else{hemi.intensity=.5;dl.intensity=.4}
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.3,AMB[1]*WX.amb[1]+WX.flash*.3,AMB[2]*WX.amb[2]+WX.flash*.3];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
- INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
+ INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash});GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -515,18 +533,23 @@ function anim(dt,t){
  const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  // camera: follow + headroom, frame the mast near the station
  const fz=sm(24,10,dm)*3.2/.816+BIAS;const tx=IN>=0?IX-ICX:P.x-fz,tz=IN>=0?IZ-ICZ:P.z-fz;cp.x+=(tx-cp.x)*Math.min(1,dt*4);cp.z+=(tz-cp.z)*Math.min(1,dt*4);
- cam.position.set(cp.x+OFF.x,OFF.y,cp.z+OFF.z);cam.lookAt(cp.x,0,cp.z);ps.quaternion.copy(cam.quaternion);
- if(SHU){SHUC.P=P;SHUC.mv=mv;SHUC.swing=P.swingUntil>clock;SHUC.resting=P.resting;SHUC.zone=IN>=0?'i'+IN+':'+BQ:'m'+MAP;SHUC.col=col;SHUC.clamp=shuClamp;SHUC.elev=shuElev;SHUC.scale=IS;SHUC.shade=LGT.shade;SHUC.quat=cam.quaternion;SHU.update(t,dt,SHUC)}
- if(BIMO)BIMO.update(t,dt,{P,mv,playerRun:!!(K.ShiftLeft||K.ShiftRight),swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,col,clamp:shuClamp,elev:shuElev,scale:IS,shade:LGT.shade,quat:cam.quaternion});
+ const wantView=MAP==2&&CITY&&IN<0?CITY.view(P):0;view+=(wantView-view)*Math.min(1,dt*3.2);if(Math.abs(view-wantView)<.002)view=wantView;
+ aim();ps.quaternion.copy(cam.quaternion);
+ const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
+ if(SHU){SHUC.P=P;SHUC.mv=mv;SHUC.swing=P.swingUntil>clock;SHUC.resting=P.resting;SHUC.zone=IN>=0?'i'+IN+':'+BQ:'m'+MAP;SHUC.col=col;SHUC.clamp=shuClamp;SHUC.elev=shuElev;SHUC.scale=IS;SHUC.shade=LGT.shade;SHUC.quat=cam.quaternion;SHUC.turn=turn;SHU.update(t,dt,SHUC)}
+ if(BIMO)BIMO.update(t,dt,{P,mv,playerRun:!!(K.ShiftLeft||K.ShiftRight),swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,col,clamp:shuClamp,elev:shuElev,scale:IS,shade:LGT.shade,quat:cam.quaternion,turn});
  NAV.update(P,{hud:st==1,mark:!busy&&!open});
  // cull + tint sprites
  const asp=innerWidth/innerHeight,hw=VH*asp,hh=VH,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
  const pSx=(P.x-cp.x-(P.z-cp.z))*.7071,pSy=-(P.x-cp.x+P.z-cp.z)*.4082+1.1,pD=P.x+P.z;
  for(const s of SPR){const u=s.userData,dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
-  const v=!u.hide&&Math.abs(sx)<hw+u.w*.6&&sy>-hh-4&&sy-u.c*u.h<hh+1;s.visible=v;if(!v)continue;
-  const fu=u.mat.userData.fu;if(fu){const tg=(u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
+  let v=!u.hide&&Math.abs(sx)<hw+u.w*.6&&sy>-hh-4&&sy-u.c*u.h<hh+1;
+  if(view>.02&&u.city) // turning to the sea: keep what is round you, drop what comes to stand between you and the camera
+   v=!u.hide&&Math.hypot(dx,dz)<95&&!behindYou(u.x-P.x,u.z-P.z);
+  s.visible=v;if(!v)continue;
+  const fu=u.mat.userData.fu;if(fu){const tg=(view<.3&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
   let r=AMB[0]*wam[0]+fl,g=AMB[1]*wam[1]+fl,b=AMB[2]*wam[2]+fl;
-  for(const L of (u.flat?[]:LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*.6;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
+  for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*.6;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b))}
  for(const q of SHAFT)q.s.material.opacity=q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft;ff.material.opacity=1-Math.min(1,WX.rain*1.6);
  // fireflies, mist
@@ -535,7 +558,7 @@ function anim(dt,t){
  for(const m of MIST){m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist}}
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(st==1)upd(dt);anim(dt,now/1000);ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 requestAnimationFrame(loop);
 }
 

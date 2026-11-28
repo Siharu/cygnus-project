@@ -3,6 +3,20 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-11-28] — The ??? city, ten times over, and the sea
+
+### Added
+- The ??? city grows from 92 x 104 to 300 x 323 walkable units (about ten times the area): 32 new blocks of homes, shop rows, tall blocks, industry, collapsed streets, a park, vehicle yards and a seafront market round the original core (`src/station/city_expand.js`).
+- A southern shore: promenade, beach and a pier.
+- An ocean and night sky with moon, stars, drifting cloud and surf (`src/station/city_sea.js`). Near the water the camera comes round to face south and shows the horizon.
+- Three examine points: the seawall, the shoreline and the pier end.
+
+### Changed
+- The city ground is painted in chunks as you approach, and city sprites only test the lights that can reach them.
+- The old sealed road ends and the backdrop round the core are gone; the ruined backdrop now rings the larger city.
+- Rain streaks are hidden while the camera faces the sea (they are built for the isometric angle).
+
+---
 ## [2026-11-28] — Shu, the companion
 
 ### Added

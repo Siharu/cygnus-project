@@ -215,7 +215,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
       if (sp > 0.4) { hx += (ux - hx) * Math.min(1, dt * 10); hz += (uz - hz) * Math.min(1, dt * 10); dir = dirOf(hx, hz); }
       if (!running && sp > RUN_ON) running = true; else if (running && sp < RUN_OFF) running = false;
       phase += dt * (running ? 16 : 11); // faster, more readable 8-frame strides
-      pick = { f: (running ? frames.run : frames.walk)[dir][Math.floor(phase) % 8], mirror: false };
+      pick = { f: (running ? frames.run : frames.walk)[(dir + (ctx.turn || 0)) % 8][Math.floor(phase) % 8], mirror: false };
 
       if (!pMoving && d < TRAIL_GAP + 0.1 && sp < 0.5) { viewDir = dir; turnAcc = 0; setAct('sit'); actDur = 3 + rnd() * 2; }
     } else {
@@ -228,7 +228,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
         const gaze = d > 0.3 ? dirOf(dx, dz) : viewDir;
         turnAcc += dt * 10;
         while (turnAcc >= 1) { turnAcc -= 1; if (viewDir !== gaze) { const diff = (gaze - viewDir + 8) % 8; viewDir = (viewDir + (diff <= 4 ? 1 : 7)) % 8; } }
-        const R = row(variant), v = SIT_VIEW[viewDir];
+        const R = row(variant), v = SIT_VIEW[(viewDir + (ctx.turn || 0)) % 8];
         pick = { f: R[v[0] < 0 ? R.length - 1 : Math.min(v[0], R.length - 1)], mirror: !!v[1] };
         if (actT > actDur) nextIdle(ctx);
       } else if (act === 'look') {
