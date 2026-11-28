@@ -14,8 +14,8 @@ vec3 skyCol(vec3 d,vec3 fog,float rain,float t){
  c+=vec3(.20,.12,.18)*exp(-y*22.)*(1.-rain);
  return c;}
 `;
-export function createSea({ T, grp, ox, oz, water, pierW, pierEnd, aniso = 8 }) {
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uShore: { value: oz + water } };
+// the night sky on its own, moon towards +z (turn the mesh to move it); also used by the cliff overlook (cliff.js)
+export function createSky(T, u) {
   const sky = new T.Mesh(new T.SphereGeometry(500, 40, 24), new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -35,7 +35,12 @@ void main(){vec3 v=normalize(d);vec3 c=skyCol(v,uFog,uRain,uT);float y=max(v.y,0
  c+=uFlash*vec3(.35,.38,.5)*(.4+cl);
  gl_FragColor=vec4(c,1.);}`,
   }));
-  sky.renderOrder = -200; sky.frustumCulled = false; grp.add(sky);
+  sky.renderOrder = -200; sky.frustumCulled = false; return sky;
+}
+export function createSea({ T, grp, ox, oz, water, pierW, pierEnd, aniso = 8 }) {
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uShore: { value: oz + water } };
+  const sky = createSky(T, u);
+  grp.add(sky);
 
   const sea = new T.Mesh(new T.PlaneGeometry(1800, 900).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: u, depthWrite: false, depthTest: false,

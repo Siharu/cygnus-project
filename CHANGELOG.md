@@ -3,6 +3,12 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-11-29] — The overlook
+
+### Added
+- The unmarked road now ends on a cliff above the forest, with the "???" city lit in the distance under the night sky.
+- A rope down the rock face: press E to take hold, then S to climb down into the city or W to climb back up. On touch, drag down or up.
+
 ## [2026-11-29] — Cleaner front screen
 
 ### Changed
