@@ -145,6 +145,7 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
     const g = new T.BufferGeometry(); g.setIndex(ix);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
+      side: T.DoubleSide,   // seen from behind too: the camera looks back at the ledge from the rope
       uniforms: { ...u, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
       vertexShader: 'attribute float shade;uniform float uT,sway;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(uT*1.15+position.x*.6+position.z)*sway*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform sampler2D map;uniform vec3 tint;uniform float lift,rim,uFlash;varying vec2 q;varying float s,d;${HAZE}
@@ -269,8 +270,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   // plants and stones: [name, x, y, z, height, shade]
   const mats = {};
   const prop = (k, x, y, z, h, s = .55, turn = 0) => { const i = img[k], id = k + s + (turn ? 'r' : ''); mats[id] = mats[id] || new T.MeshBasicMaterial({ map: tex(i, true), color: new T.Color(s * .82, s, s * 1.08), alphaTest: .5, side: T.DoubleSide });
-    const m = new T.Mesh(new T.PlaneGeometry(h * i.width / i.height, h).translate(0, h / 2, 0), mats[id]); m.position.set(x, y, z); m.rotation.y = turn; grp.add(m); return m; };
-  const front = [];   // what stands on the ledge, hidden while the camera is out over the drop
+    const m = new T.Mesh(new T.PlaneGeometry(h * i.width / i.height, h).translate(0, h / 2, 0), mats[id]); m.position.set(x, y, z); m.rotation.y = turn; m.userData.keep = true; grp.add(m); return m; };
+  const front = [];   // what stands on the ledge; most of it is hidden while the camera is out over the drop, except what is marked keep
   for (let i = 0; i < 150; i++) { const x = rr(-32, 32), z = rr(.2, 20); if (Math.abs(x - ROPE.x * Math.max(0, 1 - z / 18)) < 2.6 || z < edgeZ(x) + .5) continue;
     const rim = z < 3, k = pick(R() < .22 ? PLANTS.slice(5) : PLANTS.slice(0, 5)); front.push(prop(k, x, -.05, z, k[0] === 'r' ? rr(.4, rim ? .9 : 1.3) : rr(.5, rim ? 1 : 1.5), rr(.45, .68))); }
   for (const [k, x, z, h] of [['fol_wide_branching_tree', -15, 3.5, 11], ['fol_round_canopy_tree', -21, 9, 12], ['fol_slim_canopy_tree', 16.5, 2.5, 10.5], ['fol_wide_branching_tree', 22, 8, 11], ['fol_dense_bush', -11.5, 2.2, 2.6], ['fol_dense_bush', 13.2, 4.4, 2.2], ['rok_02', -7.5, .9, 1.5], ['rok_04', 10.4, .8, 1.3]])
@@ -290,7 +291,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   // forest floor: undergrowth over the whole ledge, thinning to nothing on the trail
   for (let i = 0; i < 420; i++) { const x = rr(-12, 12), z = rr(.4, 21); if (Math.abs(x - ROPE.x * Math.max(0, 1 - z / 18)) < 2.4 || z < edgeZ(x) + .5) continue;
     tuft(pick(['grass_tuft', 'fol_fern_clump', 'grass_tuft', 'fol_tall_wild_grass']), x, -.12, z, rr(.25, Math.abs(x) > 7 ? 1 : .6), rr(.5, .9)); }
-  for (const [k, l] of Object.entries(edge)) front.push(cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }));
+  // the ledge's own foliage stays up while you climb, so there is still a treeline above you
+  for (const [k, l] of Object.entries(edge)) { const m = cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }); m.userData.keep = true; front.push(m); }
   front.push(...slope);
   const bough = () => canvas(384, 256, g => { // grows from the top left corner
     const leaf = (x, y, r) => { g.fillStyle = pick(['#06100f', '#0a1a17', '#0e231d', '#12291f']); g.beginPath(); g.ellipse(x, y, r, r * .46, rr(-.2, 1.3), 0, 7); g.fill();
@@ -365,7 +367,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
         for (const m of boughs) { const s = m.userData.side; m.position.set(cam.x - OX + s * (hw + .35), 11.9, cam.z - OZ - 9); m.scale.set(-s * k, k, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
       wall.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
-      for (const m of front) m.visible = !c;
+      for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       winA.material.opacity = .88 + .12 * Math.sin(t * 1.3); winB.material.opacity = .7 + .3 * Math.sin(t * 2.9 + 2);
       beacon.material.opacity = Math.sin(t * 2.4) > -.1 ? 1 : .12;
       for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1); }
