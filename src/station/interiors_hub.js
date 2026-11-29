@@ -50,6 +50,10 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
     if (it.layer == 'floor') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -10; }
+    // wall panels first, then what hangs on them (anything raised off the floor), painted over the panels: as
+    // billboards sorted by depth, the next panel along would cut a hung piece in half.
+    else if (it.layer == 'wall') s.renderOrder = -7;
+    else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { s.visible = true; });
     g.add(s); return s;
   };
