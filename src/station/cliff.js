@@ -278,8 +278,29 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const edge = {}, tuft = (k, x, y, z, h, s) => (edge[k] = edge[k] || []).push([x, y, z, h * img[k].width / img[k].height, h, s]);
   for (let i = 0; i < 260; i++) { const x = rr(-30, 30); if (Math.abs(x - ROPE.x) < 2) continue; tuft(pick(['fol_tall_wild_grass', 'grass_tuft', 'fol_tall_wild_grass', 'fol_fern_clump']), x, -.2, edgeZ(x) + rr(.05, 1.1), rr(.45, 1.25), rr(.6, 1)); }
   for (let i = 0; i < 34; i++) { const side = i % 2 ? 1 : -1, x = side * rr(14.5, 34), z = rr(-.2, 13); tuft(pick(['pine', 'pine2', 'pine', 'fol_dense_bush']), x, -.4, Math.max(z, edgeZ(x) + .4), rr(5, 13) * (Math.abs(x) < 18 ? .6 : 1), rr(.45, .8)); }
-  for (const [k, l] of Object.entries(edge)) front.push(cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: k.startsWith('pine') ? .1 : .09 }));
+  // the forest closing in on both sides: one jittered tree per patch, small by the path and towering further out
+  const GROVE = ['pine', 'pine2', 'pine', 'fol_round_canopy_tree', 'fol_wide_branching_tree', 'fol_slim_canopy_tree', 'fol_banyan_tree'];
+  for (const side of [-1, 1]) for (let d = 10.8; d < 40; d += 2.2) for (let gz = -.5; gz < 22; gz += 2.4) {
+    const x = side * (d + rr(-1, 1)), z = Math.max(gz + rr(-1.2, 1.2), edgeZ(x) + .4), out = smooth(11, 24, d);
+    const low = z > 2.5 && d < 16.5;   // nothing tall between the camera and where the drifter can walk
+    if (R() < .07) continue;
+    if (!low) tuft(pick(GROVE), x, -.5, z, rr(4.6, 7.4) + out * rr(4, 8), rr(.34, .72));
+    for (let i = 0; i < 2; i++) tuft(pick(['fol_dense_bush', 'fol_fern_clump', 'fol_low_wide_bush', 'fol_young_tree', 'fol_tall_wild_grass']), x - side * rr(.2, 1.8), -.25, z + rr(-1, 1.2), rr(.8, low ? 1.8 : 2.6), rr(.45, .85));
+  }
+  // forest floor: undergrowth over the whole ledge, thinning to nothing on the trail
+  for (let i = 0; i < 420; i++) { const x = rr(-12, 12), z = rr(.4, 21); if (Math.abs(x - ROPE.x * Math.max(0, 1 - z / 18)) < 2.4 || z < edgeZ(x) + .5) continue;
+    tuft(pick(['grass_tuft', 'fol_fern_clump', 'grass_tuft', 'fol_tall_wild_grass']), x, -.12, z, rr(.25, Math.abs(x) > 7 ? 1 : .6), rr(.5, .9)); }
+  for (const [k, l] of Object.entries(edge)) front.push(cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }));
   front.push(...slope);
+  const bough = () => canvas(384, 256, g => { // grows from the top left corner
+    const leaf = (x, y, r) => { g.fillStyle = pick(['#06100f', '#0a1a17', '#0e231d', '#12291f']); g.beginPath(); g.ellipse(x, y, r, r * .46, rr(-.2, 1.3), 0, 7); g.fill();
+      if (R() < .12) { g.fillStyle = 'rgba(120,150,210,.30)'; g.fillRect(x - r * .5 | 0, y + r * .2 | 0, r | 0, 2); } };
+    for (const [ex, ey, w] of [[350, 40, 9], [270, 118, 8], [168, 176, 7], [70, 225, 6], [215, 20, 5]]) {
+      g.strokeStyle = '#080b0d'; g.lineWidth = w; g.beginPath(); g.moveTo(-10, -10); g.quadraticCurveTo(ex * .55, ey * .2, ex, ey); g.stroke();
+      for (let i = 0; i < 190; i++) { const t = .12 + R() * .9, x = 2 * (1 - t) * t * ex * .55 + t * t * ex, y = 2 * (1 - t) * t * ey * .2 + t * t * ey, sp = 28 * (1.15 - t * .7); leaf(x + rr(-sp, sp), y + rr(-sp * .4, sp), rr(5, 11)); } }
+    for (let i = 0; i < 650; i++) { const a = R() * R(); leaf(a * 300 + rr(-10, 30), R() * R() * 130 * (1 - a) + rr(-8, 10), rr(7, 14)); } });
+  const boughs = [-1, 1].map(side => { const t = tex(bough(), true), m = new T.Mesh(new T.PlaneGeometry(6, 4).translate(3, -2, 0), new T.MeshBasicMaterial({ map: t, alphaTest: .25, side: T.DoubleSide, fog: false }));
+    m.scale.x = -side; m.userData.side = side; grp.add(m); front.push(m); return m; });
   // growth clinging to the face and standing at its foot, for the climb
   for (let gx = -26; gx < 34; gx += 6) for (let gy = -3; gy > -30; gy -= 4.4) { // one jittered plant per patch of rock, so none line up
     const x = gx + rr(-2.8, 2.8), y = gy + rr(-2.1, 2.1); if (R() < .3 || Math.abs(x - ROPE.x) < 2.2) continue;
@@ -320,7 +341,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const API = {
     objects, rope, climb: null,
     spawn: { x: OX - 1, z: OZ + 8 },
-    bounds: { x0: OX - 12, x1: OX + 12, z0: OZ + .7, z1: OZ + 14.8 },
+    bounds: { x0: OX - 8.5, x1: OX + 8.5, z0: OZ + .7, z1: OZ + 14.8 },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .004,
     grab() { API.climb = { y: -.6 }; swing.amp = swing.ph = 0; },
     move(dir, dt, fast) { const c = API.climb; if (!c) return null;
@@ -333,13 +354,15 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     pose(P, pos, tgt) {
       const c = API.climb, tall = Math.max(1, 1.35 / (innerWidth / innerHeight)); // pull back on narrow screens
       if (c) { pos.set(OX + ROPE.x + 2.5, c.y + 3.2, OZ + rz - 14 * Math.min(1.5, tall)); tgt.set(OX + ROPE.x + .6, c.y + .4, OZ + rz); return Math.PI; }
-      const x = (P.x - OX) * .75, z = P.z - OZ;
+      const x = (P.x - OX) * .6, z = P.z - OZ;
       pos.set(OX + x, 8.8, OZ + z + 13); tgt.set(OX + x, tall > 1.5 ? 2.2 : 3.5, OZ + z - 13); return 0;
     },
     update(t, cam, fog, rain, flash) {
       const c = !!API.climb;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       bend();
+      { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // pinned just inside the top corners of the view
+        for (const m of boughs) { const s = m.userData.side; m.position.set(cam.x - OX + s * (hw + .35), 11.9, cam.z - OZ - 9); m.scale.set(-s * k, k, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
       wall.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c;

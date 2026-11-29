@@ -10,7 +10,7 @@ Notable changes to the **Drifter's Tale** field build, newest first.
 - Hold Shift while climbing down to slide faster; the rope and drifter swing, then settle.
 - A rope down the rock face: press E to take hold, then S to climb down into the city or W to climb back up. On touch, drag down or up.
 - Moonlit sea with a shimmering reflection, layered mountain ranges, islands with a turning lamp, pine slopes, drifting mist, city smoke, birds and fireflies.
-- Dense tree crowns below the lip and swaying grass and pines framing the ledge.
+- Dense tree crowns below the lip, forest closing in on both sides of the ledge, thick undergrowth and boughs hanging overhead.
 
 ## [2026-11-29] — Cleaner front screen
 
