@@ -294,6 +294,17 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   // the ledge's own foliage stays up while you climb, so there is still a treeline above you
   for (const [k, l] of Object.entries(edge)) { const m = cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }); m.userData.keep = true; front.push(m); }
   front.push(...slope);
+  // climb-only treeline behind the ledge: fills the empty middle so the skyline above the lip is never bare.
+  // Hidden on the ledge itself (it would stand between the camera and the drifter), with a thin gap left for the trail.
+  const back = {}, bpush = (k, x, y, z, h, s) => (back[k] = back[k] || []).push([x, y, z, h * img[k].width / img[k].height, h, s]);
+  for (let z = 4; z < 34; z += 2.1) for (let x = -34; x < 34; x += 2.6) {
+    const px = x + rr(-1.2, 1.2), pz = z + rr(-1, 1);
+    if (R() < .1 || (Math.abs(px - ROPE.x * Math.max(0, 1 - pz / 18)) < 1.7 && pz < 16)) continue;
+    bpush(pick(GROVE), px, -.6, pz, rr(5, 8.5) + smooth(4, 30, pz) * rr(2, 6), rr(.3, .65));
+  }
+  for (let i = 0; i < 160; i++) { const x = rr(-22, 22), z = rr(1.2, 9); if (Math.abs(x - ROPE.x) < 2.2 && z < 6) continue;
+    bpush(pick(['fol_dense_bush', 'fol_fern_clump', 'fol_low_wide_bush', 'fol_young_tree', 'fol_tall_wild_grass']), x, -.3, Math.max(z, edgeZ(x) + .6), rr(1.2, 3), rr(.4, .75)); }
+  const backdrop = Object.entries(back).map(([k, l]) => cards(l.sort((a, b) => b[2] - a[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: .1 }));
   const bough = () => canvas(384, 256, g => { // grows from the top left corner
     const leaf = (x, y, r) => { g.fillStyle = pick(['#06100f', '#0a1a17', '#0e231d', '#12291f']); g.beginPath(); g.ellipse(x, y, r, r * .46, rr(-.2, 1.3), 0, 7); g.fill();
       if (R() < .12) { g.fillStyle = 'rgba(120,150,210,.30)'; g.fillRect(x - r * .5 | 0, y + r * .2 | 0, r | 0, 2); } };
@@ -368,6 +379,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
       wall.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
+      for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
       winA.material.opacity = .88 + .12 * Math.sin(t * 1.3); winB.material.opacity = .7 + .3 * Math.sin(t * 2.9 + 2);
       beacon.material.opacity = Math.sin(t * 2.4) > -.1 ? 1 : .12;
       for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1); }
