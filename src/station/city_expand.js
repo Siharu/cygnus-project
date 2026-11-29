@@ -65,6 +65,17 @@ export function expand(seed = 0x5EA17) {
   const prop = (k, x, z) => out.props.push([k, x, z]);
   const green = (k, x, z, h) => { out.green.push([k, x, z, +h.toFixed(2)]); };
 
+  // A row is filled from the west and stops wherever the next building would not fit. Share out what is left over so
+  // that its last building meets the east pavement too, and both sides of a north-south street have a straight front.
+  function square(line, edge) {
+    const n = line.length; if (n < 2) return;
+    const end = line[n - 1].t, extra = edge - (end.x + end.rx);
+    if (extra < .2 || extra > 9) return;                      // a big hole is a hole: leave it
+    const dx = i => extra * i / (n - 1);
+    if (line.some(({ t }, i) => NOTES.some(([, x, z]) => Math.abs(x - t.x - dx(i)) < t.rx + 1.4 && Math.abs(z - t.z) < t.rz + 1.4))) return;
+    line.forEach(({ b, t }, i) => { b[1] = +(b[1] + dx(i)).toFixed(2); t.x = b[1]; });
+  }
+
   // ---------- blocks ----------
   CELLS_Z.forEach(([z0, z1], j) => CELLS_X.forEach(([x0, x1], i) => {
     const kind = PLAN[j][i]; if (kind === '.') return;
@@ -89,7 +100,7 @@ export function expand(seed = 0x5EA17) {
     // rows of buildings, each row sharing a south frontage, filled from the south edge of the block northwards
     let zs = z1 - .8, last = '';
     for (let row = 0; row < 8; row++) {
-      let x = x0 + .8 + rr(0, 1.5), depth = 0;
+      let x = x0 + .8 + rr(0, 1.5), depth = 0; const line = [];
       for (let tries = 0; tries < 24; tries++) {
         let k = pick(KINDS[kind]); if (k === last) k = pick(KINDS[kind]);
         const f = foot(k);
@@ -100,9 +111,11 @@ export function expand(seed = 0x5EA17) {
         if (!free(cx, cz, Math.min(fa, fb) * .3)) { x += 2; continue; }
         const lit = R() < .07 ? [[+rr(.28, .72).toFixed(2), +rr(.45, .68).toFixed(2)]] : null;
         out.buildings.push([k, cx, cz, flip ? 1 : 0, lit]); claim(cx, cz, fa / 2, fb / 2); last = k;
+        line.push({ b: out.buildings[out.buildings.length - 1], t: taken[taken.length - 1] });
         x += fa + (kind === 'R' ? rr(2.5, 6) : rr(.5, 1.6)); depth = Math.max(depth, fb);
       }
       if (!depth) { zs -= 2; if (zs < z0 + 5) break; continue; }
+      square(line, x1 - .8);
       zs -= depth + (kind === 'R' ? rr(4, 6) : rr(3.4, 4.8));      // back lanes wide enough to be seen in
     }
     scatter(CLUTTER[kind], x0, z0, x1, z1, kind === 'R' ? 16 : 9, prop);

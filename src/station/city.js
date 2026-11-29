@@ -176,18 +176,39 @@ export async function buildCity(ctx, progress = () => {}) {
   }
 
   // ---------- lamps ----------
+  // which way the road lies from a lamp's foot: straight across its own street, along one of the two ground axes
+  const roadDir = (x, z) => {
+    if (z > SHORE.prom - 4) return [0, 1];                      // the sea front: over the promenade
+    let best = [1e9];
+    for (const r of [0, ...ROADS_X]) if (Math.abs(r - x) < best[0]) best = [Math.abs(r - x), Math.sign(r - x) || 1, 0];
+    for (const r of [9.5, ...ROADS_Z]) if (Math.abs(r - z) < best[0]) best = [Math.abs(r - z), 0, Math.sign(r - z) || 1];
+    return [best[1], best[2]];
+  };
+  // An upright plane running from the post (on x, z) towards (dx, dz). The art is drawn with its arm level across
+  // the screen; laid out like this the post stays vertical and the arm follows the isometric ground axis.
+  function lampPost(x, z, dx, dz) {
+    const { m, unit, w, h } = dims('p59'), foot = warped('p59', .76, .96), top = warped('p59', .26, .1);
+    const at = (u, v) => [(foot[0] - u) * w / .7071, (foot[1] - v) * h / .8165];   // distance along the arm, height
+    const pos = [], uv = [];
+    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const [t, y] = at(u, v); pos.push(dx * t, y, dz * t); uv.push(u, 1 - v); }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex([0, 2, 1, 1, 2, 3]);
+    const mat = new T.MeshBasicMaterial({ map: tex('p59'), alphaTest: .4, side: T.DoubleSide, fog: true });
+    const s = new T.Mesh(g, mat); s.position.set(OX + x, 0, OZ + z); s.frustumCulled = false;
+    const right = dx - dz > 0;                                  // does the arm run to the right on screen?
+    s.userData = { x: OX + x, z: OZ + z, w, h, c: 1 - foot[1], ax: right ? 1 - foot[0] : foot[0], mat, key: 'city_p59' };
+    sc.add(s); SPR.push(s); fadeable(s);
+    const [t, y] = at(...top);
+    return { x: x + dx * t, z: z + dz * t, y };                 // where the lamp head hangs
+  }
   const lamps = [];
   for (const [x, z, dead] of [...L.LAMPS, ...E.lamps]) {
-    const { w, h } = dims('p59'), flip = x > 0, foot = warped('p59', .76, .96), top = warped('p59', .26, .1);
-    // the art has its post on the right and its head on the left; the post stands on (x, z)
-    const s = sprite('p59', x, z, h, w, flip ? 1 - foot[0] : foot[0], 1 - foot[1], 0, flip);
-    const out = (foot[0] - top[0]) * w, up = (foot[1] - top[1]) * h;   // from the foot to the lamp head
-    fadeable(s); circ.push({ x: OX + x, z: OZ + z, r: .32 });
+    const [dx, dz] = roadDir(x, z), hd = lampPost(x, z, dx, dz);
+    circ.push({ x: OX + x, z: OZ + z, r: .32 });
     if (dead) continue;
-    const head = viewPt(new T.Vector3(OX + x, 0, OZ + z), (flip ? out : -out), up, 1.2);
-    // ground point under the head (for the light it throws)
-    const side = (flip ? out : -out) * .7071, lx = x + side, lz = z - side;
-    lamps.push({ x: OX + x, z: OZ + z, head, glow: flare(head, 2.6, 0xffc27a, .6), pool: pool(lx, lz, 11, 0xffae60, .2), light: lightAt(lx, lz, 0xffbd78, .95, 12), k: 1, ph: R() * 9 });
+    const head = viewPt(new T.Vector3(OX + hd.x, hd.y, OZ + hd.z), 0, 0, 1.2);
+    lamps.push({ x: OX + x, z: OZ + z, head, glow: flare(head, 2.6, 0xffc27a, .6), pool: pool(hd.x, hd.z, 11, 0xffae60, .2), light: lightAt(hd.x, hd.z, 0xffbd78, .95, 12), k: 1, ph: R() * 9 });
   }
   // the one lit machine, and the mast's beacon
   const vendGlow = flare(viewPt(new T.Vector3(OX, 0, OZ - 29), 0, 1.7, 1.2), 3.4, 0xff8a70, .45);

@@ -6,10 +6,12 @@
 //   BI.layout(id)  BI.preload(id)  BI.ready(id)  BI.show(id)  BI.hide()  BI.update(t)
 
 import { HUB } from './interiors_hub_layout.js';
+import { fitDefs, fitTexture } from './iso_fit.js';
 const url = k => new URL('../../assets/game/interior_hub/' + k + '.png', import.meta.url).href;
 
 export function createBuildingInterior(T, sc, IX, IZ, sol) {
   const { DEFS, ROOMS } = HUB;
+  fitDefs(DEFS);
   const loader = new T.TextureLoader();
 
   // ---------- textures (lazy; a sprite stays hidden until its image has loaded) ----------
@@ -19,7 +21,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     let e = TX[id];
     if (!e) {
       e = TX[id] = { ready: false, cbs: [] };
-      e.t = loader.load(url(k), () => { e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
+      e.t = loader.load(url(k), loaded => { fitTexture(loaded, DEFS[k]); e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
         () => console.error('interiors_hub: failed to load', k));
       e.t.magFilter = T.LinearFilter; e.t.minFilter = T.LinearMipmapLinearFilter;
       if (flip) { e.t.wrapS = T.RepeatWrapping; e.t.repeat.x = -1; e.t.offset.x = 1; }

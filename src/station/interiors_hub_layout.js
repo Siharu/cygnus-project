@@ -98,7 +98,7 @@ export const HUB = {
     {"k":"booth_p_guard_desk","x":-4.19,"z":-1.48,"flip":true,"solid":[1.06,1.06]},
     {"k":"booth_p_swivel_stool","x":-1.09,"z":-1.18},
     {"k":"booth_p_barrier_control","x":-1.28,"z":-4.77,"solid":[0.48,0.48]},
-    {"k":"booth_p_key_cabinet","y":3.24,"x":-3.85,"z":-5.2},
+    {"k":"booth_p_key_cabinet","y":3.24,"x":-3.85,"z":-5.2,"flip":true},
     {"k":"booth_p_electric_heater","x":-4.92,"z":3.25,"flip":true,"solid":[0.68,0.68]},
     {"k":"booth_p_field_telephone","y":4.39,"x":-5.2,"z":3.44,"flip":true},
    ],
@@ -310,7 +310,7 @@ export const HUB = {
     {"k":"ruin_p_rusted_bed","x":-4.74,"z":-2.12,"flip":true,"solid":[1.03,1.03]},
     {"k":"ruin_p_dead_tree","x":-0.3,"z":-1.21,"solid":[1.06,1.06]},
     {"k":"ruin_p_rubble_pile","x":3.03,"z":0.91,"solid":[1.03,1.03]},
-    {"k":"ruin_p_cracked_sink","y":2.09,"x":-5.72,"z":3.65},
+    {"k":"ruin_p_cracked_sink","y":2.09,"x":-5.72,"z":3.65,"flip":true},
     {"k":"ruin_p_hanging_vine","y":6.74,"x":-0.91,"z":-5.72},
    ],
    io: [

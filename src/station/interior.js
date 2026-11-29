@@ -9,12 +9,14 @@
 
 import { LAYOUT } from './interior_layout.js';
 import { PROPS, PROP_SIZE } from './props.js';
+import { fitDefs, fitTexture } from './iso_fit.js';
 const purl = k => new URL('../../assets/game/props/' + k + '.png', import.meta.url).href;
 
 const url = k => new URL('../../assets/game/interior/' + k + '.png', import.meta.url).href;
 
 export function createInterior(T, sc, IX, IZ, sol) {
   const { DEFS, ROOMS } = LAYOUT;
+  fitDefs(DEFS);
   const loader = new T.TextureLoader();
 
   // ---------- textures (lazy; sprites stay hidden until their image has loaded) ----------
@@ -24,7 +26,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     let e = TX[id];
     if (!e) {
       e = TX[id] = { ready: false, cbs: [] };
-      e.t = loader.load(url(k), () => { e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
+      e.t = loader.load(url(k), loaded => { fitTexture(loaded, DEFS[k]); e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
         () => console.error('interior: failed to load', k));
       e.t.magFilter = T.LinearFilter; e.t.minFilter = T.LinearMipmapLinearFilter;
       if (flip) { e.t.wrapS = T.RepeatWrapping; e.t.repeat.x = -1; e.t.offset.x = 1; }
