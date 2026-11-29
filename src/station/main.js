@@ -586,8 +586,8 @@ function anim(dt,t){
  if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}
  else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
  else if(onRope&&ROPE_FRAMES){
-  const seq=P.climbV<0?ROPE_FRAMES.up:ROPE_FRAMES.down;
-  if(P.climbV&&seq.length){const fps=P.slide?45:30,step=Math.floor(t*fps)%seq.length;dtex=seq[step]}
+  const seq=P.slide&&P.climbV>0?ROPE_FRAMES.slide:P.climbV<0?ROPE_FRAMES.up:ROPE_FRAMES.climb;
+  if(P.climbV&&seq.length){const step=Math.floor(t*30)%seq.length;dtex=seq[step]}
   else if(ROPE_FRAMES.hold.length)dtex=ROPE_FRAMES.hold[0];
  }
  else if(onRope){an='swinging';fr=Math.floor(t*7)%6}
