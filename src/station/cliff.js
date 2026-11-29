@@ -5,7 +5,8 @@
 //   const CLIFF = await buildCliff({ T, sc, IM }, progress)
 //   CLIFF.objects  .spawn  .bounds  .amb  .fog  .fogD  .rope   CLIFF.climb: null on the ledge, else { y }
 //   CLIFF.grab()            take hold of the rope
-//   CLIFF.move(dir, dt)     dir +1 down, -1 up -> 'bottom' | 'top' | null
+//   CLIFF.move(dir, dt, fast)  dir +1 down, -1 up -> 'bottom' | 'top' | null; fast slides down and sets the rope swinging
+//   CLIFF.sway()            -> { x: sideways offset at the climber (world), tilt: roll for the sprite }
 //   CLIFF.pose(P, pos, tgt) camera for this frame -> azimuth
 //   CLIFF.update(t, camPos, fogColor, rain, flash)   CLIFF.setVisible(bool)
 import { createSky, SKY_GLSL } from './city_sea.js';
@@ -294,11 +295,20 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   front.push(box(.28, 1.3, .28, wood, ROPE.x + .7, .6, rz + .9), box(.42, .16, .42, hemp, ROPE.x + .7, .95, rz + .9));
   for (let i = 0; i < 3; i++) { const c = new T.Mesh(new T.TorusGeometry(.34 - i * .05, .055, 4, 14).rotateX(Math.PI / 2), hemp); c.position.set(ROPE.x + .3, .07 + i * .07, rz + 1); grp.add(c); front.push(c); }
   front.push(box(.09, .07, 1.1, hemp, ROPE.x, .06, rz + .5));
-  const line = box(.11, DEPTH + 14, .11, hemp, ROPE.x, -(DEPTH + 14) / 2 + .2, rz - .62);
-  for (let y = -1; y > -DEPTH - 12; y -= 1.4) box(.2, .22, .2, knot, ROPE.x, y, rz - .62);
-  const knots = grp.children.slice(grp.children.indexOf(line));
+  // the rope hangs in short lengths so it can bend when it swings
+  const TOP = .2, LONG = DEPTH + 14, strands = Array.from({ length: Math.ceil(LONG) }, () => box(.11, 1.06, .11, hemp, ROPE.x, 0, rz - .62));
+  const knotted = []; for (let y = -1; y > -DEPTH - 12; y -= 1.4) knotted.push(box(.2, .22, .2, knot, ROPE.x, y, rz - .62));
+  const knots = [...strands, ...knotted];
   const lantern = glow('255,180,90', ROPE.x + .7, 1.4, rz + .9, 1.7, 1.7, .65);
   front.push(lantern);
+
+  // swing: a pendulum from the lip, pumped by sliding and dying away afterwards
+  const swing = { amp: 0, ph: 0 };
+  const offset = () => { const c = API.climb; return c ? swing.amp * Math.sin(swing.ph) * Math.min(1, (TOP - c.y) / 9) : 0; };
+  const bend = () => { const c = API.climb, grip = c ? Math.max(1, TOP - c.y - 1) : 1, off = offset();
+    const at = y => { const k = (TOP - y) / grip; return ROPE.x + off * (k < 1 ? k : 1 + (k - 1) * .25 * Math.exp(1 - k)); }; // taut to the hands, trailing below
+    strands.forEach((m, i) => { const y = TOP - i - .5, a = at(y + .5), b = at(y - .5); m.position.x = (a + b) / 2; m.position.y = y; m.rotation.z = Math.atan(b - a); });
+    for (const m of knotted) m.position.x = at(m.position.y); };
 
   sc.add(grp);
   progress(1, 'There is a way down.');
@@ -312,10 +322,13 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     spawn: { x: OX - 1, z: OZ + 8 },
     bounds: { x0: OX - 12, x1: OX + 12, z0: OZ + .7, z1: OZ + 14.8 },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .004,
-    grab() { API.climb = { y: -.6 }; },
-    move(dir, dt) { const c = API.climb; if (!c) return null; c.y -= dir * dt * 4.2;
+    grab() { API.climb = { y: -.6 }; swing.amp = swing.ph = 0; },
+    move(dir, dt, fast) { const c = API.climb; if (!c) return null;
+      const slide = fast && dir > 0; c.y -= dir * dt * (slide ? 9.5 : 4.2);
+      swing.amp += ((slide ? 2.3 : 0) - swing.amp) * Math.min(1, dt * (slide ? 1.5 : .6)); swing.ph += dt * 3.2;
       if (c.y > 0) { API.climb = null; return 'top'; } if (c.y < -DEPTH) { c.y = -DEPTH; return 'bottom'; } return null; },
     hang: { x: OX + ROPE.x, z: OZ + rz - .85 },
+    sway() { const c = API.climb, x = offset(); return { x, tilt: c ? -Math.atan(x / Math.max(3, TOP - c.y)) * 1.6 : 0 }; },
     reset() { API.climb = null; },
     pose(P, pos, tgt) {
       const c = API.climb, tall = Math.max(1, 1.35 / (innerWidth / innerHeight)); // pull back on narrow screens
@@ -326,8 +339,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     update(t, cam, fog, rain, flash) {
       const c = !!API.climb;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
+      bend();
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
-      wall.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c; line.visible = c;
+      wall.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c;
       winA.material.opacity = .88 + .12 * Math.sin(t * 1.3); winB.material.opacity = .7 + .3 * Math.sin(t * 2.9 + 2);
       beacon.material.opacity = Math.sin(t * 2.4) > -.1 ? 1 : .12;
