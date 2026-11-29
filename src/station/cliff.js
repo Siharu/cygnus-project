@@ -314,7 +314,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   for (let row = 0; row < 7; row++) {
     const y = -3.5 - row * 5.2;
     for (const side of [-1, 1]) {
-      const x = ROPE.x + side * rr(9.2, 13.2);
+      const x = ROPE.x + side * rr(7.0, 9.2);
       const treeH = rr(7.2, 11.5);
       const tree = prop(pick(ropeGrove), x, y - 1.1, surf(x, y - 1.1) - 1.15,
         treeH, rr(.42, .58));
