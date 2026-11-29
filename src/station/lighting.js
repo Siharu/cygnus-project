@@ -121,7 +121,7 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl, look = {
   L.update = (t, dt, e) => {
     const W = e.WX;
     // moon azimuth swings slowly; shadows re-bake only when it has moved a few degrees
-    const a = A + (look.cast ? .2 : AMP) * Math.sin(t * 2 * Math.PI / PERIOD);
+    const a = A + (look.cast ? .08 : AMP) * Math.sin(t * 2 * Math.PI / PERIOD);
     L.dir.x = Math.cos(a); L.dir.z = Math.sin(a); L.ang2 = Math.atan2(-L.dir.z, L.dir.x);
     dl.position.set(-L.dir.x * 26, 24, -L.dir.z * 26);
     if (e.vis && Math.abs(a - baked) > .045) bake(a);

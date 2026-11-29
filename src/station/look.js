@@ -4,11 +4,13 @@
 //   cast   trees and bushes throw their own silhouette across the ground (lighting.js)
 //   haze   aerial perspective: things farther from the camera sink into coloured air
 //   mist   banks of ground mist standing between the trunks
+// shadows fall away from the overlook's moon (cliff.js: x .27, z -.95), i.e. toward the lower left of the station screen
+const MOON = Math.atan2(.954, -.273);
 export const LOOKS = {
   classic: { cast: false, haze: null, mist: 0, grade: 0 },
-  shadows: { cast: true, len: .9, dark: .78, angle: .12, moon: [1.35, 1.45, 1.55], haze: null, mist: 0, grade: 0 },
-  deep:    { cast: true, len: 1.05, dark: .82, angle: .12, moon: [1.5, 1.72, 1.95], haze: { color: [.2, .34, .47], near: 34, far: 58, amt: .88 }, mist: 85, mistColor: 0x9cc0d8, mistA: .2, grade: 1 },
-  ember:   { cast: true, len: 1.7, dark: .8, angle: -.1, moon: [1.7, 1.45, 1.3], haze: { color: [.55, .3, .27], near: 33, far: 60, amt: .84 }, mist: 65, mistColor: 0xe8ac88, mistA: .17, grade: 1,
+  shadows: { cast: true, len: .9, dark: .78, angle: MOON, moon: [1.35, 1.45, 1.55], haze: null, mist: 0, grade: 0 },
+  deep:    { cast: true, len: 1.05, dark: .82, angle: MOON, moon: [1.5, 1.72, 1.95], haze: { color: [.2, .34, .47], near: 34, far: 58, amt: .88 }, mist: 85, mistColor: 0x9cc0d8, mistA: .2, grade: 1 },
+  ember:   { cast: true, len: 1.7, dark: .8, angle: MOON, moon: [1.7, 1.45, 1.3], haze: { color: [.55, .3, .27], near: 33, far: 60, amt: .84 }, mist: 65, mistColor: 0xe8ac88, mistA: .17, grade: 1,
              sky: 0x8a6a80, sun: 0xff9a62, sunI: 2.2, amb: [1.12, .96, .9] },
 };
 const asked = (location.search.match(/[?&]look=(\w+)/) || [])[1];
