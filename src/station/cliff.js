@@ -307,6 +307,36 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     prop(pick(['fol_fern_clump', 'fol_low_wide_bush', 'grass_tuft', 'fol_dense_bush']), x, y, surf(x, y) - .35, rr(.8, 2.2), rr(.3, .5)).userData.cling = true; }
   for (let i = 0; i < 46; i++) { const x = rr(-34, 40); prop(pick(TREES), x, -DEPTH - rr(8, 15), surf(x, -DEPTH - 10) - rr(1, 4), rr(7, 12), rr(.28, .46)); }
   for (let i = 0; i < 26; i++) { const x = rr(-24, 32); if (Math.abs(x - ROPE.x) < 3.4) continue; const y = rr(-30, -3); prop(pick(PLANTS.slice(5)), x, y, surf(x, y) - 1.5, rr(1.4, 3), rr(.5, .75)).userData.cling = true; }
+  // A close layer of trees and cliff props for the rope camera. The camera tracks the
+  // climber down the wall, so stagger the vegetation in vertical bands on both sides.
+  const ropeGrove = ['pine', 'pine2', 'fol_round_canopy_tree', 'fol_slim_canopy_tree',
+    'fol_wide_branching_tree', 'fol_banyan_tree'];
+  for (let row = 0; row < 7; row++) {
+    const y = -3.5 - row * 5.2;
+    for (const side of [-1, 1]) {
+      const x = ROPE.x + side * rr(9.2, 13.2);
+      const treeH = rr(7.2, 11.5);
+      const tree = prop(pick(ropeGrove), x, y - 1.1, surf(x, y - 1.1) - 1.15,
+        treeH, rr(.42, .58));
+      tree.userData.cling = true;
+
+      const bx = x - side * rr(1.4, 2.8), by = y - .7;
+      const bush = prop(pick(['fol_dense_bush', 'fol_fern_clump', 'fol_low_wide_bush']),
+        bx, by, surf(bx, by) - .9, rr(2.1, 3.8), rr(.42, .62));
+      bush.userData.cling = true;
+
+      // Exposed stones and tufts break up the repeated tree silhouettes.
+      const px = x - side * rr(2.2, 3.5), py = y - rr(.8, 2.1);
+      if (row % 2 === 0) {
+        const stone = prop(pick(['rok_01', 'rok_02', 'rok_03', 'rok_04']),
+          px, py, surf(px, py) - .72, rr(1.1, 2.1), rr(.48, .72));
+        stone.userData.cling = true;
+      }
+      const grass = prop('fol_tall_wild_grass', x + side * rr(.6, 1.7), y + .2,
+        surf(x + side * 1.2, y + .2) - .55, rr(1.8, 3.2), rr(.38, .55));
+      grass.userData.cling = true;
+    }
+  }
   const cling = grp.children.filter(m => m.userData.cling);
 
   // the rope, tied off to a post at the lip
