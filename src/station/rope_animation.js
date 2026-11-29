@@ -21,12 +21,10 @@ function loadFrame(T, url, name) {
 
 async function loadSequence(T, action) {
   const base = new URL(ROOT + action + '/', import.meta.url);
-  const frames = [];
-  for (let i = 1; i <= FRAME_COUNT; i++) {
-    const name = action + '_' + String(i).padStart(3, '0') + '.png';
-    frames.push(await loadFrame(T, new URL(name, base).href, name));
-  }
-  return frames;
+  return Promise.all(Array.from({ length: FRAME_COUNT }, (_, index) => {
+    const name = action + '_' + String(index + 1).padStart(3, '0') + '.png';
+    return loadFrame(T, new URL(name, base).href, name);
+  }));
 }
 
 export async function loadRopeClimbFrames(T) {
