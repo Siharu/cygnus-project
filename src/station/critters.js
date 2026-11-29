@@ -1,6 +1,7 @@
 // ===== DRIFTER — CRITTERS (small wildlife for Silvan and the station treeline) =====
 // frogs      sit and croak on the banks; leap into the water (or hop away) when you get close
-// birds      peck in small flocks; the whole flock lifts off when disturbed, or when rain sets in
+// birds      peck in small flocks on the ground, or sit on rooflines / pipes / dish rims (habitat.perches);
+//            the whole flock lifts off when disturbed, or when rain sets in
 // squirrels  dart back and forth across the trail; bolt for cover and stay hidden for a while
 // moths      circle the lamps (they leave in heavy rain)
 // fish       shadows drifting in the river, with the occasional jump
@@ -11,7 +12,11 @@
 // API:  const C = createCritters({ T, sc, habitat, sfx })
 //   C.update(t, dt, { P, rain, hush, tint })   C.setVisible(bool)   C.counts   C.list (for testing)
 // habitat: { frogs:[{x,z,wx?,wz?}], birds:[{x,z,n}], squirrels:[{ax,az,bx,bz}], moths:[{x,y,z}],
-//            eyes:[{x,y,z}], fish:[{x,off}], river?:{zc(x),hw(x),ox}, elev?(x,z) }
+//            eyes:[{x,y,z}], fish:[{x,off}], river?:{zc(x),hw(x),ox}, elev?(x,z),
+//            perches?:[{x,y,z,gx,gz,sr,g}] }
+// perches: world points (y = absolute height) where a bird sits, built from the PNG art by perches.js.
+//          gx,gz = the building's ground anchor (birds react to you walking up to the building, not to their own x/z),
+//          sr = how close you may come before they leave, g = group id (the birds of one roof leave together).
 
 const PAL = {
   k: '#0b120f', g: '#6f9a4a', G: '#466b34', y: '#c9c27a', w: '#f1ead2', b: '#8a6a48', B: '#5b4430',
@@ -70,6 +75,8 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
 
   for (const f of H.frogs || []) add('frog', { x: f.x, z: f.z, hx: f.x, hz: f.z, w: f.wx === undefined ? null : [f.wx, f.wz], state: 'sit', left: Math.random() < .5, next: rand(1, 8), croak: 0, k: 0 });
   (H.birds || []).forEach((b, flock) => { for (let i = 0; i < b.n; i++) { const x = b.x + rand(-1.8, 1.8), z = b.z + rand(-1.2, 1.2); add('bird', { x, z, hx: x, hz: z, flock, state: 'peck', left: Math.random() < .5, next: rand(.4, 2), k: 0 }); } });
+  // birds on rooflines, pipes and dish rims. abs: y is an absolute height (not "above the ground"); home: where it returns to after a flight
+  (H.perches || []).forEach((p, i) => add('bird', { x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, hy: p.y, gx: p.gx, gz: p.gz, sr: p.sr, abs: true, home: 'perch', flock: 'r' + (p.g || i), state: 'perch', left: Math.random() < .5, next: rand(.6, 4), k: 0 }));
   for (const q of H.squirrels || []) add('squirrel', { x: q.ax, z: q.az, ends: [[q.ax, q.az], [q.bx, q.bz]], at: 0, state: 'sit', left: false, next: rand(2, 9), k: 0 });
   for (const l of H.moths || []) for (let i = 0; i < 3; i++) add('moth', { x: l.x, z: l.z, lamp: l, a: Math.random() * 9, sp: rand(1.3, 2.6), r: rand(.5, 1.5) }, { fog: false });
   for (const e of H.eyes || []) add('eyes', { x: e.x, z: e.z, y: e.y, next: rand(0, 6), open: false }, { fog: false, depthTest: false, transparent: true });
@@ -125,7 +132,8 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
       return true;
     },
     bird(c, dt, e, d) {
-      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && e.rain < .35 && dist({ x: c.hx, z: c.hz }, e.P.x, e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = 0; c.state = 'peck'; } return false; }
+      // back after a flight (only when you are far away): ground birds to the ground, roof birds to their roof
+      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && e.rain < .35 && Math.hypot((c.gx ?? c.hx) - e.P.x, (c.gz ?? c.hz) - e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = c.hy || 0; c.state = c.home || 'peck'; } return false; }
       if (c.state == 'ready') { c.next -= dt; if (c.next <= 0) c.state = 'fly'; return true; }
       if (c.state == 'fly') {
         c.k += dt; c.x += c.vx * dt; c.z += c.vz * dt; c.y += (2.2 + c.k * 3.5) * dt;
@@ -133,12 +141,18 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
         if (c.k > 3) { c.state = 'gone'; c.gone = rand(22, 45); }
         return true;
       }
-      if (d < 5.5 || e.rain > .45) {                                   // one startles, the whole flock goes
-        for (const o of list) if (o.kind == 'bird' && o.flock == c.flock && o.state == 'peck') {
-          const a = Math.atan2(o.z - e.P.z, o.x - e.P.x) + rand(-.7, .7), v = rand(3.5, 6);
+      if (d < (c.sr || 5.5) || e.rain > .45) {                          // one startles, the whole flock (or the whole roof) goes
+        for (const o of list) if (o.kind == 'bird' && o.flock == c.flock && (o.state == 'peck' || o.state == 'perch')) {
+          const a = Math.atan2((o.gz ?? o.z) - e.P.z, (o.gx ?? o.x) - e.P.x) + rand(-.7, .7), v = rand(3.5, 6);
           o.state = 'ready'; o.next = rand(0, .3); o.k = 0; o.vx = Math.cos(a) * v; o.vz = Math.sin(a) * v; o.left = faces(o.vx, o.vz);
         }
         sfx('flutter', vol(c, e.P));
+        return true;
+      }
+      if (c.abs) {                                                     // on a roof: mostly still; now and then a look round or a preen
+        c.next -= dt;
+        if (c.next <= 0) { c.next = rand(1.2, 5); c.k = Math.random(); if (c.k < .3) c.left = !c.left; }
+        frame(c, c.k > .6 && c.next > .35 && c.next < 1.1 ? 1 : 0, c.left); c.y = c.hy;
         return true;
       }
       c.next -= dt;
@@ -195,11 +209,11 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
       if (!shown) return;
       const P = e.P, tint = e.tint, step = e.hush ? 0 : dt;
       for (const c of list) {
-        const d = dist(c, P.x, P.z);
+        const d = c.gx === undefined ? dist(c, P.x, P.z) : Math.hypot(c.gx - P.x, c.gz - P.z);   // roof birds: distance to their building, not to their own x/z
         if (d > 40 && c.state != 'gone') { c.s.visible = false; continue; }   // far off screen: asleep
         const vis = e.hush ? c.s.visible : STEP[c.kind](c, step, e, d);
         c.s.visible = vis; if (!vis) continue;
-        c.s.position.set(c.x, c.y + (c.kind == 'moth' || c.kind == 'eyes' ? 0 : elev(c.x, c.z) + .02), c.z);
+        c.s.position.set(c.x, c.y + (c.kind == 'moth' || c.kind == 'eyes' ? 0 : (c.abs ? 0 : elev(c.x, c.z)) + .02), c.z);
         if (c.kind != 'eyes') { if (c.kind == 'moth') c.s.material.color.setRGB(1.15, 1, .75);          // lit by the lamp they circle
           else c.s.material.color.setRGB(Math.min(1.4, tint[0] * 1.35), Math.min(1.4, tint[1] * 1.3), Math.min(1.4, tint[2] * 1.2)); }
       }

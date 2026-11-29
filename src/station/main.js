@@ -8,6 +8,7 @@ import { createGrass, MEADOW } from './grassland.js';
 import { createBuildingInterior } from './interiors_hub.js';
 import { HUB } from './interiors_hub_layout.js';
 import { createCritters } from './critters.js';
+import { roofPerches, footCirc } from './perches.js';
 import { createCompass } from './compass.js';
 import { createWeather } from './weather.js';
 import { createLighting } from './lighting.js';
@@ -106,7 +107,7 @@ function spr(key,x,z,h,o={}){
  const c=o.c!==undefined?o.c:.03;
  const mat=new T.SpriteMaterial({map:o.flip?ftex(key):stex(key),alphaTest:.4,transparent:false,fog:true});
  const s=new T.Sprite(mat);s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;
- s.userData={x,z,w,h,c,ax,mat,key};sc.add(s);SPR.push(s);return s}
+ s.userData={x,z,w,h,c,ax,mat,key,flip:!!o.flip};sc.add(s);SPR.push(s);return s}
 function building(id){
  const b=BLD[id],key='bld_'+b.k,m=META[key],h=b.h,c=(b.rx+b.rz)*.4082/h+.02;
  const s=spr(key,b.x,b.z,h,{c});b.s=s;
@@ -166,7 +167,7 @@ function free(x,z,r,pad){
  for(const f of FP)if(x>f.x0-r-pad&&x<f.x1+r+pad&&z>f.z0-r-pad&&z<f.z1+r+pad)return false;
  for(const p of PLACED)if(Math.hypot(x-p.x,z-p.z)<(r+p.r)*.9)return false;return true}
 function place(key,x,z,h,o={}){const s=spr(key,x,z,h,o);const w=s.userData.w;
- if(o.r)circ.push({x,z,r:o.r});PLACED.push({x,z,r:o.sp||w*.2});if(o.sh)SH.push({x,z,rx:w*o.sh,rz:w*o.sh*.8,a:o.sa||.45,ht:h});return s}
+ if(o.r){const a=o.fit?footCirc(IM,s,o.fit,o.band):null;circ.push(a?{x:a.x,z:a.z,r:Math.max(o.r,a.r)}:{x,z,r:o.r})}PLACED.push({x,z,r:o.sp||w*.2});if(o.sh)SH.push({x,z,rx:w*o.sh,rz:w*o.sh*.8,a:o.sa||.45,ht:h});return s}
 const TREES=[['banyan_tree',15.5,.22],['round_canopy_tree',13,.2],['slim_canopy_tree',14.5,.14],['wide_branching_tree',13,.2],['young_tree',8.5,.12],['sapling',5.4,.1]];
 const BUSH=[['dense_bush',3.6],['low_wide_bush',3],['thorny_shrub',2.9],['flowering_bush',3.4],['tropical_banana_plant',3.6]];
 const PLANT=[['fern_clump',2.4],['tall_wild_grass',3.4],['yellow_flower_patch',1.7],['broadleaf_plant',2.6],['white_wildflower_patch',1.8],['creeping_groundcover',2],['fallen_leafy_branch',1.5]];
@@ -178,11 +179,11 @@ function onHard(x,z){const w=zoneW(x,z,0);return w[1]>.04||w[2]>.04||w[0]>.55}
 // trees: dense outside the clearing
 let nT=0;for(let k=0;k<7000&&nT<70;k++){const x=rr(-47,47),z=rr(-47,47),d=Math.hypot(x+10,(z+8)*1.05);
  if(RN()>sm(32,46,d)*.98)continue;if(onHard(x,z)||!free(x,z,4.4,3)||(x>3&&x<29&&z>-13&&z<11))continue;
- const t=pick(TREES.concat(TREES.slice(0,4)));place('fol_'+t[0],x,z,t[1]*rr(.74,.98),{flip:RN()<.5,r:.55,sp:4,sh:t[2],sa:.5});nT++}
+ const t=pick(TREES.concat(TREES.slice(0,4)));place('fol_'+t[0],x,z,t[1]*rr(.74,.98),{flip:RN()<.5,r:.55,fit:.85,band:.05,sp:4,sh:t[2],sa:.5});nT++}
 // bushes
 let nB=0;for(let k=0;k<5000&&nB<130;k++){const x=rr(-47,47),z=rr(-47,47),d=Math.hypot(x+10,z+8);
  if(RN()>.2+.6*sm(14,34,d))continue;if(onHard(x,z)||!free(x,z,1.5,1.5))continue;
- const b=pick(BUSH);place('fol_'+b[0],x,z,b[1]*rr(.85,1.2),{flip:RN()<.5,r:.7,sp:1.6,sh:.22,sa:.35});nB++}
+ const b=pick(BUSH);place('fol_'+b[0],x,z,b[1]*rr(.85,1.2),{flip:RN()<.5,r:.7,fit:.6,sp:1.6,sh:.22,sa:.35});nB++}
 // ground cover in the clearing
 let nP=0;for(let k=0;k<4000&&nP<150;k++){const x=rr(-44,44),z=rr(-44,44);
  const w=zoneW(x,z,0);if(w[0]+w[1]+w[2]>.12)continue;if(!free(x,z,1,.6))continue;
@@ -313,9 +314,10 @@ const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  const open=(x,z)=>!sol.some(s=>Math.abs(x-s.x)<s.rx+.5&&Math.abs(z-s.z)<s.rz+.5)&&!circ.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.5);
  const H={frogs:[],birds:[],squirrels:[],eyes:[],moths:LT.filter(l=>!l.dyn).map(l=>({x:l.x,y:l.y||2.4,z:l.z}))};
  for(let x=-30;x<34;x+=q(3.5,8)){const z=q(21.4,23.2);if(open(x,z))H.frogs.push({x,z})} // wet verge south of the road
- for(const[x,z]of[[-6,2],[7,8],[-19,-2],[16,16],[-27,17]])if(open(x,z))H.birds.push({x,z,n:3+(r()*2|0)});
+ for(const[x,z]of[[-6,2],[7,8],[-19,-2],[16,16],[-27,17]])if(open(x,z))H.birds.push({x,z,n:2+(r()*2|0)});
  for(const[ax,az,bx,bz]of[[-37,2,-31,11],[22,7,28,2],[2,-24,-8,-25],[26,24,33,21]])H.squirrels.push({ax,az,bx,bz});
  for(let k=0;k<2000&&H.eyes.length<9;k++){const x=q(-38,38),z=q(-38,38);if(Math.hypot(x+10,z+8)>31&&!onHard(x,z)&&!H.eyes.some(e=>Math.hypot(e.x-x,e.z-z)<11))H.eyes.push({x,y:q(.8,1.8),z})}
+ H.perches=roofPerches({T,IM,BLD,viewPt,rnd:r});
  return H})();
 const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx}),null,null]; // [station, forest, city]
 // ---------- 7. UI ----------
