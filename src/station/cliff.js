@@ -291,7 +291,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   for (let i = 0; i < 420; i++) { const x = rr(-12, 12), z = rr(.4, 21); if (Math.abs(x - ROPE.x * Math.max(0, 1 - z / 18)) < 2.4 || z < edgeZ(x) + .5) continue;
     tuft(pick(['grass_tuft', 'fol_fern_clump', 'grass_tuft', 'fol_tall_wild_grass']), x, -.12, z, rr(.25, Math.abs(x) > 7 ? 1 : .6), rr(.5, .9)); }
   for (const [k, l] of Object.entries(edge)) front.push(cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }));
-  front.push(...slope);
+  // Keep the under-lip forest separate from ledge props: it must remain visible during the rope climb.
   const bough = () => canvas(384, 256, g => { // grows from the top left corner
     const leaf = (x, y, r) => { g.fillStyle = pick(['#06100f', '#0a1a17', '#0e231d', '#12291f']); g.beginPath(); g.ellipse(x, y, r, r * .46, rr(-.2, 1.3), 0, 7); g.fill();
       if (R() < .12) { g.fillStyle = 'rgba(120,150,210,.30)'; g.fillRect(x - r * .5 | 0, y + r * .2 | 0, r | 0, 2); } };
