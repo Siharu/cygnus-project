@@ -13,6 +13,7 @@ import { createWeather } from './weather.js';
 import { createLighting } from './lighting.js';
 import { createCompanion } from '../../assets/companion/companion.js';
 import { createBimo } from '../../assets/companion/bimo.js';
+import { loadRopeClimbFrames } from './rope_animation.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -227,6 +228,8 @@ const FW=64,FH=96,FR={};
 // state -> atlas columns. walk 4f, run 8f, idle 6f (also used for rest), swing 6f
 const FC={idle:[0,1,2,3,4,5],walking:[0,1,2,3],running:[0,1,2,3,4,5,6,7],swinging:[0,1,2,3,4,5],resting:[0,1,2,3,4,5]};
 for(const s in FC){FR[s]=[];for(let d=0;d<8;d++)FR[s].push(FC[s].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(({running:IM.player_run,idle:IM.player_idle,resting:IM.player_idle,swinging:IM.player_swing})[s]||IM.player,c*FW,d*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t}))}
+let ROPE_FRAMES=null;
+loadRopeClimbFrames(T).then(frames=>{ROPE_FRAMES=frames}).catch(e=>console.warn('[rope] authored climbing frames unavailable',e));
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
@@ -579,11 +582,19 @@ function anim(dt,t){
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  for(const g of GL){if(g.s===bs.beacon)continue;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa;if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(Math.random()<dt*.9)aud.cr()}
- const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=K.ShiftLeft||K.ShiftRight;
- if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
- else if(MAP==3&&CLIFF.climb){an=P.climbV?'walking':'idle';fr=Math.floor(t*(P.slide?13:P.climbV?7:2))%4}
- else if(mv>.5){an=run?'running':'walking';fr=Math.floor(t*(run?12:6))%(run?8:4);bob=run?0:Math.abs(Math.sin(t*10))*.045}else{fr=Math.floor(t*4)%6;bob=0}
- const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
+ const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0,dtex=null;const run=K.ShiftLeft||K.ShiftRight,onRope=MAP==3&&CLIFF.climb;
+ if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}
+ else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
+ else if(onRope&&ROPE_FRAMES){
+  const seq=P.climbV<0?ROPE_FRAMES.up:ROPE_FRAMES.down;
+  if(P.climbV&&seq.length){const fps=P.slide?45:30,step=Math.floor(t*fps)%seq.length;dtex=seq[step]}
+  else if(ROPE_FRAMES.hold.length)dtex=ROPE_FRAMES.hold[0];
+ }
+ else if(onRope){an='swinging';fr=Math.floor(t*7)%6}
+ else if(mv>.5){an=run?'running':'walking';fr=Math.floor(t*(run?12:6))%(run?8:4);bob=run?0:Math.abs(Math.sin(t*10))*.045}
+ else{fr=Math.floor(t*4)%6;bob=0}
+ if(!dtex){const fa=FR[an][P.dr];dtex=fa[fr%fa.length]}
+ if(dtex&&pmat.map!==dtex)pmat.map=dtex;
  ps.material=MAP==3?cmat:pmat;if(MAP==3)cmat.map=cmat.emissiveMap=pmat.map;
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
