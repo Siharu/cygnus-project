@@ -322,6 +322,38 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   for (let i = 0; i < 26; i++) { const x = rr(-24, 32); if (Math.abs(x - ROPE.x) < 3.4) continue; const y = rr(-30, -3); prop(pick(PLANTS.slice(5)), x, y, surf(x, y) - 1.5, rr(1.4, 3), rr(.5, .75)).userData.cling = true; }
   const cling = grp.children.filter(m => m.userData.cling);
 
+  // ---------- the brow: breaks up the straight lip, seen only from the rope ----------
+  // a ragged crag standing proud of the face, boulders seated in it, roots and grass spilling over. Own random stream, so nothing else moves.
+  const brow = [];
+  { const Q = mulberry(0x11B), q = (a, b) => a + Q() * (b - a), clear = x => smooth(1.1, 3.2, Math.abs(x - ROPE.x));
+    const hash = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
+    const noise = v => { const i = Math.floor(v), f = v - i; return hash(i) + (hash(i + 1) - hash(i)) * f * f * (3 - 2 * f); };
+    const choose = a => a[Q() * a.length | 0];
+    const crest = x => (noise(x * .55) * 1.15 + noise(x * 1.7 + 9) * .5 - .62) * clear(x) + .03; // humps and notches
+    const pos = [], uv = [], col = [], ix = [];
+    for (let i = 0, x = -34; x <= 38; x += q(.22, .55), i++) {
+      const k = clear(x), top = crest(x) + q(-.09, .09) * k,
+        low = -.35 - (noise(x * .38 + 4) ** 2 * 2.3 + noise(x * 1.4) * .6 + q(0, .25)) * (.25 + .75 * k),          // ragged underside, some long spurs
+        z = edgeZ(x) - .18, out = (.25 + noise(x * .9 + 2) * .6) * k;
+      [[top, z + .1, .88], [(top + low) * .45, z - out, .8], [low, z - out * .3 - .2, .42]].forEach(([y, vz, sh]) => { pos.push(x, y, vz); uv.push(x / 7 + .3, y / 7); const v = sh * q(.85, 1.1); col.push(v, v, v * 1.03); });
+      if (i) for (let j = 1; j < 3; j++) { const a = (i - 1) * 3 + j - 1, b = i * 3 + j - 1; ix.push(a, a + 1, b, b, a + 1, b + 1); } }
+    const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    const crag = new T.Mesh(g, wall.material); grp.add(crag); brow.push(crag);
+    // boulders half sunk into the lip, each tilted its own way
+    for (let x = -30; x < 34; x += q(1.3, 3.6)) { if (Math.abs(x - ROPE.x) < 2.4) continue; const h = q(.6, 1.7);
+      const m = prop(choose(['rok_01', 'rok_02', 'rok_03', 'rok_04']), x, q(-1, -.15) - h * .25, edgeZ(x) - q(.7, 1.15), h, q(.62, .88)); m.rotation.z = q(-.35, .35); brow.push(m); }
+    // grass and ferns hanging head-down off the edge, with tufts standing up between them
+    for (let x = -30; x < 34; x += q(.3, .9)) { if (Math.abs(x - ROPE.x) < 1.8) continue; const hang = Q() < .55, h = q(.45, 1.25);
+      const m = prop(choose(['grass_tuft', 'fol_fern_clump', 'fol_tall_wild_grass', 'fol_low_wide_bush']), x, hang ? q(-.35, .2) : q(-.25, .15), edgeZ(x) - q(.85, 1.35), h, q(.3, .62)); m.rotation.z = hang ? Math.PI + q(-.5, .5) : q(-.3, .3); brow.push(m); }
+    // turf along the crest, so the top edge reads as leaves against rock
+    for (let x = -30; x < 34; x += q(.25, .75)) { if (Math.abs(x - ROPE.x) < 1.5) continue; const h = q(.35, .95);
+      brow.push(prop(choose(['grass_tuft', 'grass_tuft', 'fol_tall_wild_grass', 'fol_fern_clump']), x, crest(x) - h * .3, edgeZ(x) - q(.15, .5), h, q(.42, .66))); }
+    // roots trailing down the rock
+    const root = new T.MeshBasicMaterial({ color: 0x14120f, fog: false });
+    for (let x = -26; x < 30; x += q(1.6, 4.5)) { if (Math.abs(x - ROPE.x) < 2) continue; const len = q(1, 3.8), bend = q(-.8, .8), z = edgeZ(x) - 1.1;
+      const path = new T.CatmullRomCurve3([[0, 0], [bend * .5, -len * .35], [bend * .2 + q(-.3, .3), -len * .7], [bend, -len]].map(([dx, dy]) => new T.Vector3(x + dx, -.2 + dy, z - q(0, .25))));
+      const m = new T.Mesh(new T.TubeGeometry(path, 10, q(.025, .06), 4), root); grp.add(m); brow.push(m); } }
+
   // the rope, tied off to a post at the lip
   const rz = edgeZ(ROPE.x);
   const hemp = new T.MeshBasicMaterial({ color: 0x5e5038, fog: false }), knot = new T.MeshBasicMaterial({ color: 0x463a28, fog: false }), wood = new T.MeshBasicMaterial({ color: 0x271d16 });
@@ -378,7 +410,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // pinned just inside the top corners of the view
         for (const m of boughs) { const s = m.userData.side; m.position.set(cam.x - OX + s * (hw + .35), 11.9, cam.z - OZ - 9); m.scale.set(-s * k, k, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
-      wall.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
+      wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
       winA.material.opacity = .88 + .12 * Math.sin(t * 1.3); winB.material.opacity = .7 + .3 * Math.sin(t * 2.9 + 2);
