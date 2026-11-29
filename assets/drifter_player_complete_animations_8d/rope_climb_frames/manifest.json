@@ -1,0 +1,770 @@
+{
+  "asset": "drifter_player_rope_climb",
+  "frame_size": [
+    64,
+    96
+  ],
+  "frame_count": 152,
+  "files": [
+    {
+      "path": "60_Frames_192x288/climb/climb_001.png",
+      "bytes": 36872,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_001.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_002.png",
+      "bytes": 36872,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_002.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_003.png",
+      "bytes": 36872,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_003.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_004.png",
+      "bytes": 36872,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_004.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_005.png",
+      "bytes": 38589,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_005.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_006.png",
+      "bytes": 38589,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_006.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_007.png",
+      "bytes": 38589,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_007.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_008.png",
+      "bytes": 38589,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_008.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_009.png",
+      "bytes": 35611,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_009.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_010.png",
+      "bytes": 35611,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_010.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_011.png",
+      "bytes": 35611,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_011.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_012.png",
+      "bytes": 35611,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_012.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_013.png",
+      "bytes": 34700,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_013.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_014.png",
+      "bytes": 34700,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_014.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_015.png",
+      "bytes": 34700,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_015.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_016.png",
+      "bytes": 34700,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_016.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_017.png",
+      "bytes": 36907,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_017.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_018.png",
+      "bytes": 36907,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_018.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_019.png",
+      "bytes": 36907,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_019.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_020.png",
+      "bytes": 36907,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_020.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_021.png",
+      "bytes": 38468,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_021.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_022.png",
+      "bytes": 38468,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_022.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_023.png",
+      "bytes": 38468,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_023.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_024.png",
+      "bytes": 38468,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_024.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_025.png",
+      "bytes": 35622,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_025.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_026.png",
+      "bytes": 35622,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_026.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_027.png",
+      "bytes": 35622,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_027.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_028.png",
+      "bytes": 34815,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_028.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_029.png",
+      "bytes": 34815,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_029.png"
+    },
+    {
+      "path": "60_Frames_192x288/climb/climb_030.png",
+      "bytes": 34815,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/climb/climb_030.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_001.png",
+      "bytes": 39094,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_001.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_002.png",
+      "bytes": 39094,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_002.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_003.png",
+      "bytes": 39094,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_003.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_004.png",
+      "bytes": 39094,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_004.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_005.png",
+      "bytes": 39799,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_005.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_006.png",
+      "bytes": 39799,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_006.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_007.png",
+      "bytes": 39799,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_007.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_008.png",
+      "bytes": 39799,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_008.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_009.png",
+      "bytes": 43511,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_009.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_010.png",
+      "bytes": 43511,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_010.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_011.png",
+      "bytes": 43511,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_011.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_012.png",
+      "bytes": 43511,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_012.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_013.png",
+      "bytes": 43782,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_013.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_014.png",
+      "bytes": 43782,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_014.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_015.png",
+      "bytes": 43782,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_015.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_016.png",
+      "bytes": 43782,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_016.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_017.png",
+      "bytes": 40071,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_017.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_018.png",
+      "bytes": 40071,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_018.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_019.png",
+      "bytes": 40071,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_019.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_020.png",
+      "bytes": 40071,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_020.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_021.png",
+      "bytes": 39214,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_021.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_022.png",
+      "bytes": 39214,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_022.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_023.png",
+      "bytes": 39214,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_023.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_024.png",
+      "bytes": 39214,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_024.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_025.png",
+      "bytes": 39326,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_025.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_026.png",
+      "bytes": 39326,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_026.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_027.png",
+      "bytes": 39326,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_027.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_028.png",
+      "bytes": 42390,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_028.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_029.png",
+      "bytes": 42390,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_029.png"
+    },
+    {
+      "path": "60_Frames_192x288/slide/slide_030.png",
+      "bytes": 42390,
+      "source": "drifter_rope_climb_frames_package/60_Frames_192x288/slide/slide_030.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_001.png",
+      "bytes": 5993,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_001.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_002.png",
+      "bytes": 5993,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_002.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_003.png",
+      "bytes": 5993,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_003.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_004.png",
+      "bytes": 5993,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_004.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_005.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_005.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_006.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_006.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_007.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_007.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_008.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_008.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_009.png",
+      "bytes": 5839,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_009.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_010.png",
+      "bytes": 5839,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_010.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_011.png",
+      "bytes": 5839,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_011.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_012.png",
+      "bytes": 5839,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_012.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_013.png",
+      "bytes": 5568,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_013.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_014.png",
+      "bytes": 5568,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_014.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_015.png",
+      "bytes": 5568,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_015.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_016.png",
+      "bytes": 5568,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_016.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_017.png",
+      "bytes": 5980,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_017.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_018.png",
+      "bytes": 5980,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_018.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_019.png",
+      "bytes": 5980,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_019.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_020.png",
+      "bytes": 5980,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_020.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_021.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_021.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_022.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_022.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_023.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_023.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_024.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_024.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_025.png",
+      "bytes": 5799,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_025.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_026.png",
+      "bytes": 5799,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_026.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_027.png",
+      "bytes": 5799,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_027.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_028.png",
+      "bytes": 5552,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_028.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_029.png",
+      "bytes": 5552,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_029.png"
+    },
+    {
+      "path": "60_Frames_64x96/climb/climb_030.png",
+      "bytes": 5552,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/climb/climb_030.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_001.png",
+      "bytes": 6200,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_001.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_002.png",
+      "bytes": 6200,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_002.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_003.png",
+      "bytes": 6200,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_003.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_004.png",
+      "bytes": 6200,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_004.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_005.png",
+      "bytes": 6379,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_005.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_006.png",
+      "bytes": 6379,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_006.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_007.png",
+      "bytes": 6379,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_007.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_008.png",
+      "bytes": 6379,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_008.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_009.png",
+      "bytes": 6947,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_009.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_010.png",
+      "bytes": 6947,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_010.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_011.png",
+      "bytes": 6947,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_011.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_012.png",
+      "bytes": 6947,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_012.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_013.png",
+      "bytes": 7039,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_013.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_014.png",
+      "bytes": 7039,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_014.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_015.png",
+      "bytes": 7039,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_015.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_016.png",
+      "bytes": 7039,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_016.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_017.png",
+      "bytes": 6497,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_017.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_018.png",
+      "bytes": 6497,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_018.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_019.png",
+      "bytes": 6497,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_019.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_020.png",
+      "bytes": 6497,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_020.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_021.png",
+      "bytes": 6366,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_021.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_022.png",
+      "bytes": 6366,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_022.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_023.png",
+      "bytes": 6366,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_023.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_024.png",
+      "bytes": 6366,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_024.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_025.png",
+      "bytes": 6334,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_025.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_026.png",
+      "bytes": 6334,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_026.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_027.png",
+      "bytes": 6334,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_027.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_028.png",
+      "bytes": 6810,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_028.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_029.png",
+      "bytes": 6810,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_029.png"
+    },
+    {
+      "path": "60_Frames_64x96/slide/slide_030.png",
+      "bytes": 6810,
+      "source": "drifter_rope_climb_frames_package/60_Frames_64x96/slide/slide_030.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_01.png",
+      "bytes": 36872,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_01.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_02.png",
+      "bytes": 38589,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_02.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_03.png",
+      "bytes": 35611,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_03.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_04.png",
+      "bytes": 34700,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_04.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_05.png",
+      "bytes": 36907,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_05.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_06.png",
+      "bytes": 38468,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_06.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_07.png",
+      "bytes": 35622,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_07.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/climb/climb_08.png",
+      "bytes": 34815,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/climb/climb_08.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_01.png",
+      "bytes": 39094,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_01.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_02.png",
+      "bytes": 39799,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_02.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_03.png",
+      "bytes": 43511,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_03.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_04.png",
+      "bytes": 43782,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_04.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_05.png",
+      "bytes": 40071,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_05.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_06.png",
+      "bytes": 39214,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_06.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_07.png",
+      "bytes": 39326,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_07.png"
+    },
+    {
+      "path": "Original_16_Poses_192x288/slide/slide_08.png",
+      "bytes": 42390,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_192x288/slide/slide_08.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_01.png",
+      "bytes": 5993,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_01.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_02.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_02.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_03.png",
+      "bytes": 5839,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_03.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_04.png",
+      "bytes": 5568,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_04.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_05.png",
+      "bytes": 5980,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_05.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_06.png",
+      "bytes": 6235,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_06.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_07.png",
+      "bytes": 5799,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_07.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/climb/climb_08.png",
+      "bytes": 5552,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/climb/climb_08.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_01.png",
+      "bytes": 6200,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_01.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_02.png",
+      "bytes": 6379,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_02.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_03.png",
+      "bytes": 6947,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_03.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_04.png",
+      "bytes": 7039,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_04.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_05.png",
+      "bytes": 6497,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_05.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_06.png",
+      "bytes": 6366,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_06.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_07.png",
+      "bytes": 6334,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_07.png"
+    },
+    {
+      "path": "Original_16_Poses_64x96/slide/slide_08.png",
+      "bytes": 6810,
+      "source": "drifter_rope_climb_frames_package/Original_16_Poses_64x96/slide/slide_08.png"
+    }
+  ]
+}\n
