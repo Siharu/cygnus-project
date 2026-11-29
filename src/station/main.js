@@ -523,7 +523,7 @@ function aim(){ // the isometric camera, a low perspective look south over the w
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
  perspective()}
-function perspective(){cam.userData.sea=true;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
+function perspective(){cam.userData.sea=true;pv.fov=MAP==3&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
 function climbing(dt){const dir=open||busy?0:(K.KeyS?1:0)-(K.KeyW?1:0),end=CLIFF.move(dir,dt);P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock

@@ -2,7 +2,7 @@
 // Both are only seen once the camera has come round to face the water, so they cost nothing elsewhere.
 //   const SEA = createSea({ T, grp, ox, oz, water, pierW, pierEnd })
 //   SEA.update(t, camPos, view 0..1, fogColor, rain 0..1, flash 0..1)
-const NOISE = `
+export const SKY_GLSL = `
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.3;a*=.5;}return s;}
@@ -19,7 +19,7 @@ export function createSky(T, u) {
   const sky = new T.Mesh(new T.SphereGeometry(500, 40, 24), new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog;varying vec3 d;${NOISE}
+    fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog;varying vec3 d;${SKY_GLSL}
 void main(){vec3 v=normalize(d);vec3 c=skyCol(v,uFog,uRain,uT);float y=max(v.y,0.);
  vec2 sp=vec2(atan(v.x,v.z)*160.,v.y*190.);float st=step(.9965,h(floor(sp)));
  c+=st*(.35+.35*sin(uT*1.7+h(floor(sp)+3.)*30.))*smoothstep(.05,.2,y)*(1.-uRain);
@@ -45,7 +45,7 @@ export function createSea({ T, grp, ox, oz, water, pierW, pierEnd, aniso = 8 }) 
   const sea = new T.Mesh(new T.PlaneGeometry(1800, 900).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: u, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader: `uniform float uT,uRain,uFlash,uShore;uniform vec3 uFog;varying vec3 w;${NOISE}
+    fragmentShader: `uniform float uT,uRain,uFlash,uShore;uniform vec3 uFog;varying vec3 w;${SKY_GLSL}
 void main(){
  float coast=uShore+.9+sin(w.x*.13)*.75+sin(w.x*.047+2.)*.55+(n(vec2(w.x*.31,3.))-.5)*1.3;   // an uneven waterline
  float tide=sin(uT*.62+n(vec2(w.x*.05,7.))*5.)*.5+.5;                                      // the wash running up and back
