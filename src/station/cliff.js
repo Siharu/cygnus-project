@@ -337,27 +337,40 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       grass.userData.cling = true;
     }
   }
-  // Trees and undergrowth rooted on the upper rim. The ledge's ordinary props are
-  // hidden for the rope shot, so this ridge layer is explicitly kept with climb scenery.
+  // Low, set-back vegetation along the upper rim. Keep the rope approach open
+  // and avoid oversized foreground silhouettes in the close cliff camera.
+  const ridgeTrees = ['fol_young_tree', 'fol_slim_canopy_tree', 'fol_round_canopy_tree'];
   for (const side of [-1, 1]) {
-    for (const d of [6.4, 8.8, 11.6, 14.8]) {
-      const x = ROPE.x + side * (d + rr(-.45, .45));
-      const z = edgeZ(x) + 1.05 + rr(-.18, .32);
-      const tree = prop(pick(GROVE), x, -.12, z, rr(9.5, 14.5), rr(.48, .66));
+    for (const d of [17.5, 24, 30.5]) {
+      const x = ROPE.x + side * (d + rr(-.5, .5));
+      const z = edgeZ(x) + 5.2 + rr(-.35, .55);
+      const tree = prop(pick(ridgeTrees), x, -.12, z,
+        rr(5.8, 7.8), rr(.38, .52));
       tree.userData.cling = true;
 
-      const bx = x + side * rr(.7, 1.6), bz = z + rr(.15, .55);
-      const bush = prop(pick(['fol_dense_bush', 'fol_fern_clump', 'fol_low_wide_bush']),
-        bx, -.08, bz, rr(2.0, 3.7), rr(.42, .62));
+      const bx = x - side * rr(1.0, 2.2), bz = edgeZ(bx) + 2.2 + rr(0, .7);
+      const bush = prop(pick(['fol_dense_bush', 'fol_low_wide_bush', 'fol_fern_clump']),
+        bx, -.1, bz, rr(1.6, 2.8), rr(.38, .54));
       bush.userData.cling = true;
 
-      if (d === 8.8 || d === 14.8) {
-        const rx = x - side * rr(1.0, 2.0), rz0 = z + rr(.1, .45);
+      if (d === 24 || d === 30.5) {
+        const rx = x + side * rr(.8, 1.8), rz0 = edgeZ(rx) + 1.4 + rr(0, .35);
         const stone = prop(pick(['rok_01', 'rok_02', 'rok_03', 'rok_04']),
-          rx, -.12, rz0, rr(1.1, 2.0), rr(.45, .68));
+          rx, -.1, rz0, rr(.85, 1.5), rr(.42, .58));
         stone.userData.cling = true;
       }
     }
+  }
+
+  // Smaller ground cover breaks the straight line of the rim without blocking the view.
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = ROPE.x + side * rr(10.5, 29);
+    if (Math.abs(x - ROPE.x) < 8) continue;
+    const z = edgeZ(x) + rr(.7, 2.3);
+    const tuft = prop(pick(['fol_tall_wild_grass', 'fol_fern_clump', 'fol_low_wide_bush']),
+      x, -.12, z, rr(.55, 1.45), rr(.32, .48));
+    tuft.userData.cling = true;
   }
   const cling = grp.children.filter(m => m.userData.cling);
 
