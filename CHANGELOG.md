@@ -7,6 +7,7 @@ Notable changes to the **Drifter's Tale** field build, newest first.
 
 ### Fixed
 - The drifter no longer looks faded and see-through on the overlook.
+- The two box lamp posts at the trailhead and the "???" sign now use the street lamp art.
 
 ### Added
 - The unmarked road now ends on a cliff above the forest, with the "???" city lit in the distance under the night sky.

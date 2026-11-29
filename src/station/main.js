@@ -259,18 +259,25 @@ for(const id in BLD){if(!BLD[id].s)continue;const b=BLD[id],m=META['bld_'+b.k],s
 if(CHK)CHK.lights(glow);
 const beaconL=PL(bs.x,10,bs.z,0xff2a20,1.5,24);const beaconLT={x:bs.x,z:bs.z+1,c:0xff2a20,I:.8,dyn:1,R:20,cur:1};LT.push(beaconLT);
 for(const l of LT){const c=new T.Color(l.c);l.cc=[c.r,c.g,c.b];l.R=l.R||13;l.i0=l.I||1;l.pl=PL(l.x,l.y||2.4,l.z,l.c,(l.I||1)*(l.dyn?0:1),l.R)}
-{const px=TH.x+1.6,pz=TH.z+.4;const post=new T.Mesh(new T.BoxGeometry(.16,2.2,.16),new T.MeshLambertMaterial({color:0x4a3a2c}));post.position.set(px,1.1,pz);sc.add(post);
- const lamp=new T.Mesh(new T.BoxGeometry(.42,.4,.42),new T.MeshBasicMaterial({color:0xffd890}));lamp.position.set(px,2.4,pz);sc.add(lamp);
- glow(new T.Vector3(px,2.5,pz),2.8,0xffb868,.85,2.1);const c=new T.Color(0xffb868);LT.push({x:px,z:pz,y:2.5,c:0xffb868,I:1.1,R:11,cone:1,cc:[c.r,c.g,c.b]})}
+// street lamp from the POI art (SRC-059). The art's arm reaches screen-left; flip turns it the other way.
+function lampPost(x,z,{flip,color,ph,lens}){
+ const h=4.3,w=h*69/135,c=.08,base=50.5/69,ax=flip?1-base:base,du=(flip?1:-1)*(base-18/69)*w,dv=(105/135)*h;
+ glow(viewPt(new T.Vector3(x,0,z),du,dv,.3),2.6,color,.85,ph);
+ const k=new T.Color(color);LT.push({x:x+du*.707,z:z-du*.707,y:3.2,c:color,I:1.1,R:11,cone:1,cc:[k.r,k.g,k.b]});circ.push({x,z,r:.3});
+ const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const g=cv.getContext('2d');
+  if(flip){g.translate(img.width,0);g.scale(-1,1)}g.drawImage(img,0,0);
+  if(lens){const d=g.getImageData(0,0,cv.width,40),p=d.data;for(let i=0;i<p.length;i+=4)if(p[i]>140&&p[i+1]>100&&p[i+2]<p[i+1]*.85){const v=p[i]/255;p[i]=lens[0]*v;p[i+1]=lens[1]*v;p[i+2]=lens[2]*v}g.putImageData(d,0,0)} // recolour the yellow glass
+  const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;
+  const mat=new T.SpriteMaterial({map:t,alphaTest:.4,transparent:false,fog:true}),s=new T.Sprite(mat);
+  s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c,ax,mat,key:'street_lamp'};sc.add(s);SPR.push(s)};
+ img.onerror=()=>console.warn('street lamp art missing');img.src=new URL('../../assets/DRIFTER_POI_Asset_Library_v2/Individual_PNGs/SRC-059_MasterSheetA_Extract.png',import.meta.url).href}
+lampPost(TH.x+1.6,TH.z+.4,{flip:false,color:0xffb868,ph:2.1});
 {const img=new Image();img.onload=()=>{const t=new T.Texture(img);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true; // the name sign
   const mat=new T.SpriteMaterial({map:t,alphaTest:.4,transparent:false,fog:true}),s=new T.Sprite(mat),h=3.6,w=h*img.width/img.height,x=CG.x+2.4,z=CG.z-1;
   s.scale.set(w,h,1);s.center.set(.5,.08);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c:.08,ax:.5,mat,key:'city_sign'};sc.add(s);SPR.push(s)};
  img.onerror=()=>console.warn('city sign missing');img.src=new URL('../../assets/city/sign_unknown.png',import.meta.url).href;
  circ.push({x:CG.x+2.4,z:CG.z-1,r:.8});
- const lx=CG.x-1.7,lz=CG.z-.4; // a lamp post like the trailhead's, but a colder bulb
- const post=new T.Mesh(new T.BoxGeometry(.16,2.2,.16),new T.MeshLambertMaterial({color:0x34303c}));post.position.set(lx,1.1,lz);sc.add(post);
- const bulb=new T.Mesh(new T.BoxGeometry(.42,.4,.42),new T.MeshBasicMaterial({color:0xd8ccff}));bulb.position.set(lx,2.4,lz);sc.add(bulb);circ.push({x:lx,z:lz,r:.3});
- glow(new T.Vector3(lx,2.5,lz),2.8,0xb8a0ff,.85,4.7);const c=new T.Color(0xc8b4ff);LT.push({x:lx,z:lz,y:2.5,c:0xc8b4ff,I:1.1,R:11,cone:1,cc:[c.r,c.g,c.b]})}
+ lampPost(CG.x-1.7,CG.z-.4,{flip:true,color:0xb8a0ff,ph:4.7,lens:[225,208,255]})} // arm toward the sign, colder bulb
 const LGT=createLighting({T,sc,SH,LT,glowTex,beaconPos:bs.bpos,dl}); // src/station/lighting.js: cast shadows, halos, wet reflections
 // ---------- 6. FX ----------
 const FFN=FXK.ff,ffG=new T.BufferGeometry(),ffP=new Float32Array(FFN*3),ffS=[...Array(FFN)].map(()=>[Math.random()*6.28,Math.random()*6.28,.4+Math.random()*.8,Math.random()*52,Math.random()*52]);
