@@ -570,7 +570,7 @@ function anim(dt,t){
  aim();ps.quaternion.copy(cam.quaternion);
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  for(const p of PALS){const C=p.get();if(!C)continue;
-  if(!palHere(p)){C.hide();continue}
+  if(!palHere(p)){if(C.hide)C.hide();continue}
   // at the base a companion idles round its own spot; recruited, it tracks the player through every map and room
   const run=p.with&&!!(K.ShiftLeft||K.ShiftRight),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
