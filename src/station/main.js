@@ -214,6 +214,9 @@ try{await createStationFences({T,sc,SPR,circ,SH,FP})}catch(e){console.warn('stat
 const P={x:-6.5,z:13.5,vx:0,vz:0,dr:1,resting:false,swingStart:-99,swingUntil:-99},K={};
 const blank=document.createElement('canvas');blank.width=blank.height=1;const bt0=new T.CanvasTexture(blank);bt0.magFilter=bt0.minFilter=T.NearestFilter;
 const pmat=new T.MeshLambertMaterial({map:bt0,color:0xffffff,emissive:0x1c1814,emissiveIntensity:.55,alphaTest:.5,transparent:false,depthWrite:true,side:T.DoubleSide,fog:false}); // fog:false + neutral fill: the scene's teal fog/blue lights were washing the character cyan
+// the overlook's drifter: lit mostly by the sprite art itself, so outlines stay dark (a flat emissive lift greys them out).
+// Its own material, because the companions copy pmat's tint.
+const cmat=pmat.clone();cmat.color.setHex(0x303030);cmat.emissive.setHex(0xd8d4d0);cmat.emissiveIntensity=.62;cmat.map=cmat.emissiveMap=bt0;
 const PH=2.215,PW=PH*64/96;
 const ps=new T.Mesh(new T.PlaneGeometry(PW,PH),pmat);ps.frustumCulled=false;ps.renderOrder=2;
 const psc=document.createElement('canvas');psc.width=psc.height=64;{const g=psc.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(1,3,7,.52)');gr.addColorStop(.38,'rgba(1,3,7,.34)');gr.addColorStop(.72,'rgba(1,3,7,.12)');gr.addColorStop(1,'rgba(1,3,7,0)');g.fillStyle=gr;g.fillRect(0,0,64,64)}
@@ -563,8 +566,7 @@ function anim(dt,t){
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pmat.emissiveIntensity=MAP==3?1.15:.55; // lift the drifter out of the dark leaves
- pu.wrong.value=wrong;pu.time.value=t;pu.kt.value=FXK.kt*(MAP==3?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=wrong;pu.time.value=t;pu.kt.value=FXK.kt*(MAP==3?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur=on?1:.05;beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
@@ -575,6 +577,7 @@ function anim(dt,t){
  else if(MAP==3&&CLIFF.climb){an=P.climbV?'walking':'idle';fr=Math.floor(t*(P.slide?13:P.climbV?7:2))%4}
  else if(mv>.5){an=run?'running':'walking';fr=Math.floor(t*(run?12:6))%(run?8:4);bob=run?0:Math.abs(Math.sin(t*10))*.045}else{fr=Math.floor(t*4)%6;bob=0}
  const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
+ ps.material=MAP==3?cmat:pmat;if(MAP==3)cmat.map=cmat.emissiveMap=pmat.map;
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}

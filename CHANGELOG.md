@@ -5,6 +5,9 @@ Notable changes to the **Drifter's Tale** field build, newest first.
 ---
 ## [2026-11-29] — The overlook
 
+### Fixed
+- The drifter no longer looks faded and see-through on the overlook.
+
 ### Added
 - The unmarked road now ends on a cliff above the forest, with the "???" city lit in the distance under the night sky.
 - Hold Shift while climbing down to slide faster; the rope and drifter swing, then settle.
