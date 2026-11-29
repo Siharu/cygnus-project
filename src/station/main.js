@@ -229,7 +229,7 @@ const FW=64,FH=96,FR={};
 const FC={idle:[0,1,2,3,4,5],walking:[0,1,2,3],running:[0,1,2,3,4,5,6,7],swinging:[0,1,2,3,4,5],resting:[0,1,2,3,4,5]};
 for(const s in FC){FR[s]=[];for(let d=0;d<8;d++)FR[s].push(FC[s].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(({running:IM.player_run,idle:IM.player_idle,resting:IM.player_idle,swinging:IM.player_swing})[s]||IM.player,c*FW,d*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t}))}
 let ROPE_FRAMES=null;
-loadRopeClimbFrames(T).then(frames=>{ROPE_FRAMES=frames}).catch(e=>console.warn('[rope] authored climbing frames unavailable',e));
+try{ROPE_FRAMES=await loadRopeClimbFrames(T)}catch(e){console.warn('[rope] authored climbing frames unavailable',e)}
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
