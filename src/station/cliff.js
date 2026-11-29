@@ -337,6 +337,28 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       grass.userData.cling = true;
     }
   }
+  // Trees and undergrowth rooted on the upper rim. The ledge's ordinary props are
+  // hidden for the rope shot, so this ridge layer is explicitly kept with climb scenery.
+  for (const side of [-1, 1]) {
+    for (const d of [6.4, 8.8, 11.6, 14.8]) {
+      const x = ROPE.x + side * (d + rr(-.45, .45));
+      const z = edgeZ(x) + 1.05 + rr(-.18, .32);
+      const tree = prop(pick(GROVE), x, -.12, z, rr(9.5, 14.5), rr(.48, .66));
+      tree.userData.cling = true;
+
+      const bx = x + side * rr(.7, 1.6), bz = z + rr(.15, .55);
+      const bush = prop(pick(['fol_dense_bush', 'fol_fern_clump', 'fol_low_wide_bush']),
+        bx, -.08, bz, rr(2.0, 3.7), rr(.42, .62));
+      bush.userData.cling = true;
+
+      if (d === 8.8 || d === 14.8) {
+        const rx = x - side * rr(1.0, 2.0), rz0 = z + rr(.1, .45);
+        const stone = prop(pick(['rok_01', 'rok_02', 'rok_03', 'rok_04']),
+          rx, -.12, rz0, rr(1.1, 2.0), rr(.45, .68));
+        stone.userData.cling = true;
+      }
+    }
+  }
   const cling = grp.children.filter(m => m.userData.cling);
 
   // the rope, tied off to a post at the lip
