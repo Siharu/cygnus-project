@@ -228,6 +228,8 @@ const FW=64,FH=96,FR={};
 // state -> atlas columns. walk 4f, run 8f, idle 6f (also used for rest), swing 6f
 const FC={idle:[0,1,2,3,4,5],walking:[0,1,2,3],running:[0,1,2,3,4,5,6,7],swinging:[0,1,2,3,4,5],resting:[0,1,2,3,4,5]};
 for(const s in FC){FR[s]=[];for(let d=0;d<8;d++)FR[s].push(FC[s].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(({running:IM.player_run,idle:IM.player_idle,resting:IM.player_idle,swinging:IM.player_swing})[s]||IM.player,c*FW,d*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t}))}
+// rope: seen from behind only, so every direction shares one set. player_climb atlas: row 0 climb, row 1 slide, 8 poses each
+['climbing','sliding'].forEach((s,row)=>{const set=[0,1,2,3,4,5,6,7].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;cv.getContext('2d').drawImage(IM.player_climb,c*FW,row*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t});FR[s]=Array(8).fill(set)});
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
@@ -587,7 +589,7 @@ function anim(dt,t){
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa;if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(Math.random()<dt*.9)aud.cr()}
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=K.ShiftLeft||K.ShiftRight;
  if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
- else if(MAP==3&&CLIFF.climb){an=P.climbV?'walking':'idle';fr=Math.floor(t*(P.slide?13:P.climbV?7:2))%4}
+ else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8} // climb poses follow height: reversed going up, held when still
  else if(mv>.5){an=run?'running':'walking';fr=Math.floor(t*(run?12:6))%(run?8:4);bob=run?0:Math.abs(Math.sin(t*10))*.045}else{fr=Math.floor(t*4)%6;bob=0}
  const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
  ps.material=MAP==3||MAP==4?cmat:pmat;if(MAP==3||MAP==4)cmat.map=cmat.emissiveMap=pmat.map;

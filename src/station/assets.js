@@ -86,4 +86,5 @@ export const A = {
   'player_run': u('player_run.png'),
   'player_idle': u('player_idle.png'),
   'player_swing': u('player_swing.png'),
+  'player_climb': u('player_climb.png'),
 };
