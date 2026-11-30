@@ -1,0 +1,165 @@
+// ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
+import { createStory, createSaves, fresh } from './core.js';
+import { ROOM_POINTS, PLACES } from './content.js';
+import { createUI } from './ui.js';
+import { createMap } from './map3d.js';
+import { createEncounter } from './encounter.js';
+import { playIntro } from './intro.js';
+
+export function createGame(api) {
+  const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link);
+  let storage; try { storage = window.localStorage; storage.getItem('x'); } catch { const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
+  const saves = createSaves(storage);
+  let ui = null, dirty = false, loading = false;
+  const story = createStory(fresh(), (name, data) => {
+    if (!ui || loading) return;
+    if (name === 'objective') { ui.notify('✔ ' + data.title); dirty = true; }
+    if (name === 'note') { ui.notify('New Logbook entry'); if (data.cat !== 'Transmissions') dirty = true; }
+    if (name === 'message') { ui.notify('WNCORE message received'); dirty = true; }
+    if (name === 'companion' || name === 'bag') dirty = true;
+    if (name === 'outbox' && ui.screen && ['terminal', 'log'].includes(ui.screen)) ui.draw();
+  });
+  const S = () => story.S;
+  const bounds = {};
+  const map = createMap({ T: api.T, ren: api.ren, bounds });
+  const A = () => api.state();
+  const atBase = () => A().map === 0;
+  let sneak = false, scouting = null, scentT = 0, safeT = 0, introEnd = null;
+
+  const game = {
+    story, saves, map,
+    canOpen: () => A().started && !A().busy,
+    connected: () => A().map === 0 && A().room === 0,
+    snapshot() { const a = A(); const st = S(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
+    logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
+    openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z } : a); if (!keep) game.centreMap(); },
+    centreMap() { const me = map.items.find(i => i.id === 'me'); if (me) { map.view.x = me.x; map.view.y = me.y; map.view.zoom = 46; } },
+    toggleSneak() { sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
+    use(id) { const d = story.useItem(id); if (d) ui.notify('Used: ' + d.n); },
+    take(p) { // station supplies and city supplies go into the bag
+      const ok = story.addItem(p.id || p.n, { n: p.n, cat: 'Supplies', d: p.msg || '', use: { food: p.food || 0, water: p.water || 0 } });
+      if (ok) { S().taken.push(p.key); api.toast('Packed: ' + p.n + '. Open the bag (B) to use it.'); } else api.toast('The bag is full. Leave something behind first.');
+      return ok;
+    },
+    applySettings() { const t = S().settings, r = document.documentElement.style; r.setProperty('--text', t.text); r.setProperty('--hud', t.hud); api.calm(t.calm); },
+    newGame() { try { for (const k of ['auto', 'backup']) storage.removeItem('drifter.' + k); } catch { /* nothing stored */ } location.reload(); },
+    load(key) { // loading rebuilds the world, so nothing from the current run leaks into the save
+      if (!saves.read(key)) return ui.notify('That save cannot be read.');
+      storage.setItem('drifter.pending', key); location.reload();
+    },
+
+    // ---------- the world asks the story ----------
+    roomPoints: i => ROOM_POINTS.filter(p => p.room === i),
+    interact(q) {
+      if (q.kind === 'terminal') return ui.open('terminal');
+      if (q.kind === 'forum') return ui.open('forum');
+      if (q.kind === 'map') { story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
+      if (q.kind === 'relay') story.flag('relayChecked'); else story.search(q.area);
+      story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); api.say(q.n, q.text);
+    },
+    examined(q) { // any existing examine point
+      const a = A(), loc = a.room >= 0 ? 'station' : a.map === 2 ? 'city' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
+      if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') story.search('cottage');
+      if (/blockade/i.test(q.n)) { story.flag('boulders'); story.place(loc, 'verified', { source: 'My own observation' }); }
+      story.record({ id: 'ex-' + q.n, cat: loc === 'station' && /cottage/i.test(q.n) ? 'Evidence' : 'Places', title: q.n, text: q.note, location: loc, threads: /cottage/i.test(q.n) ? ['m1'] : loc === 'city' ? ['m2'] : [] });
+      if (loc === 'city') { story.place('city', 'verified', { source: 'My own observation' }); story.record({ id: 'city', cat: 'Places', title: 'Ruined city beyond the tree line', text: 'There is a ruined city here. The station map shows forest. I do not know why.', location: 'city', status: 'field-verified', threads: ['m2'] }); if ('OP-09' in S().done) story.flag('cityRecorded'); else story.S.flags.cityRecorded = true; story.sync(); }
+    },
+    broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'Broadcast on 88.7', text, source: 'Radio, 88.7 FM', status: 'reported' }); },
+    palVisible(n) { const d = S().done; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
+    palWith: n => S().companion === n,
+    palMenu(n) { // returns what the companion panel should offer
+      const d = S().done, base = atBase();
+      if (n === 'Bimo' && !('OP-04' in d)) return { text: 'A working dog, alert, watching the ground ahead.', actions: [['Follow his lead', () => { startScout(true); }]] };
+      if (n === 'Shu' && !('OP-06' in d)) return { text: 'A cat, nose working at the air near the road.', actions: [['Hold still and watch her', () => { story.flag('shuMet'); story.record({ id: 'shu', cat: 'People', title: 'Shu', text: 'She stiffened and sniffed toward the road for some time before relaxing. I saw nothing there. When the dog came near, she moved off and would not stand beside him.', location: 'station' }); api.say('Shu', 'She will not stand near the dog. Whatever it is between them, I do not know it.'); }]] };
+      if (!('OP-06' in d)) return { text: 'Bimo waits for you. There is more to learn here first.', actions: [] };
+      const mine = S().companion === n;
+      return { text: mine ? 'Travelling with you.' : 'Waiting at the base.' + (S().companion ? ' Taking ' + n + ' leaves ' + S().companion + ' here.' : n === 'Bimo' ? ' Scouts ahead and reports. Cannot warn by scent.' : ' Smells danger early. Cannot scout.'),
+        actions: base ? [[mine ? 'Stay at the base' : 'Come with me', () => { const r = story.choose(mine ? null : n, atBase()); api.toast(r.ok ? (mine ? n + ' stays.' : n + ' will come. ' + (n === 'Bimo' ? 'Shu stays behind.' : 'Bimo stays behind.')) : r.why); }]] : [] };
+    },
+    canTravel(to) {
+      if (!atBase() || to === 0) return true;
+      const why = !('OP-07' in S().done) ? 'Not yet. The station needs me first.' : !S().companion ? 'Choose a companion before leaving.' : !('OP-08' in S().done) ? 'Check the station map before leaving. It is in the briefing office.' : null;
+      if (why) { api.toast(why); return false; }
+      return true;
+    },
+    arrived(from, to) {
+      if (from === 0 && to !== 0) { story.depart(); ui.notify('Expedition started with ' + S().companion + '.'); }
+      if (to === 0 && from !== 0) { story.returnToBase(); ui.notify('Back at base.'); }
+      const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
+      if (id) story.place(id, 'visited', { source: 'My own visit' });
+      if (to === 3) { story.place('city', 'visited', { source: 'Seen from the overlook' }); story.flag('beyond'); story.record({ id: 'sighting', cat: 'Places', title: 'Lights below the overlook', text: 'From the cliff there are buildings and lights where the station map shows forest.', location: 'city', threads: ['m2'] }); }
+      if (to === 2) story.flag('beyond');
+      if (to === 1 && 'OP-12' in S().done) api.say('Next chapter', 'The way on leads through these trees. That chapter has not been written into the game yet.');
+      dirty = true;
+    },
+    scout() {
+      if (!A().started) return;
+      if (S().companion !== 'Bimo') return ui.notify('Only Bimo scouts. He is not with me.');
+      if (scouting) return ui.notify('Bimo is already out.');
+      if (A().room >= 0) return ui.notify('Outside first.');
+      startScout(false);
+    },
+    frame(dt, t) {
+      const a = A();
+      if (ui.screen === 'map') { map.render(); }
+      if (!a.started) return;
+      story.tick(dt);
+      if (a.map === 0 && a.room === 0) story.flushQueue(true);
+      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); }
+      if (a.map === 0 && a.room >= 0 && a.room < 3) story.search(['control', 'equipment', 'briefing'][a.room]);
+      if (scouting && !a.open) { scouting.t -= dt; if (scouting.t <= 0) finishScout(); }
+      const spawn = api.figureSpot();
+      const r = enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!spawn, spawn, P: api.P, sneak, swinging: a.swinging, col: api.col });
+      if (r === 'retreat') api.retreat();
+      // Shu: a vague warning when something is close. No direction, count or distance.
+      scentT -= dt;
+      if (S().companion === 'Shu' && enc.active && scentT <= 0) { const d = Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z); if (d < 26 && Math.random() < .85) { ui.notify('Shu stops, ears flat, and tests the air.'); story.flag('scent'); scentT = 14; } else scentT = 3; }
+      safeT -= dt;
+      if (dirty && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.notify('Saved'); }
+      ui.hudUpdate({ show: !ui.screen && !a.busy, objective: story.current(),
+        companion: S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentT > 8 ? '<br>Alert' : '') : scouting ? 'Bimo is scouting…' : '',
+        mode: enc.danger ? 'DETECTED — Space to defend, or run' : sneak ? 'Sneaking' : '' });
+    },
+  };
+  function startScout(intro) {
+    const a = A(); scouting = { t: intro ? 7 : 10, intro, map: a.map };
+    api.sendDog(intro ? { x: -2, z: 9 } : { x: api.P.x + (api.P.hx || 0) * 14, z: api.P.z + (api.P.hz || 1) * 14 }, scouting.t);
+    api.toast(intro ? 'Bimo trots ahead, nose down. Wait for him.' : 'Bimo goes ahead.');
+  }
+  function finishScout() {
+    const k = scouting; scouting = null;
+    if (k.intro) { story.flag('bimoScoutDemo'); story.record({ id: 'bimo', cat: 'People', title: 'Bimo', text: 'He went ahead, checked the ground toward the road, and came back. The ground he covered was clear when he covered it.', source: 'Companion scouting (Bimo)', status: 'reported', location: 'station' }); return api.say('Bimo', 'Back, and calm. A trained scout: send him ahead with F.'); }
+    const next = { 0: 'overlook', 3: 'city', 4: 'silvan' }[A().map];
+    const jitter = () => (Math.random() - .5) * 9;
+    let text;
+    if (A().map === 2) text = enc.active && Math.random() < .6 ? 'Bimo comes back stiff and keeps looking up the street. Someone or something is there. He cannot tell me what.' : 'Bimo found open street and rubble. Nothing he stopped for. That is not proof it is empty.';
+    else if (next && Math.random() < .85) { story.place(next, 'scouted', { source: 'Bimo (approximate)', dx: jitter(), dy: jitter() }); if (next === 'overlook') story.flag('beyond'); text = next === 'overlook' ? 'Bimo ranged down the unmarked road. The ground drops away somewhere past it. Approximate only.' : next === 'city' ? 'Bimo found a way down and came back dusty. Hard ground and structures below. Approximate only.' : 'Bimo found a trail into thicker trees. Approximate only.'; }
+    else text = 'Bimo came back early. Report incomplete.';
+    story.record({ id: 'scout-' + Math.floor(S().play), cat: 'Field notes', title: 'Scout report', text, source: 'Companion scouting (Bimo)', status: 'unverified', location: next || null, threads: next === 'city' ? ['m2'] : [] }); api.say('Scout report', text);
+  }
+
+  const enc = createEncounter({ T: api.T, sc: api.sc, story, frames: api.frames, say: t => api.toast(t) });
+  ui = createUI(game);
+  const KEY = { Tab: 'open:log', KeyB: 'open:bag', KeyG: 'open:map', KeyO: 'open:menu', KeyC: 'sneak', KeyF: 'scout' };
+  addEventListener('keydown', e => { // runs before the game's own keys; an open screen swallows them
+    if (introEnd) return;
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
+    if (!A().started) return;
+    if (KEY[e.code]) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (e.code !== 'KeyC' && e.code !== 'KeyF') api.closeOld(); ui.act(KEY[e.code]); } return; }
+    if (ui.screen) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'KeyE') ui.close(); return; }
+    if (e.code === 'KeyQ' && !e.repeat && S().quick) game.use(S().quick);
+  }, true);
+
+  return Object.assign(game, {
+    ui, enc,
+    get open() { return !!ui.screen || !!introEnd; }, get sneak() { return sneak; },
+    // called when the title screen is dismissed
+    async begin() {
+      let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
+      const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
+      if (st) { loading = true; story.load(st); loading = false; game.applySettings(); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
+      else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
+      else if (!/[?&]nointro/.test(location.search)) introEnd = playIntro(() => { introEnd = null; });
+    },
+  });
+}

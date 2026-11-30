@@ -3,6 +3,25 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-11-30] — Act one: the story (branch `feat/story-act1`)
+
+### Added
+- Helicopter arrival (placeholder art), the objective chain OP-00 to OP-12 and four optional objectives.
+- Logbook with source, time, location and status on records, five mystery pages and cited hypotheses.
+- Field bag, station terminal, field reports with queued transmission, read-only operator forum and archive.
+- 3D field chart with a station-sheet layer, a field-notes layer and pins.
+- One companion per expedition, Bimo's scouting (F) and Shu's scent warning.
+- First disguised-Infected encounter in the ??? city, sneaking (C) and defence (Space). Placeholder figure art.
+- Autosave with a backup and three manual slots at the station terminal.
+- Huge boulders at both road ends.
+
+### Changed
+- Supplies go into the bag; food and water meters moved from the HUD to the bag screen.
+- The discovery counter is replaced by the current objective.
+- Leaving the base needs a chosen companion and a checked station map.
+- The ??? city is not listed in the compass until something is known about it.
+
+---
 ## [2026-11-30] — Steadier movement and local play
 
 ### Changed
