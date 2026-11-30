@@ -3,6 +3,46 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-11-30] — Steadier movement and local play
+
+### Changed
+- Three.js now loads from `lib/three.min.js`, so the game can run from a local server (`npx serve .`).
+- Walking and running frames follow the distance actually travelled.
+- Collision is resolved twice per step and velocity comes from real movement, so pushing straight into a wall no longer plays the walk animation.
+- Shu and Bimo load one after the other.
+- The HUD is rewritten only when its text changes, and city sprites are skipped on other maps.
+- A non-essential image that fails to load is retried once, then replaced by a blank instead of stopping startup. Player and ground images are still required.
+
+## [2026-11-30] — City streets and interiors
+
+### Changed
+- City street lamps stand upright and face their roads.
+- East-side city frontages meet the pavement.
+
+### Fixed
+- Wall art, desks and other interior props sit closer to the isometric camera angle.
+- Wall panels no longer cut through the boards, maps and other items hung on them.
+- Interior walls in the shed, booth, depot, pump room, watchtower and relay tower floors now meet at one height.
+
+## [2026-11-29] — The meadow
+
+### Added
+- The Meadow, a new open grassland between WNCORE Station and the Silvan trail, seen from behind the drifter (`src/station/field.js`). The station trail now leads south across it into Silvan.
+- On the rope, an extra treeline fills the skyline above the cliff lip.
+
+### Changed
+- Climbing back up from the city starts you at the foot of the rope.
+
+## [2026-11-29] — Rope poses, cliff edge and rooftop birds
+
+### Added
+- The drifter uses climbing and sliding poses on the overlook rope.
+- A ragged rock rim with boulders, overgrowth and roots along the cliff lip.
+- Birds perch on station roofs.
+
+### Changed
+- Station tree and bush colliders are sized from their art.
+
 ## [2026-11-29] — The overlook
 
 ### Fixed
