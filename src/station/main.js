@@ -549,6 +549,7 @@ function climbing(dt){const dir=open||busy?0:(K.KeyS?1:0)-(K.KeyW?1:0),fast=dir>
  if(end=='top'){P.x=CLIFF.rope.x;P.z=CLIFF.rope.z+.4;P.hx=0;P.hz=-1}
  if(end=='bottom')travel(2)}
 const BIAS=1.6/.816;
+const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}};
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
  if(!rope&&!open&&!P.resting&&!busy){ix=(K.KeyD?1:0)+(K.KeyS?1:0)-(K.KeyW?1:0)-(K.KeyA?1:0);iz=(K.KeyS?1:0)+(K.KeyA?1:0)-(K.KeyW?1:0)-(K.KeyD?1:0)}
@@ -556,14 +557,14 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
  const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
  if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
- const sp=(K.ShiftLeft||K.ShiftRight)?7.2:4.6,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);
+ const sp=(K.ShiftLeft||K.ShiftRight)?7.2:4.6,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
- vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
+ if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(rope)near=null;
  $('pr').textContent=(rope&&!open&&!busy)?('ontouchstart' in window?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!busy)?'[E] '+(near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'';
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
- $('dc').innerHTML='DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>';
- $('st').innerHTML=(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM')+(IN<0?'<br><span style="font-size:18px;color:#8a8570">'+WX.label+'</span>':'')}
+ setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
+ setH('st',(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM')+(IN<0?'<br><span style="font-size:18px;color:#8a8570">'+WX.label+'</span>':''))}
 const dsq=Math.hypot;
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
