@@ -22,7 +22,7 @@ export function createGame(api) {
   });
   const S = () => story.S;
   const bounds = {};
-  const map = createMap({ T: api.T, ren: api.ren, bounds });
+  const map = createMap({ T: api.T, ren: api.ren, bounds, weather: api.weather });
   const A = () => api.state();
   const atBase = () => A().map === 0;
   let sneak = false, scouting = null, scentT = 0, safeT = 0, introEnd = null, revealAt = 0;
@@ -108,7 +108,7 @@ export function createGame(api) {
     },
     frame(dt, t) {
       const a = A();
-      if (ui.screen === 'map') { map.render(); }
+      if (ui.screen === 'map') { map.render(t); }
       if (!a.started) return;
       story.tick(dt);
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
