@@ -127,6 +127,9 @@ A look at the characters, environments, and sprite libraries behind the field bu
 | `R` | Rest / stop |
 | `E` | Examine / interact, eat, or drink |
 | `TAB` | Open the logbook |
+| `B` / `G` | Field bag / field chart |
+| `C` / `F` / `Q` | Sneak / send Bimo to scout / use quick item |
+| `O` | Save, load and display settings |
 | `N` | Open the field compass and set a waypoint |
 | `ESC` | Close the current panel |
 | `M` | Mute / unmute audio |
@@ -141,6 +144,8 @@ A look at the characters, environments, and sprite libraries behind the field bu
 | Hold the right side | Swing |
 | Double-tap the left side | Rest |
 | Tap the top-right corner | Open the logbook |
+
+On `feat/story-act1`, the compass, Logbook, bag, chart, sneak and scout controls stay locked until the story reaches them.
 
 Portrait mobile screens automatically zoom the camera in so the player stays visible.
 

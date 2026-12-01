@@ -1,0 +1,252 @@
+// ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
+import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES } from './content.js';
+import { SLOTS, BAG_SLOTS } from './core.js';
+import { unlocks, openQuestions } from './guide.js';
+import { icon } from './icons.js';
+import { picture, questionPicture } from './art.js';
+import { paintBook } from './paper.js';
+
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const when = t => t == null ? 'unknown' : 'field time ' + Math.floor(t / 60) + 'm ' + String(Math.floor(t % 60)).padStart(2, '0') + 's';
+const SECTIONS = ['Notes', 'Places', 'People', 'Network', 'Questions'];
+const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
+  map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Sneak', 'C', 'sneak', 'Move quietly. You are harder to notice.'],
+  scout: ['Scout', 'F', 'scout', 'Send Bimo ahead.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
+const NEEDS = { log: 'log', bag: 'bag', map: 'map' };
+const STATUS = ['unverified', 'reported', 'observed', 'corroborated', 'contradicted', 'field-verified'];
+const TYPES = ['discovery', 'hazard', 'missing person', 'route update', 'survivor sighting', 'correction'];
+
+export function createUI(game) {
+  const { story, saves } = game;
+  const el = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
+  const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
+  let screen = null, arg = {};
+  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav>';
+  side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
+  const $ = id => document.getElementById(id), note = $('snote'), touch = 'ontouchstart' in window;
+
+  let noteT, unlockT, doneTitle = null, doneT = 0, glow = {};
+  function notify(text) { note.textContent = text; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 3200); }
+  function completed(title) { doneTitle = title; doneT = performance.now() + 2600; }
+  function announce(kind, text) {
+    const box = $('h-unlock'), t = TOOLS[kind];
+    box.innerHTML = icon(kind) + (t ? `<div><small>Unlocked</small><b>${t[0]}</b><span>${t[3]}${touch ? '' : ' [' + t[1] + ']'}</span></div>` : `<div><small>A new question</small><b>${esc(text)}</b><span>Kept in the Logbook.</span></div>`);
+    box.classList.remove('hide'); if (t) glow[kind] = performance.now() + 9000;
+    clearTimeout(unlockT); unlockT = setTimeout(() => box.classList.add('hide'), 5200);
+  }
+  const btn = (a, label, cls = '') => `<button type="button" class="${cls}" data-a="${a}">${label}</button>`;
+  const frame = (title, tabs, body, cls = '') => `<header><b>${title}</b>${btn('close', '×', 'x')}</header>${tabs ? '<nav class="tabs">' + tabs + '</nav>' : ''}<main class="${cls}">${body}</main>`;
+  const place = id => PLACES[id]?.n || id || 'place unknown';
+  // what each Logbook section holds right now; empty sections are not shown at all
+  function entries(section) {
+    const S = story.S, note = n => ({ key: 'n:' + n.id, at: n.received, title: n.title, n });
+    if (section === 'Questions') return openQuestions(S).map(id => { const m = MYSTERIES.find(m => m.id === id); return { key: 'q:' + id, at: 0, title: m.title, q: m }; });
+    if (section === 'Network') return [...S.msgs.map(m => ({ key: 'm:' + m.id, at: m.received ?? m.created, title: (m.dir === 'in' ? '← ' : '→ ') + m.title, m })), ...S.notes.filter(n => n.cat === 'Reports' && !n.id.startsWith('msg-')).map(note)].sort((a, b) => b.at - a.at);
+    const cats = { Notes: ['Field notes', 'Evidence'], Places: ['Places'], People: ['People'] }[section];
+    return S.notes.filter(n => cats.includes(n.cat)).map(note).sort((a, b) => b.n.pinned - a.n.pinned || b.at - a.at);
+  }
+  const fresh = e => !e.q && !story.S.read[e.key];
+  function page(e) {
+    const S = story.S;
+    if (e.q) {
+      const m = e.q, ev = S.notes.filter(n => n.threads.includes(m.id)), hy = S.hyps.filter(h => h.mystery === m.id);
+      return `<h4>${m.title}</h4><p>${m.q}</p><figure></figure>` + (ev.length ? '<h5>What touches on it</h5><ul>' + ev.map(n => arg.theory ? `<li><label class="check"><input type="checkbox" data-cite="${m.id}" value="${esc(n.id)}"> ${esc(n.title)}</label></li>` : `<li>· ${esc(n.title)}</li>`).join('') + '</ul>' : '') +
+        hy.map(h => `<p class="memo">My theory, not fact: ${esc(h.text)}</p>`).join('') +
+        (!ev.length ? '' : arg.theory ? `<input class="txt" id="hy-${m.id}" maxlength="240" placeholder="Tick what it rests on, then write it.">${btn('hyp:' + m.id, 'Keep theory')}` : btn('theory', 'Write a theory'));
+    }
+    if (e.m) {
+      const m = e.m;
+      return m.dir === 'in' ? `<h4>${esc(m.title)}</h4><p>${esc(m.body)}</p><footer>${esc(m.from)} · ${esc(m.kind)}<br>Sent: time unknown · received at ${when(m.received).replace('field time ', '')}</footer>`
+        : `<h4>${esc(m.title)}</h4><p>${esc(m.observation)}</p><footer><b class="stamp">${m.state}</b> ${esc(m.type)} · marked ${esc(m.status)} · ${m.attach.length} attached</footer>`;
+    }
+    const n = e.n;
+    return `<h4>${n.pinned ? '★ ' : ''}${esc(n.title)}</h4><p>${esc(n.text)}</p><figure></figure>${n.memo ? '<p class="memo">' + esc(n.memo) + '</p>' : ''}<footer><b class="stamp">${esc(n.status)}</b> ${esc(n.source)}<br>${esc(place(n.location))} · written ${when(n.received).replace('field time ', '')}${n.cat === 'Reports' ? ' · event time ' + esc(n.event ?? 'unknown') : ''}</footer><div class="acts">${btn('pin:' + n.id, n.pinned ? 'Unpin' : 'Pin')}${btn('memo:' + n.id, 'Add note')}</div>`;
+  }
+
+  const SCREENS = {
+    log() {
+      const S = story.S, have = SECTIONS.filter(s => entries(s).length || (s === 'Network' && 'OP-09' in S.done));
+      const tab = have.includes(arg.tab) ? arg.tab : have.find(s => entries(s).some(fresh)) || have[0]; arg.tab = tab;
+      const list = tab ? entries(tab) : [], sel = list.find(e => e.key === arg.sel) || list[0]; if (sel) { arg.sel = sel.key; S.read[sel.key] = true; }
+      arg.pic = !sel ? null : sel.q ? questionPicture() : sel.n ? picture(sel.n) : null;
+      const tabs = have.map(s => btn('tab:' + s, s + (s !== tab && entries(s).some(fresh) ? ' <i>●</i>' : ''), s === tab ? 'on' : '')).join('');
+      const index = (tab === 'Network' && 'OP-09' in S.done ? btn('open:report', '+ Field report', 'new') : '') + list.map(e => btn('sel:' + e.key, esc(e.title) + (fresh(e) ? ' <i>new</i>' : ''), e === sel ? 'on' : '')).join('');
+      const at = list.indexOf(sel) * 2 + 2;
+      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<span class="num">' + at + '</span>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<span class="num">' + (at + 1) + '</span>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
+    },
+    bag() {
+      const S = story.S, sel = S.bag.find(i => i.id === arg.item) || S.bag[0], d = sel && story.itemDef(sel);
+      const slots = Array.from({ length: BAG_SLOTS }, (_, i) => { const it = S.bag[i]; return it ? btn('item:' + it.id, esc(story.itemDef(it).n) + (it.qty > 1 ? ' ×' + it.qty : '') + (S.quick === it.id ? ' [Q]' : ''), it === sel ? 'on' : '') : '<span></span>'; }).join('');
+      const detail = d ? `<article><h4>${esc(d.n)}</h4><p>${esc(d.d)}</p><dl><dt>Kind</dt><dd>${esc(d.cat)}</dd><dt>Quantity</dt><dd>${sel.qty}</dd></dl>${d.use ? btn('use:' + sel.id, 'Use') + btn('quick:' + sel.id, 'Set as quick item') : ''}${d.locked ? '<p><i>Issue equipment. It stays with me.</i></p>' : btn('drop:' + sel.id, 'Leave behind')}</article>` : '';
+      const bars = v => '▮'.repeat(Math.ceil(v * 5)) + '▯'.repeat(5 - Math.ceil(v * 5));
+      return frame('FIELD BAG ' + S.bag.length + '/' + BAG_SLOTS, null, `<p>Food ${bars(S.vit.food)} &nbsp; Water ${bars(S.vit.water)}</p><div class="slots">${slots}</div>${detail}`);
+    },
+    terminal() {
+      const S = story.S, st = S.flags.stationReport, open = S.msgs.find(m => m.dir === 'in' && m.replies && !m.answered), q = S.msgs.filter(m => m.dir === 'out' && ['Draft', 'Queued', 'Failed'].includes(m.state));
+      let body = '';
+      if (!st && !('OP-01' in S.done)) body = '<p>Relay link up.<br>Search the station before reporting.</p>';
+      else if (!st) body = `<article><h4>Station status report</h4><p>Four operators assigned. I searched the station and found none of them. The relay is powered.</p>${S.msgs.some(m => m.type === 'station') ? '<p><i>Sending…</i></p>' : btn('station', '▶ Transmit to WNCORE')}</article>`;
+      else if (open) body = `<article><small>${esc(open.from)}</small><h4>${esc(open.title)}</h4><p>${esc(open.body)}</p>${open.replies.map(r => btn('reply:' + open.id + ':' + r[0], '▶ ' + esc(r[1]), 'row')).join('')}</article>`;
+      else if (!q.length) body = '<p>No traffic waiting.</p>';
+      body += q.map(m => `<article><small>${m.state}</small><h4>${esc(m.title)}</h4>${btn('send:' + m.id, '▶ Transmit')}</article>`).join('');
+      const bar = ('OP-09' in S.done ? btn('open:report', 'New report') : '') + (unlocks(S).log ? btn('tabopen:Network', 'Messages') : '') + btn('open:menu', 'Save');
+      return frame('WNCORE TERMINAL', null, body + `<div class="acts">${bar}</div>`);
+    },
+    report() {
+      const S = story.S, opts = (a, sel) => a.map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
+      const places = Object.entries(PLACES).filter(([id]) => story.placeState(id) !== 'unknown');
+      return frame('FIELD REPORT', null,
+        `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false"><label>Where<select id="r-loc"><option value="">Unknown</option>${places.map(([id, p]) => `<option value="${id}" ${id === 'city' ? 'selected' : ''}>${p.n}</option>`).join('')}</select></label><label>What I observed<select id="r-obs"><option>It is physically there. I saw it myself.</option><option>I saw something I cannot identify.</option><option>A route or hazard differs from the record.</option><option>I need to correct an earlier report.</option></select></label><fieldset><legend>Attach records</legend>${S.notes.filter(n => n.cat !== 'Transmissions').map(n => `<label class="check"><input type="checkbox" name="att" value="${esc(n.id)}" ${n.location === 'city' ? 'checked' : ''}> ${esc(n.title)}</label>`).join('') || '<i>No records.</i>'}</fieldset><details><summary>More details</summary><label>Title<input class="txt" id="r-title" maxlength="80" value="Field report"></label><label>Type<select id="r-type">${opts(TYPES)}</select></label><label>How sure<select id="r-status">${opts(STATUS, 'observed')}</select></label><label>Request<select id="r-req"><option value="">None</option><option>Please compare with network records.</option><option>Please advise.</option></select></label></details><div class="acts">${btn('file:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('file:draft', 'Save draft')}</div></form>`);
+    },
+    forum() {
+      const tab = arg.tab || 'forum', f = FORUM.find(f => f.id === arg.id), a = ARCHIVE.find(a => a.id === arg.id);
+      const tabs = btn('mon:forum', 'Operator forum', tab === 'forum' ? 'on' : '') + btn('mon:archive', 'Archive', tab === 'archive' ? 'on' : '');
+      let body;
+      if (f) body = `<article><h4>${f.title}</h4><p><i>${f.label}. Posted dates not shown.</i></p>${f.posts.map(p => `<p><b>${p[0]}</b><br>${p[1]}</p>`).join('')}<p class="lock">🔒 Replying requires an operator’s personal password.</p>${btn('keep:' + f.id, 'Save to Logbook as network report')}${btn('mon:forum', 'Back')}</article>`;
+      else if (a) body = `<article><h4>${a.title}</h4><p>${esc(a.body)}</p><dl><dt>Source</dt><dd>${a.source}</dd><dt>Completeness</dt><dd>${a.complete}</dd><dt>Status</dt><dd>${a.status}</dd><dt>Event time</dt><dd>${a.event ?? 'unknown'}</dd><dt>Recorded</dt><dd>${a.made ?? 'unknown'}</dd><dt>Received by WNCORE</dt><dd>${a.got ?? 'unknown'}</dd></dl>${btn('keep:' + a.id, 'Save to Logbook')}${btn('mon:archive', 'Back')}</article>`;
+      else body = (tab === 'forum' ? FORUM : ARCHIVE).map(x => btn('read:' + x.id, x.title + (story.S.read[x.id] ? ' ✔' : ''), 'row')).join('');
+      return frame('STATION MONITOR — read only', tabs, body);
+    },
+    map() {
+      return `<header><b>CHART · N↑</b>${btn('layer:old', 'Station sheet')}${btn('layer:field', 'My field notes')}${btn('zoom:0.8', '+')}${btn('zoom:1.25', '−')}${btn('reset', 'Reset')}${btn('me', 'My position')}${btn('close', '×', 'x')}</header><aside id="map-info">Drag to pan. Select a mark for its source. Double-click to drop a pin (up to 5).<br>? reported · ◌ scouted · ● visited · ✔ verified</aside>`;
+    },
+    menu() {
+      const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
+        const info = st ? `${OBJECTIVES.find(o => !(o.id in st.done))?.title || 'Act one complete'} · ${when(st.play)} · ${esc(new Date(st.savedAt).toLocaleString())}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
+        return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
+      const t = story.S.settings;
+      return frame('SAVE AND SETTINGS', null, (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal.</p>') + saves.list().map(row).join('') + `<h3>Display</h3><p>${btn('set:text', 'Text size ' + Math.round(t.text * 100) + '%')}${btn('set:hud', 'HUD size ' + Math.round(t.hud * 100) + '%')}${btn('set:calm', 'Reduced screen effects: ' + (t.calm ? 'on' : 'off'))}</p><p>${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game')}</p>`);
+    },
+  };
+
+  const narrow = () => innerWidth < 700 && innerHeight > innerWidth;
+  const books = {};
+  // the book is laid out at a fixed size and scaled to the window, so it never gets clipped
+  function fit() {
+    const b = root.querySelector('.book'); if (!b) return;
+    const [w, h] = narrow() ? [390, 660] : [980, 640];
+    b.style.setProperty('--s', Math.min(1.2, (innerWidth - 8) / w, (innerHeight - 8) / h));
+  }
+  function bind() { // paint the paper behind the pages and paste the picture into the entry
+    const b = root.querySelector('.book'), mode = b.classList.contains('spread') ? 'spread' : 'single';
+    books[mode] ||= mode === 'spread' ? paintBook(450, 290, true) : paintBook(190, 300, false);
+    books[mode].className = 'cover'; b.prepend(books[mode]);
+    const f = b.querySelector('figure');
+    if (f && arg.pic) { f.append(arg.pic.el); const c = document.createElement('figcaption'); c.textContent = arg.pic.caption; f.append(c); } else f?.remove();
+    fit();
+  }
+  addEventListener('resize', () => { const b = root.querySelector('.book'); if (!b) return; if (b.classList.contains('single') !== narrow()) draw(); else fit(); });
+  function draw() {
+    if (!screen) return;
+    const keep = ['main', '.list', '.page'].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
+    root.innerHTML = SCREENS[screen](); root.className = 's-' + screen;
+    if (screen === 'log') bind();
+    if (screen === 'map') root.appendChild(game.map.labels);
+    for (const [q, top] of keep) { const e = root.querySelector(q); if (e && (q !== '.page' || e.querySelector('h4')?.textContent === was)) e.scrollTop = top; }
+  }
+  function open(name, a = {}) {
+    if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]])) return;
+    screen = name; arg = a; document.body.classList.toggle('on-chart', name === 'map'); document.body.classList.toggle('on-book', name === 'log'); document.body.classList.add('on-screen');
+    if (name === 'report' || name === 'terminal') arg.connected = game.connected();
+    if (name === 'menu') arg.atStation = game.connected();
+    if (name === 'map') game.openMap();
+    if (name === 'log') game.logOpened();
+    draw();
+  }
+  function close() { document.body.classList.remove('on-chart', 'on-book', 'on-screen'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
+
+  function act(a) {
+    const [k, v, w] = a.split(':'), S = story.S;
+    const find = id => S.notes.find(n => n.id === id);
+    if (k === 'close') return close();
+    if (k === 'open') return screen === v ? close() : open(v);
+    if (k === 'sneak') return game.toggleSneak();
+    if (k === 'scout') return game.scout();
+    if (k === 'tab') { arg.tab = v; arg.sel = null; arg.theory = false; }
+    else if (k === 'sel') { arg.sel = a.slice(4); arg.theory = false; }
+    else if (k === 'theory') arg.theory = true;
+    else if (k === 'tabopen') return open('log', { tab: v });
+    else if (k === 'pin') { const n = find(a.slice(4)); n.pinned = !n.pinned; }
+    else if (k === 'memo') { const n = find(a.slice(5)), t = prompt('My note on this record', n.memo); if (t !== null) n.memo = t.slice(0, 240); }
+    else if (k === 'hyp') { const cites = [...root.querySelectorAll(`[data-cite="${v}"]:checked`)].map(i => i.value); if (!story.hypothesis(v, root.querySelector('#hy-' + v).value, cites)) return notify('A theory needs words and at least one record.'); arg.theory = false; }
+    else if (k === 'item') arg.item = v;
+    else if (k === 'use') game.use(v);
+    else if (k === 'quick') S.quick = v;
+    else if (k === 'drop') { if (arg.drop !== v) { arg.drop = v; return notify('Press Leave behind again to confirm.'); } story.removeItem(v); }
+    else if (k === 'station') { const d = story.draft({ type: 'station', title: 'Station status', location: 'station', observation: 'Four operators assigned. None found. The relay is powered.', attach: S.notes.filter(n => n.threads.includes('m1')).map(n => n.id) }); story.transmit(d.id, game.connected()); }
+    else if (k === 'reply') { if (story.reply(v, w, game.connected())) notify('Reply queued for the relay.'); }
+    else if (k === 'send') story.transmit(v, game.connected());
+    else if (k === 'file') {
+      const q = id => root.querySelector('#r-' + id).value, attach = [...root.querySelectorAll('[name=att]:checked')].map(i => i.value);
+      if (v === 'send' && !attach.length) return notify('HQ will want evidence. Attach at least one record.');
+      if (v === 'send' && !arg.review) { arg.review = true; return notify('Check it over, then press again to send.'); }
+      const d = story.draft({ type: q('type'), title: q('title') || 'Field report', location: q('loc') || null, observation: q('obs') + (q('req') ? ' ' + q('req') : ''), status: q('status'), request: q('req'), attach });
+      if (v === 'send') story.transmit(d.id, game.connected());
+      notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Network' }) : close();
+    }
+    else if (k === 'mon') { arg.tab = v; arg.id = null; }
+    else if (k === 'read') { arg.id = v; S.read[v] = true; story.flag(v.startsWith('f-') ? 'forumRead' : 'archiveRead'); }
+    else if (k === 'keep') { const f = FORUM.find(f => f.id === v), x = f || ARCHIVE.find(x => x.id === v);
+      story.record({ id: 'src-' + v, cat: 'Reports', title: x.title, text: f ? x.posts.map(p => p[0] + ': ' + p[1]).join(' ') : x.body, source: f ? 'WNCORE operator forum' : x.source, status: 'unverified', threads: v === 'f-d' ? ['m1'] : [] }); notify('Saved to the Logbook.'); }
+    else if (k === 'layer') { game.map.layers[v].visible = !game.map.layers[v].visible; if (v === 'field') game.map.labels.classList.toggle('hide', !game.map.layers.field.visible); return; }
+    else if (k === 'zoom') { game.map.view.zoom = Math.max(18, Math.min(90, game.map.view.zoom * v)); return; }
+    else if (k === 'reset') { Object.assign(game.map.view, { x: 8, y: 16, zoom: 62 }); return; }
+    else if (k === 'me') { game.centreMap(); return; }
+    else if (k === 'save') notify(saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
+    else if (k === 'load') return game.load(v);
+    else if (k === 'set') { const t = S.settings; if (v === 'calm') t.calm = !t.calm; else t[v] = t[v] >= 1.3 ? .85 : Math.round((t[v] + .15) * 100) / 100; game.applySettings(); }
+    else if (k === 'new') { if (!arg.confirm) arg.confirm = true; else return game.newGame(); }
+    draw();
+  }
+  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { b.blur(); act(b.dataset.a); } });
+
+  // chart: pan, zoom, pins, mark details
+  let drag = null;
+  root.addEventListener('pointerdown', e => { if (screen === 'map' && !e.target.closest('button,header')) drag = [e.clientX, e.clientY]; });
+  addEventListener('pointermove', e => { if (drag && screen === 'map') { const u = game.map.unit(); game.map.view.x -= (e.clientX - drag[0]) * u; game.map.view.y -= (e.clientY - drag[1]) * u * 1.35; drag = [e.clientX, e.clientY]; } });
+  addEventListener('pointerup', () => drag = null);
+  root.addEventListener('wheel', e => { if (screen === 'map') act('zoom:' + (e.deltaY > 0 ? 1.1 : .9)); }, { passive: true });
+  root.addEventListener('dblclick', e => { if (screen !== 'map' || e.target.closest('button,header')) return; const p = game.map.toChart(e.clientX, e.clientY); if (!p) return; const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.openMap(true); });
+  root.addEventListener('click', e => {
+    const b = e.target.closest('.ml'); if (!b) return; const it = game.map.items.find(i => i.id === b.dataset.id), info = root.querySelector('#map-info');
+    const linked = story.S.notes.filter(n => n.location === it.id);
+    info.innerHTML = `<b>${esc(it.name)}</b><br>${it.state === 'pin' ? 'My own mark.' : it.state === 'me' ? 'Where I am.' : 'State: ' + it.state + (it.source ? '<br>Source: ' + esc(it.source) : '') + (PLACES[it.id]?.onOldMap ? '<br>On the station sheet.' : '<br>Not on the station sheet.') + (it.optional ? '<br>Optional ground in this act.' : '') + linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
+  });
+
+  const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>H</kbd>');
+  const set = (id, h) => { const d = $(id); if (d.__h !== h) { d.__h = h; d.innerHTML = h; } };
+  function hudUpdate(s) {
+    const now = performance.now();
+    hud.classList.toggle('hide', !s.show);
+    // objective card: the finished step is ticked off before the next one shows
+    const g = s.guide, ticking = doneTitle && now < doneT;
+    $('h-obj').classList.toggle('hide', !s.show || !g); $('h-obj').classList.toggle('done', !!ticking);
+    if (g) set('h-obj', ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>Objective</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`);
+    const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && s.tools[k]);
+    const unread = SECTIONS.slice(0, 4).some(sec => entries(sec).some(fresh));
+    const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
+    set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + TOOLS[k][1] + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>O</kbd>'}</button>`);
+    const q = story.S.bag.find(i => i.id === story.S.quick);
+    set('h-quick', s.tools.bag && q ? `${touch ? '' : '<kbd>Q</kbd> '}${esc(story.itemDef(q).n)} ×${q.qty}` : '');
+    set('h-pal', s.companion); set('h-mode', s.mode);
+    marker(s.show ? s.marker : null);
+  }
+  // objective marker: over the target when it is on screen, pinned to the edge and pointing when not
+  function marker(m) {
+    const box = $('h-mark'); box.classList.toggle('hide', !m); if (!m) return;
+    const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
+    let { x, y } = m; if (m.behind) { x = W - x; y = H - y; }
+    const on = !m.behind && x > 40 && x < W - 40 && y > 70 && y < H - 110;
+    let turn = 0;
+    if (!on) { const dx = x - cx, dy = y - cy, k = Math.min((cx - 44) / Math.abs(dx || 1e-6), (cy - 130) / Math.abs(dy || 1e-6), 1); x = cx + dx * k; y = cy + dy * k; turn = Math.atan2(dy, dx) * 180 / Math.PI - 90; }
+    set('h-mark', `<i>${icon('mark')}</i><span>${m.label ? esc(m.label) + ' ' : ''}${m.dist}m</span>`);
+    const hw = box.offsetWidth / 2, hh = box.offsetHeight / 2;
+    x = Math.max(hw + 6, Math.min(W - hw - 6, x)); y = Math.max(hh + 6, Math.min(H - hh - 6, y - (on ? hh : 0)));
+    for (const id of ['h-obj', 'h-unlock', 'snote', 'nav-hud', 'st', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg']) { // never sit on top of the rest of the HUD
+      const e = $(id), r = e?.getBoundingClientRect(); if (!r?.width || !e.textContent.trim() && !e.children.length || getComputedStyle(e).opacity === '0') continue;
+      if (x + hw > r.left && x - hw < r.right && y + hh > r.top && y - hh < r.bottom) y = r.top < cy ? r.bottom + hh + 6 : r.top - hh - 6;
+    }
+    box.style.left = x + 'px'; box.style.top = y + 'px'; box.firstChild.style.transform = `rotate(${turn}deg)`;
+  }
+  return { open, close, draw, notify, completed, announce, hudUpdate, act, get screen() { return screen; } };
+}
