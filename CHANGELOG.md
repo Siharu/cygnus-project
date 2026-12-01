@@ -3,6 +3,23 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-01] — Guided opening, progressive unlocks, pixel HUD and paper Logbook (branch `feat/story-act1`)
+
+### Added
+- A current-step objective card from the moment of the drop, with a marker that leads through doors, stairs and roads.
+- Tools unlock as the story reaches them: compass, Logbook, bag, chart, sneak and scout.
+- Questions appear in the Logbook only once something raises them; the other three stay hidden in act one.
+- The Logbook is a tattered paper journal with pictures drawn in code (`story/art.js`). Painted files can replace them through `FILES`, from `assets/game/journal/`.
+
+### Changed
+- Slimmer pixel HUD (Silkscreen and Pixelify Sans, self-hosted under the OFL) replacing the bottom button bar.
+- Work areas must be examined to count as searched; walking onto a floor no longer does it.
+- Terminal and field report screens show less at once.
+
+### Fixed
+- Sneaking had no effect on walking speed, and the world did not treat story screens as open.
+
+---
 ## [2026-11-30] — Act one: the story (branch `feat/story-act1`)
 
 ### Added

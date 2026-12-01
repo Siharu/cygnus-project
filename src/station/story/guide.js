@@ -1,0 +1,66 @@
+// ===== STORY GUIDE — what to do right now, what is unlocked, which questions are open.
+// Pure functions of the story state (tested with node). game.js turns `target` into a marker in the world.
+
+// target: { map, room, x, z } a spot (room -1 = outdoors; inside the tower x,z are local to the room)
+// { door } the station door · { pal } a companion · { tool } a dock icon · null
+const spot = (map, x, z, room = -1) => ({ map, x, z, room });
+const DOOR = { map: 0, room: -1, door: true }, TERMINAL = spot(0, -3.2, -3.6, 0), RACKS = spot(0, -2.8, -2.8, 1), WALLMAP = spot(0, -3, -3.4, 2);
+export const AREAS = [
+  { key: 'control', t: spot(0, 4, -2.8, 0) }, { key: 'equipment', t: spot(0, 3, -3, 1) },
+  { key: 'briefing', t: spot(0, 3.2, -3.2, 2) }, { key: 'cottage', t: spot(0, 15, 2.6) },
+];
+
+const step = (title, text, target = null, count = null) => ({ title, text, target, count });
+
+// where: { map, room, waiting }
+export function guide(S, where) {
+  const d = S.done, f = S.flags, msg = k => S.msgs.find(m => m.id === k);
+  if (!('OP-00' in d)) return step('Check the relay station', 'Nobody has come out to meet the helicopter.', DOOR);
+  if (!('OP-01' in d)) {
+    const left = AREAS.filter(a => !f.searched?.[a.key]), n = AREAS.length - left.length;
+    const next = left.find(a => a.t.room === where.room && where.map === 0) || left[0];
+    const title = next.key === 'cottage' ? 'Try the operators’ cottage' : n ? 'Keep looking' : 'Find the operators';
+    const text = next.key === 'cottage' ? 'The tower is empty. Someone may be at the cottage.' : n ? 'No one here either. Check the other work areas.' : 'Go inside. Check each work area.';
+    return step(title, text, next.t, [n, AREAS.length]);
+  }
+  if (!('OP-02' in d)) return S.msgs.some(m => m.type === 'station') ? step('Sending report', 'Wait for the relay.') : step('Report to WNCORE', 'Nobody is here. Use the control room terminal.', TERMINAL);
+  if (!f.sentRegion && !msg('hq_three')) return step('Wait for WNCORE', 'The relay is waiting on a reply.');
+  if (msg('hq_three') && !msg('hq_three').answered) return step('Answer WNCORE', 'A reply is waiting at the terminal.', TERMINAL);
+  if (!('OP-03' in d)) return step('Keep the relay running', 'Check the racks, one floor up.', RACKS);
+  if (!('OP-04' in d)) return where.waiting ? step('Wait for the dog', 'Let him cover the ground.', { pal: 'Bimo' }) : step('Something is outside', 'A dog is waiting on the grounds. Click him.', { pal: 'Bimo' });
+  if (!('OP-05' in d)) return step('Write it down', 'Open your Logbook.', { tool: 'log' });
+  if (!('OP-06' in d)) return step('A second animal', 'Find the cat and watch her.', { pal: 'Shu' });
+  if (!('OP-07' in d)) return step('Take one companion', 'Click the dog or the cat. Only one comes.', { pal: where.map === 0 ? 'nearest' : 'Bimo' });
+  if (!('OP-08' in d)) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
+  if (!('OP-09' in d)) return step('Check the ground', 'Follow the unmarked road past the station.', spot(0, 32, 33.5));
+  if (!('OP-10' in d)) return where.map === 2 ? step('Look closer', 'Examine something here.', { map: 2, room: -1, nearest: true }) : step('Find a way down', 'There are lights below. Get closer.', { map: 2, room: -1 });
+  if (!('OP-11' in d)) return f.sighted ? step('Someone is there', 'Watch, approach or withdraw. C moves quietly.') : step('Keep moving', 'Walk the streets. Stay alert.', { map: 2, room: -1, figure: true });
+  if (!('OP-12' in d)) {
+    const out = S.msgs.filter(m => m.dir === 'out' && m.type !== 'reply' && m.type !== 'station');
+    if (out.some(m => m.state === 'Transmitting')) return step('Sending report', 'Wait for the relay.');
+    if (out.some(m => ['Queued', 'Draft', 'Failed'].includes(m.state))) return step('Transmit the report', 'Send it from the control room terminal.', TERMINAL);
+    return step('Report what you saw', 'File a field report at the control room terminal.', TERMINAL);
+  }
+  return step('Report received', 'The south trail leads on, toward Silvan.', spot(0, -21, 33.5));
+}
+
+// tools appear when the story reaches them; nothing is on screen at the drop
+export function unlocks(S) {
+  const d = S.done;
+  return {
+    compass: 'OP-02' in d,
+    log: 'OP-04' in d,
+    bag: !!S.flags.gotSupply,
+    map: !!S.flags.mapSeen && 'OP-07' in d,
+    sneak: 'OP-08' in d,
+    scout: 'OP-08' in d && S.companion === 'Bimo',
+  };
+}
+
+// a question exists only once something has raised it. m3–m5 have nothing in act one.
+export function openQuestions(S) {
+  const q = [];
+  if ('OP-01' in S.done) q.push('m1');
+  if (S.notes.some(n => n.location === 'city')) q.push('m2');
+  return q;
+}

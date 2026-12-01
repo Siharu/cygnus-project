@@ -59,7 +59,7 @@ export function createStory(state = fresh(), on = () => {}) {
     if (s) s.qty++;
     else { if (S.bag.length >= BAG_SLOTS) return false; S.bag.push({ id, qty: 1, def: d }); }
     if (!S.quick && d.use) S.quick = id;
-    emit('bag'); return true;
+    emit('bag'); if (id !== 'fieldkit') flag('gotSupply'); return true;
   }
   const itemDef = i => i.def || ITEMS[i.id];
   function removeItem(id, force) {

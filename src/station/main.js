@@ -357,8 +357,10 @@ function closeP(){open='';$('pn').classList.add('hide');if(aud.stat)aud.stat.gai
 // the controls live behind the "?" button instead of on screen
 const KEYS=[['WASD','walk'],['Shift','run / slide on rope'],['Space','swing'],['E','examine'],['Click','Shu or Bimo'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
 const TAPS=[['Drag left','walk (far = run)'],['Tap right','examine'],['Tap pal','Shu or Bimo'],['Hold right','swing'],['2x tap left','rest'],['Top right','logbook']];
+// keys for tools the story has not reached yet stay off the list
+function known(k){const need={'logbook':'log','field bag':'bag','chart':'map','sneak':'sneak','Bimo scouts':'scout','use quick item':'bag','compass':'compass'}[k[1]];return !need||(!!G&&G.unlocked()[need])}
 function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';const p=$('pn');p.classList.remove('hide','log');
- p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+('ontouchstart' in window?TAPS:KEYS).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
+ p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+('ontouchstart' in window?TAPS:KEYS).filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
  $('wp-close').onclick=closeP}
 $('help-btn').addEventListener('click',e=>{e.currentTarget.blur();help()});
 function bc(){open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE — 88.7 FM: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>88.7 FM</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH <i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i></div>';if(aud.stat)aud.stat.gain.value=.05}
@@ -402,7 +404,7 @@ function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)r
 addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='KeyM'){muted=!muted;if(aud.mg)aud.mg.gain.value=muted?0:.9}
  if(e.code=='Space'){e.preventDefault();if(st==1&&!open&&!e.repeat){P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false}}
  if(e.code=='KeyR'&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
- if(e.code=='KeyN'&&st==1&&!e.repeat)NAV.toggle();
+ if(e.code=='KeyN'&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
  if(e.code=='KeyH'&&!e.repeat)help();
  if(e.code=='Tab'){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>K[e.code]=0);
@@ -498,6 +500,25 @@ function route(id){
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const q=FIELD.objects[w.map==1?1:0];return via(q.x,q.z,w.map==1?'FOREST TRAIL':'BACK TO STATION')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
+// where the story marker points from here: the target itself, or the door / stairs / road that leads to it
+function markAt(t){
+ let m=null,label='',y=1.6;const at=(x,z,l='')=>{m={x,z};label=l};
+ if(t.pal){const here=PALS.filter(palHere).filter(p=>t.pal=='nearest'||p.n==t.pal);let bd=1e9;for(const p of here){const s=p.get().state,d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;at(s.x,s.z,p.n.toUpperCase())}}if(!here.length)t={map:0,room:-1,x:0,z:8};else t=null}
+ if(t){const tm=t.door?0:t.map,room=t.door?-1:t.room;
+  if(IN==9&&BQ){const e=BI.layout(BQ).exit;at(IX+e[0],IZ+e[1],'EXIT')}
+  else if(IN>=0){if(tm==0&&room==IN)at(IX+t.x,IZ+t.z);else{const to=tm==0&&room>IN?IN+1:IN-1,e=IO[IN].find(q=>q.t=='g'&&q.to==to);if(e)at(IX+e.dx,IZ+e.dz,to<0?'EXIT':to>IN?'UPSTAIRS':'DOWNSTAIRS')}}
+  else if(tm==MAP){
+   if(t.door||room>=0){const q=OB.find(q=>q.t=='d');at(q.x,q.z,'STATION')}
+   else if(t.nearest){let bd=1e9;for(const q of zone(2).notes){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;at(q.x,q.z,'EXAMINE')}}}
+   else if(t.figure){if(CITY)at(CITY.spawn.x,CITY.spawn.z+26)}
+   else if(t.x!==undefined)at(t.x,t.z)}
+  else if(MAP==0){const g=tm==2?CG:tm==1?TH:CG;at(g.x,g.z,tm==1?'SOUTH TRAIL':'ROAD')}
+  else if(MAP==3){const q=CLIFF.objects[tm==2?0:1];at(q.x,q.z,tm==2?'ROPE':'TO STATION')}
+  else if(MAP==4){const q=FIELD.objects[tm==1?1:0];at(q.x,q.z,tm==1?'FOREST':'TO STATION')}
+  else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
+ if(!m)return null;
+ const gy=MAP==1&&FST&&IN<0?FST.elev(m.x,m.z):0;pa.set(m.x,gy+y,m.z).project(cam);
+ return{x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(Math.hypot(m.x-P.x,m.z-P.z)),label}}
 const NAV=createCompass({T,cam,ctx:{list:destinations,route,toast,close:closeP,isOpen:()=>open=='w',
  panel:html=>{if(st!=1||busy)return false;closeP();open='w';const p=$('pn');p.classList.remove('hide','log');p.innerHTML=html;return true}}});
 // ---------- 7c. SECTION TRAVEL: station <-> forest / city behind a loading screen ----------
@@ -557,7 +578,8 @@ function climbing(dt){const dir=open||G.open||busy?0:(K.KeyS?1:0)-(K.KeyW?1:0),f
  if(end=='top'){P.x=CLIFF.rope.x;P.z=CLIFF.rope.z+.4;P.hx=0;P.hz=-1}
  if(end=='bottom')travel(2)}
 const BIAS=1.6/.816;
-const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}};
+const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}},
+ setPr=h=>{if(_h.tpr===h)return;_h.tpr=h;const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;if(k){const c=document.createElement('kbd');c.textContent='E';el.prepend(c)}}; // the key is drawn as a keycap
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
  if(!rope&&!open&&!G.open&&!P.resting&&!busy){ix=(K.KeyD?1:0)+(K.KeyS?1:0)-(K.KeyW?1:0)-(K.KeyA?1:0);iz=(K.KeyS?1:0)+(K.KeyA?1:0)-(K.KeyW?1:0)-(K.KeyD?1:0)}
@@ -569,7 +591,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(rope)near=null;
- setT('pr',(rope&&!open&&!busy)?('ontouchstart' in window?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
+ setPr((rope&&!open&&!busy)?('ontouchstart' in window?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
  setH('st',(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM')+(IN<0?'<br><span style="font-size:18px;color:#8a8570">'+WX.label+'</span>':''))}
@@ -621,7 +643,7 @@ function anim(dt,t){
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x,z:scoutRun.z,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion});C.update(t,dt,ctx)}
- NAV.update(P,{hud:st==1&&!G.open,mark:!busy&&!open&&!G.open});
+ NAV.update(P,{hud:st==1&&!G.open&&G.unlocked().compass,mark:!busy&&!open&&!G.open});
  // cull + tint sprites
  const asp=innerWidth/innerHeight,hw=VH*asp,hh=VH,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
  const pSx=(P.x-cp.x-(P.z-cp.z))*.7071,pSy=-(P.x-cp.x+P.z-cp.z)*.4082+1.1,pD=P.x+P.z;
@@ -641,7 +663,7 @@ function anim(dt,t){
  for(const m of MIST){m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,
  state:()=>({started:st==1,busy,map:MAP,room:IN,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
- bounds:m=>zone(m)&&zone(m).bounds,closeOld:closeP,
+ bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
  figureSpot:()=>CITY?{x:CITY.spawn.x,z:CITY.spawn.z+26}:null,

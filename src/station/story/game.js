@@ -1,6 +1,7 @@
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
 import { createStory, createSaves, fresh } from './core.js';
-import { ROOM_POINTS, PLACES } from './content.js';
+import { ROOM_POINTS, PLACES, MYSTERIES } from './content.js';
+import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
 import { createEncounter } from './encounter.js';
@@ -13,8 +14,8 @@ export function createGame(api) {
   let ui = null, dirty = false, loading = false;
   const story = createStory(fresh(), (name, data) => {
     if (!ui || loading) return;
-    if (name === 'objective') { ui.notify('✔ ' + data.title); dirty = true; }
-    if (name === 'note') { ui.notify('New Logbook entry'); if (data.cat !== 'Transmissions') dirty = true; }
+    if (name === 'objective') { ui.completed(data.title); dirty = true; }
+    if (name === 'note') { if (unlocks(S()).log) ui.notify('Logbook updated'); if (data.cat !== 'Transmissions') dirty = true; }
     if (name === 'message') { ui.notify('WNCORE message received'); dirty = true; }
     if (name === 'companion' || name === 'bag') dirty = true;
     if (name === 'outbox' && ui.screen && ['terminal', 'log'].includes(ui.screen)) ui.draw();
@@ -24,21 +25,25 @@ export function createGame(api) {
   const map = createMap({ T: api.T, ren: api.ren, bounds });
   const A = () => api.state();
   const atBase = () => A().map === 0;
-  let sneak = false, scouting = null, scentT = 0, safeT = 0, introEnd = null;
+  let sneak = false, scouting = null, scentT = 0, safeT = 0, introEnd = null, revealAt = 0;
+  let knownTools = null, knownQs = null; // what has already been announced (null until the run is loaded)
+  const beat = (k, text) => { if (!S().flags['beat_' + k]) { S().flags['beat_' + k] = true; api.toast(text); } };
 
   const game = {
     story, saves, map,
+    unlocked: () => unlocks(S()),
+    questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
     connected: () => A().map === 0 && A().room === 0,
     snapshot() { const a = A(); const st = S(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
     openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z } : a); if (!keep) game.centreMap(); },
     centreMap() { const me = map.items.find(i => i.id === 'me'); if (me) { map.view.x = me.x; map.view.y = me.y; map.view.zoom = 46; } },
-    toggleSneak() { sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
+    toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     use(id) { const d = story.useItem(id); if (d) ui.notify('Used: ' + d.n); },
     take(p) { // station supplies and city supplies go into the bag
       const ok = story.addItem(p.id || p.n, { n: p.n, cat: 'Supplies', d: p.msg || '', use: { food: p.food || 0, water: p.water || 0 } });
-      if (ok) { S().taken.push(p.key); api.toast('Packed: ' + p.n + '. Open the bag (B) to use it.'); } else api.toast('The bag is full. Leave something behind first.');
+      if (ok) { S().taken.push(p.key); api.toast('Packed: ' + p.n + '.'); } else api.toast('The bag is full. Leave something behind first.');
       return ok;
     },
     applySettings() { const t = S().settings, r = document.documentElement.style; r.setProperty('--text', t.text); r.setProperty('--hud', t.hud); api.calm(t.calm); },
@@ -52,14 +57,15 @@ export function createGame(api) {
     roomPoints: i => ROOM_POINTS.filter(p => p.room === i),
     interact(q) {
       if (q.kind === 'terminal') return ui.open('terminal');
-      if (q.kind === 'forum') return ui.open('forum');
-      if (q.kind === 'map') { story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
+      if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
+      if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
       if (q.kind === 'relay') story.flag('relayChecked'); else story.search(q.area);
       story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); api.say(q.n, q.text);
+      if ('OP-01' in S().done && q.kind === 'obs') beat('empty', 'All four posts are empty. Nobody is here.');
     },
     examined(q) { // any existing examine point
       const a = A(), loc = a.room >= 0 ? 'station' : a.map === 2 ? 'city' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
-      if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') story.search('cottage');
+      if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') { story.search('cottage'); if ('OP-01' in S().done) beat('empty', 'All four posts are empty. Nobody is here.'); }
       if (/blockade/i.test(q.n)) { story.flag('boulders'); story.place(loc, 'verified', { source: 'My own observation' }); }
       story.record({ id: 'ex-' + q.n, cat: loc === 'station' && /cottage/i.test(q.n) ? 'Evidence' : 'Places', title: q.n, text: q.note, location: loc, threads: /cottage/i.test(q.n) ? ['m1'] : loc === 'city' ? ['m2'] : [] });
       if (loc === 'city') { story.place('city', 'verified', { source: 'My own observation' }); story.record({ id: 'city', cat: 'Places', title: 'Ruined city beyond the tree line', text: 'There is a ruined city here. The station map shows forest. I do not know why.', location: 'city', status: 'field-verified', threads: ['m2'] }); if ('OP-09' in S().done) story.flag('cityRecorded'); else story.S.flags.cityRecorded = true; story.sync(); }
@@ -70,6 +76,7 @@ export function createGame(api) {
     palMenu(n) { // returns what the companion panel should offer
       const d = S().done, base = atBase();
       if (n === 'Bimo' && !('OP-04' in d)) return { text: 'A working dog, alert, watching the ground ahead.', actions: [['Follow his lead', () => { startScout(true); }]] };
+      if (n === 'Shu' && !('OP-05' in d)) return { text: 'A cat. She watches me from a distance.', actions: [] };
       if (n === 'Shu' && !('OP-06' in d)) return { text: 'A cat, nose working at the air near the road.', actions: [['Hold still and watch her', () => { story.flag('shuMet'); story.record({ id: 'shu', cat: 'People', title: 'Shu', text: 'She stiffened and sniffed toward the road for some time before relaxing. I saw nothing there. When the dog came near, she moved off and would not stand beside him.', location: 'station' }); api.say('Shu', 'She will not stand near the dog. Whatever it is between them, I do not know it.'); }]] };
       if (!('OP-06' in d)) return { text: 'Bimo waits for you. There is more to learn here first.', actions: [] };
       const mine = S().companion === n;
@@ -105,8 +112,8 @@ export function createGame(api) {
       if (!a.started) return;
       story.tick(dt);
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
-      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); }
-      if (a.map === 0 && a.room >= 0 && a.room < 3) story.search(['control', 'equipment', 'briefing'][a.room]);
+      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
+      if (a.map === 0 && a.room === 0 && !('OP-01' in S().done)) beat('inside', 'Nobody here.');
       if (scouting && !a.open) { scouting.t -= dt; if (scouting.t <= 0) finishScout(); }
       const spawn = api.figureSpot();
       const r = enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!spawn, spawn, P: api.P, sneak, swinging: a.swinging, col: api.col });
@@ -116,11 +123,21 @@ export function createGame(api) {
       if (S().companion === 'Shu' && enc.active && scentT <= 0) { const d = Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z); if (d < 26 && Math.random() < .85) { ui.notify('Shu stops, ears flat, and tests the air.'); story.flag('scent'); scentT = 14; } else scentT = 3; }
       safeT -= dt;
       if (dirty && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.notify('Saved'); }
-      ui.hudUpdate({ show: !ui.screen && !a.busy, objective: story.current(),
+      const hush = performance.now() < revealAt; // the first seconds after the drop stay clean
+      const tools = unlocks(S()), qs = openQuestions(S());
+      if (!knownTools) { knownTools = tools; knownQs = qs; }
+      if (!ui.screen && !a.busy && !hush) { // announce one new thing at a time, never over an open screen
+        const t = Object.keys(tools).find(k => tools[k] && !knownTools[k]), q = qs.find(q => !knownQs.includes(q));
+        if (t) { knownTools = { ...knownTools, [t]: true }; ui.announce(t); }
+        else if (q && tools.log) { knownQs = [...knownQs, q]; ui.announce('question', MYSTERIES.find(m => m.id === q).title); }
+      }
+      const g = hush ? null : guide(S(), { map: a.map, room: a.room, waiting: !!scouting?.intro });
+      ui.hudUpdate({ show: !ui.screen && !a.busy && !introEnd, guide: g, tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
         companion: S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentT > 8 ? '<br>Alert' : '') : scouting ? 'Bimo is scouting…' : '',
         mode: enc.danger ? 'DETECTED — Space to defend, or run' : sneak ? 'Sneaking' : '' });
     },
   };
+  function arrive() { revealAt = performance.now() + 4500; setTimeout(() => api.toast('The helicopter lifts away. No one comes out to meet me.'), 600); }
   function startScout(intro) {
     const a = A(); scouting = { t: intro ? 7 : 10, intro, map: a.map };
     api.sendDog(intro ? { x: -2, z: 9 } : { x: api.P.x + (api.P.hx || 0) * 14, z: api.P.z + (api.P.hz || 1) * 14 }, scouting.t);
@@ -150,16 +167,18 @@ export function createGame(api) {
     if (e.code === 'KeyQ' && !e.repeat && S().quick) game.use(S().quick);
   }, true);
 
+  // live getters (Object.assign would copy their values once and freeze them)
+  Object.defineProperties(game, { open: { get: () => !!ui.screen || !!introEnd }, sneak: { get: () => sneak } });
   return Object.assign(game, {
     ui, enc,
-    get open() { return !!ui.screen || !!introEnd; }, get sneak() { return sneak; },
     // called when the title screen is dismissed
     async begin() {
       let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
       const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
       if (st) { loading = true; story.load(st); loading = false; game.applySettings(); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
-      else if (!/[?&]nointro/.test(location.search)) introEnd = playIntro(() => { introEnd = null; });
+      else if (!/[?&]nointro/.test(location.search)) introEnd = playIntro(() => { introEnd = null; arrive(); });
+      else arrive();
     },
   });
 }

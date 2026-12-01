@@ -7,6 +7,7 @@ const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.
 const content = url(read('content.js'));
 const core = await import(url(read('core.js').replace("'./content.js'", JSON.stringify(content))));
 const C = await import(content);
+const G = await import(url(read('guide.js')));
 const run = (s, sec) => { for (let i = 0; i < sec * 2; i++) s.tick(.5); };
 const mem = () => { const m = new Map(); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 
@@ -72,4 +73,28 @@ test('saves: round trip, backup recovery, corrupt data', () => {
 test('player-facing text never states the guarded truths', () => {
   const all = JSON.stringify(C);
   assert.doesNotMatch(all, /immune|veil|true world|alternate sky|animals (have )?(always )?perceive/i);
+});
+
+test('nothing is unlocked or revealed at the drop; both open as the story reaches them', () => {
+  const s = core.createStory(), at = { map: 0, room: -1 };
+  assert.deepEqual(Object.values(G.unlocks(s.S)).filter(Boolean), []);
+  assert.deepEqual(G.openQuestions(s.S), []);
+  assert.equal(G.guide(s.S, at).title, 'Check the relay station');
+  s.flag('arrived'); assert.deepEqual(G.guide(s.S, at).count, [0, 4]);
+  ['control', 'equipment', 'briefing', 'cottage'].forEach(a => s.search(a));
+  assert.deepEqual(G.openQuestions(s.S), ['m1']); assert.equal(G.unlocks(s.S).log, false);
+  toChoice(s); const u = G.unlocks(s.S); assert.ok(u.compass && u.log); assert.ok(!u.map && !u.sneak && !u.scout);
+  s.choose('Bimo', true); s.flag('mapSeen'); assert.ok(G.unlocks(s.S).map && G.unlocks(s.S).sneak && G.unlocks(s.S).scout);
+  s.record({ id: 'city', location: 'city' }); assert.deepEqual(G.openQuestions(s.S), ['m1', 'm2']);
+});
+
+test('there is always one current step through the whole act', () => {
+  const s = core.createStory(), seen = [], at = { map: 0, room: -1 };
+  const look = () => { const g = G.guide(s.S, at); assert.ok(g.title && g.text); seen.push(g.title); };
+  look(); s.flag('arrived'); look(); ['control', 'equipment', 'briefing', 'cottage'].forEach(a => { s.search(a); look(); });
+  s.transmit(s.draft({ type: 'station' }).id, true); look(); run(s, 8); look(); s.reply('hq_three', 'ack', true); look();
+  for (const f of ['relayChecked', 'bimoScoutDemo', 'logbookReviewed', 'shuMet']) { s.flag(f); look(); }
+  s.choose('Shu', true); look(); for (const f of ['mapSeen', 'beyond', 'cityRecorded', 'sighted', 'encounter']) { s.flag(f); look(); }
+  const e = s.record({ id: 'city', location: 'city' }); s.transmit(s.draft({ attach: [e.id] }).id, true); look(); run(s, 30); look();
+  assert.equal(seen.at(-1), 'Report received');
 });

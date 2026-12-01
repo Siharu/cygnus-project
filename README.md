@@ -145,6 +145,8 @@ A look at the characters, environments, and sprite libraries behind the field bu
 | Double-tap the left side | Rest |
 | Tap the top-right corner | Open the logbook |
 
+On `feat/story-act1`, the compass, Logbook, bag, chart, sneak and scout controls stay locked until the story reaches them.
+
 Portrait mobile screens automatically zoom the camera in so the player stays visible.
 
 ## ▸ RUN THE STATION LOCALLY
