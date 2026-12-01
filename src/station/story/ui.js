@@ -12,6 +12,7 @@ const SECTIONS = ['Notes', 'Places', 'People', 'Network', 'Questions'];
 const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
   map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Sneak', 'C', 'sneak', 'Move quietly. You are harder to notice.'],
   scout: ['Scout', 'F', 'scout', 'Send Bimo ahead.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
+const MAP_HELP = 'Drag to pan. Pinch or scroll to zoom. Select a mark for its source. Double-click to drop a pin (up to 5).<br>? reported · ◌ scouted · ● visited · ✔ verified';
 const NEEDS = { log: 'log', bag: 'bag', map: 'map' };
 const STATUS = ['unverified', 'reported', 'observed', 'corroborated', 'contradicted', 'field-verified'];
 const TYPES = ['discovery', 'hazard', 'missing person', 'route update', 'survivor sighting', 'correction'];
@@ -108,7 +109,8 @@ export function createUI(game) {
       return frame('STATION MONITOR — read only', tabs, body);
     },
     map() {
-      return `<header><b>CHART · N↑</b>${btn('layer:old', 'Station sheet')}${btn('layer:field', 'My field notes')}${btn('zoom:0.8', '+')}${btn('zoom:1.25', '−')}${btn('reset', 'Reset')}${btn('me', 'My position')}${btn('close', '×', 'x')}</header><aside id="map-info">Drag to pan. Select a mark for its source. Double-click to drop a pin (up to 5).<br>? reported · ◌ scouted · ● visited · ✔ verified</aside>`;
+      const layer = (k, label) => btn('layer:' + k, label, game.map.layers[k] ? 'on' : '');
+      return `<header><b>CHART · N↑</b>${layer('old', 'Station sheet')}${layer('field', 'My field notes')}${btn('zoom:1.25', '+')}${btn('zoom:0.8', '−')}${btn('reset', 'Reset')}${btn('me', 'My position')}<span id="chart-wx"></span>${btn('close', '×', 'x')}</header><aside id="map-info">${MAP_HELP}</aside>`;
     },
     menu() {
       const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
@@ -141,7 +143,7 @@ export function createUI(game) {
     const keep = ['main', '.list', '.page'].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
     root.innerHTML = SCREENS[screen](); root.className = 's-' + screen;
     if (screen === 'log') bind();
-    if (screen === 'map') root.appendChild(game.map.labels);
+    if (screen === 'map') root.prepend(game.map.el);
     for (const [q, top] of keep) { const e = root.querySelector(q); if (e && (q !== '.page' || e.querySelector('h4')?.textContent === was)) e.scrollTop = top; }
   }
   function open(name, a = {}) {
@@ -188,10 +190,10 @@ export function createUI(game) {
     else if (k === 'read') { arg.id = v; S.read[v] = true; story.flag(v.startsWith('f-') ? 'forumRead' : 'archiveRead'); }
     else if (k === 'keep') { const f = FORUM.find(f => f.id === v), x = f || ARCHIVE.find(x => x.id === v);
       story.record({ id: 'src-' + v, cat: 'Reports', title: x.title, text: f ? x.posts.map(p => p[0] + ': ' + p[1]).join(' ') : x.body, source: f ? 'WNCORE operator forum' : x.source, status: 'unverified', threads: v === 'f-d' ? ['m1'] : [] }); notify('Saved to the Logbook.'); }
-    else if (k === 'layer') { game.map.layers[v].visible = !game.map.layers[v].visible; if (v === 'field') game.map.labels.classList.toggle('hide', !game.map.layers.field.visible); return; }
-    else if (k === 'zoom') { game.map.view.zoom = Math.max(18, Math.min(90, game.map.view.zoom * v)); return; }
-    else if (k === 'reset') { Object.assign(game.map.view, { x: 8, y: 16, zoom: 62 }); return; }
-    else if (k === 'me') { game.centreMap(); return; }
+    else if (k === 'layer') game.map.toggle(v);
+    else if (k === 'zoom') { game.map.zoom(+v); return; }
+    else if (k === 'reset') { game.map.reset(); return; }
+    else if (k === 'me') { game.map.centreOnMe(); return; }
     else if (k === 'save') notify(saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
     else if (k === 'load') return game.load(v);
     else if (k === 'set') { const t = S.settings; if (v === 'calm') t.calm = !t.calm; else t[v] = t[v] >= 1.3 ? .85 : Math.round((t[v] + .15) * 100) / 100; game.applySettings(); }
@@ -200,18 +202,14 @@ export function createUI(game) {
   }
   for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { b.blur(); act(b.dataset.a); } });
 
-  // chart: pan, zoom, pins, mark details
-  let drag = null;
-  root.addEventListener('pointerdown', e => { if (screen === 'map' && !e.target.closest('button,header')) drag = [e.clientX, e.clientY]; });
-  addEventListener('pointermove', e => { if (drag && screen === 'map') { const u = game.map.unit(); game.map.view.x -= (e.clientX - drag[0]) * u; game.map.view.y -= (e.clientY - drag[1]) * u * 1.35; drag = [e.clientX, e.clientY]; } });
-  addEventListener('pointerup', () => drag = null);
-  root.addEventListener('wheel', e => { if (screen === 'map') act('zoom:' + (e.deltaY > 0 ? 1.1 : .9)); }, { passive: true });
-  root.addEventListener('dblclick', e => { if (screen !== 'map' || e.target.closest('button,header')) return; const p = game.map.toChart(e.clientX, e.clientY); if (!p) return; const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.openMap(true); });
-  root.addEventListener('click', e => {
-    const b = e.target.closest('.ml'); if (!b) return; const it = game.map.items.find(i => i.id === b.dataset.id), info = root.querySelector('#map-info');
+  // chart: the map handles pan and zoom itself; pins and mark details come back here
+  game.map.on.pin = p => { const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.openMap(true); };
+  game.map.on.select = it => {
+    const info = root.querySelector('#map-info'); if (!info) return;
+    if (!it) { info.innerHTML = MAP_HELP; return; }
     const linked = story.S.notes.filter(n => n.location === it.id);
     info.innerHTML = `<b>${esc(it.name)}</b><br>${it.state === 'pin' ? 'My own mark.' : it.state === 'me' ? 'Where I am.' : 'State: ' + it.state + (it.source ? '<br>Source: ' + esc(it.source) : '') + (PLACES[it.id]?.onOldMap ? '<br>On the station sheet.' : '<br>Not on the station sheet.') + (it.optional ? '<br>Optional ground in this act.' : '') + linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
-  });
+  };
 
   const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>H</kbd>');
   const set = (id, h) => { const d = $(id); if (d.__h !== h) { d.__h = h; d.innerHTML = h; } };

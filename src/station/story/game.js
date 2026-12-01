@@ -22,7 +22,7 @@ export function createGame(api) {
   });
   const S = () => story.S;
   const bounds = {};
-  const map = createMap({ T: api.T, ren: api.ren, bounds, weather: api.weather });
+  const map = createMap({ images: api.images, bounds, weather: api.weather });
   const A = () => api.state();
   const atBase = () => A().map === 0;
   let sneak = false, scouting = null, scentT = 0, safeT = 0, introEnd = null, revealAt = 0;
@@ -37,8 +37,7 @@ export function createGame(api) {
     connected: () => A().map === 0 && A().room === 0,
     snapshot() { const a = A(); const st = S(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
-    openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z } : a); if (!keep) game.centreMap(); },
-    centreMap() { const me = map.items.find(i => i.id === 'me'); if (me) { map.view.x = me.x; map.view.y = me.y; map.view.zoom = 46; } },
+    openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     use(id) { const d = story.useItem(id); if (d) ui.notify('Used: ' + d.n); },
     take(p) { // station supplies and city supplies go into the bag
