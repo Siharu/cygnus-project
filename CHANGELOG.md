@@ -3,6 +3,100 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-02d] — Item icons, pickup feed, bag and settings (branch `chart-port`)
+
+### Added
+- **Item icons**: the world's own prop art (`assets/game/props/*.png`) is cropped once and reused for the pickup feed, bag slots, bag detail card and quick-item readout (`story/icons.js`, `itemIcon`). Items with no art (the issue field kit) use a category pixel icon: food, drink, equipment, other. Unknown ids log one `[icons]` warning and fall back, never break the screen.
+- **Pickup feed** (`#h-pick`, left edge, clear of prompt, message, objective and marker): icon, name, kind and quantity. Identical pickups merge into one row (`×2`), at most three rows, each fades after ~3.4 s. Plain fade in reduced-effects mode. Replaces the name-only "Packed: …" line. Food and drink pickups use the existing `rustle` / `splash` sounds, quietly.
+- **Bag**: icon slots with quantity and quick-item mark, kind tabs (only kinds actually held), detail card with a larger icon and what the item restores (from its own food/water values), empty-bag state.
+- **Settings** (`O`): tabs Saves / Audio / Display / Controls. Audio: master volume slider (live) and mute. Display: fullscreen (hidden where the browser cannot), render sharpness 1× / 1.5× / 2× (live), text size, HUD size, reduced screen effects, reset. Controls: reference built from the same list as the help panel (`story/controls.js`).
+- `story/items.js`: kinds, effect text, art ids and the pickup feed. Pure, covered by node tests.
+
+### Changed
+- Volume, mute, sizes, reduced effects and render sharpness are now device preferences (`localStorage` key `drifter.settings`), applied at startup and over any loaded save. Starting a new game or loading an old slot no longer resets them. They are still copied into saves.
+- `M` now goes through the same setting as the Settings screen.
+- Old saves without the new settings load with defaults; bag stacks are clamped to valid quantities; an item with no definition shows its id instead of throwing.
+
+### Fixed
+- "Leave behind" asked for confirmation only once per item: after the first removal the next press removed another unit with no prompt. It now asks every time.
+- Changing the quick item did not trigger an autosave.
+
+### Not done / limits
+- No separate music, ambience or effects volumes: there is no music, and wind, river, rain, hum and effects share one master gain.
+- No key rebinding: keys are read by code in `main.js`. The Controls tab is an accurate reference.
+- No shadow or particle quality options: no such quality tiers exist in the renderer.
+- Six prop sprites (battery pack, fire extinguisher, first aid kit, flashlight, handheld radio, medicine bottle) have art but nothing in the game collects them yet. They are registered for icons so they work the moment they are added.
+- Not run in a real browser here (no browser available): see the verification notes in the hand-off.
+
+---
+## [2026-12-02c] — Minimal HUD, boundary audit (branch `chart-port`)
+
+### Changed
+- HUD restyled (`src/station/story/hud.css`): no panel backgrounds; radio ID top-left, compass strip top-centre with waypoint diamond, text-only objective top-right, weather and time bottom-left (real data), fading location name bottom-centre, 44px icon buttons bottom-right with key hints on hover/focus only, text-only contextual prompt. Fades 150-300 ms; HUD dims after 7 s idle. Mobile and short-height layouts have their own rules.
+- Debug: `__W.bounds(map)`.
+
+### Boundary audit (no code change needed)
+Walked to all 4 sides and corners of Station, Forest, City, Overlook and Meadow in clear weather (City also at night): no black void or hard rectangular edge seen; each ends in canopy, tree line, sea/horizon or sky with haze.
+
+### Not verified
+Rain/storm/zoom variants of every edge, frame time on real hardware, a physical phone, audio.
+
+---
+## [2026-12-02b] — Fence flicker (branch `chart-port`)
+
+### Changed
+- Relay station fences: alpha cut-off lowered (.4 to .15) so thin steel posts stop dropping out and returning as you move; the beacon's red tint on nearby sprites now eases in and out instead of switching.
+- Checked, no change needed: HUD at 390×844, 844×390 and 640×320 (emulated): objective box, status text, buttons and prompt do not overlap or clip.
+
+### Verified / not verified
+In a still capture the posts did not change between frames, and the fence flicker is not caused by the weather or sway changes (a build without them behaves the same). The remaining cause I could see is thin-post shimmer while moving; the lower cut-off looked steadier in a short moving capture, but I could not see the original symptom on a real display, so treat this as a likely fix, not a confirmed one.
+
+---
+## [2026-12-02] — Part 3: prompt, path, map lists (branch `chart-port`)
+
+### Fixed
+- The interaction prompt moves above the Drifter's head (or below his feet) when its usual spot would cover him, and goes back when there is room. Checked in an emulated 844×390 phone-landscape viewport only.
+- Wet Overlook path: dirt keeps its warm colour and a little light in rain, and damp ground greys out less. This applies to every ground using the wet effect, mostly visible on the path.
+- Moon road on the water and the moon halos fade with cloud cover, not just rain.
+- Cloudy is a bit darker and cloudier so it reads differently from Clear.
+- Meadow grass flattens a little more around the Drifter.
+
+### Changed
+- Each map now owns its sprites, lights and colliders (`swapWorld` in `main.js`, PLAN.md Task 1). Leaving a map stashes them; revisiting restores them. Station and Meadow work no longer scans the forest's and city's thousands of entries. `tools/check_worlds.py` checks the counts.
+- `__W.perf()` also reports lights, solids and circles.
+
+### Not done
+Terrain transitions, ambient audio, shadows, HUD layout audit, performance measurements on real hardware, README changes (nothing in setup or controls changed).
+
+---
+## [2026-12-02] — Weather-driven sky and weather saves (branch `chart-port`)
+
+### Fixed
+- The night sky could stay clear while it rained. Sky clouds, moon, stars and haze now follow one `cloud` value from the weather controller (Meadow, Overlook, city seafront).
+
+### Added
+- Separate `overcast` state (`cloudy` is now labelled CLOUDY). Each state has a cloud level (clear .1, cloudy .5, overcast .97, mist .55, drizzle .8, rain .92, storm 1).
+- Weather is saved with the game (state, time left, wetness) and restored on load, ignoring a `?weather=` override. Saves without weather keep random weather.
+
+### Not done yet
+Drifter visibility and prompt placement, Overlook path when wet, per-map sprite/collider ownership (PLAN.md Task 1), terrain transitions, new ambient sounds, shadows, HUD layout, performance work. Cloud strength in transitions is only checked in a slow software renderer.
+
+---
+## [2026-12-01] — World refinement, first pass: one weather on every map (branch `chart-port`)
+
+### Fixed
+- Rain and ground splashes disappeared in the Meadow, on the Overlook, on the rope and at the city seafront. Rain was switched off for every low perspective camera while the HUD and sound still reported it. The same weather system now draws it for both cameras.
+- The station's drifting mist puffs and moonbeams no longer appear in the low perspective shots, where they showed as hazy sheets across the foreground.
+- Touch devices are no longer told to click or press keys at the title, intro, interaction prompt, companion hints and detection warning.
+
+### Changed
+- Meadow and Overlook ground darkens when wet; water pools in low places and ripples while it rains. Foliage there takes the weather's light, while the distant town and woods keep theirs.
+- Overlook foliage sways with the wind. Mist in both maps follows the weather, and Meadow haze closes in a little.
+- Foliage on the station and Silvan maps sways gently (`src/station/wind.js`).
+- Rain falls lighter under the Silvan canopy. Rain and wind sound shift between street, meadow, forest and cliff. Insects go quiet in rain and indoors.
+- On every low shot the drifter uses the same material, dimming slightly with the weather. More meadow grass lies flat between the drifter and the camera.
+
+---
 ## [2026-12-01] — Guided opening, progressive unlocks, pixel HUD and paper Logbook (branch `feat/story-act1`)
 
 ### Added

@@ -8,8 +8,9 @@
 //   CLIFF.move(dir, dt, fast)  dir +1 down, -1 up -> 'bottom' | 'top' | null; fast slides down and sets the rope swinging
 //   CLIFF.sway()            -> { x: sideways offset at the climber (world), tilt: roll for the sprite }
 //   CLIFF.pose(P, pos, tgt) camera for this frame -> azimuth
-//   CLIFF.update(t, camPos, fogColor, rain, flash)   CLIFF.setVisible(bool)
+//   CLIFF.update(t, camPos, fogColor, WX)   CLIFF.setVisible(bool)   .air (rain and sound surroundings, see weather.js)
 import { createSky, SKY_GLSL } from './city_sea.js';
+import { createWet } from './wet.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
 import { retouch, straighten } from './city_shade.js';
@@ -42,7 +43,8 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
   const canvas = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); return c; };
 
   // ---------- sky: the moon sits low, a little right of the city, so its light lies across the sea ----------
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 } };
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 } };
+  const wx = createWet(T), uWd = { value: 1 };   // wetness and weather light; foliage sway strength
   const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
   const moon = new T.Vector3(.2588, .2023, .9445).applyMatrix4(sky.matrix).normalize();
   const skyInv = new T.Matrix3().setFromMatrix4(sky.matrix).transpose();
@@ -77,7 +79,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
   // the sea: the same night sky thrown back off moving water, with the moon's road across it
   const water = new T.Mesh(new T.PlaneGeometry(2600, 700).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: { ...u, uMoon: { value: moon }, uSky: { value: skyInv } }, vertexShader: vs,
-    fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,uMoon;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${COAST}
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog,uMoon;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${COAST}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);vec3 v=normalize(w-cameraPosition);
  float a=n(p*vec2(.07,.23)+vec2(uT*.16,-uT*.4)),b=n(p*vec2(.2,.62)+vec2(-uT*.3,-uT*.65)),s=n(p*vec2(.018,.05)+vec2(0.,-uT*.06));
@@ -89,7 +91,7 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  float wide=.05+.11*smoothstep(620.,280.,d);
  float road=exp(-pow(ang/wide,2.));
  float gl=smoothstep(.47,.8,n(p*vec2(.22,.5)+vec2(uT*.7,-uT*1.1))*.55+a*.25+b*.25);
- c+=vec3(1.,.78,.98)*road*(gl*1.15+.2)*(1.-uRain*.85);
+ c+=vec3(1.,.78,.98)*road*(gl*1.15+.2)*(1.-clamp(max(uCloud,uRain)*1.3,0.,1.));
  float off=coast(p.x)-p.y;
  float foam=(smoothstep(5.,0.,off)+smoothstep(2.2,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
  c=mix(c,vec3(.55,.57,.75),clamp(foam,0.,1.)*.75);
@@ -146,10 +148,10 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,   // seen from behind too: the camera looks back at the ledge from the rope
-      uniforms: { ...u, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
-      vertexShader: 'attribute float shade;uniform float uT,sway;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(uT*1.15+position.x*.6+position.z)*sway*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint;uniform float lift,rim,uFlash;varying vec2 q;varying float s,d;${HAZE}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;gl_FragColor=vec4(haze(c,d),1.);}`,
+      uniforms: { ...u, uAmb: wx.uniforms.uAmb, uWd, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
+      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(uT*1.15+position.x*.6+position.z)*sway*uWd*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb;uniform float lift,rim,uFlash;varying vec2 q;varying float s,d;${HAZE}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;c*=mix(uAmb,vec3(1.),smoothstep(35.,170.,d));gl_FragColor=vec4(haze(c,d),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); return m;
   };
@@ -238,7 +240,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   shape.lineTo(SX / 2, -30);
   const lg = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);   // shape y -> world -z
   { const p = lg.attributes.position, q = lg.attributes.uv; for (let i = 0; i < p.count; i++) q.setXY(i, (p.getX(i) + SX / 2) / SX, 1 - (p.getZ(i) + 4) / LEN); }
-  grp.add(new T.Mesh(lg, new T.MeshBasicMaterial({ map: tex(ground, true) })));
+  const ledge = new T.MeshBasicMaterial({ map: tex(ground, true) });
+  wx.patch(ledge, [OX, OZ]);   // darkens, pools and ripples with the rain
+  grp.add(new T.Mesh(lg, ledge));
 
   // ---------- the rock face under the lip, seen from the rope ----------
   // tall broken facets (a tiling cell pattern), lit from above, split by cracks and mossy ledges
@@ -403,21 +407,24 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       const x = (P.x - OX) * .6, z = P.z - OZ;
       pos.set(OX + x, 8.8, OZ + z + 13); tgt.set(OX + x, tall > 1.5 ? 2.2 : 3.5, OZ + z - 13); return 0;
     },
-    update(t, cam, fog, rain, flash) {
-      const c = !!API.climb;
+    air: { shelter: 1, hiss: .75, patter: .9, roar: .8, wind: 1.7, floor: -9, splash: [OX - 14, OZ + .8, OX + 14, OZ + 22] },   // open air above the drop
+    update(t, cam, fog, W) {
+      const { rain, flash } = W, c = !!API.climb;
+      wx.update(W, .25); uWd.value = Math.min(2.2, .55 + W.windNow * .5);
+      for (const m of Object.values(mats)) { const b = m.userData.base || (m.userData.base = m.color.clone()); m.color.setRGB(b.r * W.amb[0], b.g * W.amb[1], b.b * W.amb[2]); }
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       bend();
       { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // pinned just inside the top corners of the view
         for (const m of boughs) { const s = m.userData.side; m.position.set(cam.x - OX + s * (hw + .35), 11.9, cam.z - OZ - 9); m.scale.set(-s * k, k, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
-      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
+      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
       wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
       winA.material.opacity = .88 + .12 * Math.sin(t * 1.3); winB.material.opacity = .7 + .3 * Math.sin(t * 2.9 + 2);
       beacon.material.opacity = Math.sin(t * 2.4) > -.1 ? 1 : .12;
-      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1); }
+      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist))); }
       lamp.material.opacity = Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08;
-      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = !c && rain < .6; }
+      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = !c && rain < .6 && W.cloud < .45; }
       for (const s of smoke) { const q = s.userData, k = (q.k + t * .022) % 1; s.position.set(q.x + k * k * 26 + Math.sin(k * 9 + q.x) * 2, FLOOR + 9 + k * 42, q.z + 2); s.scale.setScalar(4 + k * 17); s.material.opacity = .5 * Math.sin(k * Math.PI) * (1 - k * .4); }
       const fx = ((t * 3.4) % 330) - 150;
       birds.forEach(b => { const q = b.userData; b.position.set(fx + q.dx, 3 + q.dy + Math.sin(t * .6 + q.ph) * .8, -105 + q.dz); b.material.map = wings[Math.sin(t * 6 + q.ph) > .2 ? 0 : 1]; });

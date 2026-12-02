@@ -108,6 +108,7 @@ A look at the characters, environments, and sprite libraries behind the field bu
 
 - **Isometric world:** A sprite-based world rendered with Three.js r128 and a shared isometric camera.
 - **Environmental animation:** Grass cycles through sprite frames and responds to layered wind sway. Vegetation is flattened around the player to keep movement readable.
+- **Weather:** One weather state (clear to storm) carries across every map, with rain, wet ground, wind and sound that suit the surroundings (`src/station/weather.js`).
 - **Walk-in interiors:** Room layouts use camera-facing sprites, dedicated collision, lighting, and interaction points.
 - **Checkpoint gate:** A layered checkpoint scene separates the ground, booth, posts, and barrier arm; the gate has raised and lowered states.
 - **Radio and discoveries:** Tune into WNCORE broadcasts, examine objects, and collect discoveries in the logbook.
@@ -129,7 +130,7 @@ A look at the characters, environments, and sprite libraries behind the field bu
 | `TAB` | Open the logbook |
 | `B` / `G` | Field bag / field chart |
 | `C` / `F` / `Q` | Sneak / send Bimo to scout / use quick item |
-| `O` | Save, load and display settings |
+| `O` | Save, load, audio, display and controls reference |
 | `N` | Open the field compass and set a waypoint |
 | `ESC` | Close the current panel |
 | `M` | Mute / unmute audio |

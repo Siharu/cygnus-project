@@ -6,13 +6,14 @@
 //   const FIELD = await buildField({ T, sc, IM, ren }, progress)
 //   FIELD.objects  .spawn  .spawnEnd  .bounds  .amb  .fog  .fogD  .reset()
 //   FIELD.pose(P, pos, tgt)     camera for this frame -> azimuth (always 0: looking north)
-//   FIELD.update(t, camPos, fogColor, rain, flash, P, wind, amb)
+//   FIELD.update(t, camPos, fogColor, WX, P)      .air (rain and sound surroundings, see weather.js)
 //   FIELD.setVisible(bool)
 //
 // Everything is drawn from images already loaded into IM (assets/game): fol_* foliage, rok_* boulders, tile_grass*
 // for the ground, and the four-frame grass_* strips for the animated grass. Foliage sways with the same vertex wind
 // the overlook uses; the grass also steps through its wind frames.
 import { createSky, SKY_GLSL } from './city_sea.js';
+import { createWet, WET_GLSL } from './wet.js';
 
 export const OX = 3000, OZ = 3000;      // far from the station (0,0), Silvan (1000,0), the city (0,1000) and the overlook (2000,2000)
 const Z_START = 34;                     // south end of the walk: the road back to the station
@@ -46,12 +47,13 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const grp = new T.Group(); grp.position.set(OX, 0, OZ); grp.visible = false;
 
   // ---------- sky: the overlook's night sky and low moon, over the tree line ahead ----------
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 } };
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 } };
+  const wx = createWet(T);   // wetness, weather light and haze, shared by the ground and the cut-outs
   const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
   const moon = new T.Vector3(.2588, .2023, .9445).applyMatrix4(sky.matrix).normalize();
 
   // distance haze shared by the ground and the cut-outs, so every layer sits in the same air
-  const HAZE = `vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));return mix(c,air,smoothstep(26.,480.,d)*.9)+uFlash*.12;}`;
+  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));air=mix(air,uFog,uRain*.55);return mix(c,air,smoothstep(26.,480.,d*uHaze)*.9)+uFlash*.12;}`;
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
 
   // ---------- ground: grass tiles, soil patches, a worn path that grows plainer toward the trees ----------
@@ -61,8 +63,8 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const land = new T.PlaneGeometry(700, 560, 175, 140).rotateX(-Math.PI / 2).translate(0, 0, -140);
   { const p = land.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hill(p.getX(i), p.getZ(i))); }
   const ground = new T.Mesh(land, new T.ShaderMaterial({
-    uniforms: { ...u, map: { value: gtex } }, vertexShader: vs,
-    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash;varying vec3 w;varying float d;${SKY_GLSL}${HAZE}
+    uniforms: { ...u, ...wx.uniforms, map: { value: gtex } }, vertexShader: vs,
+    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}
 float halfW(float z){return 40.+7.*sin(z*.045+1.)+4.*sin(z*.13);}
 float zFront(float x){return -110.-5.*sin(x*.06+.5)-3.*sin(x*.17);}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
@@ -74,6 +76,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float tx=sin(p.y*.035)*3.2,wide=mix(1.7,3.4,smoothstep(-90.,-125.,p.y));
  float tr=smoothstep(wide,wide*.35,abs(p.x-tx))*mix(.22,1.,smoothstep(-5.,-105.,p.y))*(.65+.35*n(p*.9));
  c=mix(c,vec3(.19,.15,.11)*(.75+.5*n(p*2.6)),tr*.85);
+ c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d);   // water stands on the worn path, much less in the turf
  gl_FragColor=vec4(haze(c,d),1.);}`,
   }));
   ground.frustumCulled = false; grp.add(ground);
@@ -92,10 +95,10 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...u, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, uWd },
+      uniforms: { ...u, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, uWd },
       vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint;uniform float lift,rim,uFlash;varying vec2 q;varying float s,d;${HAZE}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;gl_FragColor=vec4(haze(c,d),1.);}`,
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uFlash,uRain;varying vec2 q;varying float s,d;${HAZE}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;c*=uAmb;gl_FragColor=vec4(haze(c,d),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); return m;
   };
@@ -185,7 +188,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
  float lean = (0.35 + sway * gust) * uWd;
  float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
  transformed.x += lean * 0.26 * uH * bend * aFlip;
- transformed.y *= mix(0.35, 1.0, smoothstep(0.9, 3.2, distance(wp, uP)));
+ vec2 dp = wp - uP; if (dp.y > 0.0) dp.y *= 0.38;   // reach further on the camera side, so tufts in front do not bury the drifter
+ transformed.y *= mix(0.28, 1.0, smoothstep(1.3, 4.2, length(dp)));
  transformed.y *= smoothstep(3.0, 9.0, distance(wp, uC));`);   // grass flattens round the drifter and melts away right at the camera
     };
     const mesh = new T.InstancedMesh(geo, mat, Math.max(1, items.length)); mesh.count = items.length;
@@ -240,14 +244,17 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       const x = (P.x - OX) * .8, z = P.z - OZ;
       pos.set(OX + x, 7.6, OZ + z + 12.5); tgt.set(OX + x, tall > 1.5 ? 2.6 : 3.6, OZ + z - 28); return 0;
     },
-    update(t, cam, fog, rain, flash, P, wind = 1, amb = [1, 1, 1]) {
+    air: { shelter: 1, hiss: .6, patter: 1.45, roar: .75, wind: 1.15, splash: [OX - 40, OZ - 100, OX + 40, OZ + 50] },
+    update(t, cam, fog, W, P) {
+      const { rain, flash, windNow: wind } = W, dry = 1 - .12 * W.wet, amb = [W.amb[0] * dry, W.amb[1] * dry, W.amb[2] * dry];
+      wx.update(W, 1);
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
-      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
+      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
       uWd.value = Math.min(2.2, .55 + wind * .5);   // foliage sway follows the wind (1 = the overlook's own strength)
       gTime.value = t; gWind.value = Math.min(1.5, wind); walker.value.set(P.x - OX, P.z - OZ); camL.value.set(cam.x - OX, cam.z - OZ);
       for (const m of meshes) m.material.color.setRGB(amb[0], amb[1], amb[2]);
-      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = rain < .6; }
-      for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .045 + q.ph) * q.drift * 2; s.material.opacity = q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)); }
+      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = rain < .6 && W.cloud < .45; }
+      for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .045 + q.ph) * q.drift * 2; s.material.opacity = Math.min(.85, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.45 + .55 * W.mist)); }
       { const p = flyG.attributes.position, px = P.x - OX, pz = P.z - OZ;
         flies.forEach(([x, y, z, ph], i) => p.setXYZ(i, px + x + Math.sin(t * .5 + ph) * 1.2, y + Math.sin(t * .8 + ph * 2) * .5, pz + z + Math.cos(t * .4 + ph) * .9));
         p.needsUpdate = true; flyP.material.opacity = .7 + .3 * Math.sin(t * 3); flyP.visible = rain < .3; }

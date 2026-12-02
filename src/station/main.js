@@ -15,6 +15,8 @@ import { createLighting } from './lighting.js';
 import { createCompanion } from '../../assets/companion/companion.js';
 import { createBimo } from '../../assets/companion/bimo.js';
 import { createGame } from './story/game.js';
+import { KEYS, TAPS, known as keyKnown } from './story/controls.js';
+import { addSway, windSway } from './wind.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -22,6 +24,7 @@ import { createGame } from './story/game.js';
 async function boot(A,META){
 const T=THREE,$=i=>document.getElementById(i);
 const DEBUG=/[?&]debug/.test(location.search);
+const TOUCH='ontouchstart' in window;
 const FXT={off:{kb:0,kg:0,kn:0,kt:0,ff:0,mist:0,shaft:0,rn:0,sp:0},low:{kb:1.1,kg:.5,kn:.03,kt:2.2,ff:36,mist:8,shaft:5,rn:700,sp:140},full:{kb:2.2,kg:1.5,kn:.055,kt:5,ff:120,mist:30,shaft:16,rn:2000,sp:380}};
 const FXK=FXT[(location.search.match(/[?&]fx=(\w+)/)||[])[1]]||FXT.low;
 // ---------- 0. CONFIG & LAYOUT (edit here) ----------
@@ -86,6 +89,7 @@ c*=.4+.6*(1.-smoothstep(.35,.95,length(u-.5)*1.25));
 float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.92-wrong*.4);c+=vec3(-.012,.014,.026)*(1.-lu)*2.;c+=vec3(.03,.012,-.01)*smoothstep(.45,1.,lu);c=c*.93+vec3(.028,.042,.052);
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
+function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
 function rs(){const w=innerWidth,h=innerHeight,v=VH=((h<560||(w<h&&ZM==1))?11:15)*ZM,a=w/h;cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio();rt.setSize(w*q,h*q);pu.px.value.set(1/(w*q),1/(h*q))}
 addEventListener('resize',rs);rs();
 const hemi=new T.HemisphereLight(0x5a78a0,0x0c1014,.5);sc.add(hemi);
@@ -111,6 +115,7 @@ function spr(key,x,z,h,o={}){
  const c=o.c!==undefined?o.c:.03;
  const mat=new T.SpriteMaterial({map:o.flip?ftex(key):stex(key),alphaTest:.4,transparent:false,fog:true});
  const s=new T.Sprite(mat);s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;
+ if(key.startsWith('fol_'))addSway(mat,key);
  s.userData={x,z,w,h,c,ax,mat,key,flip:!!o.flip};sc.add(s);SPR.push(s);return s}
 function building(id){
  const b=BLD[id],key='bld_'+b.k,m=META[key],h=b.h,c=(b.rx+b.rz)*.4082/h+.02;
@@ -298,8 +303,8 @@ const SHAFT=[];{const r=mulberry(909);for(let i=0;i<FXK.shaft;i++){const a=r()*6
 // grassland + loose animated tufts (src/station/grassland.js); built here because it bakes in the static lights
 const GRASS=createGrass({T,sc,IM,LT,AMB,OFF,rnd:mulberry(0x6A55),noise:fbm,clear:(x,z)=>{const w=zoneW(x,z,0);return w[0]+w[1]+w[2]<=.12&&free(x,z,.4,.2)}});
 // audio (procedural, starts on first click)
-let AC=null,aud={},muted=false;
-function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=.9;mg.connect(AC.destination);aud.mg=mg;WX.audio(AC,mg);
+let AC=null,aud={},muted=false,VOL=.9; // VOL: master gain, set from Settings (1 = the original .9)
+function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;WX.audio(AC,mg);
  const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
  const mk=(f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=.0;s.connect(fl);fl.connect(g);g.connect(mg);s.start();return g};
  aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);
@@ -355,12 +360,11 @@ function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
 function closeP(){open='';$('pn').classList.add('hide');if(aud.stat)aud.stat.gain.value=0}
 // the controls live behind the "?" button instead of on screen
-const KEYS=[['WASD','walk'],['Shift','run / slide on rope'],['Space','swing'],['E','examine'],['Click','Shu or Bimo'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
-const TAPS=[['Drag left','walk (far = run)'],['Tap right','examine'],['Tap pal','Shu or Bimo'],['Hold right','swing'],['2x tap left','rest'],['Top right','logbook']];
+
 // keys for tools the story has not reached yet stay off the list
-function known(k){const need={'logbook':'log','field bag':'bag','chart':'map','sneak':'sneak','Bimo scouts':'scout','use quick item':'bag','compass':'compass'}[k[1]];return !need||(!!G&&G.unlocked()[need])}
+const known=k=>keyKnown(k,G&&G.unlocked());
 function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';const p=$('pn');p.classList.remove('hide','log');
- p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+('ontouchstart' in window?TAPS:KEYS).filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
+ p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+(TOUCH?TAPS:KEYS).filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
  $('wp-close').onclick=closeP}
 $('help-btn').addEventListener('click',e=>{e.currentTarget.blur();help()});
 function bc(){open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE — 88.7 FM: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>88.7 FM</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH <i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i></div>';if(aud.stat)aud.stat.gain.value=.05}
@@ -401,7 +405,7 @@ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.tar
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
-addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='KeyM'){muted=!muted;if(aud.mg)aud.mg.gain.value=muted?0:.9}
+addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='KeyM'&&G)G.toggleMute()
  if(e.code=='Space'){e.preventDefault();if(st==1&&!open&&!e.repeat){P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false}}
  if(e.code=='KeyR'&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
  if(e.code=='KeyN'&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
@@ -434,7 +438,7 @@ $('ov').addEventListener('click',start);
  document.body.style.touchAction='none';document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main')))e.preventDefault()},{passive:false}); // the logbook list may scroll
 }
 
-$('ovs').innerHTML='<b>Click to begin</b>';
+$('ovs').innerHTML='<b>'+(TOUCH?'Tap':'Click')+' to begin</b>';
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
 const IX=300,IZ=300,RW=22;
 const ROOMS=[{n:'Control room'},{n:'Equipment room'},{n:'Briefing office'}];
@@ -533,11 +537,20 @@ const SEC=[
  {name:'???',sub:'Section 03',walk:'Climbing down…',card:'???<small>no name on any map</small>'},
  {name:'THE OVERLOOK',sub:'Above Section 03',walk:'Following the unmarked road…',card:'THE OVERLOOK<small>something out there is still lit</small>'},
  {name:'THE MEADOW',sub:'Between the station and Silvan',walk:'Crossing the grass…',card:'THE MEADOW<small>the trees are waiting</small>'}];
+// Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
+// leaving a map stashes its entries here (sprites hidden, station lamps dimmed) and arriving restores or starts them.
+const WORLD={},ARR={SPR,LT,sol,circ};
+function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]||{};
+ for(const k in ARR)a[k]=ARR[k].splice(0);
+ for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl&&!l.dyn)l.pl.intensity=0;
+ const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
 async function travel(to){
  if(busy||st!=1||!G.canTravel(to))return;busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
+ let swapped=false;
  try{
+  if(to!=from){swapWorld(from,to);swapped=true}
   if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
   else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
@@ -553,10 +566,20 @@ async function travel(to){
   G.arrived(from,to);
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
- }catch(e){console.error(e);LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
+ }catch(e){console.error(e);if(swapped&&MAP===from){if((to==1&&!FST)||(to==2&&!CITY)){for(const s of SPR)sc.remove(s);for(const k in ARR)ARR[k].length=0} swapWorld(to,from)} // a half-built map is dropped, so a retry starts clean
+ LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
  busy=false}
 window.__travel=travel;
 // ---------- 8. LOOP ----------
+// weather icon (bottom-left) and the quiet-HUD idle fade: the corner text dims after a few seconds without input
+const wxIcon=n=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-6A4 4 0 0 0 5.6 8 2.6 2.6 0 0 0 5 13z" fill="#0a0e14" stroke="'+c+'" stroke-width="1.3"/>';
+ const d=n=='drizzle'?'<path d="M6 15.5l-.6 1.6M10 15.5l-.6 1.6M14 15.5l-.6 1.6" stroke="#7fa6c4" stroke-width="1"/>':n=='rain'||n=='storm'?'<path d="M5.5 15l-1 2.4M9 15l-1 2.4M12.5 15l-1 2.4M16 15l-1 2.4" stroke="#7fa6c4" stroke-width="1.3"/>':'';
+ const bolt=n=='storm'?'<path d="M10 14l-2 3h2.4l-1 2.4" stroke="#e0c25a" stroke-width="1.2" fill="none"/>':'';
+ const mist=n=='mist'?'<path d="M2 15h14M4 17.5h11" stroke="'+c+'" stroke-width="1.2"/>':'';
+ const sun=n=='clear'?'<circle cx="9" cy="9" r="3.3" fill="none" stroke="#e0a642" stroke-width="1.3"/><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="#e0a642" stroke-width="1.1"/>':'';
+ return '<svg viewBox="0 0 18 20">'+sun+(n=='clear'?'':cloud+d+bolt+mist)+'</svg>'};
+{let idle;const wake=()=>{document.body.classList.remove('hud-idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('hud-idle'),7000)};
+ for(const e of ['keydown','pointerdown','pointermove','touchstart'])addEventListener(e,wake,{passive:true});wake()}
 let clock=0,cp={x:P.x,z:P.z},wrong=0,burstT=18,burstU=0,last=performance.now();
 const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#05060c;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(veil);
 const AZ0=Math.PI/4;let dip=0,view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false,wasHang=false; // view 0: the usual isometric camera, 1: facing the sea (never in between: the building art only suits the first)
@@ -579,7 +602,7 @@ function climbing(dt){const dir=open||G.open||busy?0:(K.KeyS?1:0)-(K.KeyW?1:0),f
  if(end=='bottom')travel(2)}
 const BIAS=1.6/.816;
 const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}},
- setPr=h=>{if(_h.tpr===h)return;_h.tpr=h;const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;if(k){const c=document.createElement('kbd');c.textContent='E';el.prepend(c)}}; // the key is drawn as a keycap
+ setPr=h=>{if(_h.tpr===h)return;_h.tpr=h;const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;if(k){const c=document.createElement('kbd');c.textContent=TOUCH?'TAP':'E';el.prepend(c)}}; // the key (or the tap) is drawn as a keycap
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
  if(!rope&&!open&&!G.open&&!P.resting&&!busy){ix=(K.KeyD?1:0)+(K.KeyS?1:0)-(K.KeyW?1:0)-(K.KeyA?1:0);iz=(K.KeyS?1:0)+(K.KeyA?1:0)-(K.KeyW?1:0)-(K.KeyD?1:0)}
@@ -591,15 +614,18 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(rope)near=null;
- setPr((rope&&!open&&!busy)?('ontouchstart' in window?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
+ setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
+ placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
- setH('st',(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM')+(IN<0?'<br><span style="font-size:18px;color:#8a8570">'+WX.label+'</span>':''))}
+ setH('st',(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM'));setH('wx',IN<0?wxIcon(WX.name)+WX.label:'')}
 const dsq=Math.hypot;
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather: state machine, rain, wind, lightning; then push the smoothed values into fog / lights
- WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,flat:view>0}); // rain streaks are built for the isometric camera
+ const Zw=outd?zone(MAP):null;
+ WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,
+  persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
  if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.22;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.25;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.3;
@@ -608,22 +634,24 @@ function anim(dt,t){
  else{hemi.intensity=.5;dl.intensity=.4}
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.3,AMB[1]*WX.amb[1]+WX.flash*.3,AMB[2]*WX.amb[2]+WX.flash*.3];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
- INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX.rain,WX.flash);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX.rain,WX.flash,P,WX.windNow,[WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet)]);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
+ INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);windSway(t,WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;pu.kt.value=FXK.kt*(MAP==3||MAP==4?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
- const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur=on?1:.05;beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
+ const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  for(const g of GL){if(g.s===bs.beacon)continue;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
- if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa;if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(Math.random()<dt*.9)aud.cr()}
+ if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*.9*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=K.ShiftLeft||K.ShiftRight;
  if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8} // climb poses follow height: reversed going up, held when still
  else if(mv>.5){an=run?'running':'walking';P.gait=(P.gait||0)+mv*dt*(run?1.667:1.304);fr=Math.floor(P.gait)%(run?8:4);bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.5))*.045}else{P.gait=0;fr=Math.floor(t*4)%6;bob=0}
  const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
- ps.material=MAP==3||MAP==4?cmat:pmat;if(MAP==3||MAP==4)cmat.map=cmat.emissiveMap=pmat.map;
+ const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
+  cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
+  const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2))}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
@@ -647,7 +675,7 @@ function anim(dt,t){
  // cull + tint sprites
  const asp=innerWidth/innerHeight,hw=VH*asp,hh=VH,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
  const pSx=(P.x-cp.x-(P.z-cp.z))*.7071,pSy=-(P.x-cp.x+P.z-cp.z)*.4082+1.1,pD=P.x+P.z;
- for(const s of SPR){const u=s.userData;if(u.city&&MAP!=2){s.visible=false;continue}const dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
+ for(const s of SPR){const u=s.userData;const dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
   let v=!u.hide&&Math.abs(sx)<hw+u.w*.6&&sy>-hh-4&&sy-u.c*u.h<hh+1;
   if(view&&u.city) // facing the sea: keep what is round you, drop what stands between you and the camera
    v=!u.hide&&Math.hypot(dx,dz)<95&&!behindYou(u.x-P.x,u.z-P.z);
@@ -656,25 +684,36 @@ function anim(dt,t){
   let r=AMB[0]*wam[0]+fl,g=AMB[1]*wam[1]+fl,b=AMB[2]*wam[2]+fl;
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*.6;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b))}
- for(const q of SHAFT)q.s.material.opacity=q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft;ff.material.opacity=1-Math.min(1,WX.rain*1.6);
+ for(const q of SHAFT)q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft;ff.material.opacity=1-Math.min(1,WX.rain*1.6);
  // fireflies, mist
  for(let i=0;i<FFN;i++){const s=ffS[i];ffP[i*3]=cp.x+((s[3]+t*.4*s[2])%52)-26+Math.sin(t*s[2]+s[0])*2;ffP[i*3+1]=.8+Math.abs(Math.sin(t*s[2]*1.3+s[1]))*1.8+(i%5)*.25;ffP[i*3+2]=cp.z+((s[4]-t*.3*s[2]+520)%52)-26+Math.cos(t*s[2]+s[1])*2}
  ffG.attributes.position.needsUpdate=true;
- for(const m of MIST){m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist}}
-G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,
+ for(const m of MIST){m.s.visible=outd&&!view; // these puffs are built for the isometric camera; the low shots paint their own mist
+  m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist}}
+G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
  state:()=>({started:st==1,busy,map:MAP,room:IN,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
  figureSpot:()=>CITY?{x:CITY.spawn.x,z:CITY.spawn.z+26}:null,
- retreat:()=>travel(3),calm:v=>{calm=v;pu.kn.value=v?0:FXK.kn;pu.kb.value=v?FXK.kb*.4:FXK.kb},
+ audio:(vol,mute)=>{VOL=.9*vol;muted=mute;if(aud.mg)aud.mg.gain.value=muted?0:VOL},sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),calm:v=>{calm=v;pu.kn.value=v?0:FXK.kn;pu.kb.value=v?FXK.kb*.4:FXK.kb},
  async restore(save){const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS}});
+// interaction prompt: sits at its usual spot unless that would cover the drifter; then it moves above his head, or below his feet
+const _pf=new T.Vector3(),_ph=new T.Vector3();let prMode=0;
+function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.scrollWidth;
+ _pf.set(P.x,0,P.z).project(cam);_ph.set(P.x,PH,P.z).project(cam);
+ const fx=(_pf.x*.5+.5)*W,fy=(1-(_pf.y*.5+.5))*H,hy=(1-(_ph.y*.5+.5))*H,half=Math.max(18,Math.abs(fy-hy)*.35);
+ const base=Math.max(H*.16,92),lo=8,hi=H-8,bx=Math.abs(fx-W/2)<w/2+half;
+ const fits=(top)=>top>=lo&&top+h<=hi,hit=(top)=>bx&&top<fy+6&&top+h>hy-6;
+ const top0=H-base-h,topA=hy-14-h,topB=fy+14,cand=[[0,top0],[1,topA],[2,topB]];
+ let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
+ prMode=pick[0];el.style.bottom=(H-pick[1]-h)+'px'}
 let FT=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get G(){return G},act,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 requestAnimationFrame(loop);
 }
 

@@ -75,11 +75,14 @@ export async function buildForest(ctx, progress) {
   const free = (x, z, r) => { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = placed.get((cx + i) + ',' + (cz + j)); if (a) for (const p of a) if (Math.hypot(x - p.x, z - p.z) < (r + p.r) * .9) return false; } return true; };
   const fadeable = s => {
     const m = s.material; s.userData.f = 1;
-    m.onBeforeCompile = sh => {
+    const prior = m.onBeforeCompile;   // keep the wind sway already on foliage
+    m.onBeforeCompile = (sh, r) => {
+      prior.call(m, sh, r);
       sh.uniforms.fade = m.userData.fu = { value: 1 };
       sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float fade;\nvoid main() {')
         .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n if (fade < .999 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > fade) discard;');
     };
+    const key = m.customProgramCacheKey.call(m); m.customProgramCacheKey = () => 'fade|' + key;
   };
   function put(key, x, z, h, o = {}) {
     const s = spr(key, OX + x, OZ + z, h, { flip: RN() < .5 });
@@ -375,6 +378,7 @@ void main(){
     cairn: { x: OX + CAIRN.x, z: OZ + CAIRN.z },
     bounds: { x0: OX - PX, x1: OX + PX, z0: OZ - PZ, z1: OZ + PZ },
     amb: [.6, .76, .72], fog: 0x0e211d, fogD: .0135,
+    air: { shelter: .72, hiss: .5, patter: 1.5, roar: .6, wind: .8 },   // under the canopy: less falls, and it patters on leaves
     reset(x, z) { prev.x = x - OX; prev.z = z - OZ; },
     setVisible(b) { grp.visible = b; for (const q of SHAFT) if (q.s.position.x > OX - 400) q.s.visible = b; },
     col(o) {   // river blocks the player except on bridges; slide along the bank

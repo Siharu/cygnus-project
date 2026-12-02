@@ -36,6 +36,8 @@
 
 ## Task 1: Each map gets its own lists
 
+**Status (2026-12-02):** done as a stash/restore of the shared arrays (`swapWorld` in `main.js`) rather than separate `world(m)` accessors: the arrays always hold the map you are on, so `col()`, the sprite loop and the lamp loop needed no change. Still open: a map that fails halfway keeps its PointLights in the scene; nothing disposes GPU resources of a left map (they are reused on revisit); Task 2 and 3 untouched.
+
 **Files:** `src/station/main.js`, `src/station/lighting.js`, new `tools/check_worlds.py`
 
 **Interfaces**
@@ -44,12 +46,12 @@
 - `AW`: the active world, set wherever `MAP` changes.
 - `__W.perf()` reports `sprites`, `lights`, `solids`, `circles` for `AW`.
 
-- [ ] Write `tools/check_worlds.py`: record `__W.perf()` at the station, travel 1 → 2 → 0, and require the four counts to match the first reading (446 / 9 / 11 / 765 at `e526167`). Run it and see it fail.
-- [ ] In `travel()`, pass `world(to)`'s arrays to `buildForest` and `buildCity`. Point `spr()` at the same sprite list while a map builds, and restore it in `finally`.
-- [ ] Read only `AW` in `col()`, in the sprite cull and tint loop, and in the lamp flicker loop in `lighting.js`.
-- [ ] On travel, set `visible = false` on every sprite of the map being left.
-- [ ] Remove the `u.city && MAP != 2` skip. Keep `u.city`, which the sea view still uses.
-- [ ] Run the check script until it passes, then commit.
+- [x] Write `tools/check_worlds.py`: record `__W.perf()` at the station, travel 1 → 2 → 0, and require the four counts to match the first reading (446 / 9 / 11 / 765 at `e526167`). Run it and see it fail.
+- [x] In `travel()`, pass `world(to)`'s arrays to `buildForest` and `buildCity`. Point `spr()` at the same sprite list while a map builds, and restore it in `finally`.
+- [x] Read only `AW` in `col()`, in the sprite cull and tint loop, and in the lamp flicker loop in `lighting.js`.
+- [x] On travel, set `visible = false` on every sprite of the map being left.
+- [x] Remove the `u.city && MAP != 2` skip. Keep `u.city`, which the sea view still uses.
+- [x] Run the check script until it passes, then commit. (Passes: station 452/9/11/771 before and after 1→2→0 twice and 4/3 visits; before the change it came back as 5506/144/782/2878.)
 
 **Watch for**
 - A map left behind must not stay visible.
