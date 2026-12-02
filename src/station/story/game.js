@@ -35,7 +35,7 @@ export function createGame(api) {
     questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
     connected: () => A().map === 0 && A().room === 0,
-    snapshot() { const a = A(); const st = S(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
+    snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
     openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
@@ -133,7 +133,7 @@ export function createGame(api) {
       const g = hush ? null : guide(S(), { map: a.map, room: a.room, waiting: !!scouting?.intro });
       ui.hudUpdate({ show: !ui.screen && !a.busy && !introEnd, guide: g, tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
         companion: S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentT > 8 ? '<br>Alert' : '') : scouting ? 'Bimo is scouting…' : '',
-        mode: enc.danger ? 'DETECTED — Space to defend, or run' : sneak ? 'Sneaking' : '' });
+        mode: enc.danger ? ('ontouchstart' in window ? 'DETECTED — Hold right to defend, or run' : 'DETECTED — Space to defend, or run') : sneak ? 'Sneaking' : '' });
     },
   };
   function arrive() { revealAt = performance.now() + 4500; setTimeout(() => api.toast('The helicopter lifts away. No one comes out to meet me.'), 600); }
@@ -174,7 +174,7 @@ export function createGame(api) {
     async begin() {
       let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
       const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
-      if (st) { loading = true; story.load(st); loading = false; game.applySettings(); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
+      if (st) { loading = true; story.load(st); loading = false; game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
       else if (!/[?&]nointro/.test(location.search)) introEnd = playIntro(() => { introEnd = null; arrive(); });
       else arrive();

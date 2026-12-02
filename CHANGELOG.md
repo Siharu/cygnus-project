@@ -3,6 +3,34 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-02] — Weather-driven sky and weather saves (branch `chart-port`)
+
+### Fixed
+- The night sky could stay clear while it rained. Sky clouds, moon, stars and haze now follow one `cloud` value from the weather controller (Meadow, Overlook, city seafront).
+
+### Added
+- Separate `overcast` state (`cloudy` is now labelled CLOUDY). Each state has a cloud level (clear .1, cloudy .5, overcast .97, mist .55, drizzle .8, rain .92, storm 1).
+- Weather is saved with the game (state, time left, wetness) and restored on load, ignoring a `?weather=` override. Saves without weather keep random weather.
+
+### Not done yet
+Drifter visibility and prompt placement, Overlook path when wet, per-map sprite/collider ownership (PLAN.md Task 1), terrain transitions, new ambient sounds, shadows, HUD layout, performance work. Cloud strength in transitions is only checked in a slow software renderer.
+
+---
+## [2026-12-01] — World refinement, first pass: one weather on every map (branch `chart-port`)
+
+### Fixed
+- Rain and ground splashes disappeared in the Meadow, on the Overlook, on the rope and at the city seafront. Rain was switched off for every low perspective camera while the HUD and sound still reported it. The same weather system now draws it for both cameras.
+- The station's drifting mist puffs and moonbeams no longer appear in the low perspective shots, where they showed as hazy sheets across the foreground.
+- Touch devices are no longer told to click or press keys at the title, intro, interaction prompt, companion hints and detection warning.
+
+### Changed
+- Meadow and Overlook ground darkens when wet; water pools in low places and ripples while it rains. Foliage there takes the weather's light, while the distant town and woods keep theirs.
+- Overlook foliage sways with the wind. Mist in both maps follows the weather, and Meadow haze closes in a little.
+- Foliage on the station and Silvan maps sways gently (`src/station/wind.js`).
+- Rain falls lighter under the Silvan canopy. Rain and wind sound shift between street, meadow, forest and cliff. Insects go quiet in rain and indoors.
+- On every low shot the drifter uses the same material, dimming slightly with the weather. More meadow grass lies flat between the drifter and the camera.
+
+---
 ## [2026-12-01] — Guided opening, progressive unlocks, pixel HUD and paper Logbook (branch `feat/story-act1`)
 
 ### Added

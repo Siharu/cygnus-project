@@ -13,6 +13,7 @@ export const AREAS = [
 const step = (title, text, target = null, count = null) => ({ title, text, target, count });
 
 // where: { map, room, waiting }
+const PICK = typeof window !== 'undefined' && 'ontouchstart' in window ? 'Tap' : 'Click';
 export function guide(S, where) {
   const d = S.done, f = S.flags, msg = k => S.msgs.find(m => m.id === k);
   if (!('OP-00' in d)) return step('Check the relay station', 'Nobody has come out to meet the helicopter.', DOOR);
@@ -27,10 +28,10 @@ export function guide(S, where) {
   if (!f.sentRegion && !msg('hq_three')) return step('Wait for WNCORE', 'The relay is waiting on a reply.');
   if (msg('hq_three') && !msg('hq_three').answered) return step('Answer WNCORE', 'A reply is waiting at the terminal.', TERMINAL);
   if (!('OP-03' in d)) return step('Keep the relay running', 'Check the racks, one floor up.', RACKS);
-  if (!('OP-04' in d)) return where.waiting ? step('Wait for the dog', 'Let him cover the ground.', { pal: 'Bimo' }) : step('Something is outside', 'A dog is waiting on the grounds. Click him.', { pal: 'Bimo' });
+  if (!('OP-04' in d)) return where.waiting ? step('Wait for the dog', 'Let him cover the ground.', { pal: 'Bimo' }) : step('Something is outside', `A dog is waiting on the grounds. ${PICK} him.`, { pal: 'Bimo' });
   if (!('OP-05' in d)) return step('Write it down', 'Open your Logbook.', { tool: 'log' });
   if (!('OP-06' in d)) return step('A second animal', 'Find the cat and watch her.', { pal: 'Shu' });
-  if (!('OP-07' in d)) return step('Take one companion', 'Click the dog or the cat. Only one comes.', { pal: where.map === 0 ? 'nearest' : 'Bimo' });
+  if (!('OP-07' in d)) return step('Take one companion', `${PICK} the dog or the cat. Only one comes.`, { pal: where.map === 0 ? 'nearest' : 'Bimo' });
   if (!('OP-08' in d)) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
   if (!('OP-09' in d)) return step('Check the ground', 'Follow the unmarked road past the station.', spot(0, 32, 33.5));
   if (!('OP-10' in d)) return where.map === 2 ? step('Look closer', 'Examine something here.', { map: 2, room: -1, nearest: true }) : step('Find a way down', 'There are lights below. Get closer.', { map: 2, room: -1 });

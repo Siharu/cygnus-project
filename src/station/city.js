@@ -395,11 +395,12 @@ export async function buildCity(ctx, progress = () => {}) {
     spawn: { x: OX + L.SPAWN.x, z: OZ + L.SPAWN.z },
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
     amb: [.66, .64, .8], fog: 0x1d1d2e, fogD: .0128,
+    air: { shelter: 1, hiss: 1.3, patter: .75, roar: 1, wind: .9 },     // hard streets: a brighter hiss
     setVisible(v) { grp.visible = v; },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
       stream(P.x - OX, P.z - OZ - 6, e.view || P.z - OZ > 112 ? 105 : 62, 1);
-      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash);
+      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud);
       const reach = e.view ? 140 : 62;
       for (const f of flares) {                     // facing the sea, a lamp between you and the camera would hang in the sky
         const dx = f.position.x - P.x, dz = f.position.z - P.z;

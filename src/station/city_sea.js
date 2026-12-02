@@ -1,7 +1,7 @@
 // ===== DRIFTER — SKY AND OCEAN (south of the "???" city) =====
 // Both are only seen once the camera has come round to face the water, so they cost nothing elsewhere.
 //   const SEA = createSea({ T, grp, ox, oz, water, pierW, pierEnd })
-//   SEA.update(t, camPos, view 0..1, fogColor, rain 0..1, flash 0..1)
+//   SEA.update(t, camPos, view 0..1, fogColor, rain 0..1, flash 0..1, cloud 0..1)
 export const SKY_GLSL = `
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -19,18 +19,19 @@ export function createSky(T, u) {
   const sky = new T.Mesh(new T.SphereGeometry(500, 40, 24), new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog;varying vec3 d;${SKY_GLSL}
-void main(){vec3 v=normalize(d);vec3 c=skyCol(v,uFog,uRain,uT);float y=max(v.y,0.);
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;varying vec3 d;${SKY_GLSL}
+void main(){vec3 v=normalize(d);float cv=clamp(max(uCloud,uRain)*1.3,0.,1.);vec3 fog2=uFog*1.1+vec3(.05,.05,.08)*cv;vec3 c=skyCol(v,uFog,uRain,uT);float y=max(v.y,0.);
  vec2 sp=vec2(atan(v.x,v.z)*160.,v.y*190.);float st=step(.9965,h(floor(sp)));
- c+=st*(.35+.35*sin(uT*1.7+h(floor(sp)+3.)*30.))*smoothstep(.05,.2,y)*(1.-uRain);
+ c+=st*(.35+.35*sin(uT*1.7+h(floor(sp)+3.)*30.))*smoothstep(.05,.2,y)*(1.-cv);
  float m=distance(v,MOON);
- c+=vec3(.58,.46,.66)*exp(-m*11.)*.34*(1.-uRain*.8);
- float disc=smoothstep(.034,.031,m);vec3 face=vec3(.80,.68,.70)*(.82+.28*fb((v.xy-MOON.xy)*75.));c=mix(c,face,disc*(1.-uRain*.85));
+ c+=vec3(.58,.46,.66)*exp(-m*11.)*.34*(1.-cv*.85);
+ float disc=smoothstep(.034,.031,m);vec3 face=vec3(.80,.68,.70)*(.82+.28*fb((v.xy-MOON.xy)*75.));c=mix(c,face,disc*(1.-cv*.92));
  vec2 q=vec2(atan(v.x,v.z)*2.6,y*15.);
- float cl=smoothstep(.47,.82,fb(q*vec2(1.,1.)+vec2(uT*.012,0.))+uRain*.22);
- float lo=smoothstep(.52,.78,fb(q*vec2(1.7,2.4)+vec2(-uT*.02,4.)));
- vec3 cc=mix(vec3(.055,.05,.10),vec3(.30,.25,.40),exp(-m*3.5));
- c=mix(c,cc,cl*.82*smoothstep(.015,.09,y));
+ float cl=smoothstep(.78-cv*.72,.98-cv*.58,fb(q+vec2(uT*.012,0.))+cv*.3);
+ float lo=smoothstep(.62-cv*.3,.8-cv*.2,fb(q*vec2(1.7,2.4)+vec2(-uT*.02,4.)));
+ vec3 cc=mix(mix(vec3(.055,.05,.10),fog2+vec3(.06,.06,.1),cv),vec3(.30,.25,.40),exp(-m*3.5)*(.35+.65*(1.-cv)));
+ c=mix(c,cc,cl*(.82+.15*cv)*smoothstep(.015,.09,y));
+ c=mix(c,fog2*.85,smoothstep(.55,1.,cv)*.5*smoothstep(.0,.5,y));
  c=mix(c,vec3(.09,.07,.13),lo*.6*smoothstep(.0,.03,y)*(1.-smoothstep(.07,.17,y)));
  c+=uFlash*vec3(.35,.38,.5)*(.4+cl);
  gl_FragColor=vec4(c,1.);}`,
@@ -38,7 +39,7 @@ void main(){vec3 v=normalize(d);vec3 c=skyCol(v,uFog,uRain,uT);float y=max(v.y,0
   sky.renderOrder = -200; sky.frustumCulled = false; return sky;
 }
 export function createSea({ T, grp, ox, oz, water, pierW, pierEnd, aniso = 8 }) {
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uShore: { value: oz + water } };
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uShore: { value: oz + water } };
   const sky = createSky(T, u);
   grp.add(sky);
 
@@ -85,9 +86,9 @@ void main(){
 
   pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso });
   return {
-    update(t, cam, view, fog, rain, flash) {
+    update(t, cam, view, fog, rain, flash, cloud = 0) {
       sky.visible = view > .001; sky.position.copy(cam);
-      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.min(1, rain); u.uFlash.value = flash;
+      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), cloud * .85); u.uCloud.value = cloud; u.uFlash.value = flash;
     },
   };
 }

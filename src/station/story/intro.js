@@ -14,7 +14,7 @@ export function playIntro(done) {
     const x = 90 + t * 17, y = 62 + Math.max(0, t - 8) * 15 + Math.sin(t * 3) * 3;
     g.fillStyle = '#05080c'; g.fillRect(x, y, 46, 17); g.fillRect(x - 34, y + 4, 36, 5); g.fillRect(x - 38, y - 4, 6, 16); g.fillRect(x + 8, y + 21, 34, 2); g.fillRect(x + 21, y - 6, 3, 7);
     const w = 44 * Math.abs(Math.cos(t * 19)) + 8; g.fillRect(x + 22 - w, y - 7, w * 2, 2); g.fillStyle = '#d8a050'; g.fillRect(x + 33, y + 4, 8, 6);
-    p.textContent = LINES[Math.min(3, Math.floor(t / 3.5))] + (t > 1 ? '  (click to skip)' : '');
+    p.textContent = LINES[Math.min(3, Math.floor(t / 3.5))] + (t > 1 ? ('ontouchstart' in window ? '  (tap to skip)' : '  (click to skip)') : '');
     raf = requestAnimationFrame(frame);
   })(t0);
   box.onclick = end; return end;

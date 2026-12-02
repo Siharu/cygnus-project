@@ -3,15 +3,16 @@
 // Rules: never answer the five mysteries; never explain what animals perceive, the veil or the sky;
 // never invent a date or place a source does not give (leave it null: the UI shows "unknown").
 
+const PICK = typeof window !== 'undefined' && 'ontouchstart' in window ? 'Tap' : 'Click';
 export const OBJECTIVES = [
   { id: 'OP-00', title: 'Reached the relay station', hint: 'Walk to the station door.', needs: [], done: f => f.arrived },
   { id: 'OP-01', title: 'Searched the station', hint: 'Relay tower: all three floors. Then the operator’s cottage.', needs: ['OP-00'], done: f => ['control', 'equipment', 'briefing', 'cottage'].every(k => f.searched?.[k]) },
   { id: 'OP-02', title: 'Contacted WNCORE', hint: 'Send the station report from the control room terminal.', needs: ['OP-01'], done: f => f.stationReport },
   { id: 'OP-03', title: 'Relay checked', hint: 'Check the relay racks in the equipment room.', needs: ['OP-02'], done: f => f.relayChecked },
-  { id: 'OP-04', title: 'Met the scout dog', hint: 'Bimo is outside. Click him, then watch him scout.', needs: ['OP-02'], done: f => f.bimoScoutDemo },
+  { id: 'OP-04', title: 'Met the scout dog', hint: `Bimo is outside. ${PICK} him, then watch him scout.`, needs: ['OP-02'], done: f => f.bimoScoutDemo },
   { id: 'OP-05', title: 'Records reviewed', hint: 'Open the Logbook (Tab) and review your records.', needs: ['OP-04'], done: f => f.logbookReviewed },
   { id: 'OP-06', title: 'Met the cat', hint: 'Shu is on the station grounds.', needs: ['OP-05'], done: f => f.shuMet },
-  { id: 'OP-07', title: 'Companion chosen', hint: 'Click Shu or Bimo and take one with you.', needs: ['OP-06'], done: f => f.chosen },
+  { id: 'OP-07', title: 'Companion chosen', hint: `${PICK} Shu or Bimo and take one with you.`, needs: ['OP-06'], done: f => f.chosen },
   { id: 'OP-08', title: 'Station map checked', hint: 'It is in the briefing office.', needs: ['OP-07'], done: f => f.mapSeen },
   { id: 'OP-09', title: 'Left the known ground', hint: 'Leave the base. The unmarked road is one way.', needs: ['OP-08'], done: f => f.beyond },
   { id: 'OP-10', title: 'Found what the map leaves out', hint: 'Go and see for yourself. Examine something there.', needs: ['OP-09'], done: f => f.cityRecorded },
