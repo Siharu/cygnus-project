@@ -1,5 +1,6 @@
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
-import { createStory, createSaves, fresh } from './core.js';
+import { createStory, createSaves, fresh, DEFAULT_SETTINGS } from './core.js';
+import { kindOf, effects } from './items.js';
 import { ROOM_POINTS, PLACES, MYSTERIES } from './content.js';
 import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
@@ -11,6 +12,9 @@ export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
   let storage; try { storage = window.localStorage; storage.getItem('x'); } catch { const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
   const saves = createSaves(storage);
+  // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
+  const PREFS = 'drifter.settings';
+  const readPrefs = () => { try { const p = JSON.parse(storage.getItem(PREFS)); return p && typeof p === 'object' ? p : null; } catch { return null; } };
   let ui = null, dirty = false, loading = false;
   const story = createStory(fresh(), (name, data) => {
     if (!ui || loading) return;
@@ -39,13 +43,21 @@ export function createGame(api) {
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
     openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
-    use(id) { const d = story.useItem(id); if (d) ui.notify('Used: ' + d.n); },
+    mark() { dirty = true; },
+    use(id) { const d = story.useItem(id); if (d) ui.notify('Used: ' + d.n + (effects(d).length ? ' · ' + effects(d).join(' · ') : '')); },
+    savePrefs() { try { storage.setItem(PREFS, JSON.stringify(S().settings)); } catch { /* no storage */ } },
+    toggleMute() { const t = S().settings; t.mute = !t.mute; game.applySettings(); game.savePrefs(); ui?.notify(t.mute ? 'Sound off.' : 'Sound on.'); },
     take(p) { // station supplies and city supplies go into the bag
-      const ok = story.addItem(p.id || p.n, { n: p.n, cat: 'Supplies', d: p.msg || '', use: { food: p.food || 0, water: p.water || 0 } });
-      if (ok) { S().taken.push(p.key); api.toast('Packed: ' + p.n + '.'); } else api.toast('The bag is full. Leave something behind first.');
+      const id = p.id || p.n, ok = story.addItem(id, { n: p.n, cat: 'Supplies', d: p.msg || '', use: { food: p.food || 0, water: p.water || 0 } });
+      if (ok) { const d = story.itemDef(S().bag.find(i => i.id === id) || { id }); S().taken.push(p.key); ui.pickup(id, d, 1); api.sfx(kindOf(d) === 'Drink' ? 'splash' : 'rustle', .5); }
+      else api.toast('The bag is full. Leave something behind first.');
       return ok;
     },
-    applySettings() { const t = S().settings, r = document.documentElement.style; r.setProperty('--text', t.text); r.setProperty('--hud', t.hud); api.calm(t.calm); },
+    applySettings() {
+      const t = Object.assign(S().settings, { ...DEFAULT_SETTINGS, ...S().settings }), r = document.documentElement.style;
+      r.setProperty('--text', t.text); r.setProperty('--hud', t.hud); document.body.classList.toggle('calm-ui', !!t.calm);
+      api.calm(t.calm); api.audio(t.vol, t.mute); api.res(t.gfx);
+    },
     newGame() { try { for (const k of ['auto', 'backup']) storage.removeItem('drifter.' + k); } catch { /* nothing stored */ } location.reload(); },
     load(key) { // loading rebuilds the world, so nothing from the current run leaks into the save
       if (!saves.read(key)) return ui.notify('That save cannot be read.');
@@ -167,14 +179,16 @@ export function createGame(api) {
   }, true);
 
   // live getters (Object.assign would copy their values once and freeze them)
-  Object.defineProperties(game, { open: { get: () => !!ui.screen || !!introEnd }, sneak: { get: () => sneak } });
+  { const p0 = readPrefs(); if (p0) Object.assign(S().settings, p0); game.applySettings(); } // before the title screen is gone, so M and the volume already work
+    Object.defineProperties(game, { open: { get: () => !!ui.screen || !!introEnd }, sneak: { get: () => sneak } });
   return Object.assign(game, {
     ui, enc,
     // called when the title screen is dismissed
     async begin() {
       let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
       const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
-      if (st) { loading = true; story.load(st); loading = false; game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
+      const prefs = readPrefs();
+      if (st) { loading = true; story.load(st); if (prefs) Object.assign(S().settings, prefs); loading = false; game.savePrefs(); game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
       else if (!/[?&]nointro/.test(location.search)) introEnd = playIntro(() => { introEnd = null; arrive(); });
       else arrive();

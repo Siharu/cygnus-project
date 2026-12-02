@@ -15,6 +15,7 @@ import { createLighting } from './lighting.js';
 import { createCompanion } from '../../assets/companion/companion.js';
 import { createBimo } from '../../assets/companion/bimo.js';
 import { createGame } from './story/game.js';
+import { KEYS, TAPS, known as keyKnown } from './story/controls.js';
 import { addSway, windSway } from './wind.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
@@ -88,6 +89,7 @@ c*=.4+.6*(1.-smoothstep(.35,.95,length(u-.5)*1.25));
 float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.92-wrong*.4);c+=vec3(-.012,.014,.026)*(1.-lu)*2.;c+=vec3(.03,.012,-.01)*smoothstep(.45,1.,lu);c=c*.93+vec3(.028,.042,.052);
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
+function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
 function rs(){const w=innerWidth,h=innerHeight,v=VH=((h<560||(w<h&&ZM==1))?11:15)*ZM,a=w/h;cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio();rt.setSize(w*q,h*q);pu.px.value.set(1/(w*q),1/(h*q))}
 addEventListener('resize',rs);rs();
 const hemi=new T.HemisphereLight(0x5a78a0,0x0c1014,.5);sc.add(hemi);
@@ -301,8 +303,8 @@ const SHAFT=[];{const r=mulberry(909);for(let i=0;i<FXK.shaft;i++){const a=r()*6
 // grassland + loose animated tufts (src/station/grassland.js); built here because it bakes in the static lights
 const GRASS=createGrass({T,sc,IM,LT,AMB,OFF,rnd:mulberry(0x6A55),noise:fbm,clear:(x,z)=>{const w=zoneW(x,z,0);return w[0]+w[1]+w[2]<=.12&&free(x,z,.4,.2)}});
 // audio (procedural, starts on first click)
-let AC=null,aud={},muted=false;
-function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=.9;mg.connect(AC.destination);aud.mg=mg;WX.audio(AC,mg);
+let AC=null,aud={},muted=false,VOL=.9; // VOL: master gain, set from Settings (1 = the original .9)
+function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;WX.audio(AC,mg);
  const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
  const mk=(f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=.0;s.connect(fl);fl.connect(g);g.connect(mg);s.start();return g};
  aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);
@@ -358,10 +360,9 @@ function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
 function closeP(){open='';$('pn').classList.add('hide');if(aud.stat)aud.stat.gain.value=0}
 // the controls live behind the "?" button instead of on screen
-const KEYS=[['WASD','walk'],['Shift','run / slide on rope'],['Space','swing'],['E','examine'],['Click','Shu or Bimo'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
-const TAPS=[['Drag left','walk (far = run)'],['Tap right','examine'],['Tap pal','Shu or Bimo'],['Hold right','swing'],['2x tap left','rest'],['Top right','logbook']];
+
 // keys for tools the story has not reached yet stay off the list
-function known(k){const need={'logbook':'log','field bag':'bag','chart':'map','sneak':'sneak','Bimo scouts':'scout','use quick item':'bag','compass':'compass'}[k[1]];return !need||(!!G&&G.unlocked()[need])}
+const known=k=>keyKnown(k,G&&G.unlocked());
 function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';const p=$('pn');p.classList.remove('hide','log');
  p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+(TOUCH?TAPS:KEYS).filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
  $('wp-close').onclick=closeP}
@@ -404,7 +405,7 @@ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.tar
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
-addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='KeyM'){muted=!muted;if(aud.mg)aud.mg.gain.value=muted?0:.9}
+addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='KeyM'&&G)G.toggleMute()
  if(e.code=='Space'){e.preventDefault();if(st==1&&!open&&!e.repeat){P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false}}
  if(e.code=='KeyR'&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
  if(e.code=='KeyN'&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
@@ -695,7 +696,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
  figureSpot:()=>CITY?{x:CITY.spawn.x,z:CITY.spawn.z+26}:null,
- retreat:()=>travel(3),calm:v=>{calm=v;pu.kn.value=v?0:FXK.kn;pu.kb.value=v?FXK.kb*.4:FXK.kb},
+ audio:(vol,mute)=>{VOL=.9*vol;muted=mute;if(aud.mg)aud.mg.gain.value=muted?0:VOL},sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),calm:v=>{calm=v;pu.kn.value=v?0:FXK.kn;pu.kb.value=v?FXK.kb*.4:FXK.kb},
  async restore(save){const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}

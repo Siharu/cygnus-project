@@ -98,3 +98,59 @@ test('there is always one current step through the whole act', () => {
   const e = s.record({ id: 'city', location: 'city' }); s.transmit(s.draft({ attach: [e.id] }).id, true); look(); run(s, 30); look();
   assert.equal(seen.at(-1), 'Report received');
 });
+
+// ---------- items, icons, pickup feed, settings persistence ----------
+import { existsSync } from 'node:fs';
+const I = await import(url(read('items.js')));
+const props = await import(url(readFileSync(new URL('../src/station/props.js', import.meta.url), 'utf8')));
+const ALL = props.PROPS.flat();
+
+test('every collectible supply has art on disk and a sensible kind', () => {
+  for (const p of ALL) {
+    assert.ok(I.hasArt(p.id), 'no art id for ' + p.id);
+    assert.ok(existsSync(new URL('../assets/game/props/' + p.id + '.png', import.meta.url)), 'missing png ' + p.id);
+    assert.ok(I.KINDS.includes(I.kindOf({ use: { food: p.food || 0, water: p.water || 0 } })));
+  }
+  for (const id of I.ART) assert.ok(existsSync(new URL('../assets/game/props/' + id + '.png', import.meta.url)), id);
+});
+test('city supplies all resolve to a world prop', () => {
+  const ids = [...readFileSync(new URL('../src/station/city_layout.js', import.meta.url), 'utf8').match(/SUPPLIES = \[[\s\S]*?\n\];/)[0].matchAll(/\['(\w+)'/g)].map(m => m[1]);
+  assert.ok(ids.length >= 6);
+  for (const id of ids) assert.ok(ALL.some(p => p.id === id), id);
+});
+test('kinds and effect text come from the real item data', () => {
+  assert.equal(I.kindOf({ use: { food: .4, water: .1 } }), 'Food');
+  assert.equal(I.kindOf({ use: { food: .05, water: .2 } }), 'Drink');
+  assert.equal(I.kindOf({ cat: 'Equipment' }), 'Equipment');
+  assert.equal(I.kindOf({ cat: 'Supplies' }), 'Other');
+  assert.deepEqual(I.effects({ use: { food: .4, water: .1 } }), ['Food +40%', 'Water +10%']);
+  assert.deepEqual(I.effects({ cat: 'Equipment' }), []);
+});
+test('pickup feed merges identical pickups, caps rows and expires them', () => {
+  const f = I.createFeed(3, 3.4), d = { n: 'x' };
+  const a = f.push('a', d, 0); assert.equal(a.merged, false);
+  const a2 = f.push('a', d, 1); assert.equal(a2.merged, true); assert.equal(a2.row.qty, 2); assert.equal(f.rows.length, 1);
+  f.push('b', d, 1.1); f.push('c', d, 1.2);
+  const r = f.push('d', d, 1.3); assert.equal(f.rows.length, 3); assert.equal(r.dropped[0].id, 'a');
+  assert.equal(f.push('a', d, 9).merged, false); // the old row is gone, so this is a new one
+  assert.equal(f.prune(20).length, 3); assert.equal(f.rows.length, 0);
+});
+test('settings: older saves gain the new options, device values survive', () => {
+  const s = core.fresh(); delete s.settings; s.settings = { text: 1.15, hud: 1, calm: true }; // a save from before volume existed
+  const m = core.migrate(JSON.parse(JSON.stringify(s)));
+  assert.equal(m.settings.text, 1.15); assert.equal(m.settings.calm, true);
+  assert.equal(m.settings.vol, 1); assert.equal(m.settings.mute, false); assert.equal(m.settings.gfx, 1.5);
+  const bare = core.fresh(); delete bare.settings; assert.deepEqual(core.migrate(bare).settings, core.DEFAULT_SETTINGS);
+});
+test('bag: stacking, using, consuming and save/load agree', () => {
+  const s = core.createStory(), snack = { n: 'snack bar', cat: 'Supplies', d: 'x', use: { food: .25, water: 0 } };
+  for (let i = 0; i < 7; i++) assert.ok(s.addItem('snack_bar', snack));
+  const stacks = s.S.bag.filter(i => i.id === 'snack_bar'); assert.deepEqual(stacks.map(i => i.qty), [5, 2]);
+  s.S.vit.food = .2; s.useItem('snack_bar'); assert.ok(Math.abs(s.S.vit.food - .45) < 1e-9);
+  const total = () => s.S.bag.filter(i => i.id === 'snack_bar').reduce((n, i) => n + i.qty, 0); assert.equal(total(), 6);
+  const store = mem(), saves = core.createSaves(store);
+  assert.ok(saves.write('slot1', s.S));
+  const back = saves.read('slot1'); assert.equal(back.bag.filter(i => i.id === 'snack_bar').reduce((n, i) => n + i.qty, 0), 6);
+  assert.equal(s.itemDef({ id: 'mystery' }).n, 'mystery'); // an item with no definition never crashes the bag
+  assert.equal(s.removeItem('fieldkit'), false); // issue equipment cannot be dropped
+});

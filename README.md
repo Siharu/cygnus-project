@@ -130,7 +130,7 @@ A look at the characters, environments, and sprite libraries behind the field bu
 | `TAB` | Open the logbook |
 | `B` / `G` | Field bag / field chart |
 | `C` / `F` / `Q` | Sneak / send Bimo to scout / use quick item |
-| `O` | Save, load and display settings |
+| `O` | Save, load, audio, display and controls reference |
 | `N` | Open the field compass and set a waypoint |
 | `ESC` | Close the current panel |
 | `M` | Mute / unmute audio |
