@@ -253,7 +253,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       uWd.value = Math.min(2.2, .55 + wind * .5);   // foliage sway follows the wind (1 = the overlook's own strength)
       gTime.value = t; gWind.value = Math.min(1.5, wind); walker.value.set(P.x - OX, P.z - OZ); camL.value.set(cam.x - OX, cam.z - OZ);
       for (const m of meshes) m.material.color.setRGB(amb[0], amb[1], amb[2]);
-      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = rain < .6; }
+      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = rain < .6 && W.cloud < .45; }
       for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .045 + q.ph) * q.drift * 2; s.material.opacity = Math.min(.85, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.45 + .55 * W.mist)); }
       { const p = flyG.attributes.position, px = P.x - OX, pz = P.z - OZ;
         flies.forEach(([x, y, z, ph], i) => p.setXYZ(i, px + x + Math.sin(t * .5 + ph) * 1.2, y + Math.sin(t * .8 + ph * 2) * .5, pz + z + Math.cos(t * .4 + ph) * .9));

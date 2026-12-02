@@ -79,7 +79,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
   // the sea: the same night sky thrown back off moving water, with the moon's road across it
   const water = new T.Mesh(new T.PlaneGeometry(2600, 700).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: { ...u, uMoon: { value: moon }, uSky: { value: skyInv } }, vertexShader: vs,
-    fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,uMoon;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${COAST}
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog,uMoon;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${COAST}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);vec3 v=normalize(w-cameraPosition);
  float a=n(p*vec2(.07,.23)+vec2(uT*.16,-uT*.4)),b=n(p*vec2(.2,.62)+vec2(-uT*.3,-uT*.65)),s=n(p*vec2(.018,.05)+vec2(0.,-uT*.06));
@@ -91,7 +91,7 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  float wide=.05+.11*smoothstep(620.,280.,d);
  float road=exp(-pow(ang/wide,2.));
  float gl=smoothstep(.47,.8,n(p*vec2(.22,.5)+vec2(uT*.7,-uT*1.1))*.55+a*.25+b*.25);
- c+=vec3(1.,.78,.98)*road*(gl*1.15+.2)*(1.-uRain*.85);
+ c+=vec3(1.,.78,.98)*road*(gl*1.15+.2)*(1.-clamp(max(uCloud,uRain)*1.3,0.,1.));
  float off=coast(p.x)-p.y;
  float foam=(smoothstep(5.,0.,off)+smoothstep(2.2,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
  c=mix(c,vec3(.55,.57,.75),clamp(foam,0.,1.)*.75);
@@ -424,7 +424,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       beacon.material.opacity = Math.sin(t * 2.4) > -.1 ? 1 : .12;
       for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist))); }
       lamp.material.opacity = Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08;
-      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = !c && rain < .6; }
+      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = !c && rain < .6 && W.cloud < .45; }
       for (const s of smoke) { const q = s.userData, k = (q.k + t * .022) % 1; s.position.set(q.x + k * k * 26 + Math.sin(k * 9 + q.x) * 2, FLOOR + 9 + k * 42, q.z + 2); s.scale.setScalar(4 + k * 17); s.material.opacity = .5 * Math.sin(k * Math.PI) * (1 - k * .4); }
       const fx = ((t * 3.4) % 330) - 150;
       birds.forEach(b => { const q = b.userData; b.position.set(fx + q.dx, 3 + q.dy + Math.sin(t * .6 + q.ph) * .8, -105 + q.dz); b.material.map = wings[Math.sin(t * 6 + q.ph) > .2 ? 0 : 1]; });
