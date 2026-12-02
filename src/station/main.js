@@ -418,7 +418,9 @@ function start(){if(st)return;st=1;setTimeout(()=>G.begin(),0);$('ov').classList
 $('ov').addEventListener('click',start);
 // ---- invisible touch controls: left half = floating stick (drag far = run, double-tap = rest),
 //      right half = tap examine/close, hold swing, top-right corner = logbook ----
-{const key=(c,t='keydown')=>dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
+{// sent from the page body, like a real key press, so the story's capture listener sees it before the game does.
+ // Sent on window itself, the tap that opened a screen was handed on and closed it again at once.
+ const key=(c,t='keydown')=>document.body.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
  let L=null,Rr=null,lastTap=0;const dirs=['KeyW','KeyA','KeyS','KeyD','ShiftLeft'];
  const clr=()=>dirs.forEach(c=>K[c]=0);
  addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||st!=1)return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#shud button,#intro'))return;

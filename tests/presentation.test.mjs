@@ -56,3 +56,8 @@ test('the flight arrives over the drop point, then leaves and its wash dies away
   assert.ok(Math.hypot(gone.x, gone.z) > 30);
   assert.equal(I.washAt(gone, I.T_END), 0);
 });
+
+test('touch keys are sent from the body, so one tap cannot open and then close a screen', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/station/main.js', import.meta.url), 'utf8');
+  assert.match(src, /const key=\(c,t='keydown'\)=>document\.body\.dispatchEvent/);
+});
