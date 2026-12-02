@@ -83,7 +83,7 @@ export function playIntro(w, done) {
     const f = flight(t), hx = drop.x + f.x, hz = drop.z + f.z, wsh = washAt(f, t);
     const far = ease((t - T_LEAVE - 3) / 5), seen = ease(t / 4) * (1 - far);
     heli.update(t, { x: hx, y: f.y, z: hz, pitch: f.pitch, opacity: seen, door: t > T_DOOR && t < T_LEAVE });
-    setWash(hx, hz, 13, wsh);
+    setWash(hx, hz, 21, wsh);
     sound.update(Math.max(0, 1 - Math.hypot(f.x, f.y - HOVER, f.z) / 38) * (1 - far), wsh);
 
     // the drifter: unseen, then in the doorway, down the line, a moment to find his feet

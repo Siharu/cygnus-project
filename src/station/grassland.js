@@ -1,4 +1,4 @@
-import { wash } from './wind.js';
+import { wash, WASH_GLSL } from './wind.js';
 // ===== DRIFTER — GRASSLAND (wind-animated grass) =====
 // Four species from assets/DRIFTER_Terrain_Asset_Library_Animated_Grass_v2, halved to
 // assets/game/grass_*.png (4 frames in a row, 192x128 each). One InstancedMesh per species,
@@ -50,7 +50,7 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
     const mat = new T.MeshBasicMaterial({ map: tex, alphaTest: .45, side: T.DoubleSide, fog: true });
     mat.onBeforeCompile = sh => {
       sh.uniforms.uT = time; sh.uniforms.uWd = windU; sh.uniforms.uP = walker; sh.uniforms.uH = { value: h }; sh.uniforms.uWash = wash;
-      sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP;\nuniform float uH;\nuniform float uWd;\nuniform vec4 uWash;\n' + sh.vertexShader.replace('#include <uv_vertex>',
+      sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP;\nuniform float uH;\nuniform float uWd;\n' + WASH_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
         `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
         // grass flattens around the player so the character stays readable
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -61,10 +61,9 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
  float lean = (0.35 + sway * gust) * uWd;
  float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
  transformed.x += lean * 0.18 * uH * bend * aFlip;
- vec2 away = wp - .3 - uWash.xy;
- float push = uWash.w * (1.0 - smoothstep(uWash.z * .35, uWash.z, length(away)));
- transformed.x += (dot(away, vec2(.7071, -.7071)) >= 0.0 ? 1.0 : -1.0) * push * (.42 + .12 * sin(uT * 19.0 + aPhase * 2.0)) * uH * bend * aFlip;
- transformed.y *= (1.0 - .3 * push * bend) * mix(0.35, 1.0, smoothstep(0.6, 2.2, distance(instanceMatrix[3].xz - 0.3, uP)));`);
+ vec2 w = washBend(wp - .3, uT, aPhase * 5.0 + wp.x);
+ transformed.x += w.x * 1.15 * uH * bend * aFlip;
+ transformed.y *= (1.0 - min(.7, w.y) * bend) * mix(0.35, 1.0, smoothstep(0.6, 2.2, distance(instanceMatrix[3].xz - 0.3, uP)));`);
     };
     const mesh = new T.InstancedMesh(geo, mat, items.length);
     const m = new T.Matrix4(), pos = new T.Vector3(), scl = new T.Vector3(), col = new T.Color();

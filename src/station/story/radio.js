@@ -24,7 +24,11 @@ function silhouette() { // head and shoulders, drawn once
   g.fillStyle = '#04080a';
   g.beginPath(); g.moveTo(14, H); g.bezierCurveTo(18, 68, 40, 66, 52, 62); g.lineTo(54, 52); g.bezierCurveTo(38, 42, 40, 12, 64, 12); g.bezierCurveTo(90, 12, 90, 42, 74, 52); g.lineTo(76, 62); g.bezierCurveTo(90, 66, 110, 68, 114, H); g.fill();
   g.strokeStyle = '#8fb4b4'; g.lineWidth = 1.5; g.stroke();
-  g.fillStyle = '#04080a'; g.fillRect(38, 28, 5, 18); g.fillRect(42, 12, 40, 3); // headset
+  // shaggy, overgrown hair: ragged crown, a fringe over the brow and locks down past the ears
+  g.beginPath(); g.moveTo(43, 52);
+  for (const c of [[36,50,34,45],[38,44,39,40],[31,24,40,15],[46,5,60,8],[70,3,80,10],[93,17,90,31],[89,41,94,48],[88,51,83,52],[84,46,79,42],[80,32,75,25],[72,32,63,34],[66,29,66,26],[58,34,50,35],[53,32,53,29],[47,37,49,45],[47,51,43,52]]) g.quadraticCurveTo(...c);
+  g.closePath(); g.fillStyle = '#04080a'; g.fill(); g.lineWidth = 1; g.stroke();
+  g.fillRect(39, 31, 5, 14); // headset cup
   return c;
 }
 function noise() {
