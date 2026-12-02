@@ -15,25 +15,37 @@ const DIRS = [['N', .866, -.5], ['E', .866, .5], ['S', -.866, .5], ['W', -.866, 
 export function createCompass({ T, cam, ctx }) {
   let id = null, name = '', lastAng = null;
   const hud = document.createElement('div'); hud.id = 'nav-hud'; hud.className = 'hide';
-  hud.innerHTML = '<button id="nav-compass" type="button" aria-label="Choose waypoint"><canvas width="48" height="48"></canvas><span>WAYFINDER</span></button>';
+  hud.innerHTML = '<button id="nav-compass" type="button" aria-label="Compass: choose waypoint"><canvas width="260" height="26"></canvas><span></span></button>';
   const mark = document.createElement('div'); mark.id = 'wp-mark'; mark.className = 'hide';
   mark.innerHTML = '<b></b><span></span><small></small>';
   document.body.append(hud, mark);
   const btn = hud.firstChild, g = btn.querySelector('canvas').getContext('2d');
   const glyph = mark.querySelector('b'), label = mark.querySelector('span'), distEl = mark.querySelector('small');
 
-  function draw(dx, dy) {                       // dx, dy: screen direction of the needle (y down)
-    const ang = Math.round(Math.atan2(dy, dx) * 40) / 40; if (ang === lastAng) return; lastAng = ang;
-    g.fillStyle = '#080c10'; g.fillRect(0, 0, 48, 48); g.fillStyle = '#0e151a'; g.fillRect(4, 4, 40, 40);
-    g.strokeStyle = '#8b754e'; g.lineWidth = 2; g.strokeRect(2, 2, 44, 44);
-    g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const [c, x, y] of DIRS) { g.fillStyle = c == 'N' ? '#e3b15e' : '#a8997a'; g.fillText(c, 24 + x * 18, 24 + y * 18); }
-    g.save(); g.translate(24, 24); g.rotate(ang + Math.PI / 2);
-    g.fillStyle = '#d7a24f'; g.beginPath(); g.moveTo(0, -14); g.lineTo(-5, 0); g.lineTo(0, -3); g.lineTo(5, 0); g.closePath(); g.fill();
-    g.fillStyle = '#c5d2c5'; g.beginPath(); g.moveTo(-4, 2); g.lineTo(0, 12); g.lineTo(4, 2); g.lineTo(0, 4); g.closePath(); g.fill();
-    g.restore(); g.fillStyle = '#111'; g.fillRect(23, 23, 2, 2);
+  // A thin strip: ticks every 15 degrees, letters at the eight directions, the way the camera faces in the middle.
+  // World north is -z, east +x. A gold diamond shows the waypoint.
+  const NAMES = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], SPAN = 110;   // degrees shown across the strip
+  let head = 315, lastKey = null; const fwd = new T.Vector3();
+  function draw(wp) {                            // wp: bearing of the waypoint in degrees, or null
+    const key = Math.round(head * 2) + '/' + (wp == null ? '-' : Math.round(wp * 2)); if (key === lastKey) return; lastKey = key;
+    const W = 260, H = 26; g.clearRect(0, 0, W, H);
+    const X = d => W / 2 + (((d - head + 540) % 360) - 180) / SPAN * W;     // screen x of a bearing
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '8px Silk, monospace';
+    for (let d = 0; d < 360; d += 15) {
+      const x = X(d); if (x < 6 || x > W - 6) continue;
+      const fade = 1 - Math.abs(x - W / 2) / (W / 2) * .75, big = d % 45 == 0;
+      g.globalAlpha = fade; g.fillStyle = d == 0 ? '#e3b15e' : '#a8997a';
+      g.fillRect(Math.round(x), big ? 17 : 19, 1, big ? 5 : 3);
+      if (big) { g.fillStyle = d == 0 ? '#e3b15e' : '#d8cdb0'; g.fillText(NAMES[d / 45], Math.round(x), 13); }
+    }
+    g.globalAlpha = 1; g.fillStyle = '#e3b15e'; g.fillRect(W / 2 - 1, 23, 3, 1); g.fillRect(W / 2, 24, 1, 1);
+    if (wp != null) {
+      const off = ((wp - head + 540) % 360) - 180, x = Math.max(8, Math.min(W - 8, W / 2 + off / SPAN * W));
+      g.fillStyle = '#e3b15e'; g.beginPath(); g.moveTo(x, 17); g.lineTo(x + 4, 21); g.lineTo(x, 25); g.lineTo(x - 4, 21); g.closePath(); g.fill();
+    }
   }
-  const north = () => draw(DIRS[0][1], DIRS[0][2]);
+  const bearing = (x, z) => (Math.atan2(x, -z) * 180 / Math.PI + 360) % 360;   // north is world -z, east +x (checked against the isometric camera)
+  const north = () => draw(null);
   north();
 
   function toggle() {
@@ -56,14 +68,15 @@ export function createCompass({ T, cam, ctx }) {
     get id() { return id; },
     update(P, visible) {
       hud.classList.toggle('hide', !visible.hud);
+      cam.getWorldDirection(fwd); if (Math.hypot(fwd.x, fwd.z) > .05) head = bearing(fwd.x, fwd.z);
       const t = id && visible.hud && ctx.route(id);
-      if (!t || !visible.mark) { mark.classList.add('hide'); if (!id) north(); return; }
+      if (!t || !visible.mark) { mark.classList.add('hide'); north(); return; }
       const d = Math.hypot(t.x - P.x, t.z - P.z);
       if (t.final && d < 2.6) { id = null; mark.classList.add('hide'); north(); ctx.toast('Arrived · ' + name); return; }
       a.set(P.x, .08, P.z).project(cam); b.set(t.x, .08, t.z).project(cam);
       let dx = (b.x - a.x) * innerWidth / 2, dy = (a.y - b.y) * innerHeight / 2;
       if (Math.hypot(dx, dy) < .5) { dx = 0; dy = -1; }
-      draw(dx, dy);
+      draw(bearing(t.x - P.x, t.z - P.z));
       mark.classList.remove('hide');
       label.textContent = t.final ? name : t.label; distEl.textContent = Math.round(d) + 'm';
       const on = Math.abs(b.x) < .85 && Math.abs(b.y) < .8;

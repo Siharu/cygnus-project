@@ -570,6 +570,15 @@ async function travel(to){
  busy=false}
 window.__travel=travel;
 // ---------- 8. LOOP ----------
+// weather icon (bottom-left) and the quiet-HUD idle fade: the corner text dims after a few seconds without input
+const wxIcon=n=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-6A4 4 0 0 0 5.6 8 2.6 2.6 0 0 0 5 13z" fill="#0a0e14" stroke="'+c+'" stroke-width="1.3"/>';
+ const d=n=='drizzle'?'<path d="M6 15.5l-.6 1.6M10 15.5l-.6 1.6M14 15.5l-.6 1.6" stroke="#7fa6c4" stroke-width="1"/>':n=='rain'||n=='storm'?'<path d="M5.5 15l-1 2.4M9 15l-1 2.4M12.5 15l-1 2.4M16 15l-1 2.4" stroke="#7fa6c4" stroke-width="1.3"/>':'';
+ const bolt=n=='storm'?'<path d="M10 14l-2 3h2.4l-1 2.4" stroke="#e0c25a" stroke-width="1.2" fill="none"/>':'';
+ const mist=n=='mist'?'<path d="M2 15h14M4 17.5h11" stroke="'+c+'" stroke-width="1.2"/>':'';
+ const sun=n=='clear'?'<circle cx="9" cy="9" r="3.3" fill="none" stroke="#e0a642" stroke-width="1.3"/><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="#e0a642" stroke-width="1.1"/>':'';
+ return '<svg viewBox="0 0 18 20">'+sun+(n=='clear'?'':cloud+d+bolt+mist)+'</svg>'};
+{let idle;const wake=()=>{document.body.classList.remove('hud-idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('hud-idle'),7000)};
+ for(const e of ['keydown','pointerdown','pointermove','touchstart'])addEventListener(e,wake,{passive:true});wake()}
 let clock=0,cp={x:P.x,z:P.z},wrong=0,burstT=18,burstU=0,last=performance.now();
 const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#05060c;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(veil);
 const AZ0=Math.PI/4;let dip=0,view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false,wasHang=false; // view 0: the usual isometric camera, 1: facing the sea (never in between: the building art only suits the first)
@@ -608,7 +617,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
- setH('st',(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM')+(IN<0?'<br><span style="font-size:18px;color:#8a8570">'+WX.label+'</span>':''))}
+ setH('st',(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM'));setH('wx',IN<0?wxIcon(WX.name)+WX.label:'')}
 const dsq=Math.hypot;
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
