@@ -15,6 +15,7 @@ import { createLighting } from './lighting.js';
 import { createCompanion } from '../../assets/companion/companion.js';
 import { createBimo } from '../../assets/companion/bimo.js';
 import { createGame } from './story/game.js';
+import { playIntro } from './story/intro.js';
 import { KEYS, TAPS, known as keyKnown } from './story/controls.js';
 import { addSway, windSway } from './wind.js';
 // THREE comes from the <script> tag in index.html (global).
@@ -354,7 +355,7 @@ OB.push({x:CG.x,z:CG.z,n:'Unmarked road',t:'f',to:3}); // out to the overlook; t
 // building interiors (install_interiors.py): each building's examine point becomes a door into its interior
 {const DR={'Utility shed':['shed','Enter the utility shed'],'Maintenance depot':['depot','Enter the maintenance depot'],'Watchtower':['wtch','Climb into the watchtower'],'Water tower':['wtower','Enter the pump room'],'Collapsed building':['ruin','Step into the collapsed building'],'Checkpoint booth':['booth','Enter the checkpoint booth']};
  for(const q of OB){const d=DR[q.n];if(d){q.src=q.n;q.t='b';q.b=d[0];q.n=d[1]}}}
-let G=null,scoutRun=null,calm=false; // G: act one (src/station/story/game.js)
+let CINE=null,G=null,scoutRun=null,calm=false; // G: act one (src/station/story/game.js)
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
@@ -420,7 +421,7 @@ $('ov').addEventListener('click',start);
 {const key=(c,t='keydown')=>dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
  let L=null,Rr=null,lastTap=0;const dirs=['KeyW','KeyA','KeyS','KeyD','ShiftLeft'];
  const clr=()=>dirs.forEach(c=>K[c]=0);
- addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||st!=1)return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#shud button,#intro'))return;
+ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||st!=1)return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#shud button,#intro'))return;
   if(e.clientX>innerWidth*.7&&e.clientY<innerHeight*.16){key('Tab');return}
   if(e.clientX<innerWidth/2){if(!L)L={id:e.pointerId,ox:e.clientX,oy:e.clientY,t:performance.now(),mv:0}}
   else if(!Rr){Rr={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),sw:false,tm:setTimeout(()=>{if(Rr&&!Rr.sw){Rr.sw=true;key('Space')}},380)}}},{passive:true});
@@ -435,7 +436,7 @@ $('ov').addEventListener('click',start);
   if(L&&e.pointerId==L.id){clr();const n=performance.now();if(L.mv<12&&n-L.t<250){if(n-lastTap<350){key('KeyR');lastTap=0}else lastTap=n}L=null}
   if(Rr&&e.pointerId==Rr.id){clearTimeout(Rr.tm);if(!Rr.sw&&!Rr.mv&&performance.now()-Rr.t<380){key('KeyE')}Rr=null}};
  addEventListener('pointerup',up);addEventListener('pointercancel',up);
- document.body.style.touchAction='none';document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main')))e.preventDefault()},{passive:false}); // the logbook list may scroll
+ document.body.style.touchAction='none';document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main,.rx-main,.rx-text,.rx-att')))e.preventDefault()},{passive:false}); // the logbook list may scroll
 }
 
 $('ovs').innerHTML='<b>'+(TOUCH?'Tap':'Click')+' to begin</b>';
@@ -662,6 +663,7 @@ function anim(dt,t){
  if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
+ ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  aim();ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  for(const p of PALS){const C=p.get();if(!C)continue;
@@ -673,7 +675,7 @@ function anim(dt,t){
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion});C.update(t,dt,ctx)}
  NAV.update(P,{hud:st==1&&!G.open&&G.unlocked().compass,mark:!busy&&!open&&!G.open});
  // cull + tint sprites
- const asp=innerWidth/innerHeight,hw=VH*asp,hh=VH,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
+ const asp=innerWidth/innerHeight,hw=VH*asp/cam.zoom,hh=VH/cam.zoom,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
  const pSx=(P.x-cp.x-(P.z-cp.z))*.7071,pSy=-(P.x-cp.x+P.z-cp.z)*.4082+1.1,pD=P.x+P.z;
  for(const s of SPR){const u=s.userData;const dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
   let v=!u.hide&&Math.abs(sx)<hw+u.w*.6&&sy>-hh-4&&sy-u.c*u.h<hh+1;
@@ -697,6 +699,8 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
  figureSpot:()=>CITY?{x:CITY.spawn.x,z:CITY.spawn.z+26}:null,
  audio:(vol,mute)=>{VOL=.9*vol;muted=mute;if(aud.mg)aud.mg.gain.value=muted?0:VOL},sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),calm:v=>{calm=v;pu.kn.value=v?0:FXK.kn;pu.kb.value=v?FXK.kb*.4:FXK.kb},
+ audioCtx:()=>AC&&aud.mg?{ac:AC,out:aud.mg}:null,
+ arrival(done){CINE=playIntro({T,sc,ren,cam,cp,P,ps,psh,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}

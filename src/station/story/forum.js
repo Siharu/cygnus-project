@@ -1,0 +1,36 @@
+// ===== WNCORE FIELD DISCUSSION BOARD — an old anonymous board drawn over the FORUM and ARCHIVE data.
+// Pure HTML builder (tested with node). Post numbers are interface numbering only; the data has no dates, so none are shown.
+import { FORUM, ARCHIVE } from './content.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const btn = (a, label, cls = '') => `<button type="button" class="${cls}" data-a="${a}">${label}</button>`;
+export const BOARDS = [['active', 'Active Threads'], ['registry', 'Registry'], ['field', 'Field Reports'], ['regional', 'Regional Discussions'], ['archive', 'Archive'], ['rules', 'Rules']];
+const BOARD_OF = { 'f-a': 'registry', 'f-c': 'field', 'f-d': 'regional' }; // the operator thread only lists under Active
+export const postNo = (id, i) => (FORUM.findIndex(f => f.id === id) + 1) * 100 + i + 1;
+export const moderated = f => f.posts.some(p => p[0] === 'Moderator');
+export const quoteText = (id, i) => { const f = FORUM.find(f => f.id === id), p = f?.posts[i]; return p ? { title: 'Quoted: ' + f.title + ' No.' + postNo(id, i), text: p[0] + ': ' + p[1] } : null; };
+
+function thread(f, arg) {
+  const posts = f.posts.map(([who, body], i) => `<div class="post${i ? '' : ' op'}${who === 'Moderator' ? ' mod' : ''}${arg.quote === i ? ' hl' : ''}"><div class="meta">${i ? '' : '<b class="subj">' + esc(f.title) + '</b> '}<span class="name">${esc(who)}</span> <span>date not shown</span> ${btn('quote:' + i, 'No.' + postNo(f.id, i), 'link')}</div><blockquote>${esc(body)}</blockquote></div>`).join('');
+  const q = f.posts[arg.quote];
+  const quoted = q ? `<div class="quotebox"><span class="green">&gt;&gt;${postNo(f.id, arg.quote)}<br>&gt; ${esc(q[1])}</span><br>${btn('keepq', 'Save quote to Logbook', 'link')}</div>` : '';
+  return `<p class="crumbs">[${btn('mon:' + (arg.tab || 'active'), 'Return', 'link')}] [${btn('keep:' + f.id, 'Save thread to Logbook as network report', 'link')}]</p>${moderated(f) ? '<p class="notice">This thread has a moderator notice.</p>' : ''}<p class="label">${esc(f.label)}</p>${posts}${quoted}<p class="lock">🔒 Replying requires an operator’s personal password.</p><p class="crumbs">[${btn('mon:' + (arg.tab || 'active'), 'Return', 'link')}]</p>`;
+}
+function list(items, read) {
+  if (!items.length) return '<p>No threads filed here.</p>';
+  return '<table><thead><tr><th>Thread</th><th>Category</th><th>Started by</th><th>Replies</th><th>Last post by</th></tr></thead><tbody>' + items.map(f =>
+    `<tr class="${read[f.id] ? 'seen' : ''}"><td class="t">${moderated(f) ? '<em>[MOD]</em> ' : ''}${btn('read:' + f.id, esc(f.title), 'link')}${read[f.id] ? ' <small>(read)</small>' : ' <small class="new">new</small>'}</td><td data-l="Category">${esc(f.label)}</td><td data-l="By">${esc(f.posts[0][0])}</td><td data-l="Replies">${f.posts.length - 1}</td><td data-l="Last">${esc(f.posts.at(-1)[0])}</td></tr>`).join('') + '</tbody></table>';
+}
+function archive(arg, read) {
+  const a = ARCHIVE.find(a => a.id === arg.id);
+  if (a) return `<p class="crumbs">[${btn('mon:archive', 'Return', 'link')}] [${btn('keep:' + a.id, 'Save to Logbook', 'link')}]</p><div class="post op"><div class="meta"><b class="subj">${esc(a.title)}</b></div><blockquote>${esc(a.body)}</blockquote><dl><dt>Source</dt><dd>${esc(a.source)}</dd><dt>Completeness</dt><dd>${esc(a.complete)}</dd><dt>Status</dt><dd>${esc(a.status)}</dd><dt>Event time</dt><dd>${esc(a.event ?? 'unknown')}</dd><dt>Recorded</dt><dd>${esc(a.made ?? 'unknown')}</dd><dt>Received by WNCORE</dt><dd>${esc(a.got ?? 'unknown')}</dd></dl></div>`;
+  return '<ul class="files">' + ARCHIVE.map(a => `<li>${btn('read:' + a.id, esc(a.title), 'link')} <small>${esc(a.status)}${read[a.id] ? ' · read' : ''}</small></li>`).join('') + '</ul>';
+}
+const RULES = '<ol><li>This terminal is read only. Replying requires an operator’s personal password.</li><li>Posted dates are not shown on this terminal.</li><li>Anything saved from the board goes into the Logbook as an unverified network report.</li></ol>';
+
+export function forumView(arg, read) {
+  const tab = BOARDS.some(b => b[0] === arg.tab) ? arg.tab : 'active', f = FORUM.find(f => f.id === arg.id);
+  const body = f ? thread(f, arg) : tab === 'archive' ? archive(arg, read) : tab === 'rules' ? RULES : list(FORUM.filter(f => tab === 'active' || BOARD_OF[f.id] === tab), read);
+  return `<div class="board${arg.dark ? ' crt' : ''}"><header><div><b>WNCORE NETWORK</b><span>FIELD DISCUSSION BOARD</span></div><small>node: STATION 01 · read only · local copy</small>${btn('close', '[close]', 'link x')}</header>
+<nav>${BOARDS.map(([k, n]) => '[' + btn('mon:' + k, n, 'link' + (k === tab ? ' on' : '')) + ']').join(' ')} <span class="skin">[${btn('skin', arg.dark ? 'paper' : 'terminal', 'link')}]</span></nav><main>${body}</main></div>`;
+}

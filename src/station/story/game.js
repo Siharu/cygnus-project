@@ -6,21 +6,24 @@ import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
 import { createEncounter } from './encounter.js';
-import { playIntro } from './intro.js';
+import { createRadio, AUTO_CALLS } from './radio.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
+  for (const f of ['./radio.css', './forum.css', './intro.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
   let storage; try { storage = window.localStorage; storage.getItem('x'); } catch { const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
   const saves = createSaves(storage);
   // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
   const PREFS = 'drifter.settings';
   const readPrefs = () => { try { const p = JSON.parse(storage.getItem(PREFS)); return p && typeof p === 'object' ? p : null; } catch { return null; } };
-  let ui = null, dirty = false, loading = false;
+  let ui = null, radio = null, dirty = false, loading = false;
+  const calls = []; let callAt = 0; // important transmissions waiting to be put on screen (this session only; never saved)
   const story = createStory(fresh(), (name, data) => {
     if (!ui || loading) return;
     if (name === 'objective') { ui.completed(data.title); dirty = true; }
     if (name === 'note') { if (unlocks(S()).log) ui.notify('Logbook updated'); if (data.cat !== 'Transmissions') dirty = true; }
-    if (name === 'message') { ui.notify('WNCORE message received'); dirty = true; }
+    if (name === 'message') { ui.notify('WNCORE · incoming transmission'); dirty = true; if (AUTO_CALLS.includes(data) && !calls.includes(data)) { calls.push(data); callAt = performance.now() + 1800; radio.ping(); } }
+    if (name === 'outbox') radio.refresh();
     if (name === 'companion' || name === 'bag') dirty = true;
     if (name === 'outbox' && ui.screen && ['terminal', 'log'].includes(ui.screen)) ui.draw();
   });
@@ -38,6 +41,7 @@ export function createGame(api) {
     unlocked: () => unlocks(S()),
     questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
+    transmission(id) { if (!game.canOpen()) return false; ui.close(); api.closeOld(); return radio.open(id); },
     connected: () => A().map === 0 && A().room === 0,
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
@@ -122,6 +126,7 @@ export function createGame(api) {
       if (ui.screen === 'map') { map.render(t); }
       if (!a.started) return;
       story.tick(dt);
+      if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
       if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
       if (a.map === 0 && a.room === 0 && !('OP-01' in S().done)) beat('inside', 'Nobody here.');
@@ -133,6 +138,7 @@ export function createGame(api) {
       scentT -= dt;
       if (S().companion === 'Shu' && enc.active && scentT <= 0) { const d = Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z); if (d < 26 && Math.random() < .85) { ui.notify('Shu stops, ears flat, and tests the air.'); story.flag('scent'); scentT = 14; } else scentT = 3; }
       safeT -= dt;
+      document.body.classList.toggle('radio-on', radio.isOpen);
       if (dirty && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.notify('Saved'); }
       const hush = performance.now() < revealAt; // the first seconds after the drop stay clean
       const tools = unlocks(S()), qs = openQuestions(S());
@@ -143,7 +149,7 @@ export function createGame(api) {
         else if (q && tools.log) { knownQs = [...knownQs, q]; ui.announce('question', MYSTERIES.find(m => m.id === q).title); }
       }
       const g = hush ? null : guide(S(), { map: a.map, room: a.room, waiting: !!scouting?.intro });
-      ui.hudUpdate({ show: !ui.screen && !a.busy && !introEnd, guide: g, tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
+      ui.hudUpdate({ show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
         companion: S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentT > 8 ? '<br>Alert' : '') : scouting ? 'Bimo is scouting…' : '',
         mode: enc.danger ? ('ontouchstart' in window ? 'DETECTED — Hold right to defend, or run' : 'DETECTED — Space to defend, or run') : sneak ? 'Sneaking' : '' });
     },
@@ -168,9 +174,12 @@ export function createGame(api) {
 
   const enc = createEncounter({ T: api.T, sc: api.sc, story, frames: api.frames, say: t => api.toast(t) });
   ui = createUI(game);
+  radio = createRadio({ story, audio: api.audioCtx, connected: () => game.connected(), calm: () => !!S().settings.calm, onChange: () => { dirty = true; } });
   const KEY = { Tab: 'open:log', KeyB: 'open:bag', KeyG: 'open:map', KeyO: 'open:menu', KeyC: 'sneak', KeyF: 'scout' };
   addEventListener('keydown', e => { // runs before the game's own keys; an open screen swallows them
-    if (introEnd) return;
+    if (introEnd) { // the arrival owns the keyboard
+      e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Escape', 'Enter', 'NumpadEnter', 'Space'].includes(e.code)) introEnd(); return; }
+    if (radio.isOpen) { if (e.code === 'Tab' || e.code === 'Enter' || e.code === 'Space') { e.stopImmediatePropagation(); return; } e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'KeyE') radio.close(); return; }
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
     if (!A().started) return;
     if (KEY[e.code]) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (e.code !== 'KeyC' && e.code !== 'KeyF') api.closeOld(); ui.act(KEY[e.code]); } return; }
@@ -180,9 +189,9 @@ export function createGame(api) {
 
   // live getters (Object.assign would copy their values once and freeze them)
   { const p0 = readPrefs(); if (p0) Object.assign(S().settings, p0); game.applySettings(); } // before the title screen is gone, so M and the volume already work
-    Object.defineProperties(game, { open: { get: () => !!ui.screen || !!introEnd }, sneak: { get: () => sneak } });
+    Object.defineProperties(game, { open: { get: () => !!ui.screen || radio.isOpen || !!introEnd }, sneak: { get: () => sneak } });
   return Object.assign(game, {
-    ui, enc,
+    ui, enc, radio,
     // called when the title screen is dismissed
     async begin() {
       let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
@@ -190,7 +199,7 @@ export function createGame(api) {
       const prefs = readPrefs();
       if (st) { loading = true; story.load(st); if (prefs) Object.assign(S().settings, prefs); loading = false; game.savePrefs(); game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
-      else if (!/[?&]nointro/.test(location.search)) introEnd = playIntro(() => { introEnd = null; arrive(); });
+      else if (!/[?&]nointro/.test(location.search)) { try { introEnd = api.arrival(() => { introEnd = null; arrive(); }); } catch (err) { console.warn('arrival', err); document.body.classList.remove('cine'); introEnd = null; arrive(); } }
       else arrive();
     },
   });

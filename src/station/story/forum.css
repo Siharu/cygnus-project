@@ -1,0 +1,38 @@
+/* WNCORE board: deliberately plain early-web styling, separate from the game's pixel panels. */
+body #sui.s-forum{width:min(860px,calc(100vw - 16px));height:min(620px,calc(100dvh - 16px));max-height:none;background:none;border:0;box-shadow:none;padding:0;zoom:1;font:calc(13px * var(--text))/1.4 Verdana,Geneva,sans-serif;-webkit-font-smoothing:auto}
+#sui .board{--bg:#d6d3ca;--panel:#f1efe6;--post:#e4e1d6;--line:#9c998d;--ink:#222;--link:#00309c;--seen:#66407f;--warn:#8b1111;--id:#6b5a12;--green:#4c6b1f;display:flex;flex-direction:column;height:100%;min-height:0;background:var(--bg);color:var(--ink);border:1px solid #555}
+#sui .board.crt{--bg:#0c100c;--panel:#101610;--post:#161e15;--line:#35452f;--ink:#b9c7a4;--link:#8fb6c9;--seen:#a896bd;--warn:#e08272;--id:#c9a653;--green:#9cc067}
+#sui .board header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:6px 10px;border-bottom:2px solid var(--id)}
+#sui .board header b{font:bold 18px "Courier New",monospace;color:var(--id);margin:0 10px 0 0}
+#sui .board header span{font:bold 12px "Courier New",monospace}
+#sui .board header small{color:inherit;margin-right:auto;opacity:.75}
+#sui .board nav{padding:4px 10px;border-bottom:1px solid var(--line);font-size:.95em}
+#sui .board main{flex:1;min-height:0;overflow:auto;margin:8px;padding:8px;background:var(--panel);border:1px solid var(--line);touch-action:pan-y}
+#sui .board button.link{display:inline;width:auto;font:inherit;color:var(--link);background:none;border:0;box-shadow:none;border-radius:0;padding:2px 0;margin:0;min-height:0;text-decoration:underline;text-align:left;text-shadow:none;cursor:pointer}
+#sui .board button.link.on{color:var(--ink);font-weight:bold;text-decoration:none}
+#sui .board table{width:100%;border-collapse:collapse}
+#sui .board th{font:bold 11px "Courier New",monospace;text-align:left;background:var(--post);border:1px solid var(--line);padding:3px 6px}
+#sui .board td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;overflow-wrap:anywhere}
+#sui .board tr.seen td.t button.link,#sui .board a:visited{color:var(--seen)}
+#sui .board em,#sui .board .new{color:var(--warn);font-style:normal;font-weight:bold}
+#sui .board .post{display:table;max-width:100%;background:var(--post);border:1px solid var(--line);border-width:0 1px 1px 0;padding:4px 8px;margin:0 0 4px 14px}
+#sui .board .post.op{display:block;background:none;border:0;margin-left:0}
+#sui .board .post.hl{outline:1px dashed var(--warn)}
+#sui .board .post.mod{border-left:3px solid var(--warn)}#sui .board .post.mod .name{color:var(--warn)}
+#sui .board .meta{font-size:.88em}#sui .board .name{color:var(--green);font-weight:bold}#sui .board .subj{color:var(--id)}
+#sui .board blockquote{margin:6px 0 6px 18px;white-space:pre-line;overflow-wrap:anywhere}
+#sui .board .notice,#sui .board .lock{color:var(--warn)}
+#sui .board .label,#sui .board .crumbs{margin:0 0 6px;font:12px "Courier New",monospace}
+#sui .board .quotebox{margin:8px 0;padding:6px 8px;border:1px dashed var(--line)}#sui .board .green{color:var(--green);font-family:"Courier New",monospace}
+#sui .board dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.9em;margin:6px 0}#sui .board dd{margin:0}
+#sui .board small{color:inherit;opacity:.8}#sui .board li{margin-bottom:6px}
+@media (max-width:620px){
+  body #sui.s-forum{width:100vw;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+  #sui .board nav button.link{padding:5px 0}
+  #sui .board thead{display:none}
+  #sui .board table,#sui .board tbody,#sui .board tr,#sui .board td{display:block}
+  #sui .board tr{border:1px solid var(--line);margin-bottom:6px}
+  #sui .board td{border:0;padding:2px 6px;display:inline-block}#sui .board td.t{display:block;padding:6px}
+  #sui .board td[data-l]::before{content:attr(data-l) ": ";opacity:.7}
+  #sui .board .post{margin-left:4px}#sui .board blockquote{margin-left:6px}
+}

@@ -1,0 +1,7 @@
+/* arrival: radio subtitles over the live world, no letterbox */
+#intro{position:fixed;inset:0;z-index:8;cursor:pointer;background:none;touch-action:none}
+#intro .veil{position:absolute;inset:0;background:#05070c;pointer-events:none}
+#intro p{position:absolute;left:50%;right:auto;bottom:calc(9% + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(680px,90vw);margin:0;padding:4px 10px;text-align:center;font:17px/1.45 Pix,monospace;color:#ded8c4;text-shadow:2px 2px 0 #000,0 0 6px #000;opacity:0}
+#intro p.on{opacity:1}#intro p b{font:400 10px Silk,monospace;color:#d6a24a;letter-spacing:2px;margin-right:6px}#intro p i{color:#8fa5a6}
+#intro button{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));min-height:40px;padding:6px 14px;font:13px Pix,monospace;color:#c9c2ac;background:#05070c99;border:1px solid #6b6552;cursor:pointer}
+body.cine #shud,body.cine #h-right,body.cine #h-pick,body.cine #help-btn,body.cine #nav-hud,body.cine #st,body.cine #wx,body.cine #pr,body.cine #ttl,body.cine #msg,body.cine #wp-mark{visibility:hidden}

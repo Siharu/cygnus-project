@@ -3,6 +3,17 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-02e] — Arrival cinematic, WNCORE receiver, field discussion board
+
+### Changed
+- **Arrival** is staged in the live station: a helicopter flies in, hovers, the drifter slides down the line (existing rope frames), the pilot speaks in radio subtitles, and the helicopter leaves into the fog. A local rotor wash bends foliage and grass, throws dust and pushes the mist. Skip: click, tap, Esc, Enter, Space. `?nointro` unchanged.
+- **WNCORE messages** open on a degraded television receiver (`story/radio.js`). `hq_three`, `hq_region` and `hq_city` call in by themselves; all incoming messages can be replayed at the station terminal. Reports and replies show an outgoing view driven by their real state.
+- **Operator forum** is now an old-style board (`story/forum.js`) with boards, post numbers, quoting and a dark skin. Thread text and the archive are unchanged.
+
+### Limits
+- No voice recordings; radio and rotor sounds are synthesised.
+- The helicopter is built from simple geometry.
+
 ## [2026-12-02d] — Item icons, pickup feed, bag and settings (branch `chart-port`)
 
 ### Added

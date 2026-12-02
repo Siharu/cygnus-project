@@ -7,6 +7,7 @@ import { kindOf, effects, kindsPresent, createFeed } from './items.js';
 import { KEYS, TAPS, known } from './controls.js';
 import { picture, questionPicture } from './art.js';
 import { paintBook } from './paper.js';
+import { forumView, quoteText } from './forum.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const when = t => t == null ? 'unknown' : 'field time ' + Math.floor(t / 60) + 'm ' + String(Math.floor(t % 60)).padStart(2, '0') + 's';
@@ -125,6 +126,7 @@ export function createUI(game) {
       else if (open) body = `<article><small>${esc(open.from)}</small><h4>${esc(open.title)}</h4><p>${esc(open.body)}</p>${open.replies.map(r => btn('reply:' + open.id + ':' + r[0], '▶ ' + esc(r[1]), 'row')).join('')}</article>`;
       else if (!q.length) body = '<p>No traffic waiting.</p>';
       body += q.map(m => `<article><small>${m.state}</small><h4>${esc(m.title)}</h4>${btn('send:' + m.id, '▶ Transmit')}</article>`).join('');
+      body += S.msgs.filter(m => m.dir === 'in').reverse().map(m => btn('radio:' + m.id, '◉ ' + (m.read ? 'Replay' : 'Receive') + ': ' + esc(m.title), 'row')).join('');
       const bar = ('OP-09' in S.done ? btn('open:report', 'New report') : '') + (unlocks(S).log ? btn('tabopen:Network', 'Messages') : '') + btn('open:menu', 'Save');
       return frame('WNCORE TERMINAL', null, body + `<div class="acts">${bar}</div>`);
     },
@@ -134,15 +136,7 @@ export function createUI(game) {
       return frame('FIELD REPORT', null,
         `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false"><label>Where<select id="r-loc"><option value="">Unknown</option>${places.map(([id, p]) => `<option value="${id}" ${id === 'city' ? 'selected' : ''}>${p.n}</option>`).join('')}</select></label><label>What I observed<select id="r-obs"><option>It is physically there. I saw it myself.</option><option>I saw something I cannot identify.</option><option>A route or hazard differs from the record.</option><option>I need to correct an earlier report.</option></select></label><fieldset><legend>Attach records</legend>${S.notes.filter(n => n.cat !== 'Transmissions').map(n => `<label class="check"><input type="checkbox" name="att" value="${esc(n.id)}" ${n.location === 'city' ? 'checked' : ''}> ${esc(n.title)}</label>`).join('') || '<i>No records.</i>'}</fieldset><details><summary>More details</summary><label>Title<input class="txt" id="r-title" maxlength="80" value="Field report"></label><label>Type<select id="r-type">${opts(TYPES)}</select></label><label>How sure<select id="r-status">${opts(STATUS, 'observed')}</select></label><label>Request<select id="r-req"><option value="">None</option><option>Please compare with network records.</option><option>Please advise.</option></select></label></details><div class="acts">${btn('file:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('file:draft', 'Save draft')}</div></form>`);
     },
-    forum() {
-      const tab = arg.tab || 'forum', f = FORUM.find(f => f.id === arg.id), a = ARCHIVE.find(a => a.id === arg.id);
-      const tabs = btn('mon:forum', 'Operator forum', tab === 'forum' ? 'on' : '') + btn('mon:archive', 'Archive', tab === 'archive' ? 'on' : '');
-      let body;
-      if (f) body = `<article><h4>${f.title}</h4><p><i>${f.label}. Posted dates not shown.</i></p>${f.posts.map(p => `<p><b>${p[0]}</b><br>${p[1]}</p>`).join('')}<p class="lock">🔒 Replying requires an operator’s personal password.</p>${btn('keep:' + f.id, 'Save to Logbook as network report')}${btn('mon:forum', 'Back')}</article>`;
-      else if (a) body = `<article><h4>${a.title}</h4><p>${esc(a.body)}</p><dl><dt>Source</dt><dd>${a.source}</dd><dt>Completeness</dt><dd>${a.complete}</dd><dt>Status</dt><dd>${a.status}</dd><dt>Event time</dt><dd>${a.event ?? 'unknown'}</dd><dt>Recorded</dt><dd>${a.made ?? 'unknown'}</dd><dt>Received by WNCORE</dt><dd>${a.got ?? 'unknown'}</dd></dl>${btn('keep:' + a.id, 'Save to Logbook')}${btn('mon:archive', 'Back')}</article>`;
-      else body = (tab === 'forum' ? FORUM : ARCHIVE).map(x => btn('read:' + x.id, x.title + (story.S.read[x.id] ? ' ✔' : ''), 'row')).join('');
-      return frame('STATION MONITOR — read only', tabs, body);
-    },
+    forum() { return forumView(arg, story.S.read); },
     map() {
       const layer = (k, label) => btn('layer:' + k, label, game.map.layers[k] ? 'on' : '');
       return `<header><b>CHART · N↑</b>${layer('old', 'Station sheet')}${layer('field', 'My field notes')}${btn('zoom:1.25', '+')}${btn('zoom:0.8', '−')}${btn('reset', 'Reset')}${btn('me', 'My position')}<span id="chart-wx"></span>${btn('close', '×', 'x')}</header><aside id="map-info">${MAP_HELP}</aside>`;
@@ -231,19 +225,24 @@ export function createUI(game) {
     else if (k === 'use') game.use(v);
     else if (k === 'quick') { S.quick = v; game.mark(); }
     else if (k === 'drop') { if (arg.drop !== v) arg.drop = v; else { arg.drop = null; const it = S.bag.find(i => i.id === v), nm = it && story.itemDef(it).n; if (story.removeItem(v)) notify('Left behind: ' + nm); } }
-    else if (k === 'station') { const d = story.draft({ type: 'station', title: 'Station status', location: 'station', observation: 'Four operators assigned. None found. The relay is powered.', attach: S.notes.filter(n => n.threads.includes('m1')).map(n => n.id) }); story.transmit(d.id, game.connected()); }
-    else if (k === 'reply') { if (story.reply(v, w, game.connected())) notify('Reply queued for the relay.'); }
-    else if (k === 'send') story.transmit(v, game.connected());
+    else if (k === 'station') { const d = story.draft({ type: 'station', title: 'Station status', location: 'station', observation: 'Four operators assigned. None found. The relay is powered.', attach: S.notes.filter(n => n.threads.includes('m1')).map(n => n.id) }); story.transmit(d.id, game.connected()); if (game.transmission(d.id)) return; }
+    else if (k === 'reply') { const d = story.reply(v, w, game.connected()); if (d) { notify(d.state === 'Queued' ? 'Reply queued for the relay.' : 'Transmitting reply.'); if (game.connected() && game.transmission(d.id)) return; } }
+    else if (k === 'send') { story.transmit(v, game.connected()); if (game.connected() && game.transmission(v)) return; }
+    else if (k === 'radio') { if (game.transmission(v)) return; }
     else if (k === 'file') {
       const q = id => root.querySelector('#r-' + id).value, attach = [...root.querySelectorAll('[name=att]:checked')].map(i => i.value);
       if (v === 'send' && !attach.length) return notify('HQ will want evidence. Attach at least one record.');
       if (v === 'send' && !arg.review) { arg.review = true; return notify('Check it over, then press again to send.'); }
       const d = story.draft({ type: q('type'), title: q('title') || 'Field report', location: q('loc') || null, observation: q('obs') + (q('req') ? ' ' + q('req') : ''), status: q('status'), request: q('req'), attach });
       if (v === 'send') story.transmit(d.id, game.connected());
+      if (v === 'send' && d.state !== 'Queued' && game.transmission(d.id)) return;
       notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Network' }) : close();
     }
-    else if (k === 'mon') { arg.tab = v; arg.id = null; }
-    else if (k === 'read') { arg.id = v; S.read[v] = true; story.flag(v.startsWith('f-') ? 'forumRead' : 'archiveRead'); }
+    else if (k === 'mon') { arg.tab = v; arg.id = null; arg.quote = null; }
+    else if (k === 'quote') arg.quote = +v;
+    else if (k === 'keepq') { const q = quoteText(arg.id, arg.quote); if (q) { story.record({ id: 'src-' + arg.id + '-' + arg.quote, cat: 'Reports', title: q.title, text: q.text, source: 'WNCORE operator forum', status: 'unverified', threads: arg.id === 'f-d' ? ['m1'] : [] }); notify('Quote saved to the Logbook.'); } }
+    else if (k === 'skin') { arg.dark = !arg.dark; }
+    else if (k === 'read') { arg.id = v; arg.quote = null; S.read[v] = true; story.flag(v.startsWith('f-') ? 'forumRead' : 'archiveRead'); }
     else if (k === 'keep') { const f = FORUM.find(f => f.id === v), x = f || ARCHIVE.find(x => x.id === v);
       story.record({ id: 'src-' + v, cat: 'Reports', title: x.title, text: f ? x.posts.map(p => p[0] + ': ' + p[1]).join(' ') : x.body, source: f ? 'WNCORE operator forum' : x.source, status: 'unverified', threads: v === 'f-d' ? ['m1'] : [] }); notify('Saved to the Logbook.'); }
     else if (k === 'layer') game.map.toggle(v);
