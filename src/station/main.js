@@ -630,7 +630,7 @@ function anim(dt,t){
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;pu.kt.value=FXK.kt*(MAP==3||MAP==4?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
- const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur=on?1:.05;beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
+ const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  for(const g of GL){if(g.s===bs.beacon)continue;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*.9*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors

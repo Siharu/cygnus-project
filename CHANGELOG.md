@@ -3,6 +3,16 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-02b] — Fence flicker (branch `chart-port`)
+
+### Changed
+- Relay station fences: alpha cut-off lowered (.4 to .15) so thin steel posts stop dropping out and returning as you move; the beacon's red tint on nearby sprites now eases in and out instead of switching.
+- Checked, no change needed: HUD at 390×844, 844×390 and 640×320 (emulated): objective box, status text, buttons and prompt do not overlap or clip.
+
+### Verified / not verified
+In a still capture the posts did not change between frames, and the fence flicker is not caused by the weather or sway changes (a build without them behaves the same). The remaining cause I could see is thin-post shimmer while moving; the lower cut-off looked steadier in a short moving capture, but I could not see the original symptom on a real display, so treat this as a likely fix, not a confirmed one.
+
+---
 ## [2026-12-02] — Part 3: prompt, path, map lists (branch `chart-port`)
 
 ### Fixed

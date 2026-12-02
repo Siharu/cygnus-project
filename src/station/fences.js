@@ -142,7 +142,7 @@ export async function createStationFences({ T, sc, SPR, circ, SH, FP }) {
     g.setIndex([0, 2, 1, 1, 2, 3]);
 
     const mat = new T.MeshBasicMaterial({
-      map: TX[k], alphaTest: .4, side: T.DoubleSide, fog: true
+      map: TX[k], alphaTest: .15, side: T.DoubleSide, fog: true
     });
     mat.onBeforeCompile = sh => {
       sh.uniforms.fade = mat.userData.fu = { value: 1 };
