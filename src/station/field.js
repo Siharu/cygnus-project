@@ -188,8 +188,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
  float lean = (0.35 + sway * gust) * uWd;
  float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
  transformed.x += lean * 0.26 * uH * bend * aFlip;
- vec2 dp = wp - uP; if (dp.y > 0.0) dp.y *= 0.45;   // reach further on the camera side, so tufts in front do not bury the drifter
- transformed.y *= mix(0.35, 1.0, smoothstep(0.9, 3.2, length(dp)));
+ vec2 dp = wp - uP; if (dp.y > 0.0) dp.y *= 0.38;   // reach further on the camera side, so tufts in front do not bury the drifter
+ transformed.y *= mix(0.28, 1.0, smoothstep(1.3, 4.2, length(dp)));
  transformed.y *= smoothstep(3.0, 9.0, distance(wp, uC));`);   // grass flattens round the drifter and melts away right at the camera
     };
     const mesh = new T.InstancedMesh(geo, mat, Math.max(1, items.length)); mesh.count = items.length;

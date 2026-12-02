@@ -536,11 +536,20 @@ const SEC=[
  {name:'???',sub:'Section 03',walk:'Climbing down…',card:'???<small>no name on any map</small>'},
  {name:'THE OVERLOOK',sub:'Above Section 03',walk:'Following the unmarked road…',card:'THE OVERLOOK<small>something out there is still lit</small>'},
  {name:'THE MEADOW',sub:'Between the station and Silvan',walk:'Crossing the grass…',card:'THE MEADOW<small>the trees are waiting</small>'}];
+// Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
+// leaving a map stashes its entries here (sprites hidden, station lamps dimmed) and arriving restores or starts them.
+const WORLD={},ARR={SPR,LT,sol,circ};
+function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]||{};
+ for(const k in ARR)a[k]=ARR[k].splice(0);
+ for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl&&!l.dyn)l.pl.intensity=0;
+ const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
 async function travel(to){
  if(busy||st!=1||!G.canTravel(to))return;busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
+ let swapped=false;
  try{
+  if(to!=from){swapWorld(from,to);swapped=true}
   if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
   else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
@@ -556,7 +565,8 @@ async function travel(to){
   G.arrived(from,to);
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
- }catch(e){console.error(e);LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
+ }catch(e){console.error(e);if(swapped&&MAP===from){if((to==1&&!FST)||(to==2&&!CITY)){for(const s of SPR)sc.remove(s);for(const k in ARR)ARR[k].length=0} swapWorld(to,from)} // a half-built map is dropped, so a retry starts clean
+ LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
  busy=false}
 window.__travel=travel;
 // ---------- 8. LOOP ----------
@@ -595,6 +605,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(rope)near=null;
  setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
+ placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
  setH('st',(MAP==1?'NO SIGNAL<br>— — —':MAP==2?'???<br>88.7 FM ?':MAP==3?'THE OVERLOOK<br>88.7 FM ?':MAP==4?'THE MEADOW<br>88.7 FM':'WNCORE-01<br>88.7 FM')+(IN<0?'<br><span style="font-size:18px;color:#8a8570">'+WX.label+'</span>':''))}
@@ -654,7 +665,7 @@ function anim(dt,t){
  // cull + tint sprites
  const asp=innerWidth/innerHeight,hw=VH*asp,hh=VH,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
  const pSx=(P.x-cp.x-(P.z-cp.z))*.7071,pSy=-(P.x-cp.x+P.z-cp.z)*.4082+1.1,pD=P.x+P.z;
- for(const s of SPR){const u=s.userData;if(u.city&&MAP!=2){s.visible=false;continue}const dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
+ for(const s of SPR){const u=s.userData;const dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
   let v=!u.hide&&Math.abs(sx)<hw+u.w*.6&&sy>-hh-4&&sy-u.c*u.h<hh+1;
   if(view&&u.city) // facing the sea: keep what is round you, drop what stands between you and the camera
    v=!u.hide&&Math.hypot(dx,dz)<95&&!behindYou(u.x-P.x,u.z-P.z);
@@ -680,9 +691,19 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS}});
+// interaction prompt: sits at its usual spot unless that would cover the drifter; then it moves above his head, or below his feet
+const _pf=new T.Vector3(),_ph=new T.Vector3();let prMode=0;
+function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.scrollWidth;
+ _pf.set(P.x,0,P.z).project(cam);_ph.set(P.x,PH,P.z).project(cam);
+ const fx=(_pf.x*.5+.5)*W,fy=(1-(_pf.y*.5+.5))*H,hy=(1-(_ph.y*.5+.5))*H,half=Math.max(18,Math.abs(fy-hy)*.35);
+ const base=Math.max(H*.16,92),lo=8,hi=H-8,bx=Math.abs(fx-W/2)<w/2+half;
+ const fits=(top)=>top>=lo&&top+h<=hi,hit=(top)=>bx&&top<fy+6&&top+h>hy-6;
+ const top0=H-base-h,topA=hy-14-h,topB=fy+14,cand=[[0,top0],[1,topA],[2,topB]];
+ let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
+ prMode=pick[0];el.style.bottom=(H-pick[1]-h)+'px'}
 let FT=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get G(){return G},act,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={get G(){return G},act,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 requestAnimationFrame(loop);
 }
 

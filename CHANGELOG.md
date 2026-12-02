@@ -3,6 +3,23 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-02] — Part 3: prompt, path, map lists (branch `chart-port`)
+
+### Fixed
+- The interaction prompt moves above the Drifter's head (or below his feet) when its usual spot would cover him, and goes back when there is room. Checked in an emulated 844×390 phone-landscape viewport only.
+- Wet Overlook path: dirt keeps its warm colour and a little light in rain, and damp ground greys out less. This applies to every ground using the wet effect, mostly visible on the path.
+- Moon road on the water and the moon halos fade with cloud cover, not just rain.
+- Cloudy is a bit darker and cloudier so it reads differently from Clear.
+- Meadow grass flattens a little more around the Drifter.
+
+### Changed
+- Each map now owns its sprites, lights and colliders (`swapWorld` in `main.js`, PLAN.md Task 1). Leaving a map stashes them; revisiting restores them. Station and Meadow work no longer scans the forest's and city's thousands of entries. `tools/check_worlds.py` checks the counts.
+- `__W.perf()` also reports lights, solids and circles.
+
+### Not done
+Terrain transitions, ambient audio, shadows, HUD layout audit, performance measurements on real hardware, README changes (nothing in setup or controls changed).
+
+---
 ## [2026-12-02] — Weather-driven sky and weather saves (branch `chart-port`)
 
 ### Fixed

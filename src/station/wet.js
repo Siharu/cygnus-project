@@ -13,10 +13,11 @@ float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i)
 float ripple(vec2 p){vec2 c=floor(p),f=fract(p)-.5;float k=wh(c),ph=fract(uClock*(.7+k*.6)+k*7.);
  vec2 o=vec2(wh(c+3.1),wh(c+7.7))-.5;return smoothstep(.045,0.,abs(length(f-o*.4)-ph*.34))*(1.-ph)*step(wh(c+floor(uClock*(.7+k*.6)+k*7.)),uPour);}
 vec3 wet(vec3 c,vec2 p,float pooling,float dist){
- c*=1.-.24*uWet;
+ c*=1.-.17*uWet;
+ float lum=dot(c,vec3(.3,.59,.11));c=mix(vec3(lum),c,1.+.3*uWet); // damp earth keeps its colour instead of greying out
  float low=wn(p*.55)*.65+wn(p*1.7+9.)*.35;
  float pud=smoothstep(.56,.7,low)*pooling*smoothstep(.35,1.,uWet);
- c=mix(c,vec3(.115,.135,.235)+.05*wn(p*vec2(.3,1.4)),pud*.7);
+ c=mix(c,vec3(.115,.135,.235)+.05*wn(p*vec2(.3,1.4)),pud*.5);
  c+=vec3(.30,.36,.52)*ripple(p*2.1)*pud*(1.-smoothstep(18.,40.,dist));
  return c;}
 `;
@@ -31,7 +32,8 @@ export function createWet(T) {
         Object.assign(sh.uniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb });
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
         sh.fragmentShader = 'varying vec3 vWetW;uniform vec3 uAmb;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
-          `gl_FragColor.rgb=wet(gl_FragColor.rgb*uAmb,vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),.85,length(vWetW-cameraPosition));\n#include <fog_fragment>`);
+          `{vec3 b0=gl_FragColor.rgb;float warm=smoothstep(.0,.06,b0.r-b0.b)*uWet; // the dirt path keeps its warmth and a little light in rain, so its edge stays readable
+ gl_FragColor.rgb=wet(b0*mix(uAmb,vec3(1.),warm*.6)*(1.+.28*warm),vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),.85,length(vWetW-cameraPosition));}\n#include <fog_fragment>`);
       };
       mat.customProgramCacheKey = () => 'wet' + ox + ',' + oz;
     },
