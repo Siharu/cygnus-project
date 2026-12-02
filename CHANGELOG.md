@@ -3,6 +3,19 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-02c] — Minimal HUD, boundary audit (branch `chart-port`)
+
+### Changed
+- HUD restyled (`src/station/story/hud.css`): no panel backgrounds; radio ID top-left, compass strip top-centre with waypoint diamond, text-only objective top-right, weather and time bottom-left (real data), fading location name bottom-centre, 44px icon buttons bottom-right with key hints on hover/focus only, text-only contextual prompt. Fades 150-300 ms; HUD dims after 7 s idle. Mobile and short-height layouts have their own rules.
+- Debug: `__W.bounds(map)`.
+
+### Boundary audit (no code change needed)
+Walked to all 4 sides and corners of Station, Forest, City, Overlook and Meadow in clear weather (City also at night): no black void or hard rectangular edge seen; each ends in canopy, tree line, sea/horizon or sky with haze.
+
+### Not verified
+Rain/storm/zoom variants of every edge, frame time on real hardware, a physical phone, audio.
+
+---
 ## [2026-12-02b] — Fence flicker (branch `chart-port`)
 
 ### Changed
