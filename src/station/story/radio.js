@@ -23,7 +23,8 @@ function silhouette() { // head and shoulders, drawn once
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.fillStyle = '#04080a';
   g.beginPath(); g.moveTo(14, H); g.bezierCurveTo(18, 68, 40, 66, 52, 62); g.lineTo(54, 52); g.bezierCurveTo(38, 42, 40, 12, 64, 12); g.bezierCurveTo(90, 12, 90, 42, 74, 52); g.lineTo(76, 62); g.bezierCurveTo(90, 66, 110, 68, 114, H); g.fill();
-  g.fillRect(38, 28, 5, 18); g.fillRect(42, 12, 40, 3); // headset
+  g.strokeStyle = '#8fb4b4'; g.lineWidth = 1.5; g.stroke();
+  g.fillStyle = '#04080a'; g.fillRect(38, 28, 5, 18); g.fillRect(42, 12, 40, 3); // headset
   return c;
 }
 function noise() {
@@ -59,7 +60,7 @@ export function createRadio({ story, audio, connected, calm, onChange }) {
 
   function paint(now, d) {
     const cv = box.querySelector('canvas'); if (!cv) return;
-    const g = cv.getContext('2d');
+    const g = cv.getContext('2d', { willReadFrequently: true });
     if (!art) art = { man: silhouette(), n: [noise(), noise(), noise()] };
     const still = calm();
     if (!still && now > lost && Math.random() < .012) lost = now + 120 + Math.random() * 260;
@@ -89,6 +90,7 @@ export function createRadio({ story, audio, connected, calm, onChange }) {
         g.fillRect(Math.random() * W | 0, y, 8 + Math.random() * 50 | 0, 1 + (i % 3 === 0)); g.globalAlpha = 1;
       }
     }
+    split(g, now, bad, still);
     g.globalAlpha = bad ? .34 : .09; g.drawImage(art.n[still ? 0 : (now / 90 | 0) % 3], 0, 0);
     g.globalAlpha = .35; g.fillStyle = '#000'; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
     if (bad && now < lost && Math.random() < .3) { g.globalAlpha = .8; g.fillRect(0, 0, W, H); }
@@ -97,6 +99,23 @@ export function createRadio({ story, audio, connected, calm, onChange }) {
     const speaking = !d.out && shown < d.text.length;
     box.querySelectorAll('.rx-vu i').forEach(b => { b.style.height = (speaking && !still ? 15 + Math.random() * 85 : 10) + '%'; });
     box.querySelector('.rx-q').textContent = bad ? 'SIGNAL BREAKING' : q > .75 ? 'LINK STABLE' : 'LINK UNSTEADY';
+  }
+
+  // chromatic tear: red and blue are pulled apart sideways, drifting always and jumping in bands during bursts
+  function split(g, now, bad, still) {
+    const img = g.getImageData(0, 0, W, H), src = img.data.slice(), out = img.data;
+    const base = still ? 2 : Math.round(3 + 1.5 * Math.sin(now / 310) + (bad ? 5 : 0));
+    const band = still ? -99 : (now / 14) % (H + 40) - 20; // a rolling fault line
+    let jump = 0;
+    for (let y = 0; y < H; y++) {
+      if (!still && y % 4 === 0) jump = Math.random() < (bad ? .3 : .05) ? Math.round((Math.random() - .5) * (bad ? 22 : 10)) : 0;
+      const shift = base + jump + (Math.abs(y - band) < 5 ? 5 : 0);
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4, at = dx => (y * W + Math.max(0, Math.min(W - 1, x + dx))) * 4;
+        out[i] = src[at(shift)]; out[i + 1] = src[at(jump) + 1]; out[i + 2] = src[at(-shift) + 2];
+      }
+    }
+    g.putImageData(img, 0, 0);
   }
 
   function frame(now) {
