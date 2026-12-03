@@ -6,6 +6,7 @@ import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
 import { createEncounter } from './encounter.js';
+import { createObsedia } from './obsedia.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
 export function createGame(api) {
@@ -28,6 +29,15 @@ export function createGame(api) {
     if (name === 'outbox' && ui.screen && ['terminal', 'log'].includes(ui.screen)) ui.draw();
   });
   const S = () => story.S;
+  const obsedia = createObsedia();
+  let veil = null; // the dark that closes over the eyes in black rain
+  function blackRain(dt, a) {
+    const black = api.weather?.black ?? 0, change = obsedia.update(a.open ? 0 : dt, black, a.room >= 0);
+    if (change === 'calm') { api.toast('The rain is coming down black. My eyes keep failing. Get under a roof.'); story.record({ id: 'obsedia', cat: 'Field notes', title: 'Black rain', text: 'Oily black rain. I could not see properly while it fell on me, and I was slow. Some call it moon rain.', source: 'My own observation', status: 'field-verified' }); }
+    if (change === 'surge') api.toast('The black rain has stopped. Whatever was standing still will not be now.');
+    if (!veil) { veil = document.createElement('div'); veil.id = 'obsedia'; veil.setAttribute('aria-hidden', 'true'); document.body.appendChild(veil); }
+    veil.classList.toggle('on', obsedia.exposed); veil.classList.toggle('still', !!S().settings.calm);
+  }
   const bounds = {};
   const map = createMap({ images: api.images, bounds, weather: api.weather });
   const A = () => api.state();
@@ -39,6 +49,7 @@ export function createGame(api) {
   const game = {
     story, saves, map,
     unlocked: () => unlocks(S()),
+    obsedia,
     questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
     transmission(id) { if (!game.canOpen()) return false; ui.close(); api.closeOld(); return radio.open(id); },
@@ -127,13 +138,14 @@ export function createGame(api) {
       if (ui.screen === 'map') { map.render(t); }
       if (!a.started) return;
       story.tick(dt);
+      blackRain(dt, a);
       if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
       if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
       if (a.map === 0 && a.room === 0 && !('OP-01' in S().done)) beat('inside', 'Nobody here.');
       if (scouting && !a.open) { scouting.t -= dt; if (scouting.t <= 0) finishScout(); }
       const spawn = api.figureSpot();
-      const r = enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!spawn, spawn, P: api.P, sneak, swinging: a.swinging, col: api.col });
+      const r = enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!spawn, spawn, P: api.P, sneak, swinging: a.swinging, col: api.col, rain: obsedia });
       if (r === 'retreat') api.retreat();
       // Shu: a vague warning when something is close. No direction, count or distance.
       scentT -= dt;

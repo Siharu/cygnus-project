@@ -32,16 +32,20 @@ export function createEncounter({ T, sc, story, frames, say }) {
       const dx = P.x - f.x, dz = P.z - f.z, d = Math.hypot(dx, dz), speed = Math.hypot(P.vx, P.vz);
       s.visible = true; f.t += dt; f.cool -= dt;
       let an = 'idle', i = Math.floor(f.t * 3);
-      if (f.state === 'wait') {
+      const mood = ctx.rain?.mood;
+      if (mood === 'calm') { // black rain: it stops where it is and looks up
+        if (f.state === 'charge') { f.state = 'wait'; f.watch = 0; say('It has stopped. It is looking up.'); }
+        f.t = 0;
+      } else if (f.state === 'wait') {
         if (d < 24 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone is standing further up the street. A survivor?'); }
         if (d > 7 && d < 22 && speed < 3) f.watch += dt;
         if (f.watch > 5 && !f.warned) { f.warned = 1; say('It has not shifted its weight once. One hand keeps making the same small motion.'); }
-        const notice = ctx.sneak ? 4.5 : speed > 5 ? 13 : 8;
+        const notice = (ctx.sneak ? 4.5 : speed > 5 ? 13 : 8) * (ctx.rain?.notice ?? 1);
         if (d < notice) { f.state = 'charge'; f.t = 0; say('It turns and comes at me.'); }
         else if (story.S.flags.sighted && d > 34) { resolve(f.watch > 5 ? 'observed' : 'avoided'); s.visible = false; return; }
       } else if (f.state === 'charge') {
         an = 'running'; i = Math.floor(f.t * 10);
-        if (f.t > .8 && d > .1) { const v = f.stun > 0 ? -2.5 : 5.4; f.x += dx / d * v * dt; f.z += dz / d * v * dt; ctx.col?.(f, .4); }
+        if (f.t > .8 && d > .1) { const v = f.stun > 0 ? -2.5 : 5.4 * (ctx.rain?.haste ?? 1); f.x += dx / d * v * dt; f.z += dz / d * v * dt; ctx.col?.(f, .4); }
         f.stun = (f.stun || 0) - dt;
         if (ctx.swinging && !f.swung && d < 2.6) { f.swung = true; f.hits++; f.stun = .55; say(f.hits < 3 ? 'The blow lands. It staggers.' : 'It breaks off.'); }
         if (!ctx.swinging) f.swung = false;

@@ -32,21 +32,25 @@ const S = {
   mist:    { label: 'MIST', cloud: 0.55,     rain: 0,   fogM: 1.6,  fogW: .65, fogT: [.2, .27, .31],     amb: [.86, .92, .97], hemi: .9,  sun: .45, wind: .35, mist: 1.8,  shaft: .9,  wet: .3, bolt: 0 },
   drizzle: { label: 'DRIZZLE', cloud: 0.8,  rain: .3,  fogM: 1.18, fogW: .5,  fogT: [.13, .19, .24],   amb: [.84, .89, .95], hemi: .8,  sun: .35, wind: 1.2, mist: 1.4,  shaft: .25, wet: .7, bolt: 0 },
   rain:    { label: 'RAIN', cloud: 0.92,     rain: .75, fogM: 1.3,  fogW: .6,  fogT: [.115, .165, .215], amb: [.74, .8, .9],   hemi: .7,  sun: .2,  wind: 2,   mist: 1.6,  shaft: .05, wet: 1,  bolt: 0 },
-  storm:   { label: 'STORM', cloud: 1,    rain: 1,   fogM: 1.5,  fogW: .72, fogT: [.065, .095, .135], amb: [.6, .66, .8],   hemi: .55, sun: .1,  wind: 3.2, mist: 1.7,  shaft: 0,   wet: 1,  bolt: 1 }
+  storm:   { label: 'STORM', cloud: 1,    rain: 1,   fogM: 1.5,  fogW: .72, fogT: [.065, .095, .135], amb: [.6, .66, .8],   hemi: .55, sun: .1,  wind: 3.2, mist: 1.7,  shaft: 0,   wet: 1,  bolt: 1 },
+  // Rain of Obsedia: oily black rain. Heavy, almost windless, the light goes out of the sky.
+  black:   { label: 'BLACK RAIN', cloud: 1, rain: .85, fogM: 1.55, fogW: .85, fogT: [.018, .016, .024], amb: [.42, .4, .48], hemi: .4, sun: 0, wind: .5, mist: 1.1, shaft: 0, wet: 1, bolt: 0, black: 1 }
 };
+for (const s of Object.values(S)) s.black ??= 0;
 // where each condition can go next (weights) and how long it lasts (seconds)
 const NEXT = {
   clear:   { cloudy: .6, mist: .4 },
   cloudy:  { clear: .35, overcast: .35, mist: .1, drizzle: .2 },
   overcast:{ cloudy: .3, drizzle: .35, rain: .35 },
   mist:    { clear: .4, cloudy: .4, overcast: .2 },
-  drizzle: { overcast: .3, rain: .5, mist: .2 },
-  rain:    { drizzle: .4, storm: .3, overcast: .3 },
-  storm:   { rain: .8, drizzle: .2 }
+  drizzle: { overcast: .3, rain: .5, mist: .2, black: .08 },
+  rain:    { drizzle: .4, storm: .3, overcast: .3, black: .14 },
+  storm:   { rain: .8, drizzle: .2, black: .1 },
+  black:   { rain: .6, drizzle: .4 }
 };
-const HOLD = { clear: [70, 130], cloudy: [40, 90], overcast: [40, 90], mist: [50, 100], drizzle: [40, 80], rain: [60, 120], storm: [35, 70] };
+const HOLD = { clear: [70, 130], cloudy: [40, 90], overcast: [40, 90], mist: [50, 100], drizzle: [40, 80], rain: [60, 120], storm: [35, 70], black: [45, 80] };
 const AIR = { shelter: 1, hiss: 1, patter: 1, roar: 1, wind: 1 }; // open paved ground: the station
-const NUM = ['cloud', 'rain', 'fogM', 'fogW', 'hemi', 'sun', 'wind', 'mist', 'shaft'];
+const NUM = ['cloud', 'rain', 'fogM', 'fogW', 'hemi', 'sun', 'wind', 'mist', 'shaft', 'black'];
 const rand = ([a, b]) => a + Math.random() * (b - a);
 function weighted(tab) { let r = Math.random() * Object.values(tab).reduce((a, b) => a + b, 0); for (const k in tab) { r -= tab[k]; if (r <= 0) return k; } return Object.keys(tab)[0]; }
 
@@ -108,7 +112,7 @@ void main(){
 // ctx: { T, sc, FXK }
 export function createWeather({ T, sc, FXK }) {
   const H = 22, UPH = .8165;                       // height of the rain volume, and screen-up per world unit of height
-  const dir = new T.Vector3();
+  const dir = new T.Vector3(), oil = new T.Color(0x6e5c82);
   const forced = (location.search.match(/[?&]weather=(\w+)/) || [])[1];
   let name = S[forced] ? forced : (Math.random() < .6 ? 'clear' : 'cloudy');
   let hold = !!S[forced], timer = rand(HOLD[name]);
@@ -239,6 +243,7 @@ export function createWeather({ T, sc, FXK }) {
       if (on) {
         const u = drops.u, h = pc ? H : H * UPH;
         u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.15); u.uAlpha.value = (pc ? .5 : .62) * (.45 + .55 * rn) * (1 + W.flash * .5);
+        u.uColor.value.setHex(0xa9bdd0).lerp(oil, W.black); u.uAlpha.value = Math.min(1, u.uAlpha.value * (1 + .6 * W.black));
         u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.2 + .5 * rn) * (pc ? .62 : 1);
         u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? Math.min(floor, pc.cam.position.y - 12) : 0;
         u.uC.value.set(cu, pc ? cv : cv - h * .5);
@@ -250,6 +255,7 @@ export function createWeather({ T, sc, FXK }) {
       if (splash.m.visible) {
         const u = splash.u, c = pc && to.splash;
         u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.1); u.uAlpha.value = (pc ? .42 : .5) * Math.min(1, W.wet);
+        u.uColor.value.setHex(0xb4c8da).lerp(oil, W.black);
         u.uPersp.value = pc ? 1 : 0; u.uPPU.value = pc ? pc.ppu : ctx.ppu; u.uSquash.value = pc ? .34 : .577;
         u.uSize.value = pc ? .55 : 1.3; u.uC.value.set(cu, cv);
         if (c) u.uClip.value.set(c[0], c[1], c[2], c[3]); else u.uClip.value.set(-1e9, -1e9, 1e9, 1e9);

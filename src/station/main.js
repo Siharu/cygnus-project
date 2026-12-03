@@ -377,7 +377,7 @@ const VIT={food:.85,water:.8,warn:{}};
 function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
  if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
-function vitTick(dt){const VIT=G.story.S.vit;VIT.warn||={};VIT.food=Math.max(0,VIT.food-dt/420);VIT.water=Math.max(0,VIT.water-dt/300);
+function vitTick(dt){const VIT=G.story.S.vit;VIT.warn||={};const bite=dt*G.obsedia.drain;VIT.food=Math.max(0,VIT.food-bite/420);VIT.water=Math.max(0,VIT.water-bite/300);
  for(const k of['food','water']){if(VIT[k]>=.2)VIT.warn[k]=0;else if(!VIT.warn[k]){VIT.warn[k]=1;toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.')}}}
 const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
 // ---------- companions: they live at the base until recruited; click or tap one for its menu ----------
@@ -591,7 +591,7 @@ window.__travel=travel;
 // ---------- 8. LOOP ----------
 // weather icon (bottom-left) and the quiet-HUD idle fade: the corner text dims after a few seconds without input
 const wxIcon=n=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-6A4 4 0 0 0 5.6 8 2.6 2.6 0 0 0 5 13z" fill="#0a0e14" stroke="'+c+'" stroke-width="1.3"/>';
- const d=n=='drizzle'?'<path d="M6 15.5l-.6 1.6M10 15.5l-.6 1.6M14 15.5l-.6 1.6" stroke="#7fa6c4" stroke-width="1"/>':n=='rain'||n=='storm'?'<path d="M5.5 15l-1 2.4M9 15l-1 2.4M12.5 15l-1 2.4M16 15l-1 2.4" stroke="#7fa6c4" stroke-width="1.3"/>':'';
+ const d=n=='drizzle'?'<path d="M6 15.5l-.6 1.6M10 15.5l-.6 1.6M14 15.5l-.6 1.6" stroke="#7fa6c4" stroke-width="1"/>':n=='rain'||n=='storm'||n=='black'?'<path d="M5.5 15l-1 2.4M9 15l-1 2.4M12.5 15l-1 2.4M16 15l-1 2.4" stroke="#7fa6c4" stroke-width="1.3"/>':'';
  const bolt=n=='storm'?'<path d="M10 14l-2 3h2.4l-1 2.4" stroke="#e0c25a" stroke-width="1.2" fill="none"/>':'';
  const mist=n=='mist'?'<path d="M2 15h14M4 17.5h11" stroke="'+c+'" stroke-width="1.2"/>':'';
  const sun=n=='clear'?'<circle cx="9" cy="9" r="3.3" fill="none" stroke="#e0a642" stroke-width="1.3"/><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="#e0a642" stroke-width="1.1"/>':'';
@@ -628,7 +628,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
  const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
  if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
- const sp=G.sneak?2.2:(K.ShiftLeft||K.ShiftRight)?7.2:4.6,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
+ const sp=(G.sneak?2.2:(K.ShiftLeft||K.ShiftRight)?7.2:4.6)*G.obsedia.slow,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(rope)near=null;
