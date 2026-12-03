@@ -6,7 +6,7 @@ import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
 import { createEncounter } from './encounter.js';
-import { createRadio, AUTO_CALLS } from './radio.js';
+import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
@@ -43,6 +43,7 @@ export function createGame(api) {
     canOpen: () => A().started && !A().busy,
     transmission(id) { if (!game.canOpen()) return false; ui.close(); api.closeOld(); return radio.open(id); },
     connected: () => A().map === 0 && A().room === 0,
+    signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
     openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
@@ -85,7 +86,7 @@ export function createGame(api) {
       story.record({ id: 'ex-' + q.n, cat: loc === 'station' && /cottage/i.test(q.n) ? 'Evidence' : 'Places', title: q.n, text: q.note, location: loc, threads: /cottage/i.test(q.n) ? ['m1'] : loc === 'city' ? ['m2'] : [] });
       if (loc === 'city') { story.place('city', 'verified', { source: 'My own observation' }); story.record({ id: 'city', cat: 'Places', title: 'Ruined city beyond the tree line', text: 'There is a ruined city here. The station map shows forest. I do not know why.', location: 'city', status: 'field-verified', threads: ['m2'] }); if ('OP-09' in S().done) story.flag('cityRecorded'); else story.S.flags.cityRecorded = true; story.sync(); }
     },
-    broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'Broadcast on 88.7', text, source: 'Radio, 88.7 FM', status: 'reported' }); },
+    broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported' }); },
     palVisible(n) { const d = S().done; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
     palWith: n => S().companion === n,
     palMenu(n) { // returns what the companion panel should offer
@@ -174,7 +175,7 @@ export function createGame(api) {
 
   const enc = createEncounter({ T: api.T, sc: api.sc, story, frames: api.frames, say: t => api.toast(t) });
   ui = createUI(game);
-  radio = createRadio({ story, audio: api.audioCtx, connected: () => game.connected(), calm: () => !!S().settings.calm, onChange: () => { dirty = true; } });
+  radio = createRadio({ story, audio: api.audioCtx, connected: () => game.connected(), signal: () => game.signal(), calm: () => !!S().settings.calm, onChange: () => { dirty = true; } });
   const KEY = { Tab: 'open:log', KeyB: 'open:bag', KeyG: 'open:map', KeyO: 'open:menu', KeyC: 'sneak', KeyF: 'scout' };
   addEventListener('keydown', e => { // runs before the game's own keys; an open screen swallows them
     if (introEnd) { // the arrival owns the keyboard

@@ -18,18 +18,51 @@ export function describe(m, S) {
     confirm: ['Acknowledged', 'Replied'].includes(m.state) ? 'WNCORE records desk: receipt confirmed.' : m.state === 'Sent' ? 'Delivered. Waiting for the records desk.' : m.state === 'Queued' ? 'No link. Held until the station terminal.' : 'Preparing report.' };
 }
 
+// pure: link strength to the WNCORE network, 0-5, from where the receiver is (tested with node)
+export function netSignal({ map = 0, room = -1, rain = 0 } = {}) {
+  const base = map === 0 ? (room === 0 ? 5 : 4) : ({ 1: 1, 2: 1, 3: 3, 4: 2 })[map] ?? 2;
+  const n = Math.max(0, Math.min(5, base - (rain > .6 && !(map === 0 && room === 0) ? 1 : 0)));
+  return { bars: n, label: ['NO LINK', 'FAINT', 'WEAK', 'FAIR', 'GOOD', 'STRONG'][n] };
+}
+
+// the people on the other end. Nobody is named: the desk changes shifts.
+const LOOKS = [
+  { hair: 'shaggy', hc: '#0b0d10', skin: '#4a5456', cloth: '#1d3a3e', trim: '#6d8f8c', set: true },
+  { hair: 'bun', hc: '#2a1713', skin: '#62564f', cloth: '#4a2b28', trim: '#a57a5c', glasses: true },
+  { hair: 'crop', hc: '#55585a', skin: '#3d3a36', cloth: '#3b4128', trim: '#8d9166', beard: true, set: true },
+  { hair: 'long', hc: '#17121f', skin: '#6b625c', cloth: '#2a2d4a', trim: '#7d82ab' },
+  { hair: 'cap', hc: '#101417', skin: '#52483f', cloth: '#51411d', trim: '#c79a52', set: true },
+];
+const CAST = { hq_three: 0, hq_ask: 1, hq_region: 2, net_bulletin: 4, hq_ack: 3, hq_city: 1 };
+export const lookFor = id => CAST[id] ?? [...String(id)].reduce((n, c) => n + c.charCodeAt(0), 0) % LOOKS.length;
+
 const W = 128, H = 96;
-function silhouette() { // head and shoulders, drawn once
+function portrait(L) { // head and shoulders, drawn once per operator; the mouth is added each frame
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  g.fillStyle = '#04080a';
-  g.beginPath(); g.moveTo(14, H); g.bezierCurveTo(18, 68, 40, 66, 52, 62); g.lineTo(54, 52); g.bezierCurveTo(38, 42, 40, 12, 64, 12); g.bezierCurveTo(90, 12, 90, 42, 74, 52); g.lineTo(76, 62); g.bezierCurveTo(90, 66, 110, 68, 114, H); g.fill();
-  g.strokeStyle = '#8fb4b4'; g.lineWidth = 1.5; g.stroke();
-  // shaggy, overgrown hair: ragged crown, a fringe over the brow and locks down past the ears
-  g.beginPath(); g.moveTo(43, 52);
-  for (const c of [[36,50,34,45],[38,44,39,40],[31,24,40,15],[46,5,60,8],[70,3,80,10],[93,17,90,31],[89,41,94,48],[88,51,83,52],[84,46,79,42],[80,32,75,25],[72,32,63,34],[66,29,66,26],[58,34,50,35],[53,32,53,29],[47,37,49,45],[47,51,43,52]]) g.quadraticCurveTo(...c);
-  g.closePath(); g.fillStyle = '#04080a'; g.fill(); g.lineWidth = 1; g.stroke();
-  g.fillRect(39, 31, 5, 14); // headset cup
+  const shape = (fill, draw) => { g.beginPath(); draw(); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = '#8fb4b4'; g.lineWidth = 1; g.stroke(); };
+  const flat = (fill, x, y, w, h) => { g.fillStyle = fill; g.fillRect(x, y, w, h); };
+  if (L.hair === 'long') shape(L.hc, () => { g.moveTo(40, 76); g.bezierCurveTo(34, 50, 36, 10, 64, 9); g.bezierCurveTo(92, 10, 94, 50, 88, 76); });
+  if (L.hair === 'bun') shape(L.hc, () => g.arc(64, 11, 9, 0, 7));
+  shape(L.cloth, () => { g.moveTo(14, H); g.bezierCurveTo(18, 68, 40, 66, 54, 62); g.lineTo(74, 62); g.bezierCurveTo(90, 66, 110, 68, 114, H); });
+  shape(L.skin, () => g.rect(56, 48, 16, 18)); // neck
+  flat(L.trim, 52, 64, 6, 4); flat(L.trim, 70, 64, 6, 4); flat(L.trim, 63, 68, 2, H - 68); // collar and placket
+  shape(L.skin, () => { g.moveTo(47, 30); g.bezierCurveTo(47, 12, 81, 12, 81, 30); g.bezierCurveTo(81, 46, 74, 56, 64, 57); g.bezierCurveTo(54, 56, 47, 46, 47, 30); });
+  if (L.beard) shape(L.hc, () => { g.moveTo(49, 38); g.quadraticCurveTo(64, 48, 79, 38); g.quadraticCurveTo(76, 60, 64, 61); g.quadraticCurveTo(52, 60, 49, 38); });
+  if (L.hair === 'shaggy') shape(L.hc, () => { g.moveTo(44, 46); for (const q of [[38,40,43,36],[36,18,50,13],[56,6,70,11],[88,13,85,33],[90,42,83,46],[82,36,79,27],[72,30,66,23],[62,31,54,27],[52,35,47,30],[48,40,44,46]]) g.quadraticCurveTo(...q); });
+  if (L.hair === 'bun' || L.hair === 'long') shape(L.hc, () => { g.moveTo(46, 36); g.bezierCurveTo(43, 9, 85, 9, 82, 36); g.quadraticCurveTo(76, 20, 58, 22); g.quadraticCurveTo(52, 28, 46, 36); });
+  if (L.hair === 'crop') shape(L.hc, () => { g.moveTo(47, 29); g.bezierCurveTo(46, 9, 82, 9, 81, 29); g.lineTo(76, 21); g.lineTo(52, 21); });
+  if (L.hair === 'cap') { shape(L.cloth, () => { g.moveTo(46, 26); g.bezierCurveTo(47, 6, 81, 6, 82, 26); }); flat(L.trim, 42, 25, 44, 3); flat(L.hc, 46, 28, 4, 12); flat(L.hc, 78, 28, 4, 12); }
+  flat('#0a1316', 54, 33, 6, 2); flat('#0a1316', 68, 33, 6, 2); flat('#9fc4c0', 56, 33, 2, 2); flat('#9fc4c0', 70, 33, 2, 2); // eyes
+  flat('#0a1316', 63, 36, 2, 6);
+  if (L.glasses) { g.strokeStyle = '#c9d0c8'; g.strokeRect(52.5, 30.5, 10, 8); g.strokeRect(65.5, 30.5, 10, 8); flat('#c9d0c8', 63, 33, 2, 1); }
+  if (L.set) { flat(L.trim, 43, 30, 5, 13); flat(L.trim, 80, 30, 5, 13); flat(L.trim, 47, 43, 2, 6); flat(L.trim, 49, 48, 8, 2); }
   return c;
+}
+// mouth shape for the letter being spoken: 0 shut, 1 parted, 2 open
+export const mouthFor = ch => !ch || /[\s.,;:!?'"()-]/.test(ch) || /[mbp]/i.test(ch) ? 0 : /[aeo]/i.test(ch) ? 2 : 1;
+function mouth(g, open, dx) {
+  g.fillStyle = '#05090a'; g.fillRect(59 + dx, 46, 10, [1, 3, 6][open]);
+  g.fillStyle = '#b9857a'; g.fillRect(59 + dx, 45, 10, 1); g.fillRect(60 + dx, 46 + [1, 3, 6][open], 8, 1);
 }
 function noise() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), d = g.createImageData(W, H);
@@ -37,8 +70,8 @@ function noise() {
   g.putImageData(d, 0, 0); return c;
 }
 
-export function createRadio({ story, audio, connected, calm, onChange }) {
-  let box = null, id = null, raf = 0, shown = 0, last = 0, drawn = 0, sound = null, art = null, lost = 0;
+export function createRadio({ story, audio, connected, signal = () => netSignal(), calm, onChange }) {
+  let box = null, id = null, face = null, raf = 0, shown = 0, last = 0, drawn = 0, sound = null, art = null, lost = 0;
   const find = () => story.S.msgs.find(m => m.id === id);
 
   // ---------- sound: everything goes through the game's master gain, so volume and mute apply ----------
@@ -62,10 +95,19 @@ export function createRadio({ story, audio, connected, calm, onChange }) {
     return { stop() { try { hiss.stop(); hum.stop(); } catch { /* already stopped */ } bus.disconnect(); } };
   }
 
+  function link(bad) {
+    const n = Math.max(0, signal().bars - (bad ? 1 : 0));
+    box.querySelectorAll('.rx-sig i').forEach((b, i) => b.classList.toggle('on', i < n));
+  }
+
   function paint(now, d) {
     const cv = box.querySelector('canvas'); if (!cv) return;
     const g = cv.getContext('2d', { willReadFrequently: true });
-    if (!art) art = { man: silhouette(), n: [noise(), noise(), noise()] };
+    if (!art) art = { n: [noise(), noise(), noise()], men: [] };
+    const who = lookFor(id), man = art.men[who] ||= portrait(LOOKS[who]);
+    if (!face) { face = document.createElement('canvas'); face.width = W; face.height = H; }
+    const f = face.getContext('2d'); f.clearRect(0, 0, W, H); f.drawImage(man, 0, 0);
+    mouth(f, !calm() && !d.out && shown < d.text.length ? mouthFor(d.text[shown - 1]) : 0, 0);
     const still = calm();
     if (!still && now > lost && Math.random() < .012) lost = now + 120 + Math.random() * 260;
     const bad = !still && (now < lost || now - last < 700); // the picture breaks; the sound carries on
@@ -76,16 +118,16 @@ export function createRadio({ story, audio, connected, calm, onChange }) {
       for (let i = 0; i < total; i++) { const x = 9 + (i % 14) * 8, y = 14 + (i / 14 | 0) * 8; g.fillStyle = i < sent ? '#c79a52' : i === sent && !still && (now / 200 | 0) % 2 ? '#7fa9a8' : '#1b2c30'; g.fillRect(x, y, 6, 6); }
       if (!still && bad) { const y = Math.random() * H | 0; g.drawImage(cv, 0, y, W, 6, (Math.random() - .5) * 18 | 0, y, W, 6); }
       g.globalAlpha = .08; g.drawImage(art.n[still ? 0 : (now / 90 | 0) % 3], 0, 0); g.globalAlpha = 1;
-      box.querySelectorAll('.rx-sig i').forEach((b, i) => b.classList.toggle('on', i < Math.round(q * 5)));
+      link(bad);
       box.querySelectorAll('.rx-vu i').forEach(b => { b.style.height = (d.state === 'Transmitting' && !still ? 15 + Math.random() * 85 : 10) + '%'; });
       box.querySelector('.rx-q').textContent = d.progress >= 1 ? 'PACKETS DELIVERED' : d.state === 'Queued' ? 'HELD · NO LINK' : 'SENDING';
       return;
     }
     g.fillStyle = '#17333a'; g.fillRect(18, 8, 92, 80);
     const sway = still ? 0 : Math.round(Math.sin(now / 700) * 1.4);
-    g.globalAlpha = .35; g.drawImage(art.man, sway - (bad ? 5 : 2), 0); g.globalCompositeOperation = 'lighter';
+    g.globalAlpha = .35; g.drawImage(face, sway - (bad ? 5 : 2), 0); g.globalCompositeOperation = 'lighter';
     g.fillStyle = '#000'; g.globalAlpha = .5; g.globalCompositeOperation = 'source-over';
-    g.drawImage(art.man, sway + (bad ? 5 : 2), 0); g.globalAlpha = 1; g.drawImage(art.man, sway, 0);
+    g.drawImage(face, sway + (bad ? 5 : 2), 0); g.globalAlpha = 1; g.drawImage(face, sway, 0);
     if (!still) {
       for (let i = 0, n = bad ? 10 : 5; i < n; i++) { // displaced strips and colour bars
         const y = Math.random() * H | 0, h = 1 + Math.random() * (bad ? 9 : 3) | 0, dx = (Math.random() - .5) * (bad ? 40 : 10) | 0;
@@ -99,7 +141,7 @@ export function createRadio({ story, audio, connected, calm, onChange }) {
     g.globalAlpha = .35; g.fillStyle = '#000'; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
     if (bad && now < lost && Math.random() < .3) { g.globalAlpha = .8; g.fillRect(0, 0, W, H); }
     g.globalAlpha = 1;
-    const bars = box.querySelectorAll('.rx-sig i'); bars.forEach((b, i) => b.classList.toggle('on', i < Math.round(q * 5)));
+    link(bad);
     const speaking = !d.out && shown < d.text.length;
     box.querySelectorAll('.rx-vu i').forEach(b => { b.style.height = (speaking && !still ? 15 + Math.random() * 85 : 10) + '%'; });
     box.querySelector('.rx-q').textContent = bad ? 'SIGNAL BREAKING' : q > .75 ? 'LINK STABLE' : 'LINK UNSTEADY';
@@ -152,7 +194,7 @@ export function createRadio({ story, audio, connected, calm, onChange }) {
     const d = describe(m, story.S);
     box.className = d.out ? 'out' : 'in';
     box.innerHTML = `<div class="rx" role="dialog" aria-modal="true" aria-label="${d.header}">
-<header><b>WNCORE NETWORK</b><em>${d.header}</em><span>CH 88.7 · ${connected() ? 'RELAY LINKED' : d.out ? 'NO RELAY' : 'RECEIVE ONLY'}</span><span class="rx-sig">SIG <i></i><i></i><i></i><i></i><i></i></span><span>FIELD ${d.stamp}</span><button type="button" data-r="close" aria-label="Close">×</button></header>
+<header><b>WNCORE NETWORK</b><em>${d.header}</em><span>${connected() ? 'RELAY LINKED' : d.out ? 'NO RELAY' : 'RECEIVE ONLY'}</span><span class="rx-sig">NET <i></i><i></i><i></i><i></i><i></i> ${signal().label}</span><span>FIELD ${d.stamp}</span><button type="button" data-r="close" aria-label="Close">×</button></header>
 <div class="rx-main"><div class="rx-video"><canvas width="${W}" height="${H}"></canvas><span class="rx-q"></span></div>
 <div class="rx-info"><div class="rx-who"><b>${esc(d.operator)}</b><span>${esc(d.type)}</span><span class="rx-vu">${'<i></i>'.repeat(9)}</span></div><h4>${esc(d.title)}</h4>
 <p class="rx-text">${d.out ? esc(d.text) : ''}</p>${d.out ? `<div class="rx-att"><b>Attached observations (${d.attach.length})</b>${d.attach.map(a => '<span>▪ ' + esc(a) + '</span>').join('') || '<span>None</span>'}</div><div class="rx-bar"><i></i></div><div class="rx-state" aria-live="polite"></div>` : ''}

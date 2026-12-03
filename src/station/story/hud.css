@@ -103,3 +103,5 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 #sui input[type=range]{width:100%;min-height:32px;margin:0;accent-color:#e0a642;background:none;touch-action:pan-y}
 #sui dl.keys{grid-template-columns:minmax(96px,auto) 1fr;gap:6px 14px;color:var(--txt)}#sui dl.keys dt{text-align:right}
 #sui dl.keys kbd{display:inline-block;min-width:1.6em;padding:1px 6px;text-align:center;border:1.5px solid #806b47;color:#e0a642;background:#080a1099}
+
+.net{display:inline-flex;align-items:flex-end;gap:2px;height:16px}.net i{width:4px;background:#233}.net i.on{background:#7fa9a8}.net i:nth-child(1){height:20%}.net i:nth-child(2){height:40%}.net i:nth-child(3){height:60%}.net i:nth-child(4){height:80%}.net i:nth-child(5){height:100%}
