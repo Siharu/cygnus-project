@@ -414,8 +414,7 @@ addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='K
  if(e.code=='Tab'){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>K[e.code]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
-function start(){if(st)return;st=1;setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>88.7 FM · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
-$('ov').addEventListener('click',start);
+function start(){if(st)return;st=1;endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>88.7 FM · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 // ---- invisible touch controls: left half = floating stick (drag far = run, double-tap = rest),
 //      right half = tap examine/close, hold swing, top-right corner = logbook ----
 {// sent from the page body, like a real key press, so the story's capture listener sees it before the game does.
@@ -441,7 +440,23 @@ $('ov').addEventListener('click',start);
  document.body.style.touchAction='none';document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main,.rx-main,.rx-text,.rx-att')))e.preventDefault()},{passive:false}); // the logbook list may scroll
 }
 
-$('ovs').innerHTML='<b>'+(TOUCH?'Tap':'Click')+' to begin</b>';
+// ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
+let TITLE=null;
+let TSND=null,unlock=null;
+const UNLOCK=['pointerdown','keydown','touchend'];
+function endTitle(){document.body.classList.remove('titling');TSND?.stop();TSND=null;if(unlock){for(const ev of UNLOCK)removeEventListener(ev,unlock,true);unlock=null}if(TITLE){TITLE.dispose();TITLE=null;ren.renderLists.dispose()}}
+async function openTitle(){
+ // sound starts at once where the browser allows it; otherwise the first click, key or touch anywhere wakes it
+ audioStart();if(AC){unlock=()=>{if(AC.state=='suspended')AC.resume().catch(()=>{})};for(const ev of UNLOCK)addEventListener(ev,unlock,true);unlock()}
+ try{const [mod,snd]=await Promise.all([import('./title.js'),import('./title_audio.js')]);
+  if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.mg);aud.wind.gain.value=0;aud.hum.gain.value=0}
+  const t=await mod.buildTitle({T,IM,META});if(st){t.dispose();return}TITLE=t;document.body.classList.add('titling')
+ }catch(e){console.warn('title scene',e)}
+ try{const m=await import('./title_menu.js');if(st)return;$('ov').classList.add('live');$('ovs').remove();$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH})}
+ catch(e){console.warn('menu',e);$('ovs').textContent='Click to begin';$('ov').addEventListener('click',start)}}
+function titleFrame(dt,t){TITLE.update(t,WX,innerWidth/innerHeight);TSND?.update(WX.windNow);
+ pu.time.value=t;pu.wrong.value=0;const kt=pu.kt.value;pu.kt.value=0;
+ ren.setRenderTarget(rt);ren.render(TITLE.scene,TITLE.camera);ren.setRenderTarget(null);ren.render(pS,pC);pu.kt.value=kt}
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
 const IX=300,IZ=300,RW=22;
 const ROOMS=[{n:'Control room'},{n:'Equipment room'},{n:'Briefing office'}];
@@ -717,10 +732,11 @@ function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeig
  const top0=H-base-h,topA=hy-14-h,topB=fy+14,cand=[[0,top0],[1,topA],[2,topB]];
  let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
  prMode=pick[0];el.style.bottom=(H-pick[1]-h)+'px'}
-let FT=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
+let FT=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(TITLE){titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={get TITLE(){return TITLE},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 requestAnimationFrame(loop);
+openTitle();
 }
 
 boot(A,META).catch(e=>{console.error(e);document.getElementById('ovs').textContent='Failed to load: '+e.message});

@@ -180,7 +180,7 @@ export function createGame(api) {
     if (introEnd) { // the arrival owns the keyboard
       e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Escape', 'Enter', 'NumpadEnter', 'Space'].includes(e.code)) introEnd(); return; }
     if (radio.isOpen) { if (e.code === 'Tab' || e.code === 'Enter' || e.code === 'Space') { e.stopImmediatePropagation(); return; } e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'KeyE') radio.close(); return; }
-    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
+    if (A().started && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
     if (!A().started) return;
     if (KEY[e.code]) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (e.code !== 'KeyC' && e.code !== 'KeyF') api.closeOld(); ui.act(KEY[e.code]); } return; }
     if (ui.screen) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'KeyE') ui.close(); return; }
