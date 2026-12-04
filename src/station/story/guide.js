@@ -4,6 +4,11 @@
 // target: { map, room, x, z } a spot (room -1 = outdoors; inside the tower x,z are local to the room)
 // { door } the station door · { pal } a companion · { tool } a dock icon · null
 const spot = (map, x, z, room = -1) => ({ map, x, z, room });
+// where each animal is shut in until you find it: the building, and the spot outside its door
+export const PENS = { Bimo: { b: 'shed', door: [0, -11.4], at: [3.6, 1.6], noise: 'bark' }, Shu: { b: 'depot', door: [-33, -3.2], at: [4.8, -2], noise: 'meow' } };
+export const shutIn = (S, n) => n === 'Bimo' ? !('OP-04' in S.done) && !S.flags.bimoOut : !('OP-06' in S.done) && !S.flags.shuMet;
+// inside its building the marker sits on the animal, otherwise on the door
+const find = (n, where) => where.building === PENS[n].b ? { pal: n } : spot(0, ...PENS[n].door);
 const DOOR = { map: 0, room: -1, door: true }, TERMINAL = spot(0, -3.2, -3.6, 0), RACKS = spot(0, -2.8, -2.8, 1), WALLMAP = spot(0, -3, -3.4, 2);
 export const AREAS = [
   { key: 'control', t: spot(0, 4, -2.8, 0) }, { key: 'equipment', t: spot(0, 3, -3, 1) },
@@ -28,9 +33,13 @@ export function guide(S, where) {
   if (!f.sentRegion && !msg('hq_three')) return step('Wait for WNCORE', 'The relay is waiting on a reply.');
   if (msg('hq_three') && !msg('hq_three').answered) return step('Answer WNCORE', 'A reply is waiting at the terminal.', TERMINAL);
   if (!('OP-03' in d)) return step('Keep the relay running', 'Check the racks, one floor up.', RACKS);
-  if (!('OP-04' in d)) return where.waiting ? step('Wait for the dog', 'Let him cover the ground.', { pal: 'Bimo' }) : step('Something is outside', `A dog is waiting on the grounds. ${PICK} him.`, { pal: 'Bimo' });
+  if (!('OP-04' in d)) {
+    if (where.waiting) return step('Wait for the dog', 'Let him cover the ground.', { pal: 'Bimo' });
+    return f.bimoOut ? step('The dog is out', `He is on the grounds. ${PICK} him.`, { pal: 'Bimo' })
+      : step('You hear barking', 'It comes from a building near the tower. Check it out.', find('Bimo', where));
+  }
   if (!('OP-05' in d)) return step('Write it down', 'Open your Logbook.', { tool: 'log' });
-  if (!('OP-06' in d)) return step('A second animal', 'Find the cat and watch her.', { pal: 'Shu' });
+  if (!('OP-06' in d)) return step('Something is meowing', 'A cat, inside one of the other buildings. Check it out.', find('Shu', where));
   if (!('OP-07' in d)) return step('Take one companion', `${PICK} the dog or the cat. Only one comes.`, { pal: where.map === 0 ? 'nearest' : 'Bimo' });
   if (!('OP-08' in d)) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
   if (!('OP-09' in d)) return step('Check the ground', 'Follow the unmarked road past the station.', spot(0, 32, 33.5));

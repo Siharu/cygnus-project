@@ -25,7 +25,7 @@ vec3 wet(vec3 c,vec2 p,float pooling,float dist){
 export const WET_GLSL = `uniform float uWet,uPour,uClock;` + CORE;
 
 export function createWet(T) {
-  const uniforms = { uWet: { value: 0 }, uPour: { value: 0 }, uClock: { value: 0 }, uAmb: { value: new T.Color(1, 1, 1) }, uHaze: { value: 1 } };
+  const uniforms = { uWet: { value: 0 }, uPour: { value: 0 }, uClock: { value: 0 }, uAmb: { value: new T.Color(1, 1, 1) }, uHaze: { value: 1 }, uFlash: { value: 0 }, uBlack: { value: 0 } };
   return {
     uniforms,
     patch(mat, [ox, oz]) {
@@ -38,30 +38,63 @@ export function createWet(T) {
       };
       mat.customProgramCacheKey = () => 'wet' + ox + ',' + oz;
     },
-    // the station's lit ground: standing water that mirrors the sky and the lamps, with rings while it falls
-    puddles(mat, lights) {
+    // the station's lit ground. surf says what each spot is made of (R soil, G asphalt, B paving, none grass):
+    // asphalt and paving take a film that smears nearby lights; soil and grass drink the light and pool in small muddy patches.
+    puddles(mat, lights, surf, span) {
       const n = Math.min(12, lights.length), L = lights.slice(0, n);
-      const own = { uLamp: { value: L.map(l => new T.Vector2(l.x, l.z)) }, uTint: { value: L.map(l => new T.Color(l.c)) } };
+      const own = { uLamp: { value: L.map(l => new T.Vector2(l.x, l.z)) }, uTint: { value: L.map(l => new T.Color(l.c)) }, uSurf: { value: surf } };
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock }, own);
+        Object.assign(sh.uniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uFlash: uniforms.uFlash, uBlack: uniforms.uBlack }, own);
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
-        sh.fragmentShader = `varying vec3 vWetW;uniform vec2 uLamp[${n}];uniform vec3 uTint[${n}];\n` + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>', `{
- vec2 p=vWetW.xz;float low=wn(p*.34)*.7+wn(p*1.3+9.)*.3;
- float edge=mix(.78,.62,smoothstep(.3,1.,uWet));
+        sh.fragmentShader = `varying vec3 vWetW;uniform vec2 uLamp[${n}];uniform vec3 uTint[${n}];uniform sampler2D uSurf;uniform float uFlash,uBlack;\n` + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>', `{
+ vec2 p=vWetW.xz;
+ vec3 su=texture2D(uSurf,p/${span.toFixed(1)}+.5).rgb;
+ float hard=clamp(su.g+su.b*.75,0.,1.),soil=su.r,soak=smoothstep(.05,.7,uWet);
+ // surface water that never sits still
+ vec2 wob=vec2(wn(p*2.3+uClock*.7),wn(p*2.1-uClock*.55+5.))-.5;
+ float ring=ripple(p*2.1)+.6*ripple(p*3.7+4.3);
+ wob*=.1+.35*uPour; wob+=ring*.22;
+ // standing water: broad on asphalt, scattered and small on soil
+ float low=mix(wn(p*.34)*.7+wn(p*1.3+9.)*.3, wn(p*.9+3.)*.6+wn(p*2.4)*.4, soil);
+ float edge=mix(.8,.62,smoothstep(.3,1.,uWet))+soil*.07;
  float pud=smoothstep(edge,edge+.035,low)*smoothstep(.3,.6,uWet);
+ // lamps stretched toward the viewer
+ vec3 smear=vec3(0.),sharp=vec3(0.);
+ for(int i=0;i<${n};i++){vec2 d=p+wob*.9-uLamp[i];float along=(d.x+d.y)*.7071,side=(d.x-d.y)*.7071;
+  float tail=smoothstep(-.8,.5,along)*exp(-max(along,0.)*.16);
+  sharp+=uTint[i]*exp(-side*side*2.6)*tail;
+  smear+=uTint[i]*exp(-side*side*.55)*tail;}
+ // 1. what the material does
+ float damp=wn(p*.8)*.6+wn(p*3.1)*.4;
+ vec3 c=gl_FragColor.rgb;
+ float lum=dot(c,vec3(.3,.59,.11));
+ vec3 mud=mix(vec3(lum),c,1.35)*vec3(.86,.76,.66)*(1.-.3*smoothstep(.35,.7,damp));
+ c=mix(c,mud,soil*soak);
+ c*=1.-soak*(.3*su.g+.2*su.b+.12*(1.-hard)*(1.-soil));
+ float film=hard*soak*(.35+.65*smoothstep(.3,.75,wn(p*vec2(1.9,.8)+7.))); // patchy, not one gloss
+ c+=smear*film*1.4+vec3(.05,.07,.12)*film*wn(p*.45+wob);
+ c+=vec3(.16,.19,.28)*soil*soak*smoothstep(.86,.97,wn(p*7.+wob*3.)); // small glints on the clods
+ // 2. the water itself
  if(pud>0.){
-  float wob=(wn(p*2.3+uClock*.6)-.5)*(.12+.5*uPour);
-  vec3 mir=mix(vec3(.035,.05,.095),vec3(.17,.22,.36),wn((p+wob)*vec2(.22,.5)+uClock*.015)); // sky and cloud
-  for(int i=0;i<${n};i++){vec2 d=p-uLamp[i];float along=(d.x+d.y)*.7071,side=(d.x-d.y)*.7071+wob; // a long smear toward the viewer
-   mir+=uTint[i]*.85*exp(-side*side*2.2)*smoothstep(-.6,.6,along)*exp(-max(along,0.)*.38);}
-  mir+=vec3(.35,.42,.6)*ripple(p*2.1);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,mir,pud*.76);}
+  vec2 q=p+wob;
+  vec3 mir=mix(vec3(.022,.034,.07),vec3(.17,.22,.36),smoothstep(.2,.85,wn(q*vec2(.22,.5)+uClock*.015))); // sky and cloud
+  mir+=sharp*1.5;
+  mir*=mix(vec3(1.),vec3(.9,.72,.5),soil*.8); // muddy water
+  mir+=vec3(.4,.46,.66)*uFlash*smoothstep(.25,.85,wn(q*1.4+uClock*.3));
+  mir=mix(mir,vec3(.006,.005,.012)+sharp*.35+vec3(.09,.03,.12)*wn(q*1.6+uClock*.1)+vec3(0.,.07,.07)*wn(q*2.3-uClock*.07)+uFlash*.5,uBlack); // Obsedia: black, with an oily sheen
+  mir+=mix(vec3(.38,.45,.62),vec3(.2,.17,.3),uBlack)*ring;
+  float rim=pud*(1.-smoothstep(edge+.035,edge+.09,low));
+  c=mix(c,mir,pud*mix(.82,.62,soil))+vec3(.05,.065,.1)*rim;
+ }
+ c+=vec3(.2,.24,.34)*uFlash*film*.5;
+ gl_FragColor.rgb=c;
 }\n#include <fog_fragment>`);
       };
-      mat.customProgramCacheKey = () => 'puddles' + n;
+      mat.customProgramCacheKey = () => 'surfaces' + n;
       mat.needsUpdate = true;
     },
     update(W, haze) {
+      uniforms.uFlash.value = W.flash; uniforms.uBlack.value = Math.min(1, W.black);
       uniforms.uClock.value = performance.now() / 1000 % 997;
       uniforms.uWet.value = Math.min(1, W.wet); uniforms.uPour.value = Math.min(1, W.rain * 1.1);
       uniforms.uAmb.value.setRGB(W.amb[0] + W.flash * .2, W.amb[1] + W.flash * .22, W.amb[2] + W.flash * .26);

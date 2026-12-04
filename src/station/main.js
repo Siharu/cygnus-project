@@ -16,6 +16,7 @@ import { createWet } from './wet.js';
 import { createCompanion } from '../../assets/companion/companion.js';
 import { createBimo } from '../../assets/companion/bimo.js';
 import { createGame } from './story/game.js';
+import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
 import { KEYS, TAPS, known as keyKnown } from './story/controls.js';
 import { addSway, windSway } from './wind.js';
@@ -294,7 +295,11 @@ lampPost(TH.x+1.6,TH.z+.4,{flip:false,color:0xffb868,ph:2.1});
  circ.push({x:CG.x+2.4,z:CG.z-1,r:.8});
  lampPost(CG.x-1.7,CG.z-.4,{flip:true,color:0xb8a0ff,ph:4.7,lens:[225,208,255]})} // arm toward the sign, colder bulb
 const LGT=createLighting({T,sc,SH,LT,glowTex,beaconPos:bs.bpos,dl}); // src/station/lighting.js: cast shadows, halos, wet reflections
-const PUD=createWet(T);PUD.puddles(ground.material,LT.filter(l=>!l.dyn)); // standing water on the station ground
+// which surface is where (R soil, G asphalt, B paving; none = grass), so each one takes the rain its own way
+const SURF=(()=>{const n=392,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),d=g.createImageData(n,n),W=GN*GC;
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const w=zoneW((i+.5)/n*W-W/2,(j+.5)/n*W-W/2,true),o=(j*n+i)*4;d.data[o]=w[0]*255;d.data[o+1]=w[1]*255;d.data[o+2]=w[2]*255;d.data[o+3]=255}
+ g.putImageData(d,0,0);const t=new T.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=T.LinearFilter;return t})();
+const PUD=createWet(T);PUD.puddles(ground.material,LT.filter(l=>!l.dyn),SURF,GN*GC); // wet ground and standing water on the station
 // ---------- 6. FX ----------
 const FFN=FXK.ff,ffG=new T.BufferGeometry(),ffP=new Float32Array(FFN*3),ffS=[...Array(FFN)].map(()=>[Math.random()*6.28,Math.random()*6.28,.4+Math.random()*.8,Math.random()*52,Math.random()*52]);
 ffG.setAttribute('position',new T.BufferAttribute(ffP,3));
@@ -355,7 +360,7 @@ OB.push({x:34,z:16.4,n:'Road blockade',note:'The other end is sealed the same wa
 OB.push({x:TH.x,z:TH.z,n:'Trail south',t:'f',to:4}); // out across the meadow; its far end is the way into Silvan
 OB.push({x:CG.x,z:CG.z,n:'Unmarked road',t:'f',to:3}); // out to the overlook; the rope there leads down into the city
 // building interiors (install_interiors.py): each building's examine point becomes a door into its interior
-{const DR={'Utility shed':['shed','Enter the utility shed'],'Maintenance depot':['depot','Enter the maintenance depot'],'Watchtower':['wtch','Climb into the watchtower'],'Water tower':['wtower','Enter the pump room'],'Collapsed building':['ruin','Step into the collapsed building'],'Checkpoint booth':['booth','Enter the checkpoint booth']};
+{const DR={'Utility shed':['shed','Enter the utility shed'],'Maintenance depot':['depot','Enter the maintenance depot'],'Watchtower':['wtch','Climb into the watchtower'],'Water tower':['wtower','Enter the pump room'],'Collapsed building':['ruin','Step into the collapsed building'],'Checkpoint booth':['booth','Enter the checkpoint booth'],'Operator\'s cottage':['cottage','Enter the operator\'s cottage']};
  for(const q of OB){const d=DR[q.n];if(d){q.src=q.n;q.t='b';q.b=d[0];q.n=d[1]}}}
 let CINE=null,G=null,scoutRun=null,calm=false; // G: act one (src/station/story/game.js)
 // logbook entries are keyed, because room interaction objects are recreated on every visit
@@ -386,7 +391,7 @@ const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
 const PALS=[
  {n:'Shu',get:()=>SHU,home:{x:-6,z:3.5},get with(){return !!G&&G.palWith('Shu')},w:.6,h:.95,pet:'Shu looks up at you and settles beside you.',join:'Shu stretches, then falls in behind you.',stay:'Shu turns her tail up and heads home.'},
  {n:'Bimo',get:()=>BIMO,home:{x:-.5,z:1.5},get with(){return !!G&&G.palWith('Bimo')},w:.85,h:1.35,pet:'Bimo sits proudly beside you, ears up and watching.',join:'Bimo is up at once, ready to scout.',stay:'Bimo looks back once and trots home.'}];
-const palHere=p=>p.get()&&!!G&&G.palVisible(p.n)&&(p.with||(MAP==0&&IN<0));
+const palHere=p=>p.get()&&!!G&&G.palVisible(p.n)&&(p.with||(MAP==0&&(G.palPen(p.n)?IN==9&&BQ==G.palPen(p.n):IN<0)));
 const baseClamp=o=>{o.x=Math.max(-41.5,Math.min(20.5,o.x));o.z=Math.max(-35.5,Math.min(11.8,o.z))}; // inside the base fence (fences.js)
 const pa=new T.Vector3(),pb=new T.Vector3();
 function palAt(mx,my){ // which companion is under this screen point (a box round the body, never smaller than a fingertip)
@@ -399,7 +404,7 @@ function palAt(mx,my){ // which companion is under this screen point (a box roun
 function palMenu(p){
  if(st!=1||busy)return;const c=p.get().state;if(Math.hypot(c.x-P.x,c.z-P.z)>4.5){toast('Walk closer to '+p.n+'.');return}
  closeP();open='p';const el=$('pn');el.classList.remove('hide','log');const m=G.palMenu(p.n);
- el.innerHTML='<div class="hd"><span>'+p.n.toUpperCase()+'</span><button id="wp-close" type="button">×</button></div><div class="wp-panel"><label>'+m.text+'</label><div class="wp-actions"><button id="pal-pet" type="button">Pet</button>'+m.actions.map((a,i)=>'<button type="button" data-pal="'+i+'">'+a[0]+'</button>').join('')+'</div></div>';
+ el.innerHTML='<div class="hd"><span>'+(m.name||p.n.toUpperCase())+'</span><button id="wp-close" type="button">×</button></div><div class="wp-panel"><label>'+m.text+'</label><div class="wp-actions"><button id="pal-pet" type="button">Pet</button>'+m.actions.map((a,i)=>'<button type="button" data-pal="'+i+'">'+a[0]+'</button>').join('')+'</div></div>';
  $('wp-close').onclick=closeP;
  $('pal-pet').onclick=()=>{closeP();if(p.get().pet(P))toast(p.pet)};
  for(const b of el.querySelectorAll('[data-pal]'))b.onclick=()=>{closeP();m.actions[+b.dataset.pal][1]()}}
@@ -474,7 +479,8 @@ function go(to){if(busy)return;busy=true;fd.style.opacity=1;setTimeout(()=>{
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);iL.intensity=.35;
   IOB=IO[to].concat(G.roomPoints(to).map(q=>Object.assign({t:'s'},q))).map(q=>Object.assign({x:IX+q.dx,z:IZ+q.dz},q)).concat(INT.left(to).map(p=>({x:IX+p.x,z:IZ+p.z,n:p.n,t:'c',p,room:to})));
-  const up=from<0||from<to,ex=to==0&&from<0;P.x=IX+(ex?5.2:up?2.2:5.5);P.z=IZ+(ex?2.4:up?3.2:-1.6);cp.x=IX-3.7;cp.z=IZ-3.7;toast(r.n)}
+  const up=from<0||from<to,ex=to==0&&from<0;P.x=IX+(ex?-4.5:up?2.2:5.5);P.z=IZ+(ex?3.8:up?3.2:-1.6); // arrive beside the door or stairs you came through
+  cp.x=IX-3.7;cp.z=IZ-3.7;toast(r.n)}
  P.vx=P.vz=0;sc.background.set(out?FOG:0x05070a);sc.fog.color.set(out?FOG:0x05070a);
  ff.visible=out;for(const m of MIST)m.s.visible=out;for(const q of SHAFT)q.s.visible=out;
  fd.style.opacity=0;setTimeout(()=>busy=false,350)},380)}
@@ -527,7 +533,7 @@ function route(id){
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
 function markAt(t){
  let m=null,label='',y=1.6;const at=(x,z,l='')=>{m={x,z};label=l};
- if(t.pal){const here=PALS.filter(palHere).filter(p=>t.pal=='nearest'||p.n==t.pal);let bd=1e9;for(const p of here){const s=p.get().state,d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;at(s.x,s.z,p.n.toUpperCase())}}if(!here.length)t={map:0,room:-1,x:0,z:8};else t=null}
+ if(t.pal){const here=PALS.filter(palHere).filter(p=>t.pal=='nearest'||p.n==t.pal);let bd=1e9;for(const p of here){const s=p.get().state,d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;at(s.x,s.z,G.palPen(p.n)?'':p.n.toUpperCase())}}if(!here.length)t={map:0,room:-1,x:0,z:8};else t=null}
  if(t){const tm=t.door?0:t.map,room=t.door?-1:t.room;
   if(IN==9&&BQ){const e=BI.layout(BQ).exit;at(IX+e[0],IZ+e[1],'EXIT')}
   else if(IN>=0){if(tm==0&&room==IN)at(IX+t.x,IZ+t.z);else{const to=tm==0&&room>IN?IN+1:IN-1,e=IO[IN].find(q=>q.t=='g'&&q.to==to);if(e)at(IX+e.dx,IZ+e.dz,to<0?'EXIT':to>IN?'UPSTAIRS':'DOWNSTAIRS')}}
@@ -648,11 +654,11 @@ function anim(dt,t){
   persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
  if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
-  wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.22;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.25;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.3;
+  wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.intensity=.5*WX.hemi+WX.flash*1.1;dl.intensity=.4*WX.sun+WX.flash*.6}
+  hemi.intensity=.5*WX.hemi+WX.flash*1.2;dl.intensity=.4*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
- const wild=[AMB[0]*WX.amb[0]+WX.flash*.3,AMB[1]*WX.amb[1]+WX.flash*.3,AMB[2]*WX.amb[2]+WX.flash*.3];
+ const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
  INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);windSway(t,WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
@@ -690,12 +696,13 @@ function anim(dt,t){
   if(!palHere(p)||hang){if(C.hide)C.hide();continue}
   // at the base a companion idles round its own spot; recruited, it tracks the player through every map and room
   const run=p.with&&!!(K.ShiftLeft||K.ShiftRight),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
+   :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x,z:scoutRun.z,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion});C.update(t,dt,ctx)}
  NAV.update(P,{hud:st==1&&!G.open&&G.unlocked().compass,mark:!busy&&!open&&!G.open});
  // cull + tint sprites
- const asp=innerWidth/innerHeight,hw=VH*asp/cam.zoom,hh=VH/cam.zoom,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.3:0;
+ const asp=innerWidth/innerHeight,hw=VH*asp/cam.zoom,hh=VH/cam.zoom,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.6:0;
  const pSx=(P.x-cp.x-(P.z-cp.z))*.7071,pSy=-(P.x-cp.x+P.z-cp.z)*.4082+1.1,pD=P.x+P.z;
  for(const s of SPR){const u=s.userData;const dx=u.x-cp.x,dz=u.z-cp.z,sx=(dx-dz)*.7071,sy=-(dx+dz)*.4082;
   let v=!u.hide&&Math.abs(sx)<hw+u.w*.6&&sy>-hh-4&&sy-u.c*u.h<hh+1;
@@ -713,7 +720,7 @@ function anim(dt,t){
  for(const m of MIST){m.s.visible=outd&&!view; // these puffs are built for the isometric camera; the low shots paint their own mist
   m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
- state:()=>({started:st==1,busy,map:MAP,room:IN,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
+ state:()=>({started:st==1,busy,map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},

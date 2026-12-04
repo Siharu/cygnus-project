@@ -4,8 +4,8 @@
 //    blobs, and every object keeps a tight contact shadow underneath.
 // 2. Volumetric light: a scatter halo around every lamp and window light and a light cone under the trailhead
 //    lamp, all of which swell in mist and rain; a large pulsing halo around the beacon.
-// 3. Wet-weather lighting: lamp flicker (stronger in wind), reflections of lamps on wet ground, ground that
-//    darkens and gets glossier as it gets wet.
+// 3. Wet-weather lighting: lamp flicker (stronger in wind), ground that
+//    darkens as it gets wet (reflections live in wet.js).
 //
 // ctx = { T, sc, SH, LT, glowTex, beaconPos, dl }   SH entries: { x, z, rx, rz, a, ht, rect }
 
@@ -78,13 +78,12 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
   const lamps = [];
   for (const l of LT) {
     if (l.dyn) continue;
-    const y = l.y || 2.4, I = l.I || 1, halo = mkSprite(glowTex, l.c, 0), refl = mkSprite(glowTex, l.c, 0);
+    const y = l.y || 2.4, I = l.I || 1, halo = mkSprite(glowTex, l.c, 0);
     const size = 3 + I * 1.8;
     halo.position.set(l.x, y, l.z); halo.scale.set(size, size, 1);
-    refl.position.set(l.x, .05, l.z); refl.center.set(.5, .85); refl.scale.set(1.5, 3.6, 1);
     let cone = null;
     if (l.cone) { cone = mkSprite(coneTex, l.c, 0); cone.center.set(.5, 1); cone.position.set(l.x, y, l.z); cone.scale.set(4.4, 5.6, 1); }
-    lamps.push({ l, halo, refl, cone, size, I });
+    lamps.push({ l, halo, cone, size, I });
   }
   const bHalo = mkSprite(glowTex, 0xff3320, 0); bHalo.position.copy(beaconPos);
 
@@ -107,16 +106,15 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
       l.fm = (l.fm || 1) + (fk - (l.fm || 1)) * .5;
       if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * (1 + .3 * W.wet);
     }
-    if (e.ground) { const k = 1 - .3 * W.wet; e.ground.material.roughness = 1 - .55 * W.wet; e.ground.material.color.setRGB(k * .98, k, k * 1.04); }
+    if (e.ground) { const k = 1 - .12 * W.wet; e.ground.material.roughness = 1 - .3 * W.wet; e.ground.material.color.setRGB(k * .98, k, k * 1.04); }
     if (e.outer) { const k = 1 - .3 * W.wet; e.outer.material.color.setRGB(.502 * k, .533 * k, .549 * k); }
 
     if (!e.vis) return;
-    const sc2 = W.scatter, calm = 1 - W.flash * .6;
+    const sc2 = W.scatter;
     for (const q of lamps) {
       const f = q.l.fm || 1;
       q.halo.material.opacity = .12 * Math.sqrt(q.I) * (.45 + 1.7 * sc2) * f;
       q.halo.scale.setScalar(q.size * (1 + .4 * sc2));
-      q.refl.material.opacity = .5 * Math.min(1, q.I) * W.wet * W.wet * f * calm;
       if (q.cone) q.cone.material.opacity = .06 * (.5 + 1.9 * sc2) * f;
     }
     bHalo.material.opacity = (e.bOn ? .15 : .012) * (.35 + 1.4 * sc2);

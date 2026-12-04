@@ -88,6 +88,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
       ctx.col(tmp, RADIUS); ctx.clamp(tmp);
       if (Math.hypot(tmp.x - bx, tmp.z - bz) < 0.05) { best = { x: tmp.x, z: tmp.z }; break; }
     }
+    if (ctx.pinned) best = { x: P.x, z: P.z }; // shut in a room: exactly on its spot
     if (!best) { tmp.x = P.x + 1.2; tmp.z = P.z - 1.2; ctx.col(tmp, RADIUS); ctx.clamp(tmp); best = { x: tmp.x, z: tmp.z }; }
     c.x = best.x; c.z = best.z; sp = 0; detour = null; blockedT = stuckT = 0;
     dir = viewDir = dirOf(P.x - c.x, P.z - c.z);

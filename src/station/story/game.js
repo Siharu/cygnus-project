@@ -7,6 +7,7 @@ import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
 import { createEncounter } from './encounter.js';
 import { createObsedia } from './obsedia.js';
+import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
 export function createGame(api) {
@@ -30,13 +31,11 @@ export function createGame(api) {
   });
   const S = () => story.S;
   const obsedia = createObsedia();
-  let veil = null; // the dark that closes over the eyes in black rain
+  // the dark that closes over the eyes in black rain
   function blackRain(dt, a) {
     const black = api.weather?.black ?? 0, change = obsedia.update(a.open ? 0 : dt, black, a.room >= 0);
-    if (change === 'calm') { api.toast('The rain is coming down black. My eyes keep failing. Get under a roof.'); story.record({ id: 'obsedia', cat: 'Field notes', title: 'Black rain', text: 'Oily black rain. I could not see properly while it fell on me, and I was slow. Some call it moon rain.', source: 'My own observation', status: 'field-verified' }); }
+    if (change === 'calm') { api.toast('The rain is coming down black. It drags at me. Get under a roof.'); story.record({ id: 'obsedia', cat: 'Field notes', title: 'Black rain', text: 'Oily black rain. I could not see properly while it fell on me, and I was slow. Some call it moon rain.', source: 'My own observation', status: 'field-verified' }); }
     if (change === 'surge') api.toast('The black rain has stopped. Whatever was standing still will not be now.');
-    if (!veil) { veil = document.createElement('div'); veil.id = 'obsedia'; veil.setAttribute('aria-hidden', 'true'); document.body.appendChild(veil); }
-    veil.classList.toggle('on', obsedia.exposed); veil.classList.toggle('still', !!S().settings.calm);
   }
   const bounds = {};
   const map = createMap({ images: api.images, bounds, weather: api.weather });
@@ -100,11 +99,13 @@ export function createGame(api) {
     broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported' }); },
     palVisible(n) { const d = S().done; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
     palWith: n => S().companion === n,
+    palPen: n => shutIn(S(), n) ? PENS[n].b : null, // the building it is still shut in
     palMenu(n) { // returns what the companion panel should offer
       const d = S().done, base = atBase();
+      if (n === 'Bimo' && shutIn(S(), n)) return { name: 'A DOG', text: 'A working dog, shut in. He stops barking when he sees me. The tag on his collar says BIMO.', actions: [['Let him out', () => { story.flag('bimoOut'); api.toast('He slips past me and out to the grounds.'); }]] };
       if (n === 'Bimo' && !('OP-04' in d)) return { text: 'A working dog, alert, watching the ground ahead.', actions: [['Follow his lead', () => { startScout(true); }]] };
       if (n === 'Shu' && !('OP-05' in d)) return { text: 'A cat. She watches me from a distance.', actions: [] };
-      if (n === 'Shu' && !('OP-06' in d)) return { text: 'A cat, nose working at the air near the road.', actions: [['Hold still and watch her', () => { story.flag('shuMet'); story.record({ id: 'shu', cat: 'People', title: 'Shu', text: 'She stiffened and sniffed toward the road for some time before relaxing. I saw nothing there. When the dog came near, she moved off and would not stand beside him.', location: 'station' }); api.say('Shu', 'She will not stand near the dog. Whatever it is between them, I do not know it.'); }]] };
+      if (n === 'Shu' && !('OP-06' in d)) return { name: 'A CAT', text: 'A cat, nose working at the air by the door. A scratched name tag reads SHU.', actions: [['Hold still and watch her', () => { story.flag('shuMet'); story.record({ id: 'shu', cat: 'People', title: 'Shu', text: 'She stiffened and sniffed toward the door for some time before relaxing. I saw nothing there. When the dog came near, she moved off and would not stand beside him.', location: 'station' }); api.say('Shu', 'She will not stand near the dog. Whatever it is between them, I do not know it.'); }]] };
       if (!('OP-06' in d)) return { text: 'Bimo waits for you. There is more to learn here first.', actions: [] };
       const mine = S().companion === n;
       return { text: mine ? 'Travelling with you.' : 'Waiting at the base.' + (S().companion ? ' Taking ' + n + ' leaves ' + S().companion + ' here.' : n === 'Bimo' ? ' Scouts ahead and reports. Cannot warn by scent.' : ' Smells danger early. Cannot scout.'),
@@ -139,6 +140,7 @@ export function createGame(api) {
       if (!a.started) return;
       story.tick(dt);
       blackRain(dt, a);
+      calling(dt, a);
       if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
       if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
@@ -161,12 +163,33 @@ export function createGame(api) {
         if (t) { knownTools = { ...knownTools, [t]: true }; ui.announce(t); }
         else if (q && tools.log) { knownQs = [...knownQs, q]; ui.announce('question', MYSTERIES.find(m => m.id === q).title); }
       }
-      const g = hush ? null : guide(S(), { map: a.map, room: a.room, waiting: !!scouting?.intro });
+      const g = hush ? null : guide(S(), { map: a.map, room: a.room, building: a.building, waiting: !!scouting?.intro });
       ui.hudUpdate({ show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
         companion: S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentT > 8 ? '<br>Alert' : '') : scouting ? 'Bimo is scouting…' : '',
         mode: enc.danger ? ('ontouchstart' in window ? 'DETECTED — Hold right to defend, or run' : 'DETECTED — Space to defend, or run') : sneak ? 'Sneaking' : '' });
     },
   };
+  // a shut-in animal can be heard from outside, louder the nearer you are
+  let callT = 3;
+  function calling(dt, a) {
+    callT -= dt;
+    if (callT > 0 || a.open || a.map !== 0) return;
+    callT = 4 + Math.random() * 3;
+    const n = 'OP-04' in S().done ? 'Shu' : 'Bimo', pen = PENS[n], au = api.audioCtx();
+    if (!au || !shutIn(S(), n) || !(n === 'Bimo' ? 'OP-03' in S().done : 'OP-05' in S().done)) return;
+    const near = a.building === pen.b ? 1 : a.room < 0 ? Math.max(0, 1 - Math.hypot(a.x - pen.door[0], a.z - pen.door[1]) / 45) : 0;
+    if (!near) return;
+    const { ac, out } = au, bark = pen.noise === 'bark';
+    (bark ? [0, .22] : [0]).forEach(at => {
+      const t = ac.currentTime + at, len = bark ? .14 : .7, o = ac.createOscillator(), fl = ac.createBiquadFilter(), v = ac.createGain();
+      o.type = 'sawtooth'; fl.type = 'bandpass'; fl.Q.value = bark ? 2 : 5; fl.frequency.value = bark ? 800 : 1300;
+      o.frequency.setValueAtTime(bark ? 420 : 520, t);
+      if (bark) o.frequency.exponentialRampToValueAtTime(170, t + len);
+      else { o.frequency.linearRampToValueAtTime(780, t + .25); o.frequency.linearRampToValueAtTime(430, t + len); }
+      v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime((bark ? .22 : .12) * near + .001, t + (bark ? .015 : .12)); v.gain.exponentialRampToValueAtTime(.0001, t + len);
+      o.connect(fl); fl.connect(v); v.connect(out); o.start(t); o.stop(t + len + .05);
+    });
+  }
   function arrive() { revealAt = performance.now() + 4500; setTimeout(() => api.toast('The helicopter lifts away. No one comes out to meet me.'), 600); }
   function startScout(intro) {
     const a = A(); scouting = { t: intro ? 7 : 10, intro, map: a.map };

@@ -105,9 +105,3 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 #sui dl.keys kbd{display:inline-block;min-width:1.6em;padding:1px 6px;text-align:center;border:1.5px solid #806b47;color:#e0a642;background:#080a1099}
 
 .net{display:inline-flex;align-items:flex-end;gap:2px;height:16px}.net i{width:4px;background:#233}.net i.on{background:#7fa9a8}.net i:nth-child(1){height:20%}.net i:nth-child(2){height:40%}.net i:nth-child(3){height:60%}.net i:nth-child(4){height:80%}.net i:nth-child(5){height:100%}
-/* black rain: sight comes and goes */
-#obsedia{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity 2s;background:radial-gradient(ellipse at 50% 55%,#0000 12%,#050308d9 52%,#020103 85%)}
-#obsedia.on{opacity:.9;animation:obsedia-blink 9s ease-in-out infinite}
-#obsedia.on.still{animation:none;opacity:.7}
-@keyframes obsedia-blink{0%,55%,100%{transform:scale(1.35)}70%{transform:scale(1)}78%{transform:scale(.82)}86%{transform:scale(1.15)}}
-@media (prefers-reduced-motion:reduce){#obsedia.on{animation:none;opacity:.7}}

@@ -123,6 +123,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
       ctx.clamp(tmp);
       best = { x: tmp.x, z: tmp.z };
     }
+    if (ctx.pinned) best = { x: P.x, z: P.z }; // shut in a room: exactly on its spot
     c.x = best.x;
     c.z = best.z;
     speed = 0;

@@ -3,6 +3,8 @@
 // the rooms are built on. The source PNGs are left alone; each of these is re-projected as it loads. Verticals stay
 // vertical. [s, c, k] maps a source pixel (x, y) to (s*x, c*x + k*y): c tilts level lines, s and k restretch.
 const ISO = {
+  // the operator's cottage sheets are drawn at 2:1; bring floor and walls to the rooms' 30 degrees
+  cottage_s_floor: [1, 0, 1.155], cottage_s_right_wall: [1, .213, 1], cottage_s_left_wall: [1, -.213, 1], cottage_s_door_wall: [1, .267, 1],
   // flat things on a wall: only the tilt was wrong
   whiteboard: [1, -.437, 1], wall_map: [1, -.29, 1], wtch_p_pinned_map: [1, .29, 1], shed_p_tool_board: [1, -.237, 1],
   // furniture with both ground lines off
