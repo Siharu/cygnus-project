@@ -52,10 +52,31 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     if (it.layer == 'floor') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -10; }
     // wall panels first, then what hangs on them (anything raised off the floor), painted over the panels: as
     // billboards sorted by depth, the next panel along would cut a hung piece in half.
-    else if (it.layer == 'wall') s.renderOrder = -7;
+    // walls only ever stand behind what is in a cutaway room, so they write no depth (a billboard's depth is one flat
+    // plane, which sliced furniture near the far end of a panel). Painted back to front.
+    else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }
     else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { s.visible = true; });
     g.add(s); return s;
+  };
+  // floor tiles are laid as real flat squares: the top face of the drawing (its four corners found from the alpha) is
+  // stretched over the tile's footprint, so neighbours meet exactly whatever angle the art was painted at.
+  const corners = img => {
+    const w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0); const a = g.getImageData(0, 0, w, h).data, on = (x, y) => a[(y * w + x) * 4 + 3] > 128;
+    const col = (from, step) => { for (let x = from; x >= 0 && x < w; x += step) for (let y = 0; y < h; y++) if (on(x, y)) return [x, y]; };
+    let top; for (let y = 0; y < h && !top; y++) { const xs = []; for (let x = 0; x < w; x++) if (on(x, y)) xs.push(x); if (xs.length) top = [(xs[0] + xs[xs.length - 1]) / 2, y]; }
+    const left = col(0, 1), right = col(w - 1, -1), pts = [top, right, [left[0] + right[0] - top[0], left[1] + right[1] - top[1]], left];
+    const mx = pts.reduce((s, p) => s + p[0], 0) / 4, my = pts.reduce((s, p) => s + p[1], 0) / 4;
+    return pts.map(([x, y]) => [(x + (mx - x) * .012) / w, 1 - (y + (my - y) * .012) / h]);   // pulled in past the outline
+  };
+  const mkFloor = (g, it, size, tint) => {
+    const h = size / 2, geo = new T.BufferGeometry(), uv = new T.Float32BufferAttribute(new Float32Array(8), 2);
+    geo.setAttribute('position', new T.Float32BufferAttribute([-h, 0, -h, h, 0, -h, h, 0, h, -h, 0, h], 3));
+    geo.setAttribute('uv', uv); geo.setIndex([0, 2, 1, 0, 3, 2]);
+    const m = new T.MeshBasicMaterial({ map: tex(it.k, false), color: tint, side: T.DoubleSide, fog: false, depthTest: false, depthWrite: false });
+    const q = new T.Mesh(geo, m); q.position.set(it.x, 0, it.z); q.renderOrder = -10; q.frustumCulled = false; q.visible = false; g.add(q);
+    tex(it.k, false, () => { corners(m.map.image).forEach((p, i) => uv.setXY(i, p[0], p[1])); uv.needsUpdate = true; q.visible = true; });
   };
   const mkGlow = (g, q) => {
     const [kind, x, z, y, size, c, op] = q;
@@ -66,8 +87,17 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
   const build = id => {
     const r = ROOMS[id], e = room(id), g = new T.Group();
     g.position.set(IX, 0, IZ); g.visible = false; sc.add(g); e.g = g;
+    const floors = r.items.filter(i => i.layer == 'floor');
+    if (r.flatFloor) {      // the slab's two near edges
+      const s = r.flatFloor / 2, x0 = Math.min(...floors.map(i => i.x)) - s, x1 = Math.max(...floors.map(i => i.x)) + s,
+        z0 = Math.min(...floors.map(i => i.z)) - s, z1 = Math.max(...floors.map(i => i.z)) + s;
+      for (const [w, x, z, ry, c] of [[x1 - x0, (x0 + x1) / 2, z1, 0, 0x2b2c2e], [z1 - z0, x1, (z0 + z1) / 2, Math.PI / 2, 0x1e1f22]]) {
+        const e2 = new T.Mesh(new T.PlaneGeometry(w, .45), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, fog: false, depthWrite: false }));
+        e2.position.set(x, -.225, z); e2.rotation.y = ry; e2.renderOrder = -10; g.add(e2);
+      }
+    }
     for (const it of r.items) {
-      mkSprite(g, it, r.tint);
+      if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint); else mkSprite(g, it, r.tint);
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));

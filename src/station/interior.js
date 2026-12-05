@@ -61,7 +61,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     else if (it.layer == 'decal') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -9; }
     // wall panels first, then what hangs on them, painted over the panels: as billboards sorted by depth, the next
     // panel along would cut a hung piece in half. Everything standing in the room is drawn after both.
-    else if (it.layer == 'wall') s.renderOrder = -7;
+    else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }   // never in front of anything inside
     else if (it.layer == 'wallart') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { s.visible = true; });
     R.add(s); return s;
