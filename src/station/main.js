@@ -315,7 +315,7 @@ let AC=null,aud={},muted=false,VOL=.9; // VOL: master gain, set from Settings (1
 function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;WX.audio(AC,mg);
  const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
  const mk=(f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=.0;s.connect(fl);fl.connect(g);g.connect(mg);s.start();return g};
- aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);
+ aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);aud.city=mk(170); // aud.city: low far-off town, rises as the trail reaches the streets
  aud.hum=AC.createGain();aud.hum.gain.value=.0;aud.hum.connect(mg);[50,100,150].forEach((f,i)=>{const o=AC.createOscillator();o.type=i?'sine':'sawtooth';o.frequency.value=f;const g=AC.createGain();g.gain.value=[.05,.03,.015][i];o.connect(g);g.connect(aud.hum);o.start()});
  const ns=AC.createBufferSource();const wb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),wd=wb.getChannelData(0);for(let i=0;i<wd.length;i++)wd[i]=Math.random()*2-1;ns.buffer=wb;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=.7;aud.stat=AC.createGain();aud.stat.gain.value=0;ns.connect(bp);bp.connect(aud.stat);aud.stat.connect(mg);ns.start();
  aud.cr=()=>{if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=4300+Math.random()*700;o.connect(g);g.connect(aud.mg);const n=2+(Math.random()*3|0);g.gain.setValueAtTime(0,t);for(let i=0;i<n;i++){g.gain.setValueAtTime(.012,t+i*.07);g.gain.setValueAtTime(0,t+i*.07+.035)}o.start(t);o.stop(t+n*.07+.05)}
@@ -540,7 +540,7 @@ function markAt(t){
   else if(tm==MAP){
    if(t.door||room>=0){const q=OB.find(q=>q.t=='d');at(q.x,q.z,'STATION')}
    else if(t.nearest){let bd=1e9;for(const q of zone(2).notes){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;at(q.x,q.z,'EXAMINE')}}}
-   else if(t.figure){if(CITY)at(CITY.spawn.x,CITY.spawn.z+26)}
+   else if(t.figure){if(CITY)at(CITY.origin.x-5,CITY.origin.z+25)}
    else if(t.x!==undefined)at(t.x,t.z)}
   else if(MAP==0){const g=tm==2?CG:tm==1?TH:CG;at(g.x,g.z,tm==1?'SOUTH TRAIL':'ROAD')}
   else if(MAP==3){const q=CLIFF.objects[tm==2?0:1];at(q.x,q.z,tm==2?'ROPE':'TO STATION')}
@@ -549,7 +549,7 @@ function markAt(t){
  if(!m)return null;
  const gy=MAP==1&&FST&&IN<0?FST.elev(m.x,m.z):0;pa.set(m.x,gy+y,m.z).project(cam);
  return{x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(Math.hypot(m.x-P.x,m.z-P.z)),label}}
-const NAV=createCompass({T,cam,ctx:{list:destinations,route,toast,close:closeP,isOpen:()=>open=='w',
+const NAV=createCompass({T,cam,ctx:{turn:()=>MAP==3?180:0,list:destinations,route,toast,close:closeP,isOpen:()=>open=='w',
  panel:html=>{if(st!=1||busy)return false;closeP();open='w';const p=$('pn');p.classList.remove('hide','log');p.innerHTML=html;return true}}});
 // ---------- 7c. SECTION TRAVEL: station <-> forest / city behind a loading screen ----------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -662,6 +662,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
  INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);windSway(t,WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
+ if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;pu.kt.value=FXK.kt*(MAP==3||MAP==4?.25:1); // the overlook is about the distance: less lens blur
@@ -670,7 +671,7 @@ function anim(dt,t){
  PUD.update(WX,0);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  for(const g of GL){if(g.s===bs.beacon)continue;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
- if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*.9*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
+ if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=K.ShiftLeft||K.ShiftRight;
  if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8} // climb poses follow height: reversed going up, held when still
@@ -724,7 +725,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
- figureSpot:()=>CITY?{x:CITY.spawn.x,z:CITY.spawn.z+26}:null,
+ cityOrigin:()=>CITY?CITY.origin:null,boxes:sol,
  audio:(vol,mute)=>{VOL=.9*vol;muted=mute;if(aud.mg)aud.mg.gain.value=muted?0:VOL},sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),calm:v=>{calm=v;pu.kn.value=v?0:FXK.kn;pu.kb.value=v?FXK.kb*.4:FXK.kb},
  audioCtx:()=>AC&&aud.mg?{ac:AC,out:aud.mg}:null,
  arrival(done){CINE=playIntro({T,sc,ren,cam,cp,P,ps,psh,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},

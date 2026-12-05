@@ -6,9 +6,9 @@
 //   Avenue along x=0, cross street along z=9.5, square at the north end. South (+z) leads to the sea.
 //   SW shop row · SE fuel stop and market · NW supermarket, clinic and homes · NE industrial yard
 
-export const BOUNDS = { x0: -150, x1: 150, z0: -190, z1: 169 };
-export const SPAWN = { x: 0, z: 44 };
-export const EXIT = { x: 0, z: 50.5 };
+export const BOUNDS = { x0: -150, x1: 150, z0: -293.6, z1: 169 };
+export const SPAWN = { x: 0, z: -286 };   // foot of the cliff, north: the sea lies ahead (south)
+export const EXIT = { x: 2, z: -293.4 };
 
 // world height of each sprite (the width follows the art)
 export const HEIGHT = {
@@ -65,7 +65,7 @@ export const FENCES = [
   ['p28', 11, 49.6, 'x', 6], ['p29', 37.4, 49.6, 'x', 2], ['p34', 45.6, 31, 'z', 6],     // back of the market
   ['p29', -46, 15.9, 'x', 2], ['p39', -23, -37.5, 'x', 1], ['p32', -21.5, -14.9, 'z', 1],
 ];
-export const SIGN = { x: -9.4, z: 48.6 };         // the city-limits billboard
+export const SIGN = { x: -9.4, z: -186 };         // the city-limits billboard
 
 // street lamps [x, z, dead]; lit ones dim as you come close
 export const LAMPS = [
@@ -128,7 +128,7 @@ export const SUPPLIES = [   // [id from props.js, x, z]
 ];
 
 export const NOTES = [   // [name, x, z, note]
-  ['City-limits sign', -6.2, 49.2, 'The name has been scraped down to bare metal. Someone has painted three question marks over it, carefully, more than once.'],
+  ['City-limits sign', -6.2, -185.4, 'The name has been scraped down to bare metal. Someone has painted three question marks over it, carefully, more than once.'],
   ['Yakitori counter', -20.6, 3.9, 'The grill is cold. Eight skewers are laid out, evenly spaced, as if somebody counted them.'],
   ['Fuel stop', 14, 28.4, 'Every pump stopped on the same reading: 88.7.'],
   ['Supermarket', -13.4, 3.9, 'Behind the glass every shelf is faced and full. Every price card is blank.'],

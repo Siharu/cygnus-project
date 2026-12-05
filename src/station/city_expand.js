@@ -147,7 +147,7 @@ export function expand(seed = 0x5EA17) {
 
   // ---------- ruined blocks beyond the walk limits (north, west, east) ----------
   const tall = ['p1', 'p6', 'p8', 'p2', 'p3', 'p7', 'p18'], low = ['p25', 'p27', 'p39', 'p32'];
-  for (let x = -164, i = 0; x < 168; x += 11.5, i++) out.backdrop.push([tall[i % 7], x, -199 - (i % 3), i % 2]);
+  for (let x = -164, i = 0; x < 168; x += 11.5, i++) if (Math.abs(x) > 34) out.backdrop.push([tall[i % 7], x, -199 - (i % 3), i % 2]); // open where the trail comes in
   for (let z = -188, i = 0; z < 108; z += 11.5, i++) { out.backdrop.push([tall[(i + 3) % 7], -160 - (i % 2) * 2, z, i % 2]); out.backdrop.push([low[i % 2], 160 + (i % 2) * 3, z]); }
   return out;
 }

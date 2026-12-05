@@ -16,7 +16,7 @@ export const OBJECTIVES = [
   { id: 'OP-08', title: 'Station map checked', hint: 'It is in the briefing office.', needs: ['OP-07'], done: f => f.mapSeen },
   { id: 'OP-09', title: 'Left the known ground', hint: 'Leave the base. The unmarked road is one way.', needs: ['OP-08'], done: f => f.beyond },
   { id: 'OP-10', title: 'Found what the map leaves out', hint: 'Go and see for yourself. Examine something there.', needs: ['OP-09'], done: f => f.cityRecorded },
-  { id: 'OP-11', title: 'The figure', hint: 'Watch, keep your distance, approach or withdraw. C to move quietly.', needs: ['OP-10'], done: f => f.encounter },
+  { id: 'OP-11', title: 'The figure', hint: 'There is someone in the city.', needs: ['OP-10'], done: f => f.encounter },
   { id: 'OP-12', title: 'Field report sent', hint: 'Compose at the Logbook, transmit from the station terminal.', needs: ['OP-11'], done: f => f.fieldReport },
 ];
 export const OPTIONAL = [

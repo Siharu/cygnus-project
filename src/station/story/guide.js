@@ -44,7 +44,7 @@ export function guide(S, where) {
   if (!('OP-08' in d)) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
   if (!('OP-09' in d)) return step('Check the ground', 'Follow the unmarked road past the station.', spot(0, 32, 33.5));
   if (!('OP-10' in d)) return where.map === 2 ? step('Look closer', 'Examine something here.', { map: 2, room: -1, nearest: true }) : step('Find a way down', 'There are lights below. Get closer.', { map: 2, room: -1 });
-  if (!('OP-11' in d)) return f.sighted ? step('Someone is there', 'Watch, approach or withdraw. C moves quietly.') : step('Keep moving', 'Walk the streets. Stay alert.', { map: 2, room: -1, figure: true });
+  if (!('OP-11' in d)) return f.sighted ? step('Someone is there', 'Go and speak to him.', { map: 2, room: -1, figure: true }) : step('Keep moving', 'Walk the streets. Stay alert.', { map: 2, room: -1, figure: true });
   if (!('OP-12' in d)) {
     const out = S.msgs.filter(m => m.dir === 'out' && m.type !== 'reply' && m.type !== 'station');
     if (out.some(m => m.state === 'Transmitting')) return step('Sending report', 'Wait for the relay.');

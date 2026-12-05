@@ -9,16 +9,18 @@
 //   CITY.objects (examine points)  .notes  .exit  .sign  .spawn  .bounds  .amb  .fog  .fogD  .ground  .habitat
 //   CITY.view(P, now) -> 1 if the camera should face the sea, else 0
 //   CITY.update(t, dt, P, { cam, camPos, view, fog, rain, flash })   CITY.setVisible(bool)   CITY.wrong(P) -> 0..1 screen wrongness
+import { cliffFoot } from './city_cliff.js';
 import { CAT } from './city_catalog.js';
 import * as L from './city_layout.js';
 import { PROPS, PROP_SIZE } from './props.js';
 import { retouch, straighten, GLARE } from './city_shade.js';
 import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
 import { createSea } from './city_sea.js';
+import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
-const GX0 = -192, GX1 = 192, GZ0 = -224, GZ1 = SHORE.water + 8;        // the sand carries on under the shallows
+const GX0 = -192, GX1 = 192, GZ0 = -320, GZ1 = SHORE.water + 8;        // the sand carries on under the shallows
 
 // size of a corrected sprite in the world: L.HEIGHT is the height of the art as drawn, in units
 function dims(k) { const m = CAT[k], unit = L.HEIGHT[k] / m.h; return { m, unit, w: m.W * unit, h: m.H * unit }; }
@@ -53,7 +55,8 @@ export async function buildCity(ctx, progress = () => {}) {
   };
 
   // ---------- registries ----------
-  const E = expand();
+  const E = expand(), NORTH = approach();
+  for (const k of ['green', 'props', 'fences', 'lamps', 'buildings', 'rubble']) E[k] = [...E[k], ...NORTH[k]];
   const spr0 = SPR.length, lt0 = LT.length;
   const grp = new T.Group(); grp.visible = false; sc.add(grp);   // ground and light effects
   const flares = [];
@@ -165,7 +168,7 @@ export async function buildCity(ctx, progress = () => {}) {
     if (h >= 3.5) fadeable(s);
     shadows.push({ x, z, rx: s.userData.w * .2, rz: s.userData.w * .16, ht: h });
   };
-  for (const [k, x, z, h] of [...L.GREEN, ...E.green]) { green(k, x, z, h); if (h >= 5) circ.push({ x: OX + x, z: OZ + z, r: .6 }); }
+  for (const [k, x, z, h] of [...L.GREEN, ...E.green]) { green(k, x, z, h); if (h >= 5 && (z > CITY_EDGE || Math.abs(x - trailX(z)) < 12)) circ.push({ x: OX + x, z: OZ + z, r: .6 }); }
   for (const [k, x, z, s] of [...L.RUBBLE, ...E.rubble]) { const m = META[k]; if (!m) continue; green(k, x, z, m.h * s); circ.push({ x: OX + x, z: OZ + z, r: m.w * s * .28 }); }
   const blocked = (x, z, pad) => sol.some(s => Math.abs(OX + x - s.x) < s.rx + pad && Math.abs(OZ + z - s.z) < s.rz + pad) || circ.some(c => Math.hypot(OX + x - c.x, OZ + z - c.z) < c.r + pad);
   const onRoad = (x, z) => Math.abs(x) < 8.8 && z > -15 || z > 3 && z < 16 || Math.abs(x) < 19 && z > -49 && z < -13 || Math.abs(x) < 8.8 && z < -54 || ROADS_X.some(r => Math.abs(x - r) < 7) || ROADS_Z.some(r => Math.abs(z - r) < 7);
@@ -220,7 +223,8 @@ export async function buildCity(ctx, progress = () => {}) {
   const objects = [], notes = [];
   for (const [name, x, z, note] of [...L.NOTES, ...SHORE_NOTES]) { const q = { x: OX + x, z: OZ + z, n: name, note }; objects.push(q); notes.push(q); }
   const exit = { x: OX + L.EXIT.x, z: OZ + L.EXIT.z };
-  objects.push({ x: exit.x, z: exit.z, n: 'Road back to WNCORE Station', t: 'f', to: 0 });
+  cliffFoot({ T, grp, ox: OX, oz: OZ, ropeX: L.EXIT.x, IM });
+  objects.push({ x: exit.x, z: exit.z, n: 'Climb the rope back up', t: 'f', to: 0 });
   const supplies = PROPS.flat();
   for (const [id, x, z] of L.SUPPLIES) {
     const p = supplies.find(q => q.id === id);
@@ -324,10 +328,19 @@ export async function buildCity(ctx, progress = () => {}) {
     for (let i = 0; i < 3; i++) blades(x + rr(-1, 1), SHORE.sand + rr(-.3, edge - SHORE.sand), rr(.5, 1.3), 26);
     if (R() < .3) blades(x, edge + rr(.5, 4), rr(.3, .7), 12);
   }
+  // the way in from the north: leaf litter and soil under the trees, a worn trail, then broken road and paving
+  const grass = (x0, z0, x1, z1) => paint(x0, z0, x1, z1, (g, cx, cz) => { g.save(); g.beginPath(); g.rect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); g.clip();
+    for (let z = Math.floor(Math.max(z0, cz) / CELL); z * CELL < Math.min(z1, cz + CHUNK); z++) for (let x = Math.floor(Math.max(x0, cx) / CELL); x * CELL < Math.min(x1, cx + CHUNK); x++) g.drawImage(IM['tile_grass' + ((x * 7 + z * 13) & 3)], px(x * CELL), px(z * CELL), px(CELL) + 1, px(CELL) + 1);
+    g.restore(); });
+  grass(GX0, GZ0, GX1, -214);
+  for (let i = 0; i < 700; i++) { const z = rr(-222, -196); blot(rr(-60, 60), z, rr(1, 3.5), 'rgba(46,70,40,' + (.55 * wildness(z - 14)).toFixed(2) + ')'); }
+  for (let i = 0; i < 1500; i++) blot(rr(-60, 60), rr(GZ0, -214), rr(.8, 3), i % 2 ? 'rgba(12,16,12,.38)' : 'rgba(70,56,36,.28)');
+  for (let i = 0; i < 90; i++) { const z = rr(-226, -202), x = rr(-4, 4); fill(x, z, x + rr(.5, 1.8), z + rr(.4, 1.4), 'rgba(40,42,52,.8)'); }   // asphalt breaking up
+  tiles('asphalt', -4.2, -204, 4.2, -193); tiles('pave', -7.5, -202, -4.2, -193); tiles('pave', 4.2, -198, 7.5, -193);
   // cool night wash, darker beyond the walk limit
   fill(GX0, GZ0, GX1, GZ1, 'rgba(14,18,34,.28)');
   const edge = (x0, z0, x1, z1, ax, az, bx, bz) => paint(x0, z0, x1, z1, g => { const gr = g.createLinearGradient(px(ax), px(az), px(bx), px(bz)); gr.addColorStop(0, 'rgba(6,8,14,0)'); gr.addColorStop(1, 'rgba(6,8,14,.78)'); g.fillStyle = gr; g.fillRect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); });
-  edge(GX0, GZ0, -150, SHORE.sand, -150, 0, -174, 0); edge(150, GZ0, GX1, SHORE.sand, 150, 0, 174, 0); edge(-150, GZ0, 150, -190, 0, -190, 0, -212);
+  edge(GX0, GZ0, -150, SHORE.sand, -150, 0, -174, 0); edge(150, GZ0, GX1, SHORE.sand, 150, 0, 174, 0); edge(-150, GZ0, -52, -190, 0, -190, 0, -212); edge(52, GZ0, 150, -190, 0, -190, 0, -212);
   // cast and contact shadows
   for (const s of shadows) {
     if (s.rect) {
@@ -367,11 +380,12 @@ export async function buildCity(ctx, progress = () => {}) {
     const o = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, color, depthWrite: false, depthTest: false }));
     o.position.set(OX, -.01, OZ + z); o.renderOrder = order; o.frustumCulled = false; grp.add(o);
   };
-  flat(1400, 700, SHORE.sand - 350, 0x1c2029, -101);
+  flat(1400, 900, SHORE.sand - 450, 0x1c2029, -101);
   flat(1400, GZ1 - SHORE.sand, (GZ1 + SHORE.sand) / 2, 0x3a3236, -101);
   // the sea itself, and no walking into it except along the pier
   const sea = createSea({ T, grp, ox: OX, oz: OZ, water: SHORE.water, pierW: SHORE.pierW, pierEnd: SHORE.pierEnd, aniso });
   for (const side of [-1, 1]) sol.push({ x: OX + side * (SHORE.pierW + 100), z: OZ + SHORE.water + 29, rx: 100, rz: 29.4 });
+  for (const side of [-1, 1]) sol.push({ x: OX + side * (HALF + 90), z: OZ + (L.BOUNDS.z0 + CITY_EDGE) / 2, rx: 90, rz: (CITY_EDGE - L.BOUNDS.z0) / 2, edge: 1 });
   // each city sprite only ever needs the lights that can reach it
   const cityLights = LT.slice(lt0);
   const light = () => { for (const s of SPR.slice(spr0)) { const u = s.userData; u.L = cityLights.filter(l => Math.hypot(u.x - l.x, u.z - l.z) < l.R); u.city = true; } };
@@ -388,7 +402,7 @@ export async function buildCity(ctx, progress = () => {}) {
 
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
   return {
-    objects, notes, habitat, exit, ground: null,
+    objects, notes, habitat, exit, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
     view(P, now) { return P.z - OZ > (now ? 121 : 123.5) ? 1 : 0; },
     sign: { x: OX + L.SIGN.x + 3.2, z: OZ + L.SIGN.z + .6 },
@@ -399,6 +413,12 @@ export async function buildCity(ctx, progress = () => {}) {
     setVisible(v) { grp.visible = v; },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
+      // air, haze and sound change with the ground: close green forest -> hard open streets
+      const w = wildness(P.z - OZ), mix = (a, b) => a + (b - a) * w;
+      this.urban = 1 - w;
+      this.fog = (Math.round(mix(29, 16)) << 16) | (Math.round(mix(29, 32)) << 8) | Math.round(mix(46, 34));   // 0x1d1d2e in town
+      this.fogD = mix(.0128, .0165);
+      Object.assign(this.air, { shelter: mix(1, .75), hiss: mix(1.3, .6), patter: mix(.75, 1.4), roar: mix(1, .8), wind: mix(.9, .75) });
       stream(P.x - OX, P.z - OZ - 6, e.view || P.z - OZ > 112 ? 105 : 62, 1);
       sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud);
       const reach = e.view ? 140 : 62;

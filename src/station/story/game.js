@@ -146,9 +146,8 @@ export function createGame(api) {
       if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
       if (a.map === 0 && a.room === 0 && !('OP-01' in S().done)) beat('inside', 'Nobody here.');
       if (scouting && !a.open) { scouting.t -= dt; if (scouting.t <= 0) finishScout(); }
-      const spawn = api.figureSpot();
-      const r = enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!spawn, spawn, P: api.P, sneak, swinging: a.swinging, col: api.col, rain: obsedia });
-      if (r === 'retreat') api.retreat();
+      const origin = api.cityOrigin();
+      enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!origin, origin, boxes: api.boxes, P: api.P });
       // Shu: a vague warning when something is close. No direction, count or distance.
       scentT -= dt;
       if (S().companion === 'Shu' && enc.active && scentT <= 0) { const d = Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z); if (d < 26 && Math.random() < .85) { ui.notify('Shu stops, ears flat, and tests the air.'); story.flag('scent'); scentT = 14; } else scentT = 3; }

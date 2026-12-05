@@ -68,7 +68,7 @@ export function createCompass({ T, cam, ctx }) {
     get id() { return id; },
     update(P, visible) {
       hud.classList.toggle('hide', !visible.hud);
-      cam.getWorldDirection(fwd); if (Math.hypot(fwd.x, fwd.z) > .05) head = bearing(fwd.x, fwd.z);
+      cam.getWorldDirection(fwd); if (Math.hypot(fwd.x, fwd.z) > .05) head = (bearing(fwd.x, fwd.z) + (ctx.turn?.() || 0)) % 360;   // a zone may face another way round
       const t = id && visible.hud && ctx.route(id);
       if (!t || !visible.mark) { mark.classList.add('hide'); north(); return; }
       const d = Math.hypot(t.x - P.x, t.z - P.z);
@@ -76,7 +76,7 @@ export function createCompass({ T, cam, ctx }) {
       a.set(P.x, .08, P.z).project(cam); b.set(t.x, .08, t.z).project(cam);
       let dx = (b.x - a.x) * innerWidth / 2, dy = (a.y - b.y) * innerHeight / 2;
       if (Math.hypot(dx, dy) < .5) { dx = 0; dy = -1; }
-      draw(bearing(t.x - P.x, t.z - P.z));
+      draw((bearing(t.x - P.x, t.z - P.z) + (ctx.turn?.() || 0)) % 360);
       mark.classList.remove('hide');
       label.textContent = t.final ? name : t.label; distEl.textContent = Math.round(d) + 'm';
       const on = Math.abs(b.x) < .85 && Math.abs(b.y) < .8;
