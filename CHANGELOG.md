@@ -3,6 +3,19 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-05] — Weather, the walk into the city, interiors, forum computer
+
+### Changed
+- Black rain, lightning, wet ground and puddles overhauled. The operators' cottage can be entered; Shu and Bimo start shut inside station buildings.
+- The rope from the overlook now lands at the foot of a cliff at the north end of the city. The way in runs through overgrown forest and outskirts, toward the sea.
+- The stranger answers the question by walking away, and disappears only once a building hides him. His old charge is removed.
+- Interiors: flat floors in five rooms, walls no longer cut furniture, fixtures sit below the wall tops, some furniture moved.
+- The operator forum is shown on the station computer's screen, from the Drifter's point of view.
+
+### Notes
+- This build is Act One, Part 1. See `PLAN.md` for what comes next.
+
+---
 ## [2026-12-02e] — Arrival cinematic, WNCORE receiver, field discussion board
 
 ### Changed

@@ -97,6 +97,18 @@
 
 ---
 
+## Story plan
+
+**Act One, Part 1 is the current release.** It ends when the field report is received and the south trail is pointed out. Part 2 waits for a new area inside the Silvan forest, which is not built yet: Silvan is currently a large forest with little to do in it.
+
+Planned, not built:
+
+- **The four operators:** footprints near the meadow, giving the impression that they went that way.
+- **The other mysteries:** held for later parts. Do not raise or answer them now. This includes opening "The Unknown Man" in the Logbook (his record is already filed under it).
+- **Silvan:** a new area with its own character.
+
+The operator forum thread that mentions Incident Zero stays as written (author's decision).
+
 ## On hold
 
 | Item | Why |

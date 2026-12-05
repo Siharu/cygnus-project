@@ -31,6 +31,8 @@ const RULES = '<ol><li>This terminal is read only. Replying requires an operator
 export function forumView(arg, read) {
   const tab = BOARDS.some(b => b[0] === arg.tab) ? arg.tab : 'active', f = FORUM.find(f => f.id === arg.id);
   const body = f ? thread(f, arg) : tab === 'archive' ? archive(arg, read) : tab === 'rules' ? RULES : list(FORUM.filter(f => tab === 'active' || BOARD_OF[f.id] === tab), read);
-  return `<div class="board${arg.dark ? ' crt' : ''}"><header><div><b>WNCORE NETWORK</b><span>FIELD DISCUSSION BOARD</span></div><small>node: STATION 01 · read only · local copy</small>${btn('close', '[close]', 'link x')}</header>
-<nav>${BOARDS.map(([k, n]) => '[' + btn('mon:' + k, n, 'link' + (k === tab ? ' on' : '')) + ']').join(' ')} <span class="skin">[${btn('skin', arg.dark ? 'paper' : 'terminal', 'link')}]</span></nav><main>${body}</main></div>`;
+  // the Drifter's own view: the board running on the station computer's screen
+  return `<div class="pc"><div class="mon"><div class="glass"><div class="board${arg.dark ? ' crt' : ''}"><header><div><b>WNCORE NETWORK</b><span>FIELD DISCUSSION BOARD</span></div><small>node: STATION 01 · read only · local copy</small>${btn('close', '[close]', 'link x')}</header>
+<nav>${BOARDS.map(([k, n]) => '[' + btn('mon:' + k, n, 'link' + (k === tab ? ' on' : '')) + ']').join(' ')} <span class="skin">[${btn('skin', arg.dark ? 'paper' : 'terminal', 'link')}]</span></nav><main>${body}</main></div></div><div class="chin" aria-hidden="true"><span class="plate">WNCORE · STATION 01</span><i></i><i></i><b></b></div></div>
+<span class="stand" aria-hidden="true"></span></div>`;
 }

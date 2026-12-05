@@ -93,6 +93,10 @@ A look at the characters, environments, and sprite libraries behind the field bu
 
 > **Gameplay footage:** The live build is playable at [drifter-tale.vercel.app](https://drifter-tale.vercel.app). A recorded in-game GIF or screenshot has not yet been added to the repository; the animated image above is a character-sprite preview, not a gameplay capture.
 
+## ▸ WHERE THE STORY STANDS
+
+The current build is **Act One, Part 1**. Part 2 will follow once a new area in Silvan is built.
+
 ## ▸ WHAT YOU CAN EXPLORE
 
 | LOCATION | TRANSMISSION NOTES |
@@ -101,7 +105,7 @@ A look at the characters, environments, and sprite libraries behind the field bu
 | **Relay Tower** | Three cutaway rooms: Control, Equipment, and Briefing. Each has its own layout, lighting, props, and points of interest. |
 | **Station Buildings** | Walk-in interiors for the utility shed, maintenance depot, water tower, watchtower, checkpoint booth, and collapsed building. |
 | **Silvan** | A separate forest region with a winding river, three bridges, a trail, eight examinable landmarks, lanterns, sun shafts, and river ambience. |
-| **???** (section 03) | A city with its name scraped off, reached by the unmarked road south of the east end of the station road. A shop street, fuel stop and market, supermarket, clinic, homes, an industrial yard and a square, with ten places to examine and six supplies. Exteriors only. |
+| **???** (section 03) | A city with its name scraped off, reached by rope from the overlook at the end of the unmarked road. An overgrown walk leads into a shop street, fuel stop and market, supermarket, clinic, homes, an industrial yard and a square. Exteriors only. |
 | **The Grassland** | A meadow south of the station road, with four animated grass types and loose vegetation across the open ground. |
 
 ## ▸ SYSTEMS ONLINE
