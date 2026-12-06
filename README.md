@@ -173,7 +173,6 @@ cygnus-project/
 ├── index.html                  # Game entry point
 ├── vercel.json                 # Static deployment and routing
 ├── src/
-│   ├── WNCORE_Station_01.html  # Original single-file build / reference
 │   └── station/
 │       ├── main.js             # Game loop, player, overworld, HUD, audio
 │       ├── assets.js           # Runtime asset map
@@ -197,11 +196,7 @@ cygnus-project/
 │   ├── HUB/                     # Building and interior asset collections
 │   └── ...                      # Source libraries, atlases, and animation packs
 ├── scripts/
-│   ├── modularize.py            # Original modularisation helper
 │   └── city_catalog.py          # Measures city art and angle corrections, paints the ??? sign
-├── install_checkpoint.py        # Checkpoint installer
-├── install_interiors.py         # Building-interior installer
-├── process_city_assets.py       # City sprite processing utility
 ├── city_sizes.json              # Real-world size reference for city assets
 ├── CHANGELOG.md
 └── LICENSE

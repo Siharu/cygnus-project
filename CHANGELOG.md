@@ -3,6 +3,20 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-06] — Forum login, repository clean-up
+
+### Added
+- An operator login panel on the forum. It refuses for now; nothing is locked behind it yet.
+
+### Removed
+- Redundant `.zip` asset packs that are already unpacked in the repository.
+- The old single-file build `src/WNCORE_Station_01.html` and the script that split it.
+- The one-time Shu and Bimo extraction script and workflow, and the stray `lib/u`.
+
+### Notes
+- Git history still holds the removed files. Some notes and manifests under `assets/` still name the removed archives.
+
+---
 ## [2026-12-05] — Weather, the walk into the city, interiors, forum computer
 
 ### Changed
