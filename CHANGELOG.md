@@ -1,6 +1,12 @@
-# DRIFTER'S TALE — CHANGELOG
+# A DIFFERENT SKY — CHANGELOG
 
-Notable changes to the **Drifter's Tale** field build, newest first.
+Notable changes to the **A Different Sky** field build, newest first.
+
+---
+## [2026-12-06c] — New name
+
+### Changed
+- The game is now called **A Different Sky** (formerly Drifter's Tale). Older entries and the live address keep the old name.
 
 ---
 ## [2026-12-06b] — Clearer skies

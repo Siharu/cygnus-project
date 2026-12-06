@@ -1,6 +1,6 @@
 <div align="center">
 
-# DRIFTER'S TALE
+# A DIFFERENT SKY
 
 ### CYGNUS SIGNAL SERIES · FIELD BUILD 01
 
@@ -32,7 +32,7 @@
 
 ## ▸ THE FIELD
 
-**Drifter's Tale** is an atmospheric, isometric HD-2D exploration game set at WNCORE Station 01, inside the **Cygnus Signal Series** universe.
+**A Different Sky** is an atmospheric, isometric HD-2D exploration game set at WNCORE Station 01, inside the **Cygnus Signal Series** universe.
 
 Walk the station grounds. Look inside the buildings. Read the traces people left behind. Follow the road into Silvan, listen to the radio, and work out why the station is still transmitting.
 
@@ -232,6 +232,6 @@ Released under the MIT License. See [LICENSE](LICENSE).
 
 *Somewhere, a receiver is still on.*
 
-<sub>DRIFTER'S TALE · WNCORE STATION 01 · 88.7 FM</sub>
+<sub>A DIFFERENT SKY · WNCORE STATION 01 · 88.7 FM</sub>
 
 </div>

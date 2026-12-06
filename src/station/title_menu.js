@@ -47,7 +47,7 @@ export function createTitleMenu({ game, start, touch }) {
       <h3>Controls</h3><dl>${(touch ? TAPS : KEYS).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`, !keep);
     if (keep) { panel.querySelector('.body').scrollTop = top; panel.querySelector(keep)?.focus({ preventScroll: true }); }
   }
-  const credits = () => show('Credits', `<h3>Drifter's Tale</h3><p>Cygnus Signal Series<br>Haru Nexis Studio</p><p>Released under the MIT Licence.<br>Copyright © 2026 webdevtestwub (see LICENSE).</p>
+  const credits = () => show('Credits', `<h3>A Different Sky</h3><p>Cygnus Signal Series<br>Haru Nexis Studio</p><p>Released under the MIT Licence.<br>Copyright © 2026 webdevtestwub (see LICENSE).</p>
     <h3>Third party</h3><p>three.js r128 — © 2010–2021 Three.js Authors, MIT.</p><p>Pixelify Sans and Silkscreen fonts — SIL Open Font Licence (licence texts in story/fonts).</p><p>VT323 font — served by Google Fonts.</p>`);
   function exit() {
     show('Exit to desktop', '<p>Closing…</p>');

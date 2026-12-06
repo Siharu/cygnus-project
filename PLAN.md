@@ -1,4 +1,4 @@
-# DRIFTER'S TALE — Foundation Plan
+# A DIFFERENT SKY — Foundation Plan
 
 > **For agentic workers:** work through this task by task (`superpowers:executing-plans` or `superpowers:subagent-driven-development`). Tick each box when it is done.
 
