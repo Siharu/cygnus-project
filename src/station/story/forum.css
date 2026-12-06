@@ -30,6 +30,11 @@ body #sui.s-forum{width:100vw;height:100dvh;max-width:none;max-height:none;backg
 #sui .board header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:6px 10px;border-bottom:2px solid var(--id)}
 #sui .board header b{font:bold 18px "Courier New",monospace;color:var(--id);margin:0 10px 0 0}
 #sui .board header span{font:bold 12px "Courier New",monospace}
+#sui .board header .acts{display:flex;gap:10px}
+#sui .board .login{max-width:340px;margin:18px auto;padding:12px 16px;border:1px solid currentColor}
+#sui .board .login dl{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+#sui .board .login dt,#sui .board .login dd{margin:0}
+#sui .board .login .field{border:1px solid currentColor;padding:2px 6px;opacity:.55}
 #sui .board header small{color:inherit;margin-right:auto;opacity:.75}
 #sui .board nav{padding:4px 10px;border-bottom:1px solid var(--line);font-size:.95em}
 #sui .board main{flex:1;min-height:0;overflow:auto;margin:8px;padding:8px;background:var(--panel);border:1px solid var(--line);touch-action:pan-y}
