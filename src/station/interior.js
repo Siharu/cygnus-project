@@ -10,6 +10,7 @@
 import { LAYOUT } from './interior_layout.js';
 import { PROPS, PROP_SIZE } from './props.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
+import { contactShadow } from './contact_shadow.js';
 const purl = k => new URL('../../assets/game/props/' + k + '.png', import.meta.url).href;
 
 const url = k => new URL('../../assets/game/interior/' + k + '.png', import.meta.url).href;
@@ -64,6 +65,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }   // never in front of anything inside
     else if (it.layer == 'wallart') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { s.visible = true; });
+    contactShadow(T, R, it, d);
     R.add(s); return s;
   };
   const mkGlow = (R, g) => {

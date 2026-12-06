@@ -3,6 +3,15 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-06d] — Interior contact shadows
+
+### Added
+- Soft contact shadows under floor-standing furniture in all interiors, so pieces sit on the floor.
+
+### Limits
+- Outdoor areas still use their own separate shadow handling.
+
+---
 ## [2026-12-06c] — New name
 
 ### Changed

@@ -7,6 +7,7 @@
 
 import { HUB } from './interiors_hub_layout.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
+import { contactShadow } from './contact_shadow.js';
 const url = k => new URL('../../assets/game/interior_hub/' + k + '.png', import.meta.url).href;
 
 export function createBuildingInterior(T, sc, IX, IZ, sol) {
@@ -57,6 +58,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }
     else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { s.visible = true; });
+    contactShadow(T, g, it, d);
     g.add(s); return s;
   };
   // floor tiles are laid as real flat squares: the top face of the drawing (its four corners found from the alpha) is
