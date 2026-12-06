@@ -40,15 +40,15 @@ for (const s of Object.values(S)) s.black ??= 0;
 // where each condition can go next (weights) and how long it lasts (seconds)
 const NEXT = {
   clear:   { cloudy: .6, mist: .4 },
-  cloudy:  { clear: .35, overcast: .35, mist: .1, drizzle: .2 },
-  overcast:{ cloudy: .3, drizzle: .35, rain: .35 },
-  mist:    { clear: .4, cloudy: .4, overcast: .2 },
+  cloudy:  { clear: .46, overcast: .24, mist: .08, drizzle: .22 },
+  overcast:{ cloudy: .32, drizzle: .35, rain: .33 },
+  mist:    { clear: .46, cloudy: .34, overcast: .2 },
   drizzle: { overcast: .3, rain: .5, mist: .2, black: .08 },
   rain:    { drizzle: .4, storm: .3, overcast: .3, black: .14 },
   storm:   { rain: .8, drizzle: .2, black: .1 },
   black:   { rain: .6, drizzle: .4 }
 };
-const HOLD = { clear: [70, 130], cloudy: [40, 90], overcast: [40, 90], mist: [50, 100], drizzle: [40, 80], rain: [60, 120], storm: [35, 70], black: [45, 80] };
+const HOLD = { clear: [105, 178], cloudy: [40, 90], overcast: [40, 90], mist: [50, 100], drizzle: [40, 80], rain: [60, 120], storm: [35, 70], black: [45, 80] };
 const AIR = { shelter: 1, hiss: 1, patter: 1, roar: 1, wind: 1 }; // open paved ground: the station
 const NUM = ['cloud', 'rain', 'fogM', 'fogW', 'hemi', 'sun', 'wind', 'mist', 'shaft', 'black'];
 const rand = ([a, b]) => a + Math.random() * (b - a);

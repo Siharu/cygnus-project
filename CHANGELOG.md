@@ -3,6 +3,12 @@
 Notable changes to the **Drifter's Tale** field build, newest first.
 
 ---
+## [2026-12-06b] — Clearer skies
+
+### Changed
+- Clear weather now takes about 20% of play time (was about 11%), so the moon shows more often. Rain and drizzle stay a large part of the weather.
+
+---
 ## [2026-12-06] — Forum login, repository clean-up
 
 ### Added
