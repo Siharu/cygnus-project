@@ -32,6 +32,11 @@ void main(){vec3 v=normalize(d);float cv=clamp(max(uCloud,uRain)*1.3,0.,1.);vec3
  vec3 cc=mix(mix(vec3(.055,.05,.10),fog2+vec3(.06,.06,.1),cv),vec3(.30,.25,.40),exp(-m*3.5)*(.35+.65*(1.-cv)));
  c=mix(c,cc,cl*(.82+.15*cv)*smoothstep(.015,.09,y));
  c=mix(c,fog2*.85,smoothstep(.55,1.,cv)*.5*smoothstep(.0,.5,y));
+ // heavy cloud: a thick, billowing deck that closes the sky as it rains: dark bellies, pale crests, slowly rolling
+ float cd=smoothstep(.45,1.,cv);vec2 q2=vec2(atan(v.x,v.z)*3.+uT*.008,y*8.);
+ float bil=fb(q2*vec2(1.,1.5)+vec2(2.,7.))*.65+fb(q2*vec2(2.6,3.4)+vec2(uT*.02,1.))*.35,lit=fb(q2*vec2(.8,1.2)+vec2(-uT*.006,19.));
+ vec3 belly=mix(vec3(.035,.045,.06),fog2*.5,smoothstep(.2,.8,lit)),crest=fog2*1.25+vec3(.05,.06,.07);
+ c=mix(c,mix(belly,crest,smoothstep(.35,.85,bil)),cd*smoothstep(.0,.05,y)*(.62+.35*smoothstep(.3,.7,bil)));
  c=mix(c,vec3(.09,.07,.13),lo*.6*smoothstep(.0,.03,y)*(1.-smoothstep(.07,.17,y)));
  c+=uFlash*vec3(.35,.38,.5)*(.4+cl);
  gl_FragColor=vec4(c,1.);}`,

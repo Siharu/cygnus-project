@@ -189,7 +189,8 @@ export async function buildForest(ctx, progress) {
   { const x = -30, s = -SIDE(x), p = landmark(x, s, 4.2, { n: 'Mossy boulder', note: 'A frequency is scratched into the moss: 88.7. The cuts are fresh.' }); rock('rok_05', p[0], p[1], .034, { r: META.rok_05.w * .034 * .3, sh: .35 }); }
   { const x = 34, s = -SIDE(x); const p = landmark(x, s, 3.6, { n: 'Still water', note: 'The current slows here. Something large turned in the dark, and the reeds are still swaying.' }); rock('rok_09', p[0], p[1], .02, { sh: .2 }); }
   { const x = 94, s = SIDE(x), p = landmark(x, s, 5.2, { n: 'Hollow banyan', note: 'Cassette tape is wound through the roots. The label says: 88.7, side B.' }); put('fol_banyan_tree', p[0], p[1], 19, { r: .9, sp: 3, sh: .24, sa: .55 }); }
-  { const p = landmark(112, SIDE(112), 3.0, { n: 'Sealed trail', note: 'The roots are knotted shut across the path. Beyond them the signal thins to nothing.' }); rock('rok_02', p[0] - 1.5, p[1], .028, { r: META.rok_02.w * .028 * .3 }); rock('rok_03', p[0] + 1.5, p[1] + .5, .026, { r: META.rok_03.w * .026 * .3 }); }
+  { const p = landmark(112, SIDE(112), 3.0, { n: 'Sealed trail', note: 'The roots are knotted shut across the path. Beyond them the signal thins to nothing.' }); rock('rok_02', p[0] - 1.5, p[1], .028, { r: META.rok_02.w * .028 * .3 }); rock('rok_03', p[0] + 1.5, p[1] + .5, .026, { r: META.rok_03.w * .026 * .3 });
+    FOB.push({ x: OX + p[0] + 2.8, z: OZ + p[1] - .6, n: 'Wet road beyond the roots', t: 'f', to: 5 }); }   // the way on: a gap where the roots part (rainroad.js)
   BR.forEach((b, i) => FOB.push({ x: OX + b.cx, z: OZ + b.cz, n: ['Plank bridge', 'Rope bridge', 'Old crossing'][i], note: ['The planks were mended recently. The nails are still bright.', 'The rail is worn smooth on one side only. Someone crosses here every day.', 'It holds. It should not hold. You decide not to look down.'][i] }));
 
   await report(.46, 'Laying the ground…');

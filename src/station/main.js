@@ -79,9 +79,10 @@ ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domE
 const FOG=0x182836,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.0165);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt}};
-pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt;varying vec2 u;
+const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0}};
+pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark;varying vec2 u;
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
 float b=smoothstep(.16,.5,abs(u.y-.5))*kt;vec3 c=vec3(0.),l=vec3(0.);
 for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j));c+=texture2D(t,uv+o*px*b).rgb;l+=max(texture2D(t,uv+o*px*4.).rgb-.42,0.);}
@@ -89,6 +90,8 @@ c/=25.;l/=25.;c+=l*kb;
 vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));wg+=max(texture2D(t,uv+d*px*18.).rgb-.3,0.)+max(texture2D(t,uv+d*px*40.).rgb-.3,0.);}c+=wg/16.*kg*vec3(1.,.95,.9);
 float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);
 c*=.4+.6*(1.-smoothstep(.35,.95,length(u-.5)*1.25));
+vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4.)*.3+vn(cu*4.3+9.)*.15; // dense cloud overhead: the light drops, and heavier cloud drifts over in slow, soft shadows
+c*=1.-dark*(.3+.24*smoothstep(.32,.7,cn));c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.92,1.,1.06),dark*.3);
 float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.92-wrong*.4);c+=vec3(-.012,.014,.026)*(1.-lu)*2.;c+=vec3(.03,.012,-.01)*smoothstep(.45,1.,lu);c=c*.93+vec3(.028,.042,.052);
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
@@ -251,11 +254,11 @@ createCompanion({T,sc,pmat}).then(c=>{SHU=c}).catch(e=>console.warn('companion',
 const shuElev=(x,z)=>MAP==1&&FST?FST.elev(x,z):0;
 function shuClamp(o){ // same walk limits as the player: current room, Silvan / city bounds, or the station
  if(IN>=0){o.x=Math.max(IX-IRX,Math.min(IX+IRX,o.x));o.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,o.z))}
- else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z))}
+ else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(MAP==5&&RR)RR.col(o)}
  else{o.x=Math.max(-BOUND,Math.min(BOUND,o.x));o.z=Math.max(-BOUND,Math.min(BOUND,o.z))}}
 function col(o,r){for(const s of sol){const dx=o.x-s.x,dz=o.z-s.z,hx=s.rx+r,hz=s.rz+r;if(Math.abs(dx)<hx&&Math.abs(dz)<hz){const px=hx-Math.abs(dx),pz=hz-Math.abs(dz);if(px<pz)o.x+=dx<0?-px:px;else o.z+=dz<0?-pz:pz}}
  for(const c of circ){const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m&&d>0){o.x+=dx/d*(m-d);o.z+=dz/d*(m-d)}}
- if(MAP==1&&FST)FST.col(o,r)}
+ if(MAP==1&&FST)FST.col(o,r);if(MAP==5&&RR)RR.col(o)}
 // colliders for trees etc. were pushed via circ in place(); building footprints in sol
 // ---------- 4c. bake ground, lights, glows ----------
 await new Promise(r=>requestAnimationFrame(r));
@@ -341,8 +344,8 @@ const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  return H})();
 const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx}),null,null]; // [station, forest, city]
 // ---------- 7. UI ----------
-let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
-const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:null;
+let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
+const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:null;
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
 const BTXT=['...this is WNCORE.\nThe signal reaches those who are still listening.\nStay safe, Drifter.','...station check. All relays answering.\nAll relays answering\nexcept one.','WNCORE registry update.\nIdentified Ghuuls: one hundred and seventy-three.\nA logbook page says two hundred and seventy-three.\nSomeone is rewriting logbooks. Check the hand.','Weather desk. Black rain reported.\nSome call it moon rain. Some, starfall.\nIf you are under it, do not rely on your eyes.','Ground reports: ants, moving north.\nThen birds. Then larger things.\nNobody has reported what is up there.','No traffic from Australia.\nWe are not calling it silence.\nThe carrier is still on.','Archive reading. A cleaning products firm,\na structure on the Moon, the year 2012.\nThe rest of the page is torn off.','Archive reading. Detected 2007. Decoded 2011.\n"They lied to us. Send help."\nThe record does not say who answered.','Notice: counterfeit logbooks in circulation.\nAn owl over a lizard is not proof.\nCheck what you read against what you see.'];
 const o=(id,dx,dz,n,note,t)=>OB.push({x:BLD[id].x+dx,z:BLD[id].z+dz,n,note,t});
@@ -529,6 +532,7 @@ function route(id){
  if(MAP==0)return w.map==2?via(CG.x,CG.z,'UNMARKED ROAD'):via(TH.x,TH.z,'SILVAN ENTRANCE');
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const q=FIELD.objects[w.map==1?1:0];return via(q.x,q.z,w.map==1?'FOREST TRAIL':'BACK TO STATION')}
+ if(MAP==5){const q=RR.objects[0];return via(q.x,q.z,'BACK THROUGH THE ROOTS')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
 function markAt(t){
@@ -545,6 +549,7 @@ function markAt(t){
   else if(MAP==0){const g=tm==2?CG:tm==1?TH:CG;at(g.x,g.z,tm==1?'SOUTH TRAIL':'ROAD')}
   else if(MAP==3){const q=CLIFF.objects[tm==2?0:1];at(q.x,q.z,tm==2?'ROPE':'TO STATION')}
   else if(MAP==4){const q=FIELD.objects[tm==1?1:0];at(q.x,q.z,tm==1?'FOREST':'TO STATION')}
+  else if(MAP==5){const q=RR.objects[0];at(q.x,q.z,'BACK')}
   else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
  if(!m)return null;
  const gy=MAP==1&&FST&&IN<0?FST.elev(m.x,m.z):0;pa.set(m.x,gy+y,m.z).project(cam);
@@ -562,7 +567,8 @@ const SEC=[
  {name:'SILVAN',sub:'Section 02',walk:'Entering the trees…',card:'SILVAN<small>no signal · follow the river</small>'},
  {name:'???',sub:'Section 03',walk:'Climbing down…',card:'???<small>no name on any map</small>'},
  {name:'THE OVERLOOK',sub:'Above Section 03',walk:'Following the unmarked road…',card:'THE OVERLOOK<small>something out there is still lit</small>'},
- {name:'THE MEADOW',sub:'Between the station and Silvan',walk:'Crossing the grass…',card:'THE MEADOW<small>the trees are waiting</small>'}];
+ {name:'THE MEADOW',sub:'Between the station and Silvan',walk:'Crossing the grass…',card:'THE MEADOW<small>the trees are waiting</small>'},
+ {name:'THE WET ROAD',sub:'Beyond Section 02',walk:'Pushing through the roots…',card:'THE WET ROAD<small>the rain has been here a long time</small>'}];
 // Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
 // leaving a map stashes its entries here (sprites hidden, station lamps dimmed) and arriving restores or starts them.
 const WORLD={},ARR={SPR,LT,sol,circ};
@@ -581,14 +587,15 @@ async function travel(to){
   else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
+  else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
   MAP=to;P.vx=P.vz=0;pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
-  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
+  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
   const Z=zone(to);
   if(Z){const at=to==4&&from==1?Z.spawnEnd:Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=from==2||from==3?CG:TH;P.x=g.x;P.z=g.z-3.8}
   if(ropeUp){P.x=CLIFF.rope.x;P.z=CLIFF.rope.z;CLIFF.grabBottom()}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
-  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=to==3||to==4?1:0;dip=0;veil.style.opacity=0;if(to==3||to==4){P.hx=0;P.hz=to==4&&from==1?1:-1;P.dr=0}
+  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=to==3||to==4||to==5?1:0;dip=0;veil.style.opacity=0;if(to==3||to==4||to==5){P.hx=0;P.hz=to==4&&from==1?1:-1;P.dr=0}
   G.arrived(from,to);
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
@@ -612,14 +619,14 @@ const AZ0=Math.PI/4;let dip=0,view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false,w
 const pv=new T.PerspectiveCamera(52,1,.5,900),tgt=new T.Vector3(),look=new T.Vector3();
 const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between you and the camera
 function aim(){ // the isometric camera, a low perspective look south over the water, or one of the overlook's two shots
- if((MAP==3||MAP==4)&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
+ if((MAP==3||MAP==4||MAP==5)&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
  tgt.set(cp.x,0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
  const D=mix(OFF.length(),29),el=mix(Math.atan(Math.SQRT1_2),.075),h=Math.cos(el)*D;
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
  perspective()}
-function perspective(){cam.userData.sea=true;pv.fov=(MAP==3||MAP==4)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
+function perspective(){cam.userData.sea=true;pv.fov=(MAP==3||MAP==4||MAP==5)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
 function climbing(dt){const dir=open||G.open||busy?0:(K.KeyS?1:0)-(K.KeyW?1:0),fast=dir>0&&!!(K.ShiftLeft||K.ShiftRight),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
@@ -660,12 +667,12 @@ function anim(dt,t){
  else{hemi.intensity=.5;dl.intensity=.4}
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
- INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);windSway(t,WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
+ INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P);windSway(t,WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;pu.kt.value=FXK.kt*(MAP==3||MAP==4?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,Math.max(0,(WX.cloud-.4)*1.2)*.55+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}pu.kt.value=FXK.kt*(MAP==3||MAP==4||MAP==5?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  PUD.update(WX,0);
@@ -686,7 +693,7 @@ function anim(dt,t){
  // camera: follow + headroom, frame the mast near the station
  const fz=sm(24,10,dm)*3.2/.816+BIAS;const tx=IN>=0?IX-ICX:P.x-fz,tz=IN>=0?IZ-ICZ:P.z-fz;cp.x+=(tx-cp.x)*Math.min(1,dt*4);cp.z+=(tz-cp.z)*Math.min(1,dt*4);
  if(!!hang!==wasHang){wasHang=!!hang;dip=1} // fade in on the new shot
- const wantView=MAP==3||MAP==4?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
+ const wantView=MAP==3||MAP==4||MAP==5?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
  if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
