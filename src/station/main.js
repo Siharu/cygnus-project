@@ -251,7 +251,7 @@ for(const s in FC){FR[s]=[];for(let d=0;d<8;d++)FR[s].push(FC[s].map(c=>{const c
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
 createCompanion({T,sc,pmat}).then(c=>{SHU=c}).catch(e=>console.warn('companion',e)).then(()=>createBimo({T,sc,pmat})).then(c=>{if(c)BIMO=c}).catch(e=>console.warn('Bimo scout dog',e)); // one after the other: ~350 frames at once is a lot for a phone
-const shuElev=(x,z)=>MAP==1&&FST?FST.elev(x,z):0;
+const shuElev=(x,z)=>MAP==1&&FST?FST.elev(x,z):MAP==5&&RR?RR.elev(x,z):0;
 function shuClamp(o){ // same walk limits as the player: current room, Silvan / city bounds, or the station
  if(IN>=0){o.x=Math.max(IX-IRX,Math.min(IX+IRX,o.x));o.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,o.z))}
  else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(MAP==5&&RR)RR.col(o)}
@@ -399,7 +399,7 @@ const baseClamp=o=>{o.x=Math.max(-41.5,Math.min(20.5,o.x));o.z=Math.max(-35.5,Ma
 const pa=new T.Vector3(),pb=new T.Vector3();
 function palAt(mx,my){ // which companion is under this screen point (a box round the body, never smaller than a fingertip)
  let best=null,bd=1e9;
- for(const p of PALS){if(!palHere(p))continue;const s=p.get().state,y=MAP==1&&FST&&IN<0?FST.elev(s.x,s.z):0,k=IN>=0?1.4:1;
+ for(const p of PALS){if(!palHere(p))continue;const s=p.get().state,y=IN<0?(MAP==1&&FST?FST.elev(s.x,s.z):MAP==5&&RR?RR.elev(s.x,s.z):0):0,k=IN>=0?1.4:1;
   pa.set(s.x,y,s.z);pb.setFromMatrixColumn(cam.matrixWorld,1).add(pa);pa.project(cam);pb.project(cam);if(pa.z>1)continue;
   const x=(pa.x+1)*innerWidth/2,fy=(1-pa.y)*innerHeight/2,u=Math.abs(pb.y-pa.y)*innerHeight/2*k,hw=Math.max(24,p.w*u),top=fy-Math.max(40,p.h*u),bot=fy+Math.max(10,.3*u);
   if(Math.abs(mx-x)<hw&&my>top&&my<bot){const d=Math.hypot(mx-x,my-(top+bot)/2);if(d<bd){bd=d;best=p}}}
@@ -552,7 +552,7 @@ function markAt(t){
   else if(MAP==5){const q=RR.objects[0];at(q.x,q.z,'BACK')}
   else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
  if(!m)return null;
- const gy=MAP==1&&FST&&IN<0?FST.elev(m.x,m.z):0;pa.set(m.x,gy+y,m.z).project(cam);
+ const gy=IN<0?(MAP==1&&FST?FST.elev(m.x,m.z):MAP==5&&RR?RR.elev(m.x,m.z):0):0;pa.set(m.x,gy+y,m.z).project(cam);
  return{x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(Math.hypot(m.x-P.x,m.z-P.z)),label}}
 const NAV=createCompass({T,cam,ctx:{turn:()=>MAP==3?180:0,list:destinations,route,toast,close:closeP,isOpen:()=>open=='w',
  panel:html=>{if(st!=1||busy)return false;closeP();open='w';const p=$('pn');p.classList.remove('hide','log');p.innerHTML=html;return true}}});
@@ -687,7 +687,7 @@ function anim(dt,t){
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2))}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):MAP==5&&RR&&IN<0?RR.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
