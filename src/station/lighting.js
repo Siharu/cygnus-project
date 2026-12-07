@@ -38,12 +38,12 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     for (const s of SH) {
       const ht = s.ht || 3;
       if (s.rect) {                                    // building: cast shadow starts at the footprint edge
-        const len = Math.min(11, ht * .34), steps = 9;
+        const len = Math.min(18, ht * .75), steps = 14;
         // Move the first shadow stamp to the far edge of the building footprint.
         // Starting at the centre paints the billboard's lower facade as well as the ground.
         const edge = Math.abs(dx) * s.rx + Math.abs(dz) * s.rz;
         for (let i = 0; i <= steps; i++) {
-          const f = i / steps, taper = 1 - .35 * f, al = s.a * .15 * (1 - f * .8);
+          const f = i / steps, taper = 1 - .35 * f, al = s.a * .19 * (1 - f * .7);
           const travel = edge + len * f;
           for (const kk of [1.18, 1, .82]) {
             g.fillStyle = `rgba(${SHADOW},${al / 2})`;
@@ -52,8 +52,8 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
           }
         }
       } else {                                         // tree / bush / rock: stretched blob + contact shadow
-        const len = Math.min(10, ht * .3), along = Math.max(s.rx * 1.3, len * .75), across = Math.max(s.rx * .8, .45);
-        blob(s.x + dx * len * .55, s.z + dz * len * .55, along, across, a, s.a * .8, 0);
+        const len = Math.min(16, ht * .7), along = Math.max(s.rx * 1.3, len * .75), across = Math.max(s.rx * .8, .45);
+        blob(s.x + dx * len * .55, s.z + dz * len * .55, along, across, a, Math.min(.9, s.a * 1.35), 0);
         blob(s.x, s.z, Math.max(s.rx * .75, .5), Math.max(s.rz * .6, .4), 0, s.a * .55, 0);
       }
     }

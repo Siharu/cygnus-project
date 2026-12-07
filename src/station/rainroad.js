@@ -96,6 +96,10 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 sk=mix(vec3(.34,.45,.42),uFog*2.2+vec3(.12,.16,.15),uRain);
  c+=sk*gr*road*(.3+.7*uWet)*pch*.55;
  c+=sk*gr*curb*uWet*.18;
+ // broken sunlight: long slanted tree shadows across the road with warm gaps between them (fades out in rain)
+ vec2 lq=vec2(p.x*.55-p.y*.84,p.x*.84+p.y*.55);
+ float gap=smoothstep(.42,.66,fb(lq*vec2(.07,.42))*.75+fb(p*.9)*.25);
+ c*=mix(vec3(1.),mix(vec3(.45,.6,.68),vec3(1.75,1.45,1.),gap),1.-.8*uRain);
  gl_FragColor=vec4(haze(c,d),1.);}`,
   }));
   ground.frustumCulled = false; grp.add(ground);

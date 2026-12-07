@@ -79,8 +79,8 @@ ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domE
 const FOG=0x182836,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.0165);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0}};
-pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark;varying vec2 u;
+const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},sun:{value:0}};
+pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,sun;varying vec2 u;
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
@@ -93,6 +93,13 @@ c*=.4+.6*(1.-smoothstep(.35,.95,length(u-.5)*1.25));
 vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4.)*.3+vn(cu*4.3+9.)*.15; // dense cloud overhead: the light drops, and heavier cloud drifts over in slow, soft shadows
 c*=1.-dark*(.3+.24*smoothstep(.32,.7,cn));c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.92,1.,1.06),dark*.3);
 float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.92-wrong*.4);c+=vec3(-.012,.014,.026)*(1.-lu)*2.;c+=vec3(.03,.012,-.01)*smoothstep(.45,1.,lu);c=c*.93+vec3(.028,.042,.052);
+{ // slanted light from the upper left: broad warm shafts through the leaves, cool teal shade between them
+ float ax=u.x*.82+u.y*.57,ay=u.y*.82-u.x*.57; // ax: across the beams, ay: along them
+ float bm=smoothstep(.48,.8,vn(vec2(ax*9.+time*.025,.5))*.65+vn(vec2(ax*23.-time*.02,3.5))*.35);
+ bm*=smoothstep(-.55,.5,ay)*(.8+.2*vn(vec2(ax*14.,ay*3.-time*.08)));
+ float y0=dot(c,vec3(.3,.59,.11));
+ c*=mix(vec3(1.),mix(vec3(.66,.8,.86),vec3(1.3,1.16,.9),bm),sun);
+ c+=vec3(.2,.17,.095)*bm*sun*(.45+.55*u.y)*(1.-.5*y0);}
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
@@ -240,6 +247,10 @@ const ps=new T.Mesh(new T.PlaneGeometry(PW,PH),pmat);ps.frustumCulled=false;ps.r
 const psc=document.createElement('canvas');psc.width=psc.height=64;{const g=psc.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(1,3,7,.52)');gr.addColorStop(.38,'rgba(1,3,7,.34)');gr.addColorStop(.72,'rgba(1,3,7,.12)');gr.addColorStop(1,'rgba(1,3,7,0)');g.fillStyle=gr;g.fillRect(0,0,64,64)}
 const psh=new T.Mesh(new T.PlaneGeometry(1.9,1.08),new T.MeshBasicMaterial({map:new T.CanvasTexture(psc),transparent:true,opacity:.82,depthWrite:false,fog:true}));
 psh.rotation.x=-Math.PI/2;psh.position.y=.035;psh.renderOrder=1;sc.add(psh,ps);
+// the drifter's long cast shadow: the current frame as a dark silhouette laid on the ground, away from the light
+const plsG=new T.PlaneGeometry(PW,PH).translate(0,PH*.42,0).rotateX(-Math.PI/2);
+const pls=new T.Mesh(plsG,new T.MeshBasicMaterial({map:bt0,color:0x000000,alphaTest:.05,transparent:true,opacity:0,depthWrite:false,fog:false}));
+pls.frustumCulled=false;pls.renderOrder=1;pls.scale.z=1.6;sc.add(pls);
 const pL=PL(0,2,0,0xffd6a0,.8,8);
 const FW=64,FH=96,FR={};
 // state -> atlas columns. walk 4f, run 8f, idle 6f (also used for rest), swing 6f
@@ -672,7 +683,7 @@ function anim(dt,t){
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,Math.max(0,(WX.cloud-.4)*1.2)*.55+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}pu.kt.value=FXK.kt*(MAP==3||MAP==4||MAP==5?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,Math.max(0,(WX.cloud-.4)*1.2)*.55+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3);const sk=outd?Math.max(0,1-dk*1.25)*(.4+.6*Math.min(1,WX.shaft)):0;pu.sun.value+=(sk-pu.sun.value)*Math.min(1,dt*3)}pu.kt.value=FXK.kt*(MAP==3||MAP==4||MAP==5?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  PUD.update(WX,0);
@@ -688,6 +699,7 @@ function anim(dt,t){
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2))}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):MAP==5&&RR&&IN<0?RR.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
+ pls.visible=!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=.5*pu.sun.value;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
