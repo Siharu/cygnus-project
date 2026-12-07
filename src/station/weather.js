@@ -37,6 +37,20 @@ const S = {
   black:   { label: 'BLACK RAIN', cloud: 1, rain: .85, fogM: 1.4, fogW: .7, fogT: [.075, .07, .095], amb: [.66, .65, .74], hemi: .62, sun: 0, wind: .5, mist: 1.1, shaft: 0, wet: 1, bolt: 0, black: 1 }
 };
 for (const s of Object.values(S)) s.black ??= 0;
+
+ // Separate daytime palette: default overcast; cloud breaks may reveal restrained daylight.
+ const DAY = {
+  clear:   { fogT:[.31,.33,.33], amb:[.94,.93,.90], hemi:1,   sun:1,   shaft:.82 },
+  cloudy:  { fogT:[.27,.29,.29], amb:[.87,.87,.85], hemi:.92, sun:.40, shaft:.42 },
+  overcast:{ fogT:[.22,.24,.25], amb:[.78,.79,.78], hemi:.82, sun:.16, shaft:.08 },
+  mist:    { fogT:[.30,.33,.33], amb:[.88,.89,.87], hemi:.94, sun:.34, shaft:.34 },
+  drizzle: { fogT:[.18,.21,.23], amb:[.73,.76,.78], hemi:.72, sun:.13, shaft:.10 },
+  rain:    { fogT:[.13,.16,.19], amb:[.64,.68,.72], hemi:.60, sun:.06, shaft:.015 },
+  storm:   { fogT:[.09,.12,.16], amb:[.54,.58,.64], hemi:.48, sun:.02, shaft:0 },
+  black:   { fogT:[.075,.07,.095], amb:[.66,.65,.74], hemi:.62, sun:0, shaft:0 }
+ };
+
+const DAY_STATES=Object.fromEntries(Object.keys(S).map(k=>[k,{...S[k],...(DAY[k]||{})}]));
 // where each condition can go next (weights) and how long it lasts (seconds)
 const NEXT = {
   clear:   { cloudy: .6, mist: .4 },
@@ -143,27 +157,28 @@ void main(){
 }`;
 
 // ctx: { T, sc, FXK }
-export function createWeather({ T, sc, FXK }) {
+export function createWeather({ T, sc, FXK, dayMode = false }) {
+  const STATES=dayMode?DAY_STATES:S;
   const H = 22, UPH = .8165;                       // height of the rain volume, and screen-up per world unit of height
   const dir = new T.Vector3(), oil = new T.Color(0x6e5c82), ink = new T.Color(0x0b0912);
   const forced = (location.search.match(/[?&]weather=(\w+)/) || [])[1];
-  let name = S[forced] ? forced : (Math.random() < .6 ? 'clear' : 'cloudy');
+  let name = S[forced] ? forced : dayMode ? (Math.random() < .82 ? 'overcast' : 'cloudy') : (Math.random() < .6 ? 'clear' : 'cloudy');
   let hold = !!S[forced], timer = rand(HOLD[name]);
-  const s0 = S[name];
+  const s0 = STATES[name];
   const W = {
     name, label: s0.label, fogT: s0.fogT.slice(), amb: s0.amb.slice(),
     wet: hold ? s0.wet : 0, windNow: s0.wind, wdx: 1, wdz: 0, scatter: 0, flash: 0, wa: 1,
     air: { ...AIR },
-    set(n, h) { if (!S[n]) return false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
+    set(n, h) { if (!S[n]) return false; name = n; W.name = n; W.label = STATES[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
   };
   for (const k of NUM) W[k] = s0[k];
   // save / load: state name, time left, held flag, wetness. Smoothed values snap to the state on load (no per-frame data).
   W.save = () => ({ name, timer: +timer.toFixed(1), wet: +W.wet.toFixed(3) });
   W.load = d => {
     if (!d || typeof d !== 'object' || !S[d.name] || forced) return false;
-    name = d.name; W.name = name; W.label = S[name].label; hold = false;
+    name = d.name; W.name = name; W.label = STATES[name].label; hold = false;
     timer = Number.isFinite(d.timer) ? Math.max(5, Math.min(300, d.timer)) : rand(HOLD[name]);
-    const t = S[name]; for (const k of NUM) W[k] = t[k];
+    const t = STATES[name]; for (const k of NUM) W[k] = t[k];
     for (let i = 0; i < 3; i++) { W.fogT[i] = t.fogT[i]; W.amb[i] = t.amb[i]; }
     W.wet = Number.isFinite(d.wet) ? Math.max(0, Math.min(1, d.wet)) : t.wet; return true;
   };
@@ -267,9 +282,9 @@ export function createWeather({ T, sc, FXK }) {
     // state machine
     if (!hold) {
       timer -= dt;
-      if (timer <= 0) { const n = weighted(NEXT[name]); name = n; W.name = n; W.label = S[n].label; timer = rand(HOLD[n]); }
+      if (timer <= 0) { const n = weighted(NEXT[name]); name = n; W.name = n; W.label = STATES[n].label; timer = rand(HOLD[n]); }
     }
-    const T0 = S[name], k = 1 - Math.exp(-dt / 5);
+    const T0 = STATES[name], k = 1 - Math.exp(-dt / 5);
     for (const p of NUM) W[p] += (T0[p] - W[p]) * k;
     for (let i = 0; i < 3; i++) { W.fogT[i] += (T0.fogT[i] - W.fogT[i]) * k; W.amb[i] += (T0.amb[i] - W.amb[i]) * k; }
     W.wet += (T0.wet - W.wet) * (1 - Math.exp(-dt * (T0.wet > W.wet ? 1 / 45 : 1 / 150)));
