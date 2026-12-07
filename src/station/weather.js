@@ -8,7 +8,7 @@
 //     WX.amb              sprite tint multiplier [r,g,b]
 //     WX.hemi, WX.sun     hemisphere / directional light multipliers
 //     WX.windNow          gusting wind strength (1 = the original grass sway)
-//     WX.mist, WX.shaft   mist sprite / moonbeam opacity multipliers
+//     WX.mist, WX.shaft   mist sprite / daylight-ray or moonbeam opacity multipliers
 //     WX.rain, WX.wet     rain intensity 0..1 / how wet the ground is 0..1
 //     WX.scatter          0..1.2 how much the air scatters light (fog, rain)
 //     WX.flash            lightning flash 0..1
