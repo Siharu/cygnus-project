@@ -112,12 +112,13 @@ export function createGame(api) {
         actions: base ? [[mine ? 'Stay at the base' : 'Come with me', () => { const r = story.choose(mine ? null : n, atBase()); api.toast(r.ok ? (mine ? n + ' stays.' : n + ' will come. ' + (n === 'Bimo' ? 'Shu stays behind.' : 'Bimo stays behind.')) : r.why); }]] : [] };
     },
     canTravel(to) {
-      if (!atBase() || to === 0) return true;
+      if (!atBase() || to === 0 || to === 6) return true;   // 6: the embankment, a scenic walk open from the start
       const why = !('OP-07' in S().done) ? 'Not yet. The station needs me first.' : !S().companion ? 'Choose a companion before leaving.' : !('OP-08' in S().done) ? 'Check the station map before leaving. It is in the briefing office.' : null;
       if (why) { api.toast(why); return false; }
       return true;
     },
     arrived(from, to) {
+      if (to === 6 || from === 6) { dirty = true; return; }   // not an expedition
       if (from === 0 && to !== 0) { story.depart(); ui.notify('Expedition started with ' + S().companion + '.'); }
       if (to === 0 && from !== 0) { story.returnToBase(); ui.notify('Back at base.'); }
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
