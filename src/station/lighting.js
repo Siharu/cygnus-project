@@ -95,7 +95,8 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     L.dir.x = Math.cos(a); L.dir.z = Math.sin(a); L.ang2 = Math.atan2(-L.dir.z, L.dir.x);
     dl.position.set(-L.dir.x * 26, 24, -L.dir.z * 26);
     if (e.vis && Math.abs(a - baked) > .045) bake(a);
-    const shade = Math.min(1, .12 + .88 * W.sun + W.flash * .5);
+    const direct = Math.max(W.sun, e.dayMode ? .34 : 0); // retain readable cast shadows under diffuse grey daylight
+    const shade = Math.min(1, .12 + .88 * direct + W.flash * .5);
     shMesh.visible = e.vis; shMesh.material.opacity = shade; L.shade = e.vis ? shade : 1;
     grp.visible = e.vis;
 

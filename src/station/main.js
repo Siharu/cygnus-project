@@ -27,13 +27,15 @@ import { addSway, windSway } from './wind.js';
 async function boot(A,META){
 const T=THREE,$=i=>document.getElementById(i);
 const DEBUG=/[?&]debug/.test(location.search);
+const TIME_MODE=(location.search.match(/[?&]time=(day|night)(?:&|$)/)||[])[1]||'night';
+const DAY_MODE=TIME_MODE==='day';
 const TOUCH='ontouchstart' in window;
 const FXT={off:{kb:0,kg:0,kn:0,kt:0,ff:0,mist:0,shaft:0,rn:0,sp:0},low:{kb:1.1,kg:.5,kn:.03,kt:2.2,ff:36,mist:8,shaft:5,rn:700,sp:140},full:{kb:2.2,kg:1.5,kn:.055,kt:5,ff:120,mist:30,shaft:16,rn:2000,sp:380}};
 const FXK=FXT[(location.search.match(/[?&]fx=(\w+)/)||[])[1]]||FXT.low;
 // ---------- 0. CONFIG & LAYOUT (edit here) ----------
 const GN=14,GC=7,GH=GN*GC/2;               // ground: 14x14 cells of 7 units -> +-49
 const BOUND=36;                             // player walk limit
-const AMB=[.56,.64,.82];                     // sprite night tint
+const AMB=DAY_MODE?[.78,.79,.77]:[.56,.64,.82]; // muted grey daylight tint / cool night tint
 const BLD={ // k=sprite, x/z=footprint centre, rx/rz=footprint half size, h=world height, L=[dx,dz,colour,intensity]
  station:{k:'relay_station',x:-14,z:-14,rx:3.2,rz:3.2,h:24.0,L:[[3.13,-0.97,0xffb868,2.4]]},
  shed:{k:'utility_shed',x:0,z:-16,rx:3,rz:3,h:7.4,L:[[3.6,3.6,0xffb060,1.5]]},
@@ -76,7 +78,7 @@ function zoneW(x,z,noise){ // -> [soil,asphalt,pave]
 // ---------- 1. CORE ----------
 const ren=new T.WebGLRenderer({antialias:false});
 ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);
-const FOG=0x182836,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.0165);
+const FOG=DAY_MODE?0x596367:0x182836,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.0165);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
 const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},sun:{value:0}};
@@ -98,16 +100,16 @@ float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.92-wrong*.4);c+=vec3(-.012,.0
  float bm=smoothstep(.48,.8,vn(vec2(ax*9.+time*.025,.5))*.65+vn(vec2(ax*23.-time*.02,3.5))*.35);
  bm*=smoothstep(-.55,.5,ay)*(.8+.2*vn(vec2(ax*14.,ay*3.-time*.08)));
  float y0=dot(c,vec3(.3,.59,.11));
- c*=mix(vec3(1.),mix(vec3(.66,.8,.86),vec3(1.3,1.16,.9),bm),sun);
- c+=vec3(.2,.17,.095)*bm*sun*(.45+.55*u.y)*(1.-.5*y0);}
+ c*=mix(vec3(1.),mix(vec3(1.015,1.025,1.025),vec3(1.08,1.075,1.045),bm),sun);
+ c+=vec3(.055,.064,.06)*bm*sun*(.45+.55*u.y)*(1.-.5*y0);}
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
 function rs(){const w=innerWidth,h=innerHeight,v=VH=((h<560||(w<h&&ZM==1))?11:15)*ZM,a=w/h;cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio();rt.setSize(w*q,h*q);pu.px.value.set(1/(w*q),1/(h*q))}
 addEventListener('resize',rs);rs();
-const hemi=new T.HemisphereLight(0x5a78a0,0x0c1014,.5);sc.add(hemi);
-const dl=new T.DirectionalLight(0x7090c0,.4);dl.position.set(-14,24,10);sc.add(dl);
-const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
+const hemi=new T.HemisphereLight(DAY_MODE?0xaeb7b8:0x5a78a0,DAY_MODE?0x343b3b:0x0c1014,.5);sc.add(hemi);
+const dl=new T.DirectionalLight(DAY_MODE?0xc7cbca:0x7090c0,.4);dl.position.set(-14,24,10);sc.add(dl);
+const WX=createWeather({T,sc,FXK,dayMode:DAY_MODE}); // src/station/weather.js: state machine, rain, wind, lightning, sound
 const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.5);l.position.set(x,y,z);sc.add(l);return l};
 // ---------- 2. ASSETS ----------
 const IM={};
@@ -671,10 +673,10 @@ function anim(dt,t){
  WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,
   persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
- if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
+ if(outd){const Z=zone(MAP),base=DAY_MODE?0x596367:(Z?Z.fog:FOG),fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
-  sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.intensity=.5*WX.hemi+WX.flash*1.2;dl.intensity=.4*WX.sun+WX.flash*1.6}
+  sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM*(DAY_MODE?1.08:1);
+  hemi.intensity=(DAY_MODE ? .88 : .5)*WX.hemi+WX.flash*1.2;dl.intensity=(DAY_MODE ? .38 : .4)*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
@@ -683,11 +685,11 @@ function anim(dt,t){
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,Math.max(0,(WX.cloud-.4)*1.2)*.55+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3);const sk=outd?Math.max(0,1-dk*1.25)*(.4+.6*Math.min(1,WX.shaft)):0;pu.sun.value+=(sk-pu.sun.value)*Math.min(1,dt*3)}pu.kt.value=FXK.kt*(MAP==3||MAP==4||MAP==5?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,Math.max(0,(WX.cloud-.4)*1.2)*.55+WX.rain*.45+WX.black*.15)*(DAY_MODE ? .72 : 1)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3);const sk=outd&&DAY_MODE?Math.max(0,1-dk*1.25)*Math.max(0,Math.min(1,(WX.shaft-.18)/.62))*.58:0;pu.sun.value+=(sk-pu.sun.value)*Math.min(1,dt*3)}pu.kt.value=FXK.kt*(MAP==3||MAP==4||MAP==5?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  PUD.update(WX,0);
- LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
+ LGT.update(t,dt,{vis:outd&&MAP==0,WX,dayMode:DAY_MODE,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  for(const g of GL){if(g.s===bs.beacon)continue;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=K.ShiftLeft||K.ShiftRight;
@@ -699,7 +701,7 @@ function anim(dt,t){
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2))}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):MAP==5&&RR&&IN<0?RR.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
- pls.visible=!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=.5*pu.sun.value;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
+ pls.visible=!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=.5*(DAY_MODE ? .30+.20*pu.sun.value : .22+.18*WX.sun);pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
