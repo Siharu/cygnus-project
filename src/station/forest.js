@@ -115,7 +115,7 @@ export async function buildForest(ctx, progress) {
     for (let k = 0; k < 40000 && n < 820; k++) {
       const x = rr(-FX, FX), z = rr(-FZ, FZ), play = Math.abs(x) < PX + 8 && Math.abs(z) < PZ + 6;
       if (RN() > (play ? .08 + .92 * sm(.4, .58, dens(x, z)) : .95)) continue;
-      if (riverD(x, z) < 3.4 || trailD(x, z) < 3.2 || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || !free(x, z, 3.1)) continue;
+      if (riverD(x, z) < 3.4 || trailD(x, z) < 6.2 || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || !free(x, z, 3.1)) continue;
       const t = pick(TREES); put(t[0], x, z, t[1] * rr(.74, .98), { r: .55, sp: 3.1, sh: t[2], sa: .5 }); n++;
       if (k % 400 == 0) await slice();
     } }
@@ -192,6 +192,28 @@ export async function buildForest(ctx, progress) {
   { const p = landmark(112, SIDE(112), 3.0, { n: 'Sealed trail', note: 'The roots are knotted shut across the path. Beyond them the signal thins to nothing.' }); rock('rok_02', p[0] - 1.5, p[1], .028, { r: META.rok_02.w * .028 * .3 }); rock('rok_03', p[0] + 1.5, p[1] + .5, .026, { r: META.rok_03.w * .026 * .3 });
     FOB.push({ x: OX + p[0] + 2.8, z: OZ + p[1] - .6, n: 'Wet road beyond the roots', t: 'f', to: 5 }); }   // the way on: a gap where the roots part (rainroad.js)
   BR.forEach((b, i) => FOB.push({ x: OX + b.cx, z: OZ + b.cz, n: ['Plank bridge', 'Rope bridge', 'Old crossing'][i], note: ['The planks were mended recently. The nails are still bright.', 'The rail is worn smooth on one side only. Someone crosses here every day.', 'It holds. It should not hold. You decide not to look down.'][i] }));
+
+  // ---------- trail markers: a small amber lamp every few paces, from the cairn to the wet road ----------
+  const marks = new T.Group(); sc.add(marks);
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.18, 'rgba(255,170,80,.75)'); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const map = new T.CanvasTexture(c), glowM = new T.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, fog: false, blending: T.AdditiveBlending });
+    const poolM = new T.MeshBasicMaterial({ map, transparent: true, opacity: .2, depthWrite: false, fog: false, blending: T.AdditiveBlending });
+    const poolG = new T.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), postG = new T.BoxGeometry(.12, .7, .12), postM = new T.MeshBasicMaterial({ color: 0x1b130c });
+    let left = 4;
+    for (let i = 0; i < trail.length - 1; i++) {
+      const [ax, az] = trail[i], [bx, bz] = trail[i + 1], len = Math.hypot(bx - ax, bz - az);
+      for (; left < len; left += 9) {
+        const x = ax + (bx - ax) * left / len, z = az + (bz - az) * left / len;
+        if (x < CAIRN.x || x > 118 || onDeck(x, z, 1)) continue;
+        const wx = OX + x - (bz - az) / len * 1.2, wz = OZ + z + (bx - ax) / len * 1.2;
+        const post = new T.Mesh(postG, postM); post.position.set(wx, .35, wz);
+        const lamp = new T.Sprite(glowM); lamp.position.set(wx, .82, wz); lamp.scale.set(1.1, 1.1, 1);
+        const pool = new T.Mesh(poolG, poolM); pool.position.set(wx, .04, wz);
+        marks.add(post, pool, lamp);
+      }
+      left -= len;
+    } }
 
   await report(.46, 'Laying the ground…');
 
@@ -381,7 +403,7 @@ void main(){
     amb: [.54, .68, .82], fog: 0x0e1c26, fogD: .0135,
     air: { shelter: .72, hiss: .5, patter: 1.5, roar: .6, wind: .8 },   // under the canopy: less falls, and it patters on leaves
     reset(x, z) { prev.x = x - OX; prev.z = z - OZ; },
-    setVisible(b) { grp.visible = b; for (const q of SHAFT) if (q.s.position.x > OX - 400) q.s.visible = b; },
+    setVisible(b) { grp.visible = marks.visible = b; for (const q of SHAFT) if (q.s.position.x > OX - 400) q.s.visible = b; },
     col(o) {   // river blocks the player except on bridges; slide along the bank
       let lx = o.x - OX, lz = o.z - OZ;
       if (blockedAt(lx, lz)) { if (!blockedAt(lx, prev.z)) lz = prev.z; else if (!blockedAt(prev.x, lz)) lx = prev.x; else { lx = prev.x; lz = prev.z; } }

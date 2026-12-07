@@ -34,7 +34,7 @@ const FXK=FXT[(location.search.match(/[?&]fx=(\w+)/)||[])[1]]||FXT.low;
 // ---------- 0. CONFIG & LAYOUT (edit here) ----------
 const GN=14,GC=7,GH=GN*GC/2;               // ground: 14x14 cells of 7 units -> +-49
 const BOUND=36;                             // player walk limit
-const AMB=[.43,.5,.68];                     // sprite night tint
+const AMB=[.47,.55,.76];                     // sprite night tint
 const BLD={ // k=sprite, x/z=footprint centre, rx/rz=footprint half size, h=world height, L=[dx,dz,colour,intensity]
  station:{k:'relay_station',x:-14,z:-14,rx:3.2,rz:3.2,h:24.0,L:[[3.13,-0.97,0xffb868,2.4]]},
  shed:{k:'utility_shed',x:0,z:-16,rx:3,rz:3,h:7.4,L:[[3.6,3.6,0xffb060,1.5]]},
@@ -77,7 +77,7 @@ function zoneW(x,z,noise){ // -> [soil,asphalt,pave]
 // ---------- 1. CORE ----------
 const ren=new T.WebGLRenderer({antialias:false});
 ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);
-const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
+const FOG=0x122032,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.017);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
 const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0}};
@@ -283,7 +283,7 @@ for(const id in BLD){if(!BLD[id].s)continue;const b=BLD[id],m=META['bld_'+b.k],s
  if(id=='station'){const du=(m.top[0]-u.ax)*u.w,dv=(1-m.top[1]-u.c)*u.h+.15;bs.beacon=glow(viewPt(S,du,dv,.8),2.6,0xff2a1a,1);bs.bpos=viewPt(S,du,dv,0)}}
 if(CHK)CHK.lights(glow);
 const beaconL=PL(bs.x,10,bs.z,0xff2a20,1.5,24);const beaconLT={x:bs.x,z:bs.z+1,c:0xff2a20,I:.8,dyn:1,R:20,cur:1};LT.push(beaconLT);
-for(const l of LT){const c=new T.Color(l.c);l.cc=[c.r,c.g,c.b];l.R=l.R||13;l.i0=l.I||1;l.pl=PL(l.x,l.y||2.4,l.z,l.c,(l.I||1)*(l.dyn?0:1),l.R)}
+for(const l of LT){if(!l.dyn)l.boost=2.1;const c=new T.Color(l.c);l.cc=[c.r,c.g,c.b];l.R=l.R||13;l.i0=l.I||1;l.pl=PL(l.x,l.y||2.4,l.z,l.c,(l.I||1)*(l.dyn?0:1),l.R)}
 // street lamp from the POI art (SRC-059). The art's arm reaches screen-left; flip turns it the other way.
 function lampPost(x,z,{flip,color,ph,lens}){
  const h=4.3,w=h*69/135,c=.08,base=50.5/69,ax=flip?1-base:base,du=(flip?1:-1)*(base-18/69)*w,dv=(105/135)*h;
@@ -524,7 +524,7 @@ function destinations(){
  OB.forEach((q,i)=>{if(q.t=='x'||q.t=='f')return;const n=q.t=='d'?'Relay station':q.n=='Road blockade'?(q.x<0?'West':'East')+' road blockade':q.src||q.n;out.push({id:'s'+i,group:GRP,name:n,map:0,x:q.x,z:q.z})});
  // Silvan's landmarks are listed once the forest has been visited; before that only its trail marker
  out.push({id:'silvan',group:'SILVAN',name:'Silvan trail marker',map:1,x:FST&&FST.cairn.x,z:FST&&FST.cairn.z});
- FOB.forEach((q,i)=>{if(!q.t)out.push({id:'f'+i,group:'SILVAN',name:q.n,map:1,x:q.x,z:q.z})});
+ FOB.forEach((q,i)=>{if(!q.t||q.to==5)out.push({id:'f'+i,group:'SILVAN',name:q.to==5?'Wet road (way on)':q.n,map:1,x:q.x,z:q.z})});
  if(!G||G.story.placeState('city')=='unknown')return out;
  out.push({id:'city',group:'???',name:'??? city limits',map:2,x:CITY&&CITY.sign.x,z:CITY&&CITY.sign.z});
  if(CITY)CITY.notes.forEach((q,i)=>{if(i)out.push({id:'c'+i,group:'???',name:q.n,map:2,x:q.x,z:q.z})});
@@ -669,7 +669,7 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.intensity=(MAP==0?.34:.5)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==0?.38:MAP<=2?.55:.4)*WX.sun+WX.flash*1.6}
+  hemi.intensity=(MAP==0?.38:.5)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==0?.62:MAP<=2?.55:.4)*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
@@ -678,7 +678,7 @@ function anim(dt,t){
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,Math.max(0,(WX.cloud-.4)*1.2)*.55+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=((outd&&MAP==0?.32+.68*dk:dk)-pu.dark.value)*Math.min(1,dt*3)}pu.kt.value=FXK.kt*(MAP==3||MAP==4||MAP==5?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,Math.max(0,(WX.cloud-.4)*1.2)*.55+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}pu.kt.value=FXK.kt*(MAP==3||MAP==4||MAP==5?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  PUD.update(WX,0);
@@ -727,7 +727,7 @@ function anim(dt,t){
   s.visible=v;if(!v)continue;
   const fu=u.mat.userData.fu;if(fu){const tg=(!view&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
   let r=AMB[0]*wam[0]+fl,g=AMB[1]*wam[1]+fl,b=AMB[2]*wam[2]+fl;
-  for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*.6;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
+  for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*(L.boost?1:.6);r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b))}
  for(const q of SHAFT)q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft;ff.material.opacity=1-Math.min(1,WX.rain*1.6);
  // fireflies, mist

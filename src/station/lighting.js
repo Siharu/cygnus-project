@@ -38,12 +38,12 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     for (const s of SH) {
       const ht = s.ht || 3;
       if (s.rect) {                                    // building: cast shadow starts at the footprint edge
-        const len = Math.min(18, ht * .75), steps = 14;
+        const len = Math.min(5, ht * .24), steps = 10;
         // Move the first shadow stamp to the far edge of the building footprint.
         // Starting at the centre paints the billboard's lower facade as well as the ground.
         const edge = Math.abs(dx) * s.rx + Math.abs(dz) * s.rz;
         for (let i = 0; i <= steps; i++) {
-          const f = i / steps, taper = 1 - .35 * f, al = s.a * .19 * (1 - f * .7);
+          const f = i / steps, taper = 1 - .35 * f, al = s.a * .15 * (1 - f * .8);
           const travel = edge + len * f;
           for (const kk of [1.18, 1, .82]) {
             g.fillStyle = `rgba(${SHADOW},${al / 2})`;
@@ -51,10 +51,8 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
             g.fillRect(px(s.x + dx * travel - hx), px(s.z + dz * travel - hz), hx * 2 * U, hz * 2 * U);
           }
         }
-      } else {                                         // tree / bush / rock: stretched blob + contact shadow
-        const len = Math.min(16, ht * .7), along = Math.max(s.rx * 1.3, len * .75), across = Math.max(s.rx * .8, .45);
-        blob(s.x + dx * len * .55, s.z + dz * len * .55, along, across, a, Math.min(.9, s.a * 1.35), 0);
-        blob(s.x, s.z, Math.max(s.rx * .75, .5), Math.max(s.rz * .6, .4), 0, s.a * .55, 0);
+      } else {                                         // tree / bush / rock: contact shadow only (sprite_shadows.js casts the silhouette)
+        blob(s.x, s.z, Math.max(s.rx * .9, .5), Math.max(s.rz * .7, .4), 0, s.a * .7, 0);
       }
     }
     tex.needsUpdate = true;
@@ -104,7 +102,7 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     for (let i = 0; i < LT.length; i++) {
       const l = LT[i], fk = 1 + (.05 * Math.sin(t * 6.1 + i * 1.7) + .035 * Math.sin(t * 15.3 + i * 2.9)) * wf + (Math.random() < .003 ? -.22 : 0);
       l.fm = (l.fm || 1) + (fk - (l.fm || 1)) * .5;
-      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * (1 + .3 * W.wet);
+      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * (l.boost || 1) * l.fm * (1 + .3 * W.wet);
     }
     if (e.ground) { const k = 1 - .12 * W.wet; e.ground.material.roughness = 1 - .3 * W.wet; e.ground.material.color.setRGB(k * .98, k, k * 1.04); }
     if (e.outer) { const k = 1 - .3 * W.wet; e.outer.material.color.setRGB(.502 * k, .533 * k, .549 * k); }
