@@ -154,6 +154,15 @@ On `feat/story-act1`, the compass, Logbook, bag, chart, sneak and scout controls
 
 Portrait mobile screens automatically zoom the camera in so the player stays visible.
 
+## ▸ LIGHTING PREVIEW MODES
+
+The field build defaults to its established nighttime presentation. For visual testing, the URL accepts a time-mode query:
+
+- `?time=night` — existing cool, moonlit nighttime palette (default).
+- `?time=day` — subdued, grey overcast daylight by default; weather transitions can reveal occasional restrained sunlight.
+
+The time mode is independent of weather. Existing `?weather=...` testing remains available, for example `?time=day&weather=overcast` or `?time=day&weather=cloudy`. This is a selectable lighting mode for preview, not a real-time day/night clock.
+
 ## ▸ RUN THE STATION LOCALLY
 
 There is no build step. The game uses JavaScript modules, so serve the repository through a local web server rather than opening the HTML file directly.
