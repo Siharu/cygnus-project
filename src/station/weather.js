@@ -27,8 +27,8 @@
 
 const S = {
   clear:   { label: 'CLEAR', cloud: 0.1,    rain: 0,   fogM: 1,    fogW: 0,   fogT: [.094, .157, .212], amb: [1, 1, 1],       hemi: 1,   sun: 1,   wind: 1,   mist: 1,    shaft: 1,   wet: 0,  bolt: 0 },
-  cloudy:  { label: 'CLOUDY', cloud: 0.62, rain: 0,   fogM: 1.08, fogW: .4,  fogT: [.075, .125, .17],  amb: [.84, .88, .94],  hemi: .72, sun: .36, wind: 1.3, mist: 1.15, shaft: .35, wet: 0,  bolt: 0 },
-  overcast:{ label: 'OVERCAST', cloud: .97, rain: 0, fogM: 1.15, fogW: .5, fogT: [.07, .11, .15], amb: [.68, .74, .85], hemi: .6, sun: .2, wind: 1.1, mist: 1.3, shaft: .1, wet: 0, bolt: 0 },
+  cloudy:  { label: 'CLOUDY', cloud: 0.62, rain: 0,   fogM: 1.08, fogW: .4,  fogT: [.075, .125, .17],  amb: [.9, .93, .97],  hemi: .8, sun: .42, wind: 1.3, mist: 1.15, shaft: .35, wet: 0,  bolt: 0 },
+  overcast:{ label: 'OVERCAST', cloud: .97, rain: 0, fogM: 1.15, fogW: .5, fogT: [.085, .135, .18], amb: [.8, .85, .92], hemi: .75, sun: .3, wind: 1.1, mist: 1.3, shaft: .1, wet: 0, bolt: 0 },
   mist:    { label: 'MIST', cloud: 0.55,     rain: 0,   fogM: 1.6,  fogW: .65, fogT: [.2, .27, .31],     amb: [.86, .92, .97], hemi: .9,  sun: .45, wind: .35, mist: 1.8,  shaft: .9,  wet: .3, bolt: 0 },
   drizzle: { label: 'DRIZZLE', cloud: 0.8,  rain: .3,  fogM: 1.18, fogW: .5,  fogT: [.1, .15, .2],   amb: [.66, .73, .84], hemi: .58,  sun: .18, wind: 1.2, mist: 1.4,  shaft: .25, wet: .7, bolt: 0 },
   rain:    { label: 'RAIN', cloud: 0.92,     rain: .75, fogM: 1.3,  fogW: .6,  fogT: [.085, .125, .17], amb: [.52, .6, .74],   hemi: .46,  sun: .09,  wind: 2,   mist: 1.6,  shaft: .05, wet: 1,  bolt: .25 },

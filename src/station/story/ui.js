@@ -55,7 +55,7 @@ export function createUI(game) {
   }
   onArt(() => { if (screen === 'bag') draw(); for (const r of feed.rows) if (rowEl[r.key]) rowEl[r.key].innerHTML = rowHtml(r); });
 
-  let noteT, unlockT, doneTitle = null, doneT = 0, glow = {};
+  let noteT, unlockT, doneTitle = null, doneT = 0, glow = {}, flash = {};
   function notify(text) { note.textContent = text; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 3200); }
   function completed(title) { doneTitle = title; doneT = performance.now() + 2600; }
   function announce(kind, text) {
@@ -283,9 +283,11 @@ export function createUI(game) {
     const unread = SECTIONS.slice(0, 4).some(sec => entries(sec).some(fresh));
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
     set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + TOOLS[k][1] + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>O</kbd>'}</button>`);
+    const brief = (k, text) => { const f = flash[k] || (flash[k] = {}); if (f.text !== text) { f.text = text; f.until = performance.now() + 4000; } return performance.now() < f.until ? text : ''; };
     const q = story.S.bag.find(i => i.id === story.S.quick);
-    set('h-quick', s.tools.bag && q ? `${touch ? '' : '<kbd>Q</kbd> '}${itemIcon(q.id, story.itemDef(q), 'sm')}${esc(story.itemDef(q).n)} ×${q.qty}` : '');
-    set('h-pal', s.companion); set('h-mode', s.mode);
+    set('h-quick', brief('quick', s.tools.bag && q ? `${touch ? '' : '<kbd>Q</kbd> '}${itemIcon(q.id, story.itemDef(q), 'sm')}${esc(story.itemDef(q).n)} ×${q.qty}` : ''));
+    // companion and quick item appear for a few seconds when they change, and the companion stays up while busy
+    set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.mode);
     marker(s.show ? s.marker : null);
   }
   // objective marker: over the target when it is on screen, pinned to the edge and pointing when not
