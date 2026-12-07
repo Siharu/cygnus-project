@@ -102,6 +102,18 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float road=1.-smoothstep(-.03,.03,rd);
  vec3 c=mix(g,cb,curb);c=mix(c,a,road);
  float seam=smoothstep(.56,.62,rd)*(1.-smoothstep(.62,.9,rd));c*=1.-.45*seam;
+ // years without upkeep: cracks, moss creeping in from the edges, washed-in dirt, fallen leaves
+ float wr=n(p*.9)*1.3+n(p*3.1)*.35;
+ float cr=smoothstep(.035,.008,abs(fb(p*.55+wr*.35)-.5))+smoothstep(.03,.008,abs(fb(p*1.35+7.+wr*.2)-.5))*smoothstep(.45,.65,fb(p*.16+3.));
+ c*=1.-.6*clamp(cr,0.,1.)*road;
+ float dirt=smoothstep(.5,.72,fb(p*.33+11.)+smoothstep(-1.8,0.,rd)*.22);
+ c=mix(c,vec3(.085,.072,.05)*(.7+.6*n(p*17.)),dirt*.7*(road+curb));
+ float moss=smoothstep(.5,.68,fb(p*.8+23.)+smoothstep(-1.5,.4,rd)*.24+clamp(cr,0.,1.)*.2);
+ c=mix(c,g*(.75+.7*n(p*11.)),moss*.85*max(road,curb));
+ { vec2 cell=floor(p*4.2),f=fract(p*4.2)-.5;float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453),an=h*40.;
+   f=mat2(cos(an),-sin(an),sin(an),cos(an))*f;
+   float leaf=step(h,.07+.3*smoothstep(.42,.7,fb(p*.5+31.)))*smoothstep(.42,.3,length(f*vec2(1.,2.1)))*(1.-smoothstep(30.,60.,d));
+   c=mix(c,mix(vec3(.16,.105,.04),vec3(.1,.13,.05),fract(h*61.)),leaf*(road+curb)); }
  c=wet(c,p,.12+.88*road,d);
  // the rain sheen: the road mirrors the pale sky, strongest at grazing angles (far up the slope), patchy where it has drained
  vec3 V=normalize(cameraPosition-w);float gr=pow(1.-clamp(V.y,0.,1.),2.2);
@@ -121,7 +133,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
 
   // ---------- upright cut-outs (a list of [x, y, z, w, h, shade]) ----------
   const uWd = { value: 1 };
-  const cards = (list, key, tint, lift, { rim = 0, sway = 0, rimc = [.12, .2, .3], hz = 1 } = {}) => {
+  const cards = (list, key, tint, lift, { rim = 0, sway = 0, rimc = [.12, .2, .3], hz = 1, near = 1 } = {}) => {
     const pos = [], uv = [], sh = [], ix = [];
     list.forEach(([x, y, z, w, h, s], i) => { const f = R() < .5;
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z);
@@ -131,11 +143,11 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...u, ...lit, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz } },
+      uniforms: { ...u, ...lit, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz }, uNear: { value: near } },
       vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uFlash,uRain,hzm;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${LIGHT_GLSL}
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uFlash,uRain,hzm,uNear;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${LIGHT_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
- if(d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
+ if(uNear>.5&&d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
  vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.04,.03)*q.y*lift;
  float over=texture2D(map,q+vec2(.012,.03)).a;float mv=moonVis(wp+vec3(${MOON[0]},${MOON[1]},${MOON[2]})*.6)*uMoon;
  c*=mix(vec3(.4,.52,.68),vec3(.95,1.12,1.4),mv);
@@ -189,6 +201,19 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       put(pick(EDGE), roadX(z) + side * off, z + rr(-.5, .5), rr(.8, 2.1) * (1 + (off - RW) * .08), rr(.6, .95));
     }
     for (const k in fringe) cards(fringe[k].sort((a, b) => a[2] - b[2]), k, [.34, .52, .5], .35, { rim: .6, sway: .1 }); }
+  // the road is being taken back: tufts in the cracks, thicker along the edges, with the odd bush well off the walking line
+  { const by = {}, put = (k, x, z, h, s) => (by[k] = by[k] || []).push(card(k, x, z, h, s, 1, -.06));
+    const TUFT = ['fol_tall_wild_grass', 'fol_tall_wild_grass', 'fol_fern_clump', 'fol_broadleaf_plant'];
+    for (let z = 34; z > -120; z -= .9) {
+      for (const side of [-1, 1]) if (R() < .7) put(pick(TUFT), roadX(z) + side * (RW + rr(-1.1, .5)), z + rr(-.4, .4), rr(.25, .75), rr(.65, 1));
+      if (R() < .42) { const x = roadX(z) + rr(-2.6, 2.6), zz = z + rr(-.4, .4); for (let i = 0; i < 3; i++) put('fol_tall_wild_grass', x + rr(-.45, .45), zz + rr(-.25, .25), rr(.18, .48), rr(.7, 1)); }   // a clump along one crack
+      if (R() < .06) put('fol_low_wide_bush', roadX(z) + (R() < .5 ? -1 : 1) * rr(3, 3.8), z, rr(.7, 1.2), rr(.6, .85));
+    }
+    for (const k in by) cards(by[k].sort((a, b) => a[2] - b[2]), k, [.46, .62, .48], .4, { rim: .5, sway: .05, near: 0 }); }
+  // broken asphalt and stones
+  { const geo = new T.DodecahedronGeometry(1, 0), mats = [0x151b24, 0x1d2530, 0x10141b].map(color => new T.MeshBasicMaterial({ color, fog: false }));
+    for (let i = 0; i < 170; i++) { const z = rr(-100, 32), side = R() < .5 ? -1 : 1, x = roadX(z) + side * (R() < .75 ? rr(2.4, 4.4) : rr(0, 2.4)), r = rr(.05, .17) * (R() < .06 ? 2.2 : 1);
+      const m = new T.Mesh(geo, pick(mats)); m.position.set(x, groundY(x, z) + r * .25, z); m.scale.set(r * 1.4, r * .6, r); m.rotation.set(rr(0, 3), rr(0, 3), 0); grp.add(m); } }
   progress(.7, 'Soaking everything…'); await wait();
 
   // ---------- air: mist lying in the valley, low mist on the road, a pale glow over the crest, falling leaves ----------
