@@ -676,7 +676,7 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=DAY_MODE?0x596367:(Z?Z.fog:FOG),fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM*(DAY_MODE?1.08:1);
-  hemi.intensity=(DAY_MODE?.88:.5)*WX.hemi+WX.flash*1.2;dl.intensity=(DAY_MODE?.38:.4)*WX.sun+WX.flash*1.6}
+  hemi.intensity=(DAY_MODE ? .88 : .5)*WX.hemi+WX.flash*1.2;dl.intensity=(DAY_MODE ? .38 : .4)*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
