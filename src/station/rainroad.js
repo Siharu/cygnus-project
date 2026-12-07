@@ -36,6 +36,15 @@ float rXg(float z){return ${F(A1)}*sin(z*.05+.4)+${F(A2)}*sin(z*.12+2.);}
 float rYg(float z){float t=clamp((${F(C0)}-z)/${F(CL)},0.,1.);return ${F(CLIMB)}*t*t*(3.-2.*t)+.7*sin(z*.09)*t;}
 float gYg(float x,float z){float d=x-rXg(z),a=abs(d),r=sst(6.,12.,a);return rYg(z)+(d<0.?-${F(DROP)}*sst(7.,19.,-d):${F(BANK)}*sst(7.,17.,d))+1.1*sin(x*.17+z*.11)*r+.8*sin(x*.41-z*.23)*r;}`;
 
+// moonlight: a shadow map drawn once from the moon's side (everything here stands still), plus one warm lamp
+const MOON = [-.5, .68, -.54];           // toward the moon: high, to the left and ahead, so shadows fall back across the road
+const LAMP_Z = 12;
+const LIGHT_GLSL = `uniform sampler2D uSM;uniform mat4 uSMat;uniform vec3 uLampP;uniform float uMoon,uLamp;
+#include <packing>
+float moonVis(vec3 wp){vec4 q=uSMat*vec4(wp,1.);vec3 s=q.xyz/q.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)return 1.;float v=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=step(s.z-.0025,unpackRGBAToDepth(texture2D(uSM,s.xy+vec2(float(i),float(j))/1400.)));return v/9.;}
+vec3 lampLight(vec3 wp){vec3 v=wp-uLampP;float k=max(0.,1.-length(v*vec3(1.,.7,1.))/11.);return vec3(1.,.62,.28)*k*k*uLamp;}`;
+
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
@@ -57,8 +66,12 @@ export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
   const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
 
   // soft green-grey air, wetter and lighter toward the distance (an overcast day under leaves)
-  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.16,.25,.22),vec3(.36,.45,.42),smoothstep(30.,260.,d));air=mix(air,uFog*1.5,uRain*.25);return mix(c,air,smoothstep(26.,300.,d*uHaze)*.8)+uFlash*.12;}`;
+  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.035,.06,.095),vec3(.13,.18,.27),smoothstep(30.,230.,d));air=mix(air,uFog*1.5,uRain*.25);return mix(c,air,smoothstep(22.,210.,d*uHaze)*.88)+uFlash*.12;}`;
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
+
+  const moonRT = new T.WebGLRenderTarget(2048, 2048, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  const lit = { uSM: { value: moonRT.texture }, uSMat: { value: new T.Matrix4() }, uLampP: { value: new T.Vector3(OX + roadX(LAMP_Z) - 3, roadY(LAMP_Z) + 5, OZ + LAMP_Z) }, uMoon: { value: 1 }, uLamp: { value: 1 } };
+  const casters = [];   // [mesh, texture or null]
 
   // ---------- ground: a real slope. Lush verge, asphalt, a concrete curb, a yellow edge line, rain sheen toward the crest ----------
   const gcv = canvas(1024, 1024, g => { for (let i = 0; i < 4; i++) g.drawImage(img['tile_grass' + i], (i % 2) * 512, (i >> 1) * 512, 512, 512); });
@@ -66,9 +79,9 @@ export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
   gtex.anisotropy = ren ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 1; gtex.needsUpdate = true;
   const land = new T.PlaneGeometry(280, 440, 140, 220).rotateX(-Math.PI / 2).translate(0, 0, -130);
   const ground = new T.Mesh(land, new T.ShaderMaterial({
-    uniforms: { ...u, ...wx.uniforms, map: { value: gtex } },
+    uniforms: { ...u, ...wx.uniforms, ...lit, map: { value: gtex } },
     vertexShader: `${GLSL_H}varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);p.y+=gYg(position.x,position.z);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${GLSL_H}
+    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${GLSL_H}${LIGHT_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float cx=rXg(p.y),sd=p.x-cx,dx=abs(sd),rd=dx-${RW.toFixed(2)};
  // verge: deep wet green, mossy near the curb, darker down the valley wall
@@ -93,13 +106,14 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  // the rain sheen: the road mirrors the pale sky, strongest at grazing angles (far up the slope), patchy where it has drained
  vec3 V=normalize(cameraPosition-w);float gr=pow(1.-clamp(V.y,0.,1.),2.2);
  float pch=.45+.55*fb(p*vec2(.35,.12)+vec2(1.7,uT*.01));
- vec3 sk=mix(vec3(.34,.45,.42),uFog*2.2+vec3(.12,.16,.15),uRain);
- c+=sk*gr*road*(.3+.7*uWet)*pch*.55;
- c+=sk*gr*curb*uWet*.18;
- // broken sunlight: long slanted tree shadows across the road with warm gaps between them (fades out in rain)
- vec2 lq=vec2(p.x*.55-p.y*.84,p.x*.84+p.y*.55);
- float gap=smoothstep(.42,.66,fb(lq*vec2(.07,.42))*.75+fb(p*.9)*.25);
- c*=mix(vec3(1.),mix(vec3(.45,.6,.68),vec3(1.75,1.45,1.),gap),1.-.8*uRain);
+ vec3 sk=mix(vec3(.17,.24,.38),uFog*1.8+vec3(.06,.08,.12),uRain);
+ // moonlight where the canopy lets it through, deep blue-green where it does not
+ float mv=moonVis(w)*uMoon;
+ c*=mix(vec3(.34,.46,.62),vec3(1.15,1.45,2.0),mv);
+ c+=vec3(.018,.028,.048)*mv;
+ c+=sk*gr*road*(.2+.5*uWet)*pch*(.18+.55*mv);
+ c+=sk*gr*curb*uWet*.1;
+ vec3 lp=lampLight(w);c+=(c*5.+vec3(.05,.035,.015))*lp;
  gl_FragColor=vec4(haze(c,d),1.);}`,
   }));
   ground.frustumCulled = false; grp.add(ground);
@@ -107,7 +121,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
 
   // ---------- upright cut-outs (a list of [x, y, z, w, h, shade]) ----------
   const uWd = { value: 1 };
-  const cards = (list, key, tint, lift, { rim = 0, sway = 0, rimc = [.14, .26, .18], hz = 1 } = {}) => {
+  const cards = (list, key, tint, lift, { rim = 0, sway = 0, rimc = [.12, .2, .3], hz = 1 } = {}) => {
     const pos = [], uv = [], sh = [], ix = [];
     list.forEach(([x, y, z, w, h, s], i) => { const f = R() < .5;
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z);
@@ -117,16 +131,19 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...u, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz } },
-      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uFlash,uRain,hzm;varying vec2 q;varying float s,d;${HAZE}
+      uniforms: { ...u, ...lit, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz } },
+      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uFlash,uRain,hzm;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${LIGHT_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  if(d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
  vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.04,.03)*q.y*lift;
- float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=rimc*rim*q.y*s; // a pale wet rim on the leaf edges
+ float over=texture2D(map,q+vec2(.012,.03)).a;float mv=moonVis(wp+vec3(${MOON[0]},${MOON[1]},${MOON[2]})*.6)*uMoon;
+ c*=mix(vec3(.4,.52,.68),vec3(.95,1.12,1.4),mv);
+ if(over<.42)c+=rimc*rim*q.y*s*(.15+mv); // cool moonlit rim on the exposed leaf edges
+ c+=(t.rgb*1.8+.02)*lampLight(wp);
  c*=uAmb;gl_FragColor=vec4(haze(c,d*hzm),1.);}`,
     }));
-    m.frustumCulled = false; grp.add(m); return m;
+    m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
   };
   const aspect = k => img[k].width / img[k].height;
   const card = (key, x, z, h, s, widen = 1, dy = -.4) => [x, groundY(x, z) + dy, z, h * aspect(key) * widen, h, s];   // stands on the slope
@@ -140,18 +157,19 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       const k = R() * TREES.length | 0, x = roadX(z) + rr(lo, hi) - (k === 2 ? 1.2 : .4);
       woods[k].push(card(TREES[k], x, z + rr(-1.2, 1.2), rr(hLo, hHi) * (k === 3 ? .8 : 1), rr(.62, .95), 1.1));
     }
-    if (R() < .22) { const k = R() * 2 | 0, x = roadX(z) - rr(7.4, 9.2); woods[k].push(card(TREES[k], x, z, rr(7, 10), rr(.7, .95), 1.1)); }   // the odd tree leaning out on the valley side
+    if (R() < .22 && (z < -34 || z > 8)) { const k = R() * 2 | 0, x = roadX(z) - rr(7.4, 9.2); woods[k].push(card(TREES[k], x, z, rr(7, 10), rr(.7, .95), 1.1)); }   // the odd tree leaning out on the valley side
   }
   // the valley: layers of treetops far below on the left, thickening and fading into the mist toward the horizon
   for (let z = 60; z > -230; z -= 4.2) for (const [lo, hi, hLo, hHi, keep] of [[16, 34, 10, 15, .8], [36, 70, 13, 20, .85], [72, 130, 16, 26, .85]]) {
     if (R() > keep) continue;
     const k = R() * TREES.length | 0, x = roadX(z) - rr(lo, hi);
+    if (z > -34 && z < 8 && x - roadX(z) > -24) continue;   // sight line to the hut
     valley[k].push(card(TREES[k], x, z + rr(-2, 2), rr(hLo, hHi), rr(.5, .85), 1.15));
   }
   // the hero: one big old tree at the right curb near the start, the way the photograph's trunk fills its corner
   woods[2].push(card(TREES[2], roadX(17) + 8.2, 17, 19, .7, 1.15));
-  woods.forEach((l, k) => l.length && cards(l.sort((a, b) => a[2] - b[2]), TREES[k], [.62, .86, .58], 1, { rim: .8, sway: .2 }));
-  valley.forEach((l, k) => l.length && cards(l.sort((a, b) => a[2] - b[2]), TREES[k], [.5, .72, .56], .6, { rim: .4, sway: .12, hz: 2.4 }));
+  woods.forEach((l, k) => l.length && cards(l.sort((a, b) => a[2] - b[2]), TREES[k], [.4, .56, .55], .5, { rim: .8, sway: .2 }));
+  valley.forEach((l, k) => l.length && cards(l.sort((a, b) => a[2] - b[2]), TREES[k], [.34, .48, .56], .35, { rim: .4, sway: .12, hz: 2.4 }));
   progress(.4, 'Raising the canopy…'); await wait();
 
   // the roof: masses of leaves held high over the right half of the road and the bank, leaving the valley side open
@@ -160,7 +178,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       const k = pick(MASS), w = rr(8, 12), h = w * rr(.42, .6), a = aspect(k), hh = a > w / h ? w / a : h, x = roadX(z) + rr(-1, 5.5);
       (by[k] = by[k] || []).push([x, groundY(x, z) + rr(10, 13.5), z, hh * a, hh, rr(.55, .8)]);
     }
-    for (const k in by) cards(by[k], k, [.5, .78, .46], .8, { rim: .5, sway: .16 }); }
+    for (const k in by) cards(by[k], k, [.34, .5, .48], .4, { rim: .5, sway: .16 }); }
 
   // undergrowth along both curbs
   { const fringe = {}, put = (k, x, z, h, s) => (fringe[k] = fringe[k] || []).push(card(k, x, z, h, s));
@@ -170,13 +188,13 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       const off = RW + rr(1.0, 3.6);
       put(pick(EDGE), roadX(z) + side * off, z + rr(-.5, .5), rr(.8, 2.1) * (1 + (off - RW) * .08), rr(.6, .95));
     }
-    for (const k in fringe) cards(fringe[k].sort((a, b) => a[2] - b[2]), k, [.5, .8, .5], .7, { rim: .6, sway: .1 }); }
+    for (const k in fringe) cards(fringe[k].sort((a, b) => a[2] - b[2]), k, [.34, .52, .5], .35, { rim: .6, sway: .1 }); }
   progress(.7, 'Soaking everything…'); await wait();
 
   // ---------- air: mist lying in the valley, low mist on the road, a pale glow over the crest, falling leaves ----------
   const radial = rgb => tex(canvas(128, 128, g => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, `rgba(${rgb},1)`); q.addColorStop(.4, `rgba(${rgb},.35)`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }));
   const wisp = rgb => tex(canvas(256, 64, g => { for (let i = 0; i < 70; i++) { const x = rr(34, 222), y = rr(22, 42), r = rr(8, 22), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rgb},${.22 * (1 - Math.abs(x - 128) / 110)})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } }));
-  const wisps = wisp('190,220,205');
+  const wisps = wisp('130,160,200');
   const mist = [];
   for (let i = 0; i < 34; i++) {   // the first dozen sit on the road, the rest drift through the valley below
     const z = rr(-112, 26), onRoad = i < 12, x = roadX(z) + (onRoad ? rr(-6, 6) : -rr(20, 70)), w = onRoad ? rr(30, 70) : rr(60, 130);
@@ -184,13 +202,39 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     const s = new T.Sprite(new T.SpriteMaterial({ map: wisps, transparent: true, opacity: .4, depthWrite: false, fog: false })); s.position.set(x, y, z); s.scale.set(w, w * (onRoad ? .16 : .22), 1);
     s.userData = { x, a: onRoad ? rr(.25, .5) : rr(.4, .7), ph: R() * 9, drift: rr(2, 6) }; grp.add(s); mist.push(s);
   }
-  const glow = new T.Sprite(new T.SpriteMaterial({ map: radial('215,245,225'), transparent: true, opacity: .4, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+  const glow = new T.Sprite(new T.SpriteMaterial({ map: radial('150,180,235'), transparent: true, opacity: .4, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   glow.position.set(roadX(-106), roadY(-106) + 5, -106); glow.scale.set(46, 34, 1); grp.add(glow);
   const LEAVES = 40, leaves = Array.from({ length: LEAVES }, () => [rr(-9, 9), rr(0, 9), rr(-30, 8), R() * 9, rr(.5, 1.1)]);
   const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(LEAVES * 3), 3));
   const lp = new T.Points(lg, new T.PointsMaterial({ map: radial('140,150,60'), size: .22, transparent: true, depthWrite: false, fog: false, opacity: .8 })); lp.frustumCulled = false; grp.add(lp);
 
+  // ---------- structures: utility poles, one lamp still working, a hut far up the road with its windows lit ----------
+  const solid = (w, h, d, col, x, y, z, cast = true) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: col, fog: false })); m.position.set(x, y, z); grp.add(m); if (cast) casters.push([m, null]); return m; };
+  for (let z = 20; z > -100; z -= 19) { const x = roadX(z) - 5.3, y = roadY(z); solid(.28, 9, .28, 0x0b1018, x, y + 4.5, z); solid(2.2, .16, .16, 0x0b1018, x, y + 8.4, z); }
+  { const x = roadX(LAMP_Z) - 4.8, y = roadY(LAMP_Z); solid(.18, 5.2, .18, 0x0b1018, x, y + 2.6, LAMP_Z); solid(1.9, .12, .12, 0x0b1018, x + .9, y + 5.2, LAMP_Z);
+    solid(.5, .2, .3, 0xffc470, x + 1.8, y + 5.08, LAMP_Z, false);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,176,90'), transparent: true, opacity: .55, depthWrite: false, fog: false, blending: T.AdditiveBlending })); halo.position.set(x + 1.8, y + 5, LAMP_Z + .2); halo.scale.set(3.2, 3.2, 1); grp.add(halo); }
+  { const z = -30, x = roadX(z) - 12, y = roadY(z) - .5;
+    solid(5, 4, 4, 0x0a0f18, x, y + 2, z); solid(5.8, .5, 4.8, 0x070b12, x, y + 4.2, z);
+    { const gy = groundY(x, z) - 1; for (const dx of [-2.2, 0, 2.2]) solid(.3, y - gy, .3, 0x070b12, x + dx, (y + gy) / 2, z + 1.6); }   // stilts down to the valley wall
+    for (const dx of [-1.3, 1.1]) { solid(1, 1.1, .05, 0xe9a24e, x + dx, y + 2.2, z + 2.03, false); solid(.08, 1.1, .06, 0x1a1008, x + dx, y + 2.2, z + 2.07, false); }
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,170,80'), transparent: true, opacity: .3, depthWrite: false, fog: false, blending: T.AdditiveBlending })); halo.position.set(x, y + 2.2, z + 2.6); halo.scale.set(10, 7, 1); grp.add(halo); }
+
   sc.add(grp);
+
+  // ---------- draw the moon's shadow map once ----------
+  if (ren) {
+    const ms = new T.Scene(), dir = new T.Vector3(...MOON).normalize(), mid = new T.Vector3(OX, 6, OZ - 45);
+    const mc = new T.OrthographicCamera(-80, 80, 80, -80, 1, 320); mc.position.copy(mid).addScaledVector(dir, 150); mc.lookAt(mid); mc.updateMatrixWorld();
+    const depth = map => new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: map } },
+      vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `uniform sampler2D map;varying vec2 q;\n#include <packing>\nvoid main(){${map ? 'if(texture2D(map,q).a<.42)discard;' : ''}gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}` });
+    for (const [m, map] of casters) { const c = new T.Mesh(m.geometry, depth(map)); c.position.copy(m.position).add(grp.position); c.frustumCulled = false; ms.add(c); }
+    const col = ren.getClearColor(new T.Color()), a = ren.getClearAlpha(), prev = ren.getRenderTarget();
+    ren.setClearColor(0xffffff, 1); ren.setRenderTarget(moonRT); ren.clear(); ren.render(ms, mc); ren.setRenderTarget(prev); ren.setClearColor(col, a);
+    lit.uSMat.value.multiplyMatrices(mc.projectionMatrix, mc.matrixWorldInverse);
+    ms.children.forEach(c => c.material.dispose());
+  }
   progress(1, 'The road lies open.');
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };
@@ -199,7 +243,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     objects,
     spawn: { x: OX + roadX(Z_START - 7), z: OZ + Z_START - 7 },
     bounds: { x0: OX - 40, x1: OX + 40, z0: OZ + Z_END, z1: OZ + Z_START },
-    amb: [.7, .9, .78], fog: 0x1d3a32, fogD: .0105,
+    amb: [.68, .76, .95], fog: 0x14223a, fogD: .0105,
     air: { shelter: .62, hiss: .55, patter: 1.9, roar: .6, wind: .6, splash: [OX - 16, OZ - 112, OX + 16, OZ + 32] },   // under the canopy: less falls, and it drums on the leaves
     reset() {},
     elev(x, z) { return groundY(x - OX, z - OZ); },
@@ -213,6 +257,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     update(t, cam, fog, W, P) {
       const { rain, flash } = W, dry = 1 - .12 * W.wet;
       wx.update(W, 1);
+      lit.uMoon.value = Math.max(.2, 1 - .75 * Math.max(rain, W.cloud - .3)); lit.uLamp.value = Math.random() < .012 ? .35 : 1;   // cloud dims the moon; the lamp stutters
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
       uWd.value = Math.min(2, .5 + W.windNow * .45);
