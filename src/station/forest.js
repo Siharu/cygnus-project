@@ -378,7 +378,7 @@ void main(){
     spawn: { x: OX + SPAWN.x, z: OZ + SPAWN.z },
     cairn: { x: OX + CAIRN.x, z: OZ + CAIRN.z },
     bounds: { x0: OX - PX, x1: OX + PX, z0: OZ - PZ, z1: OZ + PZ },
-    amb: [.6, .76, .72], fog: 0x0e211d, fogD: .0135,
+    amb: [.54, .68, .82], fog: 0x0e1c26, fogD: .0135,
     air: { shelter: .72, hiss: .5, patter: 1.5, roar: .6, wind: .8 },   // under the canopy: less falls, and it patters on leaves
     reset(x, z) { prev.x = x - OX; prev.z = z - OZ; },
     setVisible(b) { grp.visible = b; for (const q of SHAFT) if (q.s.position.x > OX - 400) q.s.visible = b; },

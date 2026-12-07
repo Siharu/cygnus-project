@@ -1,3 +1,4 @@
+import {createSpriteShadows} from './sprite_shadows.js';
 import { A } from './assets.js';
 import { META } from './meta.js';
 import { createInterior } from './interior.js';
@@ -99,7 +100,7 @@ function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
 function rs(){const w=innerWidth,h=innerHeight,v=VH=((h<560||(w<h&&ZM==1))?11:15)*ZM,a=w/h;cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio();rt.setSize(w*q,h*q);pu.px.value.set(1/(w*q),1/(h*q))}
 addEventListener('resize',rs);rs();
 const hemi=new T.HemisphereLight(0x5a78a0,0x0c1014,.5);sc.add(hemi);
-const dl=new T.DirectionalLight(0x7090c0,.4);dl.position.set(-14,24,10);sc.add(dl);
+const dl=new T.DirectionalLight(0x93b2e4,.4);dl.position.set(-14,24,10);sc.add(dl);
 const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
 const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.5);l.position.set(x,y,z);sc.add(l);return l};
 // ---------- 2. ASSETS ----------
@@ -244,6 +245,7 @@ psh.rotation.x=-Math.PI/2;psh.position.y=.035;psh.renderOrder=1;sc.add(psh,ps);
 const plsG=new T.PlaneGeometry(PW,PH).translate(0,PH*.42,0).rotateX(-Math.PI/2);
 const pls=new T.Mesh(plsG,new T.MeshBasicMaterial({map:bt0,color:0x000000,alphaTest:.05,transparent:true,opacity:0,depthWrite:false,fog:false}));
 pls.frustumCulled=false;pls.renderOrder=1;pls.scale.z=1.6;sc.add(pls);
+const SSH=createSpriteShadows(T,sc);
 const pL=PL(0,2,0,0xffd6a0,.8,8);
 const FW=64,FH=96,FR={};
 // state -> atlas columns. walk 4f, run 8f, idle 6f (also used for rest), swing 6f
@@ -667,7 +669,7 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.intensity=.5*WX.hemi+WX.flash*1.2;dl.intensity=.4*WX.sun+WX.flash*1.6}
+  hemi.intensity=.5*WX.hemi+WX.flash*1.2;dl.intensity=(MAP<=2?1.05:.4)*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
@@ -693,6 +695,7 @@ function anim(dt,t){
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2))}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):MAP==5&&RR&&IN<0?RR.elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  pls.visible=!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=outd?.4*Math.min(1,.2+WX.sun):0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
+ SSH.update(dt,{on:outd&&MAP<=2&&!(view>0),SPR,P,strength:Math.min(1,.3+.7*WX.sun)});
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station

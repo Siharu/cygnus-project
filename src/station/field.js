@@ -14,6 +14,7 @@
 // the overlook uses; the grass also steps through its wind frames.
 import { createSky, SKY_GLSL } from './city_sea.js';
 import { createWet, WET_GLSL } from './wet.js';
+import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
 
 export const OX = 3000, OZ = 3000;      // far from the station (0,0), Silvan (1000,0), the city (0,1000) and the overlook (2000,2000)
 const Z_START = 34;                     // south end of the walk: the road back to the station
@@ -56,6 +57,8 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));air=mix(air,uFog,uRain*.55);return mix(c,air,smoothstep(26.,480.,d*uHaze)*.9)+uFlash*.12;}`;
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
 
+  const moonS = createMoonShadow(T, [-.5, .6, -.54]), casters = [];
+
   // ---------- ground: grass tiles, soil patches, a worn path that grows plainer toward the trees ----------
   const gcv = canvas(1024, 1024, g => { for (let i = 0; i < 4; i++) g.drawImage(img['tile_grass' + i], (i % 2) * 512, (i >> 1) * 512, 512, 512); });
   const gtex = new T.Texture(gcv); gtex.wrapS = gtex.wrapT = T.RepeatWrapping; gtex.magFilter = T.LinearFilter; gtex.minFilter = T.LinearMipmapLinearFilter;
@@ -63,8 +66,8 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const land = new T.PlaneGeometry(700, 560, 175, 140).rotateX(-Math.PI / 2).translate(0, 0, -140);
   { const p = land.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hill(p.getX(i), p.getZ(i))); }
   const ground = new T.Mesh(land, new T.ShaderMaterial({
-    uniforms: { ...u, ...wx.uniforms, map: { value: gtex } }, vertexShader: vs,
-    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}
+    uniforms: { ...u, ...wx.uniforms, ...moonS.uniforms, map: { value: gtex } }, vertexShader: vs,
+    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${MOON_GLSL}
 float halfW(float z){return 40.+7.*sin(z*.045+1.)+4.*sin(z*.13);}
 float zFront(float x){return -110.-5.*sin(x*.06+.5)-3.*sin(x*.17);}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
@@ -77,6 +80,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float tr=smoothstep(wide,wide*.35,abs(p.x-tx))*mix(.22,1.,smoothstep(-5.,-105.,p.y))*(.65+.35*n(p*.9));
  c=mix(c,vec3(.19,.15,.11)*(.75+.5*n(p*2.6)),tr*.85);
  c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d);   // water stands on the worn path, much less in the turf
+ c*=mix(vec3(.4,.5,.68),vec3(1.2,1.4,1.85),moonVis(w)*uMoon);
  gl_FragColor=vec4(haze(c,d),1.);}`,
   }));
   ground.frustumCulled = false; grp.add(ground);
@@ -95,12 +99,12 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...u, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, uWd },
-      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uFlash,uRain;varying vec2 q;varying float s,d;${HAZE}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;c*=uAmb;gl_FragColor=vec4(haze(c,d),1.);}`,
+      uniforms: { ...u, ...moonS.uniforms, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, uWd },
+      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uFlash,uRain;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${MOON_GLSL}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;c*=mix(vec3(.5,.6,.75),vec3(1.05,1.18,1.4),moonVis(wp+vec3(-.3,.36,-.32))*uMoon);c*=uAmb;gl_FragColor=vec4(haze(c,d),1.);}`,
     }));
-    m.frustumCulled = false; grp.add(m); return m;
+    m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
   };
   const card = (key, x, z, h, s, widen = 1) => [x, hill(x, z) - .5, z, h * img[key].width / img[key].height * widen, h, s];
 
@@ -225,6 +229,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const flyP = new T.Points(flyG, new T.PointsMaterial({ map: radial('220,255,150'), color: 0xffffff, size: .36, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending })); flyP.frustumCulled = false; grp.add(flyP);
 
   sc.add(grp);
+  if (ren) moonS.bake(ren, casters, grp.position, new T.Vector3(OX, 6, OZ - 45), 95);
   progress(1, 'The field lies open.');
 
   const mouth = { x: OX + trailX(-100), z: OZ - 100 }, back = { x: OX + trailX(33), z: OZ + 33 };
@@ -248,6 +253,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     update(t, cam, fog, W, P) {
       const { rain, flash, windNow: wind } = W, dry = 1 - .12 * W.wet, amb = [W.amb[0] * dry, W.amb[1] * dry, W.amb[2] * dry];
       wx.update(W, 1);
+      moonS.uniforms.uMoon.value = Math.max(.2, 1 - .75 * Math.max(rain, W.cloud - .3));
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
       uWd.value = Math.min(2.2, .55 + wind * .5);   // foliage sway follows the wind (1 = the overlook's own strength)
