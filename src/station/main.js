@@ -677,6 +677,7 @@ function anim(dt,t){
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
   hemi.intensity=(.5)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==1||MAP==2?.55:.4)*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
+ {const day=MAP==6&&IN<0;hemi.color.setHex(day?0xfff2dc:0x5a78a0);hemi.groundColor.setHex(day?0x8a8450:0x0c1014);if(day){hemi.intensity=1.15*WX.hemi+WX.flash;dl.intensity=.75*WX.sun+WX.flash}} // daylight on the drifter and companions; the other maps are night
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
  INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P);if(MAP==6&&EMB)EMB.update(t,cam.position,WX);windSway(t,WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
@@ -698,7 +699,7 @@ function anim(dt,t){
  const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
-  const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2))}
+  const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2));if(MAP==6)cmat.emissive.multiplyScalar(1.5)} // 6 is daytime: show the art at full strength
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
  pls.visible=!hang&&IN<0&&!CINE&&MAP!=0;pls.material.map=pmat.map;pls.material.opacity=outd?.4*Math.min(1,.2+WX.sun):0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
  {const on=outd&&MAP<=2&&!(view>0)&&!!cam.isOrthographicCamera,cl=WX.cloud;pu.ck.value=on?.34*Math.max(0,1-Math.max(0,cl-.65)*3)*(.6+.4*Math.min(1,cl/.5)):0;
