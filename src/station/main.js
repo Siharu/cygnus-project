@@ -251,8 +251,8 @@ const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3(),SCR
 const scRing=new T.Mesh(new T.RingGeometry(SCR-.22,SCR,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xe0a642,transparent:true,opacity:.45,depthWrite:false,depthTest:false,fog:false}));scRing.visible=false;sc.add(scRing);
 const pL=PL(0,2,0,0xffd6a0,.8,8);
 const FW=64,FH=96,FR={};
-// state -> atlas columns. walk 4f, run 8f, idle 6f (also used for rest), swing 6f
-const FC={idle:[0,1,2,3,4,5],walking:[0,1,2,3],running:[0,1,2,3,4,5,6,7],swinging:[0,1,2,3,4,5],resting:[0,1,2,3,4,5]};
+// state -> atlas columns. walk 8f, run 8f, idle 6f (also used for rest), swing 6f
+const FC={idle:[0,1,2,3,4,5],walking:[0,1,2,3,4,5,6,7],running:[0,1,2,3,4,5,6,7],swinging:[0,1,2,3,4,5],resting:[0,1,2,3,4,5]};
 for(const s in FC){FR[s]=[];for(let d=0;d<8;d++)FR[s].push(FC[s].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(({running:IM.player_run,idle:IM.player_idle,resting:IM.player_idle,swinging:IM.player_swing})[s]||IM.player,c*FW,d*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t}))}
 // rope: seen from behind only, so every direction shares one set. player_climb atlas: row 0 climb, row 1 slide, 8 poses each
 ['climbing','sliding'].forEach((s,row)=>{const set=[0,1,2,3,4,5,6,7].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;cv.getContext('2d').drawImage(IM.player_climb,c*FW,row*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t});FR[s]=Array(8).fill(set)});
@@ -695,7 +695,7 @@ function anim(dt,t){
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=K.ShiftLeft||K.ShiftRight;
  if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8} // climb poses follow height: reversed going up, held when still
- else if(mv>.5){an=run?'running':'walking';P.gait=(P.gait||0)+mv*dt*(run?1.667:1.304);fr=Math.floor(P.gait)%(run?8:4);bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.5))*.045}else{P.gait=0;fr=Math.floor(t*4)%6;bob=0}
+ else if(mv>.5){an=run?'running':'walking';P.gait=(P.gait||0)+mv*dt*(run?1.667:2.608);fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*.045}else{P.gait=0;fr=Math.floor(t*4)%6;bob=0}
  const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
