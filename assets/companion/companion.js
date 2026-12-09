@@ -37,7 +37,7 @@ const TRAIL_GAP = 2.2;    // you are walking and she is this far behind: she fol
 const MAX_SPEED = 6.2;    // keep the companion just behind the player's run pace
 const RUN_ON = 4.9, RUN_OFF = 4.2; // switch to a faster gait while catching up
 
-const SIT_ROWS = [4, 7, 8];                  // the three actual sitting-pose rows
+const SIT_ROWS = [4, 7];                      // 5-angle sitting-pose rows (row 8 is animated purr/pet)
 const LOOK_ROWS = [1, 2];                     // two complete stand/turn/look sequences
 const ROW_FACES_RIGHT = { 1: true, 2: true, 3: true, 5: false, 6: true, 9: true };
 // direction -> [frame index in a sitting row (-1 = last frame, facing us), mirrored]
@@ -108,6 +108,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     else if (a === 'pounce') actDur = 0.42;
     else if (a === 'startle') actDur = 1.3;
     else if (a === 'scent') actDur = 2.4;
+    else if (a === 'purr') actDur = 3.8;
     else if (a === 'wake') actDur = 0.95;
     else if (a === 'sleep') actDur = 1e9;
     if (a !== 'sit') lastAct = a;
@@ -148,7 +149,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     blockedT = stuckT = 0;
     sp = 0;
     running = false;
-    setAct('sit');
+    setAct('purr');
     actDur = 3.8;
     idleT = 0;
     driver.onPet();
@@ -217,6 +218,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
           pick = { f: R[v[0] < 0 ? R.length - 1 : Math.min(v[0], R.length - 1)], mirror: !!v[1] };
         } else if (act === 'look') { const R = row(lookRow); pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: lookingRight !== ROW_FACES_RIGHT[lookRow] }; }
         else if (act === 'scent') { const R = row(2); pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: lookingRight !== ROW_FACES_RIGHT[2] }; }
+        else if (act === 'purr') { const R = row(8); breathe = 1 + 0.015 * Math.sin(actT * 4.5); pick = { f: R[Math.floor(actT * 2.4) % R.length], mirror: !lookingRight }; }
         else if (act === 'groom') { const R = row(5); pick = { f: R[actT < 0.35 ? 0 : 1 + (Math.floor((actT - 0.35) * 5) % 4)], mirror: lookingRight !== ROW_FACES_RIGHT[5] }; }
         else if (act === 'stretch') { const R = row(3); pick = { f: R[Math.min(R.length - 1, Math.floor(actT * 5.2))], mirror: lookingRight !== ROW_FACES_RIGHT[3] }; }
         else if (act === 'crouch') { const R = row(9); pick = { f: R[Math.min(2, Math.floor((actT / Math.max(0.5, actDur)) * 3))], mirror: lookingRight !== ROW_FACES_RIGHT[9] }; if (actT > actDur) { pounceX = d > 0.1 ? dx / d : 0; pounceZ = d > 0.1 ? dz / d : 1; setAct('pounce'); } }
@@ -308,6 +310,11 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
         const i = Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length));
         pick = { f: R[i], mirror: lookingRight !== ROW_FACES_RIGHT[2] };
         if (actT > actDur && !ctx.huskNear) { viewDir = dirOf(dx, dz); setAct('sit'); }
+      } else if (act === 'purr') {
+        const R = row(8);
+        breathe = 1 + 0.015 * Math.sin(actT * 4.5);
+        pick = { f: R[Math.floor(actT * 2.4) % R.length], mirror: !lookingRight };
+        if (actT > actDur) { viewDir = dirOf(dx, dz); setAct('sit'); }
       } else if (act === 'groom') {
         const R = row(5), i = actT < 0.35 ? 0 : 1 + (Math.floor((actT - 0.35) * 5) % 4);
         pick = { f: R[i], mirror: lookingRight !== ROW_FACES_RIGHT[5] };
@@ -364,7 +371,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     // The source front/back gaits have subtle paw separation. A restrained body
     // bounce makes each contact/lift phase readable without changing Shu's silhouette.
     const gaitBob = walking
-      ? Math.abs(Math.sin(phase * Math.PI / 4)) * (running ? 0.065 : 0.032)
+      ? Math.abs(Math.sin(phase * Math.PI / 4)) * (running ? 0.044 : 0.020)
       : 0;
     const w = f.w / PPU * K, h = f.h / PPU * K * breathe;
     mesh.scale.set(pick.mirror ? -w : w, h, 1);
