@@ -3,48 +3,78 @@
 //   const SEA = createSea({ T, grp, ox, oz, water, pierW, pierEnd })
 //   SEA.update(t, camPos, view 0..1, fogColor, rain 0..1, flash 0..1, cloud 0..1)
 export const SKY_GLSL = `
+uniform float uDay,uTwil;
+uniform vec3 uSun;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.3;a*=.5;}return s;}
 const vec3 MOON=vec3(.2588,.2023,.9445);
 vec3 skyCol(vec3 d,vec3 fog,float rain,float t){
  float y=max(d.y,0.);
- vec3 hor=mix(vec3(.30,.23,.38),fog*1.5,rain*.8),mid=mix(vec3(.12,.13,.27),fog,rain*.8),top=vec3(.025,.035,.085);
- vec3 c=mix(hor,mid,smoothstep(0.,.17,y));c=mix(c,top,smoothstep(.14,.62,y));
- c+=vec3(.20,.12,.18)*exp(-y*22.)*(1.-rain);
+ // Night palette
+ vec3 nHor=mix(vec3(.30,.23,.38),fog*1.5,rain*.8),nMid=mix(vec3(.12,.13,.27),fog,rain*.8),nTop=vec3(.025,.035,.085);
+ vec3 nCol=mix(nHor,nMid,smoothstep(0.,.17,y));nCol=mix(nCol,nTop,smoothstep(.14,.62,y));
+ nCol+=vec3(.20,.12,.18)*exp(-y*22.)*(1.-rain);
+ // Dawn / Dusk golden-violet palette
+ vec3 tHor=mix(vec3(.92,.54,.36),fog*1.2,rain*.75),tMid=mix(vec3(.48,.34,.52),fog*.95,rain*.8),tTop=vec3(.16,.20,.42);
+ vec3 tCol=mix(tHor,tMid,smoothstep(0.,.18,y));tCol=mix(tCol,tTop,smoothstep(.15,.64,y));
+ // Day sky palette
+ vec3 dHor=mix(vec3(.68,.84,.96),fog*1.15,rain*.78),dMid=mix(vec3(.36,.66,.92),fog,rain*.82),dTop=vec3(.10,.40,.80);
+ vec3 dCol=mix(dHor,dMid,smoothstep(0.,.16,y));dCol=mix(dCol,dTop,smoothstep(.14,.62,y));
+ float sunGlow=pow(max(dot(normalize(d),normalize(uSun)),0.),5.)*(1.-rain*.85);
+ vec3 c=mix(nCol,dCol,uDay);
+ c=mix(c,tCol,uTwil*.88);
+ c+=mix(vec3(1.,.65,.35),vec3(1.,.92,.74),uDay)*sunGlow*(.28*uDay+.45*uTwil);
  return c;}
 `;
-// the night sky on its own, moon towards +z (turn the mesh to move it); also used by the cliff overlook (cliff.js)
+// the sky dome on its own, moon/sun towards +z (turn the mesh to move it); also used by cliff/field/title
 export function createSky(T, u) {
+  if (!u.uDay) u.uDay = { value: 0 };
+  if (!u.uTwil) u.uTwil = { value: 0 };
+  if (!u.uSun) u.uSun = { value: new T.Vector3(-0.32, 0.36, 0.88).normalize() };
   const sky = new T.Mesh(new T.SphereGeometry(500, 40, 24), new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;varying vec3 d;${SKY_GLSL}
 void main(){vec3 v=normalize(d);float cv=clamp(max(uCloud,uRain)*1.3,0.,1.);vec3 fog2=uFog*1.1+vec3(.05,.05,.08)*cv;vec3 c=skyCol(v,uFog,uRain,uT);float y=max(v.y,0.);
+ float nightVis=1.-smoothstep(.15,.65,uDay+uTwil*.65);
  vec2 sp=vec2(atan(v.x,v.z)*160.,v.y*190.);float st=step(.9965,h(floor(sp)));
- c+=st*(.35+.35*sin(uT*1.7+h(floor(sp)+3.)*30.))*smoothstep(.05,.2,y)*(1.-cv);
+ c+=st*(.35+.35*sin(uT*1.7+h(floor(sp)+3.)*30.))*smoothstep(.05,.2,y)*(1.-cv)*nightVis;
+ // Moon at night
  float m=distance(v,MOON);
- c+=vec3(.58,.46,.66)*exp(-m*11.)*.34*(1.-cv*.85);
- float disc=smoothstep(.034,.031,m);vec3 face=vec3(.80,.68,.70)*(.82+.28*fb((v.xy-MOON.xy)*75.));c=mix(c,face,disc*(1.-cv*.92));
+ c+=vec3(.58,.46,.66)*exp(-m*11.)*.34*(1.-cv*.85)*nightVis;
+ float disc=smoothstep(.034,.031,m);vec3 face=vec3(.80,.68,.70)*(.82+.28*fb((v.xy-MOON.xy)*75.));c=mix(c,face,disc*(1.-cv*.92)*nightVis);
+ // Sun disc & warm corona during day / dawn / dusk
+ vec3 sDir=normalize(uSun);
+ float sd=distance(v,sDir),sunVis=smoothstep(.08,.35,uDay+uTwil*.85)*smoothstep(-.02,.04,sDir.y);
+ float sCore=smoothstep(.040,.032,sd),sHalo=exp(-sd*9.);
+ vec3 sunCol=mix(vec3(1.,.64,.30),vec3(1.,.97,.86),uDay);
+ c+=sunCol*sHalo*(.35+.25*uTwil)*(1.-cv*.82)*sunVis;
+ c=mix(c,mix(vec3(1.,.82,.52),vec3(1.,1.,.94),uDay),sCore*(1.-cv*.9)*sunVis);
+ // Clouds (cumulus in day, coral-gold at dawn/dusk, deep slate at night)
  vec2 q=vec2(atan(v.x,v.z)*2.6,y*15.);
  float cl=smoothstep(.78-cv*.72,.98-cv*.58,fb(q+vec2(uT*.012,0.))+cv*.3);
  float lo=smoothstep(.62-cv*.3,.8-cv*.2,fb(q*vec2(1.7,2.4)+vec2(-uT*.02,4.)));
- vec3 cc=mix(mix(vec3(.055,.05,.10),fog2+vec3(.06,.06,.1),cv),vec3(.30,.25,.40),exp(-m*3.5)*(.35+.65*(1.-cv)));
+ vec3 nCC=mix(mix(vec3(.055,.05,.10),fog2+vec3(.06,.06,.1),cv),vec3(.30,.25,.40),exp(-m*3.5)*(.35+.65*(1.-cv)));
+ vec3 dCC=mix(vec3(.96,.95,.92),vec3(.56,.62,.68),cv*.65);
+ vec3 tCC=mix(vec3(.95,.66,.52),vec3(.42,.34,.46),cv*.5);
+ vec3 cc=mix(nCC,dCC,uDay);cc=mix(cc,tCC,uTwil*.85);
  c=mix(c,cc,cl*(.82+.15*cv)*smoothstep(.015,.09,y));
  c=mix(c,fog2*.85,smoothstep(.55,1.,cv)*.5*smoothstep(.0,.5,y));
- // heavy cloud: a thick, billowing deck that closes the sky as it rains: dark bellies, pale crests, slowly rolling
+ // Heavy overcast storm deck
  float cd=smoothstep(.45,1.,cv);vec2 q2=vec2(atan(v.x,v.z)*3.+uT*.008,y*8.);
  float bil=fb(q2*vec2(1.,1.5)+vec2(2.,7.))*.65+fb(q2*vec2(2.6,3.4)+vec2(uT*.02,1.))*.35,lit=fb(q2*vec2(.8,1.2)+vec2(-uT*.006,19.));
- vec3 belly=mix(vec3(.035,.045,.06),fog2*.5,smoothstep(.2,.8,lit)),crest=fog2*1.25+vec3(.05,.06,.07);
+ vec3 bellyBase=mix(vec3(.035,.045,.06),vec3(.32,.37,.44),uDay);
+ vec3 belly=mix(bellyBase,fog2*.65,smoothstep(.2,.8,lit)),crest=mix(fog2*1.25+vec3(.05,.06,.07),vec3(.78,.82,.86),uDay*.65);
  c=mix(c,mix(belly,crest,smoothstep(.35,.85,bil)),cd*smoothstep(.0,.05,y)*(.62+.35*smoothstep(.3,.7,bil)));
- c=mix(c,vec3(.09,.07,.13),lo*.6*smoothstep(.0,.03,y)*(1.-smoothstep(.07,.17,y)));
+ c=mix(c,mix(vec3(.09,.07,.13),vec3(.58,.45,.52),uDay+uTwil*.6),lo*.55*smoothstep(.0,.03,y)*(1.-smoothstep(.07,.17,y)));
  c+=uFlash*vec3(.35,.38,.5)*(.4+cl);
  gl_FragColor=vec4(c,1.);}`,
   }));
   sky.renderOrder = -200; sky.frustumCulled = false; return sky;
 }
 export function createSea({ T, grp, ox, oz, water, pierW, pierEnd, aniso = 8 }) {
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uShore: { value: oz + water } };
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uShore: { value: oz + water }, uDay: { value: 0 }, uTwil: { value: 0 }, uSun: { value: new T.Vector3(-0.32, 0.36, 0.88).normalize() } };
   const sky = createSky(T, u);
   grp.add(sky);
 
@@ -62,20 +92,24 @@ void main(){
  float a=n(p*vec2(.16,.52)+vec2(uT*.22,-uT*.55)),b=n(p*vec2(.42,1.1)+vec2(-uT*.35,-uT*.8)),s=n(p*vec2(.055,.15)+vec2(0.,-uT*.17));
  float wave=((a-.5)*.9+(b-.5)*.55+(s-.5))*(.25+fade);
  vec3 r=reflect(v,normalize(vec3((a-.5)*.16*fade,1.,(b+a-1.)*.2*fade)));r.y=abs(r.y);
- vec3 deep=vec3(.018,.040,.070);
+ vec3 deep=mix(vec3(.018,.040,.070),vec3(.04,.16,.26),uDay);
+ deep=mix(deep,vec3(.05,.09,.15),uTwil*.5);
  float fr=.12+.88*pow(1.-clamp(-v.y,0.,1.),4.);
  vec3 c=mix(deep,skyCol(r,uFog,uRain,uT),fr);
- c+=wave*vec3(.05,.06,.09);
+ c+=wave*mix(vec3(.05,.06,.09),vec3(.08,.12,.16),uDay);
+ vec3 sDir=normalize(uSun);
  float col=exp(-pow((v.x-v.z*MOON.x/MOON.z)*(9.-4.*fade),2.));
+ float sCol=exp(-pow((v.x-v.z*sDir.x/max(.15,sDir.z))*(7.-3.*fade),2.));
  float gl=smoothstep(.55,.92,n(p*vec2(.9,2.6)+vec2(uT*.6,-uT*1.3))*.6+a*.4);
- c+=vec3(.78,.74,.86)*col*(gl*.75+.09)*(1.-uRain*.85)*smoothstep(0.,6.,off);
+ c+=vec3(.78,.74,.86)*col*(gl*.75+.09)*(1.-uRain*.85)*smoothstep(0.,6.,off)*(1.-smoothstep(.15,.65,uDay+uTwil*.6));
+ c+=mix(vec3(1.,.72,.42),vec3(1.,.96,.82),uDay)*sCol*(gl*.95+.14)*(1.-uRain*.85)*smoothstep(0.,6.,off)*smoothstep(.08,.45,uDay+uTwil*.85);
  float edge=off+(n(vec2(w.x*.9,uT*.3))-.5)*1.1;
  float roll=fract(uT*.085+n(vec2(w.x*.04,1.))*.5);
  float f1=smoothstep(1.1,.25,edge)*smoothstep(-.35,.2,edge),f2=smoothstep(.9,0.,abs(edge-1.-(1.-roll)*12.))*roll;
  float lace=.45+.55*n(p*2.4+vec2(0.,uT*.9));
  float foam=clamp((f1+f2*.8)*lace,0.,1.);
- c=mix(vec3(.11,.12,.15),c,smoothstep(0.,7.,off));   // shallows take the colour of the sand
- c=mix(c,vec3(.55,.58,.68),foam);
+ c=mix(mix(vec3(.11,.12,.15),vec3(.34,.36,.34),uDay),c,smoothstep(0.,7.,off));   // shallows take the colour of the sand
+ c=mix(c,mix(vec3(.55,.58,.68),vec3(.88,.92,.95),uDay),foam);
  c=mix(c,skyCol(vec3(v.x,0.,v.z),uFog,uRain,uT),smoothstep(90.,520.,dist));
  c+=uFlash*.12;
  float alpha=smoothstep(-.1,5.5,off);
@@ -91,9 +125,13 @@ void main(){
 
   pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso });
   return {
-    update(t, cam, view, fog, rain, flash, cloud = 0) {
+    update(t, cam, view, fog, rain, flash, cloud = 0, tod = null) {
       sky.visible = view > .001; sky.position.copy(cam);
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), cloud * .85); u.uCloud.value = cloud; u.uFlash.value = flash;
+      if (tod) {
+        u.uDay.value = tod.daylight; u.uTwil.value = tod.twilight;
+        if (tod.sunLocal) u.uSun.value.set(tod.sunLocal.x, tod.sunLocal.y, tod.sunLocal.z);
+      }
     },
   };
 }

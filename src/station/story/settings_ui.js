@@ -35,9 +35,13 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<button type="button" data-set-act="val:gfx:${v}" class="${t.gfx === v ? 'on' : ''}" aria-pressed="${t.gfx === v}">${label}</button>`;
   const wxBtn = (v, label) =>
     `<button type="button" data-set-act="val:qWeather:${v}" class="${t.qWeather === v ? 'on' : ''}" aria-pressed="${t.qWeather === v}">${label}</button>`;
+  const tod = t.tod || 'cycle';
+  const todBtn = (v, label) =>
+    `<button type="button" data-set-act="val:tod:${v}" class="${tod === v ? 'on' : ''}" aria-pressed="${tod === v}">${label}</button>`;
   return (
     `<h3>Screen</h3><p class="row">${fsSupported() ? `<button type="button" data-set-act="fs">${fsOn() ? 'Leave fullscreen' : 'Fullscreen'}</button>` : '<span class="dim">Fullscreen is not available in this browser.</span>'}</p>` +
     slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
+    `<h4>Time of day</h4><p class="row">${todBtn('cycle', 'Cycle')}${todBtn('dawn', 'Dawn')}${todBtn('day', 'Day')}${todBtn('dusk', 'Dusk')}${todBtn('night', 'Night')}</p>` +
     `<h4>Render sharpness</h4><p class="row">${gfxBtn(1, 'Light 1×')}${gfxBtn(1.5, 'Standard 1.5×')}${gfxBtn(2, 'Sharp 2×')}</p>` +
     `<h4>Quality</h4><p class="row"><span class="dim">Weather: </span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +
     `<p class="row">${toggleBtn('qShadows', 'Shadows', t.qShadows !== false)}${toggleBtn('qHalos', 'Light halos', t.qHalos !== false)}${toggleBtn('outline', 'Drifter outline', t.outline !== false)}</p>` +
@@ -91,7 +95,7 @@ export function applySettingAction(settings, act, state = {}) {
     return { changed: true, redraw: true };
   }
   if (kind === 'val') {
-    settings[key] = +val;
+    settings[key] = key === 'tod' ? val : +val;
     return { changed: true, redraw: true };
   }
   if (kind === 'reset') {

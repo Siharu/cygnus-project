@@ -42,15 +42,21 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
   const tex = (src, near) => { const t = new T.Texture(src); t.magFilter = near ? T.NearestFilter : T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
   const canvas = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); return c; };
 
-  // ---------- sky: the moon sits low, a little right of the city, so its light lies across the sea ----------
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 } };
+  // ---------- sky: the moon/sun sits over the valley and sea ----------
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 }, uSun: { value: new T.Vector3(-0.32, 0.36, 0.88).normalize() } };
   const wx = createWet(T), uWd = { value: 1 };   // wetness and weather light; foliage sway strength
   const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
   const moon = new T.Vector3(.2588, .2023, .9445).applyMatrix4(sky.matrix).normalize();
   const skyInv = new T.Matrix3().setFromMatrix4(sky.matrix).transpose();
 
   // distance haze shared by everything below the cliff, so the layers sit in the same air
-  const HAZE = `vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));return mix(c,air,smoothstep(26.,480.,d)*.9)+uFlash*.12;}`;
+  const HAZE = `vec3 haze(vec3 c,float d){
+    vec3 nAir=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));
+    vec3 dAir=mix(vec3(.52,.70,.86),vec3(.74,.84,.92),smoothstep(150.,520.,d));
+    vec3 tAir=mix(vec3(.44,.32,.44),vec3(.68,.46,.48),smoothstep(150.,520.,d));
+    vec3 air=mix(nAir,dAir,uDay); air=mix(air,tAir,uTwil*.8);
+    return mix(c,air,smoothstep(26.,480.,d)*.9)+uFlash*.12;
+  }`;
   const COAST = `float coast(float x){return -284.-14.*sin(x*.021)-8.*sin(x*.067+1.)-3.*sin(x*.19);}`;
   const coast = x => -284 - 14 * Math.sin(x * .021) - 8 * Math.sin(x * .067 + 1) - 3 * Math.sin(x * .19);
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
@@ -67,16 +73,20 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
     uniforms: u, vertexShader: vs,
     fragmentShader: `uniform float uT,uFlash;varying vec3 w;varying float d;${SKY_GLSL}${HAZE}${COAST}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
- float a=n(p*.11),b=n(p*.42);vec3 c=mix(vec3(.010,.025,.040),vec3(.030,.070,.078),a*.65+b*.35);
+ float a=n(p*.11),b=n(p*.42);
+ vec3 nC=mix(vec3(.010,.025,.040),vec3(.030,.070,.078),a*.65+b*.35);
+ vec3 dC=mix(vec3(.12,.24,.12),vec3(.22,.36,.16),a*.65+b*.35);
+ vec3 c=mix(nC,dC,uDay); c=mix(c,vec3(.16,.15,.16)*(.75+.5*a),uTwil*.65);
  float rx=-34.+sin(p.y*.021)*30.+sin(p.y*.057+2.)*9.;
  float r=smoothstep(7.5,4.5,abs(p.x-rx));
  float gl=smoothstep(.55,.93,n(vec2(p.x*.9,p.y*.22-uT*.5)));
- c=mix(c,vec3(.24,.25,.45)+gl*vec3(.55,.46,.58),r);
+ vec3 riv=mix(vec3(.24,.25,.45)+gl*vec3(.55,.46,.58),vec3(.26,.48,.62)+gl*vec3(.55,.68,.75),uDay);
+ c=mix(c,riv,r);
  gl_FragColor=vec4(haze(c,d*(1.-r*.4)),1.);}`,
   }));
   ground0.frustumCulled = false; grp.add(ground0);
 
-  // the sea: the same night sky thrown back off moving water, with the moon's road across it
+  // the sea: the sky thrown back off moving water, with moon/sun road across it
   const water = new T.Mesh(new T.PlaneGeometry(2600, 700).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: { ...u, uMoon: { value: moon }, uSky: { value: skyInv } }, vertexShader: vs,
     fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog,uMoon;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${COAST}
@@ -85,22 +95,28 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  float a=n(p*vec2(.07,.23)+vec2(uT*.16,-uT*.4)),b=n(p*vec2(.2,.62)+vec2(-uT*.3,-uT*.65)),s=n(p*vec2(.018,.05)+vec2(0.,-uT*.06));
  vec3 r=reflect(v,normalize(vec3((a-.5)*.14,1.,(a+b-1.)*.15)));r.y=abs(r.y);
  float fr=.16+.84*pow(1.-clamp(-v.y,0.,1.),4.);
- vec3 c=mix(vec3(.010,.026,.062),skyCol(uSky*r,uFog,uRain,uT)*.74,fr);
- c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7)*vec3(.075,.085,.14);
+ vec3 deep=mix(vec3(.010,.026,.062),vec3(.04,.18,.30),uDay);
+ vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.74,.92,uDay),fr);
+ c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7)*mix(vec3(.075,.085,.14),vec3(.12,.18,.24),uDay);
  float ang=atan(v.x,-v.z)-atan(uMoon.x,-uMoon.z);
  float wide=.05+.11*smoothstep(620.,280.,d);
  float road=exp(-pow(ang/wide,2.));
  float gl=smoothstep(.47,.8,n(p*vec2(.22,.5)+vec2(uT*.7,-uT*1.1))*.55+a*.25+b*.25);
- c+=vec3(1.,.78,.98)*road*(gl*1.15+.2)*(1.-clamp(max(uCloud,uRain)*1.3,0.,1.));
+ float cv=clamp(max(uCloud,uRain)*1.3,0.,1.);
+ c+=vec3(1.,.78,.98)*road*(gl*1.15+.2)*(1.-cv)*(1.-smoothstep(.15,.65,uDay+uTwil*.6));
+ vec3 ws=uSky*normalize(uSun);
+ float sAng=atan(v.x,-v.z)-atan(ws.x,-ws.z);
+ float sRoad=exp(-pow(sAng/(wide*1.35),2.));
+ c+=mix(vec3(1.,.68,.38),vec3(1.,.96,.82),uDay)*sRoad*(gl*1.2+.25)*(1.-cv)*smoothstep(.08,.45,uDay+uTwil*.85);
  float off=coast(p.x)-p.y;
  float foam=(smoothstep(5.,0.,off)+smoothstep(2.2,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
- c=mix(c,vec3(.55,.57,.75),clamp(foam,0.,1.)*.75);
+ c=mix(c,mix(vec3(.55,.57,.75),vec3(.88,.92,.95),uDay),clamp(foam,0.,1.)*.75);
  c=mix(c,skyCol(uSky*normalize(vec3(v.x,.004,v.z)),uFog,uRain,uT),smoothstep(640.,880.,d));
  gl_FragColor=vec4(c+uFlash*.1,1.);}`,
   }));
   water.position.set(0, FLOOR - .6, -590); water.frustumCulled = false; grp.add(water);
 
-  // mountains in four ranges, paler with distance, moonlit along the crests; a gap leaves the moon's water open
+  // mountains in four ranges, paler with distance, lit along the crests
   const fract = v => v - Math.floor(v), vnoise = v => { const i = Math.floor(v), f = v - i, h = n => fract(Math.sin(n * 127.1) * 43758.5453); return h(i) + (h(i + 1) - h(i)) * f * f * (3 - 2 * f); };
   const range = (z, H, g0, g1, body, rim, mistC, seed, jag) => {
     const pos = [], top = [], ix = []; let i = 0;
@@ -119,11 +135,15 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
 void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0.,1.);
  vec2 q=vec2((w.x+w.y*1.35)*.07,(w.y-w.x*.12)*.028);
  float gully=fb(q),face=smoothstep(.46,.66,gully);
- vec3 c=body*(.82+.3*fb(w.xy*.11));
- c=mix(c,rim,face*smoothstep(.15,.95,up)*.55);
- c=mix(c,rim*1.25,smoothstep(2.6,0.,below)*(.35+.65*smoothstep(.35,.75,fb(vec2(w.x*.05,2.)))));
+ vec3 bC=mix(body,mix(body*vec3(1.8,2.1,2.0)+vec3(.12,.18,.24),vec3(.42,.52,.64),clamp((400.+w.z)/500.,0.,1.)),uDay);
+ bC=mix(bC,body*vec3(1.9,1.3,1.25)+vec3(.16,.08,.10),uTwil*.75);
+ vec3 rC=mix(rim,vec3(.68,.78,.86),uDay*.75); rC=mix(rC,vec3(.85,.56,.44),uTwil*.75);
+ vec3 aC=mix(air,vec3(.64,.78,.88),uDay); aC=mix(aC,vec3(.66,.44,.48),uTwil*.75);
+ vec3 c=bC*(.82+.3*fb(w.xy*.11));
+ c=mix(c,rC,face*smoothstep(.15,.95,up)*.55);
+ c=mix(c,rC*1.25,smoothstep(2.6,0.,below)*(.35+.65*smoothstep(.35,.75,fb(vec2(w.x*.05,2.)))));
  float mist=smoothstep(.62,.0,up+(fb(vec2(w.x*.018-uT*.012,w.y*.05))-.5)*.35);
- c=mix(c,air,mist*.92);
+ c=mix(c,aC,mist*.92);
  gl_FragColor=vec4(c+uFlash*.1,1.);}`,
     }));
     m.frustumCulled = false; grp.add(m);
@@ -132,8 +152,9 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
   range(-590, 96, -.14, .62, [.105, .115, .235], [.33, .30, .50], [.27, .23, .40], 11.7, 1);
   range(-430, 62, -.40, .70, [.055, .078, .165], [.19, .24, .42], [.18, .19, .34], 23.9, 1.15);
   // two islands out on the water, one with a slow light
+  const isles = [];
   const isle = (x, z, w, h) => { const s = new T.Shape(); s.moveTo(-w, 0); for (let i = -w; i <= w; i += w / 14) s.lineTo(i, h * Math.max(0, 1 - (i / w) ** 2) * (.7 + R() * .45)); s.lineTo(w, 0);
-    const m = new T.Mesh(new T.ShapeGeometry(s), new T.MeshBasicMaterial({ color: 0x11152c, fog: false, side: T.DoubleSide })); m.position.set(x, FLOOR - .6, z); grp.add(m); };
+    const m = new T.Mesh(new T.ShapeGeometry(s), new T.MeshBasicMaterial({ color: 0x11152c, fog: false, side: T.DoubleSide })); m.position.set(x, FLOOR - .6, z); grp.add(m); isles.push(m); };
   isle(176, -430, 30, 14); isle(52, -520, 17, 8);
   const light = [new T.Vector3(180, FLOOR + 14, -428)];   // a lamp still turning on the nearer island
 
@@ -150,8 +171,8 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
       side: T.DoubleSide,   // seen from behind too: the camera looks back at the ledge from the rope
       uniforms: { ...u, uAmb: wx.uniforms.uAmb, uWd, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
       vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(uT*1.15+position.x*.6+position.z)*sway*uWd*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb;uniform float lift,rim,uFlash;varying vec2 q;varying float s,d;${HAZE}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;c*=mix(uAmb,vec3(1.),smoothstep(35.,170.,d));gl_FragColor=vec4(haze(c,d),1.);}`,
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb;uniform float lift,rim,uFlash,uDay,uTwil;varying vec2 q;varying float s,d;${HAZE}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34),vec3(.45,.42,.32),uDay+uTwil*.6)*rim*q.y*s;vec3 farL=mix(vec3(1.),vec3(1.85,1.72,1.38),uDay);farL=mix(farL,vec3(1.45,1.12,1.05),uTwil*.6);c*=mix(uAmb,farL,smoothstep(35.,170.,d));gl_FragColor=vec4(haze(c,d),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); return m;
   };
@@ -199,12 +220,12 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const dpr = Math.min(2, devicePixelRatio || 1);
   const winA = dots(warm, 0xffc66e, 2.4 * dpr), winB = dots(lamps, 0xa9dcff, 2.2 * dpr);
   const road = []; for (let z = -12; z > -184; z -= 7) if (R() < .5) road.push(CITY.x * (-z / 222) + Math.sin(z * .04) * 11 + rr(-2, 2), FLOOR + 7, z);
-  dots(road, 0xd89a52, 2 * dpr);
+  const roadDots = dots(road, 0xd89a52, 2 * dpr);
 
   const radial = rgb => tex(canvas(128, 128, g => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, `rgba(${rgb},1)`); q.addColorStop(.35, `rgba(${rgb},.38)`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }));
   const glow = (rgb, x, y, z, w, h, a, add_ = true) => { const s = new T.Sprite(new T.SpriteMaterial({ map: radial(rgb), transparent: true, opacity: a, depthWrite: false, fog: false, blending: add_ ? T.AdditiveBlending : T.NormalBlending })); s.position.set(x, y, z); s.scale.set(w, h, 1); grp.add(s); return s; };
-  glow('255,150,90', CITY.x, FLOOR + 12, CITY.z - CITY.rz - 6, 230, 66, .36);
-  glow('170,120,210', CITY.x + 10, FLOOR + 34, CITY.z - 40, 330, 120, .16);
+  const cityGlow1 = glow('255,150,90', CITY.x, FLOOR + 12, CITY.z - CITY.rz - 6, 230, 66, .36);
+  const cityGlow2 = glow('170,120,210', CITY.x + 10, FLOOR + 34, CITY.z - 40, 330, 120, .16);
   const steel = new T.MeshBasicMaterial({ color: 0x131626, fog: false });
   for (const [dx, h, dz] of [[0, 56, 0], [-1.6, 20, .1], [1.6, 20, .1]]) { const m = new T.Mesh(new T.BoxGeometry(.7, h, .4), steel); m.position.set(-3 + dx * (1 - h / 80), FLOOR + h / 2, -240 + dz); m.rotation.z = dx * .06; grp.add(m); }
   for (let y = 18; y < 52; y += 9) { const m = new T.Mesh(new T.BoxGeometry(5 - y * .07, .45, .4), steel); m.position.set(-3, FLOOR + y, -240); grp.add(m); }
@@ -410,28 +431,37 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       pos.set(OX + x, 8.8, OZ + z + 13); tgt.set(OX + x, tall > 1.5 ? 2.2 : 3.5, OZ + z - 13); return 0;
     },
     air: { shelter: 1, hiss: .75, patter: .9, roar: .8, wind: 1.7, floor: -9, splash: [OX - 14, OZ + .8, OX + 14, OZ + 22] },   // open air above the drop
-    update(t, cam, fog, W) {
+    update(t, cam, fog, W, tod = null) {
       const { rain, flash } = W, c = !!API.climb;
-      wx.update(W, .25); uWd.value = Math.min(2.2, .55 + W.windNow * .5);
-      for (const m of Object.values(mats)) { const b = m.userData.base || (m.userData.base = m.color.clone()); m.color.setRGB(b.r * W.amb[0], b.g * W.amb[1], b.b * W.amb[2]); }
+      const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
+      wx.update(W, .25, 0, 0, false, tod); uWd.value = Math.min(2.2, .55 + W.windNow * .5);
+      const dmR = 1 + day * .95 + twil * .55, dmG = 1 + day * .88 + twil * .35, dmB = 1 + day * .75 + twil * .38;
+      for (const m of Object.values(mats)) { const b = m.userData.base || (m.userData.base = m.color.clone()); m.color.setRGB(b.r * W.amb[0] * dmR, b.g * W.amb[1] * dmG, b.b * W.amb[2] * dmB); }
+      for (const m of boughs) m.material.color.setRGB(W.amb[0] * dmR, W.amb[1] * dmG, W.amb[2] * dmB);
+      wall.material.color.setRGB((.9 + .1 * dmR) * W.amb[0] * dmR * .85, (.9 + .1 * dmG) * W.amb[1] * dmG * .85, (.9 + .1 * dmB) * W.amb[2] * dmB * .85);
+      for (const m of isles) m.material.color.setRGB((.067 + day * .18 + twil * .12) * W.amb[0], (.082 + day * .22 + twil * .11) * W.amb[1], (.173 + day * .27 + twil * .18) * W.amb[2]);
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       bend();
       { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // pinned just inside the top corners of the view
         for (const m of boughs) { const s = m.userData.side; m.position.set(cam.x - OX + s * (hw + .35), 11.9, cam.z - OZ - 9); m.scale.set(-s * k, k, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
+      u.uDay.value = day; u.uTwil.value = twil; if (tod && tod.sunLocal) u.uSun.value.copy(tod.sunLocal);
       wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
-      winA.material.opacity = .88 + .12 * Math.sin(t * 1.3); winB.material.opacity = .7 + .3 * Math.sin(t * 2.9 + 2);
-      beacon.material.opacity = Math.sin(t * 2.4) > -.1 ? 1 : .12;
-      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist))); }
-      lamp.material.opacity = Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08;
-      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = !c && rain < .6 && W.cloud < .45; }
+      winA.material.opacity = (.88 + .12 * Math.sin(t * 1.3)) * lampK; winB.material.opacity = (.7 + .3 * Math.sin(t * 2.9 + 2)) * lampK;
+      roadDots.material.opacity = .85 * lampK;
+      cityGlow1.material.opacity = .36 * lampK; cityGlow2.material.opacity = .16 * lampK;
+      beacon.material.opacity = (Math.sin(t * 2.4) > -.1 ? 1 : .12) * (.45 + .55 * lampK);
+      const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
+      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)); m.material.color.setRGB(mistR, mistG, mistB); }
+      lamp.material.opacity = (Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08) * Math.max(.12, lampK);
+      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = !c && rain < .6 && W.cloud < .45 && (day + twil * .6) < .55; }
       for (const s of smoke) { const q = s.userData, k = (q.k + t * .022) % 1; s.position.set(q.x + k * k * 26 + Math.sin(k * 9 + q.x) * 2, FLOOR + 9 + k * 42, q.z + 2); s.scale.setScalar(4 + k * 17); s.material.opacity = .5 * Math.sin(k * Math.PI) * (1 - k * .4); }
       const fx = ((t * 3.4) % 330) - 150;
       birds.forEach(b => { const q = b.userData; b.position.set(fx + q.dx, 3 + q.dy + Math.sin(t * .6 + q.ph) * .8, -105 + q.dz); b.material.map = wings[Math.sin(t * 6 + q.ph) > .2 ? 0 : 1]; });
-      { const p = flyG.attributes.position; flies.forEach(([x, y, z, ph], i) => p.setXYZ(i, x + Math.sin(t * .5 + ph) * 1.2, y + Math.sin(t * .8 + ph * 2) * .5, z + Math.cos(t * .4 + ph) * .9)); p.needsUpdate = true; flyP.material.opacity = .7 + .3 * Math.sin(t * 3); flyP.visible = !c && rain < .3; }
-      lantern.material.opacity = .38 + .1 * Math.sin(t * 9) * Math.sin(t * 5.3);
+      { const p = flyG.attributes.position; flies.forEach(([x, y, z, ph], i) => p.setXYZ(i, x + Math.sin(t * .5 + ph) * 1.2, y + Math.sin(t * .8 + ph * 2) * .5, z + Math.cos(t * .4 + ph) * .9)); p.needsUpdate = true; flyP.material.opacity = .7 + .3 * Math.sin(t * 3); flyP.visible = !c && rain < .3 && day < .55; }
+      lantern.material.opacity = (.38 + .1 * Math.sin(t * 9) * Math.sin(t * 5.3)) * Math.max(.2, lampK);
     },
     setVisible(v) { grp.visible = v; },
   };

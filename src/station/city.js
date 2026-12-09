@@ -375,10 +375,12 @@ export async function buildCity(ctx, progress = () => {}) {
     for (const [id, c] of chunks) if (Math.hypot(c.x - x, c.z - z) > reach + 70) { grp.remove(c.m); c.m.material.map.dispose(); c.m.material.dispose(); chunks.delete(id); }
   }
   stream(L.SPAWN.x, L.SPAWN.z, 62, 99);
+  const flats = [];
   const flat = (w, d, z, color, order) => {         // plain land beyond the painted ground
     const t = new T.Texture(IM.tile_soil0); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / 7, d / 7); t.needsUpdate = true;
+    const base = new T.Color(color);
     const o = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, color, depthWrite: false, depthTest: false }));
-    o.position.set(OX, -.01, OZ + z); o.renderOrder = order; o.frustumCulled = false; grp.add(o);
+    o.position.set(OX, -.01, OZ + z); o.renderOrder = order; o.frustumCulled = false; o.userData.base = base; grp.add(o); flats.push(o);
   };
   flat(1400, 900, SHORE.sand - 450, 0x1c2029, -101);
   flat(1400, GZ1 - SHORE.sand, (GZ1 + SHORE.sand) / 2, 0x3a3236, -101);
@@ -401,6 +403,7 @@ export async function buildCity(ctx, progress = () => {}) {
   progress(1, '???');
 
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
+  const _tc = new T.Color();
   return {
     objects, notes, habitat, exit, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
@@ -415,12 +418,23 @@ export async function buildCity(ctx, progress = () => {}) {
     update(t, dt, P, e) {
       // air, haze and sound change with the ground: close green forest -> hard open streets
       const w = wildness(P.z - OZ), mix = (a, b) => a + (b - a) * w;
+      const tod = e.tod, d = tod ? tod.daylight : 0, tw = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
       this.urban = 1 - w;
-      this.fog = (Math.round(mix(29, 16)) << 16) | (Math.round(mix(29, 32)) << 8) | Math.round(mix(46, 34));   // 0x1d1d2e in town
-      this.fogD = mix(.0128, .0165);
+      const nFog = (Math.round(mix(29, 16)) << 16) | (Math.round(mix(29, 32)) << 8) | Math.round(mix(46, 34));
+      if (tod) {
+        const lk = tod.mapLook(2);
+        this.fog = _tc.setHex(nFog).lerp(new T.Color(lk.fogHex), Math.min(1, d + tw * .85)).getHex();
+        this.fogD = mix(lk.fogD, lk.fogD * 1.28);
+      } else {
+        this.fog = nFog;
+        this.fogD = mix(.0128, .0165);
+      }
       Object.assign(this.air, { shelter: mix(1, .75), hiss: mix(1.3, .6), patter: mix(.75, 1.4), roar: mix(1, .8), wind: mix(.9, .75) });
       stream(P.x - OX, P.z - OZ - 6, e.view || P.z - OZ > 112 ? 105 : 62, 1);
-      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud);
+      const grR = 1 + .55 * d + .30 * tw, grG = 1 + .50 * d + .16 * tw, grB = 1 + .38 * d + .14 * tw;
+      for (const c of chunks.values()) c.m.material.color.setRGB(grR, grG, grB);
+      for (const f of flats) { const b = f.userData.base; f.material.color.setRGB(b.r * grR, b.g * grG, b.b * grB); }
+      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud, tod);
       const reach = e.view ? 140 : 62;
       for (const f of flares) {                     // facing the sea, a lamp between you and the camera would hang in the sky
         const dx = f.position.x - P.x, dz = f.position.z - P.z;
@@ -430,14 +444,14 @@ export async function buildCity(ctx, progress = () => {}) {
       for (const l of lamps) {                      // the lamps sink low as you walk under them
         const target = 1 - .82 * near(P, l, 7.5), flicker = Math.sin(t * 11 + l.ph * 7) > .985 ? .35 : 1;
         l.k += (target - l.k) * Math.min(1, dt * 2.5);
-        const k = l.k * flicker;
+        const k = l.k * flicker * lampK;
         l.glow.material.opacity = Math.min(.95, .74 * k * wxBoost); l.pool.material.opacity = Math.min(.48, .30 * k * wxBoost); l.light.I = 1.15 * k;
       }
       for (const w of windows) {
         const dip = w.fl && Math.sin(t * 7.3 + w.ph * 5) * Math.sin(t * 2.9 + w.ph) > .72 ? .15 : 1;   // a tube on its way out
-        w.glow.material.opacity = Math.min(.95, w.base * (.88 + .12 * Math.sin(t * 2.3 + w.ph)) * dip * (1 + .22 * (e.rain || 0)));
+        w.glow.material.opacity = Math.min(.95, w.base * (.88 + .12 * Math.sin(t * 2.3 + w.ph)) * dip * (1 + .22 * (e.rain || 0))) * lampK;
       }
-      vendGlow.material.opacity = .4 + .08 * Math.sin(t * 17) * (Math.sin(t * .7) > .6 ? 1 : .15);
+      vendGlow.material.opacity = (.4 + .08 * Math.sin(t * 17) * (Math.sin(t * .7) > .6 ? 1 : .15)) * (.35 + .65 * lampK);
       const on = Math.sin(t * 2.4 - 2.2) > -.1;     // the station beacon's rhythm, half a beat late
       mast.material.opacity = on ? .85 : .05; mastLight.I = on ? .8 : .04;
     },

@@ -49,6 +49,7 @@ export function createWet(T) {
     uWet: { value: 0 }, uPour: { value: 0 }, uClock: { value: 0 },
     uAmb: { value: new T.Color(1, 1, 1) }, uHaze: { value: 1 },
     uFlash: { value: 0 }, uBlack: { value: 0 },
+    uDay: { value: 0 }, uTwil: { value: 0 }, uLampK: { value: 1 },
     uRefl: { value: emptyTex }, uRes: { value: new T.Vector2(1280, 720) }, uReflOn: { value: 0 },
     uWindV: { value: new T.Vector2(.8, -.6) }
   };
@@ -57,13 +58,14 @@ export function createWet(T) {
     setReflection(tex) { uniforms.uRefl.value = tex || emptyTex; },
     patch(mat, [ox, oz]) {
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb });
+        Object.assign(sh.uniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
-        sh.fragmentShader = 'varying vec3 vWetW;uniform vec3 uAmb;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
+        sh.fragmentShader = 'varying vec3 vWetW;uniform vec3 uAmb;uniform float uDay,uTwil;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
           `{vec3 b0=gl_FragColor.rgb;float warm=smoothstep(.0,.06,b0.r-b0.b)*uWet;
- gl_FragColor.rgb=wet(b0*mix(uAmb,vec3(1.),warm*.6)*(1.+.28*warm),vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),.88,length(vWetW-cameraPosition));}\n#include <fog_fragment>`);
+ vec3 lit=b0*mix(uAmb,vec3(1.+uDay*.45),warm*.55)*(1.+.28*warm);
+ gl_FragColor.rgb=wet(lit,vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),.88,length(vWetW-cameraPosition));}\n#include <fog_fragment>`);
       };
-      mat.customProgramCacheKey = () => 'wet2_' + ox + ',' + oz;
+      mat.customProgramCacheKey = () => 'wet3_' + ox + ',' + oz;
     },
     puddles(mat, lights, surf, span, reflTex) {
       if (reflTex) uniforms.uRefl.value = reflTex;
@@ -73,10 +75,11 @@ export function createWet(T) {
         Object.assign(sh.uniforms, {
           uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock,
           uFlash: uniforms.uFlash, uBlack: uniforms.uBlack,
+          uDay: uniforms.uDay, uTwil: uniforms.uTwil, uLampK: uniforms.uLampK,
           uRefl: uniforms.uRefl, uRes: uniforms.uRes, uReflOn: uniforms.uReflOn, uWindV: uniforms.uWindV
         }, own);
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
-        sh.fragmentShader = `varying vec3 vWetW;uniform vec2 uLamp[${n}];uniform vec3 uTint[${n}];uniform sampler2D uSurf,uRefl;uniform vec2 uRes,uWindV;uniform float uFlash,uBlack,uReflOn;\n` + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>', `{
+        sh.fragmentShader = `varying vec3 vWetW;uniform vec2 uLamp[${n}];uniform vec3 uTint[${n}];uniform sampler2D uSurf,uRefl;uniform vec2 uRes,uWindV;uniform float uFlash,uBlack,uDay,uTwil,uLampK,uReflOn;\n` + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>', `{
  vec2 p=vWetW.xz;
  vec3 su=texture2D(uSurf,p/${span.toFixed(1)}+.5).rgb;
  float hard=clamp(su.g+su.b*.78,0.,1.),soil=su.r,soak=smoothstep(.04,.68,uWet);
@@ -106,6 +109,7 @@ export function createWet(T) {
   smear+=uTint[i]*exp(-side*side*.52)*tail;
   glowPool+=uTint[i]*exp(-d2*.032);
  }
+ sharp*=uLampK; smear*=uLampK; glowPool*=uLampK;
  // 1. Damp surface darkening & wet asphalt sheen film
  float damp=wn(p*.8)*.6+wn(p*3.1)*.4;
  vec3 c=gl_FragColor.rgb;
@@ -115,14 +119,19 @@ export function createWet(T) {
  c*=1.-soak*(.22*su.g+.16*su.b+.08*(1.-hard)*(1.-soil));
  c*=1.-wetMargin*(.24+.10*hard);
  float film=hard*soak*(.34+.66*smoothstep(.28,.74,wn(p*vec2(1.8,.85)+7.)));
- c+=smear*film*.92+glowPool*(.08+.12*hard)*soak+vec3(.058,.082,.132)*film*(.5+.5*wn(p*.48+surfNorm));
- c+=vec3(.16,.20,.29)*soil*soak*smoothstep(.87,.98,wn(p*7.5+surfNorm*3.));
+ vec3 skyTint=mix(vec3(.058,.082,.132),vec3(.24,.32,.40),uDay);
+ c+=smear*film*.92+glowPool*(.08+.12*hard)*soak+skyTint*film*(.5+.5*wn(p*.48+surfNorm));
+ c+=mix(vec3(.16,.20,.29),vec3(.34,.38,.42),uDay)*soil*soak*smoothstep(.87,.98,wn(p*7.5+surfNorm*3.));
  // 2. Reflective standing water puddle
  if(pud>.001){
   vec2 q=p+surfNorm*1.2;
-  // Overcast/night sky & drifting cloud reflection with readable sky luminance
+  // Sky & drifting cloud reflection adapting across night, dusk/dawn, and day
   float cld=smoothstep(.20,.88,wn(q*vec2(.20,.46)+uClock*.016)*.7+wn(q*vec2(.55,1.1)-uClock*.01)*.3);
-  vec3 skyMir=mix(vec3(.024,.038,.072),vec3(.165,.230,.355),cld);
+  vec3 nMir=mix(vec3(.024,.038,.072),vec3(.165,.230,.355),cld);
+  vec3 dMir=mix(vec3(.26,.46,.70),vec3(.70,.80,.90),cld);
+  vec3 tMir=mix(vec3(.26,.18,.28),vec3(.62,.42,.40),cld);
+  vec3 skyMir=mix(nMir,dMir,uDay);
+  skyMir=mix(skyMir,tMir,uTwil*.75);
   // Sample live planar upside-down world sprite reflections (buildings, lit windows, trees, Drifter, companions)
   if(uReflOn>.5){
    vec2 suv=gl_FragCoord.xy/max(uRes,vec2(1.));
@@ -140,23 +149,27 @@ export function createWet(T) {
   // Obsedia black rain oily iridescent sheen
   skyMir=mix(skyMir,vec3(.006,.005,.012)+sharp*.38+vec3(.09,.03,.13)*wn(q*1.6+uClock*.1)+vec3(0.,.075,.075)*wn(q*2.3-uClock*.07)+uFlash*.5,uBlack);
   // Crisp bright raindrop impact rings + subtle water-edge surface-tension meniscus glint
-  skyMir+=mix(vec3(.45,.54,.72),vec3(.22,.18,.32),uBlack)*ring*(.78+.35*depth);
+  skyMir+=mix(mix(vec3(.45,.54,.72),vec3(.75,.82,.90),uDay),vec3(.22,.18,.32),uBlack)*ring*(.78+.35*depth);
   float rimGlint=pud*(1.-smoothstep(edge+.022,edge+.068,low));
   float blendK=pud*mix(.88,.66,soil)*(.78+.22*depth);
-  c=mix(c,skyMir,blendK)+vec3(.075,.098,.148)*rimGlint*(.6+.4*wn(p*4.5));
+  c=mix(c,skyMir,blendK)+mix(vec3(.075,.098,.148),vec3(.18,.22,.26),uDay)*rimGlint*(.6+.4*wn(p*4.5));
  }
  c+=vec3(.22,.26,.36)*uFlash*film*.55;
  gl_FragColor.rgb=c;
 }\n#include <fog_fragment>`);
       };
-      mat.customProgramCacheKey = () => 'surfaces_refl_' + n;
+      mat.customProgramCacheKey = () => 'surfaces_refl2_' + n;
       mat.needsUpdate = true;
     },
-    update(W, haze, resW, resH, reflOn) {
+    update(W, haze, resW, resH, reflOn, tod = null) {
       uniforms.uFlash.value = W.flash; uniforms.uBlack.value = Math.min(1, W.black);
       uniforms.uClock.value = performance.now() / 1000 % 997;
       uniforms.uWet.value = Math.min(1, W.wet); uniforms.uPour.value = Math.min(1, W.rain * 1.15);
-      uniforms.uAmb.value.setRGB(W.amb[0] + W.flash * .2, W.amb[1] + W.flash * .22, W.amb[2] + W.flash * .26);
+      const d = tod ? tod.daylight : 0, tw = tod ? tod.twilight : 0;
+      uniforms.uDay.value = d; uniforms.uTwil.value = tw;
+      uniforms.uLampK.value = tod ? tod.lampFactor : 1;
+      const dmR = 1 + d * .78 + tw * .52, dmG = 1 + d * .65 + tw * .30, dmB = 1 + d * .32 + tw * .25;
+      uniforms.uAmb.value.setRGB(W.amb[0] * dmR + W.flash * .2, W.amb[1] * dmG + W.flash * .22, W.amb[2] * dmB + W.flash * .26);
       uniforms.uHaze.value = 1 + Math.max(0, Math.min(.8, W.fogM - 1)) * haze;
       if (resW && resH) uniforms.uRes.value.set(resW, resH);
       if (reflOn !== undefined) uniforms.uReflOn.value = reflOn ? 1 : 0;

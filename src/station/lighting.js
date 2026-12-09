@@ -26,30 +26,30 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
   L.shMesh = shMesh;
 
   const px = v => (v + HALF) * U;
-  let baked = 9;
-  function blob(x, z, along, across, ang, a0, a1) {
+  let baked = 9, bakedLen = 1, bakedSh = SHADOW;
+  function blob(x, z, along, across, ang, a0, a1, shCol = SHADOW) {
     g.save(); g.translate(px(x), px(z)); g.rotate(ang); g.scale(along * U, across * U);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gr.addColorStop(0, `rgba(${SHADOW},${a0})`);
-    gr.addColorStop(.48, `rgba(${SHADOW},${a0 * .58})`);
-    gr.addColorStop(.8, `rgba(${SHADOW},${a0 * .2})`);
-    gr.addColorStop(1, `rgba(${SHADOW},${a1})`);
+    gr.addColorStop(0, `rgba(${shCol},${a0})`);
+    gr.addColorStop(.48, `rgba(${shCol},${a0 * .58})`);
+    gr.addColorStop(.8, `rgba(${shCol},${a0 * .2})`);
+    gr.addColorStop(1, `rgba(${shCol},${a1})`);
     g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.restore();
   }
-  function bake(a) {
-    baked = a; g.clearRect(0, 0, SZ, SZ);
+  function bake(a, lenM = 1, shCol = SHADOW) {
+    baked = a; bakedLen = lenM; bakedSh = shCol; g.clearRect(0, 0, SZ, SZ);
     const dx = Math.cos(a), dz = Math.sin(a);
     for (const s of SH) {
       const ht = s.ht || 3;
       if (s.rect) {
         // Soft grounded ambient occlusion apron around building footprint (stencil prevents facade bleed;
         // actual directional roofline/lattice cast shadow is projected from the building sprite in sprite_shadows.js)
-        blob(s.x + dx * .6, s.z + dz * .6, s.rx * 1.28, s.rz * 1.28, 0, Math.min(.52, s.a * .82), 0);
+        blob(s.x + dx * .6 * lenM, s.z + dz * .6 * lenM, s.rx * 1.28, s.rz * 1.28, 0, Math.min(.52, s.a * .82), 0, shCol);
       } else {
-        const len = Math.min(17, ht * .74), along = Math.max(s.rx * 1.35, len * .78), across = Math.max(s.rx * .82, .45);
-        blob(s.x + dx * len * .54, s.z + dz * len * .54, along, across, a, Math.min(.88, s.a * 1.3), 0);
+        const len = Math.min(17 * lenM, ht * .74 * lenM), along = Math.max(s.rx * 1.35, len * .78), across = Math.max(s.rx * .82, .45);
+        blob(s.x + dx * len * .54, s.z + dz * len * .54, along, across, a, Math.min(.88, s.a * 1.3), 0, shCol);
         // Crisp trunk/rock contact shadow anchored at base
-        blob(s.x, s.z, Math.max(s.rx * .68, .48), Math.max(s.rz * .55, .38), 0, Math.min(.85, s.a * .75), 0);
+        blob(s.x, s.z, Math.max(s.rx * .68, .48), Math.max(s.rz * .55, .38), 0, Math.min(.85, s.a * .75), 0, shCol);
       }
     }
     tex.needsUpdate = true;
@@ -125,11 +125,13 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
   const bHalo = mkSprite(glowTex, 0xff3320, 0); bHalo.position.copy(beaconPos);
 
   L.update = (t, dt, e) => {
-    const W = e.WX;
-    const a = A0 + AMP * Math.sin(t * 2 * Math.PI / PERIOD);
+    const W = e.WX, tod = e.tod;
+    const a = tod ? tod.shadowAng : (A0 + AMP * Math.sin(t * 2 * Math.PI / PERIOD));
+    const lenM = tod ? tod.shadowLenMul : 1;
+    const shCol = tod && tod.shadowRGB ? tod.shadowRGB.join(',') : SHADOW;
     L.dir.x = Math.cos(a); L.dir.z = Math.sin(a); L.ang2 = Math.atan2(-L.dir.z, L.dir.x);
-    dl.position.set(-L.dir.x * 26, 24, -L.dir.z * 26);
-    if (e.vis && Math.abs(a - baked) > .04) bake(a);
+    dl.position.set(-L.dir.x * 26, tod ? tod.sunY : 24, -L.dir.z * 26);
+    if (e.vis && (Math.abs(a - baked) > .04 || Math.abs(lenM - bakedLen) > .06 || shCol !== bakedSh)) bake(a, lenM, shCol);
     // Ambient diffuse shadow floor stays softly present even under clouds, and snaps sharp on lightning
     const shade = Math.min(1, .20 + .80 * W.sun + W.flash * .68);
     const shOn = e.vis && e.shadows !== false;
@@ -138,10 +140,11 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
 
     const wf = 1 + .3 * Math.max(0, W.windNow - .8);
     const moodBoost = 1 + .16 * W.wet + .10 * W.cloud;
+    const lampK = tod ? tod.lampFactor : 1;
     for (let i = 0; i < LT.length; i++) {
       const l = LT[i], fk = 1 + (.045 * Math.sin(t * 6.1 + i * 1.7) + .03 * Math.sin(t * 15.3 + i * 2.9)) * wf + (Math.random() < .0025 ? -.2 : 0);
       l.fm = (l.fm || 1) + (fk - (l.fm || 1)) * .5;
-      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * moodBoost;
+      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * moodBoost * lampK;
     }
     if (e.ground) { const k = 1 - .06 * W.wet; e.ground.material.roughness = 1 - .34 * W.wet; e.ground.material.color.setRGB(k * .99, k, k * 1.03); }
     if (e.outer) { const k = 1 - .22 * W.wet; e.outer.material.color.setRGB(.502 * k, .533 * k, .549 * k); }
@@ -150,17 +153,17 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     const sc2 = W.scatter, cld = W.cloud;
     for (const q of lamps) {
       const f = q.l.fm || 1, sq = Math.sqrt(q.I);
-      q.halo.material.opacity = Math.min(.44, (.14 + .16 * sc2 + .05 * cld) * sq * f);
+      q.halo.material.opacity = Math.min(.44, (.14 + .16 * sc2 + .05 * cld) * sq * f) * lampK;
       q.halo.scale.setScalar(q.size * (1 + .34 * sc2 + .06 * cld));
       if (q.cone) {
         const baseOp = q.isStreet ? .105 : .045;
-        q.cone.material.opacity = Math.min(.28, baseOp * (.60 + 1.40 * sc2 + .22 * cld) * f);
+        q.cone.material.opacity = Math.min(.28, baseOp * (.60 + 1.40 * sc2 + .22 * cld) * f) * lampK;
       }
       const pMul = 1 + .12 * W.wet + .08 * sc2;
       q.pool.scale.set(q.ps * pMul, 1, q.ps * pMul);
-      q.pool.material.opacity = Math.min(.26, (.12 + .06 * W.wet + .05 * sc2 + .03 * cld) * sq * f);
+      q.pool.material.opacity = Math.min(.26, (.12 + .06 * W.wet + .05 * sc2 + .03 * cld) * sq * f) * lampK;
     }
-    bHalo.material.opacity = (e.bOn ? .19 : .016) * (.45 + 1.45 * sc2);
+    bHalo.material.opacity = (e.bOn ? .19 : .016) * (.45 + 1.45 * sc2) * (.42 + .58 * lampK);
     bHalo.scale.setScalar(15.0 * (1 + .36 * sc2) * (e.bOn ? 1 : .6));
   };
   return L;

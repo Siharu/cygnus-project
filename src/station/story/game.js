@@ -39,7 +39,7 @@ export function createGame(api) {
     if (change === 'surge') api.toast('The black rain has stopped. Whatever was standing still will not be now.');
   }
   const bounds = {};
-  const map = createMap({ images: api.images, bounds, weather: api.weather });
+  const map = createMap({ images: api.images, bounds, weather: api.weather, tod: api.tod });
   const A = () => api.state();
   const atBase = () => A().map === 0;
   let sneak = false, scouting = null, scentT = 0, scentAlertT = 0, safeT = 0, introEnd = null, revealAt = 0;
@@ -57,7 +57,7 @@ export function createGame(api) {
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
-    openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },

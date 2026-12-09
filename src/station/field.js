@@ -48,13 +48,20 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const grp = new T.Group(); grp.position.set(OX, 0, OZ); grp.visible = false;
 
   // ---------- sky: the overlook's night sky and low moon, over the tree line ahead ----------
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 } };
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 }, uSun: { value: new T.Vector3(-0.32, 0.36, 0.88).normalize() } };
   const wx = createWet(T);   // wetness, weather light and haze, shared by the ground and the cut-outs
   const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
   const moon = new T.Vector3(.2588, .2023, .9445).applyMatrix4(sky.matrix).normalize();
 
   // distance haze shared by the ground and the cut-outs, so every layer sits in the same air
-  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));air=mix(air,uFog,uRain*.55);return mix(c,air,smoothstep(26.,480.,d*uHaze)*.9)+uFlash*.12;}`;
+  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){
+   vec3 nAir=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));
+   vec3 dAir=mix(vec3(.55,.72,.88),vec3(.76,.86,.94),smoothstep(150.,520.,d));
+   vec3 tAir=mix(vec3(.44,.32,.44),vec3(.70,.48,.50),smoothstep(150.,520.,d));
+   vec3 air=mix(nAir,dAir,uDay);air=mix(air,tAir,uTwil*.8);
+   air=mix(air,uFog,uRain*.55);
+   return mix(c,air,smoothstep(26.,480.,d*uHaze)*.9)+uFlash*.12;
+  }`;
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
 
   const moonS = createMoonShadow(T, [-.5, .6, -.54]), casters = [];
@@ -73,14 +80,21 @@ float zFront(float x){return -110.-5.*sin(x*.06+.5)-3.*sin(x*.17);}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 c=mix(texture2D(map,p*.085).rgb,texture2D(map,p*.023+.4).rgb,.4);
  float pt=fb(p*.05);
- c*=mix(vec3(.17,.30,.26),vec3(.27,.43,.34),pt);
+ vec3 grassTint=mix(mix(vec3(.17,.30,.26),vec3(.27,.43,.34),pt),mix(vec3(.30,.46,.28),vec3(.44,.58,.32),pt),uDay);
+ c*=grassTint;
  float open=smoothstep(-2.,7.,halfW(p.y)-abs(p.x))*smoothstep(-2.,7.,p.y-zFront(p.x));
  c*=mix(.42,1.,open);
  float tx=sin(p.y*.035)*3.2,wide=mix(1.7,3.4,smoothstep(-90.,-125.,p.y));
  float tr=smoothstep(wide,wide*.35,abs(p.x-tx))*mix(.22,1.,smoothstep(-5.,-105.,p.y))*(.65+.35*n(p*.9));
- c=mix(c,vec3(.19,.15,.11)*(.75+.5*n(p*2.6)),tr*.85);
+ vec3 pathCol=mix(vec3(.19,.15,.11),vec3(.36,.28,.20),uDay)*(.75+.5*n(p*2.6));
+ c=mix(c,pathCol,tr*.85);
  c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d);   // water stands on the worn path, much less in the turf
- c*=mix(vec3(.4,.5,.68),vec3(1.2,1.4,1.85),moonVis(w)*uMoon);
+ float vis=moonVis(w)*uMoon;
+ vec3 nLit=mix(vec3(.4,.5,.68),vec3(1.2,1.4,1.85),vis);
+ vec3 dLit=mix(vec3(.74,.80,.88),vec3(1.65,1.58,1.38),vis);
+ vec3 tLit=mix(vec3(.58,.52,.66),vec3(1.42,1.15,1.02),vis);
+ vec3 litC=mix(nLit,dLit,uDay); litC=mix(litC,tLit,uTwil*.75);
+ c*=litC;
  gl_FragColor=vec4(haze(c,d),1.);}`,
   }));
   ground.frustumCulled = false; grp.add(ground);
@@ -101,8 +115,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
       side: T.DoubleSide,
       uniforms: { ...u, ...moonS.uniforms, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, uWd },
       vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uFlash,uRain;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${MOON_GLSL}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=vec3(.12,.17,.34)*rim*q.y*s;c*=mix(vec3(.5,.6,.75),vec3(1.05,1.18,1.4),moonVis(wp+vec3(-.3,.36,-.32))*uMoon);c*=uAmb;gl_FragColor=vec4(haze(c,d),1.);}`,
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uFlash,uRain,uDay,uTwil;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${MOON_GLSL}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34),vec3(.42,.40,.30),uDay+uTwil*.6)*rim*q.y*s;float mv=moonVis(wp+vec3(-.3,.36,-.32))*uMoon;vec3 nLit=mix(vec3(.5,.6,.75),vec3(1.05,1.18,1.4),mv);vec3 dLit=mix(vec3(.78,.84,.88),vec3(1.18,1.15,1.02),mv);c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));c*=uAmb;gl_FragColor=vec4(haze(c,d),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
   };
@@ -250,20 +264,24 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       pos.set(OX + x, 7.6, OZ + z + 12.5); tgt.set(OX + x, tall > 1.5 ? 2.6 : 3.6, OZ + z - 28); return 0;
     },
     air: { shelter: 1, hiss: .6, patter: 1.45, roar: .75, wind: 1.15, splash: [OX - 40, OZ - 100, OX + 40, OZ + 50] },
-    update(t, cam, fog, W, P) {
-      const { rain, flash, windNow: wind } = W, dry = 1 - .12 * W.wet, amb = [W.amb[0] * dry, W.amb[1] * dry, W.amb[2] * dry];
-      wx.update(W, 1);
-      moonS.uniforms.uMoon.value = Math.max(.2, 1 - .75 * Math.max(rain, W.cloud - .3));
+    update(t, cam, fog, W, P, tod = null) {
+      const { rain, flash, windNow: wind } = W, dry = 1 - .12 * W.wet;
+      const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0;
+      const amb = [W.amb[0] * dry * (1 + day * .55 + twil * .28), W.amb[1] * dry * (1 + day * .55 + twil * .18), W.amb[2] * dry * (1 + day * .42 + twil * .20)];
+      wx.update(W, 1, 0, 0, false, tod);
+      moonS.uniforms.uMoon.value = Math.max(.25, 1 - .75 * Math.max(rain, W.cloud - .3));
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
+      u.uDay.value = day; u.uTwil.value = twil; if (tod && tod.sunLocal) u.uSun.value.copy(tod.sunLocal);
       uWd.value = Math.min(2.2, .55 + wind * .5);   // foliage sway follows the wind (1 = the overlook's own strength)
       gTime.value = t; gWind.value = Math.min(1.5, wind); walker.value.set(P.x - OX, P.z - OZ); camL.value.set(cam.x - OX, cam.z - OZ);
       for (const m of meshes) m.material.color.setRGB(amb[0], amb[1], amb[2]);
-      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = rain < .6 && W.cloud < .45; }
-      for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .045 + q.ph) * q.drift * 2; s.material.opacity = Math.min(.85, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.45 + .55 * W.mist)); }
+      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = rain < .6 && W.cloud < .45 && (day + twil * .6) < .55; }
+      const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
+      for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .045 + q.ph) * q.drift * 2; s.material.opacity = Math.min(.85, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.45 + .55 * W.mist) * (1 - day * .2)); s.material.color.setRGB(mistR, mistG, mistB); }
       { const p = flyG.attributes.position, px = P.x - OX, pz = P.z - OZ;
         flies.forEach(([x, y, z, ph], i) => p.setXYZ(i, px + x + Math.sin(t * .5 + ph) * 1.2, y + Math.sin(t * .8 + ph * 2) * .5, pz + z + Math.cos(t * .4 + ph) * .9));
-        p.needsUpdate = true; flyP.material.opacity = .7 + .3 * Math.sin(t * 3); flyP.visible = rain < .3; }
+        p.needsUpdate = true; flyP.material.opacity = .7 + .3 * Math.sin(t * 3); flyP.visible = rain < .3 && day < .55; }
     },
     setVisible(v) { grp.visible = v; },
   };

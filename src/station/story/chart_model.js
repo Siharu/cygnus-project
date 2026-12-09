@@ -49,18 +49,25 @@ export function chartModel(S, PLACES) {
   };
 }
 
-// Weather -> chart look. Pass the game's smoothed WX object (src/station/weather.js) straight in; it is never changed.
+// Weather -> chart look. Pass the game's smoothed WX object (src/station/weather.js) and optional TOD (day_night.js) straight in.
 // Wind uses windNow (the gusting value), falling back to wind for plain objects.
-export function weatherLook(w = {}) {
+export function weatherLook(w = {}, tod = null) {
   const n = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const rain = n(w.rain, 0), fogW = n(w.fogW, 0), fogM = n(w.fogM, 1), hemi = n(w.hemi, 1), sun = n(w.sun, 1), wind = n(w.windNow, n(w.wind, 1));
+  const daylight = tod ? n(tod.daylight, 0) : 0;
+  const twilight = tod ? n(tod.twilight, 0) : 0;
+  const phase = tod && tod.phase ? tod.phase : '';
+  const clockStr = tod && tod.clockStr ? tod.clockStr : '';
   const ft = Array.isArray(w.fogT) && w.fogT.length >= 3 ? w.fogT : null, base = [4, 9, 18];
   const dim = base.map((b, i) => Math.round(ft ? b + (ft[i] * 255 * .35 - b) * Math.min(1, fogW) : b));
+  const rawDark = Math.min(.55, Math.max(0, (1 - hemi) * .7 + (1 - sun) * .12));
+  const dark = Math.max(0, rawDark * (1 - daylight * .62));
   return {
     cloudA: Math.min(1.7, .55 + fogW * 1.1 + (fogM - 1) * .5), // drifting fog layers
-    dark: Math.min(.55, Math.max(0, (1 - hemi) * .7 + (1 - sun) * .12)), // overall dimming
+    dark,                                                       // overall dimming
     dim,                                                        // colour of that dimming
     rainN: Math.round(Math.min(1, Math.max(0, rain)) * 220), slant: Math.min(.45, .08 + wind * .09),
     wet: n(w.wet, 0), flash: Math.min(1, Math.max(0, n(w.flash, 0))), label: w.label || 'CLEAR',
+    daylight, twilight, phase, clockStr,
   };
 }

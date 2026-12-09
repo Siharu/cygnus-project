@@ -195,10 +195,11 @@ export async function buildForest(ctx, progress) {
 
   // ---------- trail markers: a small amber lamp every few paces, from the cairn to the wet road ----------
   const marks = new T.Group(); sc.add(marks);
+  let trailGlowM = null, trailPoolM = null;
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.18, 'rgba(255,170,80,.75)'); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    const map = new T.CanvasTexture(c), glowM = new T.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, fog: false, blending: T.AdditiveBlending });
-    const poolM = new T.MeshBasicMaterial({ map, transparent: true, opacity: .34, depthWrite: false, fog: false, blending: T.AdditiveBlending });
+    const map = new T.CanvasTexture(c), glowM = trailGlowM = new T.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, fog: false, blending: T.AdditiveBlending });
+    const poolM = trailPoolM = new T.MeshBasicMaterial({ map, transparent: true, opacity: .34, depthWrite: false, fog: false, blending: T.AdditiveBlending });
     const poolG = new T.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2), postG = new T.BoxGeometry(.12, .7, .12), postM = new T.MeshBasicMaterial({ color: 0x1b130c });
     let left = 4;
     for (let i = 0; i < trail.length - 1; i++) {
@@ -303,11 +304,11 @@ export async function buildForest(ctx, progress) {
       if (i < N - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     } }
   const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.BufferAttribute(pos, 3)); wg.setAttribute('uv', new T.BufferAttribute(uvs, 2)); wg.setIndex(idx);
-  const wu = T.UniformsUtils.merge([T.UniformsLib.fog, { time: { value: 0 } }]);
+  const wu = T.UniformsUtils.merge([T.UniformsLib.fog, { time: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 } }]);
   const water = new T.Mesh(wg, new T.ShaderMaterial({
     uniforms: wu, transparent: true, depthTest: true, depthWrite: false, fog: true, side: T.DoubleSide,   // transparent pass runs after opaque: depth test keeps bridges/sprites/player above the water
     vertexShader: `varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){vUv=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `uniform float time;varying vec2 vUv;\n#include <fog_pars_fragment>
+    fragmentShader: `uniform float time,uDay,uTwil;varying vec2 vUv;\n#include <fog_pars_fragment>
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.55+vn(p*2.07+3.1)*.3+vn(p*4.3+7.7)*.15;}
@@ -316,11 +317,16 @@ void main(){
  vec2 q=vec2(u*.42-time*.55,vUv.y*2.4);
  float n1=fbm(q*vec2(1.,1.6)),n2=fbm(q*vec2(2.3,3.4)+vec2(-time*.35,11.)),n3=fbm(vec2(u*.14-time*.9,vUv.y*7.)+5.);
  float depth=1.-smoothstep(.15,.95,a);
- vec3 col=mix(vec3(.11,.25,.22),vec3(.03,.10,.12),clamp(depth*.9+(n1-.5)*.35,0.,1.));
- col+=smoothstep(.66,.86,n2*.65+n1*.45)*vec3(.2,.3,.34);
- col+=smoothstep(.72,.95,n3)*vec3(.14,.2,.22)*(.5+.5*depth);
+ vec3 nShallow=vec3(.11,.25,.22),nDeep=vec3(.03,.10,.12);
+ vec3 dShallow=vec3(.18,.44,.42),dDeep=vec3(.08,.24,.32);
+ vec3 shallow=mix(nShallow,dShallow,uDay),deepC=mix(nDeep,dDeep,uDay);
+ shallow=mix(shallow,vec3(.24,.28,.30),uTwil*.45);deepC=mix(deepC,vec3(.12,.14,.20),uTwil*.45);
+ vec3 col=mix(shallow,deepC,clamp(depth*.9+(n1-.5)*.35,0.,1.));
+ vec3 spec=mix(vec3(.2,.3,.34),vec3(.45,.58,.64),uDay)+vec3(.22,.10,.02)*uTwil;
+ col+=smoothstep(.66,.86,n2*.65+n1*.45)*spec;
+ col+=smoothstep(.72,.95,n3)*mix(vec3(.14,.2,.22),vec3(.34,.42,.46),uDay)*(.5+.5*depth);
  float foam=smoothstep(.7,.9,a+(n2-.5)*.22)*(1.-smoothstep(.9,1.,a));
- col=mix(col,vec3(.62,.72,.7),foam*.5*(.45+n1));
+ col=mix(col,mix(vec3(.62,.72,.7),vec3(.88,.93,.94),uDay),foam*.5*(.45+n1));
  float alpha=(1.-smoothstep(.86,1.,a+(n1-.5)*.12))*.94;
  gl_FragColor=vec4(col,alpha);
 #include <fog_fragment>
@@ -421,7 +427,15 @@ void main(){
     },
     elev(x, z) { const b = onDeck(x - OX, z - OZ); if (!b) return 0; const [, v] = bridgeFrame(b, x - OX, z - OZ); return .3 * Math.min(1, Math.max(0, (b.half + 1.2 - Math.abs(v)) / 1.2)); },
     riverDist: (x, z) => Math.max(0, riverD(x - OX, z - OZ)),
-    update(t) { wu.time.value = t; },
+    update(t, tod = null) {
+      wu.time.value = t;
+      const lampK = tod ? tod.lampFactor : 1;
+      wu.uDay.value = tod ? tod.daylight : 0;
+      wu.uTwil.value = tod ? tod.twilight : 0;
+      if (trailGlowM) trailGlowM.opacity = lampK;
+      if (trailPoolM) trailPoolM.opacity = .34 * lampK;
+      lPoolMat.opacity = .30 * lampK;
+    },
     stats: { sprites: null, ground: [W, H], bridges: BR.map(b => +b.bx.toFixed(1)) },
     _debug: { zc, hw, riverD, trail, BR }
   };

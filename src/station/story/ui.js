@@ -139,7 +139,11 @@ export function createUI(game) {
     forum() { return forumView(arg, story.S.read); },
     map() {
       const layer = (k, label) => btn('layer:' + k, label, game.map.layers[k] ? 'on' : '');
-      return `<header><b>CHART · N↑</b>${layer('old', 'Station sheet')}${layer('field', 'My field notes')}${btn('zoom:1.25', '+')}${btn('zoom:0.8', '−')}${btn('reset', 'Reset')}${btn('me', 'My position')}<span id="chart-wx"></span>${btn('close', '×', 'x')}</header><aside id="map-info">${MAP_HELP}</aside>`;
+      const known = id => story.placeState(id) !== 'unknown';
+      const jumps = [['station', 'Station'], ['meadow', 'Meadow'], ['silvan', 'Silvan'], ['overlook', 'Overlook'], ['city', '???']]
+        .filter(([id]) => id === 'station' || known(id))
+        .map(([id, label]) => btn('mfocus:' + id, label, 'm-jump')).join('');
+      return `<header><b>CHART · N↑</b>${layer('old', 'Station sheet')}${layer('field', 'My field notes')}${btn('zoom:1.25', '+')}${btn('zoom:0.8', '−')}${btn('reset', 'Reset')}${btn('me', 'My position')}<span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x')}</header><aside id="map-info">${MAP_HELP}</aside>`;
     },
     menu() {
       const t = story.S.settings, tab = MENU_TABS.includes(arg.tab) ? arg.tab : 'Saves';
@@ -316,6 +320,8 @@ export function createUI(game) {
     else if (k === 'zoom') { game.map.zoom(+v); return; }
     else if (k === 'reset') { game.map.reset(); return; }
     else if (k === 'me') { game.map.centreOnMe(); return; }
+    else if (k === 'mfocus') { game.map.focus?.(v); return; }
+    else if (k === 'delpin') { const i = +v; if (i >= 0 && i < story.S.pins.length) { story.S.pins.splice(i, 1); game.openMap(true); } return; }
     else if (k === 'save') notify(saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
     else if (k === 'load') return game.load(v);
     else if (k === 'set') { const t = S.settings; if (v === 'calm' || v === 'mute') t[v] = !t[v]; else if (v === 'gfx') t.gfx = +w; game.applySettings(); game.savePrefs(); }
@@ -361,7 +367,22 @@ export function createUI(game) {
     const info = root.querySelector('#map-info'); if (!info) return;
     if (!it) { info.innerHTML = MAP_HELP; return; }
     const linked = story.S.notes.filter(n => n.location === it.id);
-    info.innerHTML = `<b>${esc(it.name)}</b><br>${it.state === 'pin' ? 'My own mark.' : it.state === 'me' ? 'Where I am.' : 'State: ' + it.state + (it.source ? '<br>Source: ' + esc(it.source) : '') + (PLACES[it.id]?.onOldMap ? '<br>On the station sheet.' : '<br>Not on the station sheet.') + (it.optional ? '<br>Optional ground in this act.' : '') + linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
+    const sec = game.map.gridRef ? game.map.gridRef(it.x, it.y) : '';
+    const me = game.map.items?.find(m => m.id === 'me');
+    let bear = '';
+    if (me && it.id !== 'me') {
+      const dx = it.x - me.x, dy = it.y - me.y, distU = Math.round(Math.hypot(dx, dy) / 0.42);
+      const ang = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      bear = ` · ${distU}m ${dirs[Math.round(ang / 45) % 8]}`;
+    }
+    const meta = `<div class="m-meta"><span class="m-badge">${esc(it.state)}</span>${sec ? `<span>Sector ${sec}${bear}</span>` : ''}</div>`;
+    const body = it.state === 'pin'
+      ? `My own field mark.${btn('delpin:' + it.pinIndex, 'Remove pin', 'm-del')}`
+      : it.state === 'me'
+        ? 'Current field fix.'
+        : `${it.source ? 'Source: ' + esc(it.source) + '<br>' : ''}${PLACES[it.id]?.onOldMap ? 'Marked on station sheet.' : 'Not on station sheet.'}${it.optional ? '<br>Optional ground in this act.' : ''}${linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
+    info.innerHTML = `<b>${esc(it.name)}</b>${meta}${body}`;
   };
 
   const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>' + esc(keyLabel(story.S.settings.keys?.help || 'KeyH')) + '</kbd>');

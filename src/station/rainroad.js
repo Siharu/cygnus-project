@@ -61,12 +61,18 @@ export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
   const grp = new T.Group(); grp.position.set(OX, 0, OZ); grp.visible = false;
 
   // ---------- sky (seen over the valley and through gaps in the canopy) ----------
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 } };
+  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 }, uSun: { value: new T.Vector3(-0.32, 0.36, 0.88).normalize() } };
   const wx = createWet(T);
   const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
 
-  // soft green-grey air, wetter and lighter toward the distance (an overcast day under leaves)
-  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){vec3 air=mix(vec3(.035,.06,.095),vec3(.13,.18,.27),smoothstep(30.,230.,d));air=mix(air,uFog*1.5,uRain*.25);return mix(c,air,smoothstep(22.,210.,d*uHaze)*.88)+uFlash*.12;}`;
+  // soft air, wetter and lighter toward the distance across night, dawn, day, and dusk
+  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){
+   vec3 nAir=mix(vec3(.035,.06,.095),vec3(.13,.18,.27),smoothstep(30.,230.,d));
+   vec3 dAir=mix(vec3(.42,.56,.68),vec3(.64,.74,.82),smoothstep(30.,230.,d));
+   vec3 tAir=mix(vec3(.32,.26,.36),vec3(.52,.40,.46),smoothstep(30.,230.,d));
+   vec3 air=mix(nAir,dAir,uDay);air=mix(air,tAir,uTwil*.8);
+   air=mix(air,uFog*1.5,uRain*.25);return mix(c,air,smoothstep(22.,210.,d*uHaze)*.88)+uFlash*.12;
+  }`;
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
 
   const moonRT = new T.WebGLRenderTarget(2048, 2048, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
@@ -118,13 +124,18 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  // the rain sheen: the road mirrors the pale sky, strongest at grazing angles (far up the slope), patchy where it has drained
  vec3 V=normalize(cameraPosition-w);float gr=pow(1.-clamp(V.y,0.,1.),2.2);
  float pch=.45+.55*fb(p*vec2(.35,.12)+vec2(1.7,uT*.01));
- vec3 sk=mix(vec3(.17,.24,.38),uFog*1.8+vec3(.06,.08,.12),uRain);
- // moonlight where the canopy lets it through, deep blue-green where it does not
+ vec3 sk=mix(mix(vec3(.17,.24,.38),vec3(.58,.72,.86),uDay),vec3(.55,.42,.52),uTwil*.75);
+ sk=mix(sk,uFog*1.8+vec3(.06,.08,.12),uRain);
+ // moonlight / sunlight where the canopy lets it through
  float mv=moonVis(w)*uMoon;
- c*=mix(vec3(.34,.46,.62),vec3(1.15,1.45,2.0),mv);
- c+=vec3(.018,.028,.048)*mv;
- c+=sk*gr*road*(.2+.5*uWet)*pch*(.18+.55*mv);
- c+=sk*gr*curb*uWet*.1;
+ vec3 nLit=mix(vec3(.34,.46,.62),vec3(1.15,1.45,2.0),mv);
+ vec3 dLit=mix(vec3(.78,.86,.92),vec3(1.65,1.62,1.48),mv);
+ vec3 tLit=mix(vec3(.56,.52,.66),vec3(1.38,1.12,1.02),mv);
+ vec3 litM=mix(nLit,dLit,uDay);litM=mix(litM,tLit,uTwil*.75);
+ c*=litM;
+ c+=mix(vec3(.018,.028,.048),vec3(.035,.045,.050),uDay)*mv;
+ c+=sk*gr*road*(.2+.5*uWet)*pch*(.18+.55*mv)*(1.+uDay*.65);
+ c+=sk*gr*curb*uWet*.1*(1.+uDay*.8);
  vec3 lp=lampLight(w);c+=(c*5.+vec3(.05,.035,.015))*lp;
  gl_FragColor=vec4(haze(c,d),1.);}`,
   }));
@@ -145,13 +156,15 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
       side: T.DoubleSide,
       uniforms: { ...u, ...lit, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz }, uNear: { value: near } },
       vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uFlash,uRain,hzm,uNear;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${LIGHT_GLSL}
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uFlash,uRain,hzm,uNear,uDay,uTwil;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${LIGHT_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  if(uNear>.5&&d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
  vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.04,.03)*q.y*lift;
  float over=texture2D(map,q+vec2(.012,.03)).a;float mv=moonVis(wp+vec3(${MOON[0]},${MOON[1]},${MOON[2]})*.6)*uMoon;
- c*=mix(vec3(.4,.52,.68),vec3(.95,1.12,1.4),mv);
- if(over<.42)c+=rimc*rim*q.y*s*(.15+mv); // cool moonlit rim on the exposed leaf edges
+ vec3 nLit=mix(vec3(.4,.52,.68),vec3(.95,1.12,1.4),mv);
+ vec3 dLit=mix(vec3(.68,.78,.84),vec3(1.12,1.10,1.02),mv);
+ c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));
+ if(over<.42)c+=mix(rimc,vec3(.55,.52,.38),uDay+uTwil*.6)*rim*q.y*s*(.15+mv); // moonlit / sunlit rim on exposed leaf edges
  c+=(t.rgb*1.8+.02)*lampLight(wp);
  c*=uAmb;gl_FragColor=vec4(haze(c,d*hzm),1.);}`,
     }));
@@ -236,14 +249,15 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   // ---------- structures: utility poles, one lamp still working, a hut far up the road with its windows lit ----------
   const solid = (w, h, d, col, x, y, z, cast = true) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: col, fog: false })); m.position.set(x, y, z); grp.add(m); if (cast) casters.push([m, null]); return m; };
   for (let z = 20; z > -100; z -= 19) { const x = roadX(z) - 5.3, y = roadY(z); solid(.28, 9, .28, 0x0b1018, x, y + 4.5, z); solid(2.2, .16, .16, 0x0b1018, x, y + 8.4, z); }
+  let lampHalo = null, hutHalo = null;
   { const x = roadX(LAMP_Z) - 4.8, y = roadY(LAMP_Z); solid(.18, 5.2, .18, 0x0b1018, x, y + 2.6, LAMP_Z); solid(1.9, .12, .12, 0x0b1018, x + .9, y + 5.2, LAMP_Z);
     solid(.5, .2, .3, 0xffc470, x + 1.8, y + 5.08, LAMP_Z, false);
-    const halo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,176,90'), transparent: true, opacity: .55, depthWrite: false, fog: false, blending: T.AdditiveBlending })); halo.position.set(x + 1.8, y + 5, LAMP_Z + .2); halo.scale.set(3.2, 3.2, 1); grp.add(halo); }
+    lampHalo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,176,90'), transparent: true, opacity: .55, depthWrite: false, fog: false, blending: T.AdditiveBlending })); lampHalo.position.set(x + 1.8, y + 5, LAMP_Z + .2); lampHalo.scale.set(3.2, 3.2, 1); grp.add(lampHalo); }
   { const z = -30, x = roadX(z) - 12, y = roadY(z) - .5;
     solid(5, 4, 4, 0x0a0f18, x, y + 2, z); solid(5.8, .5, 4.8, 0x070b12, x, y + 4.2, z);
     { const gy = groundY(x, z) - 1; for (const dx of [-2.2, 0, 2.2]) solid(.3, y - gy, .3, 0x070b12, x + dx, (y + gy) / 2, z + 1.6); }   // stilts down to the valley wall
     for (const dx of [-1.3, 1.1]) { solid(1, 1.1, .05, 0xe9a24e, x + dx, y + 2.2, z + 2.03, false); solid(.08, 1.1, .06, 0x1a1008, x + dx, y + 2.2, z + 2.07, false); }
-    const halo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,170,80'), transparent: true, opacity: .3, depthWrite: false, fog: false, blending: T.AdditiveBlending })); halo.position.set(x, y + 2.2, z + 2.6); halo.scale.set(10, 7, 1); grp.add(halo); }
+    hutHalo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,170,80'), transparent: true, opacity: .3, depthWrite: false, fog: false, blending: T.AdditiveBlending })); hutHalo.position.set(x, y + 2.2, z + 2.6); hutHalo.scale.set(10, 7, 1); grp.add(hutHalo); }
 
   sc.add(grp);
 
@@ -279,15 +293,21 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       pos.set(OX + x, roadY(pz + 3) + 5.6, P.z + 11);
       tgt.set(OX + (P.x - OX) * .35 + ahead * .65, roadY(pz - 30) + (tall > 1.5 ? 1.0 : 1.9), P.z - 30); return 0;
     },
-    update(t, cam, fog, W, P) {
+    update(t, cam, fog, W, P, tod = null) {
       const { rain, flash } = W, dry = 1 - .12 * W.wet;
-      wx.update(W, 1);
-      lit.uMoon.value = Math.max(.2, 1 - .75 * Math.max(rain, W.cloud - .3)); lit.uLamp.value = Math.random() < .012 ? .35 : 1;   // cloud dims the moon; the lamp stutters
+      const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
+      wx.update(W, 1, 0, 0, false, tod);
+      lit.uMoon.value = Math.max(.25, 1 - .75 * Math.max(rain, W.cloud - .3));
+      lit.uLamp.value = (Math.random() < .012 ? .35 : 1) * lampK;   // cloud dims the moon; the lamp stutters at night/dusk
+      if (lampHalo) lampHalo.material.opacity = .55 * lampK;
+      if (hutHalo) hutHalo.material.opacity = .30 * lampK;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
+      u.uDay.value = day; u.uTwil.value = twil; if (tod && tod.sunLocal) u.uSun.value.copy(tod.sunLocal);
       uWd.value = Math.min(2, .5 + W.windNow * .45);
-      for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .05 + q.ph) * q.drift; s.material.opacity = Math.min(.8, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.5 + .5 * W.mist)); }
-      glow.material.opacity = (.42 - .22 * Math.min(1, rain)) * dry; glow.position.x = roadX(-106) + Math.sin(t * .1) * 1.5;
+      const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
+      for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .05 + q.ph) * q.drift; s.material.opacity = Math.min(.8, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.5 + .5 * W.mist) * (1 - day * .25)); s.material.color.setRGB(mistR, mistG, mistB); }
+      glow.material.opacity = (.42 - .22 * Math.min(1, rain)) * dry * (1 - day * .35); glow.position.x = roadX(-106) + Math.sin(t * .1) * 1.5;
       { const p = lg.attributes.position, px = P.x - OX, pz = P.z - OZ, by = groundY(px, pz);   // a few leaves let go and drift down
         leaves.forEach(([x, y, z, ph, v], i) => { const yy = (y - (t * v * .55 + ph) % 9 + 9) % 9; p.setXYZ(i, px + x + Math.sin(t * .6 + ph * 2) * 1.2, by + yy, pz + z + Math.cos(t * .5 + ph) * .9); });
         p.needsUpdate = true; lp.material.opacity = .5 + .3 * Math.min(1, W.windNow * .4); }

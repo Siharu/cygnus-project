@@ -22,6 +22,7 @@ import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
 import { createPlayerSprites } from './player_sprites.js';
+import { createDayNight } from './day_night.js';
 import { addSway, windSway } from './wind.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
@@ -59,8 +60,17 @@ const ZONES=[
  {m:'a',r:[-49,13.4,49,19.8],soft:.8,n:.5},
  {m:'s',r:[-14,-22,9,-8],soft:2.4,n:2},
  {m:'s',r:[-41,-15,-24,2],soft:2.4,n:2},
+ {m:'s',r:[-34,-9,-18,-5],soft:2.0,n:1.8},
+ {m:'s',r:[-29,2,-25,13.6],soft:1.8,n:1.4},
  {m:'s',c:[-27,6,5],soft:2,n:2},
+ {m:'s',c:[9,-30,5.2],soft:2.2,n:1.8},
+ {m:'s',r:[6.5,-31,11.5,-13],soft:2.0,n:1.8},
+ {m:'s',r:[1,-10,9,-4],soft:2.0,n:1.6},
  {m:'s',r:[8,-9,23,5],soft:2.5,n:2.4},
+ {m:'s',r:[13.5,4,17.2,13.6],soft:1.8,n:1.6},
+ {m:'s',r:[21,-13,27,-7],soft:2.0,n:1.8},
+ {m:'s',r:[-16,4.5,-7,13.6],soft:1.8,n:1.6},
+ {m:'p',r:[-15,5.0,-8,13.6],soft:1.0,n:1.2},
  {m:'p',r:[-22.5,-9.6,-1.5,5.4],soft:1,n:1.3},
  {m:'p',r:[24,-21,37,-8],soft:.8,n:3},
  {m:'s',r:[-22.6,22,-19.4,36.5],soft:1.6,n:1.4} // trail south to the forest
@@ -88,8 +98,8 @@ ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domE
 const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()}};
-pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck;uniform vec2 g0,gx,gy;varying vec2 u;
+const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()}};
+pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil;uniform vec2 g0,gx,gy;varying vec2 u;
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
@@ -103,15 +113,20 @@ float lu0=dot(c,vec3(.3,.59,.11));
 float warm=smoothstep(.03,.18,c.r-c.b);
 float litP=clamp(smoothstep(.16,.52,lu0)+warm*.8,0.,1.);
 vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4.)*.3+vn(cu*4.3+9.)*.15;
-c*=1.-dark*(1.-litP)*(.18+.16*smoothstep(.32,.7,cn));
+c*=1.-dark*(1.-litP*(1.-uDay*.45))*(.18+.16*smoothstep(.32,.7,cn));
 if(ck>0.){vec2 wp=(g0+gx*u.x+gy*u.y)/17.+vec2(time*.085,time*.032);float cs=vn(wp)*.62+vn(wp*2.3+5.)*.26+vn(wp*5.1+11.)*.12;c*=1.-ck*(1.-litP*.8)*smoothstep(.46,.66,cs)*vec3(1.,.94,.84);}
 c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.90,.98,1.08),dark*.18*(1.-litP));
 // Subtle edge framing (never crushes lamps or corners to black)
-c*=.74+.26*(1.-smoothstep(.42,1.08,length(u-.5)*1.15));
+float vig=mix(.74,.86,uDay);
+c*=vig+(1.-vig)*(1.-smoothstep(.42,1.08,length(u-.5)*1.15));
 // Apply optical lamp bloom & halation AFTER weather shading, with soft filmic highlight shoulder
-c+=l*kb*.82*vec3(1.03,.96,.86)+wg/16.*kg*.72*vec3(1.04,.93,.80);
+c+=l*kb*.82*vec3(1.03,.96,.86)*(1.-uDay*.45)+wg/16.*kg*.72*vec3(1.04,.93,.80)*(1.-uDay*.5);
 vec3 hi=max(c-.72,0.);c=min(c,.72)+hi/(1.+hi*1.45);
-float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.95-wrong*.4);c+=vec3(-.008,.010,.020)*(1.-lu)*1.5;c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);c=c*.98+vec3(.014,.022,.032);
+float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.95-wrong*.4);
+c+=vec3(-.008,.010,.020)*(1.-lu)*1.5*(1.-uDay*.75);
+c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);
+c+=vec3(.022,.008,-.010)*uTwil*.6;
+c=c*.98+vec3(.014,.022,.032)*(1.-uDay*.65);
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
@@ -119,14 +134,27 @@ function rs(){const w=innerWidth,h=innerHeight,v=VH=((h<560||(w<h&&ZM==1))?11:15
 addEventListener('resize',rs);rs();
 const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
 const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
+const TOD=createDayNight({T}); // src/station/day_night.js: 24h cycle (NIGHT / DAWN / DAY / DUSK)
 const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
 const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.25);l.position.set(x,y,z);sc.add(l);return l};
 // ---------- 2. ASSETS ----------
 const IM={};
 // only the player and the ground tiles are required; any other image that fails (after one retry) becomes a blank 1x1 so the game still starts
 const REQ=/^(player(|_run|_idle|_swing|_climb)|tile_)/,BLANK=document.createElement('canvas');BLANK.width=BLANK.height=1;const MISSING=[];window.__missing=MISSING;
-const loadImg=k=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('asset '+k));i.src=A[k]});
-await Promise.all(Object.keys(A).map(k=>loadImg(k).catch(()=>loadImg(k)).then(i=>{IM[k]=i},e=>{if(REQ.test(k))throw e;console.warn(e.message+' failed to load, using a blank');MISSING.push(k);IM[k]=BLANK})));
+const EXTRA={
+ street_lamp:new URL('../../assets/DRIFTER_POI_Asset_Library_v2/Individual_PNGs/SRC-059_MasterSheetA_Extract.png',import.meta.url).href,
+ city_sign:new URL('../../assets/city/sign_unknown.png',import.meta.url).href,
+ bench_wood_se:new URL('../../assets/game/furniture/bench_wood_se.png',import.meta.url).href,
+ bench_wood_sw:new URL('../../assets/game/furniture/bench_wood_sw.png',import.meta.url).href,
+ crate_wood_closed:new URL('../../assets/game/furniture/crate_wood_closed.png',import.meta.url).href,
+ crate_stack:new URL('../../assets/game/furniture/crate_stack.png',import.meta.url).href,
+ barrel_metal_olive:new URL('../../assets/game/furniture/barrel_metal_olive.png',import.meta.url).href,
+ barrel_metal_rust:new URL('../../assets/game/furniture/barrel_metal_rust.png',import.meta.url).href,
+ pallet:new URL('../../assets/game/furniture/pallet.png',import.meta.url).href
+};
+const ALL_ASSETS=Object.assign({},A,EXTRA);
+const loadImg=k=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('asset '+k));i.src=ALL_ASSETS[k]});
+await Promise.all(Object.keys(ALL_ASSETS).map(k=>loadImg(k).catch(()=>loadImg(k)).then(i=>{IM[k]=i},e=>{if(REQ.test(k))throw e;console.warn(e.message+' failed to load, using a blank');MISSING.push(k);IM[k]=BLANK})));
 const TEX={},FLIP={};
 function stex(k){if(TEX[k])return TEX[k];const t=new T.Texture(IM[k]);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return TEX[k]=t}
 function ftex(k){if(FLIP[k])return FLIP[k];const t=new T.Texture(IM[k]);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.wrapS=T.RepeatWrapping;t.repeat.x=-1;t.offset.x=1;t.needsUpdate=true;return FLIP[k]=t}
@@ -184,8 +212,19 @@ function bakeGround(){
    const o=(Y*GS+X)*4;od[o]=R;od[o+1]=G;od[o+2]=B;od[o+3]=255}}
  g.putImageData(out,0,0);
  const px=v=>(v+GH)*GPX;
- // road centre dashes
- g.fillStyle='rgba(150,124,66,.5)';for(let x=-48;x<48;x+=5.6){if(x>-10&&x<-1)continue;g.fillRect(px(x),px(16.55)-GPX*.07,GPX*2.4,GPX*.14)}
+ // stone paver slab joints in the station courtyard & checkpoint apron
+ g.strokeStyle='rgba(20,24,28,.22)';g.lineWidth=1;
+ for(let x=-22;x<=-2;x+=1.8){g.beginPath();g.moveTo(px(x),px(-9.4));g.lineTo(px(x),px(5.2));g.stroke()}
+ for(let z=-9;z<=5;z+=1.8){g.beginPath();g.moveTo(px(-22),px(z));g.lineTo(px(-2),px(z));g.stroke()}
+ for(let x=-14.6;x<=-8.2;x+=1.6){g.beginPath();g.moveTo(px(x),px(5.2));g.lineTo(px(x),px(13.2));g.stroke()}
+ // subtle tyre tracks & weathered asphalt edges
+ g.fillStyle='rgba(28,32,36,.18)';
+ g.fillRect(px(-48),px(15.1),GPX*96,GPX*.55);
+ g.fillRect(px(-48),px(17.5),GPX*96,GPX*.55);
+ // road centre dashes + checkpoint stop line & crosswalk hash
+ g.fillStyle='rgba(150,124,66,.5)';for(let x=-48;x<48;x+=5.6){if(x>-13.5&&x<-6.5)continue;g.fillRect(px(x),px(16.55)-GPX*.07,GPX*2.4,GPX*.14)}
+ g.fillStyle='rgba(195,182,148,.42)';g.fillRect(px(-14.2),px(13.6),GPX*.32,GPX*6.0);
+ for(let z=14.1;z<19.4;z+=1.15)g.fillRect(px(-12.6),px(z),GPX*1.6,GPX*.35);
  g.fillStyle='rgba(120,110,90,.3)';for(let x=-48;x<48;x+=2.6){g.fillRect(px(x),px(13.7),GPX*1.1,GPX*.07);g.fillRect(px(x+1),px(19.5),GPX*1.1,GPX*.07)}
  g._px=px;return {cv,g,px}}
 function bakeShadows(G){const g=G.g,px=G.px;
@@ -251,7 +290,8 @@ for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19
 // ---------- 5. PLAYER (drifter_player walk atlas: 8 directions N,NE,E,SE,S,SW,W,NW x 4 frames, 64x96) ----------
 const P={x:-6.5,z:13.5,vx:0,vz:0,dr:1,resting:false,swingStart:-99,swingUntil:-99,rollStart:-99,rollUntil:-99,rollDx:0,rollDz:1,sprintT:0,lastStep:-1},K={};
 const blank=document.createElement('canvas');blank.width=blank.height=1;const bt0=new T.CanvasTexture(blank);bt0.magFilter=bt0.minFilter=T.NearestFilter;
-const pmat=new T.MeshLambertMaterial({map:bt0,color:0xffffff,emissive:0x1c1814,emissiveIntensity:.55,alphaTest:.5,transparent:false,depthWrite:true,side:T.DoubleSide,fog:false}); // fog:false + neutral fill: the scene's teal fog/blue lights were washing the character cyan
+const pmat=new T.MeshLambertMaterial({map:bt0,color:0xffffff,emissive:0x1c1814,emissiveIntensity:.52,alphaTest:.5,transparent:false,depthWrite:true,side:T.DoubleSide,fog:false}); // fog:false + neutral fill: the scene's teal fog/blue lights were washing the character cyan
+pmat.emissiveMap=bt0;
 pmat.stencilWrite=true;pmat.stencilRef=1;pmat.stencilZPass=T.ReplaceStencilOp;
 // the overlook's drifter: lit mostly by the sprite art itself, so outlines stay dark (a flat emissive lift greys them out).
 // Its own material, because the companions copy pmat's tint.
@@ -305,20 +345,45 @@ function lampPost(x,z,{flip,color,ph,lens}){
  const h=4.3,w=h*69/135,c=.08,base=50.5/69,ax=flip?1-base:base,du=(flip?1:-1)*(base-18/69)*w,dv=(105/135)*h;
  glow(viewPt(new T.Vector3(x,0,z),du,dv,.3),2.9,color,.9,ph);
  const k=new T.Color(color);LT.push({x:x+du*.707,z:z-du*.707,y:3.4,c:color,I:1.3,R:15,cone:1,cc:[k.r,k.g,k.b]});circ.push({x,z,r:.3});
- const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const g=cv.getContext('2d');
-  if(flip){g.translate(img.width,0);g.scale(-1,1)}g.drawImage(img,0,0);
-  if(lens){const d=g.getImageData(0,0,cv.width,40),p=d.data;for(let i=0;i<p.length;i+=4)if(p[i]>140&&p[i+1]>100&&p[i+2]<p[i+1]*.85){const v=p[i]/255;p[i]=lens[0]*v;p[i+1]=lens[1]*v;p[i+2]=lens[2]*v}g.putImageData(d,0,0)} // recolour the yellow glass
-  const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;
-  const mat=new T.SpriteMaterial({map:t,alphaTest:.4,transparent:false,fog:true}),s=new T.Sprite(mat);
-  s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c,ax,mat,key:'street_lamp'};sc.add(s);SPR.push(s)};
- img.onerror=()=>console.warn('street lamp art missing');img.src=new URL('../../assets/DRIFTER_POI_Asset_Library_v2/Individual_PNGs/SRC-059_MasterSheetA_Extract.png',import.meta.url).href}
+ const src=IM.street_lamp;if(!src||src===BLANK)return;
+ const cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;const g=cv.getContext('2d');
+ if(flip){g.translate(src.width,0);g.scale(-1,1)}g.drawImage(src,0,0);
+ if(lens){const d=g.getImageData(0,0,cv.width,40),p=d.data;for(let i=0;i<p.length;i+=4)if(p[i]>140&&p[i+1]>100&&p[i+2]<p[i+1]*.85){const v=p[i]/255;p[i]=lens[0]*v;p[i+1]=lens[1]*v;p[i+2]=lens[2]*v}g.putImageData(d,0,0)} // recolour the yellow glass
+ const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;
+ const mat=new T.SpriteMaterial({map:t,alphaTest:.4,transparent:false,fog:true}),s=new T.Sprite(mat);
+ s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c,ax,mat,key:'street_lamp'};sc.add(s);SPR.push(s)}
 lampPost(TH.x+1.6,TH.z+.4,{flip:false,color:0xffb868,ph:2.1});
-{const img=new Image();img.onload=()=>{const t=new T.Texture(img);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true; // the name sign
+lampPost(-2.4,-7.2,{flip:false,color:0xffb868,ph:1.4});
+lampPost(-24.2,12.6,{flip:true,color:0xffb868,ph:3.3});
+lampPost(21.4,12.6,{flip:false,color:0xffb868,ph:5.1});
+{const img=IM.city_sign;if(img&&img!==BLANK){const t=new T.Texture(img);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true; // the name sign
   const mat=new T.SpriteMaterial({map:t,alphaTest:.4,transparent:false,fog:true}),s=new T.Sprite(mat),h=3.6,w=h*img.width/img.height,x=CG.x+2.4,z=CG.z-1;
-  s.scale.set(w,h,1);s.center.set(.5,.08);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c:.08,ax:.5,mat,key:'city_sign'};sc.add(s);SPR.push(s)};
- img.onerror=()=>console.warn('city sign missing');img.src=new URL('../../assets/city/sign_unknown.png',import.meta.url).href;
+  s.scale.set(w,h,1);s.center.set(.5,.08);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c:.08,ax:.5,mat,key:'city_sign'};sc.add(s);SPR.push(s)}
  circ.push({x:CG.x+2.4,z:CG.z-1,r:.8});
  lampPost(CG.x-1.7,CG.z-.4,{flip:true,color:0xb8a0ff,ph:4.7,lens:[225,208,255]})} // arm toward the sign, colder bulb
+const EXT_META={
+ bench_wood_se:{w:446,h:380,ax:.5022,c:.2797},bench_wood_sw:{w:448,h:380,ax:.5,c:.2797},
+ crate_wood_closed:{w:428,h:378,ax:.3902,c:.2884},crate_stack:{w:494,h:454,ax:.498,c:.3113},
+ barrel_metal_olive:{w:200,h:348,ax:.5,c:.1621},barrel_metal_rust:{w:200,h:348,ax:.5,c:.1621},
+ pallet:{w:480,h:310,ax:.5,c:.4236}
+};
+function extProp(key,x,z,wWorld,r=0,sh=1){
+ const m=EXT_META[key];if(!m||!IM[key]||IM[key]===BLANK)return null;
+ const h=wWorld*m.h/m.w,mat=new T.SpriteMaterial({map:stex(key),alphaTest:.4,transparent:false,fog:true});
+ mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
+ const s=new T.Sprite(mat);s.scale.set(wWorld,h,1);s.center.set(m.ax,m.c);s.position.set(x,0,z);s.frustumCulled=false;
+ s.userData={x,z,w:wWorld,h,c:m.c,ax:m.ax,mat,key};sc.add(s);SPR.push(s);
+ if(r>0){circ.push({x,z,r});if(sh)SH.push({x,z,rx:r,rz:r,a:.38,ht:h*.75})}
+ return s}
+extProp('bench_wood_sw',-3.6,2.2,1.65,.55);
+extProp('bench_wood_se',-17.8,12.2,1.65,.55);
+extProp('pallet',-25.2,-9.8,1.5,.55,0);
+extProp('barrel_metal_olive',-25.4,-5.5,.85,.35);
+extProp('barrel_metal_rust',-24.4,-5.9,.85,.35);
+extProp('crate_wood_closed',-4.4,-14.2,1.25,.5);
+extProp('crate_stack',-4.2,-16.8,1.4,.55);
+extProp('barrel_metal_rust',-29.8,4.6,.85,.35);
+extProp('bench_wood_se',10.2,1.2,1.65,.55);
 for(const l of LT){const c=new T.Color(l.c);l.cc=[c.r,c.g,c.b];l.R=l.R||16;l.i0=(l.I||1)*1.18;l.pl=PL(l.x,l.y||2.6,l.z,l.c,l.i0*(l.dyn?0:1),l.R)}
 const LGT=createLighting({T,sc,SH,LT,glowTex,beaconPos:bs.bpos,dl}); // src/station/lighting.js: cast shadows, halos, wet reflections
 // which surface is where (R soil, G asphalt, B paving; none = grass), so each one takes the rain its own way
@@ -507,7 +572,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>K[e.code]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
-function start(){if(st)return;st=1;endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
+function start(){if(st)return;st=1;last=performance.now();endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();if(aud.wind)aud.wind.gain.value=.12;const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 // ---- invisible touch controls: left half = floating stick (drag far = run, double-tap = rest),
 //      right half = tap examine/close, hold swing, top-right corner = logbook ----
 {// sent from the page body, like a real key press, so the story's capture listener sees it before the game does.
@@ -547,8 +612,8 @@ async function openTitle(){
  }catch(e){console.warn('title scene',e)}
  try{const m=await import('./title_menu.js');if(st)return;$('ov').classList.add('live');$('ovs').remove();$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH})}
  catch(e){console.warn('menu',e);$('ovs').textContent='Click to begin';$('ov').addEventListener('click',start)}}
-function titleFrame(dt,t){TITLE.update(t,WX,innerWidth/innerHeight);TSND?.update(WX.windNow);
- pu.time.value=t;pu.wrong.value=0;const kt=pu.kt.value;pu.kt.value=0;
+function titleFrame(dt,t){WX.update(dt,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(dt,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
+ pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.ck.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;
  ren.setRenderTarget(rt);ren.render(TITLE.scene,TITLE.camera);ren.setRenderTarget(null);ren.render(pS,pC);pu.kt.value=kt}
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
 const IX=300,IZ=300,RW=22;
@@ -562,18 +627,20 @@ const BI=createBuildingInterior(T,sc,IX,IZ,sol); // src/station/interiors_hub.js
 const iL=PL(IX,4,IZ,0x7fa8ff,0,22);
 // Smooth drifter lighting: outdoors uses neutral fill; indoors attenuates smoothly by nearby lamps so the drifter never blows out
 function updateDrifterLight(){
+ const d=TOD?TOD.daylight:0,tw=TOD?TOD.twilight:0;
  if(IN<0){
   let nearL=0;
   for(const l of LT){
    if(!l.pl||l.dyn||!l.pl.intensity)continue;
-   const d=Math.hypot(P.x-l.x,1.2-(l.y||2.6),P.z-l.z),R=Math.max(5,l.R||14);
-   if(d<R){const k=1-d/R;nearL+=l.pl.intensity*k*k}
+   const dist=Math.hypot(P.x-l.x,1.2-(l.y||2.6),P.z-l.z),R=Math.max(5,l.R||14);
+   if(dist<R){const k=1-dist/R;nearL+=l.pl.intensity*k*k}
   }
   const tone=Math.max(.68,Math.min(1,1/(1+.24*nearL)));
-  pL.intensity=.85*tone;
-  pmat.color.setRGB(tone,tone,tone);
-  pmat.emissive.setHex(MAP==1?0x1f241b:0x221d18);
-  pmat.emissiveIntensity=(MAP==0&&setCfg.outline?.78:.66)*tone;
+  pL.intensity=(.85-.45*d)*tone;
+  pmat.color.setRGB(tone*(.96+.08*d+.06*tw),tone*(.96+.06*d-.01*tw),tone*(.98+.02*d-.04*tw));
+  pmat.emissiveMap=pmat.map;
+  pmat.emissive.setHex(MAP==1?0x1f241b:d>.6?0x2b2924:0x221d18);
+  pmat.emissiveIntensity=(MAP==0&&setCfg.outline?.62:.52)*tone*(1-.28*d);
   return;
  }
  pL.intensity=0;
@@ -582,12 +649,13 @@ function updateDrifterLight(){
  let lampSum=0;
  for(const l of lts){
   if(!l.I)continue;
-  const d=Math.hypot(P.x-l.x,1.4-l.y,P.z-l.z),R=Math.max(4,l.R||12);
-  const att=1/(1+(d/R)*(d/R)*3.2);
+  const dist=Math.hypot(P.x-l.x,1.4-l.y,P.z-l.z),R=Math.max(4,l.R||12);
+  const att=1/(1+(dist/R)*(dist/R)*3.2);
   lampSum+=l.I*att;
  }
  const tone=Math.max(.46,Math.min(.76,.82/(1+.42*lampSum)));
  pmat.color.setRGB(tone,tone,tone);
+ pmat.emissiveMap=pmat.map;
  pmat.emissive.setHex(0x201a14);
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
 }
@@ -722,11 +790,11 @@ async function travel(to){
 window.__travel=travel;
 // ---------- 8. LOOP ----------
 // weather icon (bottom-left) and the quiet-HUD idle fade: the corner text dims after a few seconds without input
-const wxIcon=n=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-6A4 4 0 0 0 5.6 8 2.6 2.6 0 0 0 5 13z" fill="#0a0e14" stroke="'+c+'" stroke-width="1.3"/>';
+const wxIcon=(n,night)=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-6A4 4 0 0 0 5.6 8 2.6 2.6 0 0 0 5 13z" fill="#0a0e14" stroke="'+c+'" stroke-width="1.3"/>';
  const d=n=='drizzle'?'<path d="M6 15.5l-.6 1.6M10 15.5l-.6 1.6M14 15.5l-.6 1.6" stroke="#7fa6c4" stroke-width="1"/>':n=='rain'||n=='storm'||n=='black'?'<path d="M5.5 15l-1 2.4M9 15l-1 2.4M12.5 15l-1 2.4M16 15l-1 2.4" stroke="#7fa6c4" stroke-width="1.3"/>':'';
  const bolt=n=='storm'?'<path d="M10 14l-2 3h2.4l-1 2.4" stroke="#e0c25a" stroke-width="1.2" fill="none"/>':'';
  const mist=n=='mist'?'<path d="M2 15h14M4 17.5h11" stroke="'+c+'" stroke-width="1.2"/>':'';
- const sun=n=='clear'?'<circle cx="9" cy="9" r="3.3" fill="none" stroke="#e0a642" stroke-width="1.3"/><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="#e0a642" stroke-width="1.1"/>':'';
+ const sun=n=='clear'?(night?'<path d="M11.8 4.2A5.2 5.2 0 1 0 14.8 11.8 4.2 4.2 0 0 1 11.8 4.2z" fill="none" stroke="#9ab4d8" stroke-width="1.3"/>':'<circle cx="9" cy="9" r="3.3" fill="none" stroke="#e0a642" stroke-width="1.3"/><path d="M9 2v2M9 14v2M2 9h2M14 9h2M4 4l1.4 1.4M12.6 12.6L14 14M4 14l1.4-1.4M12.6 5.4L14 4" stroke="#e0a642" stroke-width="1.1"/>'):'';
  return '<svg viewBox="0 0 18 20">'+sun+(n=='clear'?'':cloud+d+bolt+mist)+'</svg>'};
 {let idle;const wake=()=>{document.body.classList.remove('hud-idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('hud-idle'),7000)};
  for(const e of ['keydown','pointerdown','pointermove','touchstart'])addEventListener(e,wake,{passive:true});wake()}
@@ -775,52 +843,62 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
- const net=G.signal();setH('st','WNCORE NET<br><span class="net" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name)+WX.label:'')}
+ const net=G.signal();setH('st','WNCORE NET<br><span class="net" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+' '+TOD.phase+' · '+WX.label:'')}
 const dsq=Math.hypot;
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
- // weather: state machine, rain, wind, lightning; then push the smoothed values into fog / lights
+ // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
  const Zw=outd?zone(MAP):null;
  WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
   persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
-
- if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
-  wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
+ TOD.update(dt,WX);
+ const look=TOD.mapLook(MAP,WX);
+ if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
+  const ft=look?look.fogT:WX.fogT;
+  wxc.r+=(ft[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(ft[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(ft[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.intensity=(MAP==0?.48:.56)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==0?.46:MAP<=2?.58:.44)*WX.sun+WX.flash*1.6}
- else{hemi.intensity=.5;dl.intensity=.4}
- {const day=MAP==6&&IN<0;hemi.color.setHex(day?0xfff2dc:0x5a78a0);hemi.groundColor.setHex(day?0x8a8450:0x16202b);if(day){hemi.intensity=1.15*WX.hemi+WX.flash;dl.intensity=.75*WX.sun+WX.flash}} // daylight on the drifter and companions; the other maps are night
- const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
+  hemi.color.setHex(TOD.skyHex);hemi.groundColor.setHex(TOD.gndHex);dl.color.setHex(TOD.sunHex);
+  hemi.intensity=(MAP==0?.96:1.12)*TOD.hemiI*WX.hemi+WX.flash*1.2;
+  dl.intensity=(MAP==0?1.0:MAP<=2?1.26:.96)*TOD.sunI*WX.sun+WX.flash*1.6;
+  dl.position.set(TOD.sunLocal.x*26,Math.max(8,TOD.sunY),TOD.sunLocal.z*26);
+  if(MAP==6){hemi.intensity=Math.max(hemi.intensity,1.15*WX.hemi*TOD.daylight)+WX.flash;dl.intensity=Math.max(dl.intensity,.75*WX.sun*TOD.daylight)+WX.flash}}
+ else{hemi.intensity=.5;dl.intensity=.4;hemi.color.setHex(0x5a78a0);hemi.groundColor.setHex(0x16202b);dl.color.setHex(0x7090c0)}
+ const sprAmb=outd?look.amb:AMB;
+ const wild=[sprAmb[0]*WX.amb[0]+WX.flash*.55,sprAmb[1]*WX.amb[1]+WX.flash*.58,sprAmb[2]*WX.amb[2]+WX.flash*.66];
  const livePals=PALS.filter(palHere).map(p=>p.get().state);
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild})});
- INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P);if(MAP==6&&EMB)EMB.update(t,cam.position,WX);
+ INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD);
  const effWind=(calm||!setCfg.fxSway)?0:WX.windNow;
  windSway(t,effWind,WX.wdx,WX.wdz);
- GRASS.update(t,MAP==0&&IN<0,P,effWind,WX.amb[0]*(1-.08*WX.wet),WX.amb[1]*(1-.08*WX.wet),WX.amb[2]*(1-.08*WX.wet),WX.wdx,WX.wdz);
+ GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),WX.wdx,WX.wdz);
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;{const dk=outd?Math.min(.55,(MAP==0?Math.max(0,(WX.cloud-.55)*1.0)*.20:0)+WX.rain*.24+WX.black*.32)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;
+ pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;
+ {const dk=outd?Math.min(.55,(MAP==0?Math.max(0,(WX.cloud-.55)*1.0)*.20:0)+WX.rain*.24+WX.black*.32)*(MAP>=3?.5:1)*(1-TOD.daylight*.45):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}
+ pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
+ const lampK=TOD.lampFactor;
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
- const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
+ beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  const reflActive=outd&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows;
- PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive);
- LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
- const wxGlow=1+.22*WX.scatter+.12*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos;g.s.material.opacity=Math.min(1,g.I*wxGlow*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0)))}
+ PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive,TOD);
+ LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
+ const wxGlow=1+.22*WX.scatter+.12*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(1,g.I*wxGlow*lampK*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0)))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
  if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/.56*8));P.lastStep=-1}
  else if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8;P.lastStep=-1} // climb poses follow height: reversed going up, held when still
  else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.667:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
- const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
+ const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
-  const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2));if(MAP==6)cmat.emissive.multiplyScalar(1.5)} // 6 is daytime: show the art at full strength
+  const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?1.35:(.98+.45*TOD.daylight+.12*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=PSPR.aspectOf(an)/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
- const castStr=outd?Math.min(1,.22+WX.sun*.85+WX.flash*.75):0;
+ const castStr=outd?Math.min(1,(.22+WX.sun*.85+WX.flash*.75)*(.72+.28*TOD.daylight)):0;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=outd?.44*castStr:0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:(LGT.ang2-Math.PI/2);
  {const on=outd&&MAP<=2&&!(view>0)&&!!cam.isOrthographicCamera,cl=WX.cloud;pu.ck.value=on?.34*Math.max(0,1-Math.max(0,cl-.65)*3)*(.6+.4*Math.min(1,cl/.5)):0;
   if(on){cam.updateMatrixWorld();cam.getWorldDirection(cdir);const gp=(nx,ny,o)=>{cpt.set(nx,ny,0).unproject(cam);const k=-cpt.y/cdir.y;return o.set(cpt.x+cdir.x*k,cpt.z+cdir.z*k)};gp(-1,-1,pu.g0.value);gp(1,-1,pu.gx.value).sub(pu.g0.value);gp(-1,1,pu.gy.value).sub(pu.g0.value)}}
@@ -851,7 +929,7 @@ function anim(dt,t){
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:LGT.ang2,quat:cam.quaternion,others,huskNear:p.n=='Shu'?G?.huskNear?.():null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:MAP!=6,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:LGT.ang2,quat:cam.quaternion,others,huskNear:p.n=='Shu'?G?.huskNear?.():null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   C.update(t,dt,ctx);
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();
@@ -865,14 +943,15 @@ function anim(dt,t){
    v=!u.hide&&Math.hypot(dx,dz)<95&&!behindYou(u.x-P.x,u.z-P.z);
   s.visible=v;if(!v)continue;
   const fu=u.mat.userData.fu;if(fu){const tg=(!view&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
-  let r=AMB[0]*wam[0]+fl,g=AMB[1]*wam[1]+fl,b=AMB[2]*wam[2]+fl;
-  for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
-  const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b));
+  let r=sprAmb[0]*wam[0]+fl,g=sprAmb[1]*wam[1]+fl,b=sprAmb[2]*wam[2]+fl;
+  for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75*lampK;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
+  u.mat.color.setRGB(Math.min(1.65,r),Math.min(1.65,g),Math.min(1.65,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
- for(const q of SHAFT)q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft;ff.material.opacity=1-Math.min(1,WX.rain*1.6);
- // fireflies (drift downwind gently, hush in rain/high wind) & volumetric light-tinted mist
+ for(const q of SHAFT){q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=(TOD.shadowAng-Math.PI/2)*.42;q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft*(.65+.45*TOD.daylight)}
+ // fireflies (fade out in daytime, hush in rain/high wind) & volumetric light-tinted mist
  const ffWind=Math.max(0,1-Math.max(0,WX.windNow-1.6)*.45)*(1-Math.min(1,WX.rain*1.6));
- ff.material.opacity=ffWind*(.78+.22*Math.sin(t*2.1));
+ const ffFade=Math.max(0,1-TOD.daylight*1.6);
+ ff.material.color.copy(TOD.moteC);ff.visible=outd&&MAP<2&&ffFade>.02;ff.material.opacity=ffWind*ffFade*(.78+.22*Math.sin(t*2.1));
  for(let i=0;i<FFN;i++){const s=ffS[i],wxOff=WX.wdx*t*.18*WX.windNow,wzOff=WX.wdz*t*.18*WX.windNow;ffP[i*3]=cp.x+(((s[3]+t*.35*s[2]+wxOff)%52+52)%52)-26+Math.sin(t*s[2]+s[0])*2.1;ffP[i*3+1]=.75+Math.abs(Math.sin(t*s[2]*1.3+s[1]))*1.75+(i%5)*.24;ffP[i*3+2]=cp.z+(((s[4]-t*.28*s[2]+wzOff)%52+52)%52)-26+Math.cos(t*s[2]+s[1])*2.1}
  ffG.attributes.position.needsUpdate=true;
  for(const m of MIST){m.s.visible=outd&&!view&&setCfg.qWeather>.25;
@@ -883,11 +962,11 @@ function anim(dt,t){
   const wx=cp.x+rx,wz=cp.z+rz;
   m.s.position.set(wx,m.y+Math.sin(t*.4+m.ph)*.18,wz);
   // Mist banks glow softly with warm/crimson volumetric scatter as they drift past lamps & beacon
-  let mr=.74+WX.flash*.35,mg=.82+WX.flash*.38,mb=.92+WX.flash*.45;
-  for(let li=0;li<LT.length;li++){const L=LT[li],dxL=wx-L.x,dzL=wz-L.z,d2=dxL*dxL+dzL*dzL;if(d2<140&&L.cc){const k=(1-Math.sqrt(d2)/11.8)*(L.I||1)*(L.dyn?(L.cur??1):(L.fm||1))*.28;if(k>0){mr+=L.cc[0]*k;mg+=L.cc[1]*k;mb+=L.cc[2]*k}}}
+  let mr=(.74+TOD.daylight*.18+TOD.twilight*.20)+WX.flash*.35,mg=(.82+TOD.daylight*.15+TOD.twilight*.04)+WX.flash*.38,mb=(.92+TOD.daylight*.10+TOD.twilight*.02)+WX.flash*.45;
+  for(let li=0;li<LT.length;li++){const L=LT[li],dxL=wx-L.x,dzL=wz-L.z,d2=dxL*dxL+dzL*dzL;if(d2<140&&L.cc){const k=(1-Math.sqrt(d2)/11.8)*(L.I||1)*(L.dyn?(L.cur??1):(L.fm||1))*.28*lampK;if(k>0){mr+=L.cc[0]*k;mg+=L.cc[1]*k;mb+=L.cc[2]*k}}}
   m.s.material.color.setRGB(Math.min(1.4,mr),Math.min(1.4,mg),Math.min(1.4,mb));
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
-G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
+G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,images:IM,
  state:()=>({started:st==1,busy,map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
@@ -907,6 +986,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
   setCfg.qWeather=t.qWeather??1;setCfg.qShadows=t.qShadows!==false;
   setCfg.qHalos=t.qHalos!==false;setCfg.outline=t.outline!==false;
   setCfg.pauseBlur=t.pauseBlur!==false;
+  TOD.setMode(t.tod||'cycle');
   ren.domElement.style.filter=Math.abs(setCfg.bright-1)>.005?`brightness(${setCfg.bright})`:'';
   WX.setOpts({rain:setCfg.fxRain&&!calm,density:setCfg.qWeather,flashes:setCfg.fxFlash&&!calm,sway:setCfg.fxSway&&!calm});
   PSPR.setOutline(setCfg.outline);
@@ -951,9 +1031,10 @@ function renderPuddleReflections(){
  hideList.forEach((o,i)=>{o.visible=vis0[i]});
  sc.background=bg0;sc.fog=fog0;ren.setClearColor(_reflCC,ca0);
 }
-function loop(now){requestAnimationFrame(loop);if(tabPaused&&setCfg.pauseBlur){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(TITLE){titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){renderPuddleReflections();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
+function loop(now){requestAnimationFrame(loop);if(tabPaused&&setCfg.pauseBlur){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){if(TITLE)titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){renderPuddleReflections();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get TITLE(){return TITLE},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,tryRoll,PSPR,setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={get TITLE(){return TITLE},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,tryRoll,PSPR,setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+ren.setClearColor(0x05070b,1);ren.clear();
 requestAnimationFrame(loop);
 openTitle();
 }

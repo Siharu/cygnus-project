@@ -2,24 +2,111 @@
 // Splits sprite atlas baking out of main.js (T1/T5). Supports per-animation cell sizes and toggling
 // a crisp 1 px dark outline without shaders or extra dependencies.
 
-const OUTLINE_RGBA = [11, 14, 19, 235]; // muted dark outline matching the pixel-art brief
+const OUTLINE_RGBA = [11, 14, 19, 255]; // crisp dark outline matching the pixel-art brief
 
 function bakeCell(img, sx, sy, fw, fh, outline) {
   const pad = 1, cw = fw + pad * 2, ch = fh + pad * 2;
   const cv = document.createElement('canvas');
   cv.width = cw; cv.height = ch;
-  const g = cv.getContext('2d', { willReadFrequently: !!outline });
+  const g = cv.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingEnabled = false;
   g.drawImage(img, sx, sy, fw, fh, pad, pad, fw, fh);
+
+  const id = g.getImageData(0, 0, cw, ch), d = id.data;
+  const srcA = new Uint8Array(cw * ch);
+  for (let i = 0; i < cw * ch; i++) srcA[i] = d[i * 4 + 3];
+
+  const isBorder = new Uint8Array(cw * ch);
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const idx = y * cw + x;
+      if (srcA[idx] < 48) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= cw || ny < 0 || ny >= ch || srcA[ny * cw + nx] < 48) {
+            isBorder[idx] = 1;
+            dx = 2; break;
+          }
+        }
+      }
+    }
+  }
+
+  // Pass 1a: strip Blender viewport grey background-bleed fringe on silhouette borders
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const idx = y * cw + x;
+      if (!isBorder[idx]) continue;
+      const o = idx * 4, r = d[o], gr = d[o + 1], b = d[o + 2];
+      const lum = (r + gr + b) / 3, sat = Math.max(r, gr, b) - Math.min(r, gr, b);
+      if (sat > 28 || lum < 72) continue;
+
+      let intCount = 0, minLum = 999, maxLum = 0, darkR = 0, darkG = 0, darkB = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= cw || ny < 0 || ny >= ch) continue;
+          const ni = ny * cw + nx;
+          if (srcA[ni] >= 128 && !isBorder[ni]) {
+            const no = ni * 4, nl = (d[no] + d[no + 1] + d[no + 2]) / 3;
+            intCount++;
+            if (nl > maxLum) maxLum = nl;
+            if (nl < minLum) { minLum = nl; darkR = d[no]; darkG = d[no + 1]; darkB = d[no + 2]; }
+          }
+        }
+      }
+      // Look 2px inward when touching a multi-pixel white garment cuff so legitimate cuffs are kept
+      let r2MaxLum = maxLum;
+      if (intCount === 0) {
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || nx >= cw || ny < 0 || ny >= ch) continue;
+            const ni = ny * cw + nx;
+            if (srcA[ni] >= 128 && !isBorder[ni]) {
+              const no = ni * 4, nl = (d[no] + d[no + 1] + d[no + 2]) / 3;
+              if (nl > r2MaxLum) r2MaxLum = nl;
+            }
+          }
+        }
+      }
+
+      const isFringe = (intCount === 0 && r2MaxLum <= 95) || (intCount > 0 && (lum > minLum + 26 || maxLum <= 90));
+      if (isFringe) {
+        if (intCount <= 1) {
+          srcA[idx] = 0;
+          d[o] = d[o + 1] = d[o + 2] = d[o + 3] = 0;
+        } else {
+          d[o] = Math.round(darkR * 0.55);
+          d[o + 1] = Math.round(darkG * 0.55);
+          d[o + 2] = Math.round(darkB * 0.55);
+        }
+      }
+    }
+  }
+
+  // Pass 1b: soften any remaining bright silhouette seam so no 1px white inner ring remains inside the dark outline
   if (outline) {
-    const id = g.getImageData(0, 0, cw, ch), d = id.data;
-    const srcA = new Uint8Array(cw * ch);
-    for (let i = 0; i < cw * ch; i++) srcA[i] = d[i * 4 + 3];
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        const idx = y * cw + x;
+        if (!isBorder[idx] || srcA[idx] < 48) continue;
+        const o = idx * 4;
+        if ((d[o] + d[o + 1] + d[o + 2]) / 3 > 95) {
+          d[o] = Math.round(d[o] * 0.55);
+          d[o + 1] = Math.round(d[o + 1] * 0.55);
+          d[o + 2] = Math.round(d[o + 2] * 0.55);
+        }
+      }
+    }
+    // Pass 2: crisp 1px dark silhouette outline on 4-connected transparent neighbours
     for (let y = 0; y < ch; y++) {
       for (let x = 0; x < cw; x++) {
         const idx = y * cw + x;
         if (srcA[idx] >= 48) continue;
-        // 4-connected opaque neighbour -> crisp 1 px silhouette outline
         const hit =
           (x > 0 && srcA[idx - 1] >= 128) ||
           (x < cw - 1 && srcA[idx + 1] >= 128) ||
@@ -32,9 +119,27 @@ function bakeCell(img, sx, sy, fw, fh, outline) {
         }
       }
     }
-    g.putImageData(id, 0, 0);
   }
+
+  g.putImageData(id, 0, 0);
   return cv;
+}
+
+export function bakeCleanSheet(img, cols, rows, outline = true) {
+  const fw = Math.round(img.width / cols) || 64;
+  const fh = Math.round(img.height / rows) || 96;
+  const cw = fw + 2, ch = fh + 2;
+  const sheet = document.createElement('canvas');
+  sheet.width = cols * cw; sheet.height = rows * ch;
+  const g = sheet.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cell = bakeCell(img, c * fw, r * fh, fw, fh, outline);
+      g.drawImage(cell, c * cw, r * ch);
+    }
+  }
+  return sheet;
 }
 
 export function createPlayerSprites(T, IM, { outline = true } = {}) {

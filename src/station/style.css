@@ -112,4 +112,4 @@ canvas{display:block;position:fixed;inset:0}
 #foot{position:absolute;left:max(5vw,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));margin:0;font:11px TSilk,monospace;color:#7e888c;text-shadow:0 1px 0 #000}
 .ov:has(#tp:not([hidden])) #foot{display:none}
 @media(max-height:520px){.ov{padding-top:12px}#menu{margin-top:8px}#menu button{min-height:34px;font-size:19px}#foot{left:auto;right:84px}#tp h2{font-size:13px}}
-body.titling #st,body.titling #wx,body.titling #pr,body.titling #shud,body.titling #h-right,body.titling #h-pick,body.titling #nav-hud{visibility:hidden}
+body.titling #st,body.titling #wx,body.titling #dc,body.titling #pr,body.titling #shud,body.titling #h-right,body.titling #h-pick,body.titling #nav-hud,body.titling #help-btn{visibility:hidden}
