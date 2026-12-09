@@ -87,7 +87,7 @@ const ren=new T.WebGLRenderer({antialias:false});
 ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);
 const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
-const rt=new T.WebGLMultisampleRenderTarget(4,4),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
+const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
 const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck;uniform vec2 g0,gx,gy;varying vec2 u;
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -131,6 +131,7 @@ function spr(key,x,z,h,o={}){
  let ax=(tree||bld)?m.ax:.5;if(o.flip)ax=1-ax;
  const c=o.c!==undefined?o.c:.03;
  const mat=new T.SpriteMaterial({map:o.flip?ftex(key):stex(key),alphaTest:.4,transparent:false,fog:true});
+ mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
  const s=new T.Sprite(mat);s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;
  if(key.startsWith('fol_'))addSway(mat,key);
  s.userData={x,z,w,h,c,ax,mat,key,flip:!!o.flip};sc.add(s);SPR.push(s);return s}
@@ -243,6 +244,7 @@ for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19
 const P={x:-6.5,z:13.5,vx:0,vz:0,dr:1,resting:false,swingStart:-99,swingUntil:-99,rollStart:-99,rollUntil:-99,rollDx:0,rollDz:1,sprintT:0,lastStep:-1},K={};
 const blank=document.createElement('canvas');blank.width=blank.height=1;const bt0=new T.CanvasTexture(blank);bt0.magFilter=bt0.minFilter=T.NearestFilter;
 const pmat=new T.MeshLambertMaterial({map:bt0,color:0xffffff,emissive:0x1c1814,emissiveIntensity:.55,alphaTest:.5,transparent:false,depthWrite:true,side:T.DoubleSide,fog:false}); // fog:false + neutral fill: the scene's teal fog/blue lights were washing the character cyan
+pmat.stencilWrite=true;pmat.stencilRef=1;pmat.stencilZPass=T.ReplaceStencilOp;
 // the overlook's drifter: lit mostly by the sprite art itself, so outlines stay dark (a flat emissive lift greys them out).
 // Its own material, because the companions copy pmat's tint.
 const cmat=pmat.clone();cmat.color.setHex(0x303030);cmat.emissive.setHex(0xd8d4d0);cmat.emissiveIntensity=.62;cmat.map=cmat.emissiveMap=bt0;
@@ -253,7 +255,8 @@ const psh=new T.Mesh(new T.PlaneGeometry(1.9,1.08),new T.MeshBasicMaterial({map:
 psh.rotation.x=-Math.PI/2;psh.position.y=.035;psh.renderOrder=1;sc.add(psh,ps);
 // the drifter's long cast shadow: the current frame as a dark silhouette laid on the ground, away from the light
 const plsG=new T.PlaneGeometry(PW,PH).translate(0,PH*.42,0).rotateX(-Math.PI/2);
-const pls=new T.Mesh(plsG,new T.MeshBasicMaterial({map:bt0,color:0x000000,alphaTest:.05,transparent:true,opacity:0,depthWrite:false,fog:false}));
+const pls=new T.Mesh(plsG,new T.MeshBasicMaterial({map:bt0,color:0x040712,alphaTest:.05,transparent:true,opacity:0,depthWrite:false,fog:false}));
+pls.material.stencilWrite=true;pls.material.stencilRef=1;pls.material.stencilFunc=T.NotEqualStencilFunc;pls.material.stencilZPass=T.ReplaceStencilOp;
 pls.frustumCulled=false;pls.renderOrder=1;pls.scale.z=1.6;sc.add(pls);
 const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3(),SCR=7;
 const scRing=new T.Mesh(new T.RingGeometry(SCR-.22,SCR,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xe0a642,transparent:true,opacity:.45,depthWrite:false,depthTest:false,fog:false}));scRing.visible=false;sc.add(scRing);
@@ -849,7 +852,8 @@ function anim(dt,t){
   const fu=u.mat.userData.fu;if(fu){const tg=(!view&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
   let r=AMB[0]*wam[0]+fl,g=AMB[1]*wam[1]+fl,b=AMB[2]*wam[2]+fl;
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*.6;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
-  const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b))}
+  const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b));
+  if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
  for(const q of SHAFT)q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft;ff.material.opacity=1-Math.min(1,WX.rain*1.6);
  // fireflies (drift downwind gently, hush in rain/high wind) & volumetric light-tinted mist
  const ffWind=Math.max(0,1-Math.max(0,WX.windNow-1.6)*.45)*(1-Math.min(1,WX.rain*1.6));

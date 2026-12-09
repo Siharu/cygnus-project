@@ -50,6 +50,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
     side: T.DoubleSide,
     fog: false
   });
+  material.stencilWrite = true; material.stencilRef = 1; material.stencilZPass = T.ReplaceStencilOp;
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
@@ -61,6 +62,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
   shadow.visible = false;
   const castGeo = new T.PlaneGeometry(1, 1).translate(0, .45, 0).rotateX(-Math.PI / 2);
   const castSh = new T.Mesh(castGeo, new T.MeshBasicMaterial({ map: blankTexture, color: 0x040712, alphaTest: .08, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+  castSh.material.stencilWrite = true; castSh.material.stencilRef = 1; castSh.material.stencilFunc = T.NotEqualStencilFunc; castSh.material.stencilZPass = T.ReplaceStencilOp;
   castSh.frustumCulled = false; castSh.renderOrder = 1; castSh.visible = false;
   sc.add(shadow, castSh, mesh);
 

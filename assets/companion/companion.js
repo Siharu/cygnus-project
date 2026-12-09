@@ -59,6 +59,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
   const blank = document.createElement('canvas'); blank.width = blank.height = 1;
   const blankTex = new T.CanvasTexture(blank); blankTex.magFilter = blankTex.minFilter = T.NearestFilter;
   const mat = new T.MeshLambertMaterial({ map: blankTex, color: 0xffffff, emissive: 0x1c1814, emissiveIntensity: 0.55, alphaTest: 0.5, transparent: false, depthWrite: true, side: T.DoubleSide, fog: false });
+  mat.stencilWrite = true; mat.stencilRef = 1; mat.stencilZPass = T.ReplaceStencilOp;
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), mat);
   mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false;
 
@@ -66,6 +67,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
   sh.rotation.x = -Math.PI / 2; sh.renderOrder = 1; sh.visible = false;
   const castGeo = new T.PlaneGeometry(1, 1).translate(0, .45, 0).rotateX(-Math.PI / 2);
   const castSh = new T.Mesh(castGeo, new T.MeshBasicMaterial({ map: blankTex, color: 0x040712, alphaTest: .08, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+  castSh.material.stencilWrite = true; castSh.material.stencilRef = 1; castSh.material.stencilFunc = T.NotEqualStencilFunc; castSh.material.stencilZPass = T.ReplaceStencilOp;
   castSh.frustumCulled = false; castSh.renderOrder = 1; castSh.visible = false;
   sc.add(sh, castSh, mesh);
 

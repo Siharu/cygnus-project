@@ -17,7 +17,9 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
   const SZ = WORLD * U, cv = document.createElement('canvas'); cv.width = cv.height = SZ;
   const g = cv.getContext('2d');
   const tex = new T.CanvasTexture(cv); tex.minFilter = tex.magFilter = T.LinearFilter; tex.generateMipmaps = false;
-  const shMesh = new T.Mesh(new T.PlaneGeometry(WORLD, WORLD).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  const shMat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
+  shMat.stencilWrite = true; shMat.stencilWriteMask = 0; shMat.stencilRef = 1; shMat.stencilFunc = T.NotEqualStencilFunc;
+  const shMesh = new T.Mesh(new T.PlaneGeometry(WORLD, WORLD).rotateX(-Math.PI / 2), shMat);
   shMesh.position.y = -.025;
   shMesh.renderOrder = -99;
   sc.add(shMesh);
@@ -40,21 +42,9 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     for (const s of SH) {
       const ht = s.ht || 3;
       if (s.rect) {
-        // Tight grounded ambient occlusion apron right around the building foundation
-        blob(s.x + dx * .35, s.z + dz * .35, s.rx * 1.12, s.rz * 1.12, 0, Math.min(.72, s.a * 1.05), 0);
-        // Swept cast shadow with widening penumbra softening further from the roofline
-        const len = Math.min(20, ht * .82), steps = 18;
-        const edge = Math.abs(dx) * s.rx + Math.abs(dz) * s.rz;
-        for (let i = 0; i <= steps; i++) {
-          const f = i / steps, taper = 1 - .32 * f, spread = 1 + .22 * f;
-          const al = s.a * .18 * Math.pow(1 - f * .78, 1.25);
-          const travel = edge + len * f;
-          for (const kk of [1.16 * spread, 1, .84]) {
-            g.fillStyle = `rgba(${SHADOW},${al * .52})`;
-            const hx = s.rx * taper * kk, hz = s.rz * taper * kk;
-            g.fillRect(px(s.x + dx * travel - hx), px(s.z + dz * travel - hz), hx * 2 * U, hz * 2 * U);
-          }
-        }
+        // Soft grounded ambient occlusion apron around building footprint (stencil prevents facade bleed;
+        // actual directional roofline/lattice cast shadow is projected from the building sprite in sprite_shadows.js)
+        blob(s.x + dx * .6, s.z + dz * .6, s.rx * 1.28, s.rz * 1.28, 0, Math.min(.52, s.a * .82), 0);
       } else {
         const len = Math.min(17, ht * .74), along = Math.max(s.rx * 1.35, len * .78), across = Math.max(s.rx * .82, .45);
         blob(s.x + dx * len * .54, s.z + dz * len * .54, along, across, a, Math.min(.88, s.a * 1.3), 0);
