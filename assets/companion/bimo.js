@@ -13,6 +13,8 @@
 // pose rows keep their natural crouch/sit/lie proportions.
 
 import { loadBimoFrames } from './bimo_assets.js';
+import { createBrainDriver } from './brain_driver.js';
+import { separate } from './nav.js';
 
 const BODY_HEIGHT = 1.18;       // target visible body height in world units; larger than Shu
 const COLLISION_RADIUS = 0.42;
@@ -75,6 +77,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
   let swingSeen = false, lastAct = 'look', currentFrame = null;
   let idleClock = 0;
   let targetX = 0, targetZ = 0, burstX = 1, burstZ = -1;
+  const driver = createBrainDriver({ kind: 'bimo', radius: COLLISION_RADIUS, maxSpeed: MAX_SPEED, rnd });
 
   function setAct(next, duration) {
     mode = 'idle';
@@ -173,6 +176,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
     detour = null;
     speed = 0;
     running = false;
+    driver.onPet();
     return true;
   }
 
@@ -191,6 +195,51 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
     if (!placed || ctx.zone !== zone) {
       zone = ctx.zone;
       place(ctx);
+    }
+    // Optional utility AI brain mode (?brain) — old state machine stays intact when off
+    if (ctx.brain && !ctx.pinned) {
+      const res = driver.stepNav({ pos: c, heading: { x: headingX, z: headingZ }, dt, ctx });
+      if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
+      if (res.sep.x || res.sep.z) { tmp.x = c.x + res.sep.x; tmp.z = c.z + res.sep.z; ctx.col(tmp, COLLISION_RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
+      const intent = res.intent;
+      appear = Math.min(1, appear + dt / 0.4);
+      let hop = 0, breathe = 1, pick = null;
+      if (res.moveDir && res.wantSpeed > 0.2) {
+        mode = 'move';
+        speed += (res.wantSpeed - speed) * Math.min(1, dt * 7);
+        step(ctx, res.moveDir.x, res.moveDir.z, dt);
+        headingX += (res.moveDir.x - headingX) * Math.min(1, dt * 9);
+        headingZ += (res.moveDir.z - headingZ) * Math.min(1, dt * 9);
+        dir = dirOf(headingX, headingZ);
+        if (!running && (ctx.playerRun || speed > RUN_ON)) running = true;
+        else if (running && !ctx.playerRun && speed < RUN_OFF) running = false;
+        phase += dt * (running ? 14 : 10);
+        const set = running ? frames.run : frames.walk;
+        const f = set[(dir + (ctx.turn || 0)) % 8][Math.floor(phase) % 8];
+        pick = { f, mirror: false, unit: BODY_HEIGHT / Math.max(1, f.boxH) };
+        hop = Math.abs(Math.sin(phase * Math.PI / 4)) * (running ? 0.035 : 0.018);
+      } else {
+        const actMap = { look: 'look', sniff_poi: 'sniff', sit: 'sit', down: 'down', alert: 'alert', bark: 'alert', trot: 'trot', burst: 'burst', guard: 'alert', check_back: 'look', approach_pet: 'sit', scout_follow: 'look' };
+        const mapped = actMap[intent.action] || 'look';
+        if (mode !== 'idle' || act !== mapped) setAct(mapped);
+        actT += dt; speed = 0; running = false;
+        const lookAt = intent.lookAt || P;
+        const ld = Math.hypot(lookAt.x - c.x, lookAt.z - c.z);
+        if (ld > 0.25) dir = dirOf(lookAt.x - c.x, lookAt.z - c.z);
+        const sideMirror = dir === 5 || dir === 6 || dir === 7;
+        if (act === 'down') { const down = frames.row[8]; pick = { f: down[Math.floor(actT * 1.4) % down.length], mirror: sideMirror, unit: rowUnit }; breathe = 1 + 0.012 * Math.sin(actT * 2.1); }
+        else if (act === 'sniff') { const R = frames.row[6]; pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) * 2.1))], mirror: sideMirror, unit: rowUnit }; }
+        else if (act === 'sit') { const R = frames.row[7]; pick = { f: R[Math.floor(actT * 1.5) % R.length], mirror: sideMirror, unit: rowUnit }; }
+        else if (act === 'alert') { const R = frames.row[4]; pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: sideMirror, unit: rowUnit }; }
+        else if (act === 'trot') { const R = frames.row[2]; speed = .72 * Math.max(0, 1 - (actT % actDur) / actDur); step(ctx, burstX, burstZ, dt); pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: burstX < 0, unit: rowUnit }; }
+        else if (act === 'burst') { const R = frames.row[3]; speed = 2.0 * Math.max(0, 1 - (actT % actDur) / actDur); step(ctx, burstX, burstZ, dt); pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: burstX < 0, unit: rowUnit }; hop = Math.sin(Math.min(1, (actT % actDur) / actDur) * Math.PI) * .055; }
+        else { const R = frames.row[1]; pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: sideMirror, unit: rowUnit }; }
+      }
+      return finish(ctx, t, dt, hop, breathe, pick);
+    }
+    if (ctx.others && ctx.others.length && !ctx.pinned) {
+      const sep = separate(c, ctx.others, 0.9, dt);
+      if (sep.x || sep.z) { tmp.x = c.x + sep.x; tmp.z = c.z + sep.z; ctx.col(tmp, COLLISION_RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
     }
 
     const playerSpeed = Math.hypot(P.vx || 0, P.vz || 0);
@@ -411,7 +460,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
     pet,
     hide() { mesh.visible = shadow.visible = false; },
     get state() {
-      return { mode, act, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move' };
+      return { mode, act, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move', brain: driver.debug };
     }
   };
 }

@@ -3,6 +3,26 @@ import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS } from './content.js';
 
 export const SAVE_VERSION = 1, BUILD = 'act1-2026.11.30';
 export const BAG_SLOTS = 12, STACK = 5, SLOTS = ['slot1', 'slot2', 'slot3'];
+export const DEFAULT_COMPANIONS = {
+  shu: { bond: 0.2, tier: 0, places: [], spots: [], events: [], needs: { curiosity: 0.55, comfort: 0.72, wariness: 0.25, energy: 0.8, trust: 0.35 } },
+  bimo: { bond: 0.3, tier: 0, places: [], spots: [], events: [], needs: { curiosity: 0.65, alertness: 0.45, energy: 0.85, trust: 0.5, playfulness: 0.5 } },
+};
+export function cloneCompanions(src) {
+  const out = {};
+  for (const k of ['shu', 'bimo']) {
+    const b = DEFAULT_COMPANIONS[k], s = src && typeof src === 'object' && src[k] && typeof src[k] === 'object' ? src[k] : {};
+    const bond = Number.isFinite(s.bond) ? Math.max(0.05, Math.min(1, s.bond)) : b.bond;
+    const tier = bond >= 0.85 ? 3 : bond >= 0.6 ? 2 : bond >= 0.35 ? 1 : 0;
+    out[k] = {
+      bond, tier,
+      places: Array.isArray(s.places) ? s.places.slice(-12) : [],
+      spots: Array.isArray(s.spots) ? s.spots.slice(-8) : [],
+      events: Array.isArray(s.events) ? s.events.slice(-16) : [],
+      needs: { ...b.needs, ...(s.needs && typeof s.needs === 'object' ? s.needs : {}) },
+    };
+  }
+  return out;
+}
 // device preferences: also kept outside the save (game.js), so they survive new games and slot loads
 export const DEFAULT_KEYS = {
   up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
@@ -40,7 +60,7 @@ const RANK = { unknown: 0, reported: 1, scouted: 2, visited: 3, verified: 4 };
 export function fresh() {
   return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [],
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
-    companion: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings() };
+    companion: null, companions: cloneCompanions(), locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings() };
 }
 
 export function createStory(state = fresh(), on = () => {}) {
@@ -176,6 +196,7 @@ export function migrate(s) {
   const base = fresh(), out = Object.assign(base, s);
   out.flags.searched ||= {};
   out.settings = cloneSettings(s.settings); // older saves lack the newer options
+  out.companions = cloneCompanions(s.companions);
   out.bag = out.bag.filter(i => i && typeof i.id === 'string').map(i => ({ ...i, qty: Math.max(1, Math.min(STACK, Math.floor(+i.qty) || 1)) }));
   const uniq = a => [...new Map(a.map(x => [x.id, x])).values()];
   out.notes = uniq(out.notes); out.msgs = uniq(out.msgs); out.saveVersion = SAVE_VERSION;

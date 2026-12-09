@@ -26,6 +26,8 @@
 //   the game's own player material is passed as `pmat` so Shu gets the same night / interior tint
 
 import { loadShuFrames } from './companion_assets.js';
+import { createBrainDriver } from './brain_driver.js';
+import { separate } from './nav.js';
 
 const PPU = 120;          // source pixels per world unit: raise it and Shu gets smaller
 const RADIUS = 0.28;      // collision radius
@@ -74,6 +76,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
   let blockedT = 0, stuckT = 0, detour = null, detourSign = 1;
   let faceRight = true, swingSeen = false, startleX = 0, startleZ = 0, pounceX = 0, pounceZ = 0;
   let curFrame = null;
+  const driver = createBrainDriver({ kind: 'shu', radius: RADIUS, maxSpeed: MAX_SPEED, rnd });
 
   const row = r => frames.row[r];
   const playerRight = P => (P.x - c.x) - (P.z - c.z) > 0;
@@ -147,6 +150,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     setAct('sit');
     actDur = 3.8;
     idleT = 0;
+    driver.onPet();
     return true;
   }
 
@@ -179,6 +183,51 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     if (!(dt > 0)) return;
     const P = ctx.P;
     if (!placed || ctx.zone !== zone) { zone = ctx.zone; place(ctx); }
+    // Optional utility AI brain mode (?brain) — old state machine stays intact when off
+    if (ctx.brain && !ctx.pinned) {
+      const res = driver.stepNav({ pos: c, heading: { x: hx, z: hz }, dt, ctx });
+      if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
+      if (res.sep.x || res.sep.z) { tmp.x = c.x + res.sep.x; tmp.z = c.z + res.sep.z; ctx.col(tmp, RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
+      const intent = res.intent, actMap = { sit: 'sit', groom: 'groom', stretch: 'stretch', look: 'look', stalk_pounce: 'crouch', startle: 'startle', sleep: 'sleep', wait: 'sit', shelter: 'sit', investigate: 'look', approach_pet: 'sit', follow: 'sit' };
+      appear = Math.min(1, appear + dt / 0.45);
+      let hop = 0, breathe = 1, pick = null;
+      if (res.moveDir && res.wantSpeed > 0.2) {
+        mode = 'move'; sp += (res.wantSpeed - sp) * Math.min(1, dt * 8);
+        step(ctx, res.moveDir.x, res.moveDir.z, sp, dt);
+        hx += (res.moveDir.x - hx) * Math.min(1, dt * 10); hz += (res.moveDir.z - hz) * Math.min(1, dt * 10);
+        dir = dirOf(hx, hz);
+        if (!running && sp > RUN_ON) running = true; else if (running && sp < RUN_OFF) running = false;
+        phase += dt * (running ? 16 : 11);
+        pick = { f: (running ? frames.run : frames.walk)[(dir + (ctx.turn || 0)) % 8][Math.floor(phase) % 8], mirror: false };
+      } else {
+        const mapped = actMap[intent.action] || 'sit';
+        if (mode !== 'act' || (act !== mapped && act !== 'pounce' && act !== 'wake')) {
+          faceRight = intent.face ? (intent.face.x - c.x) - (intent.face.z - c.z) > 0 : playerRight(P);
+          if (mapped === 'startle') beginStartle(ctx); else setAct(mapped);
+        }
+        actT += dt; sp = 0; running = false;
+        const lookAt = intent.lookAt || P;
+        const dx = lookAt.x - c.x, dz = lookAt.z - c.z, d = Math.hypot(dx, dz);
+        const lookingRight = faceRight;
+        if (act === 'sit') {
+          const gaze = d > 0.25 ? dirOf(dx, dz) : viewDir;
+          turnAcc += dt * 10; while (turnAcc >= 1) { turnAcc -= 1; if (viewDir !== gaze) { const diff = (gaze - viewDir + 8) % 8; viewDir = (viewDir + (diff <= 4 ? 1 : 7)) % 8; } }
+          const R = row(variant), v = SIT_VIEW[(viewDir + (ctx.turn || 0)) % 8];
+          pick = { f: R[v[0] < 0 ? R.length - 1 : Math.min(v[0], R.length - 1)], mirror: !!v[1] };
+        } else if (act === 'look') { const R = row(lookRow); pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: lookingRight !== ROW_FACES_RIGHT[lookRow] }; }
+        else if (act === 'groom') { const R = row(5); pick = { f: R[actT < 0.35 ? 0 : 1 + (Math.floor((actT - 0.35) * 5) % 4)], mirror: lookingRight !== ROW_FACES_RIGHT[5] }; }
+        else if (act === 'stretch') { const R = row(3); pick = { f: R[Math.min(R.length - 1, Math.floor(actT * 5.2))], mirror: lookingRight !== ROW_FACES_RIGHT[3] }; }
+        else if (act === 'crouch') { const R = row(9); pick = { f: R[Math.min(2, Math.floor((actT / Math.max(0.5, actDur)) * 3))], mirror: lookingRight !== ROW_FACES_RIGHT[9] }; if (actT > actDur) { pounceX = d > 0.1 ? dx / d : 0; pounceZ = d > 0.1 ? dz / d : 1; setAct('pounce'); } }
+        else if (act === 'pounce') { const k = Math.max(0, 1 - actT / actDur); step(ctx, pounceX, pounceZ, 7.5 * k, dt); hop = Math.sin(Math.min(1, actT / actDur) * Math.PI) * 0.18; const R = row(9); pick = { f: R[Math.min(R.length - 1, Math.floor(actT / actDur * R.length))], mirror: lookingRight !== ROW_FACES_RIGHT[9] }; if (actT > actDur) setAct('sit'); }
+        else if (act === 'startle') { const R = row(9), k = Math.exp(-5 * actT); step(ctx, startleX, startleZ, 3.2 * k, dt); hop = actT < 0.5 ? Math.sin(actT / 0.5 * Math.PI) * 0.22 : 0; pick = { f: R[actT < 0.12 ? 0 : actT < 0.35 ? 1 : 2], mirror: lookingRight !== ROW_FACES_RIGHT[9] }; }
+        else if (act === 'sleep') { const R = row(6); breathe = 1 + 0.018 * Math.sin(actT * 2.3); pick = { f: R[Math.min(R.length - 1, Math.floor(actT * 2.8))], mirror: lookingRight !== ROW_FACES_RIGHT[6] }; }
+      }
+      return finish(ctx, t, dt, hop, breathe, pick);
+    }
+    if (ctx.others && ctx.others.length && !ctx.pinned) {
+      const sep = separate(c, ctx.others, 0.9, dt);
+      if (sep.x || sep.z) { tmp.x = c.x + sep.x; tmp.z = c.z + sep.z; ctx.col(tmp, RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
+    }
     let dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz);
     if (d > 22) { place(ctx); dx = P.x - c.x; dz = P.z - c.z; d = Math.hypot(dx, dz); }
     const pMoving = ctx.mv > 0.5;
@@ -315,7 +364,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     mesh,
     pet,
     hide() { mesh.visible = sh.visible = false; },
-    get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp }; },
+    get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },
   };
 }
 

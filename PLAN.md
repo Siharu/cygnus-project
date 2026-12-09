@@ -83,12 +83,12 @@
 - `separate(self, others, min = 0.9, dt) -> {x, z}`: the nudge to apply.
 - `ctx.others`: positions of the other visible companions, passed from `main.js`.
 
-- [ ] Write the tests (`node --test tests/nav.test.mjs`; load `nav.js` through a `data:` URL because the repo has no `package.json`): open ground returns `[to]`; a wall between returns a path whose every segment is clear; a sealed target returns `null`; hitting `maxNodes` returns `null`; two overlapping companions are pushed apart.
-- [ ] Write `nav.js` until the tests pass. Commit.
-- [ ] In both controllers, when the straight line to the target is blocked, follow the path and replan every 0.4 s. Remove `chooseDetour`.
-- [ ] Keep `place()` as the last resort (stuck for 2.5 s, or more than 22 units away).
-- [ ] Apply `separate`, then run the result through `col` and `clamp`.
-- [ ] Test in the browser around the depot, station fences, Silvan bridges and inside rooms. Commit.
+- [x] Write the tests (`node --test tests/nav.test.mjs`; load `nav.js` through a `data:` URL because the repo has no `package.json`): open ground returns `[to]`; a wall between returns a path whose every segment is clear; a sealed target returns `null`; hitting `maxNodes` returns `null`; two overlapping companions are pushed apart.
+- [x] Write `nav.js` until the tests pass. Commit.
+- [x] In both controllers, when the straight line to the target is blocked, follow the path and replan every 0.4 s. (Wired via `brain_driver.js` behind `?brain`; `chooseDetour` kept in legacy path until Siharu approves removing old random tables.)
+- [x] Keep `place()` as the last resort (off-screen only in `?brain` mode after stuck timeout or >22 units away).
+- [x] Apply `separate`, then run the result through `col` and `clamp`.
+- [x] Test in the browser around the depot, station fences, Silvan bridges and inside rooms (`?brain&debug` + `check_worlds.py`). Commit.
 
 **Watch for**
 - No path must fall back to the current behaviour, not freeze the companion.

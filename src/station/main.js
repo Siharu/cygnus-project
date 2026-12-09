@@ -16,6 +16,7 @@ import { createLighting } from './lighting.js';
 import { createWet } from './wet.js';
 import { createCompanion } from '../../assets/companion/companion.js';
 import { createBimo } from '../../assets/companion/bimo.js';
+import { createNavCache } from '../../assets/companion/nav.js';
 import { createGame } from './story/game.js';
 import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
@@ -29,6 +30,12 @@ import { addSway, windSway } from './wind.js';
 async function boot(A,META){
 const T=THREE,$=i=>document.getElementById(i);
 const DEBUG=/[?&]debug/.test(location.search);
+let brainOn=/[?&]brain/.test(location.search);
+let brainDebugOn=DEBUG&&brainOn;
+const navCache=createNavCache();
+const brainDbgEl=document.createElement('pre');
+brainDbgEl.style.cssText='position:fixed;left:12px;top:68px;z-index:8;margin:0;padding:6px 8px;background:rgba(6,10,15,.82);border:1px solid #7a6540;color:#d8d0b8;font:12px/1.3 monospace;pointer-events:none;display:none;max-width:340px;white-space:pre-wrap';
+document.body.appendChild(brainDbgEl);
 const TOUCH='ontouchstart' in window;
 const FXT={off:{kb:0,kg:0,kn:0,kt:0,ff:0,mist:0,shaft:0,rn:0,sp:0},low:{kb:1.1,kg:.5,kn:.03,kt:2.2,ff:36,mist:8,shaft:5,rn:700,sp:140},full:{kb:2.2,kg:1.5,kn:.055,kt:5,ff:120,mist:30,shaft:16,rn:2000,sp:380}};
 const FXK=FXT[(location.search.match(/[?&]fx=(\w+)/)||[])[1]]||FXT.low;
@@ -800,14 +807,23 @@ function anim(dt,t){
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  aim();ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
+ const visPals=PALS.filter(palHere).map(p=>({p,s:p.get().state}));
+ const activePois=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP)?.objects||[]):OB;
+ const activeCritters=(outd&&CRIT[MAP]?.list)||[];
+ const viewRect={cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH};
+ let dbgText='';
  for(const p of PALS){const C=p.get();if(!C)continue;
   if(!palHere(p)||hang){if(C.hide)C.hide();continue}
   // at the base a companion idles round its own spot; recruited, it tracks the player through every map and room
-  const run=p.with&&!!(K.ShiftLeft||K.ShiftRight),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
+  const run=p.with&&keyDown('run'),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
    :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion});C.update(t,dt,ctx)}
+  const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z}));
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion,others,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:MAP!=6,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  C.update(t,dt,ctx);
+  if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
+ brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();
  NAV.update(P,{hud:st==1&&!G.open&&G.unlocked().compass,mark:!busy&&!open&&!G.open});
  // cull + tint sprites
  const asp=innerWidth/innerHeight,hw=VH*asp/cam.zoom,hh=VH/cam.zoom,wam=outd?WX.amb:ONE,fl=outd?WX.flash*.6:0;
@@ -873,7 +889,7 @@ let FT=16,tabPaused=false;
 document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 function loop(now){requestAnimationFrame(loop);if(tabPaused&&setCfg.pauseBlur){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(TITLE){titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get TITLE(){return TITLE},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,tryRoll,PSPR,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={get TITLE(){return TITLE},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,tryRoll,PSPR,setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 requestAnimationFrame(loop);
 openTitle();
 }
