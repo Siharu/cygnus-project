@@ -8,7 +8,7 @@ export const ROW_COUNTS = [6, 6, 6, 4, 5, 5, 5, 5];
 
 const ROOT = new URL('../../assets/companion/SHU_BIMO_sprite_pack/bimo/', import.meta.url).href;
 const ROOT_V2 = new URL('../../assets/companion/SHU_BIMO_sprite_pack_v2/bimo/', import.meta.url).href;
-const USE_V2_WALK = typeof location !== 'undefined' && /[?&]bimo_v2/.test(location.search);
+const USE_V2 = typeof location !== 'undefined' && /[?&](?:bimo_v2|v2)(?:[=&]|$)/.test(location.search);
 const pad = (n, w) => String(n).padStart(w, '0');
 const movePath = (kind, dir, i) => kind + '/' + dir + '/frame_' + pad(i, 2) + '.png';
 const rowPath = (r, i) => 'previous_atlas/frames/row_' + pad(r, 2) + '/frame_' + pad(i, 2) + '.png';
@@ -90,7 +90,7 @@ export async function loadBimoFrames(T, onProgress = () => {}) {
 
   for (let start = 0; start < jobs.length; start += CHUNK) {
     await Promise.all(jobs.slice(start, start + CHUNK).map(async job => {
-      const base = (USE_V2_WALK && job.kind === 'walk') ? ROOT_V2 : ROOT;
+      const base = USE_V2 ? ROOT_V2 : ROOT;
       const source = await loadImage(base + job.path);
       const frame = makeFrame(T, source);
       if (job.kind === 'row') frames.row[job.group][job.index] = frame;

@@ -15,6 +15,8 @@ export const ROW_COUNTS = [6, 6, 6, 5, 5, 5, 5, 5, 5]; // frames in previous_atl
 
 const u = p => new URL('../../assets/companion/' + p, import.meta.url).href;
 const SHU_ROOT = u('SHU_BIMO_sprite_pack/shu/');
+const SHU_ROOT_V2 = u('SHU_BIMO_sprite_pack_v2/shu/');
+const USE_V2 = typeof location !== 'undefined' && /[?&](?:shu_v2|v2)(?:[=&]|$)/.test(location.search);
 
 const pad = (n, w) => String(n).padStart(w, '0');
 const walkPath = (kind, d, i) => `${kind}/${d}/frame_${pad(i, 2)}.png`;
@@ -67,7 +69,8 @@ export async function loadShuFrames(T, onProgress = () => {}) {
     for (let i = 1; i <= n; i++) jobs.push({ kind: 'row', a: ri + 1, i: i - 1, path: rowPath(ri + 1, i) });
   });
 
-  const getSource = path => imgFromUrl(SHU_ROOT + path);
+  const root = USE_V2 ? SHU_ROOT_V2 : SHU_ROOT;
+  const getSource = path => imgFromUrl(root + path);
   const out = { walk: DIRS.map(() => []), run: DIRS.map(() => []), row: [null, ...ROW_COUNTS.map(() => [])] };
   let done = 0;
   const CHUNK = 16;
