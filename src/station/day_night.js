@@ -148,6 +148,7 @@ export function createDayNight({ T } = {}) {
     },
     setHour(h) {
       if (!Number.isFinite(+h)) return;
+      TOD.mode = mode = 'manual';
       hour = ((+h % 24) + 24) % 24;
       TOD.hour = hour;
       TOD.update(0, lastWX);
