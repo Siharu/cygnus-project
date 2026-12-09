@@ -66,5 +66,29 @@ Act One, Part 1 is the current release. See "Story plan" in `PLAN.md`. Do not ra
 
 Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.blend`.
 
+## Needs improvement
+
+**Looks**
+- Drifter is hard to see on the dark relay map; sprites are soft at isometric size. A dark outline may help.
+- Drifter too bright near lamps in pump room, shed, depot.
+- Some roll frames clipped; dark blocks under boots on a few frames; rope climb is still the old art.
+- Furniture: booth drawer crowds the exit; some pump-room wall pieces barely show.
+- Hub floor tiles show notches and gaps.
+
+**World**
+- Silvan is a big forest with little to do; needs an area with its own character.
+- City is exteriors only, and a richer one needs more assets.
+
+**Gameplay**
+- Low food and water only warn; no consequences.
+- No complete gameplay sequence beyond the Act One story yet.
+
+**Technical** (details in `PLAN.md`)
+- Being pushed out of a collider can add speed (Task 2).
+- Shu and Bimo get stuck and can overlap (Task 3).
+- A missing map image stops that map loading.
+- `main.js` is large; split it one system at a time.
+- No visual or page-load tests.
+
 ## Older docs
 `README.md` is the public overview. `PLAN.md` holds open technical tasks; its map list is older than the table above.
