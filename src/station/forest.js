@@ -198,8 +198,8 @@ export async function buildForest(ctx, progress) {
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.18, 'rgba(255,170,80,.75)'); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     const map = new T.CanvasTexture(c), glowM = new T.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, fog: false, blending: T.AdditiveBlending });
-    const poolM = new T.MeshBasicMaterial({ map, transparent: true, opacity: .2, depthWrite: false, fog: false, blending: T.AdditiveBlending });
-    const poolG = new T.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2), postG = new T.BoxGeometry(.12, .7, .12), postM = new T.MeshBasicMaterial({ color: 0x1b130c });
+    const poolM = new T.MeshBasicMaterial({ map, transparent: true, opacity: .34, depthWrite: false, fog: false, blending: T.AdditiveBlending });
+    const poolG = new T.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2), postG = new T.BoxGeometry(.12, .7, .12), postM = new T.MeshBasicMaterial({ color: 0x1b130c });
     let left = 4;
     for (let i = 0; i < trail.length - 1; i++) {
       const [ax, az] = trail[i], [bx, bz] = trail[i + 1], len = Math.hypot(bx - ax, bz - az);
@@ -333,13 +333,22 @@ void main(){
   const mWood = new T.MeshLambertMaterial({ map: wtex, color: 0xd8c4a8, emissive: 0x2a2218 }), mDark = new T.MeshLambertMaterial({ map: wtex, color: 0x8a7458, emissive: 0x1a140e });
   const box = (G, w, h, d, x, y, z, m, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); o.rotation.set(rx, ry, rz); G.add(o); return o; };
   const lanterns = [], lamps = [];
+  const lPoolTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,235,190,.9)'); gr.addColorStop(.35, 'rgba(255,190,105,.45)'); gr.addColorStop(1, 'rgba(255,155,70,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+  })();
+  const lPoolGeo = new T.PlaneGeometry(7.8, 7.8).rotateX(-Math.PI / 2);
+  const lPoolMat = new T.MeshBasicMaterial({ map: lPoolTex, color: 0xffb868, transparent: true, opacity: .30, depthWrite: false, fog: false, blending: T.AdditiveBlending });
   const lantern = (G, x, z, wx, wz) => {
     box(G, .16, 2.3, .16, x, 0, z, mDark);
-    box(G, .42, .4, .42, x, 2.3, z, new T.MeshBasicMaterial({ color: 0xffd890 }));
+    box(G, .42, .4, .42, x, 2.3, z, new T.MeshBasicMaterial({ color: 0xffe0a0 }));
     box(G, .55, .1, .55, x, 2.7, z, mDark);
+    const pool = new T.Mesh(lPoolGeo, lPoolMat); pool.position.set(wx, .05, wz); pool.renderOrder = -96; grp.add(pool);
+    const pl = new T.PointLight(0xffb868, 2.1, 15, 1.25); pl.position.set(wx, 2.6, wz); grp.add(pl);
     lamps.push({ x: wx, y: 2.5, z: wz });
-    const c = new T.Color(0xffb868); LT.push({ x: wx, z: wz, c: 0xffb868, I: 1.1, R: 11, cc: [c.r, c.g, c.b] });
-    glow(new T.Vector3(wx, 2.5, wz), 2.8, 0xffb868, .85, rr(0, 9));
+    const c = new T.Color(0xffb868); LT.push({ x: wx, z: wz, y: 2.6, c: 0xffb868, I: 1.35, i0: 2.1, R: 14, pl, cc: [c.r, c.g, c.b] });
+    glow(new T.Vector3(wx, 2.5, wz), 3.4, 0xffb868, .92, rr(0, 9));
   };
   for (const b of BR) {
     const G = new T.Group(); G.position.set(OX + b.cx, 0, OZ + b.cz); G.rotation.y = -Math.atan2(b.tz, b.tx); grp.add(G);

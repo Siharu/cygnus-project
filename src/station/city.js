@@ -426,15 +426,16 @@ export async function buildCity(ctx, progress = () => {}) {
         const dx = f.position.x - P.x, dz = f.position.z - P.z;
         f.visible = !f.userData.taken && Math.abs(dx) < reach && Math.abs(dz) < reach && !e.behind(dx, dz);
       }
+      const wxBoost = 1 + .40 * (e.rain || 0) + .18 * (e.cloud || 0);
       for (const l of lamps) {                      // the lamps sink low as you walk under them
         const target = 1 - .82 * near(P, l, 7.5), flicker = Math.sin(t * 11 + l.ph * 7) > .985 ? .35 : 1;
         l.k += (target - l.k) * Math.min(1, dt * 2.5);
         const k = l.k * flicker;
-        l.glow.material.opacity = .6 * k; l.pool.material.opacity = .2 * k; l.light.I = .95 * k;
+        l.glow.material.opacity = Math.min(.95, .74 * k * wxBoost); l.pool.material.opacity = Math.min(.48, .30 * k * wxBoost); l.light.I = 1.15 * k;
       }
       for (const w of windows) {
         const dip = w.fl && Math.sin(t * 7.3 + w.ph * 5) * Math.sin(t * 2.9 + w.ph) > .72 ? .15 : 1;   // a tube on its way out
-        w.glow.material.opacity = w.base * (.88 + .12 * Math.sin(t * 2.3 + w.ph)) * dip;
+        w.glow.material.opacity = Math.min(.95, w.base * (.88 + .12 * Math.sin(t * 2.3 + w.ph)) * dip * (1 + .22 * (e.rain || 0)));
       }
       vendGlow.material.opacity = .4 + .08 * Math.sin(t * 17) * (Math.sin(t * .7) > .6 ? 1 : .15);
       const on = Math.sin(t * 2.4 - 2.2) > -.1;     // the station beacon's rhythm, half a beat late

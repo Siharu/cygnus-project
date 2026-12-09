@@ -95,32 +95,34 @@ export function createWet(T) {
  float wetMargin=smoothstep(edge-.075,edge+.01,low)*(1.-smoothstep(edge+.005,edge+.045,low))*soak;
  float pud=smoothstep(edge,edge+.032,low)*smoothstep(.18,.52,uWet);
  float depth=smoothstep(edge,edge+.18,low)*pud;
- // Anamorphic vertical lamp reflections stretched toward the viewer
- vec3 smear=vec3(0.),sharp=vec3(0.);
+ // Anamorphic vertical lamp reflections + warm circular wet sheen around every lamp
+ vec3 smear=vec3(0.),sharp=vec3(0.),glowPool=vec3(0.);
  for(int i=0;i<${n};i++){
   vec2 d=p+surfNorm*.95-uLamp[i];
+  float d2=dot(d,d);
   float along=(d.x+d.y)*.7071,side=(d.x-d.y)*.7071;
   float tail=smoothstep(-1.1,.45,along)*exp(-max(along,0.)*.145);
   sharp+=uTint[i]*exp(-side*side*3.1)*tail;
   smear+=uTint[i]*exp(-side*side*.52)*tail;
+  glowPool+=uTint[i]*exp(-d2*.032);
  }
  // 1. Damp surface darkening & wet asphalt sheen film
  float damp=wn(p*.8)*.6+wn(p*3.1)*.4;
  vec3 c=gl_FragColor.rgb;
  float lum=dot(c,vec3(.3,.59,.11));
- vec3 mud=mix(vec3(lum),c,1.35)*vec3(.84,.74,.64)*(1.-.32*smoothstep(.35,.7,damp));
+ vec3 mud=mix(vec3(lum),c,1.32)*vec3(.88,.79,.69)*(1.-.24*smoothstep(.35,.7,damp));
  c=mix(c,mud,soil*soak);
- c*=1.-soak*(.34*su.g+.24*su.b+.14*(1.-hard)*(1.-soil));
- c*=1.-wetMargin*(.32+.12*hard);
- float film=hard*soak*(.32+.68*smoothstep(.28,.74,wn(p*vec2(1.8,.85)+7.)));
- c+=smear*film*1.55+vec3(.048,.068,.118)*film*(.5+.5*wn(p*.48+surfNorm));
- c+=vec3(.15,.18,.27)*soil*soak*smoothstep(.87,.98,wn(p*7.5+surfNorm*3.));
+ c*=1.-soak*(.22*su.g+.16*su.b+.08*(1.-hard)*(1.-soil));
+ c*=1.-wetMargin*(.24+.10*hard);
+ float film=hard*soak*(.34+.66*smoothstep(.28,.74,wn(p*vec2(1.8,.85)+7.)));
+ c+=smear*film*.92+glowPool*(.08+.12*hard)*soak+vec3(.058,.082,.132)*film*(.5+.5*wn(p*.48+surfNorm));
+ c+=vec3(.16,.20,.29)*soil*soak*smoothstep(.87,.98,wn(p*7.5+surfNorm*3.));
  // 2. Reflective standing water puddle
  if(pud>.001){
   vec2 q=p+surfNorm*1.2;
-  // Deep sky & drifting cloud reflection with crisp dark mirror contrast
+  // Overcast/night sky & drifting cloud reflection with readable sky luminance
   float cld=smoothstep(.20,.88,wn(q*vec2(.20,.46)+uClock*.016)*.7+wn(q*vec2(.55,1.1)-uClock*.01)*.3);
-  vec3 skyMir=mix(vec3(.011,.019,.044),vec3(.115,.165,.285),cld);
+  vec3 skyMir=mix(vec3(.024,.038,.072),vec3(.165,.230,.355),cld);
   // Sample live planar upside-down world sprite reflections (buildings, lit windows, trees, Drifter, companions)
   if(uReflOn>.5){
    vec2 suv=gl_FragCoord.xy/max(uRes,vec2(1.));
@@ -129,19 +131,19 @@ export function createWet(T) {
    vec4 wr2=texture2D(uRefl,clamp(rUv+vec2(0.,.0032*(.4+uPour)),.002,.998));
    vec4 refl=mix(wr,wr2,.35);
    float rA=clamp(refl.a*1.25,0.,1.)*mix(.95,.50,soil);
-   vec3 rCol=refl.rgb*vec3(1.18,1.26,1.38)*(1.+.35*uFlash);
+   vec3 rCol=refl.rgb*vec3(1.16,1.24,1.36)*(1.+.35*uFlash);
    skyMir=mix(skyMir,rCol,rA);
   }
-  skyMir+=sharp*(1.85+.45*depth);
-  skyMir*=mix(vec3(1.),vec3(.86,.69,.50),soil*.78);
+  skyMir+=sharp*(1.10+.25*depth)+glowPool*.18;
+  skyMir*=mix(vec3(1.),vec3(.88,.72,.54),soil*.72);
   skyMir+=vec3(.44,.50,.72)*uFlash*(.45+.55*cld);
   // Obsedia black rain oily iridescent sheen
   skyMir=mix(skyMir,vec3(.006,.005,.012)+sharp*.38+vec3(.09,.03,.13)*wn(q*1.6+uClock*.1)+vec3(0.,.075,.075)*wn(q*2.3-uClock*.07)+uFlash*.5,uBlack);
   // Crisp bright raindrop impact rings + subtle water-edge surface-tension meniscus glint
-  skyMir+=mix(vec3(.42,.50,.68),vec3(.22,.18,.32),uBlack)*ring*(.75+.35*depth);
+  skyMir+=mix(vec3(.45,.54,.72),vec3(.22,.18,.32),uBlack)*ring*(.78+.35*depth);
   float rimGlint=pud*(1.-smoothstep(edge+.022,edge+.068,low));
-  float blendK=pud*mix(.90,.68,soil)*(.78+.22*depth);
-  c=mix(c,skyMir,blendK)+vec3(.065,.085,.13)*rimGlint*(.6+.4*wn(p*4.5));
+  float blendK=pud*mix(.88,.66,soil)*(.78+.22*depth);
+  c=mix(c,skyMir,blendK)+vec3(.075,.098,.148)*rimGlint*(.6+.4*wn(p*4.5));
  }
  c+=vec3(.22,.26,.36)*uFlash*film*.55;
  gl_FragColor.rgb=c;

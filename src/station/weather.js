@@ -8,14 +8,14 @@
 
 const S = {
   clear:   { label: 'CLEAR', cloud: 0.1,    rain: 0,   fogM: 1,    fogW: 0,   fogT: [.094, .157, .212], amb: [1, 1, 1],       hemi: 1,   sun: 1,   wind: 1,   mist: 1,    shaft: 1,   wet: 0,  bolt: 0 },
-  cloudy:  { label: 'CLOUDY', cloud: 0.62, rain: 0,   fogM: 1.08, fogW: .4,  fogT: [.075, .125, .17],  amb: [.84, .88, .94],  hemi: .72, sun: .36, wind: 1.3, mist: 1.15, shaft: .35, wet: 0,  bolt: 0 },
-  overcast:{ label: 'OVERCAST', cloud: .97, rain: 0, fogM: 1.15, fogW: .5, fogT: [.07, .11, .15], amb: [.68, .74, .85], hemi: .6, sun: .2, wind: 1.1, mist: 1.3, shaft: .1, wet: 0, bolt: 0 },
-  mist:    { label: 'MIST', cloud: 0.55,     rain: 0,   fogM: 1.65, fogW: .68, fogT: [.19, .26, .31],    amb: [.86, .92, .97], hemi: .9,  sun: .45, wind: .35, mist: 1.95, shaft: .95, wet: .3, bolt: 0 },
-  drizzle: { label: 'DRIZZLE', cloud: 0.8,  rain: .3,  fogM: 1.2,  fogW: .52, fogT: [.1, .15, .2],     amb: [.66, .73, .84], hemi: .58,  sun: .18, wind: 1.25,mist: 1.45, shaft: .25, wet: .7, bolt: 0 },
-  rain:    { label: 'RAIN', cloud: 0.92,     rain: .78, fogM: 1.34, fogW: .62, fogT: [.082, .122, .17], amb: [.52, .6, .74],   hemi: .46,  sun: .09,  wind: 2.05,mist: 1.65, shaft: .05, wet: 1,  bolt: .25 },
-  storm:   { label: 'STORM', cloud: 1,    rain: 1,   fogM: 1.54, fogW: .74, fogT: [.045, .065, .1], amb: [.4, .46, .62],   hemi: .34, sun: .04,  wind: 3.25,mist: 1.8,  shaft: 0,   wet: 1,  bolt: 1 },
+  cloudy:  { label: 'CLOUDY', cloud: 0.62, rain: 0,   fogM: 1.08, fogW: .4,  fogT: [.090, .142, .192], amb: [.91, .95, 1.0],  hemi: .88, sun: .45, wind: 1.3, mist: 1.15, shaft: .35, wet: 0,  bolt: 0 },
+  overcast:{ label: 'OVERCAST', cloud: .97, rain: 0, fogM: 1.15, fogW: .5, fogT: [.100, .148, .202], amb: [.84, .90, .97], hemi: .84, sun: .22, wind: 1.1, mist: 1.3, shaft: .1, wet: 0, bolt: 0 },
+  mist:    { label: 'MIST', cloud: 0.55,     rain: 0,   fogM: 1.65, fogW: .68, fogT: [.20, .27, .32],    amb: [.90, .95, 1.0], hemi: .94,  sun: .45, wind: .35, mist: 1.95, shaft: .95, wet: .3, bolt: 0 },
+  drizzle: { label: 'DRIZZLE', cloud: 0.8,  rain: .3,  fogM: 1.2,  fogW: .52, fogT: [.108, .155, .210], amb: [.80, .86, .95], hemi: .78,  sun: .18, wind: 1.25,mist: 1.45, shaft: .25, wet: .7, bolt: 0 },
+  rain:    { label: 'RAIN', cloud: 0.92,     rain: .78, fogM: 1.32, fogW: .60, fogT: [.100, .145, .202], amb: [.73, .81, .92],   hemi: .74,  sun: .10,  wind: 2.05,mist: 1.65, shaft: .05, wet: 1,  bolt: .25 },
+  storm:   { label: 'STORM', cloud: 1,    rain: 1,   fogM: 1.50, fogW: .70, fogT: [.070, .098, .148], amb: [.62, .70, .84],   hemi: .62, sun: .05,  wind: 3.25,mist: 1.8,  shaft: 0,   wet: 1,  bolt: 1 },
   // Rain of Obsedia: oily black rain. Heavy, almost windless, the light goes out of the sky.
-  black:   { label: 'BLACK RAIN', cloud: 1, rain: .85, fogM: 1.4, fogW: .7, fogT: [.075, .07, .095], amb: [.66, .65, .74], hemi: .62, sun: 0, wind: .5, mist: 1.1, shaft: 0, wet: 1, bolt: 0, black: 1 }
+  black:   { label: 'BLACK RAIN', cloud: 1, rain: .85, fogM: 1.4, fogW: .7, fogT: [.075, .07, .095], amb: [.64, .62, .74], hemi: .62, sun: 0, wind: .5, mist: 1.1, shaft: 0, wet: 1, bolt: 0, black: 1 }
 };
 for (const s of Object.values(S)) s.black ??= 0;
 
@@ -384,12 +384,13 @@ export function createWeather({ T, sc, FXK }) {
     const to = ctx.air || AIR, ka = 1 - Math.exp(-dt / .8);
     for (const p in AIR) W.air[p] += ((to[p] ?? AIR[p]) - W.air[p]) * ka;
 
-    // Update closest active lamps for raindrop & splash light scattering
+    // Update closest active lamps around camera for raindrop & splash light scattering
     const L = ctx.lamps || [];
+    const nearL = L.length <= NLAMP ? L : L.slice().sort((a, b) => ((a.x - ctx.cx) ** 2 + (a.z - ctx.cz) ** 2) - ((b.x - ctx.cx) ** 2 + (b.z - ctx.cz) ** 2));
     for (let i = 0; i < NLAMP; i++) {
-      const l = L[i];
+      const l = nearL[i];
       if (l && l.cc) {
-        const mul = (l.I || 1) * (l.dyn ? (l.cur ?? 1) : (l.fm || 1)) * .65;
+        const mul = (l.I || 1) * (l.dyn ? (l.cur ?? 1) : (l.fm || 1)) * .92;
         lampPos[i].set(l.x, l.y || 2.5, l.z);
         lampCol[i].set(l.cc[0] * mul, l.cc[1] * mul, l.cc[2] * mul);
       } else {

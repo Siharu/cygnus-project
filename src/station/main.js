@@ -42,13 +42,13 @@ const FXK=FXT[(location.search.match(/[?&]fx=(\w+)/)||[])[1]]||FXT.low;
 // ---------- 0. CONFIG & LAYOUT (edit here) ----------
 const GN=14,GC=7,GH=GN*GC/2;               // ground: 14x14 cells of 7 units -> +-49
 const BOUND=36;                             // player walk limit
-const AMB=[.43,.5,.68];                     // sprite night tint
+const AMB=[.49,.57,.74];                     // sprite night tint
 const BLD={ // k=sprite, x/z=footprint centre, rx/rz=footprint half size, h=world height, L=[dx,dz,colour,intensity]
  station:{k:'relay_station',x:-14,z:-14,rx:3.2,rz:3.2,h:24.0,L:[[3.13,-0.97,0xffb868,2.4]]},
  shed:{k:'utility_shed',x:0,z:-16,rx:3,rz:3,h:7.4,L:[[3.6,3.6,0xffb060,1.5]]},
  depot:{k:'maintenance_depot',x:-33,z:-8,rx:6,rz:3.2,h:9.2,L:[[0,5,0xffb060,1.5]]},
  wtower:{k:'water_tower',x:9,z:-30,rx:2.4,rz:2.4,h:15.5},
- wtch:{k:'watchtower',x:-27,z:6,rx:2.2,rz:2.2,h:13.5,L:[[2,2,0xffc070,1.3]]},
+ wtch:{k:'watchtower',x:-27,z:6,rx:2.2,rz:2.2,h:13.5,L:[[2,2,0xffc070,.9]]},
  booth:{k:'checkpoint_booth',x:-11.5,z:9.9,rx:3,rz:3,h:8.2,L:[[3,3,0xffb868,1.6]]},
  cottage:{k:'residential_cottage',x:15,z:-3,rx:4,rz:3.6,h:9,L:[[0,5,0xffc070,1.6]]},
  ruin:{k:'ruined_building',x:31,z:-14,rx:5,rz:4.5,h:10.5}
@@ -94,25 +94,33 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
 float b=smoothstep(.16,.5,abs(u.y-.5))*kt;vec3 c=vec3(0.),l=vec3(0.);
-for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j));c+=texture2D(t,uv+o*px*b).rgb;l+=max(texture2D(t,uv+o*px*4.).rgb-.42,0.);}
-c/=25.;l/=25.;c+=l*kb;
-vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));wg+=max(texture2D(t,uv+d*px*18.).rgb-.3,0.)+max(texture2D(t,uv+d*px*40.).rgb-.3,0.);}c+=wg/16.*kg*vec3(1.,.95,.9);
+for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j));c+=texture2D(t,uv+o*px*b).rgb;l+=max(texture2D(t,uv+o*px*4.).rgb-.40,0.);}
+c/=25.;l/=25.;
+vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));wg+=max(texture2D(t,uv+d*px*18.).rgb-.28,0.)+max(texture2D(t,uv+d*px*40.).rgb-.28,0.);}
 float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);
-c*=.4+.6*(1.-smoothstep(.35,.95,length(u-.5)*1.25));
-vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4.)*.3+vn(cu*4.3+9.)*.15; // dense cloud overhead: the light drops, and heavier cloud drifts over in slow, soft shadows
-c*=1.-dark*(.3+.24*smoothstep(.32,.7,cn));
-if(ck>0.){vec2 wp=(g0+gx*u.x+gy*u.y)/17.+vec2(time*.085,time*.032);float cs=vn(wp)*.62+vn(wp*2.3+5.)*.26+vn(wp*5.1+11.)*.12;c*=1.-ck*smoothstep(.46,.66,cs)*vec3(1.,.94,.84);} // cloud shadows sliding over the land
-c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.92,1.,1.06),dark*.3);
-float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.92-wrong*.4);c+=vec3(-.012,.014,.026)*(1.-lu)*2.;c+=vec3(.03,.012,-.01)*smoothstep(.45,1.,lu);c=c*.93+vec3(.028,.042,.052);
+// Protect lit lamps, pools, windows & warm reflections from cloud/rain sky darkening
+float lu0=dot(c,vec3(.3,.59,.11));
+float warm=smoothstep(.03,.18,c.r-c.b);
+float litP=clamp(smoothstep(.16,.52,lu0)+warm*.8,0.,1.);
+vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4.)*.3+vn(cu*4.3+9.)*.15;
+c*=1.-dark*(1.-litP)*(.18+.16*smoothstep(.32,.7,cn));
+if(ck>0.){vec2 wp=(g0+gx*u.x+gy*u.y)/17.+vec2(time*.085,time*.032);float cs=vn(wp)*.62+vn(wp*2.3+5.)*.26+vn(wp*5.1+11.)*.12;c*=1.-ck*(1.-litP*.8)*smoothstep(.46,.66,cs)*vec3(1.,.94,.84);}
+c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.90,.98,1.08),dark*.18*(1.-litP));
+// Subtle edge framing (never crushes lamps or corners to black)
+c*=.74+.26*(1.-smoothstep(.42,1.08,length(u-.5)*1.15));
+// Apply optical lamp bloom & halation AFTER weather shading, with soft filmic highlight shoulder
+c+=l*kb*.82*vec3(1.03,.96,.86)+wg/16.*kg*.72*vec3(1.04,.93,.80);
+vec3 hi=max(c-.72,0.);c=min(c,.72)+hi/(1.+hi*1.45);
+float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.95-wrong*.4);c+=vec3(-.008,.010,.020)*(1.-lu)*1.5;c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);c=c*.98+vec3(.014,.022,.032);
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
 function rs(){const w=innerWidth,h=innerHeight,v=VH=((h<560||(w<h&&ZM==1))?11:15)*ZM,a=w/h;cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio(),bw=Math.max(2,Math.round(w*q)),bh=Math.max(2,Math.round(h*q));rt.setSize(bw,bh);reflRT.setSize(Math.max(2,bw>>1),Math.max(2,bh>>1));pu.px.value.set(1/bw,1/bh)}
 addEventListener('resize',rs);rs();
-const hemi=new T.HemisphereLight(0x5a78a0,0x0c1014,.5);sc.add(hemi);
-const dl=new T.DirectionalLight(0x7090c0,.4);dl.position.set(-14,24,10);sc.add(dl);
+const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
+const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
 const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
-const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.5);l.position.set(x,y,z);sc.add(l);return l};
+const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.25);l.position.set(x,y,z);sc.add(l);return l};
 // ---------- 2. ASSETS ----------
 const IM={};
 // only the player and the ground tiles are required; any other image that fails (after one retry) becomes a blank 1x1 so the game still starts
@@ -292,12 +300,11 @@ for(const id in BLD){if(!BLD[id].s)continue;const b=BLD[id],m=META['bld_'+b.k],s
  if(id=='station'){const du=(m.top[0]-u.ax)*u.w,dv=(1-m.top[1]-u.c)*u.h+.15;bs.beacon=glow(viewPt(S,du,dv,.8),2.6,0xff2a1a,1);bs.bpos=viewPt(S,du,dv,0)}}
 if(CHK)CHK.lights(glow);
 const beaconL=PL(bs.x,10,bs.z,0xff2a20,1.5,24);const beaconLT={x:bs.x,z:bs.z+1,c:0xff2a20,I:.8,dyn:1,R:20,cur:1};LT.push(beaconLT);
-for(const l of LT){const c=new T.Color(l.c);l.cc=[c.r,c.g,c.b];l.R=l.R||13;l.i0=l.I||1;l.pl=PL(l.x,l.y||2.4,l.z,l.c,(l.I||1)*(l.dyn?0:1),l.R)}
 // street lamp from the POI art (SRC-059). The art's arm reaches screen-left; flip turns it the other way.
 function lampPost(x,z,{flip,color,ph,lens}){
  const h=4.3,w=h*69/135,c=.08,base=50.5/69,ax=flip?1-base:base,du=(flip?1:-1)*(base-18/69)*w,dv=(105/135)*h;
- glow(viewPt(new T.Vector3(x,0,z),du,dv,.3),2.6,color,.85,ph);
- const k=new T.Color(color);LT.push({x:x+du*.707,z:z-du*.707,y:3.2,c:color,I:1.1,R:11,cone:1,cc:[k.r,k.g,k.b]});circ.push({x,z,r:.3});
+ glow(viewPt(new T.Vector3(x,0,z),du,dv,.3),2.9,color,.9,ph);
+ const k=new T.Color(color);LT.push({x:x+du*.707,z:z-du*.707,y:3.4,c:color,I:1.3,R:15,cone:1,cc:[k.r,k.g,k.b]});circ.push({x,z,r:.3});
  const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const g=cv.getContext('2d');
   if(flip){g.translate(img.width,0);g.scale(-1,1)}g.drawImage(img,0,0);
   if(lens){const d=g.getImageData(0,0,cv.width,40),p=d.data;for(let i=0;i<p.length;i+=4)if(p[i]>140&&p[i+1]>100&&p[i+2]<p[i+1]*.85){const v=p[i]/255;p[i]=lens[0]*v;p[i+1]=lens[1]*v;p[i+2]=lens[2]*v}g.putImageData(d,0,0)} // recolour the yellow glass
@@ -312,6 +319,7 @@ lampPost(TH.x+1.6,TH.z+.4,{flip:false,color:0xffb868,ph:2.1});
  img.onerror=()=>console.warn('city sign missing');img.src=new URL('../../assets/city/sign_unknown.png',import.meta.url).href;
  circ.push({x:CG.x+2.4,z:CG.z-1,r:.8});
  lampPost(CG.x-1.7,CG.z-.4,{flip:true,color:0xb8a0ff,ph:4.7,lens:[225,208,255]})} // arm toward the sign, colder bulb
+for(const l of LT){const c=new T.Color(l.c);l.cc=[c.r,c.g,c.b];l.R=l.R||16;l.i0=(l.I||1)*1.18;l.pl=PL(l.x,l.y||2.6,l.z,l.c,l.i0*(l.dyn?0:1),l.R)}
 const LGT=createLighting({T,sc,SH,LT,glowTex,beaconPos:bs.bpos,dl}); // src/station/lighting.js: cast shadows, halos, wet reflections
 // which surface is where (R soil, G asphalt, B paving; none = grass), so each one takes the rain its own way
 const SURF=(()=>{const n=392,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),d=g.createImageData(n,n),W=GN*GC;
@@ -555,10 +563,17 @@ const iL=PL(IX,4,IZ,0x7fa8ff,0,22);
 // Smooth drifter lighting: outdoors uses neutral fill; indoors attenuates smoothly by nearby lamps so the drifter never blows out
 function updateDrifterLight(){
  if(IN<0){
-  pL.intensity=.8;
-  pmat.color.setHex(0xffffff);
-  pmat.emissive.setHex(MAP==1?0x1c2018:0x1c1814);
-  pmat.emissiveIntensity=MAP==0&&setCfg.outline?.68:.58;
+  let nearL=0;
+  for(const l of LT){
+   if(!l.pl||l.dyn||!l.pl.intensity)continue;
+   const d=Math.hypot(P.x-l.x,1.2-(l.y||2.6),P.z-l.z),R=Math.max(5,l.R||14);
+   if(d<R){const k=1-d/R;nearL+=l.pl.intensity*k*k}
+  }
+  const tone=Math.max(.68,Math.min(1,1/(1+.24*nearL)));
+  pL.intensity=.85*tone;
+  pmat.color.setRGB(tone,tone,tone);
+  pmat.emissive.setHex(MAP==1?0x1f241b:0x221d18);
+  pmat.emissiveIntensity=(MAP==0&&setCfg.outline?.78:.66)*tone;
   return;
  }
  pL.intensity=0;
@@ -772,27 +787,27 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.intensity=(MAP==0?.34:.5)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==0?.38:MAP<=2?.55:.4)*WX.sun+WX.flash*1.6}
+  hemi.intensity=(MAP==0?.48:.56)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==0?.46:MAP<=2?.58:.44)*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
- {const day=MAP==6&&IN<0;hemi.color.setHex(day?0xfff2dc:0x5a78a0);hemi.groundColor.setHex(day?0x8a8450:0x0c1014);if(day){hemi.intensity=1.15*WX.hemi+WX.flash;dl.intensity=.75*WX.sun+WX.flash}} // daylight on the drifter and companions; the other maps are night
+ {const day=MAP==6&&IN<0;hemi.color.setHex(day?0xfff2dc:0x5a78a0);hemi.groundColor.setHex(day?0x8a8450:0x16202b);if(day){hemi.intensity=1.15*WX.hemi+WX.flash;dl.intensity=.75*WX.sun+WX.flash}} // daylight on the drifter and companions; the other maps are night
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  const livePals=PALS.filter(palHere).map(p=>p.get().state);
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild})});
  INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P);if(MAP==6&&EMB)EMB.update(t,cam.position,WX);
  const effWind=(calm||!setCfg.fxSway)?0:WX.windNow;
  windSway(t,effWind,WX.wdx,WX.wdz);
- GRASS.update(t,MAP==0&&IN<0,P,effWind,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet),WX.wdx,WX.wdz);
+ GRASS.update(t,MAP==0&&IN<0,P,effWind,WX.amb[0]*(1-.08*WX.wet),WX.amb[1]*(1-.08*WX.wet),WX.amb[2]*(1-.08*WX.wet),WX.wdx,WX.wdz);
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,(MAP==0?Math.max(0,(WX.cloud-.4)*1.2)*.55:0)+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=((outd&&MAP==0?.32+.68*dk:dk)-pu.dark.value)*Math.min(1,dt*3)}pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;{const dk=outd?Math.min(.55,(MAP==0?Math.max(0,(WX.cloud-.55)*1.0)*.20:0)+WX.rain*.24+WX.black*.32)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  const reflActive=outd&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows;
  PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
- for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
+ const wxGlow=1+.22*WX.scatter+.12*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos;g.s.material.opacity=Math.min(1,g.I*wxGlow*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0)))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
  if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/.56*8));P.lastStep=-1}
@@ -851,7 +866,7 @@ function anim(dt,t){
   s.visible=v;if(!v)continue;
   const fu=u.mat.userData.fu;if(fu){const tg=(!view&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
   let r=AMB[0]*wam[0]+fl,g=AMB[1]*wam[1]+fl,b=AMB[2]*wam[2]+fl;
-  for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*f*L.I*(L.dyn?L.cur:(L.fm||1))*.6;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
+  for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   const dep=sm(-30,24,-(dx+dz)*.5)*0+0;u.mat.color.setRGB(Math.min(1.5,r),Math.min(1.5,g),Math.min(1.5,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
  for(const q of SHAFT)q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft;ff.material.opacity=1-Math.min(1,WX.rain*1.6);

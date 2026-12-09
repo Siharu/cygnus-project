@@ -63,17 +63,39 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     const s = new T.Sprite(new T.SpriteMaterial({ map, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false }));
     s.frustumCulled = false; grp.add(s); return s;
   };
+  const haloTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d');
+    const gr = q.createRadialGradient(48, 48, 0, 48, 48, 48);
+    gr.addColorStop(0, 'rgba(255,252,240,1)');
+    gr.addColorStop(.16, 'rgba(255,235,196,.72)');
+    gr.addColorStop(.42, 'rgba(255,204,132,.28)');
+    gr.addColorStop(.74, 'rgba(255,180,104,.07)');
+    gr.addColorStop(1, 'rgba(255,168,90,0)');
+    q.fillStyle = gr; q.fillRect(0, 0, 96, 96);
+    return new T.CanvasTexture(c);
+  })();
+  const poolTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 96; const q = c.getContext('2d');
+    const gr = q.createRadialGradient(48, 48, 0, 48, 48, 48);
+    gr.addColorStop(0, 'rgba(255,244,218,.95)');
+    gr.addColorStop(.28, 'rgba(255,214,148,.62)');
+    gr.addColorStop(.60, 'rgba(255,188,108,.22)');
+    gr.addColorStop(.86, 'rgba(255,168,88,.05)');
+    gr.addColorStop(1, 'rgba(255,156,78,0)');
+    q.fillStyle = gr; q.fillRect(0, 0, 96, 96);
+    return new T.CanvasTexture(c);
+  })();
   const coneTex = (() => {
     const c = document.createElement('canvas'); c.width = 96; c.height = 160; const q = c.getContext('2d');
     const v = q.createLinearGradient(0, 0, 0, 160);
     v.addColorStop(0, 'rgba(255,255,255,0)');
-    v.addColorStop(.12, 'rgba(255,252,242,.82)');
-    v.addColorStop(.42, 'rgba(255,248,232,.44)');
-    v.addColorStop(.78, 'rgba(255,244,224,.14)');
-    v.addColorStop(1, 'rgba(255,240,220,0)');
-    q.fillStyle = v; q.beginPath(); q.moveTo(41, 0); q.lineTo(55, 0); q.lineTo(92, 160); q.lineTo(4, 160); q.closePath(); q.fill();
+    v.addColorStop(.10, 'rgba(255,250,236,.90)');
+    v.addColorStop(.38, 'rgba(255,244,220,.54)');
+    v.addColorStop(.74, 'rgba(255,236,204,.18)');
+    v.addColorStop(1, 'rgba(255,230,196,0)');
+    q.fillStyle = v; q.beginPath(); q.moveTo(40, 0); q.lineTo(56, 0); q.lineTo(94, 160); q.lineTo(2, 160); q.closePath(); q.fill();
     const h = q.createLinearGradient(0, 0, 96, 0);
-    h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(.28, 'rgba(0,0,0,.55)'); h.addColorStop(.5, 'rgba(0,0,0,1)'); h.addColorStop(.72, 'rgba(0,0,0,.55)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+    h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(.24, 'rgba(0,0,0,.58)'); h.addColorStop(.5, 'rgba(0,0,0,1)'); h.addColorStop(.76, 'rgba(0,0,0,.58)'); h.addColorStop(1, 'rgba(0,0,0,0)');
     q.globalCompositeOperation = 'destination-in'; q.fillStyle = h; q.fillRect(0, 0, 96, 160);
     return new T.CanvasTexture(c);
   })();
@@ -82,23 +104,23 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
   const lamps = [];
   for (const l of LT) {
     if (l.dyn) continue;
-    const y = l.y || 2.4, I = l.I || 1, halo = mkSprite(glowTex, l.c, 0);
-    const size = 3.2 + I * 2.0;
+    const y = l.y || 2.4, I = l.I || 1, halo = mkSprite(haloTex, l.c, 0);
+    const size = (l.cone ? 4.4 : 3.6) + I * 1.9;
     halo.position.set(l.x, y, l.z); halo.scale.set(size, size, 1);
-    // Volumetric scatter beam under both street lamps AND bright exterior building/porch lights
+    // Volumetric scatter beam under both street lamps AND exterior building/porch lights
     let cone = null;
     if (l.cone || I >= .65) {
       cone = mkSprite(coneTex, l.c, 0);
       cone.center.set(.5, 1);
-      cone.position.set(l.x, y + (l.cone ? 0 : .35), l.z);
-      const cw = l.cone ? 5.2 : 3.4 + I * 1.1, ch = l.cone ? 6.2 : 3.8 + I * .9;
+      cone.position.set(l.x, y + (l.cone ? .05 : .35), l.z);
+      const cw = l.cone ? 6.2 : 3.8 + I * 1.2, ch = l.cone ? 6.8 : 4.2 + I * 1.0;
       cone.scale.set(cw, ch, 1);
     }
-    // Soft warm ground light pool that swells on damp nights and in fog
-    const pool = new T.Mesh(poolGeo, new T.MeshBasicMaterial({ map: glowTex, color: l.c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false }));
-    const ps = (l.cone ? 6.8 : 4.6) * Math.sqrt(I);
-    pool.position.set(l.x, .03, l.z); pool.scale.set(ps, ps, 1); pool.renderOrder = -96; pool.frustumCulled = false; grp.add(pool);
-    lamps.push({ l, halo, cone, isStreet: !!l.cone, pool, size, I });
+    // Soft warm ground light pool (X-Z plane after rotateX(-PI/2): scale X and Z!)
+    const pool = new T.Mesh(poolGeo, new T.MeshBasicMaterial({ map: poolTex, color: l.c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false }));
+    const ps = (l.cone ? 9.6 : 7.6) * Math.sqrt(I);
+    pool.position.set(l.x, .03, l.z); pool.scale.set(ps, 1, ps); pool.renderOrder = -96; pool.frustumCulled = false; grp.add(pool);
+    lamps.push({ l, halo, cone, isStreet: !!l.cone, pool, size, ps, I });
   }
   const bHalo = mkSprite(glowTex, 0xff3320, 0); bHalo.position.copy(beaconPos);
 
@@ -115,28 +137,31 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     grp.visible = e.vis && e.halos !== false;
 
     const wf = 1 + .3 * Math.max(0, W.windNow - .8);
+    const moodBoost = 1 + .16 * W.wet + .10 * W.cloud;
     for (let i = 0; i < LT.length; i++) {
-      const l = LT[i], fk = 1 + (.05 * Math.sin(t * 6.1 + i * 1.7) + .035 * Math.sin(t * 15.3 + i * 2.9)) * wf + (Math.random() < .003 ? -.22 : 0);
+      const l = LT[i], fk = 1 + (.045 * Math.sin(t * 6.1 + i * 1.7) + .03 * Math.sin(t * 15.3 + i * 2.9)) * wf + (Math.random() < .0025 ? -.2 : 0);
       l.fm = (l.fm || 1) + (fk - (l.fm || 1)) * .5;
-      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * (1 + .32 * W.wet);
+      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * moodBoost;
     }
-    if (e.ground) { const k = 1 - .12 * W.wet; e.ground.material.roughness = 1 - .32 * W.wet; e.ground.material.color.setRGB(k * .98, k, k * 1.04); }
-    if (e.outer) { const k = 1 - .3 * W.wet; e.outer.material.color.setRGB(.502 * k, .533 * k, .549 * k); }
+    if (e.ground) { const k = 1 - .06 * W.wet; e.ground.material.roughness = 1 - .34 * W.wet; e.ground.material.color.setRGB(k * .99, k, k * 1.03); }
+    if (e.outer) { const k = 1 - .22 * W.wet; e.outer.material.color.setRGB(.502 * k, .533 * k, .549 * k); }
 
     if (!e.vis) return;
-    const sc2 = W.scatter;
+    const sc2 = W.scatter, cld = W.cloud;
     for (const q of lamps) {
-      const f = q.l.fm || 1;
-      q.halo.material.opacity = .135 * Math.sqrt(q.I) * (.48 + 1.85 * sc2) * f;
-      q.halo.scale.setScalar(q.size * (1 + .46 * sc2));
+      const f = q.l.fm || 1, sq = Math.sqrt(q.I);
+      q.halo.material.opacity = Math.min(.44, (.14 + .16 * sc2 + .05 * cld) * sq * f);
+      q.halo.scale.setScalar(q.size * (1 + .34 * sc2 + .06 * cld));
       if (q.cone) {
-        const baseOp = q.isStreet ? .085 : .042;
-        q.cone.material.opacity = baseOp * (.52 + 2.15 * sc2) * f;
+        const baseOp = q.isStreet ? .105 : .045;
+        q.cone.material.opacity = Math.min(.28, baseOp * (.60 + 1.40 * sc2 + .22 * cld) * f);
       }
-      q.pool.material.opacity = .09 * Math.sqrt(q.I) * (1 + .55 * W.wet + .35 * sc2) * f;
+      const pMul = 1 + .12 * W.wet + .08 * sc2;
+      q.pool.scale.set(q.ps * pMul, 1, q.ps * pMul);
+      q.pool.material.opacity = Math.min(.26, (.12 + .06 * W.wet + .05 * sc2 + .03 * cld) * sq * f);
     }
-    bHalo.material.opacity = (e.bOn ? .17 : .014) * (.38 + 1.65 * sc2);
-    bHalo.scale.setScalar(14.5 * (1 + .42 * sc2) * (e.bOn ? 1 : .6));
+    bHalo.material.opacity = (e.bOn ? .19 : .016) * (.45 + 1.45 * sc2);
+    bHalo.scale.setScalar(15.0 * (1 + .36 * sc2) * (e.bOn ? 1 : .6));
   };
   return L;
 }
