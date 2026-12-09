@@ -1,0 +1,70 @@
+# AGENTS.md — start here
+
+Handoff for any AI agent working on this repo. Written 2026-12-09.
+
+## The project
+- **A Different Sky** (formerly Drifter's Tale): an atmospheric HD-2D exploration game at WNCORE Station 01.
+- Part of the **Cygnus Signal Series** (novel, games, ARG; 88.7 FM runs through all of them).
+- Author: Siharu, solo dev, Haru Nexis Studio.
+- Tone: quiet, post-collapse, lived-in then left. Atmosphere over gameplay systems.
+- Three.js r128 (`lib/three.min.js`, global `THREE`), plain ES modules, **no build step**, no root `package.json`, no new dependencies.
+- Live: https://drifter-tale.vercel.app (Vercel project `drifter-tale`; pushed branches get previews).
+
+## How to work with Siharu
+- Terse and direct. Act, don't ask long question rounds.
+- Read the reference files and look at the art. Don't guess from descriptions.
+- Say honestly what is rough or untested.
+- Show screenshots for anything visual. Send short progress notes on long tasks.
+- Rotate and fit placed art so it sits well in the scene; don't drop it in as-is.
+
+## Git rules
+- Work on a feature branch. Never push unfinished work to `main`.
+- Never reset or discard existing changes. Keep changes modular.
+- **Do not merge into `main` until Siharu has seen it and approved.**
+
+## Current state
+- Newest work is on **`feature/drifter-sprites`**, not on `main`. Check it out first.
+- It has: new Blender-rendered drifter sprites, furniture in all ten interiors, the embankment road map, Silvan trail lamps, ground cloud shadows, Bimo area scout, fading HUD labels, and `main`'s relay lighting (Siharu prefers it; keep it).
+
+## Maps
+| id | place | camera |
+|---|---|---|
+| 0 | station / relay | isometric ortho |
+| 1 | Silvan forest | isometric ortho |
+| 2 | city (`???`) | isometric ortho |
+| 3 | overlook | low perspective, 2D cards |
+| 4 | meadow | low perspective, 2D cards |
+| 5 | wet road | low perspective, 2D cards |
+| 6 | embankment road (`embankment.js`) | low perspective, 2D cards |
+
+On maps 0-2 the drifter uses material `pmat`; on 3-6, `cmat`.
+
+## Code
+- `src/station/main.js`: loop, player, travel, HUD, audio. `go(i)` (`window.__go`) opens relay rooms, `goB(id)` building rooms.
+- Interiors: `interior.js` + `interior_layout.js` (relay rooms 0-2), `interiors_hub.js` + `interiors_hub_layout.js` (cottage, booth, wtower, shed, depot, wtch, ruin).
+- `furniture.js`: Blender prop placements per room. Sprites in `assets/game/furniture/`.
+- `lighting.js`, `weather.js`; story in `src/station/story/`; companions in `assets/companion/`.
+- Player atlases `assets/game/player*.png`: 64x96 cells, rows N,NE,E,SE,S,SW,W,NW. Walk 8 frames, run 8, idle 6, swing 6. Climb is the older art on purpose.
+
+## Run and check
+    npx serve .
+    node --test tests/*.test.mjs   # 25 passed on 2026-12-09
+
+Also load the game and check for page errors; tests do not cover visuals.
+
+## Art
+Detailed pixel art, dark outline, muted worn colours. Isometric camera: pitch 35.264, yaw 45. Full brief: `BLENDER_PROPS.md`.
+
+## Story
+Act One, Part 1 is the current release. See "Story plan" in `PLAN.md`. Do not raise, answer or invent the held mysteries.
+
+## Next
+1. Furniture polish: booth drawer crowds the exit door; some pump-room wall pieces barely show; drifter too bright near lamps in pump room, shed, depot.
+2. Buildify city test: make a small sample block in this art style and see if it works in-game. File on Siharu's PC: `D:\buildify_1.0.blend`. Not started.
+3. More maps and scenic places before more story (Siharu's direction). Rail-crossing scene is an idea.
+4. Drifter sprites: dim and soft at isometric size (outline offered, not requested); some roll frames clipped; dark blocks under boots on a few frames.
+
+Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.blend`.
+
+## Older docs
+`README.md` is the public overview. `PLAN.md` holds open technical tasks; its map list is older than the table above.
