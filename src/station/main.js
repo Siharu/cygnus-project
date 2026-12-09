@@ -34,7 +34,7 @@ const FXK=FXT[(location.search.match(/[?&]fx=(\w+)/)||[])[1]]||FXT.low;
 // ---------- 0. CONFIG & LAYOUT (edit here) ----------
 const GN=14,GC=7,GH=GN*GC/2;               // ground: 14x14 cells of 7 units -> +-49
 const BOUND=36;                             // player walk limit
-const AMB=[.56,.64,.82];                     // sprite night tint
+const AMB=[.43,.5,.68];                     // sprite night tint
 const BLD={ // k=sprite, x/z=footprint centre, rx/rz=footprint half size, h=world height, L=[dx,dz,colour,intensity]
  station:{k:'relay_station',x:-14,z:-14,rx:3.2,rz:3.2,h:24.0,L:[[3.13,-0.97,0xffb868,2.4]]},
  shed:{k:'utility_shed',x:0,z:-16,rx:3,rz:3,h:7.4,L:[[3.6,3.6,0xffb060,1.5]]},
@@ -77,7 +77,7 @@ function zoneW(x,z,noise){ // -> [soil,asphalt,pave]
 // ---------- 1. CORE ----------
 const ren=new T.WebGLRenderer({antialias:false});
 ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);
-const FOG=0x182836,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.0165);
+const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
 const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()}};
@@ -675,7 +675,7 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=Z?Z.fog:FOG,fd=Z?Z.fogD:FOGD0,w=WX.fogW;wxc.set(base);
   wxc.r+=(WX.fogT[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(WX.fogT[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(WX.fogT[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.intensity=(.5)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==1||MAP==2?.55:.4)*WX.sun+WX.flash*1.6}
+  hemi.intensity=(MAP==0?.34:.5)*WX.hemi+WX.flash*1.2;dl.intensity=(MAP==0?.38:MAP<=2?.55:.4)*WX.sun+WX.flash*1.6}
  else{hemi.intensity=.5;dl.intensity=.4}
  {const day=MAP==6&&IN<0;hemi.color.setHex(day?0xfff2dc:0x5a78a0);hemi.groundColor.setHex(day?0x8a8450:0x0c1014);if(day){hemi.intensity=1.15*WX.hemi+WX.flash;dl.intensity=.75*WX.sun+WX.flash}} // daylight on the drifter and companions; the other maps are night
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
@@ -685,7 +685,7 @@ function anim(dt,t){
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,(MAP==0?Math.max(0,(WX.cloud-.4)*1.2)*.55:0)+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=((outd&&MAP==0?.32+.68*dk:dk)-pu.dark.value)*Math.min(1,dt*3)}pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  PUD.update(WX,0);
@@ -701,11 +701,11 @@ function anim(dt,t){
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2));if(MAP==6)cmat.emissive.multiplyScalar(1.5)} // 6 is daytime: show the art at full strength
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
- pls.visible=!hang&&IN<0&&!CINE&&MAP!=0;pls.material.map=pmat.map;pls.material.opacity=outd?.4*Math.min(1,.2+WX.sun):0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
+ pls.visible=!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=outd?.4*Math.min(1,.2+WX.sun):0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
  {const on=outd&&MAP<=2&&!(view>0)&&!!cam.isOrthographicCamera,cl=WX.cloud;pu.ck.value=on?.34*Math.max(0,1-Math.max(0,cl-.65)*3)*(.6+.4*Math.min(1,cl/.5)):0;
   if(on){cam.updateMatrixWorld();cam.getWorldDirection(cdir);const gp=(nx,ny,o)=>{cpt.set(nx,ny,0).unproject(cam);const k=-cpt.y/cdir.y;return o.set(cpt.x+cdir.x*k,cpt.z+cdir.z*k)};gp(-1,-1,pu.g0.value);gp(1,-1,pu.gx.value).sub(pu.g0.value);gp(-1,1,pu.gy.value).sub(pu.g0.value)}}
  scRing.visible=!!scoutRun&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
- SSH.update(dt,{on:outd&&(MAP==1||MAP==2)&&!(view>0),SPR,P,strength:Math.min(1,.3+.7*WX.sun)});
+ SSH.update(dt,{on:outd&&MAP<=2&&!(view>0),SPR,P,strength:Math.min(1,.3+.7*WX.sun)});
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
