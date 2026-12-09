@@ -7,7 +7,7 @@ import { kindOf, effects, kindsPresent, createFeed } from './items.js';
 import { keyLabel } from './controls.js';
 import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
 import { picture, questionPicture } from './art.js';
-import { paintBook } from './paper.js';
+import { createBookCover } from './paper.js';
 import { forumView, quoteText } from './forum.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -166,10 +166,10 @@ export function createUI(game) {
     const [w, h] = narrow() ? [390, 660] : [980, 640];
     b.style.setProperty('--s', Math.min(1.2, (innerWidth - 8) / w, (innerHeight - 8) / h));
   }
-  function bind() { // paint the paper behind the pages and paste the picture into the entry
+  function bind() { // attach the rendered field journal cover behind the pages and paste the picture into the entry
     const b = root.querySelector('.book'), mode = b.classList.contains('spread') ? 'spread' : 'single';
-    books[mode] ||= mode === 'spread' ? paintBook(450, 290, true) : paintBook(190, 300, false);
-    books[mode].className = 'cover'; b.prepend(books[mode]);
+    books[mode] ||= createBookCover(mode);
+    b.prepend(books[mode]);
     const f = b.querySelector('figure');
     if (f && arg.pic) { f.append(arg.pic.el); const c = document.createElement('figcaption'); c.textContent = arg.pic.caption; f.append(c); } else f?.remove();
     fit();

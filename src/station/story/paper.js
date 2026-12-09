@@ -1,5 +1,28 @@
-// ===== THE BOOK — scuffed leather and tattered pages, painted at half size and scaled up with hard pixels.
-// spread: two pages side by side. Otherwise a single page (narrow screens).
+// ===== THE BOOK — Blender-rendered worn leather field journal with procedural fallback.
+// spread: two pages side by side (900x580). Otherwise a single page (380x600, narrow screens).
+const BOOK_IMG = {
+  spread: new URL('../../../assets/game/journal/book_spread.png', import.meta.url).href,
+  single: new URL('../../../assets/game/journal/book_single.png', import.meta.url).href,
+};
+
+export function createBookCover(mode) {
+  const spread = mode === 'spread';
+  const wrap = document.createElement('div');
+  wrap.className = 'cover';
+  const img = new Image();
+  img.alt = '';
+  img.draggable = false;
+  img.className = 'cover-img';
+  img.onerror = () => {
+    const fallback = paintBook(spread ? 450 : 190, spread ? 290 : 300, spread);
+    fallback.className = 'cover-fallback';
+    img.replaceWith(fallback);
+  };
+  img.src = BOOK_IMG[spread ? 'spread' : 'single'];
+  wrap.append(img);
+  return wrap;
+}
+
 export function paintBook(w, h, spread) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   let s = 41; const R = () => (s = s * 16807 % 2147483647) / 2147483647;
