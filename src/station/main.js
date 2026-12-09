@@ -655,9 +655,9 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
  const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
  if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
- const sp=(G.sneak?2.2:(K.ShiftLeft||K.ShiftRight)?7.2:4.6)*G.obsedia.slow,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
+ const sp=(G.sneak?2.2:(K.ShiftLeft||K.ShiftRight)?7.2:4.6)*G.obsedia.slow,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
- if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
+ if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(rope)near=null;
  setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
  placePr();

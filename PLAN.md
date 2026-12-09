@@ -14,7 +14,7 @@
 
 - No new dependencies and no root `package.json`.
 - No folder restructure and no movement rewrite.
-- Maps: `0` station, `1` Silvan, `2` city, `3` overlook, `4` meadow.
+- Maps: `0` station, `1` Silvan, `2` city, `3` overlook, `4` meadow, `5` wet road, `6` embankment road.
 - Walk speed 4.6, run speed 7.2.
 
 ## What we are fixing
@@ -27,7 +27,7 @@
 
 ## Check before shipping any task
 
-- All five maps load with no page errors.
+- All seven maps (`0`–`6`) load with no page errors.
 - All relay tower floors and all station interiors open, and their walls still block.
 - The checkpoint barrier still blocks when lowered and lets you through when raised.
 - Shu and Bimo follow through every map.
@@ -64,9 +64,9 @@
 
 **Files:** `src/station/main.js` (`upd`), new `tools/check_collision.py`
 
-- [ ] Write the check: place a standing player inside each station building collider and require speed ≤ 0.1; walk and run into walls and require speed ≤ 7.2. Run it and see it fail.
-- [ ] Take the speed before moving (`v0 = Math.hypot(P.vx, P.vz)`). After velocity is recalculated from displacement, scale it down to `v0` if it is larger.
-- [ ] Run the check until it passes, then commit.
+- [x] Write the check: place a standing player inside each station building collider and require speed ≤ 0.1; walk and run into walls and require speed ≤ 7.2. Run it and see it fail.
+- [x] Take the speed before moving (`v0 = Math.hypot(P.vx, P.vz)`). After velocity is recalculated from displacement, scale it down to `v0` if it is larger.
+- [x] Run the check until it passes, then commit.
 
 **Watch for**
 - Sliding along a wall must still work.
