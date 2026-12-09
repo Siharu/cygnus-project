@@ -819,8 +819,8 @@ function anim(dt,t){
    :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
-  const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z}));
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion,others,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:MAP!=6,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,quat:cam.quaternion,others,huskNear:p.n=='Shu'?G?.huskNear?.():null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:MAP!=6,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   C.update(t,dt,ctx);
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();

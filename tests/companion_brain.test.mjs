@@ -110,3 +110,63 @@ test('bond and companion memory survive save/load round trip and old save migrat
   assert.equal(roundTripped.companions.shu.tier, 1);
   assert.ok(roundTripped.companions.shu.events.length >= 5);
 });
+
+test('Shu avoids Bimo when he gets close and moves away', () => {
+  let now = 0;
+  const shu = brain.createBrain({ kind: 'shu', rnd: seeded(11), clock: () => now });
+  const ctx = {
+    self: { x: 0, z: 0 }, heading: { x: 0, z: 1 },
+    player: { x: 1.5, z: 1.0 }, playerMoving: false,
+    others: [{ x: 1.8, z: 0, kind: 'bimo' }],
+  };
+  let out;
+  for (let i = 0; i < 6; i++) { now += 0.2; out = shu.tick(ctx); }
+  assert.equal(out.action, 'avoid_bimo');
+  assert.ok(out.moveTo && out.moveTo.x < 0, 'Shu moves away from Bimo (+x -> -x)');
+  assert.equal(out.tailMood, 'tucked');
+});
+
+test('Shu detects the Husk early by scent and enters wary scent stance', () => {
+  let now = 0;
+  const shu = brain.createBrain({ kind: 'shu', rnd: seeded(19), clock: () => now });
+  const ctx = {
+    self: { x: 0, z: 0 }, heading: { x: 0, z: 1 },
+    player: { x: 1.2, z: 1.0 }, playerMoving: false,
+    huskNear: { dist: 34 },
+  };
+  let out;
+  for (let i = 0; i < 6; i++) { now += 0.2; out = shu.tick(ctx); }
+  assert.equal(out.action, 'scent_husk');
+  assert.equal(out.tailMood, 'raised');
+});
+
+test('Bimo solo expedition scavenges supplies and updates chart as unverified scouted only', () => {
+  const st = core.createStory();
+  // Before OP-06, cannot send
+  assert.equal(st.sendBimoExpedition('silvan').ok, false);
+  st.S.done['OP-06'] = 10;
+  assert.equal(st.choose('Bimo', true).ok, true);
+  // Sending Bimo releases him from following so Shu can accompany if wanted
+  const sent = st.sendBimoExpedition('silvan', 30);
+  assert.equal(sent.ok, true);
+  assert.equal(st.S.companion, null);
+  assert.equal(st.choose('Bimo', true).ok, false); // cannot pick Bimo while he is out
+  // Save/load preserves active expedition and old saves without bimoExp still migrate cleanly
+  const round = core.migrate(JSON.parse(JSON.stringify(st.S)));
+  assert.equal(round.bimoExp.area, 'silvan');
+  assert.equal(round.bimoExp.rem, 30);
+  const old = JSON.parse(JSON.stringify(st.S)); delete old.bimoExp;
+  assert.equal(core.migrate(old).bimoExp, null);
+  // Completing expedition adds food + drink and marks chart 'scouted' (NOT 'verified')
+  const res = st.completeBimoExpedition(seeded(5));
+  assert.equal(res.area, 'silvan');
+  assert.equal(res.found.length, 2);
+  assert.equal(st.placeState('silvan'), 'scouted');
+  assert.notEqual(st.placeState('silvan'), 'verified');
+  assert.equal(st.S.bimoExp, null);
+  // Already verified places must NEVER be downgraded back to 'scouted'
+  st.place('meadow', 'verified', { source: 'My own observation' });
+  assert.equal(st.sendBimoExpedition('meadow', 15).ok, true);
+  st.completeBimoExpedition(seeded(8));
+  assert.equal(st.placeState('meadow'), 'verified');
+});

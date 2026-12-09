@@ -19,7 +19,7 @@ export const PERSONALITIES = {
     rainComfortRate: -0.065,
     indoorsComfortRate: 0.04,
     startleSensitivity: 1.0,
-    minCommit: { sit: 2.4, groom: 3.0, stretch: 1.8, look: 1.6, stalk_pounce: 2.2, shelter: 3.5, sleep: 5.0, startle: 1.2, approach_pet: 2.0, investigate: 2.5, follow: 0.8, wait: 1.5 },
+    minCommit: { sit: 2.4, groom: 3.0, stretch: 1.8, look: 1.6, stalk_pounce: 2.2, shelter: 3.5, sleep: 5.0, startle: 1.2, approach_pet: 2.0, investigate: 2.5, follow: 0.8, wait: 1.5, avoid_bimo: 1.4, scent_husk: 2.4 },
     cooldowns: { groom: 7, stretch: 9, stalk_pounce: 12, look: 4, investigate: 8, approach_pet: 10 },
   },
   bimo: {
@@ -202,6 +202,21 @@ export function createBrain({ kind = 'shu', rnd = Math.random, clock = () => 0, 
     }
     if (bestLamp) remember('lamp', bestLamp, 20, now);
 
+    // Shu dislikes being near Bimo (she keeps her distance at base) and picks up Husk scent early
+    if (kind === 'shu') {
+      let nearBimo = null, bestBd = Infinity;
+      for (const o of ctx.others || []) {
+        if (!o || o.kind !== 'bimo') continue;
+        const d = dist2(self, o);
+        if (d < 4.6 && d < bestBd) { bestBd = d; nearBimo = { x: o.x, z: o.z, dist: d }; }
+      }
+      if (nearBimo) remember('bimo_near', nearBimo, 3.5, now);
+      if (ctx.huskNear) {
+        const hd = typeof ctx.huskNear === 'object' ? (ctx.huskNear.dist ?? 30) : 30;
+        remember('husk_scent', { dist: hd }, 6, now);
+      }
+    }
+
     // Remember visited place
     if (ctx.zone && !state.places.includes(ctx.zone)) {
       state.places.push(ctx.zone);
@@ -221,6 +236,8 @@ export function createBrain({ kind = 'shu', rnd = Math.random, clock = () => 0, 
       if (rain > 0.2 && !ctx.indoors) needs.comfort = clamp01(needs.comfort + P.rainComfortRate * rain * dt);
       else if (ctx.indoors) needs.comfort = clamp01(needs.comfort + P.indoorsComfortRate * dt);
       if (ctx.night && !ctx.indoors && !memory.has('lamp')) needs.wariness = clamp01(needs.wariness + 0.008 * dt);
+      if (memory.has('bimo_near')) { needs.wariness = clamp01(needs.wariness + 0.08 * dt); needs.comfort = clamp01(needs.comfort - 0.04 * dt); }
+      if (memory.has('husk_scent')) needs.wariness = clamp01(needs.wariness + 0.14 * dt);
     } else {
       if (rain > 0.4 && !ctx.indoors) needs.alertness = clamp01(needs.alertness + 0.015 * dt);
       if (ctx.playerRunning) needs.playfulness = clamp01(needs.playfulness + 0.025 * dt);
@@ -274,9 +291,19 @@ export function createBrain({ kind = 'shu', rnd = Math.random, clock = () => 0, 
     };
 
     if (kind === 'shu') {
+      const bimoNear = memory.get('bimo_near');
+      const huskScent = memory.get('husk_scent');
+      let awayBimo = null;
+      if (bimoNear && bimoNear.dist < 4.2) {
+        const dx = self.x - bimoNear.x, dz = self.z - bimoNear.z;
+        const d = Math.hypot(dx, dz) || 1;
+        awayBimo = { x: self.x + (dx / d) * 3.2, z: self.z + (dz / d) * 3.2 };
+      }
       const followGap = P.baseFollowGap - bond * 0.65;
       const farScore = pDist > followGap + 0.8 ? Math.min(1.15, 0.45 + (pDist - followGap) * 0.14 + (ctx.playerMoving ? 0.25 : 0)) : 0.05;
       add('follow', farScore, { x: player.x, z: player.z });
+      add('avoid_bimo', awayBimo ? 1.35 : 0, awayBimo);
+      add('scent_husk', huskScent ? 1.38 : 0);
       add('startle', swingSound && swingSound.dist < 4.6 && (now - swingSound.at) < 1.2 ? 1.45 - bond * 0.25 : 0);
       add('shelter', !ctx.indoors && rain > 0.35 ? 0.55 + (1 - needs.comfort) * 0.45 : 0, lamp ? { x: lamp.x, z: lamp.z } : { x: player.x, z: player.z });
       add('sleep', (ctx.playerResting ? 0.55 : 0) + (1 - needs.energy) * 0.72 + (ctx.indoors ? 0.12 : 0) - (ctx.playerMoving ? 0.8 : 0));
@@ -308,13 +335,14 @@ export function createBrain({ kind = 'shu', rnd = Math.random, clock = () => 0, 
   }
 
   function isInterrupt(next, pDist) {
-    if (next === 'startle' || next === 'alert') return true;
+    if (next === 'startle' || next === 'alert' || next === 'scent_husk' || next === 'avoid_bimo') return true;
     if ((next === 'follow' || next === 'scout_follow') && pDist > 6.5) return true;
     return false;
   }
 
   function tailMood() {
-    if (curAction === 'startle') return 'tucked';
+    if (curAction === 'startle' || curAction === 'avoid_bimo') return 'tucked';
+    if (curAction === 'scent_husk') return 'raised';
     if (kind === 'shu') {
       if (needs.wariness > 0.6) return 'low';
       if (needs.comfort > 0.65 && state.bond > 0.45) return 'raised';
@@ -380,12 +408,12 @@ export function createBrain({ kind = 'shu', rnd = Math.random, clock = () => 0, 
     }
 
     // 5. Build intent output for actor/steering
-    const movingActs = ['follow', 'scout_follow', 'investigate', 'stalk_pounce', 'shelter', 'approach_pet', 'check_back', 'sniff_poi'];
+    const movingActs = ['follow', 'scout_follow', 'investigate', 'stalk_pounce', 'shelter', 'approach_pet', 'check_back', 'sniff_poi', 'avoid_bimo'];
     const wantsMove = movingActs.includes(curAction) && lastTarget && dist2(ctx.self || { x: 0, z: 0 }, lastTarget) > (curAction === 'follow' || curAction === 'scout_follow' ? 1.4 : 0.85);
     let wantSpeed = 0;
     if (wantsMove) {
       const d = dist2(ctx.self || { x: 0, z: 0 }, lastTarget);
-      const urgent = curAction === 'follow' || curAction === 'scout_follow' || curAction === 'shelter';
+      const urgent = curAction === 'follow' || curAction === 'scout_follow' || curAction === 'shelter' || curAction === 'avoid_bimo';
       wantSpeed = urgent && (ctx.playerRunning || d > 4.5) ? P.maxSpeed : P.walkSpeed;
       if (ctx.playerSneaking && (curAction === 'follow' || curAction === 'scout_follow')) wantSpeed = Math.min(wantSpeed, 2.5);
     }

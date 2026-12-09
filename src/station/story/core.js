@@ -3,6 +3,15 @@ import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS } from './content.js';
 
 export const SAVE_VERSION = 1, BUILD = 'act1-2026.11.30';
 export const BAG_SLOTS = 12, STACK = 5, SLOTS = ['slot1', 'slot2', 'slot3'];
+export const BIMO_EXP_AREAS = ['meadow', 'silvan', 'overlook', 'city'];
+export const BIMO_SCAVENGE_POOL = [
+  { id: 'tinned_food', n: 'Tinned food', cat: 'Supplies', d: 'Dented tin brought back by Bimo.', use: { food: 0.32, water: 0 } },
+  { id: 'snack_bar', n: 'Ration bar', cat: 'Supplies', d: 'Foil-wrapped bar, dry and intact.', use: { food: 0.24, water: 0 } },
+  { id: 'instant_noodles', n: 'Dry noodles', cat: 'Supplies', d: 'Sealed pack, light to carry.', use: { food: 0.26, water: 0 } },
+  { id: 'water_bottle', n: 'Water bottle', cat: 'Supplies', d: 'Sealed drinking water.', use: { food: 0, water: 0.35 } },
+  { id: 'juice_carton', n: 'Juice carton', cat: 'Supplies', d: 'Small boxed drink from a pack.', use: { food: 0.08, water: 0.24 } },
+  { id: 'soda_can', n: 'Soda can', cat: 'Supplies', d: 'Cold metal can, still sealed.', use: { food: 0.05, water: 0.22 } },
+];
 export const DEFAULT_COMPANIONS = {
   shu: { bond: 0.2, tier: 0, places: [], spots: [], events: [], needs: { curiosity: 0.55, comfort: 0.72, wariness: 0.25, energy: 0.8, trust: 0.35 } },
   bimo: { bond: 0.3, tier: 0, places: [], spots: [], events: [], needs: { curiosity: 0.65, alertness: 0.45, energy: 0.85, trust: 0.5, playfulness: 0.5 } },
@@ -60,7 +69,7 @@ const RANK = { unknown: 0, reported: 1, scouted: 2, visited: 3, verified: 4 };
 export function fresh() {
   return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [],
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
-    companion: null, companions: cloneCompanions(), locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings() };
+    companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings() };
 }
 
 export function createStory(state = fresh(), on = () => {}) {
@@ -133,7 +142,49 @@ export function createStory(state = fresh(), on = () => {}) {
   function choose(name, atBase) {
     if (!atBase) return { ok: false, why: 'The choice can only change at the base.' };
     if (name && !('OP-06' in S.done)) return { ok: false, why: 'Not yet. There is more to learn here first.' };
+    if (name === 'Bimo' && S.bimoExp) return { ok: false, why: 'Bimo is out on an expedition.' };
     S.companion = name; S.locked = false; if (name) flag('chosen'); emit('companion'); return { ok: true };
+  }
+  function sendBimoExpedition(area, durationSec = 45) {
+    if (!('OP-06' in S.done)) return { ok: false, why: 'Not yet. There is more to learn here first.' };
+    if (S.bimoExp) return { ok: false, why: 'Bimo is already out on an expedition.' };
+    if (!BIMO_EXP_AREAS.includes(area) || !PLACES[area]) return { ok: false, why: 'Unknown area.' };
+    if (S.companion === 'Bimo') S.companion = null;
+    const total = Math.max(1, +durationSec || 45);
+    S.bimoExp = { area, rem: total, total, startedAt: S.play };
+    emit('companion');
+    return { ok: true, exp: S.bimoExp };
+  }
+  function completeBimoExpedition(rnd = Math.random) {
+    const exp = S.bimoExp;
+    if (!exp) return null;
+    S.bimoExp = null;
+    const area = exp.area, info = PLACES[area] || { n: area };
+    const prevState = placeState(area);
+    // Updates the map as 'scouted' (approximate) ONLY — player must visit and verify it themselves
+    place(area, 'scouted', { source: 'Bimo (expedition — unverified)', dx: (rnd() - 0.5) * 9, dy: (rnd() - 0.5) * 9 });
+    const foods = BIMO_SCAVENGE_POOL.filter(x => x.use.food > x.use.water);
+    const drinks = BIMO_SCAVENGE_POOL.filter(x => x.use.water >= x.use.food);
+    const picks = [foods[Math.floor(rnd() * foods.length) % foods.length], drinks[Math.floor(rnd() * drinks.length) % drinks.length]];
+    const found = [], dropped = [];
+    for (const it of picks) {
+      if (addItem(it.id, it)) found.push(it);
+      else dropped.push(it);
+    }
+    const itemsText = found.length ? found.map(x => x.n).join(' and ') : 'nothing the bag could hold';
+    const mapText = (prevState === 'visited' || prevState === 'verified') ? 'No new ground beyond what I already saw.' : 'Marked an approximate route on the chart — needs verification on foot.';
+    record({
+      id: 'bimo-exp-' + Math.floor(S.play) + '-' + (++S.seq),
+      cat: 'Field notes',
+      title: 'Bimo expedition: ' + info.n,
+      text: 'Bimo came back from ' + info.n + ' with ' + itemsText + '. ' + mapText,
+      source: 'Companion scouting (Bimo)',
+      status: 'unverified',
+      location: area,
+      threads: area === 'city' ? ['m2'] : [],
+    });
+    emit('companion');
+    return { area, placeName: info.n, found, dropped, prevState };
   }
   function depart() { if (!S.companion) return false; S.locked = true; return true; }
   function returnToBase() { S.locked = false; flushQueue(false); }
@@ -186,7 +237,7 @@ export function createStory(state = fresh(), on = () => {}) {
     }
   }
 
-  return { get S() { return S; }, load(s) { S = s; sync(); }, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync };
+  return { get S() { return S; }, load(s) { S = s; sync(); }, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync };
 }
 
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------
@@ -197,6 +248,9 @@ export function migrate(s) {
   out.flags.searched ||= {};
   out.settings = cloneSettings(s.settings); // older saves lack the newer options
   out.companions = cloneCompanions(s.companions);
+  out.bimoExp = (s.bimoExp && typeof s.bimoExp === 'object' && BIMO_EXP_AREAS.includes(s.bimoExp.area) && Number.isFinite(s.bimoExp.rem) && s.bimoExp.rem > 0)
+    ? { area: s.bimoExp.area, rem: s.bimoExp.rem, total: Number.isFinite(s.bimoExp.total) ? s.bimoExp.total : s.bimoExp.rem, startedAt: Number.isFinite(s.bimoExp.startedAt) ? s.bimoExp.startedAt : 0 }
+    : null;
   out.bag = out.bag.filter(i => i && typeof i.id === 'string').map(i => ({ ...i, qty: Math.max(1, Math.min(STACK, Math.floor(+i.qty) || 1)) }));
   const uniq = a => [...new Map(a.map(x => [x.id, x])).values()];
   out.notes = uniq(out.notes); out.msgs = uniq(out.msgs); out.saveVersion = SAVE_VERSION;

@@ -1,5 +1,5 @@
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
-import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings } from './core.js';
+import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS } from './core.js';
 import { codeMatches } from './controls.js';
 import { kindOf, effects } from './items.js';
 import { ROOM_POINTS, PLACES, MYSTERIES } from './content.js';
@@ -42,7 +42,7 @@ export function createGame(api) {
   const map = createMap({ images: api.images, bounds, weather: api.weather });
   const A = () => api.state();
   const atBase = () => A().map === 0;
-  let sneak = false, scouting = null, scentT = 0, safeT = 0, introEnd = null, revealAt = 0;
+  let sneak = false, scouting = null, scentT = 0, scentAlertT = 0, safeT = 0, introEnd = null, revealAt = 0;
   let knownTools = null, knownQs = null; // what has already been announced (null until the run is loaded)
   const beat = (k, text) => { if (!S().flags['beat_' + k]) { S().flags['beat_' + k] = true; api.toast(text); } };
 
@@ -105,8 +105,9 @@ export function createGame(api) {
       if (loc === 'city') { story.place('city', 'verified', { source: 'My own observation' }); story.record({ id: 'city', cat: 'Places', title: 'Ruined city beyond the tree line', text: 'There is a ruined city here. The station map shows forest. I do not know why.', location: 'city', status: 'field-verified', threads: ['m2'] }); if ('OP-09' in S().done) story.flag('cityRecorded'); else story.S.flags.cityRecorded = true; story.sync(); }
     },
     broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported' }); },
-    palVisible(n) { const d = S().done; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
+    palVisible(n) { const d = S().done; if (n === 'Bimo' && S().bimoExp) return false; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
     palWith: n => S().companion === n,
+    huskNear: () => (scentAlertT > 0 && enc.active) ? { dist: Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z) } : null,
     palPen: n => shutIn(S(), n) ? PENS[n].b : null, // the building it is still shut in
     palMenu(n) { // returns what the companion panel should offer
       const d = S().done, base = atBase();
@@ -116,8 +117,22 @@ export function createGame(api) {
       if (n === 'Shu' && !('OP-06' in d)) return { name: 'A CAT', text: 'A cat, nose working at the air by the door. A scratched name tag reads SHU.', actions: [['Hold still and watch her', () => { story.flag('shuMet'); story.record({ id: 'shu', cat: 'People', title: 'Shu', text: 'She stiffened and sniffed toward the door for some time before relaxing. I saw nothing there. When the dog came near, she moved off and would not stand beside him.', location: 'station' }); api.say('Shu', 'She will not stand near the dog. Whatever it is between them, I do not know it.'); }]] };
       if (!('OP-06' in d)) return { text: 'Bimo waits for you. There is more to learn here first.', actions: [] };
       const mine = S().companion === n;
-      return { text: mine ? 'Travelling with you.' : 'Waiting at the base.' + (S().companion ? ' Taking ' + n + ' leaves ' + S().companion + ' here.' : n === 'Bimo' ? ' Scouts ahead and reports. Cannot warn by scent.' : ' Smells danger early. Cannot scout.'),
-        actions: base ? [[mine ? 'Stay at the base' : 'Come with me', () => { const r = story.choose(mine ? null : n, atBase()); api.toast(r.ok ? (mine ? n + ' stays.' : n + ' will come. ' + (n === 'Bimo' ? 'Shu stays behind.' : 'Bimo stays behind.')) : r.why); }]] : [] };
+      const actions = [];
+      if (base) {
+        actions.push([mine ? 'Stay at the base' : 'Come with me', () => { const r = story.choose(mine ? null : n, atBase()); api.toast(r.ok ? (mine ? n + ' stays.' : n + ' will come. ' + (n === 'Bimo' ? 'Shu stays behind.' : 'Bimo stays behind.')) : r.why); }]);
+        if (n === 'Bimo' && !S().bimoExp) {
+          for (const area of BIMO_EXP_AREAS) {
+            const label = PLACES[area]?.n || area;
+            actions.push(['Send: ' + label, () => {
+              const r = story.sendBimoExpedition(area, 45);
+              if (r.ok) { dirty = true; api.toast('Bimo heads out toward ' + label + ' to scavenge and scout.'); }
+              else api.toast(r.why);
+            }]);
+          }
+        }
+      }
+      return { text: mine ? 'Travelling with you.' : 'Waiting at the base.' + (S().companion ? ' Taking ' + n + ' leaves ' + S().companion + ' here.' : n === 'Bimo' ? ' Scouts ahead, or send him out alone to scavenge and mark unverified areas on the chart.' : ' Keen nose — senses danger beforehand. Will not travel beside Bimo.'),
+        actions };
     },
     canTravel(to) {
       if (!atBase() || to === 0 || to === 6) return true;   // 6: the embankment, a scenic walk open from the start
@@ -155,11 +170,34 @@ export function createGame(api) {
       if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
       if (a.map === 0 && a.room === 0 && !('OP-01' in S().done)) beat('inside', 'Nobody here.');
       if (scouting && !a.open) { scouting.t -= dt; if (scouting.t <= 0) finishScout(); }
+      if (S().bimoExp && !a.open) {
+        S().bimoExp.rem -= dt;
+        if (S().bimoExp.rem <= 0) {
+          const res = story.completeBimoExpedition();
+          if (res) {
+            for (const it of res.found) ui.pickup(it.id, it, 1);
+            if (res.found.length) api.sfx('rustle', .5);
+            const got = res.found.length ? ' Brought back ' + res.found.map(x => x.n).join(', ') + '.' : ' Bag is full.';
+            const chart = (res.prevState === 'visited' || res.prevState === 'verified') ? '' : ' Chart marked (unverified).';
+            api.toast('Bimo returned from ' + res.placeName + '.' + got + chart);
+            dirty = true;
+          }
+        }
+      }
       const origin = api.cityOrigin();
       enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!origin, origin, boxes: api.boxes, P: api.P });
-      // Shu: a vague warning when something is close. No direction, count or distance.
+      // Shu: keen sense of smell warns of the Husk well beforehand. Observational only (no direction/lore).
       scentT -= dt;
-      if (S().companion === 'Shu' && enc.active && scentT <= 0) { const d = Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z); if (d < 26 && Math.random() < .85) { ui.notify('Shu stops, ears flat, and tests the air.'); story.flag('scent'); scentT = 14; } else scentT = 3; }
+      scentAlertT = Math.max(0, scentAlertT - dt);
+      if (S().companion === 'Shu' && enc.active && scentT <= 0) {
+        const d = Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z);
+        if (d < 40) {
+          scentAlertT = 7.5;
+          ui.notify(d < 22 ? 'Shu bristles and backs a step, nose up.' : 'Shu stops, ears flat, and tests the air.');
+          story.flag('scent');
+          scentT = 14;
+        } else scentT = 2.5;
+      }
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
       if (dirty && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.notify('Saved'); }
@@ -172,8 +210,10 @@ export function createGame(api) {
         else if (q && tools.log) { knownQs = [...knownQs, q]; ui.announce('question', MYSTERIES.find(m => m.id === q).title); }
       }
       const g = hush ? null : guide(S(), { map: a.map, room: a.room, building: a.building, waiting: !!scouting?.intro });
+      const bimoNote = S().bimoExp ? 'Bimo · scavenging (' + Math.ceil(S().bimoExp.rem) + 's)' : '';
+      const compHud = S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentAlertT > 0 ? '<br>Scent alert' : '') + (bimoNote ? '<br>' + bimoNote : '') : (scouting ? 'Bimo is scouting…' : bimoNote);
       ui.hudUpdate({ show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
-        companion: S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentT > 8 ? '<br>Alert' : '') : scouting ? 'Bimo is scouting…' : '',
+        companion: compHud,
         mode: enc.danger ? ('ontouchstart' in window ? 'DETECTED — Hold right to defend, or run' : 'DETECTED — Space to defend, or run') : sneak ? 'Sneaking' : '' });
     },
   };

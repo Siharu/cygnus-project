@@ -107,6 +107,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     else if (a === 'crouch') actDur = 0.9 + rnd() * 0.7;
     else if (a === 'pounce') actDur = 0.42;
     else if (a === 'startle') actDur = 1.3;
+    else if (a === 'scent') actDur = 2.4;
     else if (a === 'wake') actDur = 0.95;
     else if (a === 'sleep') actDur = 1e9;
     if (a !== 'sit') lastAct = a;
@@ -188,7 +189,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
       const res = driver.stepNav({ pos: c, heading: { x: hx, z: hz }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
       if (res.sep.x || res.sep.z) { tmp.x = c.x + res.sep.x; tmp.z = c.z + res.sep.z; ctx.col(tmp, RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
-      const intent = res.intent, actMap = { sit: 'sit', groom: 'groom', stretch: 'stretch', look: 'look', stalk_pounce: 'crouch', startle: 'startle', sleep: 'sleep', wait: 'sit', shelter: 'sit', investigate: 'look', approach_pet: 'sit', follow: 'sit' };
+      const intent = res.intent, actMap = { sit: 'sit', groom: 'groom', stretch: 'stretch', look: 'look', stalk_pounce: 'crouch', startle: 'startle', sleep: 'sleep', wait: 'sit', shelter: 'sit', investigate: 'look', approach_pet: 'sit', follow: 'sit', avoid_bimo: 'look', scent_husk: 'scent' };
       appear = Math.min(1, appear + dt / 0.45);
       let hop = 0, breathe = 1, pick = null;
       if (res.moveDir && res.wantSpeed > 0.2) {
@@ -198,7 +199,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
         dir = dirOf(hx, hz);
         if (!running && sp > RUN_ON) running = true; else if (running && sp < RUN_OFF) running = false;
         phase += dt * (running ? 16 : 11);
-        pick = { f: (running ? frames.run : frames.walk)[(dir + (ctx.turn || 0)) % 8][Math.floor(phase) % 8], mirror: false };
+        pick = { f: (running ? frames.run : frames.walk)[(dir + (ctx.turn || 0) + 16) % 8][Math.floor(phase) % 8], mirror: false };
       } else {
         const mapped = actMap[intent.action] || 'sit';
         if (mode !== 'act' || (act !== mapped && act !== 'pounce' && act !== 'wake')) {
@@ -212,9 +213,10 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
         if (act === 'sit') {
           const gaze = d > 0.25 ? dirOf(dx, dz) : viewDir;
           turnAcc += dt * 10; while (turnAcc >= 1) { turnAcc -= 1; if (viewDir !== gaze) { const diff = (gaze - viewDir + 8) % 8; viewDir = (viewDir + (diff <= 4 ? 1 : 7)) % 8; } }
-          const R = row(variant), v = SIT_VIEW[(viewDir + (ctx.turn || 0)) % 8];
+          const R = row(variant), v = SIT_VIEW[(viewDir + (ctx.turn || 0) + 16) % 8];
           pick = { f: R[v[0] < 0 ? R.length - 1 : Math.min(v[0], R.length - 1)], mirror: !!v[1] };
         } else if (act === 'look') { const R = row(lookRow); pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: lookingRight !== ROW_FACES_RIGHT[lookRow] }; }
+        else if (act === 'scent') { const R = row(2); pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length))], mirror: lookingRight !== ROW_FACES_RIGHT[2] }; }
         else if (act === 'groom') { const R = row(5); pick = { f: R[actT < 0.35 ? 0 : 1 + (Math.floor((actT - 0.35) * 5) % 4)], mirror: lookingRight !== ROW_FACES_RIGHT[5] }; }
         else if (act === 'stretch') { const R = row(3); pick = { f: R[Math.min(R.length - 1, Math.floor(actT * 5.2))], mirror: lookingRight !== ROW_FACES_RIGHT[3] }; }
         else if (act === 'crouch') { const R = row(9); pick = { f: R[Math.min(2, Math.floor((actT / Math.max(0.5, actDur)) * 3))], mirror: lookingRight !== ROW_FACES_RIGHT[9] }; if (actT > actDur) { pounceX = d > 0.1 ? dx / d : 0; pounceZ = d > 0.1 ? dz / d : 1; setAct('pounce'); } }
@@ -227,11 +229,25 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     if (ctx.others && ctx.others.length && !ctx.pinned) {
       const sep = separate(c, ctx.others, 0.9, dt);
       if (sep.x || sep.z) { tmp.x = c.x + sep.x; tmp.z = c.z + sep.z; ctx.col(tmp, RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
+      // Shu dislikes being near Bimo and visibly backs away if he approaches within 3.6 units
+      const bimo = ctx.others.find(o => o.kind === 'bimo');
+      if (bimo) {
+        const bdx = c.x - bimo.x, bdz = c.z - bimo.z, bd = Math.hypot(bdx, bdz);
+        if (bd > 0.05 && bd < 3.6) {
+          step(ctx, bdx / bd, bdz / bd, 2.8, dt);
+        }
+      }
     }
     let dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz);
     if (d > 22) { place(ctx); dx = P.x - c.x; dz = P.z - c.z; d = Math.hypot(dx, dz); }
     const pMoving = ctx.mv > 0.5;
     appear = Math.min(1, appear + dt / 0.45);
+
+    // Shu smells the Husk beforehand: stops, bristles, and tests the air (row 2)
+    if (ctx.huskNear && act !== 'scent' && act !== 'startle' && act !== 'pounce' && act !== 'wake') {
+      faceRight = playerRight(P);
+      setAct('scent');
+    }
 
     // the player swings: Shu arches and hops away (if she is close enough to be scared)
     if (ctx.swing && !swingSeen) { swingSeen = true; if (d < 4.5 && act !== 'startle' && act !== 'pounce' && act !== 'wake') beginStartle(ctx); }
@@ -265,7 +281,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
       if (sp > 0.4) { hx += (ux - hx) * Math.min(1, dt * 10); hz += (uz - hz) * Math.min(1, dt * 10); dir = dirOf(hx, hz); }
       if (!running && sp > RUN_ON) running = true; else if (running && sp < RUN_OFF) running = false;
       phase += dt * (running ? 16 : 11); // faster, more readable 8-frame strides
-      pick = { f: (running ? frames.run : frames.walk)[(dir + (ctx.turn || 0)) % 8][Math.floor(phase) % 8], mirror: false };
+      pick = { f: (running ? frames.run : frames.walk)[(dir + (ctx.turn || 0) + 16) % 8][Math.floor(phase) % 8], mirror: false };
 
       if (!pMoving && d < TRAIL_GAP + 0.1 && sp < 0.5) { viewDir = dir; turnAcc = 0; setAct('sit'); actDur = 3 + rnd() * 2; }
     } else {
@@ -278,7 +294,7 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
         const gaze = d > 0.3 ? dirOf(dx, dz) : viewDir;
         turnAcc += dt * 10;
         while (turnAcc >= 1) { turnAcc -= 1; if (viewDir !== gaze) { const diff = (gaze - viewDir + 8) % 8; viewDir = (viewDir + (diff <= 4 ? 1 : 7)) % 8; } }
-        const R = row(variant), v = SIT_VIEW[(viewDir + (ctx.turn || 0)) % 8];
+        const R = row(variant), v = SIT_VIEW[(viewDir + (ctx.turn || 0) + 16) % 8];
         pick = { f: R[v[0] < 0 ? R.length - 1 : Math.min(v[0], R.length - 1)], mirror: !!v[1] };
         if (actT > actDur) nextIdle(ctx);
       } else if (act === 'look') {
@@ -287,6 +303,11 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
         const i = Math.min(R.length - 1, Math.floor(actT / actDur * R.length));
         pick = { f: R[i], mirror: lookingRight !== ROW_FACES_RIGHT[lookRow] };
         if (actT > actDur) { viewDir = dirOf(dx, dz); setAct('sit'); }
+      } else if (act === 'scent') {
+        const R = row(2);
+        const i = Math.min(R.length - 1, Math.floor((actT % actDur) / actDur * R.length));
+        pick = { f: R[i], mirror: lookingRight !== ROW_FACES_RIGHT[2] };
+        if (actT > actDur && !ctx.huskNear) { viewDir = dirOf(dx, dz); setAct('sit'); }
       } else if (act === 'groom') {
         const R = row(5), i = actT < 0.35 ? 0 : 1 + (Math.floor((actT - 0.35) * 5) % 4);
         pick = { f: R[i], mirror: lookingRight !== ROW_FACES_RIGHT[5] };

@@ -56,6 +56,8 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
       critters: ctx.critters,
       pois: ctx.pois,
       lamps: ctx.lamps,
+      others: ctx.others,
+      huskNear: ctx.huskNear,
       events,
     });
     lastIntent = intent;

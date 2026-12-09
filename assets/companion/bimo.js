@@ -215,7 +215,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
         else if (running && !ctx.playerRun && speed < RUN_OFF) running = false;
         phase += dt * (running ? 14 : 10);
         const set = running ? frames.run : frames.walk;
-        const f = set[(dir + (ctx.turn || 0)) % 8][Math.floor(phase) % 8];
+        const f = set[(dir + (ctx.turn || 0) + 16) % 8][Math.floor(phase) % 8];
         pick = { f, mirror: false, unit: BODY_HEIGHT / Math.max(1, f.boxH) };
         hop = Math.abs(Math.sin(phase * Math.PI / 4)) * (running ? 0.035 : 0.018);
       } else {
@@ -334,7 +334,7 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
       // All eight direction folders are used for both gaits, including left/right.
       // The original profile atlas rows are preserved for their separate trot/burst behaviours.
       const set = running ? frames.run : frames.walk;
-      const f = set[(dir + (ctx.turn || 0)) % 8][Math.floor(phase) % 8];
+      const f = set[(dir + (ctx.turn || 0) + 16) % 8][Math.floor(phase) % 8];
       // Per-frame alpha height normalization keeps Bimo's visible body size stable
       // across directions and between the walk and run sheets.
       pick = { f, mirror: false, unit: BODY_HEIGHT / Math.max(1, f.boxH) };
