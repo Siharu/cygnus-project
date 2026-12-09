@@ -340,7 +340,7 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
 // soft procedural calls; routed through the Effects bus under master gain
-const SFX={croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]]};
+const SFX={croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]],page:[[0,.06,1650],[.04,.08,2250]]};
 let sfxBuf=null;
 function sfx(kind,v){if(!AC||muted||v<=.02||st!=1)return;try{
  if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}

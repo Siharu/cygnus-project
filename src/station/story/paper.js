@@ -4,8 +4,11 @@ const BOOK_IMG = {
   spread: new URL('../../../assets/game/journal/book_spread.png', import.meta.url).href,
   single: new URL('../../../assets/game/journal/book_single.png', import.meta.url).href,
 };
+export const PAGE_FLIP_IMG = new URL('../../../assets/game/journal/page_flip.png', import.meta.url).href;
+let flipPreloaded = false;
 
 export function createBookCover(mode) {
+  if (!flipPreloaded) { flipPreloaded = true; const pf = new Image(); pf.src = PAGE_FLIP_IMG; }
   const spread = mode === 'spread';
   const wrap = document.createElement('div');
   wrap.className = 'cover';

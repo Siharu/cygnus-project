@@ -60,6 +60,7 @@ export function createGame(api) {
     openMap(keep) { for (const m of [1, 2, 3, 4]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
+    sfx(k, v) { api.sfx?.(k, v); },
     use(id) { const d = story.useItem(id); if (d) ui.notify('Used: ' + d.n + (effects(d).length ? ' · ' + effects(d).join(' · ') : '')); },
     savePrefs() { try { storage.setItem(PREFS, JSON.stringify(S().settings)); } catch { /* no storage */ } },
     toggleMute() { const t = S().settings; t.mute = !t.mute; game.applySettings(); game.savePrefs(); ui?.notify(t.mute ? 'Sound off.' : 'Sound on.'); },
@@ -229,7 +230,12 @@ export function createGame(api) {
     const kb = S().settings.keys || {};
     const hit = KEY_ACT.find(([id]) => codeMatches(e.code, kb[id]));
     if (hit) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (hit[0] !== 'sneak' && hit[0] !== 'scout') api.closeOld(); ui.act(hit[1]); } return; }
-    if (ui.screen) { e.stopImmediatePropagation(); if (e.code === 'Escape' || codeMatches(e.code, kb.act || 'KeyE')) ui.close(); return; }
+    if (ui.screen) {
+      e.stopImmediatePropagation();
+      if (ui.screen === 'log' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); if (!e.repeat) ui.act(e.code === 'ArrowLeft' ? 'pg:prev' : 'pg:next'); return; }
+      if (e.code === 'Escape' || codeMatches(e.code, kb.act || 'KeyE')) ui.close();
+      return;
+    }
     if (codeMatches(e.code, kb.quick || 'KeyQ') && !e.repeat && S().quick) game.use(S().quick);
   }, true);
 

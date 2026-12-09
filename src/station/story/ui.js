@@ -7,7 +7,7 @@ import { kindOf, effects, kindsPresent, createFeed } from './items.js';
 import { keyLabel } from './controls.js';
 import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
 import { picture, questionPicture } from './art.js';
-import { createBookCover } from './paper.js';
+import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { forumView, quoteText } from './forum.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -99,8 +99,10 @@ export function createUI(game) {
       arg.pic = !sel ? null : sel.q ? questionPicture() : sel.n ? picture(sel.n) : null;
       const tabs = have.map(s => btn('tab:' + s, s + (s !== tab && entries(s).some(fresh) ? ' <i>●</i>' : ''), s === tab ? 'on' : '')).join('');
       const index = (tab === 'Network' && 'OP-09' in S.done ? btn('open:report', '+ Field report', 'new') : '') + list.map(e => btn('sel:' + e.key, esc(e.title) + (fresh(e) ? ' <i>new</i>' : ''), e === sel ? 'on' : '')).join('');
-      const at = list.indexOf(sel) * 2 + 2;
-      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<span class="num">' + at + '</span>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<span class="num">' + (at + 1) + '</span>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
+      const idx = list.indexOf(sel), at = idx * 2 + 2;
+      const prevBtn = idx > 0 ? btn('pg:prev', '‹ Prev', 'pg-nav prev') : '';
+      const nextBtn = idx >= 0 && idx < list.length - 1 ? btn('pg:next', 'Next ›', 'pg-nav next') : '';
+      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -160,6 +162,38 @@ export function createUI(game) {
 
   const narrow = () => innerWidth < 700 && innerHeight > innerWidth;
   const books = {};
+  let flipTimer = null, pendingFlip = 0;
+  function stopFlip() {
+    if (flipTimer) { clearInterval(flipTimer); flipTimer = null; }
+    root.querySelector('.flip-leaf')?.remove();
+  }
+  function playFlip(dir) {
+    stopFlip();
+    if (!dir || screen !== 'log') return;
+    game.sfx?.('page', 0.45);
+    const reduced = document.body.classList.contains('calm-ui') || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (reduced) return;
+    const b = root.querySelector('.book'); if (!b) return;
+    const leaf = document.createElement('div');
+    leaf.className = 'flip-leaf' + (dir < 0 ? ' rev' : '');
+    if (b.classList.contains('spread')) {
+      leaf.style.backgroundImage = `url("${PAGE_FLIP_IMG}")`;
+      let f = dir > 0 ? 0 : 5;
+      const step = dir > 0 ? 1 : -1;
+      const show = i => { leaf.style.backgroundPosition = `${-i * 900}px 0`; };
+      show(f);
+      b.append(leaf);
+      flipTimer = setInterval(() => {
+        f += step;
+        if (f < 0 || f > 5) { stopFlip(); return; }
+        show(f);
+      }, 42);
+    } else {
+      leaf.classList.add('single-sweep');
+      b.append(leaf);
+      flipTimer = setTimeout(() => stopFlip(), 210);
+    }
+  }
   // the book is laid out at a fixed size and scaled to the window, so it never gets clipped
   function fit() {
     const b = root.querySelector('.book'); if (!b) return;
@@ -173,10 +207,12 @@ export function createUI(game) {
     const f = b.querySelector('figure');
     if (f && arg.pic) { f.append(arg.pic.el); const c = document.createElement('figcaption'); c.textContent = arg.pic.caption; f.append(c); } else f?.remove();
     fit();
+    if (pendingFlip) { const d = pendingFlip; pendingFlip = 0; playFlip(d); }
   }
   addEventListener('resize', () => { const b = root.querySelector('.book'); if (!b) return; if (b.classList.contains('single') !== narrow()) draw(); else fit(); });
   function draw() {
     if (!screen) return;
+    stopFlip();
     const keep = ['main', '.list', '.page'].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
     root.innerHTML = SCREENS[screen](); root.className = 's-' + screen;
     if (screen === 'log') bind();
@@ -189,10 +225,10 @@ export function createUI(game) {
     if (name === 'report' || name === 'terminal') arg.connected = game.connected();
     if (name === 'menu') arg.atStation = game.connected();
     if (name === 'map') game.openMap();
-    if (name === 'log') game.logOpened();
+    if (name === 'log') { game.logOpened(); game.sfx?.('page', 0.35); }
     draw();
   }
-  function close() { document.body.classList.remove('on-chart', 'on-book', 'on-screen'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
+  function close() { stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
 
   function act(a) {
     const [k, v, w] = a.split(':'), S = story.S;
@@ -201,8 +237,28 @@ export function createUI(game) {
     if (k === 'open') return screen === v ? close() : open(v);
     if (k === 'sneak') return game.toggleSneak();
     if (k === 'scout') return game.scout();
-    if (k === 'tab') { arg.tab = v; arg.sel = null; arg.theory = false; }
-    else if (k === 'sel') { arg.sel = a.slice(4); arg.theory = false; }
+    if (k === 'tab') {
+      if (v === arg.tab) return;
+      const oldI = SECTIONS.indexOf(arg.tab), newI = SECTIONS.indexOf(v);
+      pendingFlip = (oldI >= 0 && newI < oldI) ? -1 : 1;
+      arg.tab = v; arg.sel = null; arg.theory = false;
+    }
+    else if (k === 'sel') {
+      const nextKey = a.slice(4);
+      if (nextKey === arg.sel) return;
+      const list = arg.tab ? entries(arg.tab) : [];
+      const oldI = list.findIndex(e => e.key === arg.sel), newI = list.findIndex(e => e.key === nextKey);
+      pendingFlip = (oldI >= 0 && newI >= 0 && newI < oldI) ? -1 : 1;
+      arg.sel = nextKey; arg.theory = false;
+    }
+    else if (k === 'pg') {
+      const list = arg.tab ? entries(arg.tab) : [];
+      const cur = list.findIndex(e => e.key === arg.sel);
+      const step = v === 'prev' ? -1 : 1, ni = cur + step;
+      if (cur < 0 || ni < 0 || ni >= list.length) return;
+      pendingFlip = step;
+      arg.sel = list[ni].key; arg.theory = false;
+    }
     else if (k === 'theory') arg.theory = true;
     else if (k === 'tabopen') return open('log', { tab: v });
     else if (k === 'pin') { const n = find(a.slice(4)); n.pinned = !n.pinned; }

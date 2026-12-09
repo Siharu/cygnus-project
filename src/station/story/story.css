@@ -75,7 +75,7 @@ kbd{font:8px Silk,monospace;color:#15110a;background:#e8dcb8;text-shadow:none;pa
 #sui .book{position:absolute;left:50%;top:50%;width:980px;height:640px;transform:translate(-50%,-50%) scale(var(--s,1));color:#231818}
 #sui .cover{position:absolute;left:10px;top:40px;width:900px;height:580px;pointer-events:none;filter:drop-shadow(6px 8px 0 #080308b8)}
 #sui .cover-img,#sui .cover-fallback{display:block;width:100%;height:100%;image-rendering:pixelated}
-#sui .pg{position:absolute;top:86px;height:486px;width:350px;display:flex;flex-direction:column;min-height:0}
+#sui .pg{position:absolute;top:86px;height:470px;width:350px;display:flex;flex-direction:column;min-height:0}
 #sui .pg.left{left:84px}#sui .pg.right{left:492px;width:338px}
 #sui .book h2{margin:0;padding-bottom:6px;font:700 23px Silk,monospace;text-transform:uppercase;letter-spacing:.04em;color:#3a1d14;border-bottom:2px solid #583e30aa}
 #sui .book .list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;padding:12px 2px;min-height:0;flex:1}
@@ -98,7 +98,17 @@ kbd{font:8px Silk,monospace;color:#15110a;background:#e8dcb8;text-shadow:none;pa
 #sui .book .acts button,#sui .book .page>button{background:#292631;color:#ece2dc;border:2px solid #0a0a18;box-shadow:inset 0 2px 0 #785e5a,2px 2px 0 #0a0a18;font-size:14px;padding:4px 11px}
 #sui .book .acts button:hover,#sui .book .page>button:hover{background:#3a2b25;box-shadow:inset 0 2px 0 #ab826e,2px 2px 0 #0a0a18}
 #sui .book .txt{background:#e7d9b8;color:#231818;border:2px solid #3a2b25;margin-top:8px}
-#sui .num{position:absolute;bottom:-6px;font:8px Silk,monospace;color:#583e30}#sui .right .num{right:6px}#sui .left .num{left:44px}
+#sui .pg-foot{display:flex;align-items:center;justify-content:space-between;padding-top:4px;min-height:20px}
+#sui .left .pg-foot{justify-content:flex-start;gap:14px}
+#sui .right .pg-foot{justify-content:flex-end;gap:14px}
+#sui .num{position:static;font:8px Silk,monospace;color:#583e30}
+#sui .book .pg-nav{font:8px Silk,monospace;color:#583e30;padding:3px 7px;border:1.5px solid #583e3077;background:#d8c49966}
+#sui .book .pg-nav:hover{color:#231818;border-color:#0a0a18;background:#e7d9b8}
+#sui .flip-leaf{position:absolute;left:10px;top:40px;width:900px;height:580px;z-index:4;pointer-events:none;background-size:5400px 580px;background-repeat:no-repeat;image-rendering:pixelated}
+#sui .single .flip-leaf.single-sweep{left:48px;top:86px;width:306px;height:518px;background:#d4c094;border:2px solid #0a0a18;box-shadow:-6px 0 0 #1b161f66;transform-origin:left center;animation:pgSweep .2s steps(4,end) forwards}
+#sui .single .flip-leaf.single-sweep.rev{transform-origin:right center;box-shadow:6px 0 0 #1b161f66;animation-name:pgSweepRev}
+@keyframes pgSweep{0%{transform:scaleX(1)}60%{transform:scaleX(.35);background:#b09668}100%{transform:scaleX(0);opacity:0}}
+@keyframes pgSweepRev{0%{transform:scaleX(0);opacity:.9}40%{transform:scaleX(.45);background:#b09668}100%{transform:scaleX(1);opacity:0}}
 #sui .book .tabs{position:absolute;left:872px;top:92px;display:flex;flex-direction:column;gap:8px;z-index:2}
 #sui .book .tabs button{width:96px;height:42px;text-align:left;padding:0 10px 0 12px;font:16px Pix,monospace;color:#231818;background:#a7885a;border:2px solid #0a0a18;border-left:0;box-shadow:inset 4px 0 0 #583e30,inset 0 2px 0 #cb9e6e,inset 0 -3px 0 #583e30,4px 4px 0 #080308a8}
 #sui .book .tabs button:hover{width:104px}
