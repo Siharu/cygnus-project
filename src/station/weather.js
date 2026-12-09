@@ -157,7 +157,8 @@ export function createWeather({ T, sc, FXK }) {
     set(n, h) { if (!S[n]) return false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
   };
   for (const k of NUM) W[k] = s0[k];
-  // save / load: state name, time left, held flag, wetness. Smoothed values snap to the state on load (no per-frame data).
+  const opts = { rain: true, density: 1, flashes: true };
+  W.setOpts = o => { if (o) Object.assign(opts, o); };
   W.save = () => ({ name, timer: +timer.toFixed(1), wet: +W.wet.toFixed(3) });
   W.load = d => {
     if (!d || typeof d !== 'object' || !S[d.name] || forced) return false;
@@ -284,7 +285,7 @@ export function createWeather({ T, sc, FXK }) {
     if (T0.bolt && W.rain > .55) { nextBolt -= dt * T0.bolt; if (nextBolt <= 0) { strike(t, T0.bolt >= 1 && Math.random() < .33); nextBolt = 8 + Math.random() * 22; } }
     let fl = 0; const age = t - boltAt;
     if (age < 2.5) for (const p of pulses) { const d = age - p.at; if (d >= 0) fl += p.a * Math.min(1, d / .025) * (.8 * Math.exp(-d / .09) + .2 * Math.exp(-d / .5)); } // sharp rise, soft afterglow
-    W.flash = Math.min(1, fl) * (ctx.out ? 1 : .25);
+    W.flash = opts.flashes ? Math.min(1, fl) * (ctx.out ? 1 : .25) : 0;
 
     // the surroundings change over a second or two when you walk (or climb) from one place into another
     const to = ctx.air || AIR, ka = 1 - Math.exp(-dt / .8);
@@ -292,7 +293,7 @@ export function createWeather({ T, sc, FXK }) {
 
     // rain + splashes
     const swell = 1 + .12 * Math.sin(t * .17) + .07 * Math.sin(t * .47 + 2); // the downpour thickens and eases
-    const rn = ctx.out ? W.rain * W.air.shelter * swell : 0, on = rn > .03, pc = ctx.persp;
+    const rn = ctx.out && opts.rain ? W.rain * W.air.shelter * swell * Math.max(0, Math.min(1, opts.density)) : 0, on = rn > .03, pc = ctx.persp;
     let cu = (ctx.cx - ctx.cz) * .7071, cv = -(ctx.cx + ctx.cz) * .4082, floor = 0;
     if (pc) {                                       // low camera: centre the rain a little way down the line of sight
       pc.cam.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1;

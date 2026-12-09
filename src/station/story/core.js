@@ -4,13 +4,43 @@ import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS } from './content.js';
 export const SAVE_VERSION = 1, BUILD = 'act1-2026.11.30';
 export const BAG_SLOTS = 12, STACK = 5, SLOTS = ['slot1', 'slot2', 'slot3'];
 // device preferences: also kept outside the save (game.js), so they survive new games and slot loads
-export const DEFAULT_SETTINGS = { text: 1, hud: 1, calm: false, vol: 1, mute: false, gfx: 1.5 };
+export const DEFAULT_KEYS = {
+  up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
+  run: 'ShiftLeft', swing: 'Space', roll: 'KeyV', act: 'KeyE',
+  rest: 'KeyR', log: 'Tab', bag: 'KeyB', map: 'KeyG',
+  sneak: 'KeyC', scout: 'KeyF', quick: 'KeyQ', menu: 'KeyO',
+  compass: 'KeyN', mute: 'KeyM', help: 'KeyH',
+};
+export const DEFAULT_SETTINGS = {
+  text: 1, hud: 1, calm: false, vol: 1, mute: false, gfx: 1.5,
+  volAmb: 1, volRadio: 1, volSfx: 1,
+  bright: 1,
+  fxRain: true, fxFlash: true, fxGlitch: true, fxSway: true,
+  qWeather: 1, qShadows: true, qHalos: true,
+  outline: true,
+  pauseBlur: true,
+  keys: { ...DEFAULT_KEYS },
+};
+export function cloneSettings(src) {
+  const s = src && typeof src === 'object' ? src : {};
+  const out = { ...DEFAULT_SETTINGS, ...s };
+  out.keys = { ...DEFAULT_KEYS, ...(s.keys && typeof s.keys === 'object' ? s.keys : {}) };
+  return out;
+}
+export function applyCalmPreset(settings, on) {
+  settings.calm = !!on;
+  settings.fxRain = !on;
+  settings.fxFlash = !on;
+  settings.fxGlitch = !on;
+  settings.fxSway = !on;
+  return settings;
+}
 const RANK = { unknown: 0, reported: 1, scouted: 2, visited: 3, verified: 4 };
 
 export function fresh() {
   return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [],
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
-    companion: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: { ...DEFAULT_SETTINGS } };
+    companion: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings() };
 }
 
 export function createStory(state = fresh(), on = () => {}) {
@@ -145,7 +175,7 @@ export function migrate(s) {
   if (!Array.isArray(s.notes) || !Array.isArray(s.msgs) || !Array.isArray(s.bag) || !s.player || !s.flags) return null;
   const base = fresh(), out = Object.assign(base, s);
   out.flags.searched ||= {};
-  out.settings = { ...DEFAULT_SETTINGS, ...(s.settings && typeof s.settings === 'object' ? s.settings : {}) }; // older saves lack the newer options
+  out.settings = cloneSettings(s.settings); // older saves lack the newer options
   out.bag = out.bag.filter(i => i && typeof i.id === 'string').map(i => ({ ...i, qty: Math.max(1, Math.min(STACK, Math.floor(+i.qty) || 1)) }));
   const uniq = a => [...new Map(a.map(x => [x.id, x])).values()];
   out.notes = uniq(out.notes); out.msgs = uniq(out.msgs); out.saveVersion = SAVE_VERSION;
@@ -169,4 +199,18 @@ export function createSaves(storage, prefix = 'drifter.') {
     list: () => ['auto', 'backup', ...SLOTS].map(k => ({ key: k, state: read(k), corrupt: !!raw(k) && !read(k) })),
     latest: () => read('auto') || read('backup'),
   };
+}
+export function exportSaveData(state) {
+  return JSON.stringify(Object.assign({}, state, { savedAt: new Date().toISOString() }), null, 2);
+}
+export function parseSaveImport(text) {
+  if (typeof text !== 'string' || !text.trim()) return { ok: false, state: null, error: 'The file is empty.' };
+  try {
+    const raw = JSON.parse(text);
+    const state = migrate(raw);
+    if (!state) return { ok: false, state: null, error: 'That file is not a valid save for this build.' };
+    return { ok: true, state, error: null };
+  } catch {
+    return { ok: false, state: null, error: 'Could not read JSON from that file.' };
+  }
 }

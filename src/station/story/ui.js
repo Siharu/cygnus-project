@@ -1,10 +1,11 @@
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
 import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES } from './content.js';
-import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS } from './core.js';
+import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport } from './core.js';
 import { unlocks, openQuestions } from './guide.js';
 import { icon, itemIcon, onArt, loadArt } from './icons.js';
 import { kindOf, effects, kindsPresent, createFeed } from './items.js';
-import { KEYS, TAPS, known } from './controls.js';
+import { keyLabel } from './controls.js';
+import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
 import { picture, questionPicture } from './art.js';
 import { paintBook } from './paper.js';
 import { forumView, quoteText } from './forum.js';
@@ -18,9 +19,6 @@ const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you f
 const MAP_HELP = 'Drag to pan. Pinch or scroll to zoom. Select a mark for its source. Double-click to drop a pin (up to 5).<br>? reported · ◌ scouted · ● visited · ✔ verified';
 const NEEDS = { log: 'log', bag: 'bag', map: 'map' };
 const MENU_TABS = ['Saves', 'Audio', 'Display', 'Controls'], MENU_ICON = { Saves: 'save', Audio: 'audio', Display: 'display', Controls: 'controls' };
-const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-const fsSupported = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true); };
-const fsOn = () => !!fsEl();
 const STATUS = ['unverified', 'reported', 'observed', 'corroborated', 'contradicted', 'field-verified'];
 const TYPES = ['discovery', 'hazard', 'missing person', 'route update', 'survivor sighting', 'correction'];
 
@@ -144,24 +142,17 @@ export function createUI(game) {
     menu() {
       const t = story.S.settings, tab = MENU_TABS.includes(arg.tab) ? arg.tab : 'Saves';
       const tabs = MENU_TABS.map(n => btn('mtab:' + n, icon(MENU_ICON[n]) + n, n === tab ? 'on' : '')).join('');
-      const slider = (key, label, min, max, step, val, fmt) => `<div class="set"><label for="s-${key}">${label}</label><input type="range" id="s-${key}" data-range="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><output for="s-${key}">${fmt(val)}</output></div>`;
-      const pc = v => v + '%';
       let body;
-      if (tab === 'Audio') body = slider('vol', 'Master volume', 0, 100, 5, Math.round(t.vol * 100), pc) + `<p>${btn('set:mute', icon('audio') + (t.mute ? 'Sound is off' : 'Sound is on'), t.mute ? 'warn' : '')}</p><p class="dim">Wind, river, rain, the relay hum and small sounds share this one volume. <kbd>M</kbd> mutes.</p>`;
-      else if (tab === 'Display') {
-        const gfx = (v, label) => btn('set:gfx:' + v, label, t.gfx === v ? 'on' : '');
-        body = `<h3>Screen</h3><p>${fsSupported() ? btn('fs', fsOn() ? 'Leave fullscreen' : 'Fullscreen') : '<span class="dim">Fullscreen is not available in this browser.</span>'}</p>` +
-          `<h4>Render sharpness</h4><p>${gfx(1, 'Light 1×')}${gfx(1.5, 'Standard 1.5×')}${gfx(2, 'Sharp 2×')}</p><p class="dim">Lower is easier on phones and older machines. Takes effect at once.</p>` +
-          `<h3>Readability</h3>` + slider('text', 'Text size', 85, 130, 5, Math.round(t.text * 100), pc) + slider('hud', 'HUD size', 85, 130, 5, Math.round(t.hud * 100), pc) +
-          `<p>${btn('set:calm', 'Reduced screen effects: ' + (t.calm ? 'on' : 'off'))}</p><p>${btn('resetset', arg.rs ? 'Press again to reset' : 'Reset settings', arg.rs ? 'warn' : '')}</p>`;
-      } else if (tab === 'Controls') {
-        const list = (touch ? TAPS : KEYS).filter(k => known(k, game.unlocked()));
-        body = `<dl class="keys">${list.map(k => `<dt><kbd>${esc(k[0])}</kbd></dt><dd>${esc(k[1])}</dd>`).join('')}</dl><p class="dim">${touch ? 'Touch controls.' : 'Keys are fixed in this build. Rebinding is not available.'}</p>`;
-      } else {
+      if (tab === 'Audio') body = renderAudioSection(t);
+      else if (tab === 'Display') body = renderDisplaySection(t, { confirmReset: !!arg.rs });
+      else if (tab === 'Controls') body = renderControlsSection(t, { touch, unlocked: game.unlocked(), listening: arg.listening, rebindMsg: arg.rebindMsg || '' });
+      else {
         const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
           const info = st ? `${OBJECTIVES.find(o => !(o.id in st.done))?.title || 'Act one complete'} · ${when(st.play)} · ${esc(new Date(st.savedAt).toLocaleString())}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
           return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
-        body = (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal.</p>') + saves.list().map(row).join('') + `<p>${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</p>`;
+        body = (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal. Autosave runs after discoveries and area changes.</p>') +
+          saves.list().map(row).join('') +
+          `<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`;
       }
       return frame('SAVE AND SETTINGS', tabs, body, 'menu');
     },
@@ -219,9 +210,29 @@ export function createUI(game) {
     else if (k === 'hyp') { const cites = [...root.querySelectorAll(`[data-cite="${v}"]:checked`)].map(i => i.value); if (!story.hypothesis(v, root.querySelector('#hy-' + v).value, cites)) return notify('A theory needs words and at least one record.'); arg.theory = false; }
     else if (k === 'item') { arg.item = v; arg.drop = null; }
     else if (k === 'cat') { arg.cat = v; arg.drop = null; }
-    else if (k === 'mtab') { arg.tab = v; arg.confirm = arg.rs = false; }
-    else if (k === 'fs') { const d = document.documentElement; try { const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); p?.catch?.(() => notify('The browser blocked fullscreen.')); } catch { notify('The browser blocked fullscreen.'); } return; }
-    else if (k === 'resetset') { if (!arg.rs) arg.rs = true; else { Object.assign(S.settings, DEFAULT_SETTINGS); arg.rs = false; game.applySettings(); game.savePrefs(); notify('Settings reset.'); } }
+    else if (k === 'mtab') { arg.tab = v; arg.confirm = arg.rs = false; arg.listening = null; arg.rebindMsg = ''; }
+    else if (k === 'export') {
+      try {
+        const blob = new Blob([exportSaveData(game.snapshot())], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'a-different-sky-save.json';
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        notify('Save exported.');
+      } catch { notify('Could not export save.'); }
+      return;
+    }
+    else if (k === 'import') {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+      inp.onchange = () => {
+        const f = inp.files?.[0]; if (!f) return;
+        f.text().then(txt => {
+          const res = parseSaveImport(txt);
+          if (!res.ok) return notify(res.error);
+          if (!saves.write('auto', res.state)) return notify('Could not store imported save.');
+          notify('Save imported. Reloading…'); game.load('auto');
+        }, () => notify('Could not read that file.'));
+      };
+      inp.click(); return;
+    }
     else if (k === 'use') game.use(v);
     else if (k === 'quick') { S.quick = v; game.mark(); }
     else if (k === 'drop') { if (arg.drop !== v) arg.drop = v; else { arg.drop = null; const it = S.bag.find(i => i.id === v), nm = it && story.itemDef(it).n; if (story.removeItem(v)) notify('Left behind: ' + nm); } }
@@ -256,8 +267,35 @@ export function createUI(game) {
     draw();
   }
   const sliderVal = r => +r.value / 100;
-  root.addEventListener('input', e => { const r = e.target.closest?.('[data-range]'); if (!r) return; const o = r.nextElementSibling; if (o) o.textContent = r.value + '%'; if (r.dataset.range === 'vol') { story.S.settings.vol = sliderVal(r); game.applySettings(); game.savePrefs(); } });
-  root.addEventListener('change', e => { const r = e.target.closest?.('[data-range]'); if (!r || r.dataset.range === 'vol') return; story.S.settings[r.dataset.range] = sliderVal(r); game.applySettings(); game.savePrefs(); });
+  root.addEventListener('input', e => {
+    const r = e.target.closest?.('[data-set-range]'); if (!r) return;
+    const o = r.nextElementSibling, k = r.dataset.setRange;
+    if (o) o.textContent = r.value + '%';
+    if (k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'bright') {
+      story.S.settings[k] = sliderVal(r); game.applySettings(); game.savePrefs();
+    }
+  });
+  root.addEventListener('change', e => {
+    const r = e.target.closest?.('[data-set-range]'); if (!r) return;
+    const k = r.dataset.setRange;
+    story.S.settings[k] = sliderVal(r); game.applySettings(); game.savePrefs();
+  });
+  root.addEventListener('click', e => {
+    const sb = e.target.closest?.('[data-set-act]'); if (!sb) return;
+    sb.blur();
+    const res = applySettingAction(story.S.settings, sb.dataset.setAct, { confirmReset: !!arg.rs, listening: arg.listening });
+    if ('confirmReset' in res) arg.rs = res.confirmReset;
+    if ('listening' in res) arg.listening = res.listening;
+    if ('rebindMsg' in res) arg.rebindMsg = res.rebindMsg;
+    if (res.fs) {
+      const d = document.documentElement;
+      try { const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); p?.catch?.(() => notify('The browser blocked fullscreen.')); } catch { notify('The browser blocked fullscreen.'); }
+      return;
+    }
+    if (res.notice) notify(res.notice);
+    if (res.changed) { game.applySettings(); game.savePrefs(); }
+    if (res.redraw) draw();
+  });
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (screen === 'menu') draw(); });
   for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { b.blur(); act(b.dataset.a); } });
 
@@ -270,7 +308,7 @@ export function createUI(game) {
     info.innerHTML = `<b>${esc(it.name)}</b><br>${it.state === 'pin' ? 'My own mark.' : it.state === 'me' ? 'Where I am.' : 'State: ' + it.state + (it.source ? '<br>Source: ' + esc(it.source) : '') + (PLACES[it.id]?.onOldMap ? '<br>On the station sheet.' : '<br>Not on the station sheet.') + (it.optional ? '<br>Optional ground in this act.' : '') + linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
   };
 
-  const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>H</kbd>');
+  const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>' + esc(keyLabel(story.S.settings.keys?.help || 'KeyH')) + '</kbd>');
   const set = (id, h) => { const d = $(id); if (d.__h !== h) { d.__h = h; d.innerHTML = h; } };
   function hudUpdate(s) {
     const now = performance.now();
@@ -282,10 +320,12 @@ export function createUI(game) {
     const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && s.tools[k]);
     const unread = SECTIONS.slice(0, 4).some(sec => entries(sec).some(fresh));
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
-    set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + TOOLS[k][1] + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>O</kbd>'}</button>`);
+    const kb = story.S.settings.keys || {};
+    const toolKey = k => keyLabel(kb[k] || TOOLS[k][1]);
+    set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + esc(toolKey(k)) + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>' + esc(keyLabel(kb.menu || 'KeyO')) + '</kbd>'}</button>`);
     const brief = (k, text) => { const f = flash[k] || (flash[k] = {}); if (f.text !== text) { f.text = text; f.until = performance.now() + 4000; } return performance.now() < f.until ? text : ''; };
     const q = story.S.bag.find(i => i.id === story.S.quick);
-    set('h-quick', brief('quick', s.tools.bag && q ? `${touch ? '' : '<kbd>Q</kbd> '}${itemIcon(q.id, story.itemDef(q), 'sm')}${esc(story.itemDef(q).n)} ×${q.qty}` : ''));
+    set('h-quick', brief('quick', s.tools.bag && q ? `${touch ? '' : '<kbd>' + esc(keyLabel(kb.quick || 'KeyQ')) + '</kbd> '}${itemIcon(q.id, story.itemDef(q), 'sm')}${esc(story.itemDef(q).n)} ×${q.qty}` : ''));
     // companion and quick item appear for a few seconds when they change, and the companion stays up while busy
     set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.mode);
     marker(s.show ? s.marker : null);
@@ -307,5 +347,13 @@ export function createUI(game) {
     }
     box.style.left = x + 'px'; box.style.top = y + 'px'; box.firstChild.style.transform = `rotate(${turn}deg)`;
   }
-  return { open, close, draw, notify, pickup, completed, announce, hudUpdate, act, get screen() { return screen; } };
+  function rebind(code) {
+    if (screen !== 'menu' || !arg.listening) return false;
+    const res = handleRebindKeydown(story.S.settings, arg.listening, code);
+    if (!res) return false;
+    arg.listening = res.listening; arg.rebindMsg = res.msg;
+    if (res.ok) { game.applySettings(); game.savePrefs(); }
+    draw(); return true;
+  }
+  return { open, close, draw, notify, pickup, completed, announce, hudUpdate, act, rebind, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
 }

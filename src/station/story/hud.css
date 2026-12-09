@@ -97,11 +97,19 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 #sui nav.tabs img.px{display:inline-block;width:18px;height:18px;vertical-align:-4px;margin-right:6px}
 #sui button.warn{background:#6b2a1c;color:#fff}
 
-/* settings: sliders, controls reference */
-#sui main.menu .set{display:grid;grid-template-columns:minmax(96px,auto) 1fr 3.4em;align-items:center;gap:10px;margin:0 0 12px}#sui main.menu .set label{margin:0}
+/* settings: sliders, controls reference, key rebinding */
+#sui main.menu .set{display:grid;grid-template-columns:minmax(108px,auto) 1fr 3.4em;align-items:center;gap:10px;margin:0 0 10px}#sui main.menu .set label{margin:0}
 #sui main.menu .set output{text-align:right;color:var(--gold)}
-#sui input[type=range]{width:100%;min-height:32px;margin:0;accent-color:#e0a642;background:none;touch-action:pan-y}
+#sui main.menu p.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 10px}
+#sui input[type=range]{width:100%;min-height:30px;margin:0;accent-color:#e0a642;background:none;touch-action:pan-y}
 #sui dl.keys{grid-template-columns:minmax(96px,auto) 1fr;gap:6px 14px;color:var(--txt)}#sui dl.keys dt{text-align:right}
 #sui dl.keys kbd{display:inline-block;min-width:1.6em;padding:1px 6px;text-align:center;border:1.5px solid #806b47;color:#e0a642;background:#080a1099}
+#sui .keygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px;margin:4px 0 10px}
+#sui .keyrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dotted #4a3a2288}
+#sui .keyrow button{min-width:64px;text-align:center;padding:2px 8px;font-size:13px}
+#sui .rebind-msg{color:#e0865a;margin:0 0 8px}
+
+/* soft survival vignette (shown only at zero food/water when effects allow) */
+#vit-vig{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,transparent 52%,rgba(4,6,10,.72) 100%)}
 
 .net{display:inline-flex;align-items:flex-end;gap:2px;height:16px}.net i{width:4px;background:#233}.net i.on{background:#7fa9a8}.net i:nth-child(1){height:20%}.net i:nth-child(2){height:40%}.net i:nth-child(3){height:60%}.net i:nth-child(4){height:80%}.net i:nth-child(5){height:100%}

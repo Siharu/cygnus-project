@@ -96,8 +96,9 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     dl.position.set(-L.dir.x * 26, 24, -L.dir.z * 26);
     if (e.vis && Math.abs(a - baked) > .045) bake(a);
     const shade = Math.min(1, .12 + .88 * W.sun + W.flash * .5);
-    shMesh.visible = e.vis; shMesh.material.opacity = shade; L.shade = e.vis ? shade : 1;
-    grp.visible = e.vis;
+    const shOn = e.vis && e.shadows !== false;
+    shMesh.visible = shOn; shMesh.material.opacity = shade; L.shade = shOn ? shade : 1;
+    grp.visible = e.vis && e.halos !== false;
 
     // lamp flicker (wind makes it worse) — runs for every light, including the forest's
     const wf = 1 + .25 * (W.windNow - 1);
