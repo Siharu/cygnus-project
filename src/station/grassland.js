@@ -40,7 +40,7 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
     add(r < .08 ? 'flower' : r < .16 ? 'broad' : 'tuft', x, z, .6 + rnd() * .35); n++;
   }
 
-  const time = { value: 0 }, windU = { value: 1 }, walker = { value: new T.Vector2(1e4, 1e4) };
+  const time = { value: 0 }, windU = { value: 1 }, windDir = { value: new T.Vector2(.82, -.57) }, walker = { value: new T.Vector2(1e4, 1e4) };
   const face = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(OFF, new T.Vector3(), new T.Vector3(0, 1, 0)));
   const meshes = Object.keys(list).map(sp => {
     const { key, h } = SPECIES[sp], items = list[sp];
@@ -49,18 +49,20 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
     const phase = new Float32Array(items.length), speed = new Float32Array(items.length), flipA = new Float32Array(items.length);
     const mat = new T.MeshBasicMaterial({ map: tex, alphaTest: .45, side: T.DoubleSide, fog: true });
     mat.onBeforeCompile = sh => {
-      sh.uniforms.uT = time; sh.uniforms.uWd = windU; sh.uniforms.uP = walker; sh.uniforms.uH = { value: h }; sh.uniforms.uWash = wash;
-      sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP;\nuniform float uH;\nuniform float uWd;\n' + WASH_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
+      sh.uniforms.uT = time; sh.uniforms.uWd = windU; sh.uniforms.uWDir = windDir; sh.uniforms.uP = walker; sh.uniforms.uH = { value: h }; sh.uniforms.uWash = wash;
+      sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uWDir;\nuniform float uH;\nuniform float uWd;\n' + WASH_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
         `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
-        // grass flattens around the player so the character stays readable
+        // grass flattens around the player and ripples in traveling downwind gust waves
         .replace('#include <begin_vertex>', `#include <begin_vertex>
  vec2 wp = instanceMatrix[3].xz;
- float gust = 0.55 + 0.45 * sin(uT * 0.12 + dot(wp, vec2(0.045, 0.03)));
- float sway = sin(uT * 0.4 - dot(wp, vec2(0.16, 0.09))) * 0.5
-            + sin(uT * 0.8 - dot(wp, vec2(0.31, 0.2)) + aPhase * 1.57) * 0.12;
- float lean = (0.35 + sway * gust) * uWd;
+ float along = dot(wp, uWDir);
+ float gust = 0.48 + 0.52 * sin(along * 0.13 - uT * 1.55 + sin(wp.x * 0.09) * 1.2);
+ float sway = sin(uT * 0.65 - along * 0.18) * 0.55
+            + sin(uT * 1.9 - dot(wp, vec2(0.31, 0.2)) + aPhase * 1.57) * 0.22 * gust;
+ float dirScreen = dot(uWDir, vec2(0.7071, -0.7071));
+ float lean = (0.32 * dirScreen + sway * (0.65 + 0.65 * gust)) * uWd;
  float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
- transformed.x += lean * 0.18 * uH * bend * aFlip;
+ transformed.x += lean * 0.22 * uH * bend * aFlip;
  vec2 w = washBend(wp - .3, uT, aPhase * 5.0 + wp.x);
  transformed.x += w.x * 1.15 * uH * bend * aFlip;
  transformed.y *= (1.0 - min(.7, w.y) * bend) * mix(0.35, 1.0, smoothstep(0.6, 2.2, distance(instanceMatrix[3].xz - 0.3, uP)));`);
@@ -86,9 +88,10 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
   });
 
   return {
+    meshes,
     count: meshes.reduce((n, m) => n + m.count, 0),
-    update(t, visible, P, wind = 1, tr = 1, tg = 1, tb = 1) {   // wind: 1 = the base sway; capped at 1.5 so storms stay gentle; tr/tg/tb dim the grass with the weather
-      time.value = t; windU.value = Math.min(1.5, wind); walker.value.set(P.x, P.z);
+    update(t, visible, P, wind = 1, tr = 1, tg = 1, tb = 1, wdx = .82, wdz = -.57) {
+      time.value = t; windU.value = Math.min(2.1, wind); windDir.value.set(wdx, wdz); walker.value.set(P.x, P.z);
       for (const m of meshes) { m.visible = visible; m.material.color.setRGB(tr, tg, tb); }
     },
   };

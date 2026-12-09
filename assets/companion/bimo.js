@@ -59,7 +59,10 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.renderOrder = 1;
   shadow.visible = false;
-  sc.add(shadow, mesh);
+  const castGeo = new T.PlaneGeometry(1, 1).translate(0, .45, 0).rotateX(-Math.PI / 2);
+  const castSh = new T.Mesh(castGeo, new T.MeshBasicMaterial({ map: blankTexture, color: 0x040712, alphaTest: .08, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+  castSh.frustumCulled = false; castSh.renderOrder = 1; castSh.visible = false;
+  sc.add(shadow, castSh, mesh);
 
   // Use an upright front-facing source pose as the reference for the original atlas
   // actions. Directional movement frames receive their own alpha-height scale below.
@@ -452,13 +455,24 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
     shadow.position.set(c.x, 0.035 + elevation, c.z);
     shadow.scale.set(1.55 * K, 0.88 * K, 1);
     shadow.material.opacity = 0.78 * (ctx.shade == null ? 1 : ctx.shade) * appear * Math.max(0.35, 1 - hop * 2);
+    const co = (ctx.castOpacity || 0) * appear;
+    castSh.visible = co > .01 && !ctx.indoors;
+    if (castSh.visible) {
+      castSh.material.map = f.tex;
+      castSh.material.opacity = co;
+      castSh.position.set(c.x, 0.042 + elevation, c.z);
+      castSh.rotation.y = (ctx.shadowAng ?? 0) - Math.PI / 2;
+      castSh.scale.set(pick.mirror ? -width : width, 1, height * 1.28);
+    }
   }
 
   return {
     update,
     mesh,
+    sh: shadow,
+    castSh,
     pet,
-    hide() { mesh.visible = shadow.visible = false; },
+    hide() { mesh.visible = shadow.visible = castSh.visible = false; },
     get state() {
       return { mode, act, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move', brain: driver.debug };
     }

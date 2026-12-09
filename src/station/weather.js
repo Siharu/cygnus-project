@@ -1,43 +1,24 @@
 // ===== DRIFTER — WEATHER =====
 // Dynamic weather for the station and Silvan: clear -> overcast -> mist -> drizzle -> rain -> storm.
-// The state machine drifts between conditions on its own; every value main.js reads is smoothed,
-// so the sky, fog, light, wind, rain and sound all fade between states over about 15 seconds.
-//
-//   main.js reads (WX = createWeather(...)):
-//     WX.fogT/fogW/fogM   fog colour target / blend / density multiplier
-//     WX.amb              sprite tint multiplier [r,g,b]
-//     WX.hemi, WX.sun     hemisphere / directional light multipliers
-//     WX.windNow          gusting wind strength (1 = the original grass sway)
-//     WX.mist, WX.shaft   mist sprite / moonbeam opacity multipliers
-//     WX.rain, WX.wet     rain intensity 0..1 / how wet the ground is 0..1
-//     WX.scatter          0..1.2 how much the air scatters light (fog, rain)
-//     WX.flash            lightning flash 0..1
-//     WX.wa               wind sound multiplier
-//     WX.air              the current place's smoothed rain exposure and sound mix (see AIR)
-//
-//   One weather state serves every map. A map that needs different treatment exports `air`:
-//     { shelter, hiss, patter, roar, wind, floor, splash: [x0, z0, x1, z1] }
-//   shelter scales visible rain and rain sound (tree cover); hiss / patter / roar / wind shape the sound of the
-//   surroundings; floor is the lowest ground the rain reaches and splash limits ground rings (both low-camera shots).
-//     WX.label            HUD name
-//
-//   Debug / testing:  ?weather=clear|cloudy|mist|drizzle|rain|storm  holds one condition
-//                     __W.WX.set('storm')  switches at runtime (add true to hold it)
-//   Rain streak and splash counts follow ?fx= (see FXT in main.js).
+// Upgraded physical rain & wind atmosphere:
+//   - 3-tier instanced raindrop ribbon quads (far downpour sheet, mid tapered droplets with bright leading heads,
+//     foreground wind-whipped streaks) lit dynamically by nearby lamps & beacon!
+//   - Dual-ring expanding ground & puddle splashes with upward impact crown bounce and warm lamp tint!
+//   - Windborne floating spores / forest leaves / rain-spray gusts drifting across the air!
 
 const S = {
   clear:   { label: 'CLEAR', cloud: 0.1,    rain: 0,   fogM: 1,    fogW: 0,   fogT: [.094, .157, .212], amb: [1, 1, 1],       hemi: 1,   sun: 1,   wind: 1,   mist: 1,    shaft: 1,   wet: 0,  bolt: 0 },
   cloudy:  { label: 'CLOUDY', cloud: 0.62, rain: 0,   fogM: 1.08, fogW: .4,  fogT: [.075, .125, .17],  amb: [.84, .88, .94],  hemi: .72, sun: .36, wind: 1.3, mist: 1.15, shaft: .35, wet: 0,  bolt: 0 },
   overcast:{ label: 'OVERCAST', cloud: .97, rain: 0, fogM: 1.15, fogW: .5, fogT: [.07, .11, .15], amb: [.68, .74, .85], hemi: .6, sun: .2, wind: 1.1, mist: 1.3, shaft: .1, wet: 0, bolt: 0 },
-  mist:    { label: 'MIST', cloud: 0.55,     rain: 0,   fogM: 1.6,  fogW: .65, fogT: [.2, .27, .31],     amb: [.86, .92, .97], hemi: .9,  sun: .45, wind: .35, mist: 1.8,  shaft: .9,  wet: .3, bolt: 0 },
-  drizzle: { label: 'DRIZZLE', cloud: 0.8,  rain: .3,  fogM: 1.18, fogW: .5,  fogT: [.1, .15, .2],   amb: [.66, .73, .84], hemi: .58,  sun: .18, wind: 1.2, mist: 1.4,  shaft: .25, wet: .7, bolt: 0 },
-  rain:    { label: 'RAIN', cloud: 0.92,     rain: .75, fogM: 1.3,  fogW: .6,  fogT: [.085, .125, .17], amb: [.52, .6, .74],   hemi: .46,  sun: .09,  wind: 2,   mist: 1.6,  shaft: .05, wet: 1,  bolt: .25 },
-  storm:   { label: 'STORM', cloud: 1,    rain: 1,   fogM: 1.5,  fogW: .72, fogT: [.045, .065, .1], amb: [.4, .46, .62],   hemi: .34, sun: .04,  wind: 3.2, mist: 1.7,  shaft: 0,   wet: 1,  bolt: 1 },
+  mist:    { label: 'MIST', cloud: 0.55,     rain: 0,   fogM: 1.65, fogW: .68, fogT: [.19, .26, .31],    amb: [.86, .92, .97], hemi: .9,  sun: .45, wind: .35, mist: 1.95, shaft: .95, wet: .3, bolt: 0 },
+  drizzle: { label: 'DRIZZLE', cloud: 0.8,  rain: .3,  fogM: 1.2,  fogW: .52, fogT: [.1, .15, .2],     amb: [.66, .73, .84], hemi: .58,  sun: .18, wind: 1.25,mist: 1.45, shaft: .25, wet: .7, bolt: 0 },
+  rain:    { label: 'RAIN', cloud: 0.92,     rain: .78, fogM: 1.34, fogW: .62, fogT: [.082, .122, .17], amb: [.52, .6, .74],   hemi: .46,  sun: .09,  wind: 2.05,mist: 1.65, shaft: .05, wet: 1,  bolt: .25 },
+  storm:   { label: 'STORM', cloud: 1,    rain: 1,   fogM: 1.54, fogW: .74, fogT: [.045, .065, .1], amb: [.4, .46, .62],   hemi: .34, sun: .04,  wind: 3.25,mist: 1.8,  shaft: 0,   wet: 1,  bolt: 1 },
   // Rain of Obsedia: oily black rain. Heavy, almost windless, the light goes out of the sky.
   black:   { label: 'BLACK RAIN', cloud: 1, rain: .85, fogM: 1.4, fogW: .7, fogT: [.075, .07, .095], amb: [.66, .65, .74], hemi: .62, sun: 0, wind: .5, mist: 1.1, shaft: 0, wet: 1, bolt: 0, black: 1 }
 };
 for (const s of Object.values(S)) s.black ??= 0;
-// where each condition can go next (weights) and how long it lasts (seconds)
+
 const NEXT = {
   clear:   { cloudy: .6, mist: .4 },
   cloudy:  { clear: .46, overcast: .24, mist: .08, drizzle: .22 },
@@ -49,39 +30,81 @@ const NEXT = {
   black:   { rain: .6, drizzle: .4 }
 };
 const HOLD = { clear: [105, 178], cloudy: [40, 90], overcast: [40, 90], mist: [50, 100], drizzle: [40, 80], rain: [60, 120], storm: [35, 70], black: [45, 80] };
-const AIR = { shelter: 1, hiss: 1, patter: 1, roar: 1, wind: 1 }; // open paved ground: the station
+const AIR = { shelter: 1, hiss: 1, patter: 1, roar: 1, wind: 1 };
 const NUM = ['cloud', 'rain', 'fogM', 'fogW', 'hemi', 'sun', 'wind', 'mist', 'shaft', 'black'];
 const rand = ([a, b]) => a + Math.random() * (b - a);
 function weighted(tab) { let r = Math.random() * Object.values(tab).reduce((a, b) => a + b, 0); for (const k in tab) { r -= tab[k]; if (r <= 0) return k; } return Object.keys(tab)[0]; }
 
+const NLAMP = 10;
+
+// Instanced physical raindrop ribbon quad: 3 depth layers (far curtain, mid droplets, near gusts) + lamp illumination
 const DROP_V = `
-attribute vec4 aSeed; attribute float aEnd;
+attribute vec4 aSeed;
 uniform float uT,uFall,uLen,uH,uDens,uPersp,uBase;
 uniform vec2 uWind,uC,uW;
-varying float vA;
+uniform vec3 uCamR;
+uniform vec3 uLamp[${NLAMP}],uLCol[${NLAMP}];
+varying float vA,vTier;
+varying vec2 vUv;
+varying vec3 vLit;
 void main(){
-  float vary=.82+.36*fract(aSeed.w*37.17);
+  vUv=uv;
+  float tier=fract(aSeed.w*17.31); // 0..0.45 far curtain, 0.45..0.85 mid drops, 0.85..1.0 near gusts
+  vTier=tier;
+  float speedMul=mix(.74,1.38,tier*tier);
+  float vary=(.86+.28*fract(aSeed.w*37.17))*speedMul;
   float ph=fract(aSeed.y-uT*uFall*vary/uH);
   float y=ph*uH;
   vec2 f=vec2(aSeed.x,aSeed.z)*uW;
   vec2 v=mod(f-uC+uW*.5,uW)-uW*.5+uC;
-  // isometric view: the volume is laid out in screen space; low perspective view: a box in the world ahead of the camera
-  vec2 xz=(uPersp>.5?v:vec2((v.x/.7071-v.y/.4082)*.5,(-v.x/.7071-v.y/.4082)*.5))+uWind*y;
-  vec3 p=vec3(xz.x,uBase+y,xz.y);
-  p+=normalize(vec3(uWind.x,1.,uWind.y))*uLen*vary*aEnd;
-  vA=(1.-aEnd*.9)*smoothstep(0.,.05,ph)*(1.-smoothstep(.9,1.,ph));
-  if(uPersp>.5){float d=length(p-cameraPosition);vA*=smoothstep(4.,11.,d)*mix(1.,.35,smoothstep(16.,40.,d));} // no streaks across the lens, thinner far off
+  vec2 gustJit=uWind*(.85+.3*sin(uT*2.1+aSeed.x*9.+aSeed.z*7.));
+  vec2 xz=(uPersp>.5?v:vec2((v.x/.7071-v.y/.4082)*.5,(-v.x/.7071-v.y/.4082)*.5))+gustJit*y;
+  vec3 baseP=vec3(xz.x,uBase+y,xz.y);
+  vec3 streakDir=normalize(vec3(gustJit.x,1.,gustJit.y));
+  float len=uLen*mix(.78,1.72,tier)*(.85+.3*fract(aSeed.w*53.1));
+  float wid=mix(.044,.092,tier*tier)*(uPersp>.5?.72:1.);
+  // uv.y = 0 at leading bottom drop head, uv.y = 1 at trailing top tail
+  vec3 p=baseP+streakDir*(uv.y*len)+uCamR*((uv.x-.5)*wid);
+  // Accumulate warm scatter from nearby street/window/beacon lights
+  vec3 lit=vec3(0.);
+  for(int i=0;i<${NLAMP};i++){
+    vec3 dl=baseP-uLamp[i];
+    float d2=dot(dl,dl);
+    lit+=uLCol[i]/(1.+d2*.11);
+  }
+  vLit=min(vec3(1.4),lit);
+  vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.88,1.,ph))*mix(.38,.95,tier);
+  if(uPersp>.5){float d=length(p-cameraPosition);vA*=smoothstep(3.5,10.,d)*mix(1.,.32,smoothstep(16.,40.,d));}
   if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);vA=0.;return;}
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
-// black rain is drawn as real droplets (a teardrop per point) so it reads as matter, not as a tint
+
+const DROP_F = `
+uniform vec3 uColor;
+uniform float uAlpha;
+varying float vA,vTier;
+varying vec2 vUv;
+varying vec3 vLit;
+void main(){
+  // Crisp leading droplet head near vUv.y ~ 0.08, tapering smoothly along tail -> vUv.y = 1
+  float cx=abs(vUv.x-.5)*2.;
+  float taper=mix(1.,.28,vUv.y);
+  float core=1.-smoothstep(0.,taper,cx);
+  float head=smoothstep(.26,.04,vUv.y)*(1.-smoothstep(0.,.04,vUv.y))*.55;
+  float tailFade=pow(1.-vUv.y,1.35);
+  float a=(core*tailFade+head*core)*vA*uAlpha;
+  if(a<.012) discard;
+  vec3 col=uColor*(1.+head*.45)+vLit*(.75+.45*head);
+  gl_FragColor=vec4(col,min(1.,a*(1.+dot(vLit,vec3(.25)))));
+}`;
+
 const BLK_V = `
 attribute vec4 aSeed;
 uniform float uT,uH,uDens,uPersp,uBase,uPPU;
 uniform vec2 uWind,uC,uW;
 varying float vNear,vA;
 void main(){
-  float near=fract(aSeed.w*13.31);                 // depth layer: near drops are larger and faster
+  float near=fract(aSeed.w*13.31);
   float ph=fract(aSeed.y-uT*(13.+9.*near+3.*fract(aSeed.w*71.))/uH);
   float y=ph*uH;
   vec2 f=vec2(aSeed.x,aSeed.z)*uW;
@@ -98,25 +121,25 @@ const BLK_F = `
 uniform float uAlpha; varying float vNear,vA;
 void main(){
   vec2 c=gl_PointCoord-.5;
-  float w=.05+.13*smoothstep(-.45,.3,c.y);          // thin tail above, round head below
+  float w=.05+.13*smoothstep(-.45,.3,c.y);
   float body=1.-smoothstep(w*.6,w,abs(c.x));
   body*=smoothstep(-.5,-.2,c.y)*(1.-smoothstep(.34,.46,c.y));
   if(body<.02) discard;
-  float rim=smoothstep(.02,.1,-c.x)*smoothstep(0.,.25,c.y); // a cold glint down one side keeps it readable at night
+  float rim=smoothstep(.02,.1,-c.x)*smoothstep(0.,.25,c.y);
   vec3 col=mix(vec3(.012,.01,.018),vec3(.34,.37,.48),rim*.8);
   gl_FragColor=vec4(col,body*vA*uAlpha*(.6+.4*vNear));
 }`;
-const DROP_F = `
-uniform vec3 uColor; uniform float uAlpha; varying float vA;
-void main(){gl_FragColor=vec4(uColor,vA*uAlpha);}`;
+
 const SPL_V = `
 attribute vec4 aSeed;
 uniform float uT,uPPU,uDens,uAlpha,uSize,uPersp,uBase;
 uniform vec2 uC,uW;
 uniform vec4 uClip;
+uniform vec3 uLamp[${NLAMP}],uLCol[${NLAMP}];
 varying float vPh,vA;
+varying vec3 vLit;
 void main(){
-  float rate=.9+.8*fract(aSeed.w*31.7);
+  float rate=.95+.85*fract(aSeed.w*31.7);
   float t=aSeed.z+uT*rate;
   float ph=fract(t);
   float cyc=floor(t);
@@ -125,27 +148,79 @@ void main(){
   vec2 v=mod(f-uC+uW*.5,uW)-uW*.5+uC;
   float x=uPersp>.5?v.x:(v.x/.7071-v.y/.4082)*.5;
   float z=uPersp>.5?v.y:(-v.x/.7071-v.y/.4082)*.5;
-  vPh=ph; vA=uAlpha*(1.-ph)*(1.-ph);
+  vec3 wp=vec3(x,uBase+.04,z);
+  vec3 lit=vec3(0.);
+  for(int i=0;i<${NLAMP};i++){vec3 dl=wp-uLamp[i];lit+=uLCol[i]/(1.+dot(dl,dl)*.14);}
+  vLit=min(vec3(1.3),lit);
+  vPh=ph; vA=uAlpha*(1.-ph)*(1.-ph*.65);
   if(aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
-  gl_Position=projectionMatrix*viewMatrix*vec4(x,uBase+.04,z,1.);
-  float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU; // perspective: uPPU is half the buffer height
-  gl_PointSize=min(64.,uSize*ppu*(.25+.75*ph));
+  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+  float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
+  gl_PointSize=min(72.,uSize*ppu*(.22+.78*ph));
 }`;
 const SPL_F = `
-uniform vec3 uColor; uniform float uSquash,uBlack; varying float vPh,vA;
+uniform vec3 uColor; uniform float uSquash,uBlack; varying float vPh,vA; varying vec3 vLit;
 void main(){
   vec2 c=(gl_PointCoord-.5)*2.;
+  // Tiny upward crown splash droplets right at impact (vPh < 0.24)
+  float crown=(1.-smoothstep(.04,.24,vPh))*smoothstep(.38,0.,length(vec2(c.x*1.35,(c.y+.22*vPh)*1.7)));
   float d=length(vec2(c.x,c.y/uSquash));
+  if(d>1.05 && crown<.01) discard;
+  float ring1=smoothstep(.13,0.,abs(d-vPh))*step(d,1.);
+  float ph2=max(0.,vPh-.26)*1.25;
+  float ring2=smoothstep(.10,0.,abs(d-ph2))*step(.26,vPh)*.5*step(d,1.);
+  float ring=max(ring1+ring2,crown*.85);
+  ring=max(ring,uBlack*(1.-smoothstep(.12,.3,d))*(1.-smoothstep(.1,.4,vPh)));
+  vec3 col=uColor+vLit*.85;
+  gl_FragColor=vec4(col,min(1.,ring*vA));
+}`;
+
+// Windborne leaves, forest spores & storm spray drifting across the air
+const DEB_V = `
+attribute vec4 aSeed;
+uniform float uT,uWindS,uRain,uPPU,uPersp,uDens;
+uniform vec2 uWDir,uC,uW;
+varying float vKind,vRot,vA;
+void main(){
+  if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+  vKind=step(.45,fract(aSeed.w*23.7)); // 0: spore/mote, 1: windborne leaf
+  float sp=mix(.45,2.4,vKind)*(.35+.85*uWindS);
+  vec2 drift=uWDir*uT*sp*3.2;
+  vec2 f=vec2(aSeed.x,aSeed.z)*uW;
+  vec2 worldOff=vec2(
+    (uPersp>.5?f.x:(f.x/.7071-f.y/.4082)*.5)+drift.x+sin(uT*1.3+aSeed.y*12.)*.9,
+    (uPersp>.5?f.y:(-f.x/.7071-f.y/.4082)*.5)+drift.y+cos(uT*1.1+aSeed.x*15.)*.9
+  );
+  vec2 span=vec2(48.,48.);
+  vec2 centerW=uPersp>.5?uC:vec2((uC.x/.7071-uC.y/.4082)*.5,(-uC.x/.7071-uC.y/.4082)*.5);
+  vec2 xz=mod(worldOff-centerW+span*.5,span)-span*.5+centerW;
+  float y=.5+fract(aSeed.y-uT*(.08+.18*vKind)*(1.+uRain))*5.5+sin(uT*1.9+aSeed.w*31.)*.45;
+  vRot=uT*(1.8+3.4*fract(aSeed.w*19.))*uWindS+aSeed.x*6.28;
+  vA=(.32+.45*min(1.,uWindS*.6))*mix(1.-uRain*.55,smoothstep(.55,1.5,uWindS),vKind);
+  gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,y,xz.y,1.);
+  float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
+  gl_PointSize=min(24.,mix(.11,.24,vKind)*ppu);
+}`;
+const DEB_F = `
+uniform vec3 uAmb;
+varying float vKind,vRot,vA;
+void main(){
+  vec2 p=(gl_PointCoord-.5)*2.;
+  float cs=cos(vRot),sn=sin(vRot);
+  vec2 r=vec2(p.x*cs-p.y*sn,p.x*sn+p.y*cs);
+  float d=vKind>.5?length(vec2(r.x*1.05,r.y*2.1)):length(p);
   if(d>1.) discard;
-  float ring=smoothstep(.24,0.,abs(d-vPh));
-  ring=max(ring,uBlack*(1.-smoothstep(.12,.3,d))*(1.-smoothstep(.1,.4,vPh))); // a black drop leaves a blot where it lands
-  gl_FragColor=vec4(uColor,ring*vA);
+  float edge=1.-smoothstep(.45,1.,d);
+  vec3 leaf=mix(vec3(.34,.27,.18),vec3(.24,.33,.21),step(0.,r.x))*uAmb*1.25;
+  vec3 mote=vec3(.72,.80,.78)*uAmb;
+  gl_FragColor=vec4(mix(mote,leaf,vKind),edge*vA);
 }`;
 
 // ctx: { T, sc, FXK }
 export function createWeather({ T, sc, FXK }) {
-  const H = 22, UPH = .8165;                       // height of the rain volume, and screen-up per world unit of height
-  const dir = new T.Vector3(), oil = new T.Color(0x6e5c82), ink = new T.Color(0x0b0912);
+  const H = 22, UPH = .8165;
+  const dir = new T.Vector3(), camRight = new T.Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2);
+  const oil = new T.Color(0x6e5c82), ink = new T.Color(0x0b0912);
   const forced = (location.search.match(/[?&]weather=(\w+)/) || [])[1];
   let name = S[forced] ? forced : (Math.random() < .6 ? 'clear' : 'cloudy');
   let hold = !!S[forced], timer = rand(HOLD[name]);
@@ -157,7 +232,7 @@ export function createWeather({ T, sc, FXK }) {
     set(n, h) { if (!S[n]) return false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
   };
   for (const k of NUM) W[k] = s0[k];
-  const opts = { rain: true, density: 1, flashes: true };
+  const opts = { rain: true, density: 1, flashes: true, sway: true };
   W.setOpts = o => { if (o) Object.assign(opts, o); };
   W.save = () => ({ name, timer: +timer.toFixed(1), wet: +W.wet.toFixed(3) });
   W.load = d => {
@@ -169,9 +244,11 @@ export function createWeather({ T, sc, FXK }) {
     W.wet = Number.isFinite(d.wet) ? Math.max(0, Math.min(1, d.wet)) : t.wet; return true;
   };
 
+  const lampPos = Array.from({ length: NLAMP }, () => new T.Vector3(1e5, -99, 1e5));
+  const lampCol = Array.from({ length: NLAMP }, () => new T.Vector3(0, 0, 0));
+
   // ---- lightning ----
   let nextBolt = 6 + Math.random() * 8, boltAt = -99, pulses = [], clockT = 0;
-  // near = a strong strike close by; otherwise a faint flicker far off. The thunder's delay and tone follow the distance.
   function strike(t, near) {
     boltAt = t; pulses = [];
     const n = near ? 2 + (Math.random() * 3 | 0) : 1 + (Math.random() * 2 | 0); let at = 0;
@@ -180,28 +257,32 @@ export function createWeather({ T, sc, FXK }) {
     W.lastBolt = { near, delay: .25 + dist * 4.5 };
     thunder(W.lastBolt.delay, dist);
   }
-  W.strike = (near = true) => strike(clockT, near); // debug / testing
+  W.strike = (near = true) => strike(clockT, near);
 
-  // ---- rain streaks + ground splashes (screen-aligned volumes; see DROP_V) ----
+  // ---- instanced raindrop ribbon quads + ground splashes + windborne debris ----
   const drops = FXK.rn > 0 ? (() => {
-    const n = FXK.rn, pos = new Float32Array(n * 6), seed = new Float32Array(n * 8), end = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) {
-      const x = Math.random(), y = Math.random(), z = Math.random(), w = Math.random();
-      for (let k = 0; k < 2; k++) { const o = (i * 2 + k) * 4; seed[o] = x; seed[o + 1] = y; seed[o + 2] = z; seed[o + 3] = w; end[i * 2 + k] = k; }
-    }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.BufferAttribute(pos, 3));
-    g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
-    g.setAttribute('aEnd', new T.BufferAttribute(end, 1));
-    const u = { uT: { value: 0 }, uFall: { value: 26 }, uLen: { value: 1.5 }, uH: { value: H }, uDens: { value: 0 }, uAlpha: { value: .5 },
-      uPersp: { value: 0 }, uBase: { value: 0 },
-      uWind: { value: new T.Vector2() }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) }, uColor: { value: new T.Color(0xa9bdd0) } };
-    const m = new T.LineSegments(g, new T.ShaderMaterial({ uniforms: u, vertexShader: DROP_V, fragmentShader: DROP_F, transparent: true, depthWrite: false }));
+    const n = FXK.rn, base = new T.PlaneGeometry(1, 1);
+    const g = new T.InstancedBufferGeometry();
+    g.index = base.index;
+    g.attributes.position = base.attributes.position;
+    g.attributes.uv = base.attributes.uv;
+    g.instanceCount = n;
+    const seed = new Float32Array(n * 4);
+    for (let i = 0; i < n * 4; i++) seed[i] = Math.random();
+    g.setAttribute('aSeed', new T.InstancedBufferAttribute(seed, 4));
+    const u = {
+      uT: { value: 0 }, uFall: { value: 26.5 }, uLen: { value: 1.55 }, uH: { value: H }, uDens: { value: 0 }, uAlpha: { value: .65 },
+      uPersp: { value: 0 }, uBase: { value: 0 }, uCamR: { value: camRight },
+      uWind: { value: new T.Vector2() }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) },
+      uColor: { value: new T.Color(0xb4cae0) }, uLamp: { value: lampPos }, uLCol: { value: lampCol }
+    };
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, vertexShader: DROP_V, fragmentShader: DROP_F, transparent: true, depthWrite: false, side: T.DoubleSide }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 10; sc.add(m);
     return { m, u };
   })() : null;
+
   const blk = FXK.rn > 0 ? (() => {
-    const n = Math.round(FXK.rn * 1.6), seed = new Float32Array(n * 4);
+    const n = Math.round(FXK.rn * 1.4), seed = new Float32Array(n * 4);
     for (let i = 0; i < n * 4; i++) seed[i] = Math.random();
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
@@ -212,19 +293,36 @@ export function createWeather({ T, sc, FXK }) {
     m.frustumCulled = false; m.visible = false; m.renderOrder = 11; sc.add(m);
     return { m, u };
   })() : null;
+
   const splash = FXK.sp > 0 ? (() => {
     const n = FXK.sp, pos = new Float32Array(n * 3), seed = new Float32Array(n * 4);
     for (let i = 0; i < n * 4; i++) seed[i] = Math.random();
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(pos, 3));
     g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
-    const u = { uT: { value: 0 }, uPPU: { value: 40 }, uDens: { value: 0 }, uAlpha: { value: .5 }, uSize: { value: 1.3 },
+    const u = { uT: { value: 0 }, uPPU: { value: 40 }, uDens: { value: 0 }, uAlpha: { value: .58 }, uSize: { value: 1.38 },
       uPersp: { value: 0 }, uBase: { value: 0 }, uSquash: { value: .577 }, uBlack: { value: 0 }, uClip: { value: new T.Vector4() },
-      uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 40) }, uColor: { value: new T.Color(0xb4c8da) } };
+      uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 40) }, uColor: { value: new T.Color(0xc0d6e8) },
+      uLamp: { value: lampPos }, uLCol: { value: lampCol } };
     const m = new T.Points(g, new T.ShaderMaterial({ uniforms: u, vertexShader: SPL_V, fragmentShader: SPL_F, transparent: true, depthWrite: false }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 9; sc.add(m);
     return { m, u };
   })() : null;
+
+  const debris = FXK.ff > 0 ? (() => {
+    const n = Math.min(96, Math.max(36, Math.round(FXK.ff * 1.4))), seed = new Float32Array(n * 4);
+    for (let i = 0; i < n * 4; i++) seed[i] = Math.random();
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
+    const u = { uT: { value: 0 }, uWindS: { value: 1 }, uRain: { value: 0 }, uPPU: { value: 40 }, uPersp: { value: 0 }, uDens: { value: 1 },
+      uWDir: { value: new T.Vector2(1, 0) }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(54, 42) }, uAmb: { value: new T.Vector3(1, 1, 1) } };
+    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: u, vertexShader: DEB_V, fragmentShader: DEB_F, transparent: true, depthWrite: false }));
+    m.frustumCulled = false; m.visible = false; m.renderOrder = 8; sc.add(m);
+    return { m, u };
+  })() : null;
+
+  W.fxMeshes = [drops?.m, blk?.m, splash?.m, debris?.m].filter(Boolean);
 
   // ---- sound: rain hiss / patter / low roar, and thunder ----
   let A = null;
@@ -241,7 +339,6 @@ export function createWeather({ T, sc, FXK }) {
       A = { AC, dest, nb, hiss: mk('highpass', 2600), body: mk('bandpass', 900, .6), low: mk('lowpass', 260) };
     } catch (e) { console.warn('weather audio', e); }
   };
-  // dist 0 (overhead) .. 1 (horizon): close strikes crack, far ones only roll. Never the same twice.
   function thunder(delay, dist) {
     if (!A) return;
     try {
@@ -255,17 +352,14 @@ export function createWeather({ T, sc, FXK }) {
         s.connect(lp); lp.connect(g); g.connect(out); s.start(at, Math.random() * 2); s.stop(at + len + .1);
       };
       const near = 1 - dist;
-      if (dist < .35) burst(t0, .5 * near, 3800, 500, .6, .012);                       // the crack
-      burst(t0, .18 + .5 * near, 200 + 800 * near, 55, 3 + 2.5 * Math.random(), .08 + .7 * dist); // body
+      if (dist < .35) burst(t0, .5 * near, 3800, 500, .6, .012);
+      burst(t0, .18 + .5 * near, 200 + 800 * near, 55, 3 + 2.5 * Math.random(), .08 + .7 * dist);
       const rolls = 1 + (Math.random() * 3 | 0);
       for (let i = 0; i < rolls; i++) burst(t0 + .4 + i * (.5 + Math.random() * .7), (.12 + .22 * near) * Math.random() + .05, 140 + 200 * near, 45, 1.6 + Math.random() * 2, .25);
     } catch (e) { /* audio is optional */ }
   }
 
-  // ctx: { cx, cz (camera focus), hw, hh (half view size in world-screen units), ppu (pixels per unit), out (not in an interior),
-  //        air (the map's `air`, optional), persp: null on the isometric camera, else { cam, ppu (half the buffer height), ground (false on the rope) } }
   W.update = (dt, t, ctx) => {
-    // state machine
     if (!hold) {
       timer -= dt;
       if (timer <= 0) { const n = weighted(NEXT[name]); name = n; W.name = n; W.label = S[n].label; timer = rand(HOLD[n]); }
@@ -274,44 +368,61 @@ export function createWeather({ T, sc, FXK }) {
     for (const p of NUM) W[p] += (T0[p] - W[p]) * k;
     for (let i = 0; i < 3; i++) { W.fogT[i] += (T0.fogT[i] - W.fogT[i]) * k; W.amb[i] += (T0.amb[i] - W.amb[i]) * k; }
     W.wet += (T0.wet - W.wet) * (1 - Math.exp(-dt * (T0.wet > W.wet ? 1 / 45 : 1 / 150)));
-    // wind: slow gusts, drifting direction
-    W.windNow = Math.max(.15, W.wind * (.78 + .22 * Math.sin(t * .37) + .14 * Math.sin(t * .91 + 1.3) + .08 * Math.sin(t * 2.3)));
-    const wa = -.6 + .45 * Math.sin(t * .043); W.wdx = Math.cos(wa); W.wdz = Math.sin(wa);
-    W.wa = .55 + .45 * Math.min(2, W.windNow);
-    W.scatter = Math.max(0, Math.min(1.2, (W.fogM - 1) * 1.3 + W.rain * .55));
-    // lightning (only once the storm has built)
+    // wind: organic multi-harmonic gusts + slow directional veer
+    const gust = .74 + .24 * Math.sin(t * .37) + .17 * Math.sin(t * .91 + 1.3) + .11 * Math.sin(t * 2.3) + .08 * Math.max(0, Math.sin(t * .19 + .7)) ** 3 * 2.2;
+    W.windNow = Math.max(.15, W.wind * gust);
+    const wa = -.6 + .45 * Math.sin(t * .043) + .09 * Math.sin(t * .41); W.wdx = Math.cos(wa); W.wdz = Math.sin(wa);
+    W.wa = .55 + .45 * Math.min(2.2, W.windNow);
+    W.scatter = Math.max(0, Math.min(1.25, (W.fogM - 1) * 1.35 + W.rain * .6));
+
     clockT = t;
-    // a storm strikes every 8-30 s, a third of them close; ordinary rain only grumbles far off, rarely
     if (T0.bolt && W.rain > .55) { nextBolt -= dt * T0.bolt; if (nextBolt <= 0) { strike(t, T0.bolt >= 1 && Math.random() < .33); nextBolt = 8 + Math.random() * 22; } }
     let fl = 0; const age = t - boltAt;
-    if (age < 2.5) for (const p of pulses) { const d = age - p.at; if (d >= 0) fl += p.a * Math.min(1, d / .025) * (.8 * Math.exp(-d / .09) + .2 * Math.exp(-d / .5)); } // sharp rise, soft afterglow
+    if (age < 2.5) for (const p of pulses) { const d = age - p.at; if (d >= 0) fl += p.a * Math.min(1, d / .025) * (.8 * Math.exp(-d / .09) + .2 * Math.exp(-d / .5)); }
     W.flash = opts.flashes ? Math.min(1, fl) * (ctx.out ? 1 : .25) : 0;
 
-    // the surroundings change over a second or two when you walk (or climb) from one place into another
     const to = ctx.air || AIR, ka = 1 - Math.exp(-dt / .8);
     for (const p in AIR) W.air[p] += ((to[p] ?? AIR[p]) - W.air[p]) * ka;
 
-    // rain + splashes
-    const swell = 1 + .12 * Math.sin(t * .17) + .07 * Math.sin(t * .47 + 2); // the downpour thickens and eases
-    const rn = ctx.out && opts.rain ? W.rain * W.air.shelter * swell * Math.max(0, Math.min(1, opts.density)) : 0, on = rn > .03, pc = ctx.persp;
+    // Update closest active lamps for raindrop & splash light scattering
+    const L = ctx.lamps || [];
+    for (let i = 0; i < NLAMP; i++) {
+      const l = L[i];
+      if (l && l.cc) {
+        const mul = (l.I || 1) * (l.dyn ? (l.cur ?? 1) : (l.fm || 1)) * .65;
+        lampPos[i].set(l.x, l.y || 2.5, l.z);
+        lampCol[i].set(l.cc[0] * mul, l.cc[1] * mul, l.cc[2] * mul);
+      } else {
+        lampPos[i].set(1e5, -99, 1e5);
+        lampCol[i].set(0, 0, 0);
+      }
+    }
+
+    const swell = 1 + .14 * Math.sin(t * .17) + .08 * Math.sin(t * .47 + 2);
+    const densOpt = Math.max(0, Math.min(1, opts.density));
+    const rn = ctx.out && opts.rain ? W.rain * W.air.shelter * swell * densOpt : 0, on = rn > .03, pc = ctx.persp;
     let cu = (ctx.cx - ctx.cz) * .7071, cv = -(ctx.cx + ctx.cz) * .4082, floor = 0;
-    if (pc) {                                       // low camera: centre the rain a little way down the line of sight
+    if (pc) {
       pc.cam.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1;
       cu = pc.cam.position.x + dir.x / l * 17; cv = pc.cam.position.z + dir.z / l * 17;
       floor = to.floor || 0;
+      camRight.setFromMatrixColumn(pc.cam.matrixWorld, 0);
+    } else {
+      camRight.set(Math.SQRT1_2, 0, -Math.SQRT1_2);
     }
-    const slant = .05 + .07 * W.windNow;
+    const slant = .055 + .082 * W.windNow;
     if (drops) {
       drops.m.visible = on;
       if (on) {
         const u = drops.u, h = pc ? H : H * UPH;
-        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.15); u.uAlpha.value = (pc ? .5 : .62) * (.45 + .55 * rn) * (1 + W.flash * .5);
-        u.uColor.value.setHex(0xa9bdd0).lerp(oil, W.black);
-        u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.2 + .5 * rn) * (pc ? .62 : 1);
+        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.22);
+        u.uAlpha.value = (pc ? .68 : .86) * (.48 + .52 * rn) * (1 + W.flash * .55);
+        u.uColor.value.setHex(0xbfd4ea).lerp(oil, W.black);
+        u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.85 + .95 * rn) * (pc ? .65 : 1);
         u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? Math.min(floor, pc.cam.position.y - 12) : 0;
         u.uC.value.set(cu, pc ? cv : cv - h * .5);
         if (pc) u.uW.value.set(34, 34); else u.uW.value.set(2 * ctx.hw + 6, 2 * ctx.hh + h + 6);
-        u.uAlpha.value *= 1 - .85 * W.black; // pale streaks give way to the black droplets
+        u.uAlpha.value *= 1 - .85 * W.black;
       }
     }
     if (blk) {
@@ -327,19 +438,28 @@ export function createWeather({ T, sc, FXK }) {
       }
     }
     if (splash) {
-      splash.m.visible = on && W.wet > .2 && !(pc && !pc.ground);
+      splash.m.visible = on && W.wet > .18 && !(pc && !pc.ground);
       if (splash.m.visible) {
         const u = splash.u, c = pc && to.splash;
-        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.1); u.uAlpha.value = (pc ? .42 : .5) * Math.min(1, W.wet);
-        u.uColor.value.setHex(0xb4c8da).lerp(ink, W.black); u.uBlack.value = W.black; u.uAlpha.value = Math.min(1, u.uAlpha.value * (1 + W.black));
+        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.12); u.uAlpha.value = (pc ? .44 : .52) * Math.min(1, W.wet);
+        u.uColor.value.setHex(0xc4daf0).lerp(ink, W.black); u.uBlack.value = W.black; u.uAlpha.value = Math.min(1, u.uAlpha.value * (1 + W.black));
         u.uPersp.value = pc ? 1 : 0; u.uPPU.value = pc ? pc.ppu : ctx.ppu; u.uSquash.value = pc ? .34 : .577;
-        u.uSize.value = pc ? .55 : 1.3; u.uC.value.set(cu, cv);
+        u.uSize.value = pc ? .48 : 1.04; u.uC.value.set(cu, cv);
         if (c) u.uClip.value.set(c[0], c[1], c[2], c[3]); else u.uClip.value.set(-1e9, -1e9, 1e9, 1e9);
         if (pc) u.uW.value.set(26, 26); else u.uW.value.set(2 * ctx.hw + 4, 2 * ctx.hh + 4);
       }
     }
+    if (debris) {
+      debris.m.visible = ctx.out && opts.sway !== false && densOpt > .2 && !(pc && !pc.ground);
+      if (debris.m.visible) {
+        const u = debris.u;
+        u.uT.value = t % 997; u.uWindS.value = W.windNow * W.air.wind; u.uRain.value = W.rain;
+        u.uDens.value = densOpt; u.uPersp.value = pc ? 1 : 0; u.uPPU.value = pc ? pc.ppu : ctx.ppu;
+        u.uWDir.value.set(W.wdx, W.wdz); u.uC.value.set(cu, cv);
+        u.uAmb.value.set(W.amb[0] + W.flash * .4, W.amb[1] + W.flash * .42, W.amb[2] + W.flash * .5);
+      }
+    }
 
-    // sound (master mute is handled by the master gain)
     if (A) {
       const m = W.air, r = W.rain * (ctx.out ? m.shelter : .22), mix = k => ctx.out ? m[k] : 1;
       A.hiss.g.gain.value = .045 * r * mix('hiss'); A.body.g.gain.value = .05 * r * mix('patter'); A.low.g.gain.value = .07 * r * r * mix('roar');

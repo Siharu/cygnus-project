@@ -64,7 +64,10 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
 
   const sh = makeShadow(T);
   sh.rotation.x = -Math.PI / 2; sh.renderOrder = 1; sh.visible = false;
-  sc.add(sh, mesh);
+  const castGeo = new T.PlaneGeometry(1, 1).translate(0, .45, 0).rotateX(-Math.PI / 2);
+  const castSh = new T.Mesh(castGeo, new T.MeshBasicMaterial({ map: blankTex, color: 0x040712, alphaTest: .08, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+  castSh.frustumCulled = false; castSh.renderOrder = 1; castSh.visible = false;
+  sc.add(sh, castSh, mesh);
 
   const c = { x: 0, z: 0 };            // position
   const tmp = { x: 0, z: 0 };
@@ -385,13 +388,24 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     sh.position.set(c.x, 0.035 + EL, c.z);
     sh.scale.set((sleeping ? 1.5 : 1.15) * K, 0.62 * K, 1);
     sh.material.opacity = 0.82 * (ctx.shade == null ? 1 : ctx.shade) * appear * Math.max(0.35, 1 - hop * 2.5);
+    const co = (ctx.castOpacity || 0) * appear;
+    castSh.visible = co > .01 && !ctx.indoors;
+    if (castSh.visible) {
+      castSh.material.map = f.tex;
+      castSh.material.opacity = co;
+      castSh.position.set(c.x, 0.042 + EL, c.z);
+      castSh.rotation.y = (ctx.shadowAng ?? 0) - Math.PI / 2;
+      castSh.scale.set(pick.mirror ? -w : w, 1, h * 1.25);
+    }
   }
 
   return {
     update,
     mesh,
+    sh,
+    castSh,
     pet,
-    hide() { mesh.visible = sh.visible = false; },
+    hide() { mesh.visible = sh.visible = castSh.visible = false; },
     get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },
   };
 }

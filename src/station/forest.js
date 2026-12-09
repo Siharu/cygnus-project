@@ -286,6 +286,7 @@ export async function buildForest(ctx, progress) {
   const grp = new T.Group(); sc.add(grp);
   const gtex = new T.CanvasTexture(cv); gtex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); gtex.minFilter = T.LinearMipmapLinearFilter; gtex.magFilter = T.LinearFilter;
   const ground = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: gtex, roughness: 1, depthWrite: false, depthTest: false }));
+  if (ctx.PUD) ctx.PUD.patch(ground.material, [OX, OZ]);
   ground.position.set(OX, 0, OZ); ground.renderOrder = -100; grp.add(ground);
   { const t = new T.Texture(IM.tile_grass0); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(52, 26); t.anisotropy = 4; t.needsUpdate = true;
     const o = new T.Mesh(new T.PlaneGeometry(364, 182).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, roughness: 1, color: 0x5c6a62, depthWrite: false, depthTest: false }));
