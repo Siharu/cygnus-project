@@ -8,16 +8,19 @@
 //   INT.show(i)  INT.hide()  INT.update(t)      i = 0 control room, 1 equipment room, 2 briefing office
 
 import { LAYOUT } from './interior_layout.js';
+import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { PROPS, PROP_SIZE } from './props.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
 const purl = k => new URL('../../assets/game/props/' + k + '.png', import.meta.url).href;
 
-const url = k => new URL('../../assets/game/interior/' + k + '.png', import.meta.url).href;
+const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? 'furniture/' : 'interior/') + k + '.png', import.meta.url).href;
 
 export function createInterior(T, sc, IX, IZ, sol) {
   const { DEFS, ROOMS } = LAYOUT;
   fitDefs(DEFS);
+  Object.assign(DEFS, FURN_DEFS);
+  ROOMS.forEach((r, i) => { if (!r.furnished) { r.furnished = true; r.items.push(...FURN[i]); (r.glows = r.glows || []).push(...FURN_GLOWS(i)); } });
   const loader = new T.TextureLoader();
 
   // ---------- textures (lazy; sprites stay hidden until their image has loaded) ----------
@@ -65,6 +68,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }   // never in front of anything inside
     else if (it.layer == 'wallart') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { s.visible = true; });
+    if (it.top) { s.position.x += 1.6; s.position.y += 1.306; s.position.z += 1.6; }   // same spot on screen, nearer than the furniture it rests on
     contactShadow(T, R, it, d);
     R.add(s); return s;
   };

@@ -6,13 +6,16 @@
 //   BI.layout(id)  BI.preload(id)  BI.ready(id)  BI.show(id)  BI.hide()  BI.update(t)
 
 import { HUB } from './interiors_hub_layout.js';
+import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
-const url = k => new URL('../../assets/game/interior_hub/' + k + '.png', import.meta.url).href;
+const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? 'furniture/' : 'interior_hub/') + k + '.png', import.meta.url).href;
 
 export function createBuildingInterior(T, sc, IX, IZ, sol) {
   const { DEFS, ROOMS } = HUB;
   fitDefs(DEFS);
+  Object.assign(DEFS, FURN_DEFS);
+  for (const id in ROOMS) { const r = ROOMS[id]; if (FURN[id] && !r.furnished) { r.furnished = true; r.items.push(...FURN[id]); (r.glows = r.glows || []).push(...FURN_GLOWS(id)); } }
   const loader = new T.TextureLoader();
 
   // ---------- textures (lazy; a sprite stays hidden until its image has loaded) ----------
@@ -58,6 +61,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }
     else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { s.visible = true; });
+    if (it.top) { s.position.x += 1.6; s.position.y += 1.306; s.position.z += 1.6; }
     contactShadow(T, g, it, d);
     g.add(s); return s;
   };
