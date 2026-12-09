@@ -114,6 +114,13 @@ export function createInterior(T, sc, IX, IZ, sol) {
     left(i) { return PROPS[i].filter(p => !gone.has(p.id)); },
     show(i) { cur = i; if (!built[i]) build(i); rooms.forEach((g, k) => g.visible = k == i); lightFor(i); setSolids(i); },
     hide() { cur = -1; rooms.forEach(g => g.visible = false); key.intensity = acc.intensity = 0; setSolids(-1); },
+    lights() {
+      if (cur < 0) return [];
+      return [
+        { x: key.position.x, y: key.position.y, z: key.position.z, I: key.intensity, R: key.distance || 20 },
+        { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
+      ];
+    },
     update(t) {
       if (cur < 0) return;
       for (const e of PS[cur]) if (!gone.has(e.p.id)) e.gm.opacity = .35 + .25 * Math.sin(t * 3 + e.ph);

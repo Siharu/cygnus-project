@@ -19,7 +19,8 @@ import { createBimo } from '../../assets/companion/bimo.js';
 import { createGame } from './story/game.js';
 import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
-import { KEYS, TAPS, known as keyKnown } from './story/controls.js';
+import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
+import { createPlayerSprites } from './player_sprites.js';
 import { addSway, windSway } from './wind.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
@@ -108,7 +109,7 @@ const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.5);l.position.set(x,y,
 // ---------- 2. ASSETS ----------
 const IM={};
 // only the player and the ground tiles are required; any other image that fails (after one retry) becomes a blank 1x1 so the game still starts
-const REQ=/^(player|tile_)/,BLANK=document.createElement('canvas');BLANK.width=BLANK.height=1;const MISSING=[];window.__missing=MISSING;
+const REQ=/^(player(|_run|_idle|_swing|_climb)|tile_)/,BLANK=document.createElement('canvas');BLANK.width=BLANK.height=1;const MISSING=[];window.__missing=MISSING;
 const loadImg=k=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('asset '+k));i.src=A[k]});
 await Promise.all(Object.keys(A).map(k=>loadImg(k).catch(()=>loadImg(k)).then(i=>{IM[k]=i},e=>{if(REQ.test(k))throw e;console.warn(e.message+' failed to load, using a blank');MISSING.push(k);IM[k]=BLANK})));
 const TEX={},FLIP={};
@@ -232,7 +233,7 @@ try{await createStationFences({T,sc,SPR,circ,SH,FP})}catch(e){console.warn('stat
 // the road barriers are huge boulders (drawn after the seeded scenery so nothing else moves)
 for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19.6]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
 // ---------- 5. PLAYER (drifter_player walk atlas: 8 directions N,NE,E,SE,S,SW,W,NW x 4 frames, 64x96) ----------
-const P={x:-6.5,z:13.5,vx:0,vz:0,dr:1,resting:false,swingStart:-99,swingUntil:-99},K={};
+const P={x:-6.5,z:13.5,vx:0,vz:0,dr:1,resting:false,swingStart:-99,swingUntil:-99,rollStart:-99,rollUntil:-99,rollDx:0,rollDz:1,sprintT:0,lastStep:-1},K={};
 const blank=document.createElement('canvas');blank.width=blank.height=1;const bt0=new T.CanvasTexture(blank);bt0.magFilter=bt0.minFilter=T.NearestFilter;
 const pmat=new T.MeshLambertMaterial({map:bt0,color:0xffffff,emissive:0x1c1814,emissiveIntensity:.55,alphaTest:.5,transparent:false,depthWrite:true,side:T.DoubleSide,fog:false}); // fog:false + neutral fill: the scene's teal fog/blue lights were washing the character cyan
 // the overlook's drifter: lit mostly by the sprite art itself, so outlines stay dark (a flat emissive lift greys them out).
@@ -250,12 +251,7 @@ pls.frustumCulled=false;pls.renderOrder=1;pls.scale.z=1.6;sc.add(pls);
 const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3(),SCR=7;
 const scRing=new T.Mesh(new T.RingGeometry(SCR-.22,SCR,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xe0a642,transparent:true,opacity:.45,depthWrite:false,depthTest:false,fog:false}));scRing.visible=false;sc.add(scRing);
 const pL=PL(0,2,0,0xffd6a0,.8,8);
-const FW=64,FH=96,FR={};
-// state -> atlas columns. walk 8f, run 8f, idle 6f (also used for rest), swing 6f
-const FC={idle:[0,1,2,3,4,5],walking:[0,1,2,3,4,5,6,7],running:[0,1,2,3,4,5,6,7],swinging:[0,1,2,3,4,5],resting:[0,1,2,3,4,5]};
-for(const s in FC){FR[s]=[];for(let d=0;d<8;d++)FR[s].push(FC[s].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(({running:IM.player_run,idle:IM.player_idle,resting:IM.player_idle,swinging:IM.player_swing})[s]||IM.player,c*FW,d*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t}))}
-// rope: seen from behind only, so every direction shares one set. player_climb atlas: row 0 climb, row 1 slide, 8 poses each
-['climbing','sliding'].forEach((s,row)=>{const set=[0,1,2,3,4,5,6,7].map(c=>{const cv=document.createElement('canvas');cv.width=FW;cv.height=FH;cv.getContext('2d').drawImage(IM.player_climb,c*FW,row*FH,FW,FH,0,0,FW,FH);const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t});FR[s]=Array(8).fill(set)});
+const PSPR=createPlayerSprites(T,IM,{outline:true}),FR=PSPR.FR;
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
@@ -322,18 +318,21 @@ const shaftTex=(()=>{const c=document.createElement('canvas');c.width=64;c.heigh
 const SHAFT=[];{const r=mulberry(909);for(let i=0;i<FXK.shaft;i++){const a=r()*6.28,d=22+r()*22,m=new T.SpriteMaterial({map:shaftTex,color:0xaac8e0,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.05,fog:false});m.rotation=-.5;const s=new T.Sprite(m);const w=2+r()*4;s.scale.set(w,22+r()*8,1);s.center.set(.5,.2);s.position.set(-10+Math.cos(a)*d,0,-8+Math.sin(a)*d);s.frustumCulled=false;sc.add(s);SHAFT.push({s,ph:r()*9,b:.045+r()*.05})}}
 // grassland + loose animated tufts (src/station/grassland.js); built here because it bakes in the static lights
 const GRASS=createGrass({T,sc,IM,LT,AMB,OFF,rnd:mulberry(0x6A55),noise:fbm,clear:(x,z)=>{const w=zoneW(x,z,0);return w[0]+w[1]+w[2]<=.12&&free(x,z,.4,.2)}});
-// audio (procedural, starts on first click)
-let AC=null,aud={},muted=false,VOL=.9; // VOL: master gain, set from Settings (1 = the original .9)
-function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;WX.audio(AC,mg);
+// audio (procedural, starts on first click) — master gain with Ambience / Radio / Effects sub-buses
+let AC=null,aud={},muted=false,VOL=.9,VOL_BUS={amb:1,radio:1,sfx:1}; // VOL: master gain, set from Settings (1 = the original .9)
+function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;
+ const mkBus=v=>{const g=AC.createGain();g.gain.value=v;g.connect(mg);return g};
+ aud.amb=mkBus(VOL_BUS.amb);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);
+ WX.audio(AC,aud.amb);
  const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
- const mk=(f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=.0;s.connect(fl);fl.connect(g);g.connect(mg);s.start();return g};
+ const mk=(f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=.0;s.connect(fl);fl.connect(g);g.connect(aud.amb);s.start();return g};
  aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);aud.city=mk(170); // aud.city: low far-off town, rises as the trail reaches the streets
- aud.hum=AC.createGain();aud.hum.gain.value=.0;aud.hum.connect(mg);[50,100,150].forEach((f,i)=>{const o=AC.createOscillator();o.type=i?'sine':'sawtooth';o.frequency.value=f;const g=AC.createGain();g.gain.value=[.05,.03,.015][i];o.connect(g);g.connect(aud.hum);o.start()});
- const ns=AC.createBufferSource();const wb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),wd=wb.getChannelData(0);for(let i=0;i<wd.length;i++)wd[i]=Math.random()*2-1;ns.buffer=wb;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=.7;aud.stat=AC.createGain();aud.stat.gain.value=0;ns.connect(bp);bp.connect(aud.stat);aud.stat.connect(mg);ns.start();
- aud.cr=()=>{if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=4300+Math.random()*700;o.connect(g);g.connect(aud.mg);const n=2+(Math.random()*3|0);g.gain.setValueAtTime(0,t);for(let i=0;i<n;i++){g.gain.setValueAtTime(.012,t+i*.07);g.gain.setValueAtTime(0,t+i*.07+.035)}o.start(t);o.stop(t+n*.07+.05)}
+ aud.hum=AC.createGain();aud.hum.gain.value=.0;aud.hum.connect(aud.amb);[50,100,150].forEach((f,i)=>{const o=AC.createOscillator();o.type=i?'sine':'sawtooth';o.frequency.value=f;const g=AC.createGain();g.gain.value=[.05,.03,.015][i];o.connect(g);g.connect(aud.hum);o.start()});
+ const ns=AC.createBufferSource();const wb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),wd=wb.getChannelData(0);for(let i=0;i<wd.length;i++)wd[i]=Math.random()*2-1;ns.buffer=wb;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=.7;aud.stat=AC.createGain();aud.stat.gain.value=0;ns.connect(bp);bp.connect(aud.stat);aud.stat.connect(aud.radio);ns.start();
+ aud.cr=()=>{if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=4300+Math.random()*700;o.connect(g);g.connect(aud.amb);const n=2+(Math.random()*3|0);g.gain.setValueAtTime(0,t);for(let i=0;i<n;i++){g.gain.setValueAtTime(.012,t+i*.07);g.gain.setValueAtTime(0,t+i*.07+.035)}o.start(t);o.stop(t+n*.07+.05)}
  }catch(e){console.warn('audio',e)}}
-// ---------- 6b. wildlife (src/station/critters.js) ----------
-// soft procedural calls; routed through the master gain, so M mutes them too
+// ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
+// soft procedural calls; routed through the Effects bus under master gain
 const SFX={croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]]};
 let sfxBuf=null;
 function sfx(kind,v){if(!AC||muted||v<=.02||st!=1)return;try{
@@ -341,7 +340,33 @@ function sfx(kind,v){if(!AC||muted||v<=.02||st!=1)return;try{
  for(const[at,len,f,f1]of SFX[kind]){const t=AC.currentTime+at,g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*(f1?.05:.07),t+.012);g.gain.exponentialRampToValueAtTime(.0005,t+len);
   const fl=AC.createBiquadFilter();let s;if(f1){s=AC.createOscillator();s.type='square';s.frequency.setValueAtTime(f,t);s.frequency.linearRampToValueAtTime(f1,t+len);fl.type='lowpass';fl.frequency.value=900}
   else{s=AC.createBufferSource();s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f;fl.Q.value=.9}
-  s.connect(fl);fl.connect(g);g.connect(aud.mg);s.start(t);s.stop(t+len+.02)}}catch(e){/* audio is optional */}}
+  s.connect(fl);fl.connect(g);g.connect(aud.sfx||aud.mg);s.start(t);s.stop(t+len+.02)}}catch(e){/* audio is optional */}}
+// surface-aware soft footsteps (quieter when sneaking)
+function footstep(run,sneak){if(!AC||muted||st!=1)return;try{
+ if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ let f=950,q=1.2,len=.055,amp=run?.048:sneak?.014:.03;
+ if(IN>=0){f=520;q=2.2;len=.045}
+ else if(MAP==0){const w=zoneW(P.x,P.z,0);if(w[1]>.25||w[2]>.25){f=1450;q=1.5;len=.04}else if(w[0]>.25){f=1850;q=.8;len=.065}else{f=2400;q=.7;len=.07;amp*=.75}}
+ else if(MAP==1||MAP==4){f=2300;q=.7;len=.07;amp*=.8}
+ else if(MAP==5){f=1500;q=.9;len=.075}
+ else{f=1750;q=.85;len=.06}
+ const t=AC.currentTime,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
+ s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f*(.9+Math.random()*.2);fl.Q.value=q;
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp,t+.008);g.gain.exponentialRampToValueAtTime(.0004,t+len);
+ s.connect(fl);fl.connect(g);g.connect(aud.sfx||aud.mg);s.start(t,Math.random()*.5);s.stop(t+len+.02);
+ if(IN<0&&(WX.wet>.45||MAP==5)&&!sneak){const ws=AC.createBufferSource(),wf=AC.createBiquadFilter(),wg=AC.createGain();
+  ws.buffer=sfxBuf;wf.type='highpass';wf.frequency.value=2800;
+  wg.gain.setValueAtTime(.0001,t);wg.gain.linearRampToValueAtTime(amp*.45,t+.01);wg.gain.exponentialRampToValueAtTime(.0004,t+.075);
+  ws.connect(wf);wf.connect(wg);wg.connect(aud.sfx||aud.mg);ws.start(t,Math.random()*.5);ws.stop(t+.09)}
+}catch(e){/* optional */}}
+// soft exhausted breath at zero vitals (never intrusive)
+function breathSfx(){if(!AC||muted||st!=1)return;try{
+ if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const t=AC.currentTime,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
+ s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=620;fl.Q.value=1.8;
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.018,t+.18);g.gain.exponentialRampToValueAtTime(.0004,t+.72);
+ s.connect(fl);fl.connect(g);g.connect(aud.sfx||aud.mg);s.start(t,Math.random()*.4);s.stop(t+.78);
+}catch(e){/* optional */}}
 const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  const open=(x,z)=>!sol.some(s=>Math.abs(x-s.x)<s.rx+.5&&Math.abs(z-s.z)<s.rz+.5)&&!circ.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.5);
  const H={frogs:[],birds:[],squirrels:[],eyes:[],moths:LT.filter(l=>!l.dyn).map(l=>({x:l.x,y:l.y||2.4,z:l.z}))};
@@ -376,6 +401,11 @@ OB.push({x:-11,z:15,n:'Embankment road (scenic)',t:'f',to:6});
 {const DR={'Utility shed':['shed','Enter the utility shed'],'Maintenance depot':['depot','Enter the maintenance depot'],'Watchtower':['wtch','Climb into the watchtower'],'Water tower':['wtower','Enter the pump room'],'Collapsed building':['ruin','Step into the collapsed building'],'Checkpoint booth':['booth','Enter the checkpoint booth'],'Operator\'s cottage':['cottage','Enter the operator\'s cottage']};
  for(const q of OB){const d=DR[q.n];if(d){q.src=q.n;q.t='b';q.b=d[0];q.n=d[1]}}}
 let CINE=null,G=null,scoutRun=null,calm=false; // G: act one (src/station/story/game.js)
+const setCfg={bright:1,fxRain:true,fxFlash:true,fxGlitch:true,fxSway:true,qWeather:1,qShadows:true,qHalos:true,outline:true,pauseBlur:true};
+const vitVig=document.createElement('div');vitVig.id='vit-vig';document.body.appendChild(vitVig);
+let breathT=0;
+const keyBind=id=>G?.story?.S?.settings?.keys?.[id];
+const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;return c=='ShiftLeft'&&!!K.ShiftRight};
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
@@ -385,7 +415,8 @@ function closeP(){open='';$('pn').classList.add('hide');if(aud.stat)aud.stat.gai
 // keys for tools the story has not reached yet stay off the list
 const known=k=>keyKnown(k,G&&G.unlocked());
 function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';const p=$('pn');p.classList.remove('hide','log');
- p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+(TOUCH?TAPS:KEYS).filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
+ const klist=TOUCH?TAPS:buildKeyList(G?.story?.S?.settings?.keys);
+ p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+klist.filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
  $('wp-close').onclick=closeP}
 $('help-btn').addEventListener('click',e=>{e.currentTarget.blur();help()});
 function bc(){open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div>';if(aud.stat)aud.stat.gain.value=.05}
@@ -398,7 +429,12 @@ function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had
  if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
 function vitTick(dt){const VIT=G.story.S.vit;VIT.warn||={};const bite=dt*G.obsedia.drain;VIT.food=Math.max(0,VIT.food-bite/420);VIT.water=Math.max(0,VIT.water-bite/300);
- for(const k of['food','water']){if(VIT[k]>=.2)VIT.warn[k]=0;else if(!VIT.warn[k]){VIT.warn[k]=1;toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.')}}}
+ for(const k of['food','water']){if(VIT[k]>=.2)VIT.warn[k]=0;else if(!VIT.warn[k]){VIT.warn[k]=1;toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.')}}
+ // soft survival consequences at zero food/water (no death; respects calm/reduced effects)
+ const ex=(VIT.food<=.02?.5:0)+(VIT.water<=.02?.5:0);
+ P.exhaust=ex;
+ if(ex>0&&st==1&&!open&&!G.open&&!busy){breathT-=dt;if(breathT<=0){breathSfx();breathT=ex>=1?2.8:4.2}}else breathT=1.2;
+ vitVig.style.opacity=(ex>0&&!calm&&setCfg.fxSway&&st==1&&!G.open)?(ex>=1?.4:.22):0;}
 const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
 // ---------- companions: they live at the base until recruited; click or tap one for its menu ----------
 const PALS=[
@@ -426,12 +462,24 @@ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.tar
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
-addEventListener('keydown',e=>{K[e.code]=1;if(e.code=='KeyE')act();if(e.code=='KeyM'&&G)G.toggleMute()
- if(e.code=='Space'){e.preventDefault();if(st==1&&!open&&!e.repeat){P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false}}
- if(e.code=='KeyR'&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
- if(e.code=='KeyN'&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
- if(e.code=='KeyH'&&!e.repeat)help();
- if(e.code=='Tab'){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}if(e.code=='Escape')closeP()});
+function tryRoll(){
+ if(st!=1||open||G?.open||busy||IN>=0||MAP<3||(MAP==3&&CLIFF&&CLIFF.climb))return;
+ if(!PSPR.has('rolling')||clock<P.rollUntil+.35)return;
+ const l=Math.hypot(P.hx||0,P.hz===undefined?1:P.hz)||1;
+ P.rollDx=(P.hx||0)/l;P.rollDz=(P.hz===undefined?1:P.hz)/l;
+ P.rollStart=clock;P.rollUntil=clock+.56;P.resting=false;P.swingUntil=-99;
+ sfx('rustle',.35);
+}
+addEventListener('keydown',e=>{K[e.code]=1;
+ if(codeMatches(e.code,keyBind('act')||'KeyE'))act();
+ if(codeMatches(e.code,keyBind('mute')||'KeyM')&&G)G.toggleMute();
+ if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(st==1&&!open&&!e.repeat&&clock>=P.rollUntil){P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false}}
+ if(codeMatches(e.code,keyBind('roll')||'KeyV')&&!e.repeat)tryRoll();
+ if(codeMatches(e.code,keyBind('rest')||'KeyR')&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
+ if(codeMatches(e.code,keyBind('compass')||'KeyN')&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
+ if(codeMatches(e.code,keyBind('help')||'KeyH')&&!e.repeat)help();
+ if(codeMatches(e.code,keyBind('log')||'Tab')){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}
+ if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>K[e.code]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
 function start(){if(st)return;st=1;endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
@@ -469,7 +517,7 @@ async function openTitle(){
  // sound starts at once where the browser allows it; otherwise the first click, key or touch anywhere wakes it
  audioStart();if(AC){unlock=()=>{if(AC.state=='suspended')AC.resume().catch(()=>{})};for(const ev of UNLOCK)addEventListener(ev,unlock,true);unlock()}
  try{const [mod,snd]=await Promise.all([import('./title.js'),import('./title_audio.js')]);
-  if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.mg);aud.wind.gain.value=0;aud.hum.gain.value=0}
+  if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.amb||aud.mg);aud.wind.gain.value=0;aud.hum.gain.value=0}
   const t=await mod.buildTitle({T,IM,META});if(st){t.dispose();return}TITLE=t;document.body.classList.add('titling')
  }catch(e){console.warn('title scene',e)}
  try{const m=await import('./title_menu.js');if(st)return;$('ov').classList.add('live');$('ovs').remove();$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH})}
@@ -487,13 +535,38 @@ const fd=document.createElement('div');fd.style.cssText='position:fixed;inset:0;
 const INT=createInterior(T,sc,IX,IZ,sol);
 const BI=createBuildingInterior(T,sc,IX,IZ,sol); // src/station/interiors_hub.js // sprite-kit rooms (src/station/interior.js + interior_layout.js)
 const iL=PL(IX,4,IZ,0x7fa8ff,0,22);
+// Smooth drifter lighting: outdoors uses neutral fill; indoors attenuates smoothly by nearby lamps so the drifter never blows out
+function updateDrifterLight(){
+ if(IN<0){
+  pL.intensity=.8;
+  pmat.color.setHex(0xffffff);
+  pmat.emissive.setHex(MAP==1?0x1c2018:0x1c1814);
+  pmat.emissiveIntensity=MAP==0&&setCfg.outline?.68:.58;
+  return;
+ }
+ pL.intensity=0;
+ iL.intensity=.12;
+ const lts=IN==9?BI.lights():INT.lights();
+ let lampSum=0;
+ for(const l of lts){
+  if(!l.I)continue;
+  const d=Math.hypot(P.x-l.x,1.4-l.y,P.z-l.z),R=Math.max(4,l.R||12);
+  const att=1/(1+(d/R)*(d/R)*3.2);
+  lampSum+=l.I*att;
+ }
+ const tone=Math.max(.46,Math.min(.76,.82/(1+.42*lampSum)));
+ pmat.color.setRGB(tone,tone,tone);
+ pmat.emissive.setHex(0x201a14);
+ pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
+}
 function go(to){if(busy)return;busy=true;fd.style.opacity=1;setTimeout(()=>{
- const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();pmat.emissive.setHex(out?0x1c1814:0x28221c);pmat.emissiveIntensity=out?.55:.6;pmat.color.setHex(0xffffff);
+ const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
- else{const r=ROOMS[to];INT.show(to);iL.intensity=.35;
+ else{const r=ROOMS[to];INT.show(to);
   IOB=IO[to].concat(G.roomPoints(to).map(q=>Object.assign({t:'s'},q))).map(q=>Object.assign({x:IX+q.dx,z:IZ+q.dz},q)).concat(INT.left(to).map(p=>({x:IX+p.x,z:IZ+p.z,n:p.n,t:'c',p,room:to})));
   const up=from<0||from<to,ex=to==0&&from<0;P.x=IX+(ex?-4.5:up?2.2:5.5);P.z=IZ+(ex?3.8:up?3.2:-1.6); // arrive beside the door or stairs you came through
   cp.x=IX-3.7;cp.z=IZ-3.7;toast(r.n)}
+ updateDrifterLight();
  P.vx=P.vz=0;sc.background.set(out?FOG:0x05070a);sc.fog.color.set(out?FOG:0x05070a);
  ff.visible=out;for(const m of MIST)m.s.visible=out;for(const q of SHAFT)q.s.visible=out;
  fd.style.opacity=0;setTimeout(()=>busy=false,350)},380)}
@@ -506,13 +579,13 @@ async function goB(id,q){if(busy)return;busy=true;fd.style.opacity=1;
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
  const out=!id;
  if(out){const b0=BQ,bd=BDOOR[b0]||{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6};
-  BI.hide();BQ=null;IN=-1;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();pmat.emissive.setHex(0x1c1814);pmat.emissiveIntensity=.55;pmat.color.setHex(0xffffff);iL.intensity=0;
+  BI.hide();BQ=null;IN=-1;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
   P.x=bd.x;P.z=bd.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Back outside.')}
  else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
-  pmat.emissive.setHex(0x28221c);pmat.emissiveIntensity=.6;pmat.color.setHex(0xffffff);iL.intensity=.35;
   IOB=L.io.map(e=>Object.assign({x:IX+e.dx,z:IZ+e.dz},e)).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
   P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=IX-ICX;cp.z=IZ-ICZ;
   const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name)}
+ updateDrifterLight();
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
  ff.visible=!inn;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
  fd.style.opacity=0;setTimeout(()=>busy=false,350)}
@@ -641,21 +714,28 @@ function aim(){ // the isometric camera, a low perspective look south over the w
 function perspective(){cam.userData.sea=true;pv.fov=MAP>=3&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
-function climbing(dt){const dir=open||G.open||busy?0:(K.KeyS?1:0)-(K.KeyW?1:0),fast=dir>0&&!!(K.ShiftLeft||K.ShiftRight),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
+function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyDown('up')?1:0),fast=dir>0&&keyDown('run'),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
 
  if(end=='top'){P.x=CLIFF.rope.x;P.z=CLIFF.rope.z+.4;P.hx=0;P.hz=-1}
  if(end=='bottom')travel(2)}
 const BIAS=1.6/.816;
 const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}},
- setPr=h=>{if(_h.tpr===h)return;_h.tpr=h;const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;if(k){const c=document.createElement('kbd');c.textContent=TOUCH?'TAP':'E';el.prepend(c)}}; // the key (or the tap) is drawn as a keycap
+ setPr=h=>{if(_h.tpr===h)return;_h.tpr=h;const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;if(k){const c=document.createElement('kbd');c.textContent=TOUCH?'TAP':keyLabel(keyBind('act')||'KeyE');el.prepend(c)}}; // the key (or the tap) is drawn as a keycap
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
- if(!rope&&!open&&!G.open&&!P.resting&&!busy){ix=(K.KeyD?1:0)+(K.KeyS?1:0)-(K.KeyW?1:0)-(K.KeyA?1:0);iz=(K.KeyS?1:0)+(K.KeyA?1:0)-(K.KeyW?1:0)-(K.KeyD?1:0)}
+ const rolling=clock<P.rollUntil;
+ if(!rope&&!rolling&&!open&&!G.open&&!P.resting&&!busy){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
  const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
  const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
  if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
- const sp=(G.sneak?2.2:(K.ShiftLeft||K.ShiftRight)?7.2:4.6)*G.obsedia.slow,k=Math.min(1,dt*12);P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
+ const wantRun=keyDown('run')&&!G.sneak&&il>0;
+ const ex=P.exhaust||0;
+ if(ex>0&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2));
+ const runSp=ex>0?7.2-1.6*ex-1.0*(P.sprintT/5)*ex:7.2;
+ const sp=rolling?6.6:(G.sneak?2.2:keyDown('run')?Math.max(4.6,runSp):4.6)*G.obsedia.slow;
+ if(rolling){ix=P.rollDx;iz=P.rollDz}
+ const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(rope)near=null;
@@ -680,32 +760,34 @@ function anim(dt,t){
  {const day=MAP==6&&IN<0;hemi.color.setHex(day?0xfff2dc:0x5a78a0);hemi.groundColor.setHex(day?0x8a8450:0x0c1014);if(day){hemi.intensity=1.15*WX.hemi+WX.flash;dl.intensity=.75*WX.sun+WX.flash}} // daylight on the drifter and companions; the other maps are night
  const wild=[AMB[0]*WX.amb[0]+WX.flash*.55,AMB[1]*WX.amb[1]+WX.flash*.58,AMB[2]*WX.amb[2]+WX.flash*.66];
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,rain:WX.rain,hush:i==0&&wrong>.35,tint:wild})});
- INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P);if(MAP==6&&EMB)EMB.update(t,cam.position,WX);windSway(t,WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
+ INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P);if(MAP==6&&EMB)EMB.update(t,cam.position,WX);windSway(t,(calm||!setCfg.fxSway)?0:WX.windNow);GRASS.update(t,MAP==0&&IN<0,P,(calm||!setCfg.fxSway)?0:WX.windNow,WX.amb[0]*(1-.12*WX.wet),WX.amb[1]*(1-.12*WX.wet),WX.amb[2]*(1-.12*WX.wet));
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
- wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=calm?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,(MAP==0?Math.max(0,(WX.cloud-.4)*1.2)*.55:0)+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=((outd&&MAP==0?.32+.68*dk:dk)-pu.dark.value)*Math.min(1,dt*3)}pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
+ wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;{const dk=outd?Math.min(1,(MAP==0?Math.max(0,(WX.cloud-.4)*1.2)*.55:0)+WX.rain*.45+WX.black*.15)*(MAP>=3?.5:1):0;pu.dark.value+=((outd&&MAP==0?.32+.68*dk:dk)-pu.dark.value)*Math.min(1,dt*3)}pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  const bl=on?1+.1*Math.sin(t*20):.12;beaconLT.cur+=((on?1:.05)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=on?1.6:.1;bs.beacon.material.opacity=on?1:.08;bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  PUD.update(WX,0);
- LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
- for(const g of GL){if(g.s===bs.beacon)continue;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
+ LGT.update(t,dt,{vis:outd&&MAP==0,WX,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
+ for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos;g.s.material.opacity=g.I*(.85+.15*Math.sin(t*3+g.ph)+(Math.random()<.01?-.3:0))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
- const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=K.ShiftLeft||K.ShiftRight;
- if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9))}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6}
- else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8} // climb poses follow height: reversed going up, held when still
- else if(mv>.5){an=run?'running':'walking';P.gait=(P.gait||0)+mv*dt*(run?1.667:2.608);fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*.045}else{P.gait=0;fr=Math.floor(t*4)%6;bob=0}
+ const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
+ if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/.56*8));P.lastStep=-1}
+ else if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
+ else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8;P.lastStep=-1} // climb poses follow height: reversed going up, held when still
+ else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.667:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
  const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex)pmat.map=dtex;
+ updateDrifterLight();
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;cmat.emissive.setRGB(.847*lit(0),.831*lit(1),.816*lit(2));if(MAP==6)cmat.emissive.multiplyScalar(1.5)} // 6 is daytime: show the art at full strength
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;ps.scale.setScalar(IS);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
- pls.visible=!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=outd?.4*Math.min(1,.2+WX.sun):0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=PSPR.aspectOf(an)/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
+ pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=outd?.4*Math.min(1,.2+WX.sun):0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:-Math.PI/2;
  {const on=outd&&MAP<=2&&!(view>0)&&!!cam.isOrthographicCamera,cl=WX.cloud;pu.ck.value=on?.34*Math.max(0,1-Math.max(0,cl-.65)*3)*(.6+.4*Math.min(1,cl/.5)):0;
   if(on){cam.updateMatrixWorld();cam.getWorldDirection(cdir);const gp=(nx,ny,o)=>{cpt.set(nx,ny,0).unproject(cam);const k=-cpt.y/cdir.y;return o.set(cpt.x+cdir.x*k,cpt.z+cdir.z*k)};gp(-1,-1,pu.g0.value);gp(1,-1,pu.gx.value).sub(pu.g0.value);gp(-1,1,pu.gy.value).sub(pu.g0.value)}}
  scRing.visible=!!scoutRun&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
- SSH.update(dt,{on:outd&&MAP<=2&&!(view>0),SPR,P,strength:Math.min(1,.3+.7*WX.sun)});
+ SSH.update(dt,{on:setCfg.qShadows&&outd&&MAP<=2&&!(view>0),SPR,P,strength:Math.min(1,.3+.7*WX.sun)});
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
@@ -743,17 +825,36 @@ function anim(dt,t){
  // fireflies, mist
  for(let i=0;i<FFN;i++){const s=ffS[i];ffP[i*3]=cp.x+((s[3]+t*.4*s[2])%52)-26+Math.sin(t*s[2]+s[0])*2;ffP[i*3+1]=.8+Math.abs(Math.sin(t*s[2]*1.3+s[1]))*1.8+(i%5)*.25;ffP[i*3+2]=cp.z+((s[4]-t*.3*s[2]+520)%52)-26+Math.cos(t*s[2]+s[1])*2}
  ffG.attributes.position.needsUpdate=true;
- for(const m of MIST){m.s.visible=outd&&!view; // these puffs are built for the isometric camera; the low shots paint their own mist
-  m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist}}
+ for(const m of MIST){m.s.visible=outd&&!view&&setCfg.qWeather>.25; // these puffs are built for the isometric camera; the low shots paint their own mist
+  m.x+=m.v*dt;let rx=((m.x-cp.x)%80+120)%80-40,rz=((m.z-cp.z)%80+120)%80-40;m.s.position.set(cp.x+rx,m.y,cp.z+rz);m.s.material.opacity=m.o*WX.mist*setCfg.qWeather}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,images:IM,
- state:()=>({started:st==1,busy,map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
+ state:()=>({started:st==1,busy,map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
  cityOrigin:()=>CITY?CITY.origin:null,boxes:sol,
- audio:(vol,mute)=>{VOL=.9*vol;muted=mute;if(aud.mg)aud.mg.gain.value=muted?0:VOL},sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),calm:v=>{calm=v;pu.kn.value=v?0:FXK.kn;pu.kb.value=v?FXK.kb*.4:FXK.kb},
- audioCtx:()=>AC&&aud.mg?{ac:AC,out:aud.mg}:null,
- arrival(done){CINE=playIntro({T,sc,ren,cam,cp,P,ps,psh,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
+ audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
+  if(aud.mg)aud.mg.gain.value=muted?0:VOL;
+  if(aud.amb)aud.amb.gain.value=VOL_BUS.amb;
+  if(aud.radio)aud.radio.gain.value=VOL_BUS.radio;
+  if(aud.sfx)aud.sfx.gain.value=VOL_BUS.sfx},
+ sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),
+ calm:v=>{calm=!!v;pu.kn.value=calm?0:FXK.kn;pu.kb.value=calm?FXK.kb*.4:FXK.kb},
+ settings:t=>{
+  setCfg.bright=Math.max(.75,Math.min(1.35,t.bright??1));
+  setCfg.fxRain=t.fxRain!==false;setCfg.fxFlash=t.fxFlash!==false;
+  setCfg.fxGlitch=t.fxGlitch!==false;setCfg.fxSway=t.fxSway!==false;
+  setCfg.qWeather=t.qWeather??1;setCfg.qShadows=t.qShadows!==false;
+  setCfg.qHalos=t.qHalos!==false;setCfg.outline=t.outline!==false;
+  setCfg.pauseBlur=t.pauseBlur!==false;
+  ren.domElement.style.filter=Math.abs(setCfg.bright-1)>.005?`brightness(${setCfg.bright})`:'';
+  WX.setOpts({rain:setCfg.fxRain&&!calm,density:setCfg.qWeather,flashes:setCfg.fxFlash&&!calm});
+  PSPR.setOutline(setCfg.outline);
+  const hb=$('help-btn');if(hb&&!TOUCH){const k=hb.querySelector('kbd');if(k)k.textContent=keyLabel(t.keys?.help||'KeyH')}
+  _h.tpr=null;
+ },
+ audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
+ arrival(done){CINE=playIntro({T,sc,ren,cam,cp,P,ps,psh,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
@@ -768,9 +869,11 @@ function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeig
  const top0=H-base-h,topA=hy-14-h,topB=fy+14,cand=[[0,top0],[1,topA],[2,topB]];
  let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
  prMode=pick[0];el.style.bottom=(H-pick[1]-h)+'px'}
-let FT=16;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(TITLE){titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
+let FT=16,tabPaused=false;
+document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
+function loop(now){requestAnimationFrame(loop);if(tabPaused&&setCfg.pauseBlur){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(TITLE){titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get TITLE(){return TITLE},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={get TITLE(){return TITLE},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,tryRoll,PSPR,get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 requestAnimationFrame(loop);
 openTitle();
 }

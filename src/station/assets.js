@@ -87,4 +87,5 @@ export const A = {
   'player_idle': u('player_idle.png'),
   'player_swing': u('player_swing.png'),
   'player_climb': u('player_climb.png'),
+  'player_roll': new URL('../../assets/drifter_player_complete_animations_8d/drifter_player_roll_8d.png', import.meta.url).href,
 };

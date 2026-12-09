@@ -129,6 +129,13 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
       cur = null; for (const k in R) if (R[k].g) R[k].g.visible = false;
       key.intensity = acc.intensity = 0; setSolids(null);
     },
+    lights() {
+      if (!cur) return [];
+      return [
+        { x: key.position.x, y: key.position.y, z: key.position.z, I: key.intensity, R: key.distance || 20 },
+        { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
+      ];
+    },
     update(t) {
       if (!cur) return;
       for (const f of room(cur).fx) {
