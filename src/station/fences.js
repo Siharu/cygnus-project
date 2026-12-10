@@ -21,16 +21,13 @@ export const BASE_FENCE_RUNS = [
   [  1.25, 12.8,  21.5,  12.8]   // south-east, starting beyond the barrier jersey
 ];
 
-// Barricade fences enclosing both sealed road-end boulder slides (west x=-34, east x=+34)
-// Extends across the left/south verge on both sides so neither road blockade can be bypassed.
+// Realistic roadside verge fences continuing from the south-left edge of each road-end
+// boulder slide into the deep forest past BOUND=36. Keeps the asphalt road open right up
+// to the boulders (no fences cutting across asphalt or slicing through rocks) while preventing
+// players from walking around either blockade into the map edge.
 export const BOULDER_FENCE_RUNS = [
-  [-29.0, 12.8, -29.0, 38.0],  // west road barricade + full south-left verge seal past BOUND
-  [-39.0, 12.8, -29.0, 12.8],  // west boulder north flank
-  [-39.0, 21.4, -29.0, 21.4],  // west boulder south flank
-  [ 29.0, 12.8,  29.0, 21.4],  // east road barricade across asphalt in front of boulders
-  [ 29.0, 12.8,  39.0, 12.8],  // east boulder north flank
-  [ 29.0, 21.4,  39.0, 21.4],  // east boulder south flank (left side of east boulders)
-  [ 36.0, 21.4,  36.0, 38.0],  // east outer verge seal past ??? trail right edge
+  [-34.0, 20.6, -34.0, 38.0],  // west boulder south-left verge seal into forest
+  [ 35.8, 20.6,  35.8, 38.0],  // east boulder south-left verge seal along ??? trail edge
 ];
 
 export const RUNS = BASE_FENCE_RUNS.concat(BOULDER_FENCE_RUNS);
