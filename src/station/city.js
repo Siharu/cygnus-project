@@ -434,7 +434,7 @@ export async function buildCity(ctx, progress = () => {}) {
       const grR = 1 + .55 * d + .30 * tw, grG = 1 + .50 * d + .16 * tw, grB = 1 + .38 * d + .14 * tw;
       for (const c of chunks.values()) c.m.material.color.setRGB(grR, grG, grB);
       for (const f of flats) { const b = f.userData.base; f.material.color.setRGB(b.r * grR, b.g * grG, b.b * grB); }
-      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud, tod);
+      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud, tod, e.black || 0);
       const reach = e.view ? 140 : 62;
       for (const f of flares) {                     // facing the sea, a lamp between you and the camera would hang in the sky
         const dx = f.position.x - P.x, dz = f.position.z - P.z;

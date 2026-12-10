@@ -12,10 +12,11 @@
 //   RR.setVisible(bool)
 //
 // Tweakables: the BEND and CLIMB constants (shader and JS read the same numbers), RW (road half-width), the rows below.
-import { createSky, SKY_GLSL } from './city_sea.js';
+import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL } from './wet.js';
 
 export const OX = 4000, OZ = 4000;       // far from the station (0,0), Silvan (1000,0), the city (0,1000), the overlook (2000,2000) and the meadow (3000,3000)
+const SKY_YAW = Math.PI;
 const Z_START = 30;                      // south end: the way back to Silvan
 const Z_END = -112;                      // north end: the road bends out of sight over the rise
 const RW = 3.9;                          // road half-width
@@ -36,8 +37,8 @@ float rXg(float z){return ${F(A1)}*sin(z*.05+.4)+${F(A2)}*sin(z*.12+2.);}
 float rYg(float z){float t=clamp((${F(C0)}-z)/${F(CL)},0.,1.);return ${F(CLIMB)}*t*t*(3.-2.*t)+.7*sin(z*.09)*t;}
 float gYg(float x,float z){float d=x-rXg(z),a=abs(d),r=sst(6.,12.,a);return rYg(z)+(d<0.?-${F(DROP)}*sst(7.,19.,-d):${F(BANK)}*sst(7.,17.,d))+1.1*sin(x*.17+z*.11)*r+.8*sin(x*.41-z*.23)*r;}`;
 
-// moonlight: a shadow map drawn once from the moon's side (everything here stands still), plus one warm lamp
-const MOON = [-.5, .68, -.54];           // toward the moon: high, to the left and ahead, so shadows fall back across the road
+// moonlight: a shadow map drawn from the active light's side, plus one warm lamp
+const MOON = [-.5, .68, -.54];
 const LAMP_Z = 12;
 const LIGHT_GLSL = `uniform sampler2D uSM;uniform mat4 uSMat;uniform vec3 uLampP;uniform float uMoon,uLamp;
 #include <packing>
@@ -60,18 +61,19 @@ export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
 
   const grp = new T.Group(); grp.position.set(OX, 0, OZ); grp.visible = false;
 
-  // ---------- sky (seen over the valley and through gaps in the canopy) ----------
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 }, uSun: { value: new T.Vector3(-0.32, 0.36, 0.88).normalize() } };
+  // ---------- sky (seen over the valley and through gaps in the canopy; level horizon facing -Z) ----------
+  const u = createSkyUniforms(T);
   const wx = createWet(T);
-  const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
+  const sky = createSky(T, u); sky.rotation.set(0, SKY_YAW, 0); sky.updateMatrix(); grp.add(sky);
+  const skyInv = new T.Matrix3().setFromMatrix4(sky.matrix).transpose();
 
-  // soft air, wetter and lighter toward the distance across night, dawn, day, and dusk
-  const HAZE = `uniform float uHaze;vec3 haze(vec3 c,float d){
-   vec3 nAir=mix(vec3(.035,.06,.095),vec3(.13,.18,.27),smoothstep(30.,230.,d));
-   vec3 dAir=mix(vec3(.42,.56,.68),vec3(.64,.74,.82),smoothstep(30.,230.,d));
-   vec3 tAir=mix(vec3(.32,.26,.36),vec3(.52,.40,.46),smoothstep(30.,230.,d));
-   vec3 air=mix(nAir,dAir,uDay);air=mix(air,tAir,uTwil*.8);
-   air=mix(air,uFog*1.5,uRain*.25);return mix(c,air,smoothstep(22.,210.,d*uHaze)*.88)+uFlash*.12;
+  // soft air matched directly to the shared sky horizon
+  const HAZE = `uniform float uHaze;uniform mat3 uSky;vec3 haze(vec3 c,float d,vec3 wp){
+   vec3 vd=normalize(wp-cameraPosition);
+   vec3 airFar=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
+   vec3 airNear=mix(airFar*.55,airFar*.82,uDay);
+   vec3 air=mix(airNear,airFar,smoothstep(30.,220.,d));
+   return mix(c,air,smoothstep(22.,210.,d*uHaze)*.88)+uFlash*.12;
   }`;
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
 
@@ -85,7 +87,7 @@ export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
   gtex.anisotropy = ren ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 1; gtex.needsUpdate = true;
   const land = new T.PlaneGeometry(280, 440, 140, 220).rotateX(-Math.PI / 2).translate(0, 0, -130);
   const ground = new T.Mesh(land, new T.ShaderMaterial({
-    uniforms: { ...u, ...wx.uniforms, ...lit, map: { value: gtex } },
+    uniforms: { ...u, ...wx.uniforms, ...lit, uSky: { value: skyInv }, map: { value: gtex } },
     vertexShader: `${GLSL_H}varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);p.y+=gYg(position.x,position.z);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${GLSL_H}${LIGHT_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
@@ -121,23 +123,22 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
    float leaf=step(h,.07+.3*smoothstep(.42,.7,fb(p*.5+31.)))*smoothstep(.42,.3,length(f*vec2(1.,2.1)))*(1.-smoothstep(30.,60.,d));
    c=mix(c,mix(vec3(.16,.105,.04),vec3(.1,.13,.05),fract(h*61.)),leaf*(road+curb)); }
  c=wet(c,p,.12+.88*road,d);
- // the rain sheen: the road mirrors the pale sky, strongest at grazing angles (far up the slope), patchy where it has drained
+ // the rain sheen: the road mirrors the live sky
  vec3 V=normalize(cameraPosition-w);float gr=pow(1.-clamp(V.y,0.,1.),2.2);
  float pch=.45+.55*fb(p*vec2(.35,.12)+vec2(1.7,uT*.01));
- vec3 sk=mix(mix(vec3(.17,.24,.38),vec3(.58,.72,.86),uDay),vec3(.55,.42,.52),uTwil*.75);
- sk=mix(sk,uFog*1.8+vec3(.06,.08,.12),uRain);
+ vec3 sk=skyCol(uSky*normalize(vec3(-V.x,.16,-V.z)),uFog,uRain,uT)*1.15;
  // moonlight / sunlight where the canopy lets it through
  float mv=moonVis(w)*uMoon;
- vec3 nLit=mix(vec3(.34,.46,.62),vec3(1.15,1.45,2.0),mv);
- vec3 dLit=mix(vec3(.78,.86,.92),vec3(1.65,1.62,1.48),mv);
- vec3 tLit=mix(vec3(.56,.52,.66),vec3(1.38,1.12,1.02),mv);
+ vec3 nLit=mix(vec3(.38,.48,.64)*mix(.80,1.06,uMoonLight),vec3(1.12,1.40,1.92)*mix(.74,1.08,uMoonLight),mv);
+ vec3 dLit=mix(vec3(.78,.86,.92),vec3(1.62,1.60,1.46),mv);
+ vec3 tLit=mix(vec3(.56,.52,.66),vec3(1.36,1.12,1.02),mv);
  vec3 litM=mix(nLit,dLit,uDay);litM=mix(litM,tLit,uTwil*.75);
  c*=litM;
- c+=mix(vec3(.018,.028,.048),vec3(.035,.045,.050),uDay)*mv;
+ c+=mix(vec3(.018,.028,.048)*uMoonLight,vec3(.035,.045,.050),uDay)*mv;
  c+=sk*gr*road*(.2+.5*uWet)*pch*(.18+.55*mv)*(1.+uDay*.65);
  c+=sk*gr*curb*uWet*.1*(1.+uDay*.8);
  vec3 lp=lampLight(w);c+=(c*5.+vec3(.05,.035,.015))*lp;
- gl_FragColor=vec4(haze(c,d),1.);}`,
+ gl_FragColor=vec4(haze(c,d,w),1.);}`,
   }));
   ground.frustumCulled = false; grp.add(ground);
   progress(.15, 'Laying the asphalt…'); await wait();
@@ -154,19 +155,19 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...u, ...lit, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz }, uNear: { value: near } },
+      uniforms: { ...u, ...lit, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz }, uNear: { value: near } },
       vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uFlash,uRain,hzm,uNear,uDay,uTwil;varying vec2 q;varying float s,d;varying vec3 wp;${HAZE}${LIGHT_GLSL}
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uT,uFlash,uRain,hzm,uNear;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${LIGHT_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  if(uNear>.5&&d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
  vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.04,.03)*q.y*lift;
  float over=texture2D(map,q+vec2(.012,.03)).a;float mv=moonVis(wp+vec3(${MOON[0]},${MOON[1]},${MOON[2]})*.6)*uMoon;
- vec3 nLit=mix(vec3(.4,.52,.68),vec3(.95,1.12,1.4),mv);
+ vec3 nLit=mix(vec3(.42,.54,.68)*mix(.80,1.06,uMoonLight),vec3(.95,1.12,1.38)*mix(.74,1.08,uMoonLight),mv);
  vec3 dLit=mix(vec3(.68,.78,.84),vec3(1.12,1.10,1.02),mv);
  c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));
- if(over<.42)c+=mix(rimc,vec3(.55,.52,.38),uDay+uTwil*.6)*rim*q.y*s*(.15+mv); // moonlit / sunlit rim on exposed leaf edges
+ if(over<.42)c+=mix(rimc*uMoonLight,vec3(.55,.52,.38),uDay+uTwil*.6)*rim*q.y*s*(.15+mv); // moonlit / sunlit rim on exposed leaf edges
  c+=(t.rgb*1.8+.02)*lampLight(wp);
- c*=uAmb;gl_FragColor=vec4(haze(c,d*hzm),1.);}`,
+ c*=uAmb;gl_FragColor=vec4(haze(c,d*hzm,wp),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
   };
@@ -302,8 +303,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       if (lampHalo) lampHalo.material.opacity = .55 * lampK;
       if (hutHalo) hutHalo.material.opacity = .30 * lampK;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
-      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
-      u.uDay.value = day; u.uTwil.value = twil; if (tod && tod.sunLocal) u.uSun.value.copy(tod.sunLocal);
+      syncSkyUniforms(u, tod, W, t, fog);
       uWd.value = Math.min(2, .5 + W.windNow * .45);
       const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
       for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .05 + q.ph) * q.drift; s.material.opacity = Math.min(.8, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.5 + .5 * W.mist) * (1 - day * .25)); s.material.color.setRGB(mistR, mistG, mistB); }

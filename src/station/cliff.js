@@ -9,7 +9,7 @@
 //   CLIFF.sway()            -> { x: sideways offset at the climber (world), tilt: roll for the sprite }
 //   CLIFF.pose(P, pos, tgt) camera for this frame -> azimuth
 //   CLIFF.update(t, camPos, fogColor, WX)   CLIFF.setVisible(bool)   .air (rain and sound surroundings, see weather.js)
-import { createSky, SKY_GLSL } from './city_sea.js';
+import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet } from './wet.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
@@ -20,6 +20,7 @@ const FLOOR = -55;                 // the valley floor, below the ledge at y = 0
 const DEPTH = 24;                  // how far down the rope goes
 const CITY = { x: 14, z: -222, rx: 76, rz: 42 };
 const ROPE = { x: 4.5, z: 0 };
+const SKY_YAW = Math.PI;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const url = p => new URL('../../assets/' + p, import.meta.url).href;
 const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('overlook asset ' + src.split('/').pop())); i.src = src; });
@@ -42,20 +43,21 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
   const tex = (src, near) => { const t = new T.Texture(src); t.magFilter = near ? T.NearestFilter : T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
   const canvas = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); return c; };
 
-  // ---------- sky: the moon/sun sits over the valley and sea ----------
-  const u = { uT: { value: 0 }, uFog: { value: new T.Color() }, uRain: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 }, uSun: { value: new T.Vector3(-0.32, 0.36, 0.88).normalize() } };
+  // ---------- sky: level horizon rotated to face north (-Z) over the valley and sea ----------
+  const u = createSkyUniforms(T);
   const wx = createWet(T), uWd = { value: 1 };   // wetness and weather light; foliage sway strength
-  const sky = createSky(T, u); sky.rotation.set(-.085, Math.PI - .55, 0); sky.updateMatrix(); grp.add(sky);
-  const moon = new T.Vector3(.2588, .2023, .9445).applyMatrix4(sky.matrix).normalize();
-  const skyInv = new T.Matrix3().setFromMatrix4(sky.matrix).transpose();
+  const sky = createSky(T, u); sky.rotation.set(0, SKY_YAW, 0); sky.updateMatrix(); grp.add(sky);
+  const skyMat = new T.Matrix3().setFromMatrix4(sky.matrix);      // dome -> world
+  const skyInv = new T.Matrix3().copy(skyMat).transpose();        // world -> dome
+  const _moonW = new T.Vector3();
 
-  // distance haze shared by everything below the cliff, so the layers sit in the same air
-  const HAZE = `vec3 haze(vec3 c,float d){
-    vec3 nAir=mix(vec3(.10,.13,.25),vec3(.27,.22,.37),smoothstep(150.,520.,d));
-    vec3 dAir=mix(vec3(.52,.70,.86),vec3(.74,.84,.92),smoothstep(150.,520.,d));
-    vec3 tAir=mix(vec3(.44,.32,.44),vec3(.68,.46,.48),smoothstep(150.,520.,d));
-    vec3 air=mix(nAir,dAir,uDay); air=mix(air,tAir,uTwil*.8);
-    return mix(c,air,smoothstep(26.,480.,d)*.9)+uFlash*.12;
+  // distance haze matched directly to the horizon of the shared sky dome
+  const HAZE = `uniform mat3 uSky;vec3 haze(vec3 c,float d,vec3 wp){
+    vec3 vd=normalize(wp-cameraPosition);
+    vec3 airFar=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
+    vec3 airNear=mix(airFar*.62,airFar*.88,uDay);
+    vec3 air=mix(airNear,airFar,smoothstep(130.,480.,d));
+    return mix(c,air,smoothstep(26.,480.,d)*.90)+uFlash*.12;
   }`;
   const COAST = `float coast(float x){return -284.-14.*sin(x*.021)-8.*sin(x*.067+1.)-3.*sin(x*.19);}`;
   const coast = x => -284 - 14 * Math.sin(x * .021) - 8 * Math.sin(x * .067 + 1) - 3 * Math.sin(x * .19);
@@ -70,53 +72,63 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
   const land = new T.PlaneGeometry(1100, 400, 220, 100).rotateX(-Math.PI / 2).translate(0, 0, -185);
   { const p = land.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, FLOOR + hill(p.getX(i), p.getZ(i))); }
   const ground0 = new T.Mesh(land, new T.ShaderMaterial({
-    uniforms: u, vertexShader: vs,
-    fragmentShader: `uniform float uT,uFlash;varying vec3 w;varying float d;${SKY_GLSL}${HAZE}${COAST}
+    uniforms: { ...u, uSky: { value: skyInv } }, vertexShader: vs,
+    fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${HAZE}${COAST}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
  float a=n(p*.11),b=n(p*.42);
- vec3 nC=mix(vec3(.010,.025,.040),vec3(.030,.070,.078),a*.65+b*.35);
+ vec3 nC=mix(vec3(.010,.025,.040),vec3(.030,.070,.078),a*.65+b*.35)*mix(.76,1.12,uMoonLight);
  vec3 dC=mix(vec3(.12,.24,.12),vec3(.22,.36,.16),a*.65+b*.35);
- vec3 c=mix(nC,dC,uDay); c=mix(c,vec3(.16,.15,.16)*(.75+.5*a),uTwil*.65);
+ vec3 c=mix(nC,dC,uDay); c=mix(c,vec3(.16,.14,.16)*(.75+.5*a),uTwil*.65);
  float rx=-34.+sin(p.y*.021)*30.+sin(p.y*.057+2.)*9.;
  float r=smoothstep(7.5,4.5,abs(p.x-rx));
  float gl=smoothstep(.55,.93,n(vec2(p.x*.9,p.y*.22-uT*.5)));
- vec3 riv=mix(vec3(.24,.25,.45)+gl*vec3(.55,.46,.58),vec3(.26,.48,.62)+gl*vec3(.55,.68,.75),uDay);
+ vec3 rSky=skyCol(uSky*normalize(vec3(0.,.14,-1.)),uFog,uRain,uT);
+ vec3 riv=mix(rSky*.75+gl*vec3(.32,.30,.40)*uMoonLight,rSky*.88+gl*vec3(.45,.52,.56),uDay);
  c=mix(c,riv,r);
- gl_FragColor=vec4(haze(c,d*(1.-r*.4)),1.);}`,
+ gl_FragColor=vec4(haze(c,d*(1.-r*.4),w),1.);}`,
   }));
   ground0.frustumCulled = false; grp.add(ground0);
 
-  // the sea: the sky thrown back off moving water, with moon/sun road across it
+  // the sea: the sky thrown back off moving water, with sun/moon road matching the sky dome
   const water = new T.Mesh(new T.PlaneGeometry(2600, 700).rotateX(-Math.PI / 2), new T.ShaderMaterial({
-    uniforms: { ...u, uMoon: { value: moon }, uSky: { value: skyInv } }, vertexShader: vs,
-    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog,uMoon;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${COAST}
+    uniforms: { ...u, uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSky,uSkyMat;varying vec3 w;${SKY_GLSL}${COAST}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);vec3 v=normalize(w-cameraPosition);
  float a=n(p*vec2(.07,.23)+vec2(uT*.16,-uT*.4)),b=n(p*vec2(.2,.62)+vec2(-uT*.3,-uT*.65)),s=n(p*vec2(.018,.05)+vec2(0.,-uT*.06));
  vec3 r=reflect(v,normalize(vec3((a-.5)*.14,1.,(a+b-1.)*.15)));r.y=abs(r.y);
  float fr=.16+.84*pow(1.-clamp(-v.y,0.,1.),4.);
- vec3 deep=mix(vec3(.010,.026,.062),vec3(.04,.18,.30),uDay);
- vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.74,.92,uDay),fr);
- c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7)*mix(vec3(.075,.085,.14),vec3(.12,.18,.24),uDay);
- float ang=atan(v.x,-v.z)-atan(uMoon.x,-uMoon.z);
+ vec3 ws=uSkyMat*normalize(uSun),wm=uSkyMat*normalize(uMoonDir);
+ float se=ws.y;
+ float dayK=smoothstep(-.04,.28,se);
+ float cv=clamp(max(uCloud,uRain)*1.25,0.,1.);
+ vec3 deep=mix(vec3(.010,.024,.056)*mix(.72,1.12,uMoonLight),vec3(.04,.16,.28),dayK);
+ deep=mix(deep,vec3(.015,.012,.025),uBlack*.82);
+ vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.76,.92,dayK),fr);
+ c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7)*mix(vec3(.06,.075,.12),vec3(.10,.16,.22),dayK);
  float wide=.05+.11*smoothstep(620.,280.,d);
- float road=exp(-pow(ang/wide,2.));
  float gl=smoothstep(.47,.8,n(p*vec2(.22,.5)+vec2(uT*.7,-uT*1.1))*.55+a*.25+b*.25);
- float cv=clamp(max(uCloud,uRain)*1.3,0.,1.);
- c+=vec3(1.,.78,.98)*road*(gl*1.15+.2)*(1.-cv)*(1.-smoothstep(.15,.65,uDay+uTwil*.6));
- vec3 ws=uSky*normalize(uSun);
+ // Phased moon path (absent on new moon or when moon is below horizon)
+ float mIllum=.5*(1.-cos(uMoonPhase*6.2831853));
+ float mUp=smoothstep(0.,.10,wm.y)*mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
+ float mAng=atan(v.x,-v.z)-atan(wm.x,-wm.z);
+ float mRoad=exp(-pow(mAng/wide,2.));
+ c+=vec3(.84,.86,.98)*mRoad*(gl*1.15+.20)*mUp;
+ // Sun path (fades cleanly as sun sets below horizon)
+ float sUp=smoothstep(-.02,.08,ws.y)*(1.-cv*.88)*(1.-uBlack*.92);
  float sAng=atan(v.x,-v.z)-atan(ws.x,-ws.z);
  float sRoad=exp(-pow(sAng/(wide*1.35),2.));
- c+=mix(vec3(1.,.68,.38),vec3(1.,.96,.82),uDay)*sRoad*(gl*1.2+.25)*(1.-cv)*smoothstep(.08,.45,uDay+uTwil*.85);
+ vec3 sPathCol=mix(vec3(.98,.58,.36),vec3(1.,.95,.82),smoothstep(.02,.30,se));
+ c+=sPathCol*sRoad*(gl*1.2+.24)*sUp;
  float off=coast(p.x)-p.y;
  float foam=(smoothstep(5.,0.,off)+smoothstep(2.2,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
- c=mix(c,mix(vec3(.55,.57,.75),vec3(.88,.92,.95),uDay),clamp(foam,0.,1.)*.75);
- c=mix(c,skyCol(uSky*normalize(vec3(v.x,.004,v.z)),uFog,uRain,uT),smoothstep(640.,880.,d));
+ c=mix(c,mix(vec3(.48,.52,.68),vec3(.86,.90,.94),dayK),clamp(foam,0.,1.)*.75);
+ c=mix(c,skyCol(uSky*normalize(vec3(v.x,.012,v.z)),uFog,uRain,uT),smoothstep(640.,880.,d));
  gl_FragColor=vec4(c+uFlash*.1,1.);}`,
   }));
   water.position.set(0, FLOOR - .6, -590); water.frustumCulled = false; grp.add(water);
 
-  // mountains in four ranges, paler with distance, lit along the crests
+  // mountains in four ranges, paler with distance, mist matched to sky horizon
   const fract = v => v - Math.floor(v), vnoise = v => { const i = Math.floor(v), f = v - i, h = n => fract(Math.sin(n * 127.1) * 43758.5453); return h(i) + (h(i + 1) - h(i)) * f * f * (3 - 2 * f); };
   const range = (z, H, g0, g1, body, rim, mistC, seed, jag) => {
     const pos = [], top = [], ix = []; let i = 0;
@@ -129,21 +141,23 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
     }
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('top', new T.Float32BufferAttribute(top, 1));
     const col = c => ({ value: new T.Color().fromArray(c) });
-    const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...u, body: col(body), rim: col(rim), air: col(mistC) },
+    const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...u, uSky: { value: skyInv }, body: col(body), rim: col(rim), air: col(mistC) },
       vertexShader: 'attribute float top;varying float t;varying vec3 w;void main(){t=top;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform float uT,uFlash;uniform vec3 body,rim,air;varying float t;varying vec3 w;${SKY_GLSL}
+      fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,body,rim,air;uniform mat3 uSky;varying float t;varying vec3 w;${SKY_GLSL}
 void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0.,1.);
+ vec3 vd=normalize(w-cameraPosition);
+ vec3 horSky=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
  vec2 q=vec2((w.x+w.y*1.35)*.07,(w.y-w.x*.12)*.028);
  float gully=fb(q),face=smoothstep(.46,.66,gully);
- vec3 bC=mix(body,mix(body*vec3(1.8,2.1,2.0)+vec3(.12,.18,.24),vec3(.42,.52,.64),clamp((400.+w.z)/500.,0.,1.)),uDay);
- bC=mix(bC,body*vec3(1.9,1.3,1.25)+vec3(.16,.08,.10),uTwil*.75);
- vec3 rC=mix(rim,vec3(.68,.78,.86),uDay*.75); rC=mix(rC,vec3(.85,.56,.44),uTwil*.75);
- vec3 aC=mix(air,vec3(.64,.78,.88),uDay); aC=mix(aC,vec3(.66,.44,.48),uTwil*.75);
+ vec3 nBody=body*mix(.72,1.08,uMoonLight);
+ vec3 bC=mix(nBody,mix(body*vec3(1.6,1.9,1.9)+vec3(.10,.16,.22),horSky*.75,clamp((400.+w.z)/500.,0.,1.)),uDay);
+ bC=mix(bC,mix(body*vec3(1.5,1.15,1.25),horSky*.62,.45),uTwil*.75);
+ vec3 rC=mix(rim*mix(.65,1.05,uMoonLight),horSky*1.12,uDay*.75); rC=mix(rC,horSky*1.18,uTwil*.78);
  vec3 c=bC*(.82+.3*fb(w.xy*.11));
- c=mix(c,rC,face*smoothstep(.15,.95,up)*.55);
- c=mix(c,rC*1.25,smoothstep(2.6,0.,below)*(.35+.65*smoothstep(.35,.75,fb(vec2(w.x*.05,2.)))));
+ c=mix(c,rC,face*smoothstep(.15,.95,up)*.50);
+ c=mix(c,rC*1.18,smoothstep(2.6,0.,below)*(.35+.65*smoothstep(.35,.75,fb(vec2(w.x*.05,2.)))));
  float mist=smoothstep(.62,.0,up+(fb(vec2(w.x*.018-uT*.012,w.y*.05))-.5)*.35);
- c=mix(c,aC,mist*.92);
+ c=mix(c,horSky,mist*.92);
  gl_FragColor=vec4(c+uFlash*.1,1.);}`,
     }));
     m.frustumCulled = false; grp.add(m);
@@ -169,10 +183,10 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,   // seen from behind too: the camera looks back at the ledge from the rope
-      uniforms: { ...u, uAmb: wx.uniforms.uAmb, uWd, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
-      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(uT*1.15+position.x*.6+position.z)*sway*uWd*uv.y*uv.y;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb;uniform float lift,rim,uFlash,uDay,uTwil;varying vec2 q;varying float s,d;${HAZE}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34),vec3(.45,.42,.32),uDay+uTwil*.6)*rim*q.y*s;vec3 farL=mix(vec3(1.),vec3(1.85,1.72,1.38),uDay);farL=mix(farL,vec3(1.45,1.12,1.05),uTwil*.6);c*=mix(uAmb,farL,smoothstep(35.,170.,d));gl_FragColor=vec4(haze(c,d),1.);}`,
+      uniforms: { ...u, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uWd, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
+      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 w;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(uT*1.15+position.x*.6+position.z)*sway*uWd*uv.y*uv.y;w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uRain,uFlash;varying vec2 q;varying float s,d;varying vec3 w;${SKY_GLSL}${HAZE}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.45,.42,.32),uDay+uTwil*.6)*rim*q.y*s;vec3 farL=mix(vec3(1.)*mix(.78,1.08,uMoonLight),vec3(1.80,1.68,1.38),uDay);farL=mix(farL,vec3(1.42,1.10,1.04),uTwil*.6);c*=mix(uAmb,farL,smoothstep(35.,170.,d));gl_FragColor=vec4(haze(c,d,w),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); return m;
   };
@@ -444,8 +458,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       bend();
       { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // pinned just inside the top corners of the view
         for (const m of boughs) { const s = m.userData.side; m.position.set(cam.x - OX + s * (hw + .35), 11.9, cam.z - OZ - 9); m.scale.set(-s * k, k, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
-      u.uT.value = t; u.uFog.value.copy(fog); u.uRain.value = Math.max(Math.min(1, rain), W.cloud * .85); u.uCloud.value = W.cloud; u.uFlash.value = flash;
-      u.uDay.value = day; u.uTwil.value = twil; if (tod && tod.sunLocal) u.uSun.value.copy(tod.sunLocal);
+      syncSkyUniforms(u, tod, W, t, fog);
       wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
@@ -456,7 +469,19 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
       for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)); m.material.color.setRGB(mistR, mistG, mistB); }
       lamp.material.opacity = (Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08) * Math.max(.12, lampK);
-      for (const h of halo) { h.position.copy(moon).multiplyScalar(440).add(sky.position); h.visible = !c && rain < .6 && W.cloud < .45 && (day + twil * .6) < .55; }
+      {
+        if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);
+        const hVis = !c && rain < .6 && W.cloud < .45 && _moonW.y > .01 && (tod ? tod.moonBounce : 1) > .04 && (day + twil * .6) < .55;
+        const hScale = tod ? tod.moonBounce * (1 - W.black * .9) : 1;
+        for (let i = 0; i < halo.length; i++) {
+          const h = halo[i];
+          h.visible = hVis;
+          if (hVis) {
+            h.position.copy(_moonW).multiplyScalar(440).add(sky.position);
+            h.material.opacity = (i === 0 ? .30 : .18) * hScale;
+          }
+        }
+      }
       for (const s of smoke) { const q = s.userData, k = (q.k + t * .022) % 1; s.position.set(q.x + k * k * 26 + Math.sin(k * 9 + q.x) * 2, FLOOR + 9 + k * 42, q.z + 2); s.scale.setScalar(4 + k * 17); s.material.opacity = .5 * Math.sin(k * Math.PI) * (1 - k * .4); }
       const fx = ((t * 3.4) % 330) - 150;
       birds.forEach(b => { const q = b.userData; b.position.set(fx + q.dx, 3 + q.dy + Math.sin(t * .6 + q.ph) * .8, -105 + q.dz); b.material.map = wings[Math.sin(t * 6 + q.ph) > .2 ? 0 : 1]; });
