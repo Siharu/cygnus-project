@@ -348,6 +348,356 @@
       "export_status": "verified"
     },
     {
+      "id": "husk_disabled_blind",
+      "name": "Disabled - Blind",
+      "batch": "batch2",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Eyeless scarred faceplate + flaring cartilaginous auditory acoustic dishes",
+      "subtitle": "Eyeless scarred faceplate + flaring cartilaginous auditory acoustic dishes",
+      "provisional": false,
+      "cell_w": 96,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_disabled_blind.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_disabled_blind.glb",
+      "glb_verified": {
+        "bytes": 508204,
+        "triangles": 824,
+        "bones": 18,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "investigate",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_disabled_blind_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_blind_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_blind_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_blind_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_blind_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        }
+      },
+      "notes": "Compensatory rejection (Blind). Large dual acoustic flange crests replace eyes; cautious pause-and-listen gait with abrupt directional sound snaps.",
+      "export_status": "verified"
+    },
+    {
+      "id": "husk_disabled_deaf",
+      "name": "Disabled - Deaf",
+      "batch": "batch2",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Tall crane-necked high-vantage perched body + multifaceted optical cluster dome",
+      "subtitle": "Tall crane-necked high-vantage perched body + multifaceted optical cluster dome",
+      "provisional": false,
+      "cell_w": 96,
+      "cell_h": 112,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_disabled_deaf.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_disabled_deaf.glb",
+      "glb_verified": {
+        "bytes": 472360,
+        "triangles": 520,
+        "bones": 17,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "investigate",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_disabled_deaf_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_deaf_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_deaf_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_deaf_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_deaf_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        }
+      },
+      "notes": "Compensatory rejection (Deaf). Tall stilted frame with scanning multi-lens optical head crest (not giant human eyes); tracks distant targets independently of torso.",
+      "export_status": "verified"
+    },
+    {
+      "id": "husk_disabled_crippled",
+      "name": "Disabled - Crippled",
+      "batch": "batch2",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Twisted low horizontal torso supported by five asymmetric mutated runner-limbs",
+      "subtitle": "Twisted low horizontal torso supported by five asymmetric mutated runner-limbs",
+      "provisional": false,
+      "cell_w": 112,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_disabled_crippled.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_disabled_crippled.glb",
+      "glb_verified": {
+        "bytes": 340788,
+        "triangles": 656,
+        "bones": 13,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_disabled_crippled_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_crippled_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_crippled_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 96
+        },
+        "run": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_crippled_run_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_disabled_crippled_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 96
+        }
+      },
+      "notes": "Compensatory rejection (Crippled). Five mismatched multi-jointed support limbs with calcified runner spurs; folds compactly and explodes into low-to-ground sprints.",
+      "export_status": "verified"
+    },
+    {
+      "id": "husk_noire",
+      "name": "Noire",
+      "batch": "batch2",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Razor-low obsidian folded ambush predator with reverse-jointed scissor limbs",
+      "subtitle": "Razor-low obsidian folded ambush predator with reverse-jointed scissor limbs",
+      "provisional": false,
+      "cell_w": 96,
+      "cell_h": 80,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_noire.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_noire.glb",
+      "glb_verified": {
+        "bytes": 291156,
+        "triangles": 564,
+        "bones": 12,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_noire_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_noire_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 80
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_noire_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 80
+        },
+        "run": {
+          "file": "assets/enemies/spritesheets/husks/husk_noire_run_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 80
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_noire_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 80
+        }
+      },
+      "notes": "Temporal rejection nocturnal ambush hunter. Absolute stillness in folded posture followed by explosive horizontal extension; includes 3-specimen synchronized pack demo.",
+      "export_status": "verified",
+      "pack_demo_blend": "assets/enemies/blender_source/husks/husk_noire_pack_demo.blend"
+    },
+    {
+      "id": "husk_aquatic",
+      "name": "Aquatic",
+      "batch": "batch2",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Heavy low-slung seabed bottom-walker with weighted anchor-limbs & shovel jaw",
+      "subtitle": "Heavy low-slung seabed bottom-walker with weighted anchor-limbs & shovel jaw",
+      "provisional": false,
+      "cell_w": 96,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_aquatic.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_aquatic.glb",
+      "glb_verified": {
+        "bytes": 368884,
+        "triangles": 862,
+        "bones": 13,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "feed",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_aquatic_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_aquatic_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_aquatic_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_aquatic_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "feed": {
+          "file": "assets/enemies/spritesheets/husks/husk_aquatic_feed_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        }
+      },
+      "notes": "Environmental rejection underwater walker (not a fish-person or mermaid). Weighted anchor limbs grip underwater surfaces for slow persistent strides and close-range fish bites.",
+      "export_status": "verified"
+    },
+    {
       "id": "infected_the_talk",
       "name": "They Talk",
       "category": "infected",
