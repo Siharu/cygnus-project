@@ -38,8 +38,6 @@ assets/DRIFTER_POI_Asset_Library_v2/Source_Style_Reference.png
 # ---- HUB packs: keep only 03_Checkpoint_Gate/Corrected_Crosswise/ (loaded by checkpoint.js) ----
 assets/HUB/01_HUB_Archives_interiors/
 assets/HUB/02_Standalone_Location_Packs/
-assets/HUB/03_Checkpoint_Gate/Earlier_Iteration_Superseded/
-assets/HUB/04_Fence_Sheets_Work_In_Progress/
 assets/HUB/05_Operator_Cottage/
 assets/HUB/README.txt
 assets/HUB/bundle_manifest.json
