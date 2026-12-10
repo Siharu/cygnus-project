@@ -248,7 +248,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const wisps = [wisp('150,160,220'), wisp('175,150,205')];
   const mist = [[-70, -48, 120, 6, .55], [58, -62, 135, 5, .45], [-30, -88, 190, 8, .7], [105, -108, 170, 15, .65], [-135, -122, 210, 18, .7], [30, -140, 230, 7, .75], [-80, -176, 190, 9, .8], [128, -190, 240, 22, .8], [10, -178, 150, 3, .55], [-170, -232, 300, 22, .85], [175, -262, 280, 24, .85], [-110, -268, 250, 8, .6], [150, -284, 200, 6, .4], [-240, -300, 300, 20, .9]]
     .map(([x, z, w, y, a], i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wisps[i % 2], transparent: true, opacity: a, depthWrite: false, fog: false })); s.position.set(x, FLOOR + y, z); s.scale.set(w, w * .13, 1); s.userData = { x, a, ph: R() * 9 }; grp.add(s); return s; });
-  const halo = [glow('255,214,232', 0, 0, 0, 120, 120, .34), glow('190,140,225', 0, 0, 0, 330, 210, .2)];
+  const halo = [glow('195,212,240', 0, 0, 0, 110, 110, .09), glow('145,168,215', 0, 0, 0, 290, 190, .06)];
   const lamp = glow('255,225,170', light[0].x, light[0].y, light[0].z, 13, 13, 1);
   // smoke standing over the city
   const puff = radial('150,140,185'), smoke = [];
@@ -479,7 +479,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
           h.visible = hVis;
           if (hVis) {
             h.position.copy(_moonW).multiplyScalar(440).add(sky.position);
-            h.material.opacity = (i === 0 ? .30 : .18) * hScale;
+            h.material.opacity = (i === 0 ? .08 : .055) * hScale;
           }
         }
       }

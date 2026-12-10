@@ -123,6 +123,7 @@ export function sampleDayNight(hour, opts = null) {
   const twilUp = smoothstep(-0.145, 0.015, sunY);
   const twilDn = 1 - smoothstep(0.03, 0.27, sunY);
   const twilight = clamp01(twilUp * twilDn);
+  const golden = clamp01(smoothstep(0.02, 0.14, sunY) * (1 - smoothstep(0.20, 0.44, sunY)));
   const blueHour = clamp01(smoothstep(-0.16, -0.05, sunY) * (1 - smoothstep(-0.03, 0.04, sunY)));
   const nightW = 1 - smoothstep(-0.11, 0.05, sunY);
 
@@ -144,23 +145,23 @@ export function sampleDayNight(hour, opts = null) {
   const dayGnd = 0x52604c;
   const daySun = 0xfaf0dc;
 
-  const baseSky = mixHex(nightSky, daySky, daylight);
+  const baseSky = mixHex(mixHex(nightSky, daySky, daylight), 0xe6c8ac, golden * 0.28);
   const skyHex = mixHex(mixHex(baseSky, 0x4c6294, blueHour * 0.45), twilSky, twilight * 0.85);
   const gndHex = mixHex(mixHex(nightGnd, dayGnd, daylight), twilGnd, twilight * 0.85);
-  const sunHex = mixHex(mixHex(nightSun, daySun, daylight), twilSun, twilight * 0.90);
-  const shaftHex = mixHex(mixHex(0x98b8d8, 0xf6ebd0, daylight), morning ? 0xf8c9a2 : 0xf4b282, twilight * 0.88);
-  const moteHex = mixHex(mixHex(0xd4f496, 0xefecc0, daylight), 0xf8d8a8, twilight * 0.82);
+  const sunHex = mixHex(mixHex(mixHex(nightSun, daySun, daylight), 0xf6c896, golden * 0.36), twilSun, twilight * 0.90);
+  const shaftHex = mixHex(mixHex(0x98b8d8, 0xf6ebd0, daylight), morning ? 0xf8c9a2 : 0xf4b282, clamp01(twilight * 0.88 + golden * 0.32));
+  const moteHex = mixHex(mixHex(0xd4f496, 0xefecc0, daylight), 0xf8d8a8, clamp01(twilight * 0.82 + golden * 0.25));
 
   // Night brightness responds to moon phase while preserving a playable floor
   const nightScale = lerp(0.82, 1.08, moonLight);
   const hemiI = lerp(0.48 * nightScale, 0.95, daylight) + twilight * 0.08 - blueHour * 0.04;
-  const sunI = lerp(0.32 + 0.26 * moonBounce, 0.92, daylight) + twilight * 0.14;
+  const sunI = lerp(0.32 + 0.26 * moonBounce, 0.92, daylight) + twilight * 0.14 + golden * 0.05;
 
-  const ambR = lerp(0.46 * nightScale, 1.06, daylight) + twilight * 0.14 - blueHour * 0.05;
-  const ambG = lerp(0.54 * nightScale, 1.05, daylight) + twilight * 0.02 - blueHour * 0.02;
-  const ambB = lerp(0.71 * nightScale, 0.99, daylight) - twilight * 0.04 + blueHour * 0.06;
+  const ambR = lerp(0.46 * nightScale, 1.06, daylight) + twilight * 0.14 + golden * 0.08 - blueHour * 0.05;
+  const ambG = lerp(0.54 * nightScale, 1.05, daylight) + twilight * 0.02 + golden * 0.02 - blueHour * 0.02;
+  const ambB = lerp(0.71 * nightScale, 0.99, daylight) - twilight * 0.04 - golden * 0.06 + blueHour * 0.06;
 
-  const fogHex = mixHex(mixHex(0x0c1520, 0x7a9eb8, daylight), morning ? 0x5c4c64 : 0x684b62, twilight * 0.85);
+  const fogHex = mixHex(mixHex(mixHex(0x0c1520, 0x7a9eb8, daylight), 0xa89284, golden * 0.30), morning ? 0x5c4c64 : 0x684b62, twilight * 0.85);
   const fogD = lerp(0.0190, 0.0085, clamp01(daylight + twilight * 0.35));
 
   const shR = Math.round(lerp(5, 18, daylight) + twilight * 16);

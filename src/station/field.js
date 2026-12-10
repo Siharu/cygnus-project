@@ -230,7 +230,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   // ---------- air: mist along the tree line and low over the grass, fireflies, the moon's glow ----------
   const radial = rgb => tex(canvas(128, 128, g => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, `rgba(${rgb},1)`); q.addColorStop(.35, `rgba(${rgb},.38)`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }));
   const glow = (rgb, w, h, a) => { const s = new T.Sprite(new T.SpriteMaterial({ map: radial(rgb), transparent: true, opacity: a, depthWrite: false, fog: false, blending: T.AdditiveBlending })); s.scale.set(w, h, 1); grp.add(s); return s; };
-  const halo = [glow('255,214,232', 120, 120, .34), glow('190,140,225', 330, 210, .2)];
+  const halo = [glow('195,212,240', 110, 110, .09), glow('145,168,215', 290, 190, .06)];
   const wisp = rgb => tex(canvas(256, 64, g => { for (let i = 0; i < 70; i++) { const x = rr(34, 222), y = rr(22, 42), r = rr(8, 22), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rgb},${.2 * (1 - Math.abs(x - 128) / 110)})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } }));
   const wisps = [wisp('150,160,220'), wisp('175,150,205')];
   const mist = [];
@@ -292,7 +292,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
           h.visible = hVis;
           if (hVis) {
             h.position.copy(_moonW).multiplyScalar(440).add(sky.position);
-            h.material.opacity = (i === 0 ? .30 : .18) * hScale;
+            h.material.opacity = (i === 0 ? .08 : .055) * hScale;
           }
         }
       }
