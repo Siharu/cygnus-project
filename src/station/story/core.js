@@ -70,7 +70,8 @@ const RANK = { unknown: 0, reported: 1, scouted: 2, visited: 3, verified: 4 };
 export function fresh() {
   return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [],
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
-    companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings() };
+    companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings(),
+    time: { day: 0, hour: 7.4 } };
 }
 
 export function createStory(state = fresh(), on = () => {}) {
@@ -253,6 +254,11 @@ export function migrate(s) {
     ? { area: s.bimoExp.area, rem: s.bimoExp.rem, total: Number.isFinite(s.bimoExp.total) ? s.bimoExp.total : s.bimoExp.rem, startedAt: Number.isFinite(s.bimoExp.startedAt) ? s.bimoExp.startedAt : 0 }
     : null;
   out.bag = out.bag.filter(i => i && typeof i.id === 'string').map(i => ({ ...i, qty: Math.max(1, Math.min(STACK, Math.floor(+i.qty) || 1)) }));
+  const t = s.time && typeof s.time === 'object' ? s.time : null;
+  out.time = {
+    day: t && Number.isFinite(+t.day) && +t.day >= 0 ? Math.floor(+t.day) : 0,
+    hour: t && Number.isFinite(+t.hour) ? (((+t.hour) % 24) + 24) % 24 : 7.4,
+  };
   const uniq = a => [...new Map(a.map(x => [x.id, x])).values()];
   out.notes = uniq(out.notes); out.msgs = uniq(out.msgs); out.saveVersion = SAVE_VERSION;
   return out;

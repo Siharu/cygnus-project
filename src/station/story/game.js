@@ -55,7 +55,7 @@ export function createGame(api) {
     transmission(id) { if (!game.canOpen()) return false; ui.close(); api.closeOld(); return radio.open(id); },
     connected: () => A().map === 0 && A().room === 0,
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
-    snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
+    snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
     openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
@@ -291,7 +291,7 @@ export function createGame(api) {
       let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
       const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
       const prefs = readPrefs();
-      if (st) { loading = true; story.load(st); if (prefs) Object.assign(S().settings, cloneSettings(prefs)); loading = false; game.savePrefs(); game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
+      if (st) { loading = true; story.load(st); if (prefs) Object.assign(S().settings, cloneSettings(prefs)); loading = false; game.savePrefs(); game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); if (st.time) api.tod?.load?.(st.time); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
       else if (!/[?&]nointro/.test(location.search)) { try { introEnd = api.arrival(() => { introEnd = null; arrive(); }); } catch (err) { console.warn('arrival', err); document.body.classList.remove('cine'); introEnd = null; arrive(); } }
       else arrive();
