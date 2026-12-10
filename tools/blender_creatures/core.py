@@ -550,8 +550,8 @@ def render_8dir_action(scene, arm_obj, cam_obj, target_z, action_name, frame_ind
         paths.append(row_paths)
     return paths
 
-def render_presentation_shots(scene, arm_obj, cam_obj, target_z, c_cyg, c_stu, out_dir, prefix):
-    """Render Neutral Studio, Dark Cygnus, and Viewport Clay (Workbench) close-up presentation views."""
+def render_presentation_shots(scene, arm_obj, cam_obj, target_z, c_cyg, c_stu, out_dir, prefix, pres_scale=1.18):
+    """Render Neutral Studio, Dark Cygnus, and Viewport Clay close-up presentation views."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     act = bpy.data.actions["idle"]
@@ -563,11 +563,13 @@ def render_presentation_shots(scene, arm_obj, cam_obj, target_z, c_cyg, c_stu, o
     orig_samples = scene.cycles.samples
     orig_trans = scene.render.film_transparent
     orig_filter = scene.cycles.filter_width
+    orig_ortho = cam_obj.data.ortho_scale
 
     scene.render.resolution_x = 320
     scene.render.resolution_y = 384
-    scene.cycles.samples = 24
+    scene.cycles.samples = 20
     scene.cycles.filter_width = 0.8
+    cam_obj.data.ortho_scale = orig_ortho * pres_scale
 
     # 1. Neutral Studio (3/4 front-right SE + back-left NW to show back anatomy!)
     set_light_mode(scene, c_cyg, c_stu, "studio")
@@ -618,4 +620,5 @@ def render_presentation_shots(scene, arm_obj, cam_obj, target_z, c_cyg, c_stu, o
     scene.cycles.samples = orig_samples
     scene.render.film_transparent = orig_trans
     scene.cycles.filter_width = orig_filter
+    cam_obj.data.ortho_scale = orig_ortho
     set_light_mode(scene, c_cyg, c_stu, "cygnus")

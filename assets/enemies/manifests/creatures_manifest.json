@@ -1,6 +1,6 @@
 {
   "project": "Cygnus / A Different Sky",
-  "stage": "Stage 2 Prototype Review Milestone",
+  "stage": "Complete Enemy Model & Animation Library (Batches 1-4 + Stage 2)",
   "camera": {
     "projection": "orthographic",
     "pitch_deg": 35.264,
@@ -74,6 +74,76 @@
       "notes": "Human proportions with failing balance: cervical kink left, dropped right shoulder with elongated dragging arm, spasmed left arm, torn slate coat showing bruised ribs."
     },
     {
+      "id": "husk_glowbub",
+      "name": "Glowbub",
+      "batch": "batch1",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Folded tripod carapace + articulated neck stalk + non-glowing matte sensory light-dish",
+      "subtitle": "Folded tripod carapace + articulated neck stalk + non-glowing matte sensory light-dish",
+      "provisional": false,
+      "cell_w": 96,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_glowbub.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_glowbub.glb",
+      "glb_verified": {
+        "bytes": 442408,
+        "triangles": 748,
+        "bones": 16,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_glowbub_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_glowbub_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_glowbub_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_glowbub_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/husks/husk_glowbub_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
+        }
+      },
+      "notes": "Obsessive fixation Husk. Holds sensory dish locked toward external light even while body creeps sideways; light-failure special sweeps dark air before relocating.",
+      "export_status": "verified"
+    },
+    {
       "id": "husk_jawie",
       "name": "Jawie",
       "category": "husks",
@@ -134,6 +204,148 @@
         }
       },
       "notes": "Forward-loaded non-human anatomy dominated by a split crushing mandible with calcified teeth, bull-thick corded neck hump, and hypertrophied right battering-ram arm."
+    },
+    {
+      "id": "husk_white",
+      "name": "White",
+      "batch": "batch1",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Crouched vibration-sensing leaper with cold ashen skin, shock-white hair, and calcified blade-fingers",
+      "subtitle": "Crouched vibration-sensing leaper with cold ashen skin, shock-white hair, and calcified blade-fingers",
+      "provisional": false,
+      "cell_w": 112,
+      "cell_h": 112,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_white.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_white.glb",
+      "glb_verified": {
+        "bytes": 655284,
+        "triangles": 1036,
+        "bones": 23,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "attack_secondary",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "investigate",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_white_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_white_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 112
+        },
+        "run": {
+          "file": "assets/enemies/spritesheets/husks/husk_white_run_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 112
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_white_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 112
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/husks/husk_white_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 112,
+          "cell_h": 112
+        }
+      },
+      "notes": "Sensory overload Husk. Clearly distinct from Ghuuls (ashen-slate skin, white hair only). Calcified ivory blade-fingers press to ground to sense vibrations and launch bounding pounces.",
+      "export_status": "verified"
+    },
+    {
+      "id": "husk_oldbones",
+      "name": "Oldbones",
+      "batch": "batch1",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Massive reinforced domed cranium + extruded articulated hardened ivory spinal lance",
+      "subtitle": "Massive reinforced domed cranium + extruded articulated hardened ivory spinal lance",
+      "provisional": false,
+      "cell_w": 96,
+      "cell_h": 128,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_oldbones.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_oldbones.glb",
+      "glb_verified": {
+        "bytes": 621224,
+        "triangles": 980,
+        "bones": 22,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "attack_secondary",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_oldbones_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_oldbones_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 128
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_oldbones_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 128
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_oldbones_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 128
+        },
+        "attack_secondary": {
+          "file": "assets/enemies/spritesheets/husks/husk_oldbones_attack_secondary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 128
+        }
+      },
+      "notes": "Structural rejection Husk originating from elderly. Heavy armored head dominates silhouette; articulated exposed bone spine whips forward in spinal strikes.",
+      "export_status": "verified"
     },
     {
       "id": "infected_the_talk",
