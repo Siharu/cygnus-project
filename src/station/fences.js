@@ -21,7 +21,17 @@ export const BASE_FENCE_RUNS = [
   [  1.25, 12.8,  21.5,  12.8]   // south-east, starting beyond the barrier jersey
 ];
 
-export const RUNS = BASE_FENCE_RUNS;
+// Barricade fences enclosing both sealed road-end boulder slides (west x=-34, east x=+34, z=12.8..20.6)
+export const BOULDER_FENCE_RUNS = [
+  [-29.0, 12.8, -29.0, 21.4],  // west road barricade across asphalt in front of boulders
+  [-39.0, 12.8, -29.0, 12.8],  // west boulder north flank
+  [-39.0, 21.4, -29.0, 21.4],  // west boulder south flank
+  [ 29.0, 12.8,  29.0, 21.4],  // east road barricade across asphalt in front of boulders
+  [ 29.0, 12.8,  39.0, 12.8],  // east boulder north flank
+  [ 29.0, 21.4,  39.0, 21.4],  // east boulder south flank
+];
+
+export const RUNS = BASE_FENCE_RUNS.concat(BOULDER_FENCE_RUNS);
 
 const FENCE_HEIGHT = 3.8;           // same world height as city.js fence pieces
 const SCREEN_X = .7071;

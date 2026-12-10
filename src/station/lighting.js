@@ -164,7 +164,7 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
       if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * moodBoost * lampK;
     }
     if (e.ground) { const k = 1 - .06 * W.wet; e.ground.material.roughness = 1 - .34 * W.wet; e.ground.material.color.setRGB(k * .99, k, k * 1.03); }
-    if (e.outer) { const k = 1 - .22 * W.wet; e.outer.material.color.setRGB(.502 * k, .533 * k, .549 * k); }
+    if (e.outer) { const k = 1 - .08 * W.wet; e.outer.material.color.setRGB(.96 * k, .98 * k, 1.00 * k); }
 
     if (!e.vis) return;
     const sc2 = W.scatter, cld = W.cloud;

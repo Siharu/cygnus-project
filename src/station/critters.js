@@ -300,7 +300,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
       return true;
     },
     moth(c, dt, e) {
-      if (e.rain > .48) return false;
+      if (e.rain > .48 || (e.lampFactor !== undefined && e.lampFactor < .22)) return false;
       if ((e.flash || 0) > .35) c.scatter = .8;
       c.scatter = Math.max(0, c.scatter - dt);
       c.a += dt * c.sp * (1 + c.scatter * 1.4);

@@ -114,8 +114,9 @@ canvas{display:block;position:fixed;inset:0}
 @media(max-height:520px){.ov{padding-top:12px}#menu{margin-top:8px}#menu button{min-height:34px;font-size:19px}#foot{left:auto;right:84px}#tp h2{font-size:13px}}
 body.titling #st,body.titling #wx,body.titling #dc,body.titling #pr,body.titling #shud,body.titling #h-right,body.titling #h-pick,body.titling #nav-hud,body.titling #help-btn{visibility:hidden}
 
-/* pixel pen cursor */
+/* pixel pen cursor (native hidden when animated peacock fountain pen overlay is active) */
 html,body,body *{cursor:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA1ElEQVR4nO2VsQ3CMBQFHwgQS2QEUqOsgcQSlHSpER1bUCHRsAISUMMILIGgcKoHxIrBBJtvrFyb5Nt3thSgwTN5mqk8zZTpefuXm6mi5WuwyXp+3JXWjK/Aq/N+hiXiKXBYTUvmm9m+8r347oBursMSujkRL9Cp++E7c2IyJ+IFPr4DtubD8cJq9v8UcG1Owi/gy5yEV6Db6ysA2C4nVgPqmpNwCxBTiW/NiXgB47/gfFoDAJLBCMCjhCtzIl7gbsOzpzlhAXK7XiIvoOPaWEe8QEMBbedD47KRLlkAAAAASUVORK5CYII=) 2 29,auto!important}
+body.pen-cursor-on,body.pen-cursor-on *{cursor:none!important}
 .devbox summary{list-style:none;width:20px;opacity:.45}.devbox summary::-webkit-details-marker{display:none}
 .devbox .pen{display:block;width:20px;height:20px;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA1ElEQVR4nO2VsQ3CMBQFHwgQS2QEUqOsgcQSlHSpER1bUCHRsAISUMMILIGgcKoHxIrBBJtvrFyb5Nt3thSgwTN5mqk8zZTpefuXm6mi5WuwyXp+3JXWjK/Aq/N+hiXiKXBYTUvmm9m+8r347oBursMSujkRL9Cp++E7c2IyJ+IFPr4DtubD8cJq9v8UcG1Owi/gy5yEV6Db6ysA2C4nVgPqmpNwCxBTiW/NiXgB47/gfFoDAJLBCMCjhCtzIl7gbsOzpzlhAXK7XiIvoOPaWEe8QEMBbedD47KRLlkAAAAASUVORK5CYII=) center/contain;image-rendering:pixelated}
-body textarea,body input[type=text]{cursor:text!important}
+body textarea,body input[type=text],body.pen-cursor-on textarea,body.pen-cursor-on input[type=text]{cursor:text!important}

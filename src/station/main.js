@@ -24,11 +24,13 @@ import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } fr
 import { createPlayerSprites } from './player_sprites.js';
 import { createDayNight } from './day_night.js';
 import { addSway, windSway } from './wind.js';
+import { initPenCursor } from './pen_cursor.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
    Assets (sprites / terrain tiles / player atlas) live in the final <script> block, one per line. */
 async function boot(A,META){
+initPenCursor();
 const T=THREE,$=i=>document.getElementById(i);
 const DEBUG=/[?&]debug/.test(location.search);
 let brainOn=/[?&]brain/.test(location.search);
@@ -162,12 +164,32 @@ function ftex(k){if(FLIP[k])return FLIP[k];const t=new T.Texture(IM[k]);t.magFil
 const SPR=[],sol=[],circ=[],SH=[],LT=[],OB=[],FP=[],PLACED=[];
 const RV=new T.Vector3(1,0,-1).multiplyScalar(Math.SQRT1_2),UV=new T.Vector3(-1,2,-1).multiplyScalar(1/Math.sqrt(6)),FV=new T.Vector3(-1,-1,-1).multiplyScalar(1/Math.sqrt(3));
 function viewPt(S,du,dv,eps){const v=new T.Vector3().copy(S).addScaledVector(RV,du).addScaledVector(UV,dv).addScaledVector(FV,-eps);v._dv=dv;return v}
+const uGlassDay={value:0},uGlassSky={value:new T.Color(0x6c8ca8)};
+function applyWindowGlass(mat){
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.uGlassDay=uGlassDay;sh.uniforms.uGlassSky=uGlassSky;
+  sh.fragmentShader='uniform float uGlassDay;uniform vec3 uGlassSky;\n'+
+   sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  if(uGlassDay>0.01){
+    float gLum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    float gWarm=diffuseColor.r-diffuseColor.b;
+    float gMask=clamp(smoothstep(.19,.40,gWarm)*smoothstep(.44,.66,diffuseColor.r)*smoothstep(.24,.46,diffuseColor.g)+smoothstep(.12,.26,gWarm)*smoothstep(.66,.84,gLum),0.,1.);
+    if(gMask>0.01){
+      float glint=smoothstep(.52,.92,sin((vUv.x*1.5+vUv.y*.85)*28.))*.20;
+      vec3 glassCol=mix(vec3(.09,.14,.19),uGlassSky*.68,.46)+vec3(glint)*(.75+uGlassSky*.4);
+      diffuseColor.rgb=mix(diffuseColor.rgb,glassCol,gMask*uGlassDay*.94);
+    }
+  }`);
+ };
+ mat.customProgramCacheKey=()=>'bld_glass_v1';
+}
 function spr(key,x,z,h,o={}){
  const m=META[key],w=h*m.w/m.h,tree=/tree|sapling/.test(key),bld=key.startsWith('bld_');
  let ax=(tree||bld)?m.ax:.5;if(o.flip)ax=1-ax;
  const c=o.c!==undefined?o.c:.03;
  const mat=new T.SpriteMaterial({map:o.flip?ftex(key):stex(key),alphaTest:.4,transparent:false,fog:true});
  mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
+ if(bld||key=='chk_booth')applyWindowGlass(mat);
  const s=new T.Sprite(mat);s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;
  if(key.startsWith('fol_'))addSway(mat,key);
  s.userData={x,z,w,h,c,ax,mat,key,flip:!!o.flip};sc.add(s);SPR.push(s);return s}
@@ -287,6 +309,21 @@ const CG={x:32,z:33.5};
 try{await createStationFences({T,sc,SPR,circ,SH,FP})}catch(e){console.warn('station fences',e)}
 // the road barriers are huge boulders (drawn after the seeded scenery so nothing else moves)
 for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19.6]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
+// outer perimeter forest ring beyond playable edges (46..68u) so walking to any edge reveals deep woods instead of empty void
+{const oR=mulberry(0xF05E57),orr=(a,b)=>a+oR()*(b-a),opick=a=>a[oR()*a.length|0];
+ const inRoadCorridor=(x,z)=>(z>11.5&&z<22.0&&Math.abs(x)<52)||(x>-24.5&&x<-17.5&&z>32)||(x>28.5&&x<35.5&&z>32);
+ let oT=0;for(let k=0;k<4500&&oT<150;k++){
+  const x=orr(-68,68),z=orr(-68,68);
+  if(Math.max(Math.abs(x),Math.abs(z))<45.5||inRoadCorridor(x,z))continue;
+  const t=opick(TREES.slice(0,5));const s=spr('fol_'+t[0],x,z,t[1]*orr(.78,1.08),{flip:oR()<.5});
+  SH.push({x,z,rx:s.userData.w*t[2],rz:s.userData.w*t[2]*.8,a:.45,ht:s.userData.h});oT++;
+ }
+ let oB=0;for(let k=0;k<3000&&oB<120;k++){
+  const x=orr(-66,66),z=orr(-66,66);
+  if(Math.max(Math.abs(x),Math.abs(z))<44.5||inRoadCorridor(x,z))continue;
+  const b=opick(BUSH.concat(PLANT.slice(0,3)));spr('fol_'+b[0],x,z,b[1]*orr(.85,1.25),{flip:oR()<.5});oB++;
+ }
+}
 // ---------- 5. PLAYER (drifter_player walk atlas: 8 directions N,NE,E,SE,S,SW,W,NW x 4 frames, 64x96) ----------
 const P={x:-6.5,z:13.5,vx:0,vz:0,dr:1,resting:false,swingStart:-99,swingUntil:-99,rollStart:-99,rollUntil:-99,rollDx:0,rollDz:1,sprintT:0,lastStep:-1},K={};
 const blank=document.createElement('canvas');blank.width=blank.height=1;const bt0=new T.CanvasTexture(blank);bt0.magFilter=bt0.minFilter=T.NearestFilter;
@@ -301,11 +338,17 @@ const ps=new T.Mesh(new T.PlaneGeometry(PW,PH),pmat);ps.frustumCulled=false;ps.r
 const psc=document.createElement('canvas');psc.width=psc.height=64;{const g=psc.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(1,3,7,.52)');gr.addColorStop(.38,'rgba(1,3,7,.34)');gr.addColorStop(.72,'rgba(1,3,7,.12)');gr.addColorStop(1,'rgba(1,3,7,0)');g.fillStyle=gr;g.fillRect(0,0,64,64)}
 const psh=new T.Mesh(new T.PlaneGeometry(1.9,1.08),new T.MeshBasicMaterial({map:new T.CanvasTexture(psc),transparent:true,opacity:.82,depthWrite:false,fog:true}));
 psh.rotation.x=-Math.PI/2;psh.position.y=.035;psh.renderOrder=1;sc.add(psh,ps);
-// the drifter's long cast shadow: the current frame as a dark silhouette laid on the ground, away from the light
+// the drifter's multi-light cast shadows: primary sky shadow (pls) + up to 3 nearby practical lamp shadows (plsExtra)
+// stencilWriteMask=0 tests against standing sprites/buildings without blocking overlapping multi-source shadows!
 const plsG=new T.PlaneGeometry(PW,PH).translate(0,PH*.42,0).rotateX(-Math.PI/2);
-const pls=new T.Mesh(plsG,new T.MeshBasicMaterial({map:bt0,color:0x040712,alphaTest:.05,transparent:true,opacity:0,depthWrite:false,fog:false}));
-pls.material.stencilWrite=true;pls.material.stencilRef=1;pls.material.stencilFunc=T.NotEqualStencilFunc;pls.material.stencilZPass=T.ReplaceStencilOp;
-pls.frustumCulled=false;pls.renderOrder=1;pls.scale.z=1.6;sc.add(pls);
+function mkPlayerShadow(){
+ const m=new T.Mesh(plsG,new T.MeshBasicMaterial({map:bt0,color:0x040712,alphaTest:.05,transparent:true,opacity:0,depthWrite:false,fog:false}));
+ m.material.stencilWrite=true;m.material.stencilWriteMask=0;m.material.stencilRef=1;m.material.stencilFunc=T.NotEqualStencilFunc;
+ m.frustumCulled=false;m.renderOrder=1;m.scale.z=1.6;sc.add(m);return m;
+}
+const pls=mkPlayerShadow();
+const plsExtra=[mkPlayerShadow(),mkPlayerShadow(),mkPlayerShadow()];
+const _nearL=[{l:null,d:0,s:0},{l:null,d:0,s:0},{l:null,d:0,s:0}];
 const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3(),SCR=7;
 const scRing=new T.Mesh(new T.RingGeometry(SCR-.22,SCR,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xe0a642,transparent:true,opacity:.45,depthWrite:false,depthTest:false,fog:false}));scRing.visible=false;sc.add(scRing);
 const pL=PL(0,2,0,0xffd6a0,.8,8);
@@ -331,7 +374,7 @@ const gtex=new T.CanvasTexture(GB.cv);gtex.anisotropy=Math.min(8,ren.capabilitie
 const gGeo=new T.PlaneGeometry(GN*GC,GN*GC);gGeo.rotateX(-Math.PI/2);
 const ground=new T.Mesh(gGeo,new T.MeshStandardMaterial({map:gtex,roughness:1,depthWrite:false,depthTest:false}));ground.renderOrder=-100;sc.add(ground);
 {const t=new T.Texture(IM.tile_grass0);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(60,60);t.anisotropy=4;t.needsUpdate=true;
- const o=new T.Mesh(new T.PlaneGeometry(420,420).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:t,roughness:1,color:0x80888c,depthWrite:false,depthTest:false}));o.position.y=-.05;o.renderOrder=-101;sc.add(o);OUTER=o}
+ const o=new T.Mesh(new T.PlaneGeometry(420,420).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:t,roughness:1,color:0xf5f8f6,depthWrite:false,depthTest:false}));o.position.y=-.05;o.renderOrder=-101;sc.add(o);OUTER=o}
 const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
 const GL=[];
 function glow(pos,size,color,I,ph){const m=new T.SpriteMaterial({map:glowTex,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:I,fog:false});const s=new T.Sprite(m);s.position.copy(pos);s.scale.set(size,size,1);s.frustumCulled=false;sc.add(s);GL.push({s,I,ph:ph||0,dv:pos._dv||0});return s}
@@ -351,6 +394,7 @@ function lampPost(x,z,{flip,color,ph,lens}){
  if(lens){const d=g.getImageData(0,0,cv.width,40),p=d.data;for(let i=0;i<p.length;i+=4)if(p[i]>140&&p[i+1]>100&&p[i+2]<p[i+1]*.85){const v=p[i]/255;p[i]=lens[0]*v;p[i+1]=lens[1]*v;p[i+2]=lens[2]*v}g.putImageData(d,0,0)} // recolour the yellow glass
  const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;
  const mat=new T.SpriteMaterial({map:t,alphaTest:.4,transparent:false,fog:true}),s=new T.Sprite(mat);
+ applyWindowGlass(mat);
  s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c,ax,mat,key:'street_lamp'};sc.add(s);SPR.push(s)}
 lampPost(TH.x+1.6,TH.z+.4,{flip:false,color:0xffb868,ph:2.1});
 lampPost(-2.4,-7.2,{flip:false,color:0xffb868,ph:1.4});
@@ -832,8 +876,8 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const wantRun=keyDown('run')&&!G.sneak&&il>0;
  const ex=P.exhaust||0;
  if(ex>0&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2));
- const runSp=ex>0?7.2-1.6*ex-1.0*(P.sprintT/5)*ex:7.2;
- const sp=rolling?6.6:(G.sneak?2.2:keyDown('run')?Math.max(4.6,runSp):4.6)*G.obsedia.slow;
+ const runSp=ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4;
+ const sp=rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
@@ -866,7 +910,8 @@ function anim(dt,t){
  const sprAmb=outd?look.amb:AMB;
  const wild=[sprAmb[0]*WX.amb[0]+WX.flash*.55,sprAmb[1]*WX.amb[1]+WX.flash*.58,sprAmb[2]*WX.amb[2]+WX.flash*.66];
  const livePals=PALS.filter(palHere).map(p=>p.get().state);
- CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild})});
+ uGlassDay.value=Math.max(0,Math.min(1,1-TOD.lampFactor));uGlassSky.value.setHex(TOD.skyHex);
+ CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
  const effWind=(calm||!setCfg.fxSway)?0:WX.windNow;
  windSway(t,effWind,WX.wdx,WX.wdz);
@@ -891,7 +936,7 @@ function anim(dt,t){
  if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/.56*8));P.lastStep=-1}
  else if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8;P.lastStep=-1} // climb poses follow height: reversed going up, held when still
- else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.667:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
+ else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.52:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
  const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
@@ -910,6 +955,33 @@ function anim(dt,t){
  pls.position.set(P.x,.05+EL,P.z);
  pls.rotation.y=mapShAng2-Math.PI/2;
  pls.scale.z=Math.max(.85,Math.min(2.35,1.25*TOD.shadowLenMul));
+ // Up to 3 additional practical-light cast shadows (4x realistic multi-source shadows near lamps/buildings)
+ _nearL[0].s=_nearL[1].s=_nearL[2].s=0;_nearL[0].l=_nearL[1].l=_nearL[2].l=null;
+ const extraOn=setCfg.qShadows&&!hang&&IN<0&&!CINE&&MAP==0&&lampK>.06;
+ if(extraOn){
+  for(let i=0;i<LT.length;i++){
+   const L=LT[i];if(L.dyn&&!(L.cur>.15))continue;
+   const dx=P.x-L.x,dz=P.z-L.z,d=Math.hypot(dx,dz),R=(L.R||15)*.95;
+   if(d<.22||d>=R)continue;
+   const fall=1-d/R,sc0=fall*fall*(L.I||1)*(L.dyn?L.cur:(L.fm||1));
+   if(sc0<=_nearL[2].s)continue;
+   if(sc0>_nearL[0].s){_nearL[2].l=_nearL[1].l;_nearL[2].d=_nearL[1].d;_nearL[2].s=_nearL[1].s;_nearL[1].l=_nearL[0].l;_nearL[1].d=_nearL[0].d;_nearL[1].s=_nearL[0].s;_nearL[0].l=L;_nearL[0].d=d;_nearL[0].s=sc0}
+   else if(sc0>_nearL[1].s){_nearL[2].l=_nearL[1].l;_nearL[2].d=_nearL[1].d;_nearL[2].s=_nearL[1].s;_nearL[1].l=L;_nearL[1].d=d;_nearL[1].s=sc0}
+   else{_nearL[2].l=L;_nearL[2].d=d;_nearL[2].s=sc0}
+  }
+ }
+ for(let i=0;i<3;i++){
+  const m=plsExtra[i],hit=_nearL[i];
+  if(!extraOn||!hit.l||hit.s<.04){m.visible=false;continue}
+  const L=hit.l,dx=P.x-L.x,dz=P.z-L.z,ly=Math.max(1.8,L.y||2.6);
+  const op=Math.min(.36,hit.s*.44*lampK);
+  if(op<.025){m.visible=false;continue}
+  m.visible=true;m.material.map=pmat.map;m.material.opacity=op;
+  m.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
+  m.position.set(P.x,.048+EL+i*.001,P.z);
+  m.rotation.y=Math.atan2(-dz,dx)-Math.PI/2;
+  m.scale.z=Math.max(.75,Math.min(2.45,.78+(hit.d/ly)*.56));
+ }
  {const on=outd&&MAP<=2&&!(view>0)&&!!cam.isOrthographicCamera,cl=WX.cloud;pu.ck.value=on?.34*Math.max(0,1-Math.max(0,cl-.65)*3)*(.6+.4*Math.min(1,cl/.5)):0;
   if(on){cam.updateMatrixWorld();cam.getWorldDirection(cdir);const gp=(nx,ny,o)=>{cpt.set(nx,ny,0).unproject(cam);const k=-cpt.y/cdir.y;return o.set(cpt.x+cdir.x*k,cpt.z+cdir.z*k)};gp(-1,-1,pu.g0.value);gp(1,-1,pu.gx.value).sub(pu.g0.value);gp(-1,1,pu.gy.value).sub(pu.g0.value)}}
  scRing.visible=!!scoutRun&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
@@ -1025,7 +1097,7 @@ const _reflCC=new T.Color();
 function renderPuddleReflections(){
  if(!(IN<0&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows))return;
  const bg0=sc.background,fog0=sc.fog;ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha();
- const hideList=[ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,ff,scRing,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh].filter(Boolean);
+ const hideList=[ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,scRing,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh].filter(Boolean);
  const vis0=hideList.map(o=>{const v=o.visible;o.visible=false;return v});
  SSH.hideAll();
  for(const s of SPR)if(s.visible)s.scale.y=-s.scale.y;

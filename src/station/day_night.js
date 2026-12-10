@@ -237,7 +237,7 @@ export function createDayNight({ T, search } = {}) {
   if (hasUrlHour && !urlTod) mode = 'manual';
   let hour = hasUrlHour ? ((+urlHour % 24) + 24) % 24
     : MODE_HOUR[mode] !== undefined ? MODE_HOUR[mode]
-    : 7.4; // start in cool morning light so day -> dusk -> night is naturally experienced
+    : 18.35; // start at atmospheric dusk so sunset -> twilight -> night unfolds naturally
   let day = 0;
   let moonOverride = (urlMoon !== undefined && isFinite(+urlMoon)) ? (((+urlMoon) % 1) + 1) % 1 : null;
 
@@ -256,8 +256,8 @@ export function createDayNight({ T, search } = {}) {
     mode,
     hour,
     day,
-    clockStr: '07:24',
-    phase: 'DAWN',
+    clockStr: '18:21',
+    phase: 'DUSK',
     daylight: 0.6,
     twilight: 0.4,
     blueHour: 0,
