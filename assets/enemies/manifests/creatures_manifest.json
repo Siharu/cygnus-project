@@ -789,17 +789,96 @@
       "export_status": "verified"
     },
     {
-      "id": "infected_the_talk",
-      "name": "They Talk",
+      "id": "infected_the_think",
+      "name": "They Think",
+      "batch": "batch4",
       "category": "infected",
-      "subtitle": "Human-Looking Infected (Eyeshine & Scar Tells)",
+      "classification": "infected_human",
+      "body_plan": "Human-looking survivor in dark weathered field trench coat",
+      "subtitle": "Human-looking survivor in dark weathered field trench coat",
       "provisional": false,
       "cell_w": 64,
       "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/infected/infected_the_think.blend",
+      "glb": "assets/enemies/models_glb/infected/infected_the_think.glb",
+      "glb_verified": {
+        "bytes": 636596,
+        "triangles": 744,
+        "bones": 21,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "attack_secondary",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "idle_variant_02",
+          "investigate",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/infected_the_think_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_think_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_think_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_think_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_think_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        }
+      },
+      "notes": "Strategic infiltration Infected. Recognisably human; calculating idle scans, tactical feint-and-grab, infiltration door-assessment special.",
+      "export_status": "verified"
+    },
+    {
+      "id": "infected_the_talk",
+      "name": "They Talk",
+      "batch": "batch4",
+      "category": "infected",
+      "classification": "infected_human",
+      "body_plan": "Human-looking survivor in worn olive parka (eyeshine + neck bite scar)",
+      "subtitle": "Human-looking survivor in worn olive parka (eyeshine + neck bite scar)",
+      "provisional": false,
+      "cell_w": 64,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
       "blend_source": "assets/enemies/blender_source/infected/infected_the_talk.blend",
       "glb": "assets/enemies/models_glb/infected/infected_the_talk.glb",
       "glb_verified": {
-        "bytes": 419992,
+        "bytes": 726268,
         "triangles": 780,
         "bones": 21,
         "materials": 1,
@@ -807,13 +886,19 @@
         "clips": [
           "attack_primary",
           "attack_recovery",
+          "attack_secondary",
           "feed",
-          "hit",
+          "hit_back",
+          "hit_front",
           "idle",
+          "idle_variant_01",
+          "idle_variant_02",
+          "notice",
           "obsedia_idle",
           "rest",
           "run",
           "special",
+          "talk",
           "walk"
         ]
       },
@@ -828,7 +913,14 @@
         },
         "walk": {
           "file": "assets/enemies/spritesheets/infected/infected_the_talk_walk_8d.png",
-          "cols": 8,
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "talk": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_talk_talk_8d.png",
+          "cols": 6,
           "rows": 8,
           "cell_w": 64,
           "cell_h": 96
@@ -841,7 +933,291 @@
           "cell_h": 96
         }
       },
-      "notes": "Strictly recognisably human survivor silhouette in worn olive parka. Tells: pale-amber cat eyeshine, healed black swollen bite scar on right neck, sudden 36-deg head-cock snap in special."
+      "notes": "Social imitation Infected (expanded Batch 4 animation suite: Waiting, Conversation, False Friendliness, Talk, Sudden Bite, Enjoyment, Social Deception).",
+      "export_status": "verified"
+    },
+    {
+      "id": "infected_the_trick",
+      "name": "They Trick",
+      "batch": "batch4",
+      "category": "infected",
+      "classification": "infected_human",
+      "body_plan": "Skinwalker-proportioned human in faded rust cardigan (long neck, uneven shoulders)",
+      "subtitle": "Skinwalker-proportioned human in faded rust cardigan (long neck, uneven shoulders)",
+      "provisional": false,
+      "cell_w": 64,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/infected/infected_the_trick.blend",
+      "glb": "assets/enemies/models_glb/infected/infected_the_trick.glb",
+      "glb_verified": {
+        "bytes": 511704,
+        "triangles": 808,
+        "bones": 21,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/infected_the_trick_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_trick_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_trick_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_trick_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_trick_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        }
+      },
+      "notes": "Voice imitation Infected. Human silhouette with subtly wrong neck/shoulder proportions and 3 distinct voice-imitating mouth/head posture states.",
+      "export_status": "verified"
+    },
+    {
+      "id": "infected_the_build",
+      "name": "They Build",
+      "batch": "batch4",
+      "category": "infected",
+      "classification": "infected_human",
+      "body_plan": "Human-looking survivor in utility work vest with dexterous hands & held timber scrap",
+      "subtitle": "Human-looking survivor in utility work vest with dexterous hands & held timber scrap",
+      "provisional": true,
+      "cell_w": 64,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/infected/infected_the_build.blend",
+      "glb": "assets/enemies/models_glb/infected/infected_the_build.glb",
+      "glb_verified": {
+        "bytes": 568964,
+        "triangles": 744,
+        "bones": 22,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "build_01",
+          "build_02",
+          "build_03",
+          "feed",
+          "hit_front",
+          "idle",
+          "notice",
+          "rest",
+          "run",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/infected_the_build_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_build_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_build_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "build_01": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_build_build_01_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "build_03": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_build_build_03_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        }
+      },
+      "notes": "PROVISIONAL human-looking interpretation (incomplete bible entry). Physically manipulates and arranges a simple wood/wire snare with real hand movement; no supernatural powers.",
+      "export_status": "verified"
+    },
+    {
+      "id": "infected_the_see",
+      "name": "They See",
+      "batch": "batch4",
+      "category": "infected",
+      "classification": "infected_human",
+      "body_plan": "Human-looking survivor in slate-teal high-collar coat with independent eye tracking",
+      "subtitle": "Human-looking survivor in slate-teal high-collar coat with independent eye tracking",
+      "provisional": true,
+      "cell_w": 64,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/infected/infected_the_see.blend",
+      "glb": "assets/enemies/models_glb/infected/infected_the_see.glb",
+      "glb_verified": {
+        "bytes": 555516,
+        "triangles": 780,
+        "bones": 23,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/infected_the_see_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_see_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_see_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_see_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/infected/infected_the_see_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        }
+      },
+      "notes": "PROVISIONAL human-looking interpretation (incomplete bible entry). Sustained observation and independent eye-tracking before head/torso turn; no supernatural eye beams.",
+      "export_status": "verified"
+    },
+    {
+      "id": "infected_glitch",
+      "name": "Glitch",
+      "batch": "batch4",
+      "category": "infected",
+      "classification": "infected_human",
+      "body_plan": "Human-looking survivor in dark charcoal hoodie & jeans (tense joint offset)",
+      "subtitle": "Human-looking survivor in dark charcoal hoodie & jeans (tense joint offset)",
+      "provisional": false,
+      "cell_w": 64,
+      "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/infected/infected_glitch.blend",
+      "glb": "assets/enemies/models_glb/infected/infected_glitch.glb",
+      "glb_verified": {
+        "bytes": 520556,
+        "triangles": 732,
+        "bones": 21,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "attack_secondary",
+          "feed",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "idle_variant_02",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/infected_glitch_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/infected/infected_glitch_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/infected/infected_glitch_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/infected/infected_glitch_attack_primary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/infected/infected_glitch_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 64,
+          "cell_h": 96
+        }
+      },
+      "notes": "Dimensional instability Infected. Coherent human mesh/rig (not a hologram/neon) using stepped CONSTANT discontinuities, micro-twitches, displacement strikes, and barrier-crossing sequence.",
+      "export_status": "verified"
     },
     {
       "id": "ghuul_specimen_b",
