@@ -1,4 +1,80 @@
-legacy/
-*.zip
+# ---- Repo metadata, docs, tests, scripts, tooling ----
 .git
+.github/
+legacy/
+tests/
+scripts/
+tools/
+*.zip
+*.blend
+*.blend1
+*.py
+*.patch
 AGENTS.md
+A_DIFFERENT_SKY_STORY_v0.3.md
+BLENDER_PROPS.md
+CHANGELOG.md
+PLAN.md
+README.md
+city_sizes.json
+
+# ---- Source-only asset libraries (kept in Git, not loaded at runtime) ----
+assets/DRIFTER_Building_Asset_Library/
+assets/DRIFTER_Foliage_Asset_Library_Wind_Animated_v2/
+assets/DRIFTER_Isometric_Interactables_v2/
+assets/DRIFTER_Rock_Stone_Asset_Library/
+assets/DRIFTER_Terrain_Asset_Library_Animated_Grass_v2/
+
+# ---- POI library: keep only Individual_PNGs/ (loaded by city.js, cliff.js, fences.js, main.js) ----
+assets/DRIFTER_POI_Asset_Library_v2/Combined_Atlases/
+assets/DRIFTER_POI_Asset_Library_v2/POI-07_Warehouse/
+assets/DRIFTER_POI_Asset_Library_v2/POI-12_Factory/
+assets/DRIFTER_POI_Asset_Library_v2/POI_Registry.json
+assets/DRIFTER_POI_Asset_Library_v2/README.txt
+assets/DRIFTER_POI_Asset_Library_v2/Source_Master_Sheet_A.png
+assets/DRIFTER_POI_Asset_Library_v2/Source_Master_Sheet_B.png
+assets/DRIFTER_POI_Asset_Library_v2/Source_Style_Reference.png
+
+# ---- HUB packs: keep only 03_Checkpoint_Gate/Corrected_Crosswise/ (loaded by checkpoint.js) ----
+assets/HUB/01_HUB_Archives_interiors/
+assets/HUB/02_Standalone_Location_Packs/
+assets/HUB/05_Operator_Cottage/
+assets/HUB/README.txt
+assets/HUB/bundle_manifest.json
+
+# ---- Drifter 8d source pack: keep only drifter_player_roll_8d.png (loaded by player_sprites.js) ----
+assets/drifter_player_complete_animations_8d/dodge/
+assets/drifter_player_complete_animations_8d/idle/
+assets/drifter_player_complete_animations_8d/punch/
+assets/drifter_player_complete_animations_8d/roll/
+assets/drifter_player_complete_animations_8d/run/
+assets/drifter_player_complete_animations_8d/swing/
+assets/drifter_player_complete_animations_8d/walk/
+assets/drifter_player_complete_animations_8d/drifter_player_dodge_8d.png
+assets/drifter_player_complete_animations_8d/drifter_player_idle_8d.png
+assets/drifter_player_complete_animations_8d/drifter_player_punch_8d.png
+assets/drifter_player_complete_animations_8d/drifter_player_run_8d.png
+assets/drifter_player_complete_animations_8d/drifter_player_swing_8d.png
+assets/drifter_player_complete_animations_8d/drifter_player_walk_8d.png
+assets/drifter_player_complete_animations_8d/manifest.json
+
+# ---- Companion models & non-frame source atlases/previews ----
+assets/companion/final/
+assets/companion/SHU_BIMO_sprite_pack/previews/
+assets/companion/SHU_BIMO_sprite_pack/source_previews/
+assets/companion/SHU_BIMO_sprite_pack/shu/walk/source/
+assets/companion/SHU_BIMO_sprite_pack/shu/previous_atlas/original_atlas.png
+assets/companion/SHU_BIMO_sprite_pack/shu/previous_atlas/frame_manifest.json
+assets/companion/SHU_BIMO_sprite_pack/bimo/previous_atlas/original_atlas.png
+assets/companion/SHU_BIMO_sprite_pack/bimo/previous_atlas/frame_manifest.json
+assets/companion/SHU_BIMO_sprite_pack/README.md
+assets/companion/SHU_BIMO_sprite_pack/manifest.json
+
+# ---- Non-runtime metadata inside runtime folders ----
+assets/game/furniture/manifest.json
+assets/game/interior/README.md
+assets/game/interior_hub/ruin_s_fallen_roof_beam.png
+
+# ---- Enemy Blender source & contact-sheet previews (keep models_glb, spritesheets, manifests, preview) ----
+assets/enemies/blender_source/
+assets/enemies/previews/

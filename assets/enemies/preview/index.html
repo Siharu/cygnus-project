@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cygnus — Complete Enemy 3D GLB & 8-Direction Sprite Preview</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0e13; color: #d8d4c8; font-family: ui-monospace, Menlo, Consolas, monospace; overflow: hidden; }
+  #app { display: grid; grid-template-columns: 310px 1fr 290px; height: 100%; }
+  aside { background: #10151f; border-right: 1px solid #222c3c; padding: 12px 14px; overflow-y: auto; font-size: 12px; }
+  aside.right { border-right: none; border-left: 1px solid #222c3c; }
+  h1 { margin: 0 0 6px; font-size: 13px; letter-spacing: 0.08em; color: #e8dec4; }
+  h2 { margin: 12px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8da2be; }
+  button { background: #182131; color: #d8d4c8; border: 1px solid #2b384d; padding: 5px 8px; cursor: pointer; font: inherit; font-size: 11px; border-radius: 3px; text-align: left; }
+  button:hover { background: #223047; }
+  button.on { background: #2c405c; border-color: #7ea0cc; color: #fff; }
+  button.prov::after { content: " [PROV]"; color: #d6a45c; font-size: 9px; }
+  .col { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; gap: 4px; flex-wrap: wrap; }
+  #creatureBtns { max-height: 250px; overflow-y: auto; padding-right: 2px; }
+  #stage { position: relative; background: #0c121c; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  #topbar { position: absolute; left: 12px; top: 10px; right: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  #topbar > div { pointer-events: auto; background: rgba(10,14,20,0.82); padding: 5px 8px; border: 1px solid #223042; border-radius: 3px; }
+  #scrubberBar { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 8px; background: rgba(10,14,20,0.86); padding: 7px 10px; border: 1px solid #223042; border-radius: 3px; font-size: 11px; }
+  #scrubber { flex: 1; accent-color: #7ea0cc; cursor: pointer; }
+  #frameLabel { min-width: 110px; text-align: right; color: #9db0c8; }
+  #sprBox { display: flex; flex-direction: column; align-items: center; gap: 8px; background: #0c121c; border: 1px solid #222c3c; padding: 10px; border-radius: 4px; }
+  #sprCanvas { image-rendering: pixelated; border: 1px solid #1e2838; background: #141b26; }
+  .meta { font-size: 11px; line-height: 1.45; color: #a8b6c8; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>CYGNUS — ENEMY LIBRARY</h1>
+    <div class="meta">Live Three.js r128 GLB + Skeleton + 30-FPS AnimationClip viewer &amp; 8-direction sprite inspector.</div>
+
+    <h2>Filter Category</h2>
+    <div id="catBtns" class="row">
+      <button data-cat="all" class="on">All</button>
+      <button data-cat="husks">Husks</button>
+      <button data-cat="infected">Infected</button>
+      <button data-cat="ghuuls">Ghuuls</button>
+    </div>
+
+    <h2>Creatures (GLB + Rig)</h2>
+    <div id="creatureBtns" class="col"></div>
+
+    <h2>Animation Clips</h2>
+    <div id="clipBtns" class="row"></div>
+
+    <h2>Camera &amp; Lighting</h2>
+    <div class="row">
+      <button id="btnIso" class="on">Cygnus Iso (35.3°)</button>
+      <button id="btnOrbit">Free Orbit</button>
+    </div>
+    <div class="row" style="margin-top:5px">
+      <button id="btnCyg" class="on">Dark Cygnus Moon</button>
+      <button id="btnStu">Neutral Studio</button>
+    </div>
+    <div class="row" style="margin-top:5px">
+      <button id="btnSkel">Toggle Skeleton</button>
+      <button id="btnDrifter" class="on">Drifter Scale</button>
+    </div>
+
+    <h2>GLB Verification</h2>
+    <div id="glbStats" class="meta">Loading manifest…</div>
+  </aside>
+
+  <main id="stage">
+    <div id="topbar">
+      <div id="camDirBtns" class="row"></div>
+      <div class="meta" style="align-self:center">Drag orbit · Scroll zoom · Space pause</div>
+    </div>
+    <div id="scrubberBar">
+      <button id="btnPlayPause">Pause</button>
+      <input id="scrubber" type="range" min="0" max="1000" value="0">
+      <span id="frameLabel">Frame 0 / 0</span>
+    </div>
+  </main>
+
+  <aside class="right">
+    <h2>8-Direction Sprite Preview</h2>
+    <div id="sprBox">
+      <canvas id="sprCanvas" width="224" height="256"></canvas>
+      <div id="dirBtns" class="row"></div>
+      <div id="sheetBtns" class="row"></div>
+    </div>
+
+    <h2>Anatomy &amp; Canon Notes</h2>
+    <div id="notes" class="meta"></div>
+  </aside>
+</div>
+
+<script src="/lib/three.min.js"></script>
+<script>
+// Minimal zero-dependency glTF 2.0 (.glb) SkinnedMesh + AnimationClip loader for Three.js r128
+async function loadGLB(url) {
+  const buf = await (await fetch(url)).arrayBuffer();
+  const dv = new DataView(buf);
+  const magic = dv.getUint32(0, true);
+  if (magic !== 0x46546C67) throw new Error('Not a GLB file: ' + url);
+  const jsonLen = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
+  const binOff = 20 + jsonLen;
+  const binStart = binOff + 8;
+
+  const COMP_TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+  const TYPE_NUM = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+
+  function readAccessor(idx) {
+    const acc = json.accessors[idx];
+    const bv = json.bufferViews[acc.bufferView];
+    const Ctor = COMP_TYPES[acc.componentType];
+    const num = TYPE_NUM[acc.type];
+    const byteOff = binStart + (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    const stride = bv.byteStride || (num * Ctor.BYTES_PER_ELEMENT);
+    if (stride === num * Ctor.BYTES_PER_ELEMENT) {
+      return new Ctor(buf, byteOff, acc.count * num);
+    }
+    const out = new Ctor(acc.count * num);
+    for (let i = 0; i < acc.count; i++) {
+      const slice = new Ctor(buf, byteOff + i * stride, num);
+      out.set(slice, i * num);
+    }
+    return out;
+  }
+
+  const textures = [];
+  for (const imgDef of (json.images || [])) {
+    const bv = json.bufferViews[imgDef.bufferView];
+    const blob = new Blob([new Uint8Array(buf, binStart + (bv.byteOffset || 0), bv.byteLength)], { type: imgDef.mimeType || 'image/png' });
+    const imgUrl = URL.createObjectURL(blob);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = imgUrl; });
+    const tex = new THREE.Texture(img);
+    tex.flipY = false;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.encoding = THREE.sRGBEncoding;
+    tex.needsUpdate = true;
+    textures.push(tex);
+  }
+
+  const materials = (json.materials || []).map(md => {
+    const pbr = md.pbrMetallicRoughness || {};
+    const bct = pbr.baseColorTexture;
+    const texIdx = bct !== undefined ? json.textures[bct.index].source : -1;
+    return new THREE.MeshStandardMaterial({
+      name: md.name || '',
+      map: texIdx >= 0 ? textures[texIdx] : null,
+      roughness: pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : 0.92,
+      metalness: pbr.metallicFactor !== undefined ? pbr.metallicFactor : 0.0,
+      skinning: true,
+      flatShading: true,
+    });
+  });
+
+  const jointSet = new Set();
+  for (const sk of (json.skins || [])) for (const j of sk.joints) jointSet.add(j);
+
+  const nodes = (json.nodes || []).map((nd, idx) => {
+    const obj = jointSet.has(idx) ? new THREE.Bone() : new THREE.Object3D();
+    obj.name = nd.name || ('node_' + idx);
+    if (nd.translation) obj.position.fromArray(nd.translation);
+    if (nd.rotation) obj.quaternion.fromArray(nd.rotation);
+    if (nd.scale) obj.scale.fromArray(nd.scale);
+    return obj;
+  });
+  (json.nodes || []).forEach((nd, idx) => {
+    for (const ch of (nd.children || [])) nodes[idx].add(nodes[ch]);
+  });
+
+  const root = new THREE.Group();
+  const sceneDef = json.scenes[json.scene || 0];
+  for (const ni of sceneDef.nodes) root.add(nodes[ni]);
+
+  const skinnedMeshes = [];
+  (json.nodes || []).forEach((nd, idx) => {
+    if (nd.mesh === undefined) return;
+    const mdef = json.meshes[nd.mesh];
+    const hasSkin = nd.skin !== undefined;
+    for (const prim of mdef.primitives) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(readAccessor(prim.attributes.POSITION)), 3));
+      if (prim.attributes.NORMAL !== undefined) {
+        geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(readAccessor(prim.attributes.NORMAL)), 3));
+      } else geo.computeVertexNormals();
+      if (prim.attributes.TEXCOORD_0 !== undefined) {
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(readAccessor(prim.attributes.TEXCOORD_0)), 2));
+      }
+      if (prim.attributes.JOINTS_0 !== undefined) {
+        geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(readAccessor(prim.attributes.JOINTS_0)), 4));
+      }
+      if (prim.attributes.WEIGHTS_0 !== undefined) {
+        geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(readAccessor(prim.attributes.WEIGHTS_0)), 4));
+      }
+      if (prim.indices !== undefined) {
+        const ind = readAccessor(prim.indices);
+        geo.setIndex(new THREE.BufferAttribute(ind instanceof Uint32Array ? new Uint32Array(ind) : new Uint16Array(ind), 1));
+      }
+      const mat = prim.material !== undefined ? materials[prim.material] : new THREE.MeshStandardMaterial({ skinning: hasSkin, flatShading: true });
+      const mesh = hasSkin ? new THREE.SkinnedMesh(geo, mat) : new THREE.Mesh(geo, mat);
+      nodes[idx].add(mesh);
+      if (hasSkin) skinnedMeshes.push({ mesh, skinIdx: nd.skin });
+    }
+  });
+
+  root.updateMatrixWorld(true);
+  for (const { mesh, skinIdx } of skinnedMeshes) {
+    const skDef = json.skins[skinIdx];
+    const bones = skDef.joints.map(j => nodes[j]);
+    const ibms = [];
+    if (skDef.inverseBindMatrices !== undefined) {
+      const raw = readAccessor(skDef.inverseBindMatrices);
+      for (let i = 0; i < bones.length; i++) ibms.push(new THREE.Matrix4().fromArray(raw, i * 16));
+    }
+    mesh.bind(new THREE.Skeleton(bones, ibms));
+  }
+
+  const clips = (json.animations || []).map((ad, ai) => {
+    const tracks = [];
+    for (const ch of ad.channels) {
+      if (ch.target.node === undefined) continue;
+      const samp = ad.samplers[ch.sampler];
+      const times = new Float32Array(readAccessor(samp.input));
+      const vals = new Float32Array(readAccessor(samp.output));
+      const interp = samp.interpolation === 'STEP' ? THREE.InterpolateDiscrete : THREE.InterpolateLinear;
+      const nodeName = nodes[ch.target.node].name;
+      if (ch.target.path === 'translation') {
+        tracks.push(new THREE.VectorKeyframeTrack(nodeName + '.position', times, vals, interp));
+      } else if (ch.target.path === 'rotation') {
+        tracks.push(new THREE.QuaternionKeyframeTrack(nodeName + '.quaternion', times, vals, interp));
+      } else if (ch.target.path === 'scale') {
+        tracks.push(new THREE.VectorKeyframeTrack(nodeName + '.scale', times, vals, interp));
+      }
+    }
+    return new THREE.AnimationClip(ad.name || ('clip_' + ai), -1, tracks);
+  });
+
+  return { scene: root, clips, json };
+}
+
+(async function main() {
+  const manifest = await (await fetch('../manifests/creatures_manifest.json')).json();
+  const stage = document.getElementById('stage');
+  const ren = new THREE.WebGLRenderer({ antialias: true });
+  ren.outputEncoding = THREE.sRGBEncoding;
+  ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.appendChild(ren.domElement);
+
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color(0x0c121c);
+  sc.fog = new THREE.FogExp2(0x0c121c, 0.055);
+
+  const persp = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  const ortho = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 100);
+  const ISO_PITCH = Math.atan(Math.SQRT1_2);
+  let camMode = 'iso', yaw = Math.PI / 4, pitch = ISO_PITCH, dist = 6.2, paused = false;
+
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(6, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x161d28, roughness: 0.96, metalness: 0.0 })
+  );
+  sc.add(floor);
+  const grid = new THREE.GridHelper(8, 16, 0x2c3c52, 0x1a2332);
+  grid.position.y = 0.004;
+  sc.add(grid);
+
+  const drifterTex = new THREE.TextureLoader().load('/assets/game/player_idle.png', t => {
+    t.magFilter = t.minFilter = THREE.NearestFilter;
+    t.repeat.set(1 / 6, 1 / 8);
+    t.offset.set(0, 1 - 4 / 8);
+  });
+  const drifterMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.04, 1.56),
+    new THREE.MeshBasicMaterial({ map: drifterTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })
+  );
+  drifterMesh.position.set(-1.35, 1.56 * 0.5, 0);
+  sc.add(drifterMesh);
+
+  const keyL = new THREE.DirectionalLight(0x9ab8e4, 1.85);
+  keyL.position.set(4, 7, 5);
+  const fillL = new THREE.DirectionalLight(0x5c7498, 0.7);
+  fillL.position.set(-5, 3, -4);
+  const rimL = new THREE.DirectionalLight(0x7ca0d0, 1.0);
+  rimL.position.set(-3, 5, -6);
+  const ambL = new THREE.HemisphereLight(0x4b6284, 0x161c24, 0.85);
+  sc.add(keyL, fillL, rimL, ambL);
+
+  function setLight(mode) {
+    document.getElementById('btnCyg').classList.toggle('on', mode === 'cygnus');
+    document.getElementById('btnStu').classList.toggle('on', mode === 'studio');
+    if (mode === 'cygnus') {
+      sc.background.setHex(0x0c121c); sc.fog.color.setHex(0x0c121c);
+      keyL.color.setHex(0x9ab8e4); keyL.intensity = 1.85;
+      fillL.color.setHex(0x5c7498); fillL.intensity = 0.70;
+      ambL.color.setHex(0x4b6284); ambL.intensity = 0.85;
+    } else {
+      sc.background.setHex(0x262a32); sc.fog.color.setHex(0x262a32);
+      keyL.color.setHex(0xffffff); keyL.intensity = 2.1;
+      fillL.color.setHex(0xd0d8e4); fillL.intensity = 0.95;
+      ambL.color.setHex(0xccd4e0); ambL.intensity = 1.1;
+    }
+  }
+
+  let curModel = null, curSkel = null, mixer = null, curAction = null, curClip = null, showSkel = false;
+  let curEntry = null, sprImg = null, sprMeta = null, sprDir = 3, sprFrame = 0, sprAcc = 0;
+
+  const creatureList = [];
+  for (const c of manifest.creatures) {
+    creatureList.push({ label: c.name, glb: '/' + c.glb, entry: c, obsedia: false });
+    if (c.glb_obsedia) {
+      creatureList.push({ label: c.name + ' (Obsedia)', glb: '/' + c.glb_obsedia, entry: c, obsedia: true });
+    }
+  }
+
+  const scrubber = document.getElementById('scrubber');
+  const frameLabel = document.getElementById('frameLabel');
+  const btnPP = document.getElementById('btnPlayPause');
+
+  function setPaused(p) {
+    paused = p;
+    btnPP.textContent = paused ? 'Play' : 'Pause';
+  }
+  btnPP.onclick = () => setPaused(!paused);
+
+  function scrubTo(norm) {
+    if (!curAction || !curClip || !mixer) return;
+    setPaused(true);
+    const t = Math.max(0, Math.min(curClip.duration, norm * curClip.duration));
+    curAction.time = t;
+    mixer.update(0);
+    scrubber.value = Math.round(norm * 1000);
+    if (sprMeta) sprFrame = Math.floor(norm * sprMeta.cols) % sprMeta.cols;
+  }
+  scrubber.addEventListener('input', () => scrubTo(parseInt(scrubber.value, 10) / 1000));
+
+  async function selectCreature(item, btn) {
+    document.querySelectorAll('#creatureBtns button').forEach(b => b.classList.remove('on'));
+    if (btn) btn.classList.add('on');
+    curEntry = item.entry;
+    if (curModel) sc.remove(curModel);
+    if (curSkel) { sc.remove(curSkel); curSkel = null; }
+    mixer = null; curAction = null; curClip = null;
+
+    const loaded = await loadGLB(item.glb);
+    curModel = loaded.scene;
+    sc.add(curModel);
+    curSkel = new THREE.SkeletonHelper(curModel);
+    curSkel.visible = showSkel;
+    sc.add(curSkel);
+
+    mixer = new THREE.AnimationMixer(curModel);
+    const clipBtns = document.getElementById('clipBtns');
+    clipBtns.innerHTML = '';
+    const defaultClip = item.obsedia ? 'obsedia_idle' : 'idle';
+    loaded.clips.forEach(cl => {
+      const b = document.createElement('button');
+      b.textContent = cl.name;
+      b.onclick = () => playClip(cl, b);
+      clipBtns.appendChild(b);
+      if (cl.name === defaultClip) playClip(cl, b);
+    });
+    if (!curAction && loaded.clips.length) playClip(loaded.clips[0], clipBtns.firstChild);
+
+    const st = item.obsedia ? item.entry.glb_obsedia_verified : item.entry.glb_verified;
+    document.getElementById('glbStats').innerHTML =
+      `<b>${item.label}</b><br>` +
+      `Triangles: ${st.triangles} · Bones: ${st.bones}<br>` +
+      `Clips: ${st.clips.length} · GLB: ${(st.bytes / 1024).toFixed(1)} KB<br>` +
+      `Cell: ${item.entry.cell_w}×${item.entry.cell_h} px · ${item.entry.provisional ? 'Provisional' : 'Canon'}`;
+    document.getElementById('notes').textContent = item.entry.notes;
+
+    const sheetBtns = document.getElementById('sheetBtns');
+    sheetBtns.innerHTML = '';
+    const sheets = item.entry.spritesheets || {};
+    const defSheet = (item.obsedia && sheets.obsedia_idle) ? 'obsedia_idle' : 'idle';
+    for (const an of Object.keys(sheets)) {
+      const b = document.createElement('button');
+      b.textContent = an;
+      b.onclick = () => selectSheet(sheets[an], b);
+      sheetBtns.appendChild(b);
+      if (an === defSheet) selectSheet(sheets[an], b);
+    }
+    return loaded;
+  }
+
+  function playClip(clip, btn) {
+    document.querySelectorAll('#clipBtns button').forEach(b => b.classList.remove('on'));
+    if (btn) btn.classList.add('on');
+    if (curAction) curAction.stop();
+    curClip = clip;
+    curAction = mixer.clipAction(clip);
+    curAction.reset().play();
+    setPaused(false);
+  }
+
+  function selectSheet(meta, btn) {
+    document.querySelectorAll('#sheetBtns button').forEach(b => b.classList.remove('on'));
+    if (btn) btn.classList.add('on');
+    sprMeta = meta;
+    sprFrame = 0;
+    const im = new Image();
+    im.onload = () => { sprImg = im; };
+    im.src = '/' + meta.file;
+  }
+
+  const cWrap = document.getElementById('creatureBtns');
+  function renderCreatureList(cat) {
+    cWrap.innerHTML = '';
+    let firstBtn = null, firstItem = null;
+    for (const it of creatureList) {
+      if (cat !== 'all' && it.entry.category !== cat) continue;
+      const b = document.createElement('button');
+      b.textContent = it.label;
+      if (it.entry.provisional) b.classList.add('prov');
+      b.onclick = () => selectCreature(it, b);
+      cWrap.appendChild(b);
+      if (!firstBtn) { firstBtn = b; firstItem = it; }
+    }
+    if (firstItem && (!curEntry || (cat !== 'all' && curEntry.category !== cat))) {
+      selectCreature(firstItem, firstBtn);
+    }
+  }
+  document.querySelectorAll('#catBtns button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('#catBtns button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      renderCreatureList(b.dataset.cat);
+    };
+  });
+  renderCreatureList('all');
+
+  const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const DIR_YAWS = [Math.PI, 3 * Math.PI / 4, Math.PI / 2, Math.PI / 4, 0, -Math.PI / 4, -Math.PI / 2, -3 * Math.PI / 4];
+  const dWrap = document.getElementById('dirBtns');
+  const camDirWrap = document.getElementById('camDirBtns');
+
+  function snapDir(idx) {
+    sprDir = idx;
+    yaw = DIR_YAWS[idx];
+    pitch = ISO_PITCH;
+    dWrap.querySelectorAll('button').forEach((x, i) => x.classList.toggle('on', i === idx));
+    camDirWrap.querySelectorAll('button').forEach((x, i) => x.classList.toggle('on', i === idx));
+  }
+  DIRS.forEach((d, idx) => {
+    const b1 = document.createElement('button');
+    b1.textContent = d;
+    if (idx === sprDir) b1.classList.add('on');
+    b1.onclick = () => snapDir(idx);
+    dWrap.appendChild(b1);
+
+    const b2 = document.createElement('button');
+    b2.textContent = d;
+    if (idx === sprDir) b2.classList.add('on');
+    b2.onclick = () => snapDir(idx);
+    camDirWrap.appendChild(b2);
+  });
+
+  document.getElementById('btnIso').onclick = () => { camMode = 'iso'; pitch = ISO_PITCH; document.getElementById('btnIso').classList.add('on'); document.getElementById('btnOrbit').classList.remove('on'); };
+  document.getElementById('btnOrbit').onclick = () => { camMode = 'orbit'; document.getElementById('btnOrbit').classList.add('on'); document.getElementById('btnIso').classList.remove('on'); };
+  document.getElementById('btnCyg').onclick = () => setLight('cygnus');
+  document.getElementById('btnStu').onclick = () => setLight('studio');
+  document.getElementById('btnSkel').onclick = () => { showSkel = !showSkel; if (curSkel) curSkel.visible = showSkel; document.getElementById('btnSkel').classList.toggle('on', showSkel); };
+  document.getElementById('btnDrifter').onclick = () => { drifterMesh.visible = !drifterMesh.visible; document.getElementById('btnDrifter').classList.toggle('on', drifterMesh.visible); };
+
+  let drag = false, lx = 0, ly = 0;
+  ren.domElement.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
+  addEventListener('pointerup', () => { drag = false; });
+  addEventListener('pointermove', e => {
+    if (!drag) return;
+    yaw -= (e.clientX - lx) * 0.01;
+    pitch = Math.max(0.08, Math.min(1.42, pitch + (e.clientY - ly) * 0.01));
+    lx = e.clientX; ly = e.clientY;
+  });
+  ren.domElement.addEventListener('wheel', e => { dist = Math.max(2.6, Math.min(12, dist + e.deltaY * 0.004)); }, { passive: true });
+  addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); setPaused(!paused); } });
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight, a = w / Math.max(1, h);
+    ren.setSize(w, h);
+    persp.aspect = a; persp.updateProjectionMatrix();
+    const vh = 2.0 * (dist / 6.2);
+    ortho.left = -vh * a; ortho.right = vh * a; ortho.top = vh; ortho.bottom = -vh;
+    ortho.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  const sprCanvas = document.getElementById('sprCanvas');
+  const sprCtx = sprCanvas.getContext('2d');
+  sprCtx.imageSmoothingEnabled = false;
+  let last = performance.now();
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!paused && mixer) mixer.update(dt);
+    if (curAction && curClip && curClip.duration > 0) {
+      const t = curAction.time % curClip.duration;
+      const totF = Math.max(1, Math.round(curClip.duration * 30));
+      const curF = Math.min(totF, Math.round(t * 30));
+      if (!paused) scrubber.value = Math.round((t / curClip.duration) * 1000);
+      frameLabel.textContent = `Frame ${curF} / ${totF}`;
+    }
+
+    const cam = camMode === 'iso' ? ortho : persp;
+    if (camMode === 'iso') {
+      const vh = 2.0 * (dist / 6.2), a = stage.clientWidth / Math.max(1, stage.clientHeight);
+      ortho.left = -vh * a; ortho.right = vh * a; ortho.top = vh; ortho.bottom = -vh; ortho.updateProjectionMatrix();
+    }
+    const tgtY = 0.95;
+    cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, tgtY + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+    cam.lookAt(0, tgtY, 0);
+    drifterMesh.quaternion.copy(cam.quaternion);
+    ren.render(sc, cam);
+
+    if (sprImg && sprMeta) {
+      if (!paused) {
+        sprAcc += dt;
+        if (sprAcc >= 0.16) { sprAcc = 0; sprFrame = (sprFrame + 1) % sprMeta.cols; }
+      }
+      sprCtx.clearRect(0, 0, sprCanvas.width, sprCanvas.height);
+      const cw = sprMeta.cell_w, ch = sprMeta.cell_h;
+      const scale = Math.min(2, Math.floor(sprCanvas.width / cw), Math.floor(sprCanvas.height / ch)) || 1;
+      const dx = Math.floor((sprCanvas.width - cw * scale) / 2);
+      const dy = Math.floor(sprCanvas.height - ch * scale);
+      sprCtx.drawImage(sprImg, sprFrame * cw, sprDir * ch, cw, ch, dx, dy, cw * scale, ch * scale);
+    }
+  }
+  requestAnimationFrame(tick);
+  window.__PREVIEW = { selectCreature, creatureList, setLight, playClip, scrubTo, snapDir, renderCreatureList };
+})();
+</script>
+</body>
+</html>
