@@ -74,3 +74,7 @@ assets/companion/SHU_BIMO_sprite_pack/manifest.json
 assets/game/furniture/manifest.json
 assets/game/interior/README.md
 assets/game/interior_hub/ruin_s_fallen_roof_beam.png
+
+# ---- Enemy Blender source & contact-sheet previews (keep models_glb, spritesheets, manifests, preview) ----
+assets/enemies/blender_source/
+assets/enemies/previews/
