@@ -135,12 +135,14 @@ export function createGame(api) {
         actions };
     },
     canTravel(to) {
+      if (S().settings.dev) return true;
       if (!atBase() || to === 0 || to === 6) return true;   // 6: the embankment, a scenic walk open from the start
       const why = !('OP-07' in S().done) ? 'Not yet. The station needs me first.' : !S().companion ? 'Choose a companion before leaving.' : !('OP-08' in S().done) ? 'Check the station map before leaving. It is in the briefing office.' : null;
       if (why) { api.toast(why); return false; }
       return true;
     },
     arrived(from, to) {
+      if (S().settings.dev) return;   // dev jumps leave story progress alone
       if (to === 6 || from === 6) { dirty = true; return; }   // not an expedition
       if (from === 0 && to !== 0) { story.depart(); ui.notify('Expedition started with ' + S().companion + '.'); }
       if (to === 0 && from !== 0) { story.returnToBase(); ui.notify('Back at base.'); }
@@ -200,7 +202,7 @@ export function createGame(api) {
       }
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
-      if (dirty && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.notify('Saved'); }
+      if (dirty && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.notify('Saved'); }
       const hush = performance.now() < revealAt; // the first seconds after the drop stay clean
       const tools = unlocks(S()), qs = openQuestions(S());
       if (!knownTools) { knownTools = tools; knownQs = qs; }

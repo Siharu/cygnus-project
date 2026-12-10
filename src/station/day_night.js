@@ -68,11 +68,11 @@ export function sampleDayNight(hour) {
   const sl = Math.hypot(sunX, sunElev, sunZ) || 1;
 
   // Ground shadow azimuth & length: morning from upper-right, noon shorter overhead, dusk long from upper-left, night moon at 0.12
-  const dayShadowAng = lerp(2.25, 0.45, solarFrac);
+  const dayShadowAng = Math.atan2(-sunZ, -sunX); // shadows fall directly away from the drawn sun
   const nightBlend = clamp01(daylight * 1.4 + twilight * 0.85);
-  const shadowAng = lerp(0.12, dayShadowAng, nightBlend);
+  const shadowAng = lerp(-Math.PI / 2, dayShadowAng, nightBlend); // moon is drawn at +z too, so dusk does not swing the shadows round
   const sunAlt = Math.max(0.18, Math.sin(clamp01((h - 5.5) / 13.0) * Math.PI));
-  const shadowLenMul = lerp(1.0, lerp(1.42, 0.68, sunAlt), nightBlend);
+  const shadowLenMul = lerp(1.0, lerp(1.8, 0.68, sunAlt), nightBlend);
 
   return {
     hour: h,
@@ -156,7 +156,8 @@ export function createDayNight({ T } = {}) {
     update(dt = 0, WX = null) {
       if (WX) lastWX = WX;
       if (mode === 'cycle' && dt > 0) {
-        hour = (hour + dt * (24 / CYCLE_SECONDS)) % 24;
+        const slow = (hour >= 5 && hour < 8.5) || (hour >= 16.5 && hour < 20.5) ? 0.4 : 1; // dawn and dusk linger
+        hour = (hour + dt * slow * (24 / CYCLE_SECONDS)) % 24;
       } else if (MODE_HOUR[mode] !== undefined) {
         hour = MODE_HOUR[mode];
       }
@@ -173,7 +174,7 @@ export function createDayNight({ T } = {}) {
       // Lamps turn off on bright clear days, warm up in dusk/dawn or heavy rain/black rain
       TOD.lampFactor = clamp01(Math.max(s.lampBase, rain * 0.55 + Math.max(0, cloud - 0.7) * 0.65, black * 0.9));
       TOD.hemiI = s.hemiI;
-      TOD.sunI = s.sunI;
+      TOD.sunI = s.sunI * (TOD.moody ? 0.88 : 1);
       TOD.skyHex = s.skyHex;
       TOD.gndHex = s.gndHex;
       TOD.sunHex = s.sunHex;
@@ -212,7 +213,8 @@ export function createDayNight({ T } = {}) {
         const base = nFogT[i] * wn + dayFogT[i] * wd + twilFogT[i] * wt;
         return lerp(base, nFogT[i], black);
       });
-      return { fogHex, fogD, amb, fogT };
+      if (!TOD.moody) return { fogHex, fogD, amb, fogT };
+      return { fogHex, fogD: fogD * 1.2, amb: [amb[0] * 0.86, amb[1] * 0.89, amb[2] * 0.95], fogT };
     },
   };
   TOD.update(0, null);

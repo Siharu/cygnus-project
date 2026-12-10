@@ -354,6 +354,7 @@ export function createUI(game) {
       try { const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); p?.catch?.(() => notify('The browser blocked fullscreen.')); } catch { notify('The browser blocked fullscreen.'); }
       return;
     }
+    if (res.goMap !== undefined) { window.__travel?.(res.goMap); return; }
     if (res.notice) notify(res.notice);
     if (res.changed) { game.applySettings(); game.savePrefs(); }
     if (res.redraw) draw();

@@ -48,7 +48,7 @@ export const DEFAULT_SETTINGS = {
   qWeather: 1, qShadows: true, qHalos: true,
   outline: true,
   pauseBlur: true,
-  tod: 'cycle',
+  tod: 'cycle', mood: true, dev: false,
   keys: { ...DEFAULT_KEYS },
 };
 export function cloneSettings(src) {

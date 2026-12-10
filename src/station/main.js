@@ -947,7 +947,7 @@ function anim(dt,t){
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75*lampK;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   u.mat.color.setRGB(Math.min(1.65,r),Math.min(1.65,g),Math.min(1.65,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
- for(const q of SHAFT){q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=(TOD.shadowAng-Math.PI/2)*.42;q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft*(.65+.45*TOD.daylight)}
+ for(const q of SHAFT){q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=-TOD.sunLocal.x*.5;q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft*(.65+.45*TOD.daylight)}
  // fireflies (fade out in daytime, hush in rain/high wind) & volumetric light-tinted mist
  const ffWind=Math.max(0,1-Math.max(0,WX.windNow-1.6)*.45)*(1-Math.min(1,WX.rain*1.6));
  const ffFade=Math.max(0,1-TOD.daylight*1.6);
@@ -986,7 +986,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,images:IM,
   setCfg.qWeather=t.qWeather??1;setCfg.qShadows=t.qShadows!==false;
   setCfg.qHalos=t.qHalos!==false;setCfg.outline=t.outline!==false;
   setCfg.pauseBlur=t.pauseBlur!==false;
-  TOD.setMode(t.tod||'cycle');
+  TOD.moody=t.mood!==false;TOD.setMode(t.tod||'cycle');
   ren.domElement.style.filter=Math.abs(setCfg.bright-1)>.005?`brightness(${setCfg.bright})`:'';
   WX.setOpts({rain:setCfg.fxRain&&!calm,density:setCfg.qWeather,flashes:setCfg.fxFlash&&!calm,sway:setCfg.fxSway&&!calm});
   PSPR.setOutline(setCfg.outline);

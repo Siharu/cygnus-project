@@ -42,6 +42,7 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<h3>Screen</h3><p class="row">${fsSupported() ? `<button type="button" data-set-act="fs">${fsOn() ? 'Leave fullscreen' : 'Fullscreen'}</button>` : '<span class="dim">Fullscreen is not available in this browser.</span>'}</p>` +
     slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
     `<h4>Time of day</h4><p class="row">${todBtn('cycle', 'Cycle')}${todBtn('dawn', 'Dawn')}${todBtn('day', 'Day')}${todBtn('dusk', 'Dusk')}${todBtn('night', 'Night')}</p>` +
+    `<p class="row">${toggleBtn('mood', 'Moody atmosphere', t.mood !== false)}</p>` +
     `<h4>Render sharpness</h4><p class="row">${gfxBtn(1, 'Light 1×')}${gfxBtn(1.5, 'Standard 1.5×')}${gfxBtn(2, 'Sharp 2×')}</p>` +
     `<h4>Quality</h4><p class="row"><span class="dim">Weather: </span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +
     `<p class="row">${toggleBtn('qShadows', 'Shadows', t.qShadows !== false)}${toggleBtn('qHalos', 'Light halos', t.qHalos !== false)}${toggleBtn('outline', 'Drifter outline', t.outline !== false)}</p>` +
@@ -52,7 +53,9 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<p class="row">${toggleBtn('calm', 'Reduced effects (all)', !!t.calm)}</p>` +
     `<p class="row">${toggleBtn('fxRain', 'Rain overlay', t.fxRain !== false)}${toggleBtn('fxFlash', 'Flashes', t.fxFlash !== false)}${toggleBtn('fxGlitch', 'Signal glitch', t.fxGlitch !== false)}${toggleBtn('fxSway', 'Motion / sway', t.fxSway !== false)}</p>` +
     `<p class="row">${toggleBtn('pauseBlur', 'Pause on tab switch', t.pauseBlur !== false)}</p>` +
-    `<p class="row"><button type="button" data-set-act="reset" class="${confirmReset ? 'warn' : ''}">${confirmReset ? 'Press again to reset' : 'Reset all settings'}</button></p>`
+    `<p class="row"><button type="button" data-set-act="reset" class="${confirmReset ? 'warn' : ''}">${confirmReset ? 'Press again to reset' : 'Reset all settings'}</button></p>` +
+    `<details class="devbox"${t.dev ? ' open' : ''}><summary aria-label="Developer options"><span class="pen"></span></summary><p class="row">${toggleBtn('dev', 'Dev mode', !!t.dev)}</p>` +
+    (t.dev ? `<p class="row">${['Station', 'Silvan', 'City', 'Overlook', 'Meadow', 'Rain Road', 'Embankment'].map((n, i) => `<button type="button" data-set-act="go:${i}">${n}</button>`).join('')}</p><p class="dim">Pick a place in game, then close this menu.</p>` : '') + `</details>`
   );
 }
 
@@ -110,6 +113,7 @@ export function applySettingAction(settings, act, state = {}) {
   if (kind === 'rebind') {
     return { changed: false, listening: state.listening === key ? null : key, rebindMsg: '', redraw: true };
   }
+  if (kind === 'go') return { changed: false, goMap: +key, redraw: false };
   if (kind === 'fs') {
     return { changed: false, fs: true, redraw: false };
   }
