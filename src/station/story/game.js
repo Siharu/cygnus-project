@@ -202,7 +202,7 @@ export function createGame(api) {
       }
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
-      if (dirty && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.notify('Saved'); }
+      if (dirty && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.autosaved(); }
       const hush = performance.now() < revealAt; // the first seconds after the drop stay clean
       const tools = unlocks(S()), qs = openQuestions(S());
       if (!knownTools) { knownTools = tools; knownQs = qs; }

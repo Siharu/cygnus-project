@@ -53,7 +53,81 @@ export function createUI(game) {
   }
   onArt(() => { if (screen === 'bag') draw(); for (const r of feed.rows) if (rowEl[r.key]) rowEl[r.key].innerHTML = rowHtml(r); });
 
-  let noteT, unlockT, doneTitle = null, doneT = 0, glow = {}, flash = {};
+  let noteT, unlockT, autoT, autoIv, doneTitle = null, doneT = 0, glow = {}, flash = {};
+  const autoEl = el('autosave-ind');
+  autoEl.setAttribute('aria-live', 'polite');
+  autoEl.innerHTML = '<canvas width="28" height="24"></canvas><div><b>AUTOSAVED</b><span>LOGBOOK</span></div>';
+  const autoCv = autoEl.firstChild, autoG = autoCv.getContext('2d');
+  if (autoG) autoG.imageSmoothingEnabled = false;
+  function drawAutoBook(frame) {
+    if (!autoG) return;
+    const g = autoG;
+    g.clearRect(0, 0, 28, 24);
+    const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    // Outer PSX dark outline & worn leather cover
+    px(1, 5, '#0b0e13', 26, 16);
+    px(2, 6, '#362720', 24, 14);
+    px(2, 18, '#1e1613', 24, 2);
+    // Page block thickness
+    px(3, 16, '#8e8065', 10, 3);
+    px(15, 16, '#7a6d54', 10, 3);
+    // Left & right open parchment pages
+    px(3, 4, '#0b0e13', 22, 13);
+    px(4, 5, '#e8dec2', 9, 11);
+    px(15, 5, '#dfd2b0', 9, 11);
+    px(13, 5, '#7c6b4e', 2, 12); // center spine crease
+    px(14, 6, '#5c4e38', 1, 10);
+    // Existing ink lines on left page
+    px(5, 7, '#5a5042', 6, 1);
+    px(5, 9, '#5a5042', 7, 1);
+    px(5, 11, '#5a5042', 5, 1);
+    px(5, 13, '#5a5042', 6, 1);
+    // Red bookmark ribbon hanging below spine
+    px(13, 17, '#0b0e13', 3, 6);
+    px(14, 17, '#b8242c', 1, 4);
+    px(14, 21, '#7c141a', 1, 1);
+    // Stepped PSX animation: frames 0..3 scribbling on right page, 4 page flip, 5 settled
+    const f = frame % 6;
+    if (f <= 3) {
+      if (f >= 0) px(16, 7, '#4c4338', 3 + f, 1);
+      if (f >= 1) px(16, 9, '#4c4338', 2 + f, 1);
+      if (f >= 2) px(16, 11, '#4c4338', 3 + (f - 1), 1);
+      if (f >= 3) px(16, 13, '#4c4338', 4, 1);
+      // Tiny black & red fountain pen nib writing on right page
+      const nx = 18 + (f % 2) * 2, ny = 6 + f * 2;
+      px(nx, ny, '#0b0e13', 3, 2);
+      px(nx + 1, ny, '#e8c46a', 1, 1);       // gold nib
+      px(nx + 2, ny - 1, '#0b0e13', 4, 3);
+      px(nx + 3, ny - 2, '#b8242c', 3, 2);   // crimson barrel
+      px(nx + 5, ny - 3, '#1a1e28', 2, 2);   // black cap
+    } else if (f === 4) {
+      // Page turn mid-flip (PSX chunky dithered curl)
+      px(16, 7, '#4c4338', 6, 1);
+      px(16, 9, '#4c4338', 5, 1);
+      px(12, 3, '#0b0e13', 6, 13);
+      px(13, 4, '#f5edd4', 4, 11);
+      px(14, 5, '#cfc19c', 2, 9);
+    } else {
+      // Freshly logged page + red seal glint
+      px(16, 7, '#4c4338', 6, 1);
+      px(16, 9, '#4c4338', 7, 1);
+      px(16, 11, '#4c4338', 5, 1);
+      px(16, 13, '#a41c24', 3, 1);
+      px(14, 18, '#e85258', 1, 2); // bookmark glint
+    }
+  }
+  drawAutoBook(5);
+  function autosaved() {
+    autoEl.classList.add('on');
+    clearTimeout(autoT); clearInterval(autoIv);
+    const calm = document.body.classList.contains('calm-ui') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (calm) { drawAutoBook(5); }
+    else {
+      let f = 0; drawAutoBook(0);
+      autoIv = setInterval(() => { f++; drawAutoBook(f); }, 190);
+    }
+    autoT = setTimeout(() => { autoEl.classList.remove('on'); clearInterval(autoIv); autoIv = null; }, 3400);
+  }
   function notify(text) { note.textContent = text; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 3200); }
   function completed(title) { doneTitle = title; doneT = performance.now() + 2600; }
   function announce(kind, text) {
@@ -419,7 +493,7 @@ export function createUI(game) {
     set('h-mark', `<i>${icon('mark')}</i><span>${m.label ? esc(m.label) + ' ' : ''}${m.dist}m</span>`);
     const hw = box.offsetWidth / 2, hh = box.offsetHeight / 2;
     x = Math.max(hw + 6, Math.min(W - hw - 6, x)); y = Math.max(hh + 6, Math.min(H - hh - 6, y - (on ? hh : 0)));
-    for (const id of ['h-obj', 'h-unlock', 'h-pick', 'snote', 'nav-hud', 'st', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg']) { // never sit on top of the rest of the HUD
+    for (const id of ['h-obj', 'h-unlock', 'h-pick', 'snote', 'nav-hud', 'st', 'autosave-ind', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg']) { // never sit on top of the rest of the HUD
       const e = $(id), r = e?.getBoundingClientRect(); if (!r?.width || !e.textContent.trim() && !e.children.length || getComputedStyle(e).opacity === '0') continue;
       if (x + hw > r.left && x - hw < r.right && y + hh > r.top && y - hh < r.bottom) y = r.top < cy ? r.bottom + hh + 6 : r.top - hh - 6;
     }
@@ -433,5 +507,5 @@ export function createUI(game) {
     if (res.ok) { game.applySettings(); game.savePrefs(); }
     draw(); return true;
   }
-  return { open, close, draw, notify, pickup, completed, announce, hudUpdate, act, rebind, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
+  return { open, close, draw, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
 }
