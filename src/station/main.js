@@ -306,7 +306,7 @@ const CG={x:32,z:33.5};
  for(const a of[circ,SH])for(let i=a.length-1;i>=0;i--)if(lane(a[i].x,a[i].z))a.splice(i,1);
  ZONES.push({m:'s',r:[30.4,22,33.6,36.5],soft:1.6,n:1.4})}
 // fences round the base and along the checkpoint approach (src/station/fences.js)
-try{await createStationFences({T,sc,SPR,circ,SH,FP})}catch(e){console.warn('station fences',e)}
+try{await createStationFences({T,sc,ren,SPR,circ,SH,FP})}catch(e){console.warn('station fences',e)}
 // the road barriers are huge boulders (drawn after the seeded scenery so nothing else moves)
 for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19.6]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
 // outer perimeter forest ring beyond playable edges (46..68u) so walking to any edge reveals deep woods instead of empty void
@@ -1034,7 +1034,9 @@ function anim(dt,t){
  const ffWind=Math.max(0,1-Math.max(0,WX.windNow-1.6)*.45)*(1-Math.min(1,WX.rain*1.6));
  const ffFade=Math.max(0,1-TOD.daylight*1.6);
  ff.material.color.copy(TOD.moteC);ff.visible=outd&&MAP<2&&ffFade>.02;ff.material.opacity=ffWind*ffFade*(.78+.22*Math.sin(t*2.1));
- for(let i=0;i<FFN;i++){const s=ffS[i],wxOff=WX.wdx*t*.18*WX.windNow,wzOff=WX.wdz*t*.18*WX.windNow;ffP[i*3]=cp.x+(((s[3]+t*.35*s[2]+wxOff)%52+52)%52)-26+Math.sin(t*s[2]+s[0])*2.1;ffP[i*3+1]=.75+Math.abs(Math.sin(t*s[2]*1.3+s[1]))*1.75+(i%5)*.24;ffP[i*3+2]=cp.z+(((s[4]-t*.28*s[2]+wzOff)%52+52)%52)-26+Math.cos(t*s[2]+s[1])*2.1}
+ ff.userData.dx=(ff.userData.dx||0)+WX.wdx*WX.windNow*.18*dt;ff.userData.dz=(ff.userData.dz||0)+WX.wdz*WX.windNow*.18*dt;
+ const wxOff=ff.userData.dx,wzOff=ff.userData.dz;
+ for(let i=0;i<FFN;i++){const s=ffS[i];ffP[i*3]=cp.x+(((s[3]+t*.22*s[2]+wxOff)%52+52)%52)-26+Math.sin(t*s[2]*.52+s[0])*1.35;ffP[i*3+1]=.75+Math.abs(Math.sin(t*s[2]*.72+s[1]))*1.45+(i%5)*.24;ffP[i*3+2]=cp.z+(((s[4]-t*.18*s[2]+wzOff)%52+52)%52)-26+Math.cos(t*s[2]*.52+s[1])*1.35}
  ffG.attributes.position.needsUpdate=true;
  for(const m of MIST){m.s.visible=outd&&!view&&setCfg.qWeather>.25;
   if(!m.s.visible)continue;

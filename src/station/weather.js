@@ -175,27 +175,27 @@ void main(){
   gl_FragColor=vec4(col,min(1.,ring*vA));
 }`;
 
-// Windborne leaves, forest spores & storm spray drifting across the air
+// Windborne leaves, forest spores & storm spray drifting smoothly with integrated wind (no gust-reversal whipping)
 const DEB_V = `
 attribute vec4 aSeed;
 uniform float uT,uWindS,uRain,uPPU,uPersp,uDens;
-uniform vec2 uWDir,uC,uW;
+uniform vec2 uDrift,uC,uW;
 varying float vKind,vRot,vA;
 void main(){
   if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
   vKind=step(.45,fract(aSeed.w*23.7)); // 0: spore/mote, 1: windborne leaf
-  float sp=mix(.45,2.4,vKind)*(.35+.85*uWindS);
-  vec2 drift=uWDir*uT*sp*3.2;
+  float sp=mix(.35,1.45,vKind);
+  vec2 drift=uDrift*sp;
   vec2 f=vec2(aSeed.x,aSeed.z)*uW;
   vec2 worldOff=vec2(
-    (uPersp>.5?f.x:(f.x/.7071-f.y/.4082)*.5)+drift.x+sin(uT*1.3+aSeed.y*12.)*.9,
-    (uPersp>.5?f.y:(-f.x/.7071-f.y/.4082)*.5)+drift.y+cos(uT*1.1+aSeed.x*15.)*.9
+    (uPersp>.5?f.x:(f.x/.7071-f.y/.4082)*.5)+drift.x+sin(uT*.55+aSeed.y*12.)*.38,
+    (uPersp>.5?f.y:(-f.x/.7071-f.y/.4082)*.5)+drift.y+cos(uT*.48+aSeed.x*15.)*.38
   );
   vec2 span=vec2(48.,48.);
   vec2 centerW=uPersp>.5?uC:vec2((uC.x/.7071-uC.y/.4082)*.5,(-uC.x/.7071-uC.y/.4082)*.5);
   vec2 xz=mod(worldOff-centerW+span*.5,span)-span*.5+centerW;
-  float y=.5+fract(aSeed.y-uT*(.08+.18*vKind)*(1.+uRain))*5.5+sin(uT*1.9+aSeed.w*31.)*.45;
-  vRot=uT*(1.8+3.4*fract(aSeed.w*19.))*uWindS+aSeed.x*6.28;
+  float y=.5+fract(aSeed.y-uT*(.05+.11*vKind))*5.5+sin(uT*.95+aSeed.w*31.)*.26;
+  vRot=uT*(.9+1.8*fract(aSeed.w*19.))+aSeed.x*6.28;
   vA=(.32+.45*min(1.,uWindS*.6))*mix(1.-uRain*.55,smoothstep(.55,1.5,uWindS),vKind);
   gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,y,xz.y,1.);
   float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
@@ -316,7 +316,7 @@ export function createWeather({ T, sc, FXK }) {
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
     const u = { uT: { value: 0 }, uWindS: { value: 1 }, uRain: { value: 0 }, uPPU: { value: 40 }, uPersp: { value: 0 }, uDens: { value: 1 },
-      uWDir: { value: new T.Vector2(1, 0) }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(54, 42) }, uAmb: { value: new T.Vector3(1, 1, 1) } };
+      uDrift: { value: new T.Vector2(0, 0) }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(54, 42) }, uAmb: { value: new T.Vector3(1, 1, 1) } };
     const m = new T.Points(g, new T.ShaderMaterial({ uniforms: u, vertexShader: DEB_V, fragmentShader: DEB_F, transparent: true, depthWrite: false }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 8; sc.add(m);
     return { m, u };
@@ -453,10 +453,12 @@ export function createWeather({ T, sc, FXK }) {
     if (debris) {
       debris.m.visible = ctx.out && opts.sway !== false && densOpt > .2 && !(pc && !pc.ground);
       if (debris.m.visible) {
-        const u = debris.u;
-        u.uT.value = t % 997; u.uWindS.value = W.windNow * W.air.wind; u.uRain.value = W.rain;
+        const u = debris.u, effW = W.windNow * W.air.wind;
+        u.uT.value = t % 997; u.uWindS.value = effW; u.uRain.value = W.rain;
         u.uDens.value = densOpt; u.uPersp.value = pc ? 1 : 0; u.uPPU.value = pc ? pc.ppu : ctx.ppu;
-        u.uWDir.value.set(W.wdx, W.wdz); u.uC.value.set(cu, cv);
+        u.uDrift.value.x += W.wdx * (.45 + 1.15 * effW) * dt;
+        u.uDrift.value.y += W.wdz * (.45 + 1.15 * effW) * dt;
+        u.uC.value.set(cu, cv);
         u.uAmb.value.set(W.amb[0] + W.flash * .4, W.amb[1] + W.flash * .42, W.amb[2] + W.flash * .5);
       }
     }

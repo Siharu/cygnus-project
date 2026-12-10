@@ -21,14 +21,16 @@ export const BASE_FENCE_RUNS = [
   [  1.25, 12.8,  21.5,  12.8]   // south-east, starting beyond the barrier jersey
 ];
 
-// Barricade fences enclosing both sealed road-end boulder slides (west x=-34, east x=+34, z=12.8..20.6)
+// Barricade fences enclosing both sealed road-end boulder slides (west x=-34, east x=+34)
+// Extends across the left/south verge on both sides so neither road blockade can be bypassed.
 export const BOULDER_FENCE_RUNS = [
-  [-29.0, 12.8, -29.0, 21.4],  // west road barricade across asphalt in front of boulders
+  [-29.0, 12.8, -29.0, 38.0],  // west road barricade + full south-left verge seal past BOUND
   [-39.0, 12.8, -29.0, 12.8],  // west boulder north flank
   [-39.0, 21.4, -29.0, 21.4],  // west boulder south flank
   [ 29.0, 12.8,  29.0, 21.4],  // east road barricade across asphalt in front of boulders
   [ 29.0, 12.8,  39.0, 12.8],  // east boulder north flank
-  [ 29.0, 21.4,  39.0, 21.4],  // east boulder south flank
+  [ 29.0, 21.4,  39.0, 21.4],  // east boulder south flank (left side of east boulders)
+  [ 36.0, 21.4,  36.0, 38.0],  // east outer verge seal past ??? trail right edge
 ];
 
 export const RUNS = BASE_FENCE_RUNS.concat(BOULDER_FENCE_RUNS);
@@ -113,14 +115,28 @@ const load = src => new Promise((res, rej) => {
   i.src = src;
 });
 
-export async function createStationFences({ T, sc, SPR, circ, SH, FP }) {
+function toPOTCanvas(src) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, 512, 512);
+  return c;
+}
+
+export async function createStationFences({ T, sc, ren, SPR, circ, SH, FP }) {
   const TX = {};
+  const maxAniso = ren ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 8;
   await Promise.all(['p28', 'p30'].map(async k => {
     const file = 'DRIFTER_POI_Asset_Library_v2/Individual_PNGs/SRC-' + k.slice(1).padStart(3, '0') + '_MasterSheetA_Extract.png';
     const img = await load(new URL('../../assets/' + file, import.meta.url).href);
-    const t = new T.Texture(straighten(retouch(img, k), k));
+    // Power-of-two canvas + trilinear mipmaps + anisotropic filtering eliminates walking moire/shimmer on chain-link wire
+    const t = new T.Texture(toPOTCanvas(straighten(retouch(img, k), k)));
+    t.generateMipmaps = true;
     t.magFilter = T.LinearFilter;
     t.minFilter = T.LinearMipmapLinearFilter;
+    t.anisotropy = maxAniso;
     t.needsUpdate = true;
     TX[k] = t;
   }));
@@ -151,18 +167,17 @@ export async function createStationFences({ T, sc, SPR, circ, SH, FP }) {
     ));
     g.setIndex([0, 2, 1, 1, 2, 3]);
 
+    // Smooth alpha blending (no harsh binary alphaTest cutout or stipple discard) prevents walking shimmer
     const mat = new T.MeshBasicMaterial({
-      map: TX[k], alphaTest: .15, side: T.DoubleSide, fog: true
+      map: TX[k], transparent: true, alphaTest: .03, depthWrite: false, side: T.DoubleSide, fog: true
     });
     mat.onBeforeCompile = sh => {
       sh.uniforms.fade = mat.userData.fu = { value: 1 };
       sh.fragmentShader = sh.fragmentShader
         .replace('void main() {', 'uniform float fade;\nvoid main() {')
-        .replace(
-          '#include <alphatest_fragment>',
-          '#include <alphatest_fragment>\n if (fade < .999 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > fade) discard;'
-        );
+        .replace('#include <alphatest_fragment>', 'diffuseColor.a *= fade;\n#include <alphatest_fragment>');
     };
+    mat.customProgramCacheKey = () => 'fence_smooth_v1';
 
     const mesh = new T.Mesh(g, mat);
     mesh.position.set(x, 0, z);
