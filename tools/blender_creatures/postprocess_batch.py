@@ -216,6 +216,8 @@ def process_batch(batch_name):
             "notes": meta["notes"],
             "export_status": "verified",
         }
+        if cid == "husk_noire":
+            entry["pack_demo_blend"] = "assets/enemies/blender_source/husks/husk_noire_pack_demo.blend"
         by_id[cid] = entry
         print(f"Verified {cid:24s}: {glb_stats['triangles']:4d} tris, {glb_stats['bones']:2d} bones, {len(glb_stats['clips']):2d} clips ({', '.join(glb_stats['clips'])})")
 

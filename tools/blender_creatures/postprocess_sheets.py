@@ -82,15 +82,21 @@ CREATURES = [
 
 
 def pixelize_and_outline(raw_path, cell_w, cell_h, preserve_white=False):
-    """Downsample 2x render via NEAREST, snap alpha cleanly, apply subtle pixel stepping + 1px #0B0E13 outline."""
+    """
+    HD-2D Pixel Conversion Pipeline:
+      1. Nearest-neighbour downsample from 2x Cycles+AO render.
+      2. Crisp binary alpha snap + restrained pixel-cluster value stepping (preserving pure white highlights).
+      3. Subtle internal limb/crevice separation on high-contrast interior edges (never swallows thin limbs).
+      4. Crisp 1px 4-connected #0B0E13 outer silhouette outline.
+    """
     im = Image.open(raw_path).convert("RGBA")
     if im.size != (cell_w, cell_h):
         im = im.resize((cell_w, cell_h), Image.NEAREST)
 
     px = im.load()
-    # Pass 1: binary crisp alpha + subtle pixel-art palette stepping (no muddy smooth gradients)
-    step = 14 if not preserve_white else 12
+    step = 13 if not preserve_white else 11
     solid = [[False] * cell_w for _ in range(cell_h)]
+    luma = [[0.0] * cell_w for _ in range(cell_h)]
     for y in range(cell_h):
         for x in range(cell_w):
             r, g, b, a = px[x, y]
@@ -98,17 +104,29 @@ def pixelize_and_outline(raw_path, cell_w, cell_h, preserve_white=False):
                 px[x, y] = (0, 0, 0, 0)
             else:
                 solid[y][x] = True
-                # Keep highlights crisp (especially Ghuul pure white!)
                 qr = min(255, int(round(r / step)) * step)
                 qg = min(255, int(round(g / step)) * step)
                 qb = min(255, int(round(b / step)) * step)
                 if preserve_white and r > 220 and g > 222 and b > 226:
                     qr, qg, qb = max(qr, 240), max(qg, 243), max(qb, 248)
                 px[x, y] = (qr, qg, qb, 255)
+                luma[y][x] = 0.299 * qr + 0.587 * qg + 0.114 * qb
 
-    # Pass 2: crisp 1px #0B0E13 outer silhouette outline (4-connected)
     out = im.copy()
     opx = out.load()
+
+    # Pass 2: Restrained internal limb/crevice separation (only on thick interior pixels with strong luma jump)
+    for y in range(1, cell_h - 1):
+        for x in range(1, cell_w - 1):
+            if not (solid[y][x] and solid[y - 1][x] and solid[y + 1][x] and solid[y][x - 1] and solid[y][x + 1]):
+                continue  # skip thin 1-2px limbs/fingers so outlines never swallow them
+            lv = luma[y][x]
+            max_nb = max(luma[y - 1][x], luma[y + 1][x], luma[y][x - 1], luma[y][x + 1])
+            if max_nb - lv > 44.0 and lv < 115.0:
+                r, g, b, _ = px[x, y]
+                opx[x, y] = (int(r * 0.62 + 11 * 0.38), int(g * 0.62 + 14 * 0.38), int(b * 0.62 + 19 * 0.38), 255)
+
+    # Pass 3: Crisp 1px #0B0E13 outer silhouette outline (4-connected)
     for y in range(cell_h):
         for x in range(cell_w):
             if solid[y][x]:

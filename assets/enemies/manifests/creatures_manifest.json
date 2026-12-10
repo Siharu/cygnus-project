@@ -146,15 +146,21 @@
     {
       "id": "husk_jawie",
       "name": "Jawie",
+      "batch": "batch3",
       "category": "husks",
-      "subtitle": "Aggressive Rejection (Heavy Split-Jaw Husk)",
+      "classification": "husk_non_human",
+      "body_plan": "Forward-loaded muscular hump, split crushing mandible & hypertrophied ram arm",
+      "subtitle": "Forward-loaded muscular hump, split crushing mandible & hypertrophied ram arm",
       "provisional": false,
       "cell_w": 96,
       "cell_h": 96,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
       "blend_source": "assets/enemies/blender_source/husks/husk_jawie.blend",
       "glb": "assets/enemies/models_glb/husks/husk_jawie.glb",
       "glb_verified": {
-        "bytes": 503560,
+        "bytes": 783492,
         "triangles": 1352,
         "bones": 23,
         "materials": 1,
@@ -163,12 +169,18 @@
           "attack_primary",
           "attack_recovery",
           "attack_secondary",
+          "attack_tertiary",
           "feed",
-          "hit",
+          "hit_back",
+          "hit_front",
           "idle",
+          "idle_variant_01",
+          "notice",
           "obsedia_idle",
           "rest",
           "run",
+          "stagger",
+          "wake",
           "walk"
         ]
       },
@@ -183,7 +195,7 @@
         },
         "walk": {
           "file": "assets/enemies/spritesheets/husks/husk_jawie_walk_8d.png",
-          "cols": 8,
+          "cols": 6,
           "rows": 8,
           "cell_w": 96,
           "cell_h": 96
@@ -201,9 +213,17 @@
           "rows": 8,
           "cell_w": 96,
           "cell_h": 96
+        },
+        "attack_tertiary": {
+          "file": "assets/enemies/spritesheets/husks/husk_jawie_attack_tertiary_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 96
         }
       },
-      "notes": "Forward-loaded non-human anatomy dominated by a split crushing mandible with calcified teeth, bull-thick corded neck hump, and hypertrophied right battering-ram arm."
+      "notes": "Aggressive rejection Husk (expanded Batch 3 animation suite: Barrier Ram, Jaw Strike, Repeated Double-Impact, Barrier Frustration idle, Notice, Hit Front/Back, Stagger, Wake).",
+      "export_status": "verified"
     },
     {
       "id": "husk_white",
@@ -628,6 +648,77 @@
       "notes": "Temporal rejection nocturnal ambush hunter. Absolute stillness in folded posture followed by explosive horizontal extension; includes 3-specimen synchronized pack demo.",
       "export_status": "verified",
       "pack_demo_blend": "assets/enemies/blender_source/husks/husk_noire_pack_demo.blend"
+    },
+    {
+      "id": "husk_bloater",
+      "name": "Bloater",
+      "batch": "batch3",
+      "category": "husks",
+      "classification": "husk_non_human",
+      "body_plan": "Split-chest muscular vocal chamber framed by splayed ribs & distended throat",
+      "subtitle": "Split-chest muscular vocal chamber framed by splayed ribs & distended throat",
+      "provisional": false,
+      "cell_w": 96,
+      "cell_h": 112,
+      "fps": 30,
+      "root_orientation": "Blender -Y forward / +Z up -> glTF +Z forward / +Y up",
+      "model_scale_px_per_proj_m": 55.0,
+      "blend_source": "assets/enemies/blender_source/husks/husk_bloater.blend",
+      "glb": "assets/enemies/models_glb/husks/husk_bloater.glb",
+      "glb_verified": {
+        "bytes": 659804,
+        "triangles": 1384,
+        "bones": 23,
+        "materials": 1,
+        "images": 1,
+        "clips": [
+          "attack_primary",
+          "attack_recovery",
+          "feed",
+          "hit_back",
+          "hit_front",
+          "idle",
+          "idle_variant_01",
+          "notice",
+          "rest",
+          "run",
+          "special",
+          "walk"
+        ]
+      },
+      "texture_atlas": "assets/enemies/textures/husk_bloater_atlas.png",
+      "spritesheets": {
+        "idle": {
+          "file": "assets/enemies/spritesheets/husks/husk_bloater_idle_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        },
+        "walk": {
+          "file": "assets/enemies/spritesheets/husks/husk_bloater_walk_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        },
+        "attack_primary": {
+          "file": "assets/enemies/spritesheets/husks/husk_bloater_attack_primary_8d.png",
+          "cols": 8,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        },
+        "special": {
+          "file": "assets/enemies/spritesheets/husks/husk_bloater_special_8d.png",
+          "cols": 6,
+          "rows": 8,
+          "cell_w": 96,
+          "cell_h": 112
+        }
+      },
+      "notes": "Vocal rejection Husk. Dense striated oral & throat muscle chamber (no poison/exploding sacs/glow). Multi-stage Full Scream animation attracts nearby Husks.",
+      "export_status": "verified"
     },
     {
       "id": "husk_aquatic",

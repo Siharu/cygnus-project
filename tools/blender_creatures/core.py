@@ -82,18 +82,59 @@ def make_atlas_material(name, atlas_path, roughness=0.92, specular=0.06, emissio
         bsdf.inputs["Emission Strength"].default_value = emission_strength
 
     tex = nt.nodes.new("ShaderNodeTexImage")
-    tex.location = (-250, 0)
+    tex.name = "Cygnus_AtlasTex"
+    tex.location = (-360, 120)
     tex.interpolation = 'Closest'
     tex.extension = 'CLIP'
     img = bpy.data.images.load(str(atlas_path), check_existing=True)
     img.pack()
     tex.image = img
 
-    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    # Raytraced Cycles Ambient Occlusion for crisp anatomical crevice & limb-overlap shadows
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.name = "Cygnus_AO"
+    ao.location = (-360, -140)
+    ao.samples = 3
+    ao.only_local = True
+    ao.inputs["Distance"].default_value = 0.34
+
+    mix = nt.nodes.new("ShaderNodeMixRGB")
+    mix.name = "Cygnus_AOMult"
+    mix.blend_type = 'MULTIPLY'
+    mix.location = (-100, 40)
+    mix.inputs["Fac"].default_value = 0.58
+
+    nt.links.new(tex.outputs["Color"], mix.inputs["Color1"])
+    nt.links.new(ao.outputs["Color"], mix.inputs["Color2"])
+    nt.links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
     if emission_strength > 0.0 and "Emission Color" in bsdf.inputs:
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
+
+
+def _set_material_ao_enabled(arm_obj, enabled):
+    """Bypass AO Mix node during glTF export so Base Color stays a clean direct TexImage link for Three.js."""
+    mats = set()
+    for ch in arm_obj.children:
+        if ch.type == 'MESH' and ch.data:
+            for m in ch.data.materials:
+                if m and m.use_nodes:
+                    mats.add(m)
+    for m in mats:
+        nt = m.node_tree
+        tex = nt.nodes.get("Cygnus_AtlasTex")
+        mix = nt.nodes.get("Cygnus_AOMult")
+        bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if not (tex and mix and bsdf):
+            continue
+        bc = bsdf.inputs["Base Color"]
+        for lk in list(bc.links):
+            nt.links.remove(lk)
+        if enabled:
+            nt.links.new(mix.outputs["Color"], bc)
+        else:
+            nt.links.new(tex.outputs["Color"], bc)
 
 def uv_swatch_box(gx, gy, grid=4, inset=0.015):
     """Return (u0, v0, u1, v1) in Blender UV space (v=0 bottom, v=1 top) matching Pillow top-down (gx, gy)."""
@@ -294,7 +335,10 @@ class SculptBuilder:
             mesh.materials.append(m)
 
         for poly in mesh.polygons:
-            poly.use_smooth = smooth
+            poly.use_smooth = True
+        if hasattr(mesh, "use_auto_smooth"):
+            mesh.use_auto_smooth = True
+            mesh.auto_smooth_angle = math.radians(52.0)
 
         obj = bpy.data.objects.new(self.name, mesh)
         if collection is not None:
@@ -415,10 +459,11 @@ def setup_cygnus_lights(scene):
         coll.objects.link(lo)
         return lo
 
-    # Dark Cygnus Moonlight: cold slate-blue key + subtle back-right rim so dark silhouettes read cleanly
-    add_sun(c_cyg, "Cygnus_MoonKey",  2.85, (0.78, 0.87, 1.00), (42, 0, 38), 10.0)
-    add_sun(c_cyg, "Cygnus_CoolFill", 1.15, (0.62, 0.74, 0.94), (65, 0, -125), 30.0)
-    add_sun(c_cyg, "Cygnus_RimEdge",  1.35, (0.74, 0.86, 1.00), (30, 0, -150), 12.0)
+    # Dark Cygnus Moonlight: cold slate-blue key + cool fill + moon rim + subtle warm practical bounce accent
+    add_sun(c_cyg, "Cygnus_MoonKey",    2.80, (0.78, 0.87, 1.00), (42, 0, 38), 10.0)
+    add_sun(c_cyg, "Cygnus_CoolFill",   1.15, (0.62, 0.74, 0.94), (65, 0, -125), 30.0)
+    add_sun(c_cyg, "Cygnus_RimEdge",    1.40, (0.74, 0.86, 1.00), (30, 0, -150), 12.0)
+    add_sun(c_cyg, "Cygnus_WarmAccent", 0.35, (0.96, 0.74, 0.50), (74, 0, 125), 24.0)
 
     # Neutral Studio: balanced clean cool-neutral lighting for anatomy review
     add_sun(c_stu, "Studio_Key",  2.9, (0.97, 0.98, 1.00), (45, 0, 35), 8.0)
@@ -504,6 +549,7 @@ def export_creature_glb(arm_obj, glb_path):
         ch.select_set(True)
     bpy.context.view_layer.objects.active = arm_obj
 
+    _set_material_ao_enabled(arm_obj, False)
     bpy.ops.export_scene.gltf(
         filepath=str(glb_path),
         export_format='GLB',
@@ -522,6 +568,7 @@ def export_creature_glb(arm_obj, glb_path):
         export_def_bones=False,
         export_optimize_animation_size=False,
     )
+    _set_material_ao_enabled(arm_obj, True)
 
     if arm_obj.animation_data:
         for tr in arm_obj.animation_data.nla_tracks:

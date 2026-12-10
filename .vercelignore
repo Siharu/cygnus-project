@@ -7,7 +7,7 @@ scripts/
 tools/
 *.zip
 *.blend
-*.glb
+*.blend1
 *.py
 *.patch
 AGENTS.md
