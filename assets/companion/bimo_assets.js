@@ -8,7 +8,7 @@ export const ROW_COUNTS = [6, 6, 6, 4, 5, 5, 5, 5];
 
 const ROOT = new URL('../../assets/companion/SHU_BIMO_sprite_pack/bimo/', import.meta.url).href;
 const ROOT_V2 = new URL('../../assets/companion/SHU_BIMO_sprite_pack_v2/bimo/', import.meta.url).href;
-const USE_V2 = typeof location !== 'undefined' && /[?&](?:bimo_v2|v2)(?:[=&]|$)/.test(location.search);
+const USE_V2 = !(typeof location !== 'undefined' && /[?&](?:bimo_v1|v1)(?:[=&]|$)/.test(location.search));
 const pad = (n, w) => String(n).padStart(w, '0');
 const movePath = (kind, dir, i) => kind + '/' + dir + '/frame_' + pad(i, 2) + '.png';
 const rowPath = (r, i) => 'previous_atlas/frames/row_' + pad(r, 2) + '/frame_' + pad(i, 2) + '.png';
@@ -24,7 +24,7 @@ function loadImage(url) {
 
 function alphaBounds(canvas) {
   const width = canvas.width, height = canvas.height;
-  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+  const pixels = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, width, height).data;
   let x0 = width, y0 = height, x1 = -1, y1 = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -49,7 +49,7 @@ function makeFrame(T, source) {
   const canvas = document.createElement('canvas');
   canvas.width = source.width;
   canvas.height = source.height;
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   context.imageSmoothingEnabled = false;
   context.drawImage(source, 0, 0);
   const texture = new T.CanvasTexture(canvas);

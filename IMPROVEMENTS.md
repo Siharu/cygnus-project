@@ -1,0 +1,55 @@
+# A DIFFERENT SKY — Improvements Roadmap
+
+Living backlog of gameplay, world, visual, and technical improvements for **A Different Sky** (WNCORE Station 01).  
+Updated: 2026-12-10.
+
+---
+
+## Wave 1 — Completed (`feature/improvements-wave1`)
+
+- [x] Create `IMPROVEMENTS.md` roadmap
+- [x] **Utility Shed Weapon / Tool: Iron Crowbar**
+  - Pixel-art prop sprite (`assets/game/props/crowbar.png`) + Field Bag `Equipment` entry (`crowbar`, protected/reusable).
+  - Placed visibly inside the Utility Shed near the workbench; pressing `E` picks it up (saved in `taken`).
+  - **Pry / Break interactions**: Nailed/jammed supply crates in the Utility Shed and Maintenance Depot. Without the crowbar, examining hints you need a prybar; with the crowbar, `E` or `Space` cracks them open (wood-splinter + metal clank SFX, open-crate visual swap, real supplies).
+  - **Combat swing**: `Space` swing gains a crisp steel arc flash, heavier metallic whoosh/hit SFX, and knocks back/staggers enemies.
+- [x] **Live 8D Enemy Encounters in the Ruined City (`src/station/enemies.js`)**
+  - Wired our Blender-rendered 8-direction sprite sheets (`husk_skoth_*_8d.png`, `husk_glowbub_*_8d.png`) into the ruined city (`MAP == 2`), clear of The Figure's Act One story route.
+  - **Glowbub**: crouches motionless fixated under an east cross-street lamp; snaps toward the player if they intrude closely into its light cone.
+  - **Skoth**: staggers along the west cross street; sprint noise attracts it from farther away while sneaking (`C`) keeps you quiet; feeds Shu's scent warning; can be staggered/driven back with the Crowbar (`Space`).
+- [x] **Interior Polish**
+  - Checkpoint booth: moved `drawer_unit_se_closed` + desk lamp flush against the left wall, completely clearing the exit door.
+  - Water tower pump room: repositioned `valve_wheel_back`, `conduit_straight_back`, and `junction_box_left` onto clear visible wall spans.
+  - Hub interior floor tiles (`interiors_hub.js`): sealed floor-tile notches and hairline seams with slight quad overlap, tighter UV trim, and dark sub-floor backing.
+- [x] **Shu & Bimo Blender v2 Sprites + Utility Brain Default**
+  - Flipped Shu v2 (176 frames) and Bimo v2 (170 frames) Blender sprite packs to default ON (`?v1` fallback), added `{ willReadFrequently: true }` to eliminate GPU readback stalls during load, and enabled the A* utility brain (`brainOn`) by default (`?nobrain` fallback).
+- [x] **Daylight HUD Legibility**
+  - Strengthened text-outline readability on top-left `#st` (`WNCORE NET`) and bottom-left `#wx` (clock/weather) over bright midday terrain while preserving the minimal no-panel look.
+
+---
+
+## Wave 2 — World & Scenic Depth (Next)
+
+- [ ] **New Scenic Landmark / Silvan Pocket**: Add a distinct area with its own identity (e.g. abandoned rail crossing or flooded ranger post in Silvan) before expanding Act One Part 2 story.
+- [ ] **Enterable City Interior**: Add 1–2 ruined city interiors (e.g., shuttered corner pharmacy / transit kiosk) with crowbar-pryable doors/lockers and field supplies.
+- [ ] **Surface-Aware Footsteps & Zone Ambience**: Differentiate footstep audio across asphalt, puddles, wood floors, gravel, and forest earth.
+- [ ] **Light Survival Consequences**: Subtle stamina recovery penalty and muted peripheral vignette when food/water run critically low (atmospheric, never tedious).
+- [ ] **Additional Enemy Variety**: Bring Noire (nocturnal ambush pack) and Bloater (distant vocal attraction) into outer city blocks once Wave 1 Skoth/Glowbub feel right.
+
+---
+
+## Wave 3 — Art, Polish & Technical Foundation
+
+- [ ] **Drifter Sprite Cleanup** (requires PC `.blend` at `D:\drifter\drifter_boxtrace_wide_runfix.blend`):
+  - Re-render `drifter_player_roll_8d.png` with wider ortho framing so roll frames stop clipping at cell edges.
+  - Replace legacy `player_climb.png` with matching Blender-rendered climb frames.
+- [ ] **Resilient Map Asset Loading**: Missing non-critical images fall back cleanly without blocking a map load.
+- [ ] **Modularize `src/station/main.js`**: Split world transitions, player controller, and atmospheric FX into focused ES modules.
+- [ ] **Automated Multi-Map Smoke Test**: Headless Playwright script verifying maps `0`–`6` and all 10 interiors load with 0 console/page/WebGL errors.
+
+---
+
+## Future Visual Experiment (Hold for Later)
+
+- [ ] **Dark-Anime Atmospheric Grade (Experimental Toggle)**:
+  - Explore a subtle post-process / lighting experiment leaning toward moody dark-anime cinematography (deeper ink-indigo shadow crush, restrained cool-cyan / warm-amber rim contrast, crisp dark-silhouette pop) **without** losing Cygnus's gritty, weathered post-collapse texture.

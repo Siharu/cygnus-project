@@ -3,6 +3,32 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-10] — Day/night sky, Blender enemy library, world polish, Crowbar & Wave 1 (`feature/improvements-wave1`)
+
+### Branch map (handoff note)
+- `main` (`3c27f11`): `feature/drifter-sprites` + full 24h atmospheric `day-sky`.
+- `cleanup/deploy` (`176c25d`): `.vercelignore` deploy slimming, obsolete WIP asset removal, and complete 5-batch Blender enemy library (18 `.blend` rigs, 19 `.glb` models, 75 8D sprite sheets, `tools/enemy_preview.html`).
+- `feature/world-polish` (`e7e564b`): merges `cleanup/deploy` + world polish (4× shadows, daytime glass windows, outer forest border, realistic boulder verge fences, anti-shimmer fences, integrated particle drift, glitchy signal cursor, softer layered ground fog, PSX top-left notebook autosave sign, faster run, dusk start, HD-2D helicopter).
+- `feature/improvements-wave1` (**newest, pushed**): builds on `feature/world-polish` with everything below.
+
+### Added
+- **Iron Crowbar (`crowbar`)**: pixel-art sprite (`assets/game/props/crowbar.png`) resting near the workbench in the **Utility Shed**. Picks up into Field Bag (`Equipment`), pries open nailed supply crates in the Utility Shed & Maintenance Depot (`E` or `Space`, swapping to `crate_wood_open` and dropping supplies), and upgrades `Space` swing with a steel crescent arc, metallic SFX, and enemy knockback/stagger.
+- **Live 8D Ruined City Husks (`src/station/enemies.js`)**: wired our Blender-rendered 8D sprites for **Glowbub** (fixated under the east cross-street streetlamp) and **Skoth** (staggering along the west cross street, reacting to running footsteps vs sneaking, feeding Shu's scent alert, and staggering on crowbar hits).
+- **WNCORE notices & Logbook entries**: added WNCORE Archive field advisories (`a-skoth`, `a-glowbub`), WNCORE radio broadcasts (`BTXT`), and automatic field-verified Logbook sightings when encountering Skoth or Glowbub.
+- **`IMPROVEMENTS.md`**: living prioritized roadmap for Waves 1–3 and the future dark-anime atmospheric grade experiment.
+- **PSX-style top-left notebook autosave indicator** (`#autosave-ind`) and **glitchy pixel WNCORE cursor** (`src/station/pen_cursor.js`).
+
+### Changed & Fixed
+- **Shu & Bimo Blender v2 + A* utility brain now ON by default**: flipped `companion_assets.js` (176 Shu v2 frames) and `bimo_assets.js` (170 Bimo v2 frames) to default v2 (`?v1` fallback), enabled `brainOn` by default (`?nobrain` fallback), and added `{ willReadFrequently: true }` to 2D canvas readbacks to fix a major loading stall.
+- **Rain/night lamp glare & geometric light shapes fixed (`src/station/lighting.js`, `main.js`)**: replaced the hard trapezoid `coneTex` polygon with an ultra-soft radial-elliptical air haze and toned down stacked additive halo/pool/GL opacities so lamp posts stay visible in heavy rain with no triangular/rectangular blowout.
+- **Interior polish (`furniture.js`, `interiors_hub.js`)**: moved Checkpoint Booth drawer flush to the left wall (clearing the exit doorway), moved Pump Room wall fixtures onto unobstructed wall spans, preloaded `crate_wood_open` to prevent swap blink, and sealed hub `flatFloor` seams/notches with quad overlap + sub-floor backing.
+- **World polish**: realistic single straight boulder-verge fences (no cross-road or boulder-slicing panels), POT mipmapped/anisotropic anti-shimmer fences, `dt`-integrated particle/firefly drift (no gust whipping), softer layered ground fog, daytime reflective window glass, outer perimeter forest border, 4× practical-light Drifter shadows, faster run (`9.4`), dusk start (`18.35h`), HD-2D opening helicopter, and stronger daylight HUD text outlines (`#st`, `#wx`).
+
+### Known rough edges / Next up (see `IMPROVEMENTS.md`)
+- `drifter_player_roll_8d.png` still clips on a few roll frames (needs wider ortho re-render from PC `.blend`); `player_climb.png` is still the older art.
+- Wave 2 next: new Silvan scenic landmark / rail crossing, 1–2 enterable city interiors, richer surface footsteps, and optional dark-anime atmospheric grade experiment.
+
+---
 ## [2026-12-06d] — Interior contact shadows
 
 ### Added

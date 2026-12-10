@@ -16,19 +16,20 @@ export const FURN = {
     W('lamp_wall_back_on', 4.0, -5.4, 3.0), W('switch_wall_left_on', -5.4, 1.0, 2.2),
   ],
   booth: [
-    S('drawer_unit_sw_closed', 1.0, -4.8, .7), T('lamp_desk_sw_on', 1.0, -4.8, 2.0), T('ledger', -3.9, -1.0, 1.7), T('pen_and_pencil_cup', -4.2, -2.0, 1.7),
-    P('box_card_closed', -4.6, 1.0, {}), P('papers_loose', -2.0, .6, {}), W('fuse_box_left_closed', -5.4, -3.6, 2.2), W('outlet_wall_left', -5.4, 1.8, .9),
+    S('drawer_unit_se_closed', -4.55, .9, .7), T('lamp_desk_se_on', -4.55, .9, 2.0), T('ledger', -3.9, -1.0, 1.7), T('pen_and_pencil_cup', -4.2, -2.0, 1.7),
+    P('box_card_closed', -3.1, 3.6, {}), P('papers_loose', -2.0, .6, {}), W('fuse_box_left_closed', -5.4, -3.6, 2.2), W('outlet_wall_left', -5.4, 1.8, .9),
   ],
   wtower: [
-    W('valve_wheel_back', -2.0, -4.8, 2.0), W('conduit_straight_back', 1.4, -4.8, 3.2), W('junction_box_left', -4.8, -3.6, 2.6),
+    W('valve_wheel_back', 3.9, -4.8, 3.5), W('conduit_straight_back', 1.6, -4.8, 4.1), W('junction_box_left', -4.8, 3.5, 2.6),
     P('hose_coil', 1.2, -3.0, {}), S('barrel_metal_olive', 3.9, .2, .5), P('wrench', 1.6, -2.2, {}),
   ],
   shed: [
-    T('toolbox_open', -3.5, -1.4, 1.7), T('hammer', -3.7, -2.5, 1.7), S('barrel_metal_rust', 4.0, .0, .5), P('extension_cord_coil', 1.7, -2.0, {}),
-    S('crate_wood_closed', 3.4, 2.9, 1.0), P('spare_parts_pile', 1.0, 3.6, {}), W('fuse_box_back_open', -1.4, -4.7, 2.3), W('lamp_wall_left_on', -4.7, .6, 3.0),
+    T('toolbox_open', -3.5, -1.4, 1.7), T('hammer', -3.7, -2.5, 1.7), P('crowbar', -.9, -.8, { prop: 1, id: 'shed_crowbar', W: 1.35 }),
+    S('barrel_metal_rust', 4.0, .0, .5), P('extension_cord_coil', 1.7, -2.0, {}),
+    P('crate_wood_closed', 3.4, 2.9, { solid: [1.0, 1.0], id: 'shed_crate' }), P('spare_parts_pile', 1.0, 3.6, {}), W('fuse_box_back_open', -1.4, -4.7, 2.3), W('lamp_wall_left_on', -4.7, .6, 3.0),
   ],
   depot: [
-    S('crate_stack', 6.6, 1.6, 1.1), S('barrel_metal_rust', 6.9, -1.4, .5), S('barrel_metal_olive', 6.2, -2.2, .5), S('pallet', 4.6, 3.6, 1.1),
+    P('crate_wood_closed', 4.2, -1.8, { solid: [1.0, 1.0], id: 'depot_crate' }), S('crate_stack', 6.6, 1.6, 1.1), S('barrel_metal_rust', 6.9, -1.4, .5), S('barrel_metal_olive', 6.2, -2.2, .5), S('pallet', 4.6, 3.6, 1.1),
     P('gear_single', .6, 1.2, {}), P('spare_parts_pile', .8, -.6, {}), P('toolbox_open', -4.4, .6, {}), W('fuse_box_back_closed', 2.6, -5.2, 2.4), W('lamp_wall_back_on', -2.6, -5.2, 3.2),
   ],
   wtch: [

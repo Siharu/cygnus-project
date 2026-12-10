@@ -246,6 +246,8 @@ export const HUB = {
     {"dx":-3.12,"dz":3.31,"n":"Jerry cans","t":"n","note":"Two full, three empty. A tally of marks on the rack."},
     {"dx":1.06,"dz":-3.59,"n":"Charger box","t":"n","note":"A green light. The radio batteries are on charge."},
     {"dx":4.37,"dz":-2.45,"n":"Tool board","t":"n","note":"Every tool has an outline. One outline is empty."},
+    {"dx":-0.9,"dz":-0.8,"n":"Iron crowbar","t":"tool","id":"crowbar","propId":"shed_crowbar","note":"Heavy forged prybar leaning against the bench. Good for nailed crates and keeping things back."},
+    {"dx":3.4,"dz":2.9,"n":"Nailed supply crate","t":"pry","pryId":"shed_crate","loot":[{"id":"tinned_food","n":"Tinned food","food":0.35,"msg":"Pried from the nailed shed crate."},{"id":"water_bottle","n":"Water bottle","water":0.4,"msg":"Sealed bottle tucked in packing straw."}]},
    ],
    glows: [
     ["lantern",-3.58,-1.85,1.7,2.2,[1.0,0.62,0.25],0.5],
@@ -294,6 +296,7 @@ export const HUB = {
     {"dx":-6.3,"dz":3.75,"n":"Tool chest","t":"n","note":"Drawers labelled in two different hands."},
     {"dx":3.32,"dz":1.39,"n":"Engine on stand","t":"n","note":"Half rebuilt, parts laid out in order. Whoever worked here meant to come back."},
     {"dx":-0.86,"dz":1.89,"n":"Engine hoist","t":"n","note":"The chain is wet with oil. The drum beside it is full."},
+    {"dx":4.2,"dz":-1.8,"n":"Jammed depot crate","t":"pry","pryId":"depot_crate","loot":[{"id":"energy_drink","n":"Energy drink","water":0.35,"msg":"Cold can wedged inside the depot crate."},{"id":"snack_bar","n":"Ration bar","food":0.3,"msg":"Dry field ration bar."}]},
    ],
    glows: [
    ],

@@ -100,9 +100,12 @@ export const ARCHIVE = [
   { id: 'a-route2', title: 'Correction: valley road', source: 'Regional station', complete: 'Complete', status: 'Current at time of writing', event: null, made: null, got: null, body: 'Withdraw the earlier notice. We no longer have anyone watching the valley road. Not all copies of the first notice have been replaced.' },
   { id: 'a-weather', title: 'Weather and visibility log', source: 'Station volunteer', complete: 'Complete', status: 'Unverified', event: null, made: null, got: null, body: 'Overcast. Visibility good. Second observer wrote “clear” for the same hour. Left both entries in.' },
   { id: 'a-supply', title: 'Supply request', source: 'Relay operator', complete: 'Complete', status: 'Outdated', event: null, made: null, got: null, body: 'Fuses, tea, and whoever borrowed the good screwdriver. Please. The tea is the urgent one.' },
+  { id: 'a-skoth', title: 'Field notice: Skoth (First Rejection)', source: 'WNCORE Classification Desk', complete: 'Complete', status: 'Active field advisory', event: null, made: null, got: null, body: 'Retains a human-looking silhouette with failing posture, dragged limbs, and erratic balance. Do not mistake for an injured survivor from a distance. Running draws them from down the block; move quietly (C) or keep heavy iron within reach.' },
+  { id: 'a-glowbub', title: 'Field notice: Glowbub (Light Fixation)', source: 'WNCORE Classification Desk', complete: 'Complete', status: 'Active field advisory', event: null, made: null, got: null, body: 'Folded non-human Husk observed crouching motionless beneath working streetlamps and lit windows. Stays locked on an external light until disturbed or the light fails. Give active lamp pools a wide berth; if it snaps toward you, heavy iron drives it back.' },
 ];
 
 export const ITEMS = {
   water_bottle: { n: 'Water bottle', cat: 'Supplies', d: 'Drinking water.' },
   fieldkit: { n: 'Drifter field kit', cat: 'Equipment', d: 'Pencil, tags, sample bags and the issue Logbook strap.', locked: true },
+  crowbar: { n: 'Iron crowbar', cat: 'Equipment', d: 'Heavy forged prybar from the utility shed. Leverage for nailed crates, jammed doors, and keeping distance.', locked: true },
 };

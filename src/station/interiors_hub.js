@@ -9,7 +9,7 @@ import { HUB } from './interiors_hub_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
-const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? 'furniture/' : 'interior_hub/') + k + '.png', import.meta.url).href;
+const url = (k, prop) => new URL('../../assets/game/' + (prop ? 'props/' : FURN_DEFS[k] ? 'furniture/' : 'interior_hub/') + k + '.png', import.meta.url).href;
 
 export function createBuildingInterior(T, sc, IX, IZ, sol) {
   const { DEFS, ROOMS } = HUB;
@@ -20,14 +20,16 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
 
   // ---------- textures (lazy; a sprite stays hidden until its image has loaded) ----------
   const TX = {};
-  const tex = (k, flip, onReady) => {
-    const id = k + (flip ? '|f' : '');
+  const tex = (k, flip, onReady, prop) => {
+    const id = (prop ? 'p|' : '') + k + (flip ? '|f' : '');
     let e = TX[id];
     if (!e) {
       e = TX[id] = { ready: false, cbs: [] };
-      e.t = loader.load(url(k), loaded => { fitTexture(loaded, DEFS[k]); e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
+      e.t = loader.load(url(k, prop), loaded => { if (!prop && DEFS[k]) fitTexture(loaded, DEFS[k]); e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
         () => console.error('interiors_hub: failed to load', k));
-      e.t.magFilter = T.LinearFilter; e.t.minFilter = T.LinearMipmapLinearFilter;
+      e.t.magFilter = prop ? T.NearestFilter : T.LinearFilter;
+      e.t.minFilter = prop ? T.NearestFilter : T.LinearMipmapLinearFilter;
+      if (prop) e.t.generateMipmaps = false;
       if (flip) { e.t.wrapS = T.RepeatWrapping; e.t.repeat.x = -1; e.t.offset.x = 1; }
     }
     if (onReady) (e.ready ? onReady() : e.cbs.push(onReady));
@@ -42,31 +44,29 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
 
   // ---------- rooms (built on first entry) ----------
   const R = {};
-  const room = id => R[id] || (R[id] = { g: null, fx: [], sol: [] });
+  const room = id => R[id] || (R[id] = { g: null, fx: [], sol: [], byId: {} });
   const key = new T.PointLight(0xffc880, 0, 20, 1.2), acc = new T.PointLight(0x66ff99, 0, 9, 1.2);
   key.position.set(IX, 4.6, IZ); acc.position.set(IX, 2, IZ); sc.add(key, acc);
   let cur = null;
 
-  const mkSprite = (g, it, tint) => {
-    const d = DEFS[it.k], W = d.W, H = W * d.h / d.w, flip = !!it.flip;
-    const m = new T.SpriteMaterial({ map: tex(it.k, flip), alphaTest: .4, transparent: false, fog: false, color: tint });
+  const mkSprite = (g, it, tint, byId) => {
+    const d = DEFS[it.k] || { w: 192, h: 192, ax: .5, c: .22, W: it.W || 1.0 };
+    const W = it.W || d.W, H = W * d.h / d.w, flip = !!it.flip, prop = !!it.prop;
+    const m = new T.SpriteMaterial({ map: tex(it.k, flip, null, prop), alphaTest: .4, transparent: false, fog: false, color: tint });
     const s = new T.Sprite(m);
     s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
     if (it.layer == 'floor') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -10; }
-    // wall panels first, then what hangs on them (anything raised off the floor), painted over the panels: as
-    // billboards sorted by depth, the next panel along would cut a hung piece in half.
-    // walls only ever stand behind what is in a cutaway room, so they write no depth (a billboard's depth is one flat
-    // plane, which sliced furniture near the far end of a panel). Painted back to front.
     else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }
     else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
-    tex(it.k, flip, () => { s.visible = true; });
+    tex(it.k, flip, () => { if (!s.userData.hidden) s.visible = true; }, prop);
     if (it.top) { s.position.x += 1.6; s.position.y += 1.306; s.position.z += 1.6; }
     contactShadow(T, g, it, d);
+    if (it.id && byId) byId[it.id] = s;
     g.add(s); return s;
   };
   // floor tiles are laid as real flat squares: the top face of the drawing (its four corners found from the alpha) is
-  // stretched over the tile's footprint, so neighbours meet exactly whatever angle the art was painted at.
+  // stretched over the tile's footprint, pulled cleanly past the painted outline to avoid edge notches.
   const corners = img => {
     const w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0); const a = g.getImageData(0, 0, w, h).data, on = (x, y) => a[(y * w + x) * 4 + 3] > 128;
@@ -74,10 +74,10 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     let top; for (let y = 0; y < h && !top; y++) { const xs = []; for (let x = 0; x < w; x++) if (on(x, y)) xs.push(x); if (xs.length) top = [(xs[0] + xs[xs.length - 1]) / 2, y]; }
     const left = col(0, 1), right = col(w - 1, -1), pts = [top, right, [left[0] + right[0] - top[0], left[1] + right[1] - top[1]], left];
     const mx = pts.reduce((s, p) => s + p[0], 0) / 4, my = pts.reduce((s, p) => s + p[1], 0) / 4;
-    return pts.map(([x, y]) => [(x + (mx - x) * .012) / w, 1 - (y + (my - y) * .012) / h]);   // pulled in past the outline
+    return pts.map(([x, y]) => [(x + (mx - x) * .034) / w, 1 - (y + (my - y) * .034) / h]);   // trimmed cleanly past outline notches
   };
   const mkFloor = (g, it, size, tint) => {
-    const h = size / 2, geo = new T.BufferGeometry(), uv = new T.Float32BufferAttribute(new Float32Array(8), 2);
+    const h = size / 2 + .04, geo = new T.BufferGeometry(), uv = new T.Float32BufferAttribute(new Float32Array(8), 2);
     geo.setAttribute('position', new T.Float32BufferAttribute([-h, 0, -h, h, 0, -h, h, 0, h, -h, 0, h], 3));
     geo.setAttribute('uv', uv); geo.setIndex([0, 2, 1, 0, 3, 2]);
     const m = new T.MeshBasicMaterial({ map: tex(it.k, false), color: tint, side: T.DoubleSide, fog: false, depthTest: false, depthWrite: false });
@@ -94,16 +94,18 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     const r = ROOMS[id], e = room(id), g = new T.Group();
     g.position.set(IX, 0, IZ); g.visible = false; sc.add(g); e.g = g;
     const floors = r.items.filter(i => i.layer == 'floor');
-    if (r.flatFloor) {      // the slab's two near edges
+    if (r.flatFloor) {      // dark sub-floor backing + slab near edges so no tile gaps/notches ever peek through
       const s = r.flatFloor / 2, x0 = Math.min(...floors.map(i => i.x)) - s, x1 = Math.max(...floors.map(i => i.x)) + s,
         z0 = Math.min(...floors.map(i => i.z)) - s, z1 = Math.max(...floors.map(i => i.z)) + s;
+      const back = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), new T.MeshBasicMaterial({ color: 0x16171c, side: T.DoubleSide, fog: false, depthTest: false, depthWrite: false }));
+      back.rotation.x = -Math.PI / 2; back.position.set((x0 + x1) / 2, -.01, (z0 + z1) / 2); back.renderOrder = -11; g.add(back);
       for (const [w, x, z, ry, c] of [[x1 - x0, (x0 + x1) / 2, z1, 0, 0x2b2c2e], [z1 - z0, x1, (z0 + z1) / 2, Math.PI / 2, 0x1e1f22]]) {
         const e2 = new T.Mesh(new T.PlaneGeometry(w, .45), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, fog: false, depthWrite: false }));
         e2.position.set(x, -.225, z); e2.rotation.y = ry; e2.renderOrder = -10; g.add(e2);
       }
     }
     for (const it of r.items) {
-      if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint); else mkSprite(g, it, r.tint);
+      if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint); else mkSprite(g, it, r.tint, e.byId);
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
@@ -115,8 +117,17 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
 
   return {
     layout: id => ROOMS[id],
-    preload(id) { for (const it of ROOMS[id].items) tex(it.k, !!it.flip); },
-    ready(id) { return ROOMS[id].items.every(it => { const e = TX[it.k + (it.flip ? '|f' : '')]; return e && e.ready; }); },
+    preload(id) { for (const it of ROOMS[id].items) { tex(it.k, !!it.flip, null, !!it.prop); if (it.k === 'crate_wood_closed') tex('crate_wood_open', false); } },
+    ready(id) { return ROOMS[id].items.every(it => { const e = TX[(it.prop ? 'p|' : '') + it.k + (it.flip ? '|f' : '')]; return e && e.ready; }); },
+    hideProp(id, propId) {
+      const s = room(id).byId[propId];
+      if (s) { s.userData.hidden = true; s.visible = false; }
+    },
+    swapProp(id, propId, newKey) {
+      const s = room(id).byId[propId];
+      if (!s) return;
+      const t = tex(newKey, false, () => { s.material.map = t; s.material.needsUpdate = true; });
+    },
     show(id) {
       cur = id; if (!room(id).g) build(id);
       for (const k in R) if (R[k].g) R[k].g.visible = k == id;

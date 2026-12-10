@@ -16,7 +16,7 @@ export const ROW_COUNTS = [6, 6, 6, 5, 5, 5, 5, 5, 5]; // frames in previous_atl
 const u = p => new URL('../../assets/companion/' + p, import.meta.url).href;
 const SHU_ROOT = u('SHU_BIMO_sprite_pack/shu/');
 const SHU_ROOT_V2 = u('SHU_BIMO_sprite_pack_v2/shu/');
-const USE_V2 = typeof location !== 'undefined' && /[?&](?:shu_v2|v2)(?:[=&]|$)/.test(location.search);
+const USE_V2 = !(typeof location !== 'undefined' && /[?&](?:shu_v1|v1)(?:[=&]|$)/.test(location.search));
 
 const pad = (n, w) => String(n).padStart(w, '0');
 const walkPath = (kind, d, i) => `${kind}/${d}/frame_${pad(i, 2)}.png`;
@@ -32,7 +32,7 @@ function imgFromUrl(url) {
 }
 
 function opaqueBox(cv) {
-  const w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+  const w = cv.width, h = cv.height, d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   let x0 = w, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 12) {
     if (x < x0) x0 = x;
@@ -45,7 +45,7 @@ function opaqueBox(cv) {
 function makeFrame(T, source) {
   const w = source.width, h = source.height, cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingEnabled = false;
   g.drawImage(source, 0, 0);
   const tex = new T.CanvasTexture(cv);
