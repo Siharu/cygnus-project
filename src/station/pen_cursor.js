@@ -1,107 +1,83 @@
-// ===== ANIMATED BLACK & RED FOUNTAIN PEN CURSOR =====
-// Crisp pixel-art black & crimson lacquer fountain pen with gold nib, trim bands,
-// and pocket clip. Subtle spring-damper tilt with pointer motion and tactile dip on click.
-// Zero layout thrash (transform: translate3d only). Disabled on coarse-pointer touch screens.
+// ===== GLITCHY PIXEL SIGNAL CURSOR =====
+// Compact retro pixel-art pointer matching Cygnus / WNCORE analog-signal tone:
+// crisp #0b0e13 outline, pale parchment fill, occasional subtle RGB chromatic split,
+// horizontal scanline slice tears, and a sharp click pulse.
+// Respects calm-ui & prefers-reduced-motion. Zero layout thrash (translate3d only).
 
 export function initPenCursor() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return null;
 
-  const S = 44; // crisp 44x44 pixel-art canvas (hotspot at nib tip: 3, 3)
+  const S = 32; // crisp 32x32 pixel canvas (hotspot at pointer tip: 4, 3)
+  const HX = 4, HY = 3;
   const cv = document.createElement('canvas');
   cv.id = 'pen-cursor';
   cv.width = cv.height = S;
   cv.style.cssText =
-    'position:fixed;left:0;top:0;width:44px;height:44px;pointer-events:none;z-index:99999;' +
+    'position:fixed;left:0;top:0;width:32px;height:32px;pointer-events:none;z-index:99999;' +
     'image-rendering:pixelated;opacity:0;will-change:transform;';
   document.body.appendChild(cv);
   const g = cv.getContext('2d');
   g.imageSmoothingEnabled = false;
 
-  // Pre-render the crisp pixel-art black & red fountain pen onto an offscreen sprite
-  // so every frame is a single fast drawImage with subtle tilt around the nib tip (3, 3).
-  const sp = document.createElement('canvas');
-  sp.width = sp.height = S;
-  const sg = sp.getContext('2d');
-  sg.imageSmoothingEnabled = false;
+  // Classic sharp 12x17 pixel-art arrow bitmap (0=empty, 1=#0b0e13 outline, 2=parchment fill, 3=steel shadow)
+  const SHAPE = [
+    '1...........',
+    '11..........',
+    '121.........',
+    '1221........',
+    '12221.......',
+    '122221......',
+    '1222221.....',
+    '12222221....',
+    '122222221...',
+    '1222222221..',
+    '12222333331.',
+    '122133111111',
+    '121.1231....',
+    '11..1221....',
+    '1....1231...',
+    '.....1221...',
+    '......11....',
+  ];
 
-  function spx(x, y, col, w = 1, h = 1) {
-    sg.fillStyle = col;
-    sg.fillRect(Math.round(x), Math.round(y), w, h);
-  }
-  function sline(x0, y0, x1, y1, col, w = 1) {
-    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
-    sg.fillStyle = col;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      sg.fillRect(Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), w, w);
+  // Pre-render clean base cursor + cyan/crimson RGB ghost sprites for zero-alloc glitch slicing
+  function makeSprite(palette) {
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    for (let y = 0; y < SHAPE.length; y++) {
+      const row = SHAPE[y];
+      for (let x = 0; x < row.length; x++) {
+        const k = row[x];
+        if (k !== '.' && palette[k]) {
+          ctx.fillStyle = palette[k];
+          ctx.fillRect(HX + x, HY + y, 1, 1);
+        }
+      }
     }
+    return c;
   }
 
-  // ---- Build static crisp pixel-art Black & Red Fountain Pen (pointing to (3, 3)) ----
-  // 1. Dark #0b0e13 silhouette outline
-  spx(2, 2, '#0b0e13', 3, 3);
-  sline(3, 3, 11, 11, '#0b0e13', 4);
-  spx(5, 8, '#0b0e13', 4, 3);
-  spx(8, 5, '#0b0e13', 3, 4);
-  // Grip + barrel outer outline
-  sline(10, 10, 35, 35, '#0b0e13', 7);
-  // Rounded finial cap end
-  spx(35, 35, '#0b0e13', 5, 5);
-  spx(36, 34, '#0b0e13', 3, 1);
-  spx(34, 36, '#0b0e13', 1, 3);
-
-  // 2. Crimson-red lacquer lower/main barrel (18,18 -> 34,34)
-  sline(18, 18, 34, 34, '#6e1018', 5);   // deep shadow burgundy
-  sline(18, 17, 34, 33, '#a41c24', 4);   // rich crimson red lacquer
-  sline(18, 16, 33, 31, '#cf2c34', 2);   // lit crimson bevel
-  sline(19, 16, 32, 29, '#f06464', 1);   // sharp lacquer highlight
-
-  // 3. Glossy obsidian-black grip section (11,11 -> 18,18) & black cap finial (33,33 -> 38,38)
-  sline(11, 11, 17, 17, '#14171e', 5);
-  sline(11, 10, 17, 16, '#262c38', 3);
-  sline(12, 10, 17, 15, '#4c566a', 1);   // specular ridge on black grip
-
-  // Black finial tip at back of pen (33,33 -> 37,37)
-  sline(33, 33, 37, 37, '#14171e', 5);
-  sline(33, 32, 36, 35, '#2b313e', 3);
-  spx(34, 32, '#58647a', 2, 1);          // finial glint
-
-  // 4. Gold trim rings (nib collar, mid barrel band, finial band)
-  // Nib collar (10,10)
-  sline(9, 12, 12, 9, '#b68938', 2);
-  spx(11, 9, '#f4d98c', 2, 1);
-  // Center gold cap band (18,18)
-  sline(16, 20, 20, 16, '#9c7228', 2);
-  sline(17, 20, 20, 17, '#d8ac4e', 2);
-  spx(19, 16, '#fff0b2', 2, 1);
-  // Finial gold ring (32,32)
-  sline(30, 34, 34, 30, '#b68938', 2);
-  spx(33, 30, '#f4d98c', 1, 2);
-
-  // 5. Sleek gold pocket clip along upper-right edge of barrel
-  sline(22, 17, 32, 27, '#0b0e13', 3);
-  sline(22, 17, 32, 27, '#c89b42', 2);
-  sline(23, 17, 31, 25, '#f6de96', 1);
-  spx(21, 17, '#0b0e13', 2, 2);
-  spx(22, 17, '#ffeeb0', 1, 1); // clip ball tip
-
-  // 6. Gold & steel fountain pen nib (3,3 -> 10,10)
-  spx(3, 3, '#e8c46a', 2, 2);
-  spx(5, 5, '#d4a64a', 5, 5);
-  spx(5, 6, '#ad7d2a', 4, 3);
-  spx(6, 5, '#f5dd92', 3, 2);
-  spx(4, 4, '#fff4c4', 1, 1); // bright nib shoulder glint
-  // Split ink slit + breather hole
-  spx(4, 4, '#141820', 1, 1);
-  spx(5, 5, '#141820', 1, 1);
-  spx(6, 6, '#141820', 2, 2);
+  const spMain = makeSprite({ '1': '#0b0e13', '2': '#e6dcc0', '3': '#8f96a0' });
+  const spCyan = makeSprite({ '1': 'rgba(72,196,214,0.52)', '2': 'rgba(110,224,238,0.45)', '3': 'rgba(72,196,214,0.35)' });
+  const spRed  = makeSprite({ '1': 'rgba(208,58,68,0.52)', '2': 'rgba(232,88,92,0.45)', '3': 'rgba(208,58,68,0.35)' });
 
   let mx = -100, my = -100, lx = -100, ly = -100;
   let visible = false, down = false, overText = false;
-  let tilt = 0, tiltV = 0, dip = 0, lastT = performance.now();
+  let lastT = performance.now(), speed = 0, clickPulse = 0;
+  let glitchEnd = 0, nextGlitch = lastT + 1400, sliceY = 6, sliceH = 4, sliceDx = 2;
 
   const isTextEl = el => !!(el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit)$/i.test(el.type))));
+  const isCalm = () => document.body.classList.contains('calm-ui') || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function triggerGlitch(now, dur) {
+    glitchEnd = now + dur;
+    sliceY = HY + 2 + ((Math.random() * 11) | 0);
+    sliceH = 2 + ((Math.random() * 4) | 0);
+    sliceDx = (Math.random() < 0.5 ? -1 : 1) * (1 + ((Math.random() * 2) | 0));
+  }
 
   function onMove(e) {
     mx = e.clientX; my = e.clientY;
@@ -113,7 +89,13 @@ export function initPenCursor() {
     cv.style.opacity = overText ? '0' : '1';
   }
   function onLeave() { visible = false; cv.style.opacity = '0'; }
-  function onDown(e) { if (!isTextEl(e.target)) down = true; }
+  function onDown(e) {
+    if (!isTextEl(e.target)) {
+      down = true;
+      clickPulse = 1;
+      if (!isCalm()) triggerGlitch(performance.now(), 95);
+    }
+  }
   function onUp() { down = false; }
 
   window.addEventListener('pointermove', onMove, { passive: true });
@@ -127,35 +109,60 @@ export function initPenCursor() {
     lastT = now;
     if (!visible || overText) return;
 
-    const vx = (mx - lx) / dt;
-    const vy = (my - ly) / dt;
+    const dx = mx - lx, dy = my - ly;
     lx = mx; ly = my;
+    const instSpeed = Math.hypot(dx, dy) / dt;
+    speed += (instSpeed - speed) * Math.min(1, dt * 16);
+    clickPulse = Math.max(0, clickPulse - dt * 5.5);
 
-    // Subtle hand-held fountain pen tilt on motion + crisp dip on press
-    const target = Math.max(-0.14, Math.min(0.14, -vx * 0.00012 + vy * 0.00005)) + (down ? -0.07 : 0);
-    tiltV += (target - tilt) * 110 * dt;
-    tiltV *= Math.exp(-12 * dt);
-    tilt = Math.max(-0.18, Math.min(0.18, tilt + tiltV * dt));
-    dip += ((down ? 1 : 0) - dip) * Math.min(1, dt * 24);
+    const calm = isCalm();
+    if (!calm && now >= nextGlitch) {
+      triggerGlitch(now, 65 + Math.random() * 85);
+      nextGlitch = now + 1500 + Math.random() * 2400;
+    }
+    const glitching = !calm && now < glitchEnd;
+    const fastSplit = !calm && speed > 420 ? 1 : 0;
 
-    // Position nib tip (3, 3) directly on cursor hotspot
-    const ox = Math.round(mx - 3 - dip * 1.1);
-    const oy = Math.round(my - 3 + dip * 1.1);
+    // Position hotspot (HX, HY) directly on pointer
+    const ox = Math.round(mx - HX);
+    const oy = Math.round(my - HY + (down ? 1 : 0));
     cv.style.transform = `translate3d(${ox}px,${oy}px,0)`;
 
     g.clearRect(0, 0, S, S);
-    g.save();
-    g.translate(3, 3);
-    g.rotate(tilt);
-    g.drawImage(sp, -3, -3);
-    g.restore();
 
-    // Crimson-black ink bead at nib tip while clicking
-    if (down) {
-      g.fillStyle = '#0b0e13';
-      g.fillRect(1, 1, 3, 3);
-      g.fillStyle = '#9e1c24';
-      g.fillRect(2, 2, 2, 2);
+    // 1. Subtle RGB chromatic signal ghosts during glitch bursts or quick flicks
+    if (glitching || fastSplit) {
+      const split = glitching ? (Math.abs(sliceDx) >= 2 ? 2 : 1) : 1;
+      g.drawImage(spCyan, -split, 0);
+      g.drawImage(spRed, split, 0);
+    }
+
+    // 2. Main crisp pixel pointer (with horizontal scanline slice tear during glitch burst)
+    if (glitching) {
+      // Top section above tear
+      if (sliceY > 0) g.drawImage(spMain, 0, 0, S, sliceY, 0, 0, S, sliceY);
+      // Shifted tear band
+      g.drawImage(spMain, 0, sliceY, S, sliceH, sliceDx, sliceY, S, sliceH);
+      // Bottom section below tear
+      const bot = sliceY + sliceH;
+      if (bot < S) g.drawImage(spMain, 0, bot, S, S - bot, 0, bot, S, S - bot);
+      // 1-2 subtle dead-pixel static specks
+      g.fillStyle = '#e6dcc0';
+      g.fillRect(HX + 9 + sliceDx, sliceY + 1, 2, 1);
+      g.fillStyle = '#c83c48';
+      g.fillRect(HX - 1, sliceY + sliceH, 2, 1);
+    } else {
+      g.drawImage(spMain, 0, 0);
+    }
+
+    // 3. Crisp click signal snap at tip
+    if (clickPulse > 0.05) {
+      const r = Math.round(1 + (1 - clickPulse) * 4);
+      g.fillStyle = `rgba(230,220,192,${(clickPulse * 0.85).toFixed(2)})`;
+      g.fillRect(HX - r, HY, 1, 1);
+      g.fillRect(HX + r, HY, 1, 1);
+      g.fillRect(HX, HY - r, 1, 1);
+      g.fillRect(HX, HY + r, 1, 1);
     }
   }
 
