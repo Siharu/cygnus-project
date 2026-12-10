@@ -14,6 +14,7 @@
 // Tweakables: the BEND and CLIMB constants (shader and JS read the same numbers), RW (road half-width), the rows below.
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL } from './wet.js';
+import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
 
 export const OX = 4000, OZ = 4000;       // far from the station (0,0), Silvan (1000,0), the city (0,1000), the overlook (2000,2000) and the meadow (3000,3000)
 const SKY_YAW = Math.PI;
@@ -37,13 +38,10 @@ float rXg(float z){return ${F(A1)}*sin(z*.05+.4)+${F(A2)}*sin(z*.12+2.);}
 float rYg(float z){float t=clamp((${F(C0)}-z)/${F(CL)},0.,1.);return ${F(CLIMB)}*t*t*(3.-2.*t)+.7*sin(z*.09)*t;}
 float gYg(float x,float z){float d=x-rXg(z),a=abs(d),r=sst(6.,12.,a);return rYg(z)+(d<0.?-${F(DROP)}*sst(7.,19.,-d):${F(BANK)}*sst(7.,17.,d))+1.1*sin(x*.17+z*.11)*r+.8*sin(x*.41-z*.23)*r;}`;
 
-// moonlight: a shadow map drawn from the active light's side, plus one warm lamp
-const MOON = [-.5, .68, -.54];
+// dynamic shadow map from the active light body, plus one warm roadside lamp
 const LAMP_Z = 12;
-const LIGHT_GLSL = `uniform sampler2D uSM;uniform mat4 uSMat;uniform vec3 uLampP;uniform float uMoon,uLamp;
-#include <packing>
-float moonVis(vec3 wp){vec4 q=uSMat*vec4(wp,1.);vec3 s=q.xyz/q.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)return 1.;float v=0.;
- for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=step(s.z-.0025,unpackRGBAToDepth(texture2D(uSM,s.xy+vec2(float(i),float(j))/1400.)));return v/9.;}
+const LIGHT_GLSL = `${MOON_GLSL}
+uniform vec3 uLampP;uniform float uLamp;
 vec3 lampLight(vec3 wp){vec3 v=wp-uLampP;float k=max(0.,1.-length(v*vec3(1.,.7,1.))/11.);return vec3(1.,.62,.28)*k*k*uLamp;}`;
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -66,6 +64,7 @@ export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
   const wx = createWet(T);
   const sky = createSky(T, u); sky.rotation.set(0, SKY_YAW, 0); sky.updateMatrix(); grp.add(sky);
   const skyInv = new T.Matrix3().setFromMatrix4(sky.matrix).transpose();
+  const _lightW = new T.Vector3();
 
   // soft air matched directly to the shared sky horizon
   const HAZE = `uniform float uHaze;uniform mat3 uSky;vec3 haze(vec3 c,float d,vec3 wp){
@@ -77,8 +76,8 @@ export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
   }`;
   const vs = 'varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}';
 
-  const moonRT = new T.WebGLRenderTarget(2048, 2048, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
-  const lit = { uSM: { value: moonRT.texture }, uSMat: { value: new T.Matrix4() }, uLampP: { value: new T.Vector3(OX + roadX(LAMP_Z) - 3, roadY(LAMP_Z) + 5, OZ + LAMP_Z) }, uMoon: { value: 1 }, uLamp: { value: 1 } };
+  const moonS = createMoonShadow(T, [-.5, .68, -.54]);
+  const lit = { ...moonS.uniforms, uLampP: { value: new T.Vector3(OX + roadX(LAMP_Z) - 3, roadY(LAMP_Z) + 5, OZ + LAMP_Z) }, uLamp: { value: 1 } };
   const casters = [];   // [mesh, texture or null]
 
   // ---------- ground: a real slope. Lush verge, asphalt, a concrete curb, a yellow edge line, rain sheen toward the crest ----------
@@ -127,8 +126,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 V=normalize(cameraPosition-w);float gr=pow(1.-clamp(V.y,0.,1.),2.2);
  float pch=.45+.55*fb(p*vec2(.35,.12)+vec2(1.7,uT*.01));
  vec3 sk=skyCol(uSky*normalize(vec3(-V.x,.16,-V.z)),uFog,uRain,uT)*1.15;
- // moonlight / sunlight where the canopy lets it through
- float mv=moonVis(w)*uMoon;
+ // moonlight / sunlight where the canopy lets it through (fades softly across handover/clouds)
+ float mv=mix(.65,moonVis(w),uMoon);
  vec3 nLit=mix(vec3(.38,.48,.64)*mix(.80,1.06,uMoonLight),vec3(1.12,1.40,1.92)*mix(.74,1.08,uMoonLight),mv);
  vec3 dLit=mix(vec3(.78,.86,.92),vec3(1.62,1.60,1.46),mv);
  vec3 tLit=mix(vec3(.56,.52,.66),vec3(1.36,1.12,1.02),mv);
@@ -161,7 +160,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  if(uNear>.5&&d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
  vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.04,.03)*q.y*lift;
- float over=texture2D(map,q+vec2(.012,.03)).a;float mv=moonVis(wp+vec3(${MOON[0]},${MOON[1]},${MOON[2]})*.6)*uMoon;
+ float over=texture2D(map,q+vec2(.012,.03)).a;float mv=mix(.65,moonVis(wp+uShDir*.6),uMoon);
  vec3 nLit=mix(vec3(.42,.54,.68)*mix(.80,1.06,uMoonLight),vec3(.95,1.12,1.38)*mix(.74,1.08,uMoonLight),mv);
  vec3 dLit=mix(vec3(.68,.78,.84),vec3(1.12,1.10,1.02),mv);
  c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));
@@ -262,18 +261,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
 
   sc.add(grp);
 
-  // ---------- draw the moon's shadow map once ----------
+  // ---------- dynamic directional shadow map (re-baked when active light moves >= ~3 deg) ----------
   if (ren) {
-    const ms = new T.Scene(), dir = new T.Vector3(...MOON).normalize(), mid = new T.Vector3(OX, 6, OZ - 45);
-    const mc = new T.OrthographicCamera(-80, 80, 80, -80, 1, 320); mc.position.copy(mid).addScaledVector(dir, 150); mc.lookAt(mid); mc.updateMatrixWorld();
-    const depth = map => new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: map } },
-      vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D map;varying vec2 q;\n#include <packing>\nvoid main(){${map ? 'if(texture2D(map,q).a<.42)discard;' : ''}gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}` });
-    for (const [m, map] of casters) { const c = new T.Mesh(m.geometry, depth(map)); c.position.copy(m.position).add(grp.position); c.frustumCulled = false; ms.add(c); }
-    const col = ren.getClearColor(new T.Color()), a = ren.getClearAlpha(), prev = ren.getRenderTarget();
-    ren.setClearColor(0xffffff, 1); ren.setRenderTarget(moonRT); ren.clear(); ren.render(ms, mc); ren.setRenderTarget(prev); ren.setClearColor(col, a);
-    lit.uSMat.value.multiplyMatrices(mc.projectionMatrix, mc.matrixWorldInverse);
-    ms.children.forEach(c => c.material.dispose());
+    moonS.setCasters(casters, grp.position, new T.Vector3(OX, 6, OZ - 45), 80, 150);
+    moonS.bake(ren, casters, grp.position, new T.Vector3(OX, 6, OZ - 45), 80, 150);
   }
   progress(1, 'The road lies open.');
 
@@ -284,6 +275,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     spawn: { x: OX + roadX(Z_START - 7), z: OZ + Z_START - 7 },
     bounds: { x0: OX - 40, x1: OX + 40, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [.68, .76, .95], fog: 0x14223a, fogD: .0105,
+    skyYaw: SKY_YAW,
     air: { shelter: .62, hiss: .55, patter: 1.9, roar: .6, wind: .6, splash: [OX - 16, OZ - 112, OX + 16, OZ + 32] },   // under the canopy: less falls, and it drums on the leaves
     reset() {},
     elev(x, z) { return groundY(x - OX, z - OZ); },
@@ -298,8 +290,11 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       const { rain, flash } = W, dry = 1 - .12 * W.wet;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
       wx.update(W, 1, 0, 0, false, tod);
-      lit.uMoon.value = Math.max(.25, 1 - .75 * Math.max(rain, W.cloud - .3));
-      lit.uLamp.value = (Math.random() < .012 ? .35 : 1) * lampK;   // cloud dims the moon; the lamp stutters at night/dusk
+      if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.68, -0.54);
+      if (ren) moonS.update(ren, _lightW, t);
+      const wxSh = Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
+      lit.uMoon.value = (tod ? tod.shadowStrength : 1) * wxSh;
+      lit.uLamp.value = (Math.random() < .012 ? .35 : 1) * lampK;   // lamp stutters at night/dusk
       if (lampHalo) lampHalo.material.opacity = .55 * lampK;
       if (hutHalo) hutHalo.material.opacity = .30 * lampK;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);

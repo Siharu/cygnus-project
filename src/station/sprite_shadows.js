@@ -54,13 +54,19 @@ export function createSpriteShadows(T, sc) {
     pool,
     hideAll() { for (const m of pool) if (m.visible) { m.userData._wasVis = true; m.visible = false; } else m.userData._wasVis = false; },
     restoreAll() { for (const m of pool) if (m.userData._wasVis) m.visible = true; },
-    update(dt, { on, SPR, P, strength, ang = -Math.PI / 2, t = 0, wind = 1, wdx = .82, wdz = -.57 }) {
-      if (!on) { for (const m of pool) m.visible = false; wait = 0; return; }
+    update(dt, { on, SPR, P, strength, ang = -Math.PI / 2, lenMul = 1, shadowRGB = null, t = 0, wind = 1, wdx = .82, wdz = -.57 }) {
+      if (!on || strength <= 0.008) { for (const m of pool) m.visible = false; wait = 0; return; }
       uTime.value = t; uWind.value = Math.min(2.6, wind); uWDir.value.set(wdx, wdz);
       const op = Math.min(.72, .58 * strength);
+      const lm = Math.max(.55, Math.min(1.85, lenMul));
+      const sr = shadowRGB ? shadowRGB[0] / 255 : 4 / 255;
+      const sg = shadowRGB ? shadowRGB[1] / 255 : 7 / 255;
+      const sb = shadowRGB ? shadowRGB[2] / 255 : 18 / 255;
       for (const m of pool) {
         m.material.opacity = op;
+        m.material.color.setRGB(sr, sg, sb);
         m.rotation.y = ang - Math.PI / 2;
+        if (m.visible && m.userData._baseZ) m.scale.z = m.userData._baseZ * lm;
       }
       if ((wait -= dt) > 0) return; wait = .22;
       const near = [];
@@ -80,8 +86,9 @@ export function createSpriteShadows(T, sc) {
         m.userData.anchor.value.set(q.ax ?? .5, q.c ?? .03);
         m.userData.swayAmt.value = /^fol_/.test(k) ? (/tree|sapling/.test(k) ? .012 : /bush|shrub|banana/.test(k) ? .022 : /creeping|fallen/.test(k) ? 0 : .036) : 0;
         m.position.set(s.position.x, s.position.y + .03, s.position.z);
-        const lenMul = isBld ? .76 : .92;
-        m.scale.set(s.scale.x, 1, Math.abs(s.scale.y) * lenMul);
+        const baseZ = Math.abs(s.scale.y) * (isBld ? .74 : .90);
+        m.userData._baseZ = baseZ;
+        m.scale.set(s.scale.x, 1, baseZ * lm);
       });
     },
   };

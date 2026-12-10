@@ -844,7 +844,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
  const net=G.signal();setH('st','WNCORE NET<br><span class="net" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+' '+TOD.phase+' · '+WX.label:'')}
-const dsq=Math.hypot;
+const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_wLight=new T.Vector3();
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
@@ -852,7 +852,7 @@ function anim(dt,t){
  WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
   persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
  TOD.update(dt,WX);
- const look=TOD.mapLook(MAP,WX);
+ const look=TOD.mapLook(MAP,WX,_look);
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
   const ft=look?look.fogT:WX.fogT;
   wxc.r+=(ft[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(ft[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(ft[2]-wxc.b)*w+WX.flash*.11;
@@ -860,7 +860,7 @@ function anim(dt,t){
   hemi.color.setHex(TOD.skyHex);hemi.groundColor.setHex(TOD.gndHex);dl.color.setHex(TOD.sunHex);
   hemi.intensity=(MAP==0?.96:1.12)*TOD.hemiI*WX.hemi+WX.flash*1.2;
   dl.intensity=(MAP==0?1.0:MAP<=2?1.26:.96)*TOD.sunI*WX.sun+WX.flash*1.6;
-  dl.position.set(TOD.sunLocal.x*26,Math.max(8,TOD.sunY),TOD.sunLocal.z*26);
+  dl.position.set(TOD.lightDir.x*26,Math.max(8,TOD.sunY),TOD.lightDir.z*26);
   if(MAP==6){hemi.intensity=Math.max(hemi.intensity,1.15*WX.hemi*TOD.daylight)+WX.flash;dl.intensity=Math.max(dl.intensity,.75*WX.sun*TOD.daylight)+WX.flash}}
  else{hemi.intensity=.5;dl.intensity=.4;hemi.color.setHex(0x5a78a0);hemi.groundColor.setHex(0x16202b);dl.color.setHex(0x7090c0)}
  const sprAmb=outd?look.amb:AMB;
@@ -896,14 +896,24 @@ function anim(dt,t){
  updateDrifterLight();
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
-  const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?1.35:(.98+.45*TOD.daylight+.12*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
+  const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=PSPR.aspectOf(an)/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
- const castStr=outd?Math.min(1,(.22+WX.sun*.85+WX.flash*.75)*(.72+.28*TOD.daylight)):0;
- pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE;pls.material.map=pmat.map;pls.material.opacity=outd?.44*castStr:0;pls.position.set(P.x,.05+EL,P.z);pls.rotation.y=view>0?-2.36:(LGT.ang2-Math.PI/2);
+ // Directional shadows fade cleanly out & in across sun/moon handover and soften under cloud/rain
+ const castStr=outd?Math.min(1,TOD.shadowStrength*(.20+WX.sun*.85+WX.flash*.65)):0;
+ const skyYaw=(Zw&&Zw.skyYaw)||0;
+ TOD.dirForYaw(TOD.lightDir,skyYaw,_wLight);
+ const mapShAng2=Math.atan2(_wLight.z,-_wLight.x);
+ pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE&&castStr>.01;
+ pls.material.map=pmat.map;
+ pls.material.opacity=outd?.44*castStr:0;
+ pls.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
+ pls.position.set(P.x,.05+EL,P.z);
+ pls.rotation.y=mapShAng2-Math.PI/2;
+ pls.scale.z=Math.max(.85,Math.min(2.35,1.25*TOD.shadowLenMul));
  {const on=outd&&MAP<=2&&!(view>0)&&!!cam.isOrthographicCamera,cl=WX.cloud;pu.ck.value=on?.34*Math.max(0,1-Math.max(0,cl-.65)*3)*(.6+.4*Math.min(1,cl/.5)):0;
   if(on){cam.updateMatrixWorld();cam.getWorldDirection(cdir);const gp=(nx,ny,o)=>{cpt.set(nx,ny,0).unproject(cam);const k=-cpt.y/cdir.y;return o.set(cpt.x+cdir.x*k,cpt.z+cdir.z*k)};gp(-1,-1,pu.g0.value);gp(1,-1,pu.gx.value).sub(pu.g0.value);gp(-1,1,pu.gy.value).sub(pu.g0.value)}}
  scRing.visible=!!scoutRun&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
- SSH.update(dt,{on:setCfg.qShadows&&outd&&MAP<=2&&!(view>0),SPR,P,strength:castStr,ang:LGT.ang2,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz});
+ SSH.update(dt,{on:setCfg.qShadows&&outd&&MAP<=2&&!(view>0),SPR,P,strength:castStr,ang:LGT.ang2,lenMul:TOD.shadowLenMul,shadowRGB:TOD.shadowRGB,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz});
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
@@ -929,7 +939,7 @@ function anim(dt,t){
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:LGT.ang2,quat:cam.quaternion,others,huskNear:p.n=='Shu'?G?.huskNear?.():null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:mapShAng2,quat:cam.quaternion,others,huskNear:p.n=='Shu'?G?.huskNear?.():null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   C.update(t,dt,ctx);
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();
@@ -947,7 +957,7 @@ function anim(dt,t){
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75*lampK;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   u.mat.color.setRGB(Math.min(1.65,r),Math.min(1.65,g),Math.min(1.65,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
- for(const q of SHAFT){q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=-TOD.sunLocal.x*.5;q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft*(.65+.45*TOD.daylight)}
+ for(const q of SHAFT){q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=-TOD.lightDir.x*.5;q.s.material.opacity=view?0:q.b*(.65+.35*Math.sin(t*.5+q.ph))*WX.shaft*TOD.shadowStrength*(.55+.55*TOD.daylight)}
  // fireflies (fade out in daytime, hush in rain/high wind) & volumetric light-tinted mist
  const ffWind=Math.max(0,1-Math.max(0,WX.windNow-1.6)*.45)*(1-Math.min(1,WX.rain*1.6));
  const ffFade=Math.max(0,1-TOD.daylight*1.6);

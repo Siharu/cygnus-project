@@ -295,19 +295,18 @@ void main(){
   // drawn after the painted sand (-100) and before the pier, starting a little way up the beach
   sea.position.set(ox, -.02, oz + water - 5 + 450); sea.renderOrder = -99.5; sea.frustumCulled = false; grp.add(sea);
 
-  pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso });
+  const pierObj = pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso });
   return {
     update(t, cam, view, fog, rain, flash, cloud = 0, tod = null, black = 0) {
       sky.visible = view > .001; sky.position.copy(cam);
       syncSkyUniforms(u, tod, { rain, cloud, flash, black }, t, fog);
+      pierObj.update(t, tod, rain, cloud, black);
     },
   };
 }
 
 // ---------- the pier ----------
-// Weathered planks painted once, lit from the moon (low, to the south and a little east): bright south edges, long
-// shadows from the east rail falling north-west across the deck, and enough timber under the edge to stand it off
-// the water.
+// Weathered planks with static contact AO, plus a dynamic shadow overlay re-baked when the active body moves >= ~3 deg.
 function pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso }) {
   let a = 0x91E7;
   const R = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -347,12 +346,12 @@ function pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso }) {
         let cx = i ? x + w : x, cy = y + rr(5, d - gap - 5); g.strokeStyle = 'rgba(5,3,4,.85)'; g.lineWidth = rr(1.4, 3); g.beginPath(); g.moveTo(cx, cy);
         for (let j = 0; j < 4; j++) { cx += (i ? -1 : 1) * rr(8, 28); cy += rr(-2.5, 2.5); g.lineTo(cx, cy); } g.stroke();
       }
-      g.fillStyle = 'rgba(206,196,226,.34)'; g.fillRect(x, y + d - gap - 3.5, w, 2.5);      // south edge catches the moon
-      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x, y, w, 4);
+      g.fillStyle = 'rgba(206,196,226,.22)'; g.fillRect(x, y + d - gap - 3.5, w, 2.5);
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, y, w, 4);
       for (const nx of [x + 14, x + w - 14]) for (const ny of [y + d * .24, y + d * .64]) {   // nails and their rust
         g.fillStyle = 'rgba(92,38,22,.38)'; g.beginPath(); g.ellipse(nx, ny + 4, 4, 8, 0, 0, 7); g.fill();
         g.fillStyle = '#0d0a0c'; g.beginPath(); g.arc(nx, ny, 3.2, 0, 7); g.fill();
-        g.fillStyle = 'rgba(214,200,214,.55)'; g.fillRect(nx - 1, ny + .6, 2.4, 1.6);
+        g.fillStyle = 'rgba(214,200,214,.45)'; g.fillRect(nx - 1, ny + .6, 2.4, 1.6);
       }
       g.restore();
     }
@@ -360,54 +359,84 @@ function pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso }) {
   }
   const spot = (x, y, rx, ry, c) => { g.save(); g.translate(x, y); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, c); q.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
   for (let i = 0; i < 90; i++) spot(rr(0, W), rr(0, H), rr(25, 110), rr(14, 60), 'rgba(8,10,16,.42)');          // damp and grime
-  for (let i = 0; i < 45; i++) spot(rr(0, W), rr(H * .15, H), rr(20, 80), rr(6, 20), 'rgba(122,118,170,.26)');   // wet patches holding the sky
+  for (let i = 0; i < 45; i++) spot(rr(0, W), rr(H * .15, H), rr(20, 80), rr(6, 20), 'rgba(122,118,170,.24)');   // wet patches holding the sky
   for (let i = 0; i < 50; i++) spot(R() < .5 ? rr(0, 60) : rr(W - 60, W), rr(0, H), rr(14, 46), rr(10, 40), 'rgba(52,72,46,.4)');   // moss along the edges
-  // moon shadows: each point at height h lands north-west of it
   const posts = []; for (let z = water; z <= pierEnd; z += 4.1) posts.push(z);
-  g.save(); g.filter = 'blur(3px)'; g.strokeStyle = 'rgba(3,2,10,.7)'; g.lineCap = 'butt';
-  const cast = (x, z, h) => [X(x - h * .7), Z(z - h * .8)];         // slanted further across than true, so each post's shadow reads on its own
-  const line = (p, q, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); };
-  for (const side of [-1, 1]) {
-    const x = side * (pierW - .12);
-    for (const z of posts) line([X(x), Z(z)], cast(x, z, 3.4), .4 * sx);
-    line(cast(x, water + 1, 1.9), cast(x, pierEnd, 1.9), .16 * sx);
+  for (const side of [-1, 1]) {                    // static contact occlusion gathered right under the rails & post bases
+    const edge = g.createLinearGradient(X(side * pierW), 0, X(side * (pierW - 1.0)), 0);
+    edge.addColorStop(0, 'rgba(2,2,8,.42)'); edge.addColorStop(1, 'rgba(2,2,8,0)'); g.fillStyle = edge; g.fillRect(side < 0 ? 0 : W - 1.0 * sx, Z(water), 1.0 * sx, H);
+    for (const z of posts) spot(X(side * (pierW - .05)), Z(z), .70 * sx, .70 * sz, 'rgba(0,0,0,.75)');
   }
-  line(cast(-pierW, pierEnd, 1.7), cast(pierW, pierEnd, 1.7), .16 * sx);
-  for (let x = -pierW; x <= pierW + .1; x += pierW / 2) line([X(x), Z(pierEnd)], cast(x, pierEnd, 3), .34 * sx);
-  g.restore();
-  for (const side of [-1, 1]) {                    // darkness gathered under the rails and round the posts
-    const edge = g.createLinearGradient(X(side * pierW), 0, X(side * (pierW - 1.1)), 0);
-    edge.addColorStop(0, 'rgba(2,2,8,.48)'); edge.addColorStop(1, 'rgba(2,2,8,0)'); g.fillStyle = edge; g.fillRect(side < 0 ? 0 : W - 1.1 * sx, Z(water), 1.1 * sx, H);
-    for (const z of posts) spot(X(side * (pierW - .05)), Z(z), .75 * sx, .75 * sz, 'rgba(0,0,0,.8)');
-  }
-  const moon = g.createLinearGradient(0, 0, 0, H); moon.addColorStop(0, 'rgba(10,8,22,.28)'); moon.addColorStop(.55, 'rgba(10,8,22,0)'); moon.addColorStop(1, 'rgba(150,134,200,.16)');
-  g.fillStyle = moon; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'destination-in';   // the landward end sinks into the sand
   const into = g.createLinearGradient(0, 0, 0, Z(water - 5)); into.addColorStop(0, 'rgba(0,0,0,0)'); into.addColorStop(1, '#000');
   g.fillStyle = into; g.fillRect(0, 0, W, H);
 
-  const deck = new T.Mesh(new T.PlaneGeometry(pierW * 2, len).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(dc), alphaTest: .35, fog: true }));
-  // PlaneGeometry puts the canvas top at -z, which is the north end. It writes depth so the timbers under it stay under it.
+  const deckMat = new T.MeshBasicMaterial({ map: texture(dc), alphaTest: .35, fog: true });
+  const deck = new T.Mesh(new T.PlaneGeometry(pierW * 2, len).rotateX(-Math.PI / 2), deckMat);
   deck.position.set(ox, 0, oz + z0 + len / 2); deck.renderOrder = -97; deck.frustumCulled = false; grp.add(deck);
 
-  // shadow and broken reflection on the water: wider than the deck, thrown to the west
-  const [sc2, s] = canvas(256, 1024), wide = pierW * 2 + 7, long = pierEnd - water + 4;
+  // Dynamic directional cast shadows across the pier deck (re-baked only when active light moves >= ~3 deg)
+  const SW = 256, SH = 1024, ssx = SW / (pierW * 2), ssz = SH / len;
+  const SX = x => (x + pierW) * ssx, SZ = z => (z - z0) * ssz;
+  const [shC, sg] = canvas(SW, SH);
+  const shTex = new T.CanvasTexture(shC); shTex.minFilter = shTex.magFilter = T.LinearFilter; shTex.generateMipmaps = false;
+  const deckShMat = new T.MeshBasicMaterial({ map: shTex, transparent: true, opacity: 0.72, depthWrite: false, fog: true });
+  const deckSh = new T.Mesh(new T.PlaneGeometry(pierW * 2, len).rotateX(-Math.PI / 2), deckShMat);
+  deckSh.position.set(ox, .018, oz + z0 + len / 2); deckSh.renderOrder = -96.8; deckSh.frustumCulled = false; grp.add(deckSh);
+
+  let lastLX = 0, lastLY = 1, lastLZ = 0, lastBakeT = -999, hasBaked = false;
+  function bakeDeckShadows(lx, ly, lz, soft = 0.5, shRGB = [5, 8, 18]) {
+    sg.clearRect(0, 0, SW, SH);
+    const invY = Math.min(3.2, 0.78 / Math.max(0.18, ly));
+    const dx = -lx * invY, dz = -lz * invY;
+    const cast = (x, z, h) => [SX(x + h * dx), SZ(z + h * dz)];
+    const line = (p, q, w) => { sg.lineWidth = w; sg.beginPath(); sg.moveTo(p[0], p[1]); sg.lineTo(q[0], q[1]); sg.stroke(); };
+    sg.save();
+    sg.filter = `blur(${(1.6 + soft * 2.4).toFixed(1)}px)`;
+    sg.strokeStyle = `rgba(${shRGB[0]},${shRGB[1]},${shRGB[2]},.72)`;
+    sg.lineCap = 'butt';
+    for (const side of [-1, 1]) {
+      const x = side * (pierW - .12);
+      for (const z of posts) line([SX(x), SZ(z)], cast(x, z, 1.45), .38 * ssx);
+      line(cast(x, water + .5, 1.05), cast(x, pierEnd, 1.05), .15 * ssx);
+    }
+    line(cast(-pierW, pierEnd, 1.0), cast(pierW, pierEnd, 1.0), .15 * ssx);
+    for (let x = -pierW; x <= pierW + .1; x += pierW / 2) line([SX(x), SZ(pierEnd)], cast(x, pierEnd, 1.35), .32 * ssx);
+    sg.restore();
+    // Fade shadow out smoothly where deck sinks into beach sand
+    sg.save();
+    sg.globalCompositeOperation = 'destination-in';
+    const fadeIn = sg.createLinearGradient(0, 0, 0, SZ(water - 4)); fadeIn.addColorStop(0, 'rgba(0,0,0,0)'); fadeIn.addColorStop(1, '#000');
+    sg.fillStyle = fadeIn; sg.fillRect(0, 0, SW, SH);
+    sg.restore();
+    shTex.needsUpdate = true;
+    lastLX = lx; lastLY = ly; lastLZ = lz; hasBaked = true;
+  }
+
+  // shadow and broken reflection on the water: wider than the deck, shifted dynamically away from active light
+  const [sc2, s] = canvas(256, 1024), wide = pierW * 2 + 8, long = pierEnd - water + 4;
   for (let y = 0; y < 1024; y += 3) {
     const wob = Math.sin(y * .09) * 5 + Math.sin(y * .031) * 7, l = 256 / wide;
-    const x0 = (wide / 2 - pierW - 2.2) * l + wob + rr(-5, 5), x1 = (wide / 2 + pierW + .8) * l + wob * .6 + rr(-5, 5);
+    const x0 = (wide / 2 - pierW - 1.5) * l + wob + rr(-5, 5), x1 = (wide / 2 + pierW + 1.5) * l + wob * .6 + rr(-5, 5);
     const q = s.createLinearGradient(x0 - 22, 0, x1 + 22, 0);
-    q.addColorStop(0, 'rgba(1,3,10,0)'); q.addColorStop(.18, 'rgba(1,3,10,.72)'); q.addColorStop(.82, 'rgba(1,3,10,.72)'); q.addColorStop(1, 'rgba(1,3,10,0)');
+    q.addColorStop(0, 'rgba(1,3,10,0)'); q.addColorStop(.18, 'rgba(1,3,10,.68)'); q.addColorStop(.82, 'rgba(1,3,10,.68)'); q.addColorStop(1, 'rgba(1,3,10,0)');
     s.fillStyle = q; s.fillRect(x0 - 22, y, x1 - x0 + 44, y > 940 ? 2 : 3);
   }
-  const shade = new T.Mesh(new T.PlaneGeometry(wide, long).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(sc2), fog: false, depthWrite: false, depthTest: false,
-    blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor }));
+  const shadeMat = new T.MeshBasicMaterial({ map: texture(sc2), fog: false, depthWrite: false, depthTest: false,
+    blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor });
+  const shade = new T.Mesh(new T.PlaneGeometry(wide, long).rotateX(-Math.PI / 2), shadeMat);
   shade.position.set(ox, -.01, oz + water + long / 2); shade.renderOrder = -98; shade.frustumCulled = false; grp.add(shade);
 
   // timber: one grain texture, tinted per face so every beam has a lit side, a dim side and a bright top
   const [wc, w] = canvas(256, 64); w.fillStyle = '#75605a'; w.fillRect(0, 0, 256, 64); grain(w, 0, 0, 256, 64, 90);
   for (let i = 0; i < 26; i++) { w.fillStyle = `rgba(6,4,6,${rr(.2, .5)})`; w.fillRect(rr(0, 250), rr(0, 62), rr(6, 40), rr(1, 3)); }
   const along = texture(wc), up = texture(wc); up.center.set(.5, .5); up.rotation = Math.PI / 2;   // posts: grain runs upright
-  const faces = map => [0xb0a6c4, 0x4a4452, 0xe6dcf6, 0x241f28, 0xf2e8ff, 0x6a6070].map(color => new T.MeshBasicMaterial({ map, color, fog: true }));   // +x -x +y -y +z -z
+  const baseFaceHex = [0xb0a6c4, 0x4a4452, 0xe6dcf6, 0x241f28, 0xf2e8ff, 0x6a6070];
+  const faces = map => baseFaceHex.map(color => {
+    const m = new T.MeshBasicMaterial({ map, color, fog: true });
+    m.userData.base = new T.Color(color);
+    return m;
+  });
   const beam = faces(along), pile = faces(up);
   const box = (bw, bh, bd, x, y, z, m, lean = 0) => { const o = new T.Mesh(new T.BoxGeometry(bw, bh, bd), m); o.position.set(ox + x, y, oz + z); o.rotation.z = lean; grp.add(o); return o; };
   const foam = new T.MeshBasicMaterial({ color: 0x4d5478, fog: true });
@@ -432,4 +461,41 @@ function pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso }) {
   box(pierW * 2 + .5, .42, .22, 0, -.22, pierEnd + .06, beam);
   for (let x = -pierW; x <= pierW + .1; x += pierW / 2) { box(.34, 2.7, .34, x, -.2, pierEnd + .24, pile); box(.44, .09, .44, x, 1.18, pierEnd + .24, beam); }
   box(pierW * 2 + .3, .13, .15, 0, .98, pierEnd + .24, beam);
+
+  const allTimber = [...beam, ...pile];
+  return {
+    update(t, tod, rain, cloud, black) {
+      const day = tod ? tod.daylight : 0;
+      const tw = tod ? tod.twilight : 0;
+      const ml = tod ? tod.moonLight : 0.8;
+      const l = tod && tod.lightDir ? tod.lightDir : { x: 0.25, y: 0.35, z: 0.90 };
+      const str = tod ? tod.shadowStrength : 0.8;
+      const wxCover = Math.min(1, Math.max(rain * 0.85, Math.max(0, cloud - 0.35) * 0.9, black));
+      // Re-bake deck cast shadows only when active light moves >= ~3 degrees (throttled)
+      const lenL = Math.hypot(l.x, l.y, l.z) || 1;
+      const nx = l.x / lenL, ny = l.y / lenL, nz = l.z / lenL;
+      const dot = Math.max(-1, Math.min(1, nx * lastLX + ny * lastLY + nz * lastLZ));
+      const ang = Math.acos(dot);
+      if (!hasBaked || (ang >= 0.052 && (t - lastBakeT >= 0.25 || t < lastBakeT))) {
+        lastBakeT = t;
+        bakeDeckShadows(nx, ny, nz, tod ? tod.shadowSoftness : 0.5, tod ? tod.shadowRGB : [5, 8, 18]);
+      }
+      const shOp = str * (1 - wxCover * 0.78);
+      deckSh.visible = shOp > 0.015;
+      deckShMat.opacity = shOp;
+      // Water shadow beneath pier drifts slightly away from active light
+      shade.position.x = ox - nx * 1.6 * shOp;
+      shadeMat.opacity = Math.max(0.28, 0.32 + 0.55 * shOp);
+      // Harmonize deck & timber brightness with day / twilight / moon phase
+      const nMul = 0.72 + 0.34 * ml;
+      const r = (nMul * (1 - day) + 1.38 * day + tw * 0.28) * (1 - black * 0.45);
+      const g2 = (nMul * (1 - day) + 1.32 * day + tw * 0.08) * (1 - black * 0.48);
+      const b = (nMul * (1 - day) + 1.22 * day + tw * 0.04) * (1 - black * 0.38);
+      deckMat.color.setRGB(r, g2, b);
+      for (const m of allTimber) {
+        const c0 = m.userData.base;
+        m.color.setRGB(c0.r * r, c0.g * g2, c0.b * b);
+      }
+    },
+  };
 }

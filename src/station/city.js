@@ -403,7 +403,7 @@ export async function buildCity(ctx, progress = () => {}) {
   progress(1, '???');
 
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
-  const _tc = new T.Color();
+  const _tc = new T.Color(), _tc2 = new T.Color(), _lk = { fogHex: 0, fogD: 0, amb: [0, 0, 0], fogT: [0, 0, 0] };
   return {
     objects, notes, habitat, exit, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
@@ -422,8 +422,8 @@ export async function buildCity(ctx, progress = () => {}) {
       this.urban = 1 - w;
       const nFog = (Math.round(mix(29, 16)) << 16) | (Math.round(mix(29, 32)) << 8) | Math.round(mix(46, 34));
       if (tod) {
-        const lk = tod.mapLook(2);
-        this.fog = _tc.setHex(nFog).lerp(new T.Color(lk.fogHex), Math.min(1, d + tw * .85)).getHex();
+        const lk = tod.mapLook(2, null, _lk);
+        this.fog = _tc.setHex(nFog).lerp(_tc2.setHex(lk.fogHex), Math.min(1, d + tw * .85)).getHex();
         this.fogD = mix(lk.fogD, lk.fogD * 1.28);
       } else {
         this.fog = nFog;

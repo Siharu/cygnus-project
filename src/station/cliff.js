@@ -429,6 +429,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     spawn: { x: OX - 1, z: OZ + 8 },
     bounds: { x0: OX - 8.5, x1: OX + 8.5, z0: OZ + .7, z1: OZ + 14.8 },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .004,
+    skyYaw: SKY_YAW,
     grab() { API.climb = { y: -.6 }; swing.amp = swing.ph = 0; },
     grabBottom() { API.climb = { y: -DEPTH }; swing.amp = swing.ph = 0; },   // arriving back from the city: hanging at the foot of the rope
     move(dir, dt, fast) { const c = API.climb; if (!c) return null;

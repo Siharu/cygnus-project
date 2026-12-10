@@ -53,7 +53,7 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const wx = createWet(T);   // wetness, weather light and haze, shared by the ground and the cut-outs
   const sky = createSky(T, u); sky.rotation.set(0, SKY_YAW, 0); sky.updateMatrix(); grp.add(sky);
   const skyInv = new T.Matrix3().setFromMatrix4(sky.matrix).transpose();
-  const _moonW = new T.Vector3();
+  const _moonW = new T.Vector3(), _lightW = new T.Vector3();
 
   // distance haze matched directly to the shared sky dome horizon
   const HAZE = `uniform float uHaze;uniform mat3 uSky;vec3 haze(vec3 c,float d,vec3 wp){
@@ -90,7 +90,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 pathCol=mix(vec3(.19,.15,.11),vec3(.36,.28,.20),uDay)*(.75+.5*n(p*2.6));
  c=mix(c,pathCol,tr*.85);
  c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d);   // water stands on the worn path, much less in the turf
- float vis=moonVis(w)*uMoon;
+ float vis=mix(.65,moonVis(w),uMoon);
  vec3 nLit=mix(vec3(.42,.52,.68)*mix(.80,1.05,uMoonLight),vec3(1.15,1.35,1.78)*mix(.72,1.08,uMoonLight),vis);
  vec3 dLit=mix(vec3(.74,.80,.88),vec3(1.62,1.56,1.38),vis);
  vec3 tLit=mix(vec3(.58,.52,.66),vec3(1.40,1.14,1.02),vis);
@@ -117,7 +117,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
       uniforms: { ...u, ...moonS.uniforms, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, uWd },
       vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uFlash,uRain;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${MOON_GLSL}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.42,.40,.30),uDay+uTwil*.6)*rim*q.y*s;float mv=moonVis(wp+vec3(-.3,.36,-.32))*uMoon;vec3 nLit=mix(vec3(.50,.60,.74)*mix(.80,1.05,uMoonLight),vec3(1.04,1.16,1.38)*mix(.74,1.08,uMoonLight),mv);vec3 dLit=mix(vec3(.78,.84,.88),vec3(1.18,1.15,1.02),mv);c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));c*=uAmb;gl_FragColor=vec4(haze(c,d,wp),1.);}`,
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.42,.40,.30),uDay+uTwil*.6)*rim*q.y*s;float mv=mix(.65,moonVis(wp+uShDir*.55),uMoon);vec3 nLit=mix(vec3(.50,.60,.74)*mix(.80,1.05,uMoonLight),vec3(1.04,1.16,1.38)*mix(.74,1.08,uMoonLight),mv);vec3 dLit=mix(vec3(.78,.84,.88),vec3(1.18,1.15,1.02),mv);c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));c*=uAmb;gl_FragColor=vec4(haze(c,d,wp),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
   };
@@ -244,7 +244,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const flyP = new T.Points(flyG, new T.PointsMaterial({ map: radial('220,255,150'), color: 0xffffff, size: .36, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending })); flyP.frustumCulled = false; grp.add(flyP);
 
   sc.add(grp);
-  if (ren) moonS.bake(ren, casters, grp.position, new T.Vector3(OX, 6, OZ - 45), 95);
+  if (ren) {
+    moonS.setCasters(casters, grp.position, new T.Vector3(OX, 6, OZ - 45), 95);
+    moonS.bake(ren, casters, grp.position, new T.Vector3(OX, 6, OZ - 45), 95);
+  }
   progress(1, 'The field lies open.');
 
   const mouth = { x: OX + trailX(-100), z: OZ - 100 }, back = { x: OX + trailX(33), z: OZ + 33 };
@@ -258,6 +261,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     spawnEnd: { x: OX + trailX(-92), z: OZ - 92 },       // arriving back from the forest
     bounds: { x0: OX - X_HALF, x1: OX + X_HALF, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .0045,
+    skyYaw: SKY_YAW,
     reset() {},
     pose(P, pos, tgt) {   // the ledge shot: behind the drifter, a little above, looking north
       const tall = Math.max(1, 1.35 / (innerWidth / innerHeight));   // pull the view up on narrow screens
@@ -270,7 +274,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0;
       const amb = [W.amb[0] * dry * (1 + day * .55 + twil * .28), W.amb[1] * dry * (1 + day * .55 + twil * .18), W.amb[2] * dry * (1 + day * .42 + twil * .20)];
       wx.update(W, 1, 0, 0, false, tod);
-      moonS.uniforms.uMoon.value = Math.max(.25, 1 - .75 * Math.max(rain, W.cloud - .3));
+      if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.6, -0.54);
+      if (ren) moonS.update(ren, _lightW, t);
+      const wxSh = Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
+      moonS.uniforms.uMoon.value = (tod ? tod.shadowStrength : 1) * wxSh;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);
       uWd.value = Math.min(2.2, .55 + wind * .5);   // foliage sway follows the wind (1 = the overlook's own strength)
