@@ -17,6 +17,7 @@ import { retouch, straighten, GLARE } from './city_shade.js';
 import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
 import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
+import { loadImage } from './safe_img.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -28,7 +29,8 @@ function dims(k) { const m = CAT[k], unit = L.HEIGHT[k] / m.h; return { m, unit,
 function warped(k, u, v) { const m = CAT[k], [s, c, kk, e, f] = m.t; return [(s * u * m.w + e) / m.W, (c * u * m.w + kk * v * m.h + f) / m.H]; }
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const url = p => new URL('../../assets/' + p, import.meta.url).href;
-const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('city asset ' + src.split('/').pop())); i.src = src; });
+// a missing piece of art becomes a transparent sprite of its catalogued size; the street still loads
+const load = (src, k) => loadImage(src, { label: 'city', w: CAT[k]?.w || 64, h: CAT[k]?.h || 64 });
 
 export async function buildCity(ctx, progress = () => {}) {
   const { T, sc, IM, META, spr, SPR, sol, circ, LT, viewPt, glowTex, ren } = ctx;
@@ -42,7 +44,7 @@ export async function buildCity(ctx, progress = () => {}) {
   files.p33 = 'city/sign_unknown.png';
   for (const [id] of L.SUPPLIES) files[id] = 'game/props/' + id + '.png';
   const img = {}; let done = 0; const keys = Object.keys(files);
-  await Promise.all(keys.map(async k => { img[k] = await load(url(files[k])); progress(.05 + .55 * ++done / keys.length, 'Reading the streets…'); }));
+  await Promise.all(keys.map(async k => { img[k] = await load(url(files[k]), k); progress(.05 + .55 * ++done / keys.length, 'Reading the streets…'); }));
   // everything that can fail has loaded: only now is anything added to the world
   for (const k in CAT) { img[k] = straighten(retouch(img[k], k), k); if (++done % 12 === 0) await frame(); }
   progress(.64, 'Drawing the shadows in…');

@@ -9,6 +9,7 @@
 //   CLIFF.sway()            -> { x: sideways offset at the climber (world), tilt: roll for the sprite }
 //   CLIFF.pose(P, pos, tgt) camera for this frame -> azimuth
 //   CLIFF.update(t, camPos, fogColor, WX)   CLIFF.setVisible(bool)   .air (rain and sound surroundings, see weather.js)
+import { loadImage } from './safe_img.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet } from './wet.js';
 import { CAT } from './city_catalog.js';
@@ -23,7 +24,7 @@ const ROPE = { x: 4.5, z: 0 };
 const SKY_YAW = Math.PI;
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const url = p => new URL('../../assets/' + p, import.meta.url).href;
-const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('overlook asset ' + src.split('/').pop())); i.src = src; });
+const load = (src, k) => loadImage(src, { label: 'overlook', w: CAT[k]?.w || 64, h: CAT[k]?.h || 64 });
 const riverX = z => -34 + Math.sin(z * .021) * 30 + Math.sin(z * .057 + 2) * 9;
 const edgeZ = x => Math.sin(x * .42) * .35 + Math.sin(x * .17 + 1) * .5 - .55 - Math.max(0, Math.abs(x) - 17) * .5; // the lip of the ledge
 
@@ -35,8 +36,8 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
   const TOWN = Object.keys(CAT).filter(k => HEIGHT[k] >= 7);
   const img = {}; let done = 0; const names = [...TREES, ...PLANTS];
   await Promise.all([
-    ...names.map(async k => { img[k] = await load(url('game/' + k + '.png')); }),
-    ...TOWN.map(async k => { img[k] = straighten(retouch(await load(url('DRIFTER_POI_Asset_Library_v2/Individual_PNGs/SRC-' + k.slice(1).padStart(3, '0') + '_MasterSheetA_Extract.png')), k), k); progress(.1 + .5 * ++done / TOWN.length, 'Something is lit out there…'); }),
+    ...names.map(async k => { img[k] = await load(url('game/' + k + '.png'), k); }),
+    ...TOWN.map(async k => { img[k] = straighten(retouch(await load(url('DRIFTER_POI_Asset_Library_v2/Individual_PNGs/SRC-' + k.slice(1).padStart(3, '0') + '_MasterSheetA_Extract.png'), k), k), k); progress(.1 + .5 * ++done / TOWN.length, 'Something is lit out there…'); }),
   ]);
 
   const grp = new T.Group(); grp.position.set(OX, 0, OZ); grp.visible = false;
