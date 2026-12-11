@@ -5,6 +5,7 @@ import { createInterior } from './interior.js';
 import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { createStationFences } from './fences.js';
+import { createSfx, pickSurface } from './sfx.js';
 import { createGrass, MEADOW } from './grassland.js';
 import { createBuildingInterior } from './interiors_hub.js';
 import { HUB } from './interiors_hub_layout.js';
@@ -471,62 +472,11 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
  aud.cr=()=>{if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=4300+Math.random()*700;o.connect(g);g.connect(aud.amb);const n=2+(Math.random()*3|0);g.gain.setValueAtTime(0,t);for(let i=0;i<n;i++){g.gain.setValueAtTime(.012,t+i*.07);g.gain.setValueAtTime(0,t+i*.07+.035)}o.start(t);o.stop(t+n*.07+.05)}
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
-// soft procedural calls; routed through the Effects bus under master gain
-const SFX={croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]],page:[[0,.06,1650],[.04,.08,2250]],swing:[[0,.09,620],[.03,.11,340]],pry:[[0,.08,420,180],[.09,.12,1150],[.15,.16,320,120]],impact:[[0,.07,260,95],[.02,.12,1480]],click:[[0,.025,3300],[.11,.025,2900],[.19,.025,3100],[.42,.03,2700]],swell:[[0,1.5,70,118],[.25,1.3,460]],scream:[[0,1.6,210,95],[.05,1.5,640],[.12,1.4,330,150],[.3,1.2,1150],[.5,1,880,240]]};
-let sfxBuf=null;
-function sfx(kind,v){if(!AC||muted||v<=.02||st!=1)return;try{
- if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
- for(const[at,len,f,f1]of SFX[kind]){const t=AC.currentTime+at,g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*(f1?.05:.07),t+.012);g.gain.exponentialRampToValueAtTime(.0005,t+len);
-  const fl=AC.createBiquadFilter();let s;if(f1){s=AC.createOscillator();s.type='square';s.frequency.setValueAtTime(f,t);s.frequency.linearRampToValueAtTime(f1,t+len);fl.type='lowpass';fl.frequency.value=900}
-  else{s=AC.createBufferSource();s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f;fl.Q.value=.9}
-  s.connect(fl);fl.connect(g);g.connect(aud.sfx||aud.mg);s.start(t);s.stop(t+len+.02)}}catch(e){/* audio is optional */}}
-// surface-aware soft footsteps (quieter when sneaking)
-// each surface: [band centre Hz, Q, length s, level, body] — body adds a low resonant thump (floorboards, hollow stairs)
-const STEP={wood:[640,1.4,.06,1,190],board:[760,1.2,.055,.9,240],concrete:[820,1.7,.04,.85,0],metal:[1250,3.2,.05,.7,0],
- asphalt:[1750,.85,.06,1,0],paving:[1450,1.5,.045,.95,0],earth:[2300,.7,.07,.8,0],grass:[2600,.6,.08,.7,0],gravel:[3000,.55,.09,.95,0],rock:[1300,1.1,.05,.9,0],wet:[1500,.9,.075,1,0]};
-const ROOM_FLOOR={cottage:'wood',booth:'board',wtch:'board',shed:'board',depot:'concrete',wtower:'metal',ruin:'concrete'};
-function surface(){
- if(IN>=0)return IN==9?ROOM_FLOOR[BQ]||'concrete':'concrete';      // relay rooms are poured concrete
- if(MAP==0){const w=zoneW(P.x,P.z,0);return w[1]>.25||w[2]>.25?'paving':w[0]>.25?'grass':'earth'}
- if(MAP==1||MAP==4)return'earth';
- if(MAP==2)return CITY&&P.z-CITY.origin.z<-230?'earth':'asphalt';  // the overgrown trail down from the cliff, then streets
- if(MAP==3)return'rock';
- if(MAP==5)return'wet';
- if(MAP==6)return'gravel';
- return'asphalt'}
-function dripSfx(){if(!AC||muted)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),f=900+Math.random()*700;o.type='sine';
- o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.9,t+.05);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.012,t+.004);g.gain.exponentialRampToValueAtTime(.0002,t+.16);
- o.connect(g);g.connect(aud.amb);o.start(t);o.stop(t+.18)}catch(e){}}
-function footstep(run,sneak){if(!AC||muted||st!=1)return;try{
- if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
- const sf=surface(),[f,q,len,lv,body]=STEP[sf],amp=(run?.048:sneak?.014:.03)*lv,out=aud.sfx||aud.mg;
- const t=AC.currentTime,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
- s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f*(.9+Math.random()*.2);fl.Q.value=q;
- g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp,t+.008);g.gain.exponentialRampToValueAtTime(.0004,t+len);
- s.connect(fl);fl.connect(g);g.connect(out);s.start(t,Math.random()*.5);s.stop(t+len+.02);
- if(body){const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(body*(.92+Math.random()*.16),t);o.frequency.exponentialRampToValueAtTime(body*.62,t+.09);
-  og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(amp*(run?1.1:.8),t+.006);og.gain.exponentialRampToValueAtTime(.0003,t+.11);o.connect(og);og.connect(out);o.start(t);o.stop(t+.13);
-  if(!sneak&&Math.random()<.1){const c=AC.createOscillator(),cf=AC.createBiquadFilter(),cg=AC.createGain(),c0=t+.05;c.type='sawtooth';c.frequency.setValueAtTime(330+Math.random()*80,c0);c.frequency.linearRampToValueAtTime(250,c0+.22);  // an old board gives
-   cf.type='bandpass';cf.frequency.value=900;cf.Q.value=6;cg.gain.setValueAtTime(.0001,c0);cg.gain.linearRampToValueAtTime(amp*.22,c0+.04);cg.gain.exponentialRampToValueAtTime(.0003,c0+.24);c.connect(cf);cf.connect(cg);cg.connect(out);c.start(c0);c.stop(c0+.26)}}
- if(sf=='gravel'){const s2=AC.createBufferSource(),f2=AC.createBiquadFilter(),g2=AC.createGain(),t2=t+.03+Math.random()*.02;   // a second scatter of stones
-  s2.buffer=sfxBuf;f2.type='bandpass';f2.frequency.value=3600;f2.Q.value=.8;g2.gain.setValueAtTime(.0001,t2);g2.gain.linearRampToValueAtTime(amp*.6,t2+.006);g2.gain.exponentialRampToValueAtTime(.0004,t2+.06);
-  s2.connect(f2);f2.connect(g2);g2.connect(out);s2.start(t2,Math.random()*.5);s2.stop(t2+.08)}
- if(IN>=0&&!body){const s3=AC.createBufferSource(),f3=AC.createBiquadFilter(),g3=AC.createGain(),t3=t+.07;   // hard rooms answer back
-  s3.buffer=sfxBuf;f3.type='bandpass';f3.frequency.value=f*.8;f3.Q.value=q;g3.gain.setValueAtTime(.0001,t3);g3.gain.linearRampToValueAtTime(amp*.28,t3+.01);g3.gain.exponentialRampToValueAtTime(.0003,t3+len*1.6);
-  s3.connect(f3);f3.connect(g3);g3.connect(out);s3.start(t3,Math.random()*.5);s3.stop(t3+len*1.6+.02)}
- if(IN<0&&(WX.wet>.45||MAP==5)&&!sneak){const ws=AC.createBufferSource(),wf=AC.createBiquadFilter(),wg=AC.createGain();
-  ws.buffer=sfxBuf;wf.type='highpass';wf.frequency.value=2800;
-  wg.gain.setValueAtTime(.0001,t);wg.gain.linearRampToValueAtTime(amp*.45,t+.01);wg.gain.exponentialRampToValueAtTime(.0004,t+.075);
-  ws.connect(wf);wf.connect(wg);wg.connect(out);ws.start(t,Math.random()*.5);ws.stop(t+.09)}
-}catch(e){/* optional */}}
-// soft exhausted breath at zero vitals (never intrusive)
-function breathSfx(){if(!AC||muted||st!=1)return;try{
- if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
- const t=AC.currentTime,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
- s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=620;fl.Q.value=1.8;
- g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.018,t+.18);g.gain.exponentialRampToValueAtTime(.0004,t+.72);
- s.connect(fl);fl.connect(g);g.connect(aud.sfx||aud.mg);s.start(t,Math.random()*.4);s.stop(t+.78);
-}catch(e){/* optional */}}
+// sound effects live in sfx.js; these route them through the Effects bus under master gain
+const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,live:()=>!muted&&st==1,quiet:()=>!muted});
+const{sfx,breathSfx,dripSfx}=SND;
+const surface=()=>pickSurface({room:IN,building:BQ,map:MAP,zone:MAP==0&&IN<0?zoneW(P.x,P.z,0):null,cityZ:CITY?P.z-CITY.origin.z:null});
+const footstep=(run,sneak)=>SND.footstep(run,sneak,{surface:surface(),indoor:IN>=0,wet:WX.wet>.45||MAP==5});
 const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  const open=(x,z)=>!sol.some(s=>Math.abs(x-s.x)<s.rx+.5&&Math.abs(z-s.z)<s.rz+.5)&&!circ.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.5);
  const H={frogs:[],birds:[],squirrels:[],eyes:[],moths:LT.filter(l=>!l.dyn).map(l=>({x:l.x,y:l.y||2.4,z:l.z}))};

@@ -46,9 +46,12 @@ Updated: 2026-12-10.
 - [ ] **Drifter Sprite Cleanup** (requires PC `.blend` at `D:\drifter\drifter_boxtrace_wide_runfix.blend`):
   - Re-render `drifter_player_roll_8d.png` with wider ortho framing so roll frames stop clipping at cell edges.
   - Replace legacy `player_climb.png` with matching Blender-rendered climb frames.
-- [ ] **Resilient Map Asset Loading**: Missing non-critical images fall back cleanly without blocking a map load.
+- [x] **Resilient Map Asset Loading**: Missing non-critical images fall back cleanly without blocking a map load.
+  - Done: `src/station/safe_img.js` (retry once, then a transparent canvas of the catalogued size, listed in `window.__missing`), used by `city.js` and `cliff.js`. Core assets in `main.js` already fell back; checkpoint and fences were already guarded. Verified with `node tools/smoke.mjs --block 'SRC-01*'` (20 files blocked, 18/18 stops clean; before the fix maps 2 and 3 failed). A blanked building is invisible but still solid.
 - [ ] **Modularize `src/station/main.js`**: Split world transitions, player controller, and atmospheric FX into focused ES modules.
-- [ ] **Automated Multi-Map Smoke Test**: Headless Playwright script verifying maps `0`–`6` and all 10 interiors load with 0 console/page/WebGL errors.
+  - Started: sound effects (SFX table, footsteps by surface, breath, drips) moved to `src/station/sfx.js` with `pickSurface()` unit tests. Still to split: world transitions (`go`, `goB`, `travel`), player controller, atmospheric FX.
+- [x] **Automated Multi-Map Smoke Test**: Headless Playwright script verifying maps `0`–`6` and all 10 interiors load with 0 console/page/WebGL errors.
+  - Done: `node tools/smoke.mjs` (serves the repo itself; `--shots dir`, `--url`, `--block glob`). Also fails on 404s and failed local requests. Needs Playwright installed globally; not a game dependency.
 
 ---
 

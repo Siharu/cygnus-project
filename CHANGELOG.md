@@ -3,7 +3,7 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
-## [2026-12-11] — Wave 2 part 1 (`feature/improvements-wave2`, not merged)
+## [2026-12-11] — Wave 2 part 1 + Wave 3 code items (`feature/improvements-wave2`, not merged)
 
 ### Enemies
 - **Noire** pack (east outer crossing, night only): stillness, wrong-way shadow tell, pack hunt, refuses lamplight.
@@ -18,8 +18,14 @@ Notable changes to the **A Different Sky** field build, newest first.
 - Footstep surface table (wood, board, concrete, metal, asphalt, paving, earth, grass, gravel, rock, wet); creaks, room echo.
 - Indoor room tone; leak drips in hard rooms after rain.
 
+### Wave 3 (code items)
+- `tools/smoke.mjs`: maps 0–6 + all 10 interiors, fails on page/console/WebGL errors and missing local assets; `--block` simulates missing files.
+- `safe_img.js`: missing city/overlook art falls back to a blank instead of stopping the map.
+- `sfx.js`: sound effects split out of `main.js` (main.js 1230 → 1180 lines).
+- `__W.room` and `__W.busy` exposed for tooling.
+
 ### Checks
-- `node --test`: 52 pass. Headless load of maps 0–6 and a relay room: 0 page errors.
+- `node --test`: 56 pass. `node tools/smoke.mjs`: 18/18 stops clean, and 18/18 with `--block 'SRC-01*'`.
 
 ---
 ## [2026-12-10] — Day/night sky, Blender enemy library, world polish, Crowbar & Wave 1 (`feature/improvements-wave1`)

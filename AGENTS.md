@@ -48,7 +48,8 @@ On maps 0-2 the drifter uses material `pmat`; on 3-6, `cmat`.
 
 ## Run and check
     npx serve .
-    node --test tests/*.test.mjs   # 25 passed on 2026-12-09
+    node --test tests/*.test.mjs   # 56 passed on 2026-12-11
+    node tools/smoke.mjs           # every map + interior in headless Chromium (needs Playwright)
 
 Also load the game and check for page errors; tests do not cover visuals.
 
