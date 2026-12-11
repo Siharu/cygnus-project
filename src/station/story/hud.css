@@ -120,5 +120,7 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 
 /* soft survival vignette (shown only at zero food/water when effects allow) */
 #vit-vig{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .8s;background:radial-gradient(circle at 50% 50%,transparent 52%,rgba(4,6,10,.72) 100%)}
+/* critical food/water: the edges of the view lose their colour (centre stays clear) */
+#vit-vig{-webkit-backdrop-filter:saturate(.3) brightness(.92);backdrop-filter:saturate(.3) brightness(.92);-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 38%,#000 82%);mask-image:radial-gradient(circle at 50% 50%,transparent 38%,#000 82%)}
 
 .net{display:inline-flex;align-items:flex-end;gap:2px;height:16px}.net i{width:4px;background:#233}.net i.on{background:#7fa9a8}.net i:nth-child(1){height:20%}.net i:nth-child(2){height:40%}.net i:nth-child(3){height:60%}.net i:nth-child(4){height:80%}.net i:nth-child(5){height:100%}

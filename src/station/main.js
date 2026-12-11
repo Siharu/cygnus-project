@@ -472,7 +472,7 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
 // soft procedural calls; routed through the Effects bus under master gain
-const SFX={croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]],page:[[0,.06,1650],[.04,.08,2250]],swing:[[0,.09,620],[.03,.11,340]],pry:[[0,.08,420,180],[.09,.12,1150],[.15,.16,320,120]],impact:[[0,.07,260,95],[.02,.12,1480]]};
+const SFX={croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]],page:[[0,.06,1650],[.04,.08,2250]],swing:[[0,.09,620],[.03,.11,340]],pry:[[0,.08,420,180],[.09,.12,1150],[.15,.16,320,120]],impact:[[0,.07,260,95],[.02,.12,1480]],click:[[0,.025,3300],[.11,.025,2900],[.19,.025,3100],[.42,.03,2700]],swell:[[0,1.5,70,118],[.25,1.3,460]],scream:[[0,1.6,210,95],[.05,1.5,640],[.12,1.4,330,150],[.3,1.2,1150],[.5,1,880,240]]};
 let sfxBuf=null;
 function sfx(kind,v){if(!AC||muted||v<=.02||st!=1)return;try{
  if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
@@ -481,22 +481,40 @@ function sfx(kind,v){if(!AC||muted||v<=.02||st!=1)return;try{
   else{s=AC.createBufferSource();s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f;fl.Q.value=.9}
   s.connect(fl);fl.connect(g);g.connect(aud.sfx||aud.mg);s.start(t);s.stop(t+len+.02)}}catch(e){/* audio is optional */}}
 // surface-aware soft footsteps (quieter when sneaking)
+// each surface: [band centre Hz, Q, length s, level, body] — body adds a low resonant thump (floorboards, hollow stairs)
+const STEP={wood:[640,1.4,.06,1,190],board:[760,1.2,.055,.9,240],concrete:[820,1.7,.04,.85,0],metal:[1250,3.2,.05,.7,0],
+ asphalt:[1750,.85,.06,1,0],paving:[1450,1.5,.045,.95,0],earth:[2300,.7,.07,.8,0],grass:[2600,.6,.08,.7,0],gravel:[3000,.55,.09,.95,0],rock:[1300,1.1,.05,.9,0],wet:[1500,.9,.075,1,0]};
+const ROOM_FLOOR={cottage:'wood',booth:'board',wtch:'board',shed:'board',depot:'concrete',wtower:'metal',ruin:'concrete'};
+function surface(){
+ if(IN>=0)return IN==9?ROOM_FLOOR[BQ]||'concrete':'concrete';      // relay rooms are poured concrete
+ if(MAP==0){const w=zoneW(P.x,P.z,0);return w[1]>.25||w[2]>.25?'paving':w[0]>.25?'grass':'earth'}
+ if(MAP==1||MAP==4)return'earth';
+ if(MAP==2)return CITY&&P.z-CITY.origin.z<-230?'earth':'asphalt';  // the overgrown trail down from the cliff, then streets
+ if(MAP==3)return'rock';
+ if(MAP==5)return'wet';
+ if(MAP==6)return'gravel';
+ return'asphalt'}
 function footstep(run,sneak){if(!AC||muted||st!=1)return;try{
  if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
- let f=950,q=1.2,len=.055,amp=run?.048:sneak?.014:.03;
- if(IN>=0){f=520;q=2.2;len=.045}
- else if(MAP==0){const w=zoneW(P.x,P.z,0);if(w[1]>.25||w[2]>.25){f=1450;q=1.5;len=.04}else if(w[0]>.25){f=1850;q=.8;len=.065}else{f=2400;q=.7;len=.07;amp*=.75}}
- else if(MAP==1||MAP==4){f=2300;q=.7;len=.07;amp*=.8}
- else if(MAP==5){f=1500;q=.9;len=.075}
- else{f=1750;q=.85;len=.06}
+ const sf=surface(),[f,q,len,lv,body]=STEP[sf],amp=(run?.048:sneak?.014:.03)*lv,out=aud.sfx||aud.mg;
  const t=AC.currentTime,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
  s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f*(.9+Math.random()*.2);fl.Q.value=q;
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp,t+.008);g.gain.exponentialRampToValueAtTime(.0004,t+len);
- s.connect(fl);fl.connect(g);g.connect(aud.sfx||aud.mg);s.start(t,Math.random()*.5);s.stop(t+len+.02);
+ s.connect(fl);fl.connect(g);g.connect(out);s.start(t,Math.random()*.5);s.stop(t+len+.02);
+ if(body){const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(body*(.92+Math.random()*.16),t);o.frequency.exponentialRampToValueAtTime(body*.62,t+.09);
+  og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(amp*(run?1.1:.8),t+.006);og.gain.exponentialRampToValueAtTime(.0003,t+.11);o.connect(og);og.connect(out);o.start(t);o.stop(t+.13);
+  if(!sneak&&Math.random()<.1){const c=AC.createOscillator(),cf=AC.createBiquadFilter(),cg=AC.createGain(),c0=t+.05;c.type='sawtooth';c.frequency.setValueAtTime(330+Math.random()*80,c0);c.frequency.linearRampToValueAtTime(250,c0+.22);  // an old board gives
+   cf.type='bandpass';cf.frequency.value=900;cf.Q.value=6;cg.gain.setValueAtTime(.0001,c0);cg.gain.linearRampToValueAtTime(amp*.22,c0+.04);cg.gain.exponentialRampToValueAtTime(.0003,c0+.24);c.connect(cf);cf.connect(cg);cg.connect(out);c.start(c0);c.stop(c0+.26)}}
+ if(sf=='gravel'){const s2=AC.createBufferSource(),f2=AC.createBiquadFilter(),g2=AC.createGain(),t2=t+.03+Math.random()*.02;   // a second scatter of stones
+  s2.buffer=sfxBuf;f2.type='bandpass';f2.frequency.value=3600;f2.Q.value=.8;g2.gain.setValueAtTime(.0001,t2);g2.gain.linearRampToValueAtTime(amp*.6,t2+.006);g2.gain.exponentialRampToValueAtTime(.0004,t2+.06);
+  s2.connect(f2);f2.connect(g2);g2.connect(out);s2.start(t2,Math.random()*.5);s2.stop(t2+.08)}
+ if(IN>=0&&!body){const s3=AC.createBufferSource(),f3=AC.createBiquadFilter(),g3=AC.createGain(),t3=t+.07;   // hard rooms answer back
+  s3.buffer=sfxBuf;f3.type='bandpass';f3.frequency.value=f*.8;f3.Q.value=q;g3.gain.setValueAtTime(.0001,t3);g3.gain.linearRampToValueAtTime(amp*.28,t3+.01);g3.gain.exponentialRampToValueAtTime(.0003,t3+len*1.6);
+  s3.connect(f3);f3.connect(g3);g3.connect(out);s3.start(t3,Math.random()*.5);s3.stop(t3+len*1.6+.02)}
  if(IN<0&&(WX.wet>.45||MAP==5)&&!sneak){const ws=AC.createBufferSource(),wf=AC.createBiquadFilter(),wg=AC.createGain();
   ws.buffer=sfxBuf;wf.type='highpass';wf.frequency.value=2800;
   wg.gain.setValueAtTime(.0001,t);wg.gain.linearRampToValueAtTime(amp*.45,t+.01);wg.gain.exponentialRampToValueAtTime(.0004,t+.075);
-  ws.connect(wf);wf.connect(wg);wg.connect(aud.sfx||aud.mg);ws.start(t,Math.random()*.5);ws.stop(t+.09)}
+  ws.connect(wf);wf.connect(wg);wg.connect(out);ws.start(t,Math.random()*.5);ws.stop(t+.09)}
 }catch(e){/* optional */}}
 // soft exhausted breath at zero vitals (never intrusive)
 function breathSfx(){if(!AC||muted||st!=1)return;try{
@@ -520,7 +538,7 @@ const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx}),null,null]; // [st
 let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
 const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:null,hill=()=>MAP==5?RR:MAP==6?EMB:null;
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
-const BTXT=['...this is WNCORE.\nThe signal reaches those who are still listening.\nStay safe, Drifter.','...station check. All relays answering.\nAll relays answering\nexcept one.','WNCORE registry update.\nIdentified Ghuuls: one hundred and seventy-three.\nA logbook page says two hundred and seventy-three.\nSomeone is rewriting logbooks. Check the hand.','Field advisory: Skoth sightings on urban side streets.\nHuman silhouette, unstable gait.\nDo not run past them. Keep quiet or carry iron.','Field advisory: Glowbubs reported beneath working streetlamps.\nThey stay still while the light holds.\nDo not step into the pool. Do not cut the lamp without a way out.','Weather desk. Black rain reported.\nSome call it moon rain. Some, starfall.\nIf you are under it, do not rely on your eyes.','Ground reports: ants, moving north.\nThen birds. Then larger things.\nNobody has reported what is up there.','No traffic from Australia.\nWe are not calling it silence.\nThe carrier is still on.','Archive reading. A cleaning products firm,\na structure on the Moon, the year 2012.\nThe rest of the page is torn off.','Archive reading. Detected 2007. Decoded 2011.\n"They lied to us. Send help."\nThe record does not say who answered.','Notice: counterfeit logbooks in circulation.\nAn owl over a lizard is not proof.\nCheck what you read against what you see.'];
+const BTXT=['...this is WNCORE.\nThe signal reaches those who are still listening.\nStay safe, Drifter.','...station check. All relays answering.\nAll relays answering\nexcept one.','WNCORE registry update.\nIdentified Ghuuls: one hundred and seventy-three.\nA logbook page says two hundred and seventy-three.\nSomeone is rewriting logbooks. Check the hand.','Field advisory: Skoth sightings on urban side streets.\nHuman silhouette, unstable gait.\nDo not run past them. Keep quiet or carry iron.','Field advisory: Glowbubs reported beneath working streetlamps.\nThey stay still while the light holds.\nDo not step into the pool. Do not cut the lamp without a way out.','Field advisory: Noire reported in the outer blocks after dark.\nCheck the direction of every shadow.\nThey will not cross into lamplight. Stand in it.','Field advisory: a Bloater at the western crossings.\nIt hears long before it sees.\nIf it stops and swells, you have two seconds. Leave the street.','Weather desk. Black rain reported.\nSome call it moon rain. Some, starfall.\nIf you are under it, do not rely on your eyes.','Ground reports: ants, moving north.\nThen birds. Then larger things.\nNobody has reported what is up there.','No traffic from Australia.\nWe are not calling it silence.\nThe carrier is still on.','Archive reading. A cleaning products firm,\na structure on the Moon, the year 2012.\nThe rest of the page is torn off.','Archive reading. Detected 2007. Decoded 2011.\n"They lied to us. Send help."\nThe record does not say who answered.','Notice: counterfeit logbooks in circulation.\nAn owl over a lizard is not proof.\nCheck what you read against what you see.'];
 const o=(id,dx,dz,n,note,t)=>OB.push({x:BLD[id].x+dx,z:BLD[id].z+dz,n,note,t});
 o('station',1.63,-1.47,'Enter the relay station','','d');
 o('station',-3.6,0,'Relay mast','The beacon pulses red, slow and even. Someone keeps the power alive.');
@@ -570,10 +588,11 @@ function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had
 function vitTick(dt){const VIT=G.story.S.vit;VIT.warn||={};const bite=dt*G.obsedia.drain;VIT.food=Math.max(0,VIT.food-bite/420);VIT.water=Math.max(0,VIT.water-bite/300);
  for(const k of['food','water']){if(VIT[k]>=.2)VIT.warn[k]=0;else if(!VIT.warn[k]){VIT.warn[k]=1;toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.')}}
  // soft survival consequences at zero food/water (no death; respects calm/reduced effects)
- const ex=(VIT.food<=.02?.5:0)+(VIT.water<=.02?.5:0);
+ // ramps in below 12% and is full at empty: half from each, so both low is twice as heavy as one
+ const crit=v=>Math.max(0,Math.min(1,(.12-v)/.1))*.5,ex=crit(VIT.food)+crit(VIT.water);
  P.exhaust=ex;
- if(ex>0&&st==1&&!open&&!G.open&&!busy){breathT-=dt;if(breathT<=0){breathSfx();breathT=ex>=1?2.8:4.2}}else breathT=1.2;
- vitVig.style.opacity=(ex>0&&!calm&&setCfg.fxSway&&st==1&&!G.open)?(ex>=1?.4:.22):0;}
+ if(ex>.25&&st==1&&!open&&!G.open&&!busy){breathT-=dt;if(breathT<=0){breathSfx();breathT=5.2-2.4*ex}}else breathT=1.2;
+ vitVig.style.opacity=(ex>0&&!calm&&setCfg.fxSway&&st==1&&!G.open)?(.08+.42*ex).toFixed(3):0;}
 const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
 // ---------- companions: they live at the base until recruited; click or tap one for its menu ----------
 const PALS=[
@@ -928,7 +947,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
  const wantRun=keyDown('run')&&!G.sneak&&il>0;
  const ex=P.exhaust||0;
- if(ex>0&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2));
+ if(ex>0&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex));   // hungry or thirsty: breath comes back slower
  const runSp=ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4;
  const sp=rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
@@ -1062,17 +1081,19 @@ function anim(dt,t){
  }
  ENEMIES.update(G.open||busy?0:dt,{
   here:outd&&MAP==2&&!view&&!!CITY,origin:CITY?.origin,P,col,quat:cam.quaternion,
-  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,
+  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,
   onSight:kind=>{
    if(!G)return;
    if(kind==='glowbub')G.story.record({id:'husk-glowbub',cat:'Field notes',title:'Glowbub under the streetlamp',text:'Folded non-human shape crouched directly beneath a working streetlamp on the east cross street. Stared straight into the bulb until I stepped too close.',source:'My own observation',status:'field-verified',location:'city'});
+   else if(kind==='noire')G.story.record({id:'husk-noire',cat:'Field notes',title:'Noire at the east crossing',text:'Three flat dark shapes folded in the unlit middle of the east outer crossing. Their shadows pointed toward me, against every lamp on the street. They would not follow me into the light.',source:'My own observation',status:'field-verified',location:'city'});
+   else if(kind==='bloater')G.story.record({id:'husk-bloater',cat:'Field notes',title:'Bloater at the west crossing',text:'Heavy, slow shape wandering the west outer crossing. When it heard me it stopped and its chest swelled before it screamed. Other Husks came to where I had been standing.',source:'My own observation',status:'field-verified',location:'city'});
    else G.story.record({id:'husk-skoth',cat:'Field notes',title:'Skoth on the west side street',text:'Human-looking silhouette with failing balance and a dragged arm pacing the west cross street. Reacts to running footsteps; heavy iron forces it back.',source:'My own observation',status:'field-verified',location:'city'});
   },
   onPlayerHit:a=>{
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
    sfx('impact',.65);
-   toast(hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.');
+   toast(a.kind==='noire'?'It comes out of the dark at you. Get under a streetlamp.':a.kind==='bloater'?'The swollen thing slams into you. Get off its street.':hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.');
   },
  });
  const liveHusk=outd&&MAP==2?ENEMIES.nearestTo(P.x,P.z):null;
