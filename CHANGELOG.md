@@ -3,6 +3,25 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-11] — Wave 2 part 1 (`feature/improvements-wave2`, not merged)
+
+### Enemies
+- **Noire** pack (east outer crossing, night only): stillness, wrong-way shadow tell, pack hunt, refuses lamplight.
+- **Bloater** (west outer crossing): long hearing, swell tell, scream calls nearby Husks; two outer-street Skoth added for it to call.
+- Skoth answer a scream by walking to the call point, looking around, then giving up.
+- `litAt()` / `hearR()` helpers; hearing now depends on moving, sneaking, running and rain for the new kinds.
+
+### Survival
+- Food/water penalties ramp in below 12%; slower stamina recovery; desaturated screen edges.
+
+### Audio
+- Footstep surface table (wood, board, concrete, metal, asphalt, paving, earth, grass, gravel, rock, wet); creaks, room echo.
+- Indoor room tone; leak drips in hard rooms after rain.
+
+### Checks
+- `node --test`: 52 pass. Headless load of maps 0–6 and a relay room: 0 page errors.
+
+---
 ## [2026-12-10] — Day/night sky, Blender enemy library, world polish, Crowbar & Wave 1 (`feature/improvements-wave1`)
 
 ### Branch map (handoff note)

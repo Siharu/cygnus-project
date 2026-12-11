@@ -465,7 +465,7 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
  WX.audio(AC,aud.amb);
  const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
  const mk=(f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=.0;s.connect(fl);fl.connect(g);g.connect(aud.amb);s.start();return g};
- aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);aud.city=mk(170); // aud.city: low far-off town, rises as the trail reaches the streets
+ aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);aud.city=mk(170);aud.room=mk(120); // aud.room: the low air of a closed room // aud.city: low far-off town, rises as the trail reaches the streets
  aud.hum=AC.createGain();aud.hum.gain.value=.0;aud.hum.connect(aud.amb);[50,100,150].forEach((f,i)=>{const o=AC.createOscillator();o.type=i?'sine':'sawtooth';o.frequency.value=f;const g=AC.createGain();g.gain.value=[.05,.03,.015][i];o.connect(g);g.connect(aud.hum);o.start()});
  const ns=AC.createBufferSource();const wb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),wd=wb.getChannelData(0);for(let i=0;i<wd.length;i++)wd[i]=Math.random()*2-1;ns.buffer=wb;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=.7;aud.stat=AC.createGain();aud.stat.gain.value=0;ns.connect(bp);bp.connect(aud.stat);aud.stat.connect(aud.radio);ns.start();
  aud.cr=()=>{if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=4300+Math.random()*700;o.connect(g);g.connect(aud.amb);const n=2+(Math.random()*3|0);g.gain.setValueAtTime(0,t);for(let i=0;i<n;i++){g.gain.setValueAtTime(.012,t+i*.07);g.gain.setValueAtTime(0,t+i*.07+.035)}o.start(t);o.stop(t+n*.07+.05)}
@@ -494,6 +494,9 @@ function surface(){
  if(MAP==5)return'wet';
  if(MAP==6)return'gravel';
  return'asphalt'}
+function dripSfx(){if(!AC||muted)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),f=900+Math.random()*700;o.type='sine';
+ o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.9,t+.05);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.012,t+.004);g.gain.exponentialRampToValueAtTime(.0002,t+.16);
+ o.connect(g);g.connect(aud.amb);o.start(t);o.stop(t+.18)}catch(e){}}
 function footstep(run,sneak){if(!AC||muted||st!=1)return;try{
  if(!sfxBuf){sfxBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=sfxBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
  const sf=surface(),[f,q,len,lv,body]=STEP[sf],amp=(run?.048:sneak?.014:.03)*lv,out=aud.sfx||aud.mg;
@@ -990,6 +993,8 @@ function anim(dt,t){
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),WX.wdx,WX.wdz);
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
+ if(aud.room){const fl=IN>=0?surface():'';aud.room.gain.value=muted||IN<0?0:fl=='concrete'||fl=='metal'?.05:.028;   // hard rooms hold more air
+  if(IN>=0&&!muted&&WX.wet>.3&&(fl=='concrete'||fl=='metal')&&Math.random()<dt*.35)dripSfx()}   // a leak somewhere after rain
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;

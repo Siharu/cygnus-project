@@ -28,13 +28,16 @@ Updated: 2026-12-10.
 
 ---
 
-## Wave 2 — World & Scenic Depth (Next)
+## Wave 2 — World & Scenic Depth (in progress on `feature/improvements-wave2`)
 
 - [ ] **New Scenic Landmark / Silvan Pocket**: Add a distinct area with its own identity (e.g. abandoned rail crossing or flooded ranger post in Silvan) before expanding Act One Part 2 story.
 - [ ] **Enterable City Interior**: Add 1–2 ruined city interiors (e.g., shuttered corner pharmacy / transit kiosk) with crowbar-pryable doors/lockers and field supplies.
-- [ ] **Surface-Aware Footsteps & Zone Ambience**: Differentiate footstep audio across asphalt, puddles, wood floors, gravel, and forest earth.
-- [ ] **Light Survival Consequences**: Subtle stamina recovery penalty and muted peripheral vignette when food/water run critically low (atmospheric, never tedious).
-- [ ] **Additional Enemy Variety**: Bring Noire (nocturnal ambush pack) and Bloater (distant vocal attraction) into outer city blocks once Wave 1 Skoth/Glowbub feel right.
+- [x] **Surface-Aware Footsteps & Zone Ambience**: Differentiate footstep audio across asphalt, puddles, wood floors, gravel, and forest earth.
+  - Done: per-surface table in `main.js` (`STEP`, `ROOM_FLOOR`, `surface()`); wood/board rooms get a low thump and an occasional creak, hard rooms an echo; embankment is gravel, overlook rock, the city cliff trail earth. Indoor room tone plus leak drips in concrete rooms after rain. Untested by ear (headless).
+- [x] **Light Survival Consequences**: Subtle stamina recovery penalty and muted peripheral vignette when food/water run critically low (atmospheric, never tedious).
+  - Done: ramps in below 12% (was only at empty); stamina recovers up to 55% slower; screen edges desaturate (`#vit-vig` backdrop filter, centre stays clear). Calm mode and the sway setting still turn the vignette off.
+- [x] **Additional Enemy Variety**: Bring Noire (nocturnal ambush pack) and Bloater (distant vocal attraction) into outer city blocks once Wave 1 Skoth/Glowbub feel right.
+  - Done: Noire pack of 3 at the east outer crossing (54, −62), night only: holds frame 0 folded, its shadow stretches toward you for 1.6 s, then the pack runs you down; it never steps into a lamp pool. Bloater at the west outer crossing (−54, −106) with two Skoth on nearby streets: hears far (rain halves it), swells 1.8 s, screams, and every Husk within 48 m walks to where you stood. Logbook notes, WNCORE advisories, hit toasts, tests in `tests/enemies.test.mjs`.
 
 ---
 
