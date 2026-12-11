@@ -58,6 +58,6 @@ test('the flight arrives over the drop point, then leaves and its wash dies away
 });
 
 test('touch keys are sent from the body, so one tap cannot open and then close a screen', async () => {
-  const src = (await import('node:fs')).readFileSync(new URL('../src/station/main.js', import.meta.url), 'utf8');
+  const src = (await import('node:fs')).readFileSync(new URL('../src/station/touch.js', import.meta.url), 'utf8');   // moved out of main.js
   assert.match(src, /const key=\(c,t='keydown'\)=>document\.body\.dispatchEvent/);
 });

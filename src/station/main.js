@@ -6,6 +6,9 @@ import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { createStationFences } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
+import { createAtmosFx } from './atmos_fx.js';
+import { installTouch } from './touch.js';
+import { drainVitals, exhaustion } from './vitals.js';
 import { createGrass, MEADOW } from './grassland.js';
 import { createBuildingInterior } from './interiors_hub.js';
 import { HUB } from './interiors_hub_layout.js';
@@ -438,24 +441,7 @@ const SURF=(()=>{const n=392,c=document.createElement('canvas');c.width=c.height
  g.putImageData(d,0,0);const t=new T.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=T.LinearFilter;return t})();
 const PUD=createWet(T);PUD.puddles(ground.material,LT.filter(l=>!l.dyn),SURF,GN*GC,reflRT.texture); // wet ground and live reflective puddles on the station
 // ---------- 6. FX (fireflies, volumetric multi-lobe FBM mist & light shafts) ----------
-const FFN=FXK.ff,ffG=new T.BufferGeometry(),ffP=new Float32Array(FFN*3),ffS=[...Array(FFN)].map(()=>[Math.random()*6.28,Math.random()*6.28,.4+Math.random()*.8,Math.random()*52,Math.random()*52]);
-ffG.setAttribute('position',new T.BufferAttribute(ffP,3));
-const ff=new T.Points(ffG,new T.PointsMaterial({color:0xd8ff90,size:3,sizeAttenuation:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}));ff.frustumCulled=false;sc.add(ff);
-const mistTexList=[0,1,2].map(v=>{const W=256,H=128,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),im=g.createImageData(W,H),d=im.data;
- const ox=3.7+v*17.3,oy=1.9+v*11.1;
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const nx=(x/W-.5)*2,ny=(y/H-.5)*2;
-  // Smooth Gaussian-like horizontal veil falloff (no hard oval blob edges or lumpy smoke holes)
-  const rx=Math.max(0,1-nx*nx),ry=Math.max(0,1-ny*ny);
-  const env=rx*rx*ry*ry;if(env<=.002)continue;
-  // Very gentle, broad atmospheric banding rather than high-contrast puff clouds
-  const n=fbm(x*.013+ox,y*.026+oy)*.7+fbm(x*.028+ox+9.4,y*.048+oy+5.2)*.3;
-  const veil=env*(.58+.42*Math.max(0,Math.min(1,n)));
-  const o=(y*W+x)*4;d[o]=178;d[o+1]=194;d[o+2]=210;d[o+3]=Math.round(veil*150)}
- g.putImageData(im,0,0);return new T.CanvasTexture(c)});
-const MIST=[...Array(FXK.mist)].map((_,i)=>{const low=i%3<2,s=new T.Sprite(new T.SpriteMaterial({map:mistTexList[i%mistTexList.length],transparent:true,opacity:(low?.052:.034)+Math.random()*.038,depthWrite:false,fog:false}));const z=(low?20:28)+Math.random()*18;s.scale.set(z*2.75,z*(low?.36:.48),1);s.frustumCulled=false;sc.add(s);return {s,o:s.material.opacity,x:Math.random()*96-48,z:Math.random()*96-48,v:.05+Math.random()*.09,y:low?.25+Math.random()*1.1:1.4+Math.random()*2.2,ph:Math.random()*6.28}});
-const shaftTex=(()=>{const c=document.createElement('canvas');c.width=64;c.height=256;const g=c.getContext('2d');const gh=g.createLinearGradient(0,0,64,0);gh.addColorStop(0,'rgba(255,255,255,0)');gh.addColorStop(.5,'rgba(255,255,255,1)');gh.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gh;g.fillRect(0,0,64,256);g.globalCompositeOperation='destination-in';const gv=g.createLinearGradient(0,0,0,256);gv.addColorStop(0,'rgba(0,0,0,0)');gv.addColorStop(.25,'rgba(0,0,0,1)');gv.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gv;g.fillRect(0,0,64,256);return new T.CanvasTexture(c)})();
-const SHAFT=[];{const r=mulberry(909);for(let i=0;i<FXK.shaft;i++){const a=r()*6.28,d=22+r()*22,m=new T.SpriteMaterial({map:shaftTex,color:0xaac8e0,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.05,fog:false});m.rotation=-.5;const s=new T.Sprite(m);const w=2+r()*4;s.scale.set(w,22+r()*8,1);s.center.set(.5,.2);s.position.set(-10+Math.cos(a)*d,0,-8+Math.sin(a)*d);s.frustumCulled=false;sc.add(s);SHAFT.push({s,ph:r()*9,b:.045+r()*.05})}}
+const{FFN,ffG,ffP,ffS,ff,MIST,shaftTex,SHAFT}=createAtmosFx({T,sc,FXK,fbm,mulberry});
 // grassland + loose animated tufts (src/station/grassland.js); built here because it bakes in the static lights
 const GRASS=createGrass({T,sc,IM,LT,AMB,OFF,rnd:mulberry(0x6A55),noise:fbm,clear:(x,z)=>{const w=zoneW(x,z,0);return w[0]+w[1]+w[2]<=.12&&free(x,z,.4,.2)}});
 // audio (procedural, starts on first click) — master gain with Ambience / Radio / Effects sub-buses
@@ -538,11 +524,10 @@ const VIT={food:.85,water:.8,warn:{}};
 function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
  if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
-function vitTick(dt){const VIT=G.story.S.vit;VIT.warn||={};const bite=dt*G.obsedia.drain;VIT.food=Math.max(0,VIT.food-bite/420);VIT.water=Math.max(0,VIT.water-bite/300);
- for(const k of['food','water']){if(VIT[k]>=.2)VIT.warn[k]=0;else if(!VIT.warn[k]){VIT.warn[k]=1;toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.')}}
- // soft survival consequences at zero food/water (no death; respects calm/reduced effects)
- // ramps in below 12% and is full at empty: half from each, so both low is twice as heavy as one
- const crit=v=>Math.max(0,Math.min(1,(.12-v)/.1))*.5,ex=crit(VIT.food)+crit(VIT.water);
+function vitTick(dt){const VIT=G.story.S.vit;
+ for(const k of drainVitals(VIT,dt,G.obsedia.drain))toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.');
+ // soft survival consequences (no death; respects calm/reduced effects)
+ const ex=exhaustion(VIT);
  P.exhaust=ex;
  if(ex>.25&&st==1&&!open&&!G.open&&!busy){breathT-=dt;if(breathT<=0){breathSfx();breathT=5.2-2.4*ex}}else breathT=1.2;
  vitVig.style.opacity=(ex>0&&!calm&&setCfg.fxSway&&st==1&&!G.open)?(.08+.42*ex).toFixed(3):0;}
@@ -638,30 +623,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
 addEventListener('keyup',e=>K[e.code]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
 function start(){if(st)return;st=1;last=performance.now();endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();if(aud.wind)aud.wind.gain.value=.12;const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
-// ---- invisible touch controls: left half = floating stick (drag far = run, double-tap = rest),
-//      right half = tap examine/close, hold swing, top-right corner = logbook ----
-{// sent from the page body, like a real key press, so the story's capture listener sees it before the game does.
- // Sent on window itself, the tap that opened a screen was handed on and closed it again at once.
- const key=(c,t='keydown')=>document.body.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
- let L=null,Rr=null,lastTap=0;const dirs=['KeyW','KeyA','KeyS','KeyD','ShiftLeft'];
- const clr=()=>dirs.forEach(c=>K[c]=0);
- addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||st!=1)return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#shud button,#intro'))return;
-  if(e.clientX>innerWidth*.7&&e.clientY<innerHeight*.16){key('Tab');return}
-  if(e.clientX<innerWidth/2){if(!L)L={id:e.pointerId,ox:e.clientX,oy:e.clientY,t:performance.now(),mv:0}}
-  else if(!Rr){Rr={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),sw:false,tm:setTimeout(()=>{if(Rr&&!Rr.sw){Rr.sw=true;key('Space')}},380)}}},{passive:true});
- addEventListener('pointermove',e=>{if(e.pointerType!='touch')return;
-  if(L&&e.pointerId==L.id){let dx=e.clientX-L.ox,dy=e.clientY-L.oy,m=Math.hypot(dx,dy);L.mv=Math.max(L.mv,m);
-   if(m>110){L.ox+=dx/m*(m-110);L.oy+=dy/m*(m-110);dx=e.clientX-L.ox;dy=e.clientY-L.oy;m=110}
-   clr();if(m>14){const nx=dx/m,ny=dy/m;K.KeyD=nx>.38;K.KeyA=nx<-.38;K.KeyS=ny>.38;K.KeyW=ny<-.38;K.ShiftLeft=m>80}}
-  if(Rr&&e.pointerId==Rr.id&&Math.hypot(e.clientX-Rr.x,e.clientY-Rr.y)>24)Rr.mv=1},{passive:true});
- const up=e=>{if(e.pointerType!='touch')return;
-  {const q=L&&e.pointerId==L.id?L:Rr&&e.pointerId==Rr.id?Rr:null;
-   if(q&&e.type=='pointerup'&&!q.sw&&performance.now()-q.t<300&&!(q==L?L.mv>=12:Rr.mv)&&palClick(e.clientX,e.clientY)){if(q==L){clr();L=null}else{clearTimeout(Rr.tm);Rr=null}return}}
-  if(L&&e.pointerId==L.id){clr();const n=performance.now();if(L.mv<12&&n-L.t<250){if(n-lastTap<350){key('KeyR');lastTap=0}else lastTap=n}L=null}
-  if(Rr&&e.pointerId==Rr.id){clearTimeout(Rr.tm);if(!Rr.sw&&!Rr.mv&&performance.now()-Rr.t<380){key('KeyE')}Rr=null}};
- addEventListener('pointerup',up);addEventListener('pointercancel',up);
- document.body.style.touchAction='none';document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main,.rx-main,.rx-text,.rx-att')))e.preventDefault()},{passive:false}); // the logbook list may scroll
-}
+installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y)});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
 let TITLE=null;
