@@ -1,4 +1,50 @@
 {
-  "slots": {},
+  "slots": {
+    "POI-12": {
+      "file": "pharmacy.png",
+      "W": 15.64,
+      "foot": [
+        9,
+        9
+      ],
+      "ax": 0.4932,
+      "c": 0.2947
+    }
+  },
+  "extras": {
+    "DT-01": {
+      "name": "Office block",
+      "file": "dt_office.png",
+      "W": 21.5,
+      "foot": [
+        15,
+        12
+      ],
+      "ax": 0.5017,
+      "c": 0.2535
+    },
+    "DT-02": {
+      "name": "Apartments",
+      "file": "dt_apartments.png",
+      "W": 19.86,
+      "foot": [
+        12,
+        12
+      ],
+      "ax": 0.4928,
+      "c": 0.2678
+    },
+    "DT-03": {
+      "name": "Mid-rise",
+      "file": "dt_midrise.png",
+      "W": 23.93,
+      "foot": [
+        18,
+        12
+      ],
+      "ax": 0.5075,
+      "c": 0.3642
+    }
+  },
   "props": {}
 }
