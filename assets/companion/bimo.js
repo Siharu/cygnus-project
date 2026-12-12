@@ -454,7 +454,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
       x: c.x, z: c.z, y: elevation + hop * K, K,
       face: moving ? Math.atan2(headingX, headingZ) : yawOfDir(dir),
       clip: clipFor(), once: act === 'alert', speed: moving ? Math.max(speed, 1.5) : 0, appear,
-      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors,
+      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors, lampCasts: ctx.lampCasts,
     });
     shadow.visible = true;
     shadow.position.set(c.x, 0.035 + elevation, c.z);

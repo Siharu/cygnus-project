@@ -918,7 +918,7 @@ function anim(dt,t){
  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  const reflActive=outd&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows;
  PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive,TOD);
- LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
+ LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*(outd?Math.max(.6,LGT.shade):LGT.shade);
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
@@ -937,7 +937,7 @@ function anim(dt,t){
  const skyYaw=(Zw&&Zw.skyYaw)||0;
  TOD.dirForYaw(TOD.lightDir,skyYaw,_wLight);
  const mapShAng2=Math.atan2(_wLight.z,-_wLight.x);
- pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE&&castStr>.01;
+ pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE&&castStr>.06;
  pls.material.map=pmat.map;
  pls.material.opacity=outd?.44*castStr:0;
  pls.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
@@ -1027,7 +1027,7 @@ function anim(dt,t){
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:outd?Math.max(.6,LGT.shade):LGT.shade,lampCasts:(x,z)=>lampCasts(x,z,lampK),castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   C.update(t,dt,ctx);
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();
@@ -1112,6 +1112,19 @@ function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeig
 let FT=16,tabPaused=false;
 document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 const _reflCC=new T.Color();
+// the lamp shadows a companion standing at (x,z) throws: same lamps and falloff as the drifter's
+function lampCasts(x,z,lampK){
+ if(!setCfg.qShadows||MAP!=0||lampK<=.06)return [];
+ const hits=[];
+ for(const L of LT){
+  if(L.dyn&&!(L.cur>.15))continue;
+  const dx=x-L.x,dz=z-L.z,d=Math.hypot(dx,dz),R=(L.R||15)*.95;
+  if(d<.22||d>=R)continue;
+  const fall=1-d/R,s=fall*fall*(L.I||1)*(L.dyn?L.cur:(L.fm||1));
+  if(s>=.04)hits.push({s,op:Math.min(.36,s*.44*lampK),ang:Math.atan2(-dz,dx),L:Math.max(.75,Math.min(2.45,.78+d/Math.max(1.8,L.y||2.6)*.56))});
+ }
+ return hits.sort((a,b)=>b.s-a.s).slice(0,3);
+}
 function renderPuddleReflections(){
  if(!(IN<0&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows))return;
  const bg0=sc.background,fog0=sc.fog;ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha();

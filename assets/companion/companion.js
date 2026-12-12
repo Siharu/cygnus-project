@@ -393,7 +393,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
       x: c.x, z: c.z, y: EL + hop * K, K,
       face: moving ? Math.atan2(hx, hz) : yawOfDir(viewDir),
       clip: clipFor(), once: act === 'startle', speed: moving ? sp : 0, appear,
-      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors,
+      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors, lampCasts: ctx.lampCasts,
     });
     const sleeping = act === 'sleep' || act === 'wake';
     sh.visible = true;
