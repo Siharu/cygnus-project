@@ -63,6 +63,8 @@ const MAP_LOOK = {
   6: { nightFog: 0x11182a, dayFog: 0x94b8d6, twilFog: 0x725264, nightFogD: 0.0040, dayFogD: 0.0020, nightAmb: [0.60, 0.66, 0.82], dayAmb: [1.58, 1.46, 1.22], twilAmb: [1.20, 0.92, 0.88] },
 };
 
+MAP_LOOK[7] = MAP_LOOK[2]; // DOWNTOWN (map 7) wears the city's look
+
 // Kept as a reference export for any external caller inspecting coarse lighting stops
 export const KEYFRAMES = [
   { h: 0.5,  label: 'NIGHT' },
