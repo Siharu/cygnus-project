@@ -1,0 +1,429 @@
+diff --git a/assets/companion/bimo.js b/assets/companion/bimo.js
+index 171c269..9fcfea2 100644
+--- a/assets/companion/bimo.js
++++ b/assets/companion/bimo.js
+@@ -454,7 +454,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
+       x: c.x, z: c.z, y: elevation + hop * K, K,
+       face: moving ? Math.atan2(headingX, headingZ) : yawOfDir(dir),
+       clip: clipFor(), once: act === 'alert', speed: moving ? Math.max(speed, 1.5) : 0, appear,
+-      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors,
++      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors, lampCasts: ctx.lampCasts,
+     });
+     shadow.visible = true;
+     shadow.position.set(c.x, 0.035 + elevation, c.z);
+diff --git a/assets/companion/companion.js b/assets/companion/companion.js
+index 40f618b..6355895 100644
+--- a/assets/companion/companion.js
++++ b/assets/companion/companion.js
+@@ -393,7 +393,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
+       x: c.x, z: c.z, y: EL + hop * K, K,
+       face: moving ? Math.atan2(hx, hz) : yawOfDir(viewDir),
+       clip: clipFor(), once: act === 'startle', speed: moving ? sp : 0, appear,
+-      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors,
++      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors, lampCasts: ctx.lampCasts,
+     });
+     const sleeping = act === 'sleep' || act === 'wake';
+     sh.visible = true;
+diff --git a/assets/companion/model3d.js b/assets/companion/model3d.js
+index 2a9ed30..e2747b0 100644
+--- a/assets/companion/model3d.js
++++ b/assets/companion/model3d.js
+@@ -74,18 +74,24 @@ export function createRig({ T, sc, gltf, height, pmat, speeds = {} }) {
+   shMat.stencilWrite = true; shMat.stencilRef = 1; shMat.stencilFunc = T.NotEqualStencilFunc; shMat.stencilZPass = T.ReplaceStencilOp;
+   const castG = new T.Group();   // one switch for every cast piece (the puddle reflection hides it)
+   castG.visible = false;
+-  const casts = skinned.map(o => {
+-    const m = new T.SkinnedMesh(o.geometry, shMat);
+-    m.bind(o.skeleton, o.bindMatrix);
+-    // matrices are written by hand below: the flattening matrix cannot be inverted, which r128's own
+-    // SkinnedMesh.updateMatrixWorld would try to do for its bind inverse
+-    m.matrixAutoUpdate = false;
+-    m.updateMatrixWorld = () => {};
+-    m.frustumCulled = false;
+-    m.renderOrder = 1;
+-    castG.add(m);
+-    return { m, src: o };
+-  });
++  // one flattened copy of the body per light: [0] sun/moon, [1..3] nearby lamps
++  const layer = mat => {
++    const grp = new T.Group(); grp.visible = false; castG.add(grp);
++    const meshes = skinned.map(o => {
++      const m = new T.SkinnedMesh(o.geometry, mat);
++      m.bind(o.skeleton, o.bindMatrix);
++      // matrices are written by hand below: the flattening matrix cannot be inverted, which r128's own
++      // SkinnedMesh.updateMatrixWorld would try to do for its bind inverse
++      m.matrixAutoUpdate = false;
++      m.updateMatrixWorld = () => {};
++      m.frustumCulled = false;
++      m.renderOrder = 1;
++      grp.add(m);
++      return { m, src: o };
++    });
++    return { grp, mat, meshes };
++  };
++  const layers = [shMat, shMat.clone(), shMat.clone(), shMat.clone()].map(layer);
+   sc.add(root, castG);
+ 
+   // animation: one action per clip, matched by lower-case name
+@@ -137,21 +143,29 @@ export function createRig({ T, sc, gltf, height, pmat, speeds = {} }) {
+       t.m.emissiveIntensity = pmat.emissiveIntensity;
+     }
+ 
+-    const co = (st.castOpacity || 0) * (st.appear ?? 1);
+-    const on = co > 0.01 && !st.indoors;
+-    shMat.opacity = co;
+-    if (on) {
+-      // world (x, y, z) -> (x + u.x * L * (y - g), g + .042, z + u.z * L * (y - g)): a sun/lamp-cast silhouette
+-      const ang = st.shadowAng ?? 0, L = 1.25 * (st.shadowLen ?? 1), ux = Math.cos(ang) * L, uz = -Math.sin(ang) * L, g = st.y;
++    const ap = st.appear ?? 1, g = st.y;
++    const lights = [{ op: (st.castOpacity || 0) * ap, ang: st.shadowAng ?? 0, L: 1.25 * (st.shadowLen ?? 1) }];
++    if (!st.indoors && st.lampCasts) for (const l of st.lampCasts(st.x, st.z)) lights.push({ op: l.op * ap, ang: l.ang, L: l.L });
++    let any = false;
++    root.updateMatrixWorld(true);
++    layers.forEach((ly, i) => {
++      const l = lights[i];
++      // a near-invisible shadow is skipped: it would still claim the stencil and mask a stronger one
++      const on = !!l && !st.indoors && l.op > 0.025;
++      ly.grp.visible = on;
++      if (!on) return;
++      any = true;
++      ly.mat.opacity = l.op;
++      // world (x, y, z) -> (x + u.x * L * (y - g), ground, z + u.z * L * (y - g)): a sun/lamp-cast silhouette
++      const ux = Math.cos(l.ang) * l.L, uz = -Math.sin(l.ang) * l.L;
+       P.set(1, ux, 0, -ux * g,
+-            0, 0, 0, g + 0.042,
++            0, 0, 0, g + 0.042 + i * 0.001,
+             0, uz, 1, -uz * g,
+             0, 0, 0, 1);
+-      root.updateMatrixWorld(true);
+       // skinning lands in the body's local space (its bind inverse), then P x body-world flattens it
+-      for (const c of casts) { c.m.matrixWorld.multiplyMatrices(P, c.src.matrixWorld); c.m.bindMatrixInverse.copy(c.src.bindMatrixInverse); }
+-    }
+-    castG.visible = on;
++      for (const c of ly.meshes) { c.m.matrixWorld.multiplyMatrices(P, c.src.matrixWorld); c.m.bindMatrixInverse.copy(c.src.bindMatrixInverse); }
++    });
++    castG.visible = any;
+   }
+ 
+   function hide() { root.visible = false; castG.visible = false; }
+diff --git a/src/station/main.js b/src/station/main.js
+index c84b292..5d56f47 100644
+--- a/src/station/main.js
++++ b/src/station/main.js
+@@ -918,7 +918,7 @@ function anim(dt,t){
+  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
+  const reflActive=outd&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows;
+  PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive,TOD);
+- LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
++ LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*(outd?Math.max(.6,LGT.shade):LGT.shade);
+  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
+  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
+  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
+@@ -937,7 +937,7 @@ function anim(dt,t){
+  const skyYaw=(Zw&&Zw.skyYaw)||0;
+  TOD.dirForYaw(TOD.lightDir,skyYaw,_wLight);
+  const mapShAng2=Math.atan2(_wLight.z,-_wLight.x);
+- pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE&&castStr>.01;
++ pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE&&castStr>.06;
+  pls.material.map=pmat.map;
+  pls.material.opacity=outd?.44*castStr:0;
+  pls.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
+@@ -1027,7 +1027,7 @@ function anim(dt,t){
+    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
+   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
+   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
+-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
++  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:outd?Math.max(.6,LGT.shade):LGT.shade,lampCasts:(x,z)=>lampCasts(x,z,lampK),castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+   C.update(t,dt,ctx);
+   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
+  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();
+@@ -1112,6 +1112,19 @@ function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeig
+ let FT=16,tabPaused=false;
+ document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
+ const _reflCC=new T.Color();
++// the lamp shadows a companion standing at (x,z) throws: same lamps and falloff as the drifter's
++function lampCasts(x,z,lampK){
++ if(!setCfg.qShadows||MAP!=0||lampK<=.06)return [];
++ const hits=[];
++ for(const L of LT){
++  if(L.dyn&&!(L.cur>.15))continue;
++  const dx=x-L.x,dz=z-L.z,d=Math.hypot(dx,dz),R=(L.R||15)*.95;
++  if(d<.22||d>=R)continue;
++  const fall=1-d/R,s=fall*fall*(L.I||1)*(L.dyn?L.cur:(L.fm||1));
++  if(s>=.04)hits.push({s,op:Math.min(.36,s*.44*lampK),ang:Math.atan2(-dz,dx),L:Math.max(.75,Math.min(2.45,.78+d/Math.max(1.8,L.y||2.6)*.56))});
++ }
++ return hits.sort((a,b)=>b.s-a.s).slice(0,3);
++}
+ function renderPuddleReflections(){
+  if(!(IN<0&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows))return;
+  const bg0=sc.background,fog0=sc.fog;ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha();
+diff --git a/src/station/weather.js b/src/station/weather.js
+index 0926338..f7545bb 100644
+--- a/src/station/weather.js
++++ b/src/station/weather.js
+@@ -38,31 +38,43 @@ function weighted(tab) { let r = Math.random() * Object.values(tab).reduce((a, b
+ const NLAMP = 10;
+ 
+ // Instanced physical raindrop ribbon quad: 3 depth layers (far curtain, mid droplets, near gusts) + lamp illumination
++// where a drop lands (g) and how near that spot is (0 far .. 1 near); shared by drops and splashes so they agree
++const DROP_A = `
++uniform float uT,uFall,uH,uDens,uPersp,uBase;
++uniform vec2 uC,uW;
++void anchor(vec4 s,out vec2 g,out float tier,out float vary){
++  vec2 f=vec2(s.x,s.z)*uW;
++  vec2 v=mod(f-uC+uW*.5,uW)-uW*.5+uC;
++  g=uPersp>.5?v:vec2((v.x/.7071-v.y/.4082)*.5,(-v.x/.7071-v.y/.4082)*.5);
++  vec4 c=projectionMatrix*viewMatrix*vec4(g.x,uBase,g.y,1.);
++  float near=uPersp>.5?1.-smoothstep(10.,30.,distance(vec3(g.x,uBase,g.y),cameraPosition)):clamp(.5-.5*c.y/c.w,0.,1.);
++  tier=clamp(near+(fract(s.w*17.31)-.5)*.2,0.,1.);
++  vary=(.86+.28*fract(s.w*37.17))*mix(.74,1.38,tier);
++}`;
+ const DROP_V = `
+ attribute vec4 aSeed;
+-uniform float uT,uFall,uLen,uH,uDens,uPersp,uBase;
+-uniform vec2 uWind,uC,uW;
++uniform float uLen,uBlack;
++uniform vec2 uWind;
+ uniform vec3 uCamR;
+ uniform vec3 uLamp[${NLAMP}],uLCol[${NLAMP}];
+-varying float vA,vTier;
++varying float vA,vTier,vBlk;
+ varying vec2 vUv;
+ varying vec3 vLit;
++${DROP_A}
+ void main(){
+   vUv=uv;
+-  float tier=fract(aSeed.w*17.31); // 0..0.45 far curtain, 0.45..0.85 mid drops, 0.85..1.0 near gusts
++  vec2 g; float tier,vary;
++  anchor(aSeed,g,tier,vary);
+   vTier=tier;
+-  float speedMul=mix(.74,1.38,tier*tier);
+-  float vary=(.86+.28*fract(aSeed.w*37.17))*speedMul;
++  vBlk=step(fract(aSeed.w*91.7),uBlack);
+   float ph=fract(aSeed.y-uT*uFall*vary/uH);
+   float y=ph*uH;
+-  vec2 f=vec2(aSeed.x,aSeed.z)*uW;
+-  vec2 v=mod(f-uC+uW*.5,uW)-uW*.5+uC;
+   vec2 gustJit=uWind*(.85+.3*sin(uT*2.1+aSeed.x*9.+aSeed.z*7.));
+-  vec2 xz=(uPersp>.5?v:vec2((v.x/.7071-v.y/.4082)*.5,(-v.x/.7071-v.y/.4082)*.5))+gustJit*y;
++  vec2 xz=g+gustJit*y;
+   vec3 baseP=vec3(xz.x,uBase+y,xz.y);
+   vec3 streakDir=normalize(vec3(gustJit.x,1.,gustJit.y));
+-  float len=uLen*mix(.78,1.72,tier)*(.85+.3*fract(aSeed.w*53.1));
+-  float wid=mix(.044,.092,tier*tier)*(uPersp>.5?.72:1.);
++  float len=uLen*(1.-.3*vBlk)*mix(.55,1.7,tier)*(.85+.3*fract(aSeed.w*53.1));
++  float wid=mix(.03,.1,tier*tier)*(uPersp>.5?.72:1.)*(1.+.3*vBlk);
+   // uv.y = 0 at leading bottom drop head, uv.y = 1 at trailing top tail
+   vec3 p=baseP+streakDir*(uv.y*len)+uCamR*((uv.x-.5)*wid);
+   // Accumulate warm scatter from nearby street/window/beacon lights
+@@ -73,7 +85,7 @@ void main(){
+     lit+=uLCol[i]/(1.+d2*.11);
+   }
+   vLit=min(vec3(1.4),lit);
+-  vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.88,1.,ph))*mix(.38,.95,tier);
++  vA=smoothstep(0.,.006,ph)*(1.-smoothstep(.88,1.,ph))*mix(.25,1.,tier);
+   if(uPersp>.5){float d=length(p-cameraPosition);vA*=smoothstep(3.5,10.,d)*mix(1.,.32,smoothstep(16.,40.,d));}
+   if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);vA=0.;return;}
+   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+@@ -81,8 +93,8 @@ void main(){
+ 
+ const DROP_F = `
+ uniform vec3 uColor;
+-uniform float uAlpha;
+-varying float vA,vTier;
++uniform float uAlpha,uBlackA;
++varying float vA,vTier,vBlk;
+ varying vec2 vUv;
+ varying vec3 vLit;
+ void main(){
+@@ -93,70 +105,40 @@ void main(){
+   float head=smoothstep(.26,.04,vUv.y)*(1.-smoothstep(0.,.04,vUv.y))*.55;
+   float tailFade=pow(1.-vUv.y,1.35);
+   float a=(core*tailFade+head*core)*vA*uAlpha;
++  if(vBlk>.5) a=(core*tailFade+head*core)*vA*uBlackA;
+   if(a<.012) discard;
+-  vec3 col=uColor*(1.+head*.45)+vLit*(.75+.45*head);
++  if(vBlk>.5){ // oily black drop with a thin cool glint down one edge
++    float rim=smoothstep(.08,.4,.5-vUv.x)*(1.-vUv.y);
++    gl_FragColor=vec4(mix(vec3(.012,.01,.018),vec3(.34,.37,.48)+vLit*.5,rim*.8),min(1.,a*1.6));
++    return;
++  }
++  vec3 col=mix(vec3(.34,.45,.58),uColor,.3+.7*vTier)*(1.+head*.45)+vLit*(.75+.45*head);
+   gl_FragColor=vec4(col,min(1.,a*(1.+dot(vLit,vec3(.25)))));
+ }`;
+ 
+-const BLK_V = `
+-attribute vec4 aSeed;
+-uniform float uT,uH,uDens,uPersp,uBase,uPPU;
+-uniform vec2 uWind,uC,uW;
+-varying float vNear,vA;
+-void main(){
+-  float near=fract(aSeed.w*13.31);
+-  float ph=fract(aSeed.y-uT*(13.+9.*near+3.*fract(aSeed.w*71.))/uH);
+-  float y=ph*uH;
+-  vec2 f=vec2(aSeed.x,aSeed.z)*uW;
+-  vec2 v=mod(f-uC+uW*.5,uW)-uW*.5+uC;
+-  vec2 xz=(uPersp>.5?v:vec2((v.x/.7071-v.y/.4082)*.5,(-v.x/.7071-v.y/.4082)*.5))+uWind*y;
+-  xz.x+=sin(uT*1.7+aSeed.w*40.)*.09;
+-  vNear=near; vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.9,1.,ph));
+-  gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,uBase+y,xz.y,1.);
+-  float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
+-  gl_PointSize=min(48.,(.28+.48*near*near)*ppu);
+-  if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;}
+-}`;
+-const BLK_F = `
+-uniform float uAlpha; varying float vNear,vA;
+-void main(){
+-  vec2 c=gl_PointCoord-.5;
+-  float w=.05+.13*smoothstep(-.45,.3,c.y);
+-  float body=1.-smoothstep(w*.6,w,abs(c.x));
+-  body*=smoothstep(-.5,-.2,c.y)*(1.-smoothstep(.34,.46,c.y));
+-  if(body<.02) discard;
+-  float rim=smoothstep(.02,.1,-c.x)*smoothstep(0.,.25,c.y);
+-  vec3 col=mix(vec3(.012,.01,.018),vec3(.34,.37,.48),rim*.8);
+-  gl_FragColor=vec4(col,body*vA*uAlpha*(.6+.4*vNear));
+-}`;
+-
+ const SPL_V = `
+ attribute vec4 aSeed;
+-uniform float uT,uPPU,uDens,uAlpha,uSize,uPersp,uBase;
+-uniform vec2 uC,uW;
++uniform float uPPU,uAlpha,uSize;
+ uniform vec4 uClip;
+ uniform vec3 uLamp[${NLAMP}],uLCol[${NLAMP}];
+ varying float vPh,vA;
+ varying vec3 vLit;
++${DROP_A}
+ void main(){
+-  float rate=.95+.85*fract(aSeed.w*31.7);
+-  float t=aSeed.z+uT*rate;
+-  float ph=fract(t);
+-  float cyc=floor(t);
+-  vec2 j=vec2(fract(sin((cyc+aSeed.w*91.)*12.9898)*43758.5453),fract(sin((cyc+aSeed.w*57.)*78.233)*24634.6345));
+-  vec2 f=fract(aSeed.xy+j)*uW;
+-  vec2 v=mod(f-uC+uW*.5,uW)-uW*.5+uC;
+-  float x=uPersp>.5?v.x:(v.x/.7071-v.y/.4082)*.5;
+-  float z=uPersp>.5?v.y:(-v.x/.7071-v.y/.4082)*.5;
++  vec2 g; float tier,vary;
++  anchor(aSeed,g,tier,vary);
++  float fall=fract(aSeed.y-uT*uFall*vary/uH);
++  float ph=(1.-fall)*uH/(uFall*vary)/.34; // seconds since impact / splash life
++  float x=g.x,z=g.y;
+   vec3 wp=vec3(x,uBase+.04,z);
+   vec3 lit=vec3(0.);
+   for(int i=0;i<${NLAMP};i++){vec3 dl=wp-uLamp[i];lit+=uLCol[i]/(1.+dot(dl,dl)*.14);}
+   vLit=min(vec3(1.3),lit);
+-  vPh=ph; vA=uAlpha*(1.-ph)*(1.-ph*.65);
+-  if(aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
++  vPh=ph; vA=uAlpha*(1.-ph)*(1.-ph*.65)*mix(.4,1.,tier);
++  if(ph>=1.||aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+   float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
+-  gl_PointSize=min(72.,uSize*ppu*(.22+.78*ph));
++  gl_PointSize=min(72.,uSize*mix(.55,1.15,tier)*ppu*(.22+.78*ph));
+ }`;
+ const SPL_F = `
+ uniform vec3 uColor; uniform float uSquash,uBlack; varying float vPh,vA; varying vec3 vLit;
+@@ -260,6 +242,8 @@ export function createWeather({ T, sc, FXK }) {
+   W.strike = (near = true) => strike(clockT, near);
+ 
+   // ---- instanced raindrop ribbon quads + ground splashes + windborne debris ----
++  const rainSeed = new Float32Array(Math.max(FXK.rn, 1) * 4);
++  for (let i = 0; i < rainSeed.length; i++) rainSeed[i] = Math.random();
+   const drops = FXK.rn > 0 ? (() => {
+     const n = FXK.rn, base = new T.PlaneGeometry(1, 1);
+     const g = new T.InstancedBufferGeometry();
+@@ -267,11 +251,9 @@ export function createWeather({ T, sc, FXK }) {
+     g.attributes.position = base.attributes.position;
+     g.attributes.uv = base.attributes.uv;
+     g.instanceCount = n;
+-    const seed = new Float32Array(n * 4);
+-    for (let i = 0; i < n * 4; i++) seed[i] = Math.random();
+-    g.setAttribute('aSeed', new T.InstancedBufferAttribute(seed, 4));
++    g.setAttribute('aSeed', new T.InstancedBufferAttribute(rainSeed, 4));
+     const u = {
+-      uT: { value: 0 }, uFall: { value: 26.5 }, uLen: { value: 1.55 }, uH: { value: H }, uDens: { value: 0 }, uAlpha: { value: .65 },
++      uT: { value: 0 }, uFall: { value: 26.5 }, uBlack: { value: 0 }, uBlackA: { value: 0 }, uLen: { value: 1.55 }, uH: { value: H }, uDens: { value: 0 }, uAlpha: { value: .65 },
+       uPersp: { value: 0 }, uBase: { value: 0 }, uCamR: { value: camRight },
+       uWind: { value: new T.Vector2() }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) },
+       uColor: { value: new T.Color(0xb4cae0) }, uLamp: { value: lampPos }, uLCol: { value: lampCol }
+@@ -281,26 +263,12 @@ export function createWeather({ T, sc, FXK }) {
+     return { m, u };
+   })() : null;
+ 
+-  const blk = FXK.rn > 0 ? (() => {
+-    const n = Math.round(FXK.rn * 1.4), seed = new Float32Array(n * 4);
+-    for (let i = 0; i < n * 4; i++) seed[i] = Math.random();
+-    const g = new T.BufferGeometry();
+-    g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
+-    g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
+-    const u = { uT: { value: 0 }, uH: { value: H * UPH }, uDens: { value: 0 }, uAlpha: { value: 1 }, uPersp: { value: 0 }, uBase: { value: 0 },
+-      uPPU: { value: 40 }, uWind: { value: new T.Vector2() }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) } };
+-    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: u, vertexShader: BLK_V, fragmentShader: BLK_F, transparent: true, depthWrite: false }));
+-    m.frustumCulled = false; m.visible = false; m.renderOrder = 11; sc.add(m);
+-    return { m, u };
+-  })() : null;
+-
+   const splash = FXK.sp > 0 ? (() => {
+-    const n = FXK.sp, pos = new Float32Array(n * 3), seed = new Float32Array(n * 4);
+-    for (let i = 0; i < n * 4; i++) seed[i] = Math.random();
++    const n = rainSeed.length / 4, pos = new Float32Array(n * 3);
+     const g = new T.BufferGeometry();
+     g.setAttribute('position', new T.BufferAttribute(pos, 3));
+-    g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
+-    const u = { uT: { value: 0 }, uPPU: { value: 40 }, uDens: { value: 0 }, uAlpha: { value: .58 }, uSize: { value: 1.38 },
++    g.setAttribute('aSeed', new T.BufferAttribute(rainSeed, 4));
++    const u = { uFall: { value: 26.5 }, uH: { value: H }, uT: { value: 0 }, uPPU: { value: 40 }, uDens: { value: 0 }, uAlpha: { value: .58 }, uSize: { value: 1.38 },
+       uPersp: { value: 0 }, uBase: { value: 0 }, uSquash: { value: .577 }, uBlack: { value: 0 }, uClip: { value: new T.Vector4() },
+       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 40) }, uColor: { value: new T.Color(0xc0d6e8) },
+       uLamp: { value: lampPos }, uLCol: { value: lampCol } };
+@@ -322,7 +290,7 @@ export function createWeather({ T, sc, FXK }) {
+     return { m, u };
+   })() : null;
+ 
+-  W.fxMeshes = [drops?.m, blk?.m, splash?.m, debris?.m].filter(Boolean);
++  W.fxMeshes = [drops?.m, splash?.m, debris?.m].filter(Boolean);
+ 
+   // ---- sound: rain hiss / patter / low roar, and thunder ----
+   let A = null;
+@@ -418,36 +386,23 @@ export function createWeather({ T, sc, FXK }) {
+         const u = drops.u, h = pc ? H : H * UPH;
+         u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.22);
+         u.uAlpha.value = (pc ? .68 : .86) * (.48 + .52 * rn) * (1 + W.flash * .55);
+-        u.uColor.value.setHex(0xbfd4ea).lerp(oil, W.black);
++        u.uColor.value.setHex(0xbfd4ea); u.uBlack.value = W.black; u.uBlackA.value = Math.min(1, .55 + .45 * rn);
+         u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.85 + .95 * rn) * (pc ? .65 : 1);
+         u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? Math.min(floor, pc.cam.position.y - 12) : 0;
+         u.uC.value.set(cu, pc ? cv : cv - h * .5);
+         if (pc) u.uW.value.set(34, 34); else u.uW.value.set(2 * ctx.hw + 6, 2 * ctx.hh + h + 6);
+-        u.uAlpha.value *= 1 - .85 * W.black;
+-      }
+-    }
+-    if (blk) {
+-      blk.m.visible = on && W.black > .02;
+-      if (blk.m.visible) {
+-        const u = blk.u, h = pc ? H : H * UPH;
+-        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * (.85 + .2 * Math.sin(t * .53))); u.uAlpha.value = Math.min(1, W.black * 1.4);
+-        u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uH.value = h;
+-        u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? Math.min(floor, pc.cam.position.y - 12) : 0;
+-        u.uPPU.value = pc ? pc.ppu : ctx.ppu;
+-        u.uC.value.set(cu, pc ? cv : cv - h * .5);
+-        if (pc) u.uW.value.set(30, 30); else u.uW.value.set(2 * ctx.hw + 6, 2 * ctx.hh + h + 6);
+       }
+     }
+     if (splash) {
+       splash.m.visible = on && W.wet > .18 && !(pc && !pc.ground);
+       if (splash.m.visible) {
+         const u = splash.u, c = pc && to.splash;
+-        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.12); u.uAlpha.value = (pc ? .44 : .52) * Math.min(1, W.wet);
++        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.22); u.uAlpha.value = (pc ? .44 : .52) * Math.min(1, W.wet);
+         u.uColor.value.setHex(0xc4daf0).lerp(ink, W.black); u.uBlack.value = W.black; u.uAlpha.value = Math.min(1, u.uAlpha.value * (1 + W.black));
+         u.uPersp.value = pc ? 1 : 0; u.uPPU.value = pc ? pc.ppu : ctx.ppu; u.uSquash.value = pc ? .34 : .577;
+-        u.uSize.value = pc ? .48 : 1.04; u.uC.value.set(cu, cv);
++        u.uSize.value = pc ? .48 : 1.04; u.uC.value.set(cu, pc ? cv : cv - H * UPH * .5); // same window as the drops
+         if (c) u.uClip.value.set(c[0], c[1], c[2], c[3]); else u.uClip.value.set(-1e9, -1e9, 1e9, 1e9);
+-        if (pc) u.uW.value.set(26, 26); else u.uW.value.set(2 * ctx.hw + 4, 2 * ctx.hh + 4);
++        if (pc) u.uW.value.set(34, 34); else u.uW.value.set(2 * ctx.hw + 6, 2 * ctx.hh + H * UPH + 6);
+       }
+     }
+     if (debris) {
