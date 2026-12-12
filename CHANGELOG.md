@@ -3,6 +3,14 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-12] — Live 3D Shu and Bimo (`feature/improvements-wave2`, not merged)
+
+- Shu and Bimo now load `assets/companion/final/shu.glb` and `Bimo.glb` (rigged, 6 clips each) and animate live. The behaviour code is unchanged; `assets/companion/model3d.js` draws the state it produces.
+- **Lighting**: Lambert materials; each frame the drifter material's colour and emissive tint are copied in, so night, rooms and lamps grade them like the drifter. Coat colours come from the vertex colours.
+- **Shadows**: soft ground blob kept; the cast shadow is the animated body flattened along the drifter's shadow angle, same opacity and stencil rule, off indoors; puddle reflections still mirror the body.
+- `?sprites` (or `?v1`) restores the Blender sprite frames; if a GLB fails to load, sprites are used automatically.
+- Added `lib/GLTFLoader.js` (three r128 examples build, no new dependency).
+
 ## [2026-12-11] — Wave 2 part 1 + Wave 3 code items (`feature/improvements-wave2`, not merged)
 
 ### Enemies

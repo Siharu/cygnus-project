@@ -21,6 +21,7 @@ Updated: 2026-12-10.
   - Checkpoint booth: moved `drawer_unit_se_closed` + desk lamp flush against the left wall, completely clearing the exit door.
   - Water tower pump room: repositioned `valve_wheel_back`, `conduit_straight_back`, and `junction_box_left` onto clear visible wall spans.
   - Hub interior floor tiles (`interiors_hub.js`): sealed floor-tile notches and hairline seams with slight quad overlap, tighter UV trim, and dark sub-floor backing.
+- [x] **Shu & Bimo live 3D (default)**: rigged GLBs drawn in place of the sprites, with the drifter's lighting tint and flattened cast shadow (`assets/companion/model3d.js`). `?sprites` restores the sprites; GLB load failure falls back to them. Size/animation speeds are first-pass; check by eye.
 - [x] **Shu & Bimo Blender v2 Sprites + Utility Brain Default**
   - Flipped Shu v2 (176 frames) and Bimo v2 (170 frames) Blender sprite packs to default ON (`?v1` fallback), added `{ willReadFrequently: true }` to eliminate GPU readback stalls during load, and enabled the A* utility brain (`brainOn`) by default (`?nobrain` fallback).
 - [x] **Daylight HUD Legibility**

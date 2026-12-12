@@ -28,6 +28,12 @@
 import { loadShuFrames } from './companion_assets.js';
 import { createBrainDriver } from './brain_driver.js';
 import { separate } from './nav.js';
+import { USE_3D, loadGLB, stubFrames, createRig, yawOfDir } from './model3d.js';
+
+const MODEL_URL = new URL('./final/shu.glb', import.meta.url).href;
+const MODEL_HEIGHT = 0.66;   // standing height of the 3D Shu in world units (matches the sprite Shu)
+// ground speed each clip's paws were animated for, so the feet do not skate
+const MODEL_SPEEDS = { walk: 1.6, trot: 3.4, run: 5.6 };
 
 const PPU = 120;          // source pixels per world unit: raise it and Shu gets smaller
 const RADIUS = 0.28;      // collision radius
@@ -49,12 +55,19 @@ const dirOf = (dx, dz) => { // same screen-space direction maths the player uses
 };
 
 export async function createCompanion(opts) {
+  if (USE_3D) {
+    try {
+      const gltf = await loadGLB(opts.T, MODEL_URL);
+      const rig = createRig({ T: opts.T, sc: opts.sc, gltf, height: MODEL_HEIGHT, pmat: opts.pmat, speeds: MODEL_SPEEDS });
+      return createShu({ ...opts, frames: stubFrames(), rig });
+    } catch (e) { console.warn('3D Shu unavailable, using sprites', e); }
+  }
   const frames = await loadShuFrames(opts.T, opts.onProgress);
   return createShu({ ...opts, frames });
 }
 
 // split out from createCompanion so the behaviour can be driven without loading any images
-export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
+export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }) {
   // start with a blank texture (like the player) so the material compiles with a map slot
   const blank = document.createElement('canvas'); blank.width = blank.height = 1;
   const blankTex = new T.CanvasTexture(blank); blankTex.magFilter = blankTex.minFilter = T.NearestFilter;
@@ -364,7 +377,33 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
     finish(ctx, t, dt, hop, breathe, pick);
   }
 
+  // which of the model's six clips shows the current behaviour
+  function clipFor() {
+    if (mode === 'move' && sp > 0.4) return running ? 'run' : sp > 2.8 ? 'trot' : 'walk';
+    if (act === 'startle') return 'meow';
+    if (act === 'sit' || act === 'purr' || act === 'groom' || act === 'sleep') return 'sit';
+    return 'idle';
+  }
+
+  function finish3D(ctx, dt, hop) {
+    const K = (ctx.scale || 1) * (0.55 + 0.45 * (1 - Math.pow(1 - appear, 3)));
+    const EL = ctx.elev ? ctx.elev(c.x, c.z) : 0;
+    const moving = mode === 'move' && sp > 0.4;
+    rig.update(dt, {
+      x: c.x, z: c.z, y: EL + hop * K, K,
+      face: moving ? Math.atan2(hx, hz) : yawOfDir(viewDir),
+      clip: clipFor(), once: act === 'startle', speed: moving ? sp : 0, appear,
+      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors,
+    });
+    const sleeping = act === 'sleep' || act === 'wake';
+    sh.visible = true;
+    sh.position.set(c.x, 0.035 + EL, c.z);
+    sh.scale.set((sleeping ? 1.5 : 1.15) * K, 0.62 * K, 1);
+    sh.material.opacity = 0.82 * (ctx.shade == null ? 1 : ctx.shade) * appear * Math.max(0.35, 1 - hop * 2.5);
+  }
+
   function finish(ctx, t, dt, hop, breathe, pick) {
+    if (rig) return finish3D(ctx, dt, hop);
     if (!pick) return;
     const f = pick.f;
     if (!f) return;
@@ -403,11 +442,12 @@ export function createShu({ T, sc, pmat, frames, rnd = Math.random }) {
 
   return {
     update,
-    mesh,
+    mesh: rig ? rig.root : mesh,
     sh,
-    castSh,
+    castSh: rig ? rig.castG : castSh,
     pet,
-    hide() { mesh.visible = sh.visible = castSh.visible = false; },
+    rig,
+    hide() { mesh.visible = sh.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },
   };
 }

@@ -15,6 +15,10 @@
 import { loadBimoFrames } from './bimo_assets.js';
 import { createBrainDriver } from './brain_driver.js';
 import { separate } from './nav.js';
+import { USE_3D, loadGLB, stubFrames, createRig, yawOfDir } from './model3d.js';
+
+const MODEL_URL = new URL('./final/Bimo.glb', import.meta.url).href;
+const MODEL_SPEEDS = { walk: 1.7, trot: 3.6, run: 6.4 };
 
 const BODY_HEIGHT = 1.18;       // target visible body height in world units; larger than Shu
 const COLLISION_RADIUS = 0.42;
@@ -29,11 +33,18 @@ const dirOf = (dx, dz) => {
 };
 
 export async function createBimo(opts) {
+  if (USE_3D) {
+    try {
+      const gltf = await loadGLB(opts.T, MODEL_URL);
+      const rig = createRig({ T: opts.T, sc: opts.sc, gltf, height: BODY_HEIGHT, pmat: opts.pmat, speeds: MODEL_SPEEDS });
+      return createBimoActor({ ...opts, frames: stubFrames(), rig });
+    } catch (e) { console.warn('3D Bimo unavailable, using sprites', e); }
+  }
   const frames = await loadBimoFrames(opts.T, opts.onProgress);
   return createBimoActor({ ...opts, frames });
 }
 
-export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
+export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.random }) {
   const blank = document.createElement('canvas');
   blank.width = blank.height = 1;
   const blankTexture = new T.CanvasTexture(blank);
@@ -425,7 +436,34 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
     finish(ctx, t, dt, hop, breathe, pick);
   }
 
+  // which of the model's six clips shows the current behaviour
+  function clipFor() {
+    if (mode === 'move' && speed > 0.4) return running ? 'run' : speed > 3 ? 'trot' : 'walk';
+    if (act === 'trot') return 'trot';
+    if (act === 'burst') return 'run';
+    if (act === 'alert' && actT < 0.9) return 'bark';
+    if (act === 'sit' || act === 'down') return 'sit';
+    return 'idle';
+  }
+
+  function finish3D(ctx, dt, hop) {
+    const K = (ctx.scale || 1) * (0.55 + 0.45 * (1 - Math.pow(1 - appear, 3)));
+    const elevation = ctx.elev ? ctx.elev(c.x, c.z) : 0;
+    const moving = (mode === 'move' && speed > 0.4) || act === 'trot' || act === 'burst';
+    rig.update(dt, {
+      x: c.x, z: c.z, y: elevation + hop * K, K,
+      face: moving ? Math.atan2(headingX, headingZ) : yawOfDir(dir),
+      clip: clipFor(), once: act === 'alert', speed: moving ? Math.max(speed, 1.5) : 0, appear,
+      castOpacity: ctx.castOpacity, shadowAng: ctx.shadowAng, shadowLen: ctx.shadowLen, indoors: ctx.indoors,
+    });
+    shadow.visible = true;
+    shadow.position.set(c.x, 0.035 + elevation, c.z);
+    shadow.scale.set(1.55 * K, 0.88 * K, 1);
+    shadow.material.opacity = 0.78 * (ctx.shade == null ? 1 : ctx.shade) * appear * Math.max(0.35, 1 - hop * 2);
+  }
+
   function finish(ctx, t, dt, hop, breathe, pick) {
+    if (rig) return finish3D(ctx, dt, hop);
     if (!pick || !pick.f) return;
     const f = pick.f;
     if (!mesh.visible) mesh.visible = shadow.visible = true;
@@ -470,11 +508,12 @@ export function createBimoActor({ T, sc, pmat, frames, rnd = Math.random }) {
 
   return {
     update,
-    mesh,
+    mesh: rig ? rig.root : mesh,
     sh: shadow,
-    castSh,
+    castSh: rig ? rig.castG : castSh,
     pet,
-    hide() { mesh.visible = shadow.visible = castSh.visible = false; },
+    rig,
+    hide() { mesh.visible = shadow.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() {
       return { mode, act, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move', brain: driver.debug };
     }
