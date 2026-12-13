@@ -104,7 +104,7 @@ export function createGame(api) {
       story.record({ id: 'ex-' + q.n, cat: loc === 'station' && /cottage/i.test(q.n) ? 'Evidence' : 'Places', title: q.n, text: q.note, location: loc, threads: /cottage/i.test(q.n) ? ['m1'] : loc === 'city' ? ['m2'] : [] });
       if (loc === 'city') { story.place('city', 'verified', { source: 'My own observation' }); story.record({ id: 'city', cat: 'Places', title: 'Ruined city beyond the tree line', text: 'There is a ruined city here. The station map shows forest. I do not know why.', location: 'city', status: 'field-verified', threads: ['m2'] }); if ('OP-09' in S().done) story.flag('cityRecorded'); else story.S.flags.cityRecorded = true; story.sync(); }
     },
-    broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported' }); },
+    broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported', disposition: 'sent' }); },
     palVisible(n) { const d = S().done; if (n === 'Bimo' && S().bimoExp) return false; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
     palWith: n => S().companion === n,
     huskNear: () => (scentAlertT > 0 && enc.active) ? { dist: Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z) } : null,

@@ -1,7 +1,19 @@
 // ===== STORY CORE — state, rules and saves. No DOM, no Three.js (tested with node).
 import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS } from './content.js';
 
-export const SAVE_VERSION = 1, BUILD = 'act1-2026.11.30';
+export const SAVE_VERSION = 2, BUILD = 'act1-2026.11.30';
+// ---- the Logbook is one book of 509 pages. 9 are strictly the Drifter's own information (so a Drifter who finds the book after a death
+// can recover it); the other 500 hold notes. Note count is unlimited, several notes share a page (docs/WNCORE_SPEC section 3.3).
+export const BOOK_PAGES = 509, OWN_PAGES = 9, NOTE_PAGES = BOOK_PAGES - OWN_PAGES;
+// OPEN (spec section 9, question 3): how many notes fit on a page is not decided. 3 is the spec's suggestion for text notes.
+// A sketch or a map takes a whole page. Change only this number once it is decided.
+export const NOTES_PER_PAGE = 3;
+export const DISPOSITIONS = ['sent', 'private', 'later'];       // a note's disposition is one of these, or null (never asked)
+export const KEYPRESS_KINDS = ['creature', 'animal', 'person']; // notes the player writes with a key press
+export const pageCost = n => n && (n.kind === 'sketch' || n.kind === 'map') ? 1 : 1 / NOTES_PER_PAGE;
+const r6 = x => Math.round(x * 1e6) / 1e6;
+export const pagesUsed = notes => r6(notes.reduce((a, n) => a + (Number.isFinite(n.pages) && n.pages > 0 ? n.pages : pageCost(n)), 0));
+export const bookState = S => { const used = pagesUsed(S.notes); return { total: BOOK_PAGES, own: OWN_PAGES, notePages: NOTE_PAGES, used, left: Math.max(0, r6(NOTE_PAGES - used)), full: used >= NOTE_PAGES }; };
 export const BAG_SLOTS = 12, STACK = 5, SLOTS = ['slot1', 'slot2', 'slot3'];
 export const BIMO_EXP_AREAS = ['meadow', 'silvan', 'overlook', 'city'];
 export const BIMO_SCAVENGE_POOL = [
@@ -69,6 +81,7 @@ const RANK = { unknown: 0, reported: 1, scouted: 2, visited: 3, verified: 4 };
 
 export function fresh() {
   return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [],
+    book: { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 },
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
     companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings(),
     time: { day: 0, hour: 7.4 } };
@@ -95,8 +108,12 @@ export function createStory(state = fresh(), on = () => {}) {
   function record(e) {
     const old = S.notes.find(n => n.id === e.id);
     if (old) return old;
-    const n = Object.assign({ cat: 'Field notes', source: 'My own observation', status: 'observed', event: null, received: S.play, location: null, threads: [], pinned: false, memo: '' }, e);
-    S.notes.push(n); emit('note', n); return n;
+    const n = Object.assign({ cat: 'Field notes', source: 'My own observation', status: 'observed', event: null, received: S.play, location: null, threads: [], pinned: false, memo: '', kind: null, disposition: null }, e);
+    // disposition: 'sent' (WNCORE has it), 'private' (kept by the Drifter), 'later' (waiting), null (never asked). WNCORE messages and
+    // our own transmissions are written already shared, so they pass 'sent'.
+    if (!DISPOSITIONS.includes(n.disposition)) n.disposition = null;
+    if (!Number.isFinite(n.pages) || n.pages <= 0) n.pages = pageCost(n);
+    S.notes.push(n); S.book ||= { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 }; S.book.used = pagesUsed(S.notes); emit('note', n); return n;
   }
   function hypothesis(mystery, text, cites) {
     if (!text.trim() || !cites.length) return null;
@@ -196,7 +213,7 @@ export function createStory(state = fresh(), on = () => {}) {
     if (S.msgs.some(m => m.id === key)) return;
     const d = MESSAGES[key];
     S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false });
-    record({ id: 'msg-' + key, cat: 'Reports', title: d.title, text: d.body, source: d.from, status: 'reported', threads: key === 'hq_three' ? ['m1'] : /city|region/.test(key) ? ['m2'] : [] });
+    record({ id: 'msg-' + key, cat: 'Reports', title: d.title, text: d.body, source: d.from, status: 'reported', disposition: 'sent', threads: key === 'hq_three' ? ['m1'] : /city|region/.test(key) ? ['m2'] : [] });
     emit('message', key);
   }
   function draft(m) {
@@ -221,7 +238,7 @@ export function createStory(state = fresh(), on = () => {}) {
   const isCityReport = m => m.type !== 'reply' && m.attach.some(a => S.notes.find(n => n.id === a)?.location === 'city');
   function onSent(m) {
     m.state = 'Sent'; m.sentAt = S.play;
-    record({ id: 'tx-' + m.id, cat: 'Transmissions', title: m.title, text: m.observation, source: 'My transmission', status: m.status });
+    record({ id: 'tx-' + m.id, cat: 'Transmissions', title: m.title, text: m.observation, source: 'My transmission', status: m.status, disposition: 'sent' });
     if (m.type === 'station') { flag('stationReport'); after(4, 'in', 'hq_three'); after(3, 'ack', m.id); }
     else if (isCityReport(m)) { flag('fieldReport'); after(4, 'ack', m.id); after(5, 'in', 'hq_ack'); after(18, 'in', 'hq_city'); }
     else { after(6, 'ack', m.id); if (m.replyKey === 'ask') after(8, 'in', 'hq_ask'); }
@@ -239,7 +256,7 @@ export function createStory(state = fresh(), on = () => {}) {
     }
   }
 
-  return { get S() { return S; }, load(s) { S = s; sync(); }, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync };
+  return { get S() { return S; }, load(s) { S = s; sync(); }, book: () => bookState(S), flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync };
 }
 
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------
@@ -260,7 +277,17 @@ export function migrate(s) {
     hour: t && Number.isFinite(+t.hour) ? (((+t.hour) % 24) + 24) % 24 : 7.4,
   };
   const uniq = a => [...new Map(a.map(x => [x.id, x])).values()];
-  out.notes = uniq(out.notes); out.msgs = uniq(out.msgs); out.saveVersion = SAVE_VERSION;
+  out.notes = uniq(out.notes); out.msgs = uniq(out.msgs);
+  // version 2: every note gains disposition, kind and pages; the save gains the page counter. Nothing is dropped, and old notes are not
+  // asked about retroactively (disposition stays null) except those WNCORE already has.
+  out.notes = out.notes.map(n => {
+    const id = String(n.id), kind = KEYPRESS_KINDS.includes(n.kind) || n.kind === 'sketch' || n.kind === 'map' ? n.kind : /^husk-/.test(id) ? 'creature' : id === 'figure' ? 'person' : null;
+    return { ...n, kind,
+      disposition: DISPOSITIONS.includes(n.disposition) ? n.disposition : /^(msg-|tx-|radio-)/.test(id) ? 'sent' : null,
+      pages: Number.isFinite(n.pages) && n.pages > 0 ? n.pages : pageCost({ kind }) };
+  });
+  out.book = { total: BOOK_PAGES, reserved: OWN_PAGES, used: pagesUsed(out.notes) };
+  out.saveVersion = SAVE_VERSION;
   return out;
 }
 export function createSaves(storage, prefix = 'drifter.') {
