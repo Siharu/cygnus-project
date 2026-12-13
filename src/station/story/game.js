@@ -68,7 +68,8 @@ export function createGame(api) {
       if (!pending || S().play > pending.until || ui.screen || radio.isOpen || a.busy || a.open) return false;
       const id = pending.id; pending = null;
       const n = story.noteSubject(id, { location: locOf(a) });
-      if (n) ui.open('decide', { id: n.id });
+      if (n && id.startsWith('animal-')) ui.notify('Noted: ' + (n.title || 'an animal') + '.'); // ambient wildlife: write it down, no send prompt (still sendable from the book page)
+      else if (n) ui.open('decide', { id: n.id });
       return !!n;
     },
     transmission(id) { if (!game.canOpen()) return false; ui.close(); api.closeOld(); return radio.open(id); },

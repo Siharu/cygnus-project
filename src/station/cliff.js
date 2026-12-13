@@ -258,7 +258,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const wing = up => tex(canvas(32, 16, g => { g.strokeStyle = '#0b0d1c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(2, up ? 3 : 11); g.quadraticCurveTo(10, up ? 5 : 6, 16, 9); g.quadraticCurveTo(22, up ? 5 : 6, 30, up ? 3 : 11); g.stroke(); }));
   const wings = [wing(true), wing(false)];
   const birds = Array.from({ length: 9 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wings[0], transparent: true, depthWrite: false, fog: false })); s.userData = { dx: -i * 4.2 + rr(-2, 2), dy: Math.abs(i - 4) * -1.1 + rr(-1, 1), dz: rr(-6, 6), ph: R() * 9 }; s.scale.set(2.6, 1.3, 1); grp.add(s); return s; });
-  const flies = Array.from({ length: 70 }, () => [rr(-18, 20), rr(-3, 2.6), rr(-7, 13), R() * 9]);
+  const flies = Array.from({ length: 70 }, () => [rr(-16, 16), rr(.3, 3), rr(1, 17), R() * 9]);   // over the ledge where the drifter walks, so they drift past as you move
   const flyG = new T.BufferGeometry(); flyG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(flies.length * 3), 3));
   const flyP = new T.Points(flyG, new T.PointsMaterial({ map: radial('220,255,150'), color: 0xffffff, size: .34, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending })); flyP.frustumCulled = false; grp.add(flyP);
 
@@ -354,8 +354,11 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       g.strokeStyle = '#080b0d'; g.lineWidth = w; g.beginPath(); g.moveTo(-10, -10); g.quadraticCurveTo(ex * .55, ey * .2, ex, ey); g.stroke();
       for (let i = 0; i < 190; i++) { const t = .12 + R() * .9, x = 2 * (1 - t) * t * ex * .55 + t * t * ex, y = 2 * (1 - t) * t * ey * .2 + t * t * ey, sp = 28 * (1.15 - t * .7); leaf(x + rr(-sp, sp), y + rr(-sp * .4, sp), rr(5, 11)); } }
     for (let i = 0; i < 650; i++) { const a = R() * R(); leaf(a * 300 + rr(-10, 30), R() * R() * 130 * (1 - a) + rr(-8, 10), rr(7, 14)); } });
-  const boughs = [-1, 1].map(side => { const t = tex(bough(), true), m = new T.Mesh(new T.PlaneGeometry(6, 4).translate(3, -2, 0), new T.MeshBasicMaterial({ map: t, alphaTest: .25, side: T.DoubleSide, fog: false }));
-    m.scale.x = -side; m.userData.side = side; grp.add(m); front.push(m); return m; });
+  // top-corner foliage: fixed in the world (two rows along the walk, 9 and 21 units ahead of the camera at the spawn), so it
+  // slides past, grows and blurs as you walk toward it instead of riding the screen corners
+  const BOUGH_Z = [OZ + 12, OZ], BOUGH_D = [9, 21];   // world z, and its distance from the camera at the spawn
+  const boughs = BOUGH_Z.flatMap((bz, row) => [-1, 1].map(side => { const t = tex(bough(), true), m = new T.Mesh(new T.PlaneGeometry(6, 4).translate(3, -2, 0), new T.MeshBasicMaterial({ map: t, alphaTest: .25, side: T.DoubleSide, fog: false }));
+    m.scale.x = -side; m.userData.side = side; m.userData.row = row; grp.add(m); front.push(m); return m; }));
   // growth clinging to the face and standing at its foot, for the climb
   for (let gx = -26; gx < 34; gx += 6) for (let gy = -3; gy > -30; gy -= 4.4) { // one jittered plant per patch of rock, so none line up
     const x = gx + rr(-2.8, 2.8), y = gy + rr(-2.1, 2.1); if (R() < .3 || Math.abs(x - ROPE.x) < 3.8) continue;
@@ -458,8 +461,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       for (const m of isles) m.material.color.setRGB((.067 + day * .18 + twil * .12) * W.amb[0], (.082 + day * .22 + twil * .11) * W.amb[1], (.173 + day * .27 + twil * .18) * W.amb[2]);
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       bend();
-      { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // pinned just inside the top corners of the view
-        for (const m of boughs) { const s = m.userData.side; m.position.set(cam.x - OX + s * (hw + .35), 11.9, cam.z - OZ - 9); m.scale.set(-s * k, k, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
+      { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // placed at the top corners of the spawn view, then left in the world
+        for (const m of boughs) { const s = m.userData.side, r = BOUGH_D[m.userData.row] / BOUGH_D[0];
+          m.position.set(s * (hw + .35) * r, 8.8 - (BOUGH_D[m.userData.row]) * .2 + 4.9 * r, BOUGH_Z[m.userData.row] - OZ);
+          m.scale.set(-s * k * r, k * r, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
       syncSkyUniforms(u, tod, W, t, fog);
       wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
