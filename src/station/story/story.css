@@ -138,3 +138,8 @@ kbd{font:8px Silk,monospace;color:#15110a;background:#e8dcb8;text-shadow:none;pa
 body.on-chart #st,body.on-chart #pr,body.on-chart #msg,body.on-chart #ttl,body.on-chart #nav-hud,body.on-chart #wp-mark,body.on-chart #help-btn{display:none}
 body.on-chart #h-right{top:70px}
 body.on-screen #help-btn,body.on-screen #pr,body.on-book #st,body.on-book #pr,body.on-book #ttl,body.on-book #nav-hud,body.on-book #wp-mark,body.on-book #help-btn,body.on-book #pn{display:none}
+
+/* noting what I see (spec 3.1): HUD prompt, send / keep private / decide later, page counter */
+#h-note:empty{display:none}#h-note button{pointer-events:auto;font:inherit;color:#e8dcc4;background:#15121bd9;border:2px solid #7130388c;padding:8px 10px;min-height:40px;max-width:100%;text-align:left;cursor:pointer}#h-note kbd{margin-right:4px}
+#sui .decide article h4{margin:0 0 6px}#sui .decide .dim{opacity:.75;margin:6px 0 0}#sui .acts.col{flex-direction:column;align-items:stretch}#sui .acts.col button{min-height:44px;text-align:left}
+#sui .pgs{display:block;font:8px Silk,monospace;color:#583e30;margin:-4px 0 6px}

@@ -1,5 +1,5 @@
 // ===== STORY CORE — state, rules and saves. No DOM, no Three.js (tested with node).
-import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS } from './content.js';
+import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS, SUBJECTS } from './content.js';
 
 export const SAVE_VERSION = 2, BUILD = 'act1-2026.11.30';
 // ---- the Logbook is one book of 509 pages. 9 are strictly the Drifter's own information (so a Drifter who finds the book after a death
@@ -44,8 +44,12 @@ export function cloneCompanions(src) {
   }
   return out;
 }
+// OPEN: the spec says Mara has the day desk and Ilyas the night desk but gives no hours. These are placeholders.
+export const DAY_START = 6, DAY_END = 18;
+export const isDay = hour => Number.isFinite(hour) ? hour >= DAY_START && hour < DAY_END : true;
 // device preferences: also kept outside the save (game.js), so they survive new games and slot loads
 export const DEFAULT_KEYS = {
+  note: 'KeyT',
   up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
   run: 'ShiftLeft', swing: 'Space', roll: 'KeyV', act: 'KeyE',
   rest: 'KeyR', log: 'Tab', bag: 'KeyB', map: 'KeyG',
@@ -119,6 +123,38 @@ export function createStory(state = fresh(), on = () => {}) {
     if (!text.trim() || !cites.length) return null;
     const h = { id: 'h' + (++S.seq), mystery, text: text.trim(), cites: [...cites], kind: 'hypothesis', at: S.play };
     S.hyps.push(h); return h;
+  }
+
+  // ---------- noting what the Drifter sees (spec section 3) ----------
+  // A creature, animal or person is written when the player presses the note key. The prompt after it (send / keep private / decide later)
+  // is decide(). A repeat of something already in the book is an encore and writes itself.
+  function noteSubject(id, extra = {}) {
+    const sub = SUBJECTS[id]; if (!sub) return null;
+    return record({ id, ...sub, location: extra.location ?? sub.location ?? null });
+  }
+  function encore(id) {
+    const orig = S.notes.find(n => n.id === id); if (!orig) return null;
+    const old = S.notes.find(n => n.id === 'enc-' + id);
+    if (old) { old.seen = (old.seen || 2) + 1; emit('note', old); return old; }   // later repeats count on the same encore note
+    // written already shared: it follows the first note (a private first note keeps its encore private, an undecided one waits)
+    return record({ id: 'enc-' + id, cat: orig.cat, title: 'Seen again: ' + orig.title, text: 'I saw this again. It is already in the book.', source: orig.source, status: orig.status, location: orig.location,
+      threads: [...orig.threads], kind: orig.kind, disposition: orig.disposition === 'sent' ? 'sent' : orig.disposition === 'private' ? 'private' : 'later', encoreOf: id, seen: 2 });
+  }
+  // d: 'sent' | 'private' | 'later'. Returns { note, draft } (draft only when sent) or null when the choice is not allowed.
+  // A sent note is final. OPEN: whether a private note can be shared later is not decided, so for now it cannot.
+  function decide(id, d, opt = {}) {
+    const n = S.notes.find(x => x.id === id);
+    if (!n || !DISPOSITIONS.includes(d) || n.disposition === 'sent' || n.disposition === 'private') return null;
+    n.disposition = d; emit('note', n);
+    return { note: n, draft: d === 'sent' ? sendNote(n, opt) : null };
+  }
+  // WNCORE either gives a task or says it is the Drifter's call. Which one is not decided in the spec; for now: the day desk gives a
+  // creature note a task, everything else is the Drifter's call, and a person always goes to Sen.
+  function sendNote(n, { connected = false, day = true } = {}) {
+    const person = n.kind === 'person', creature = n.kind === 'creature';
+    const key = person ? 'wn_person' : creature && day ? 'wn_task_day' : day ? 'wn_call_day' : 'wn_call_night';
+    const d = draft({ type: person ? 'survivor sighting' : creature ? 'hazard' : 'discovery', title: n.title, location: n.location, observation: n.text, status: n.status, attach: [n.id], noteId: n.id, wnKey: key });
+    transmit(d.id, connected); return d;
   }
 
   // ---------- places ----------
@@ -240,8 +276,13 @@ export function createStory(state = fresh(), on = () => {}) {
     m.state = 'Sent'; m.sentAt = S.play;
     record({ id: 'tx-' + m.id, cat: 'Transmissions', title: m.title, text: m.observation, source: 'My transmission', status: m.status, disposition: 'sent' });
     if (m.type === 'station') { flag('stationReport'); after(4, 'in', 'hq_three'); after(3, 'ack', m.id); }
+    else if (m.wnKey) { after(6, 'ack', m.id); after(8, 'in', m.wnKey); }   // a single note sent on its own is not the city field report
     else if (isCityReport(m)) { flag('fieldReport'); after(4, 'ack', m.id); after(5, 'in', 'hq_ack'); after(18, 'in', 'hq_city'); }
-    else { after(6, 'ack', m.id); if (m.replyKey === 'ask') after(8, 'in', 'hq_ask'); }
+    else {
+      after(6, 'ack', m.id); if (m.replyKey === 'ask') after(8, 'in', 'hq_ask');
+      const fu = m.replyTo && m.replyKey ? m.replyTo + '_' + m.replyKey : null;   // a reply may have its own follow-up
+      if (fu && MESSAGES[fu]) after(8, 'in', fu);
+    }
   }
   function tick(dt) {
     S.play += dt;
@@ -256,7 +297,7 @@ export function createStory(state = fresh(), on = () => {}) {
     }
   }
 
-  return { get S() { return S; }, load(s) { S = s; sync(); }, book: () => bookState(S), flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync };
+  return { get S() { return S; }, load(s) { S = s; sync(); }, book: () => bookState(S), noteSubject, encore, decide, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync };
 }
 
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------

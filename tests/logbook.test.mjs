@@ -90,3 +90,91 @@ test('saves store and read back the page counter', () => {
   const back = saves.read('slot1');
   assert.equal(back.book.used, st.book().used); assert.equal(back.book.reserved, 9);
 });
+
+// ---------- step 2: key-press notes, send / keep private / decide later, encores ----------
+const C = await import(content);
+const run = (s, sec) => { for (let i = 0; i < sec * 2; i++) s.tick(.5); };
+
+test('noting a creature, animal or person writes a note of that kind, undecided, with its page cost', () => {
+  const st = core.createStory();
+  const c = st.noteSubject('husk-skoth'), a = st.noteSubject('animal-bird', { location: 'silvan' }), p = st.noteSubject('sight-figure');
+  assert.deepEqual([c.kind, a.kind, p.kind], ['creature', 'animal', 'person']);
+  assert.ok([c, a, p].every(n => n.disposition === null && n.pages > 0));
+  assert.equal(a.location, 'silvan'); assert.equal(c.location, 'city');
+  assert.equal(st.noteSubject('no-such-thing'), null);
+  assert.equal(st.book().used, 1);   // three notes, one page
+});
+
+test('an unmapped examine option is picked, not written for the player: SUBJECT text never answers the mysteries', () => {
+  const all = JSON.stringify(C.SUBJECTS) + JSON.stringify(Object.entries(C.MESSAGES).filter(([k]) => k.startsWith('wn_')));
+  assert.doesNotMatch(all, /immune|veil|true world|alternate sky|perceive|\b(19|20)\d\d\b/i);
+  for (const [id, s] of Object.entries(C.SUBJECTS)) assert.ok(core.KEYPRESS_KINDS.includes(s.kind) && s.title && s.text, id);
+});
+
+test('a repeat of something already in the book writes itself, once, and later repeats only count', () => {
+  const st = core.createStory();
+  assert.equal(st.encore('husk-skoth'), null);                       // nothing to repeat yet
+  st.noteSubject('husk-skoth'); st.decide('husk-skoth', 'sent');
+  const e = st.encore('husk-skoth');
+  assert.equal(e.id, 'enc-husk-skoth'); assert.equal(e.disposition, 'sent'); assert.equal(e.encoreOf, 'husk-skoth'); assert.equal(e.kind, 'creature');
+  const n = st.S.notes.length; st.encore('husk-skoth'); st.encore('husk-skoth');
+  assert.equal(st.S.notes.length, n); assert.equal(st.S.notes.find(x => x.id === 'enc-husk-skoth').seen, 4);
+  st.noteSubject('animal-frog'); st.decide('animal-frog', 'private');
+  assert.equal(st.encore('animal-frog').disposition, 'private');     // a private note does not leak through its encore
+  st.noteSubject('animal-bird');
+  assert.equal(st.encore('animal-bird').disposition, 'later');       // an undecided one waits
+});
+
+test('decide: later and private keep the note; sent is final; private cannot be re-sent yet', () => {
+  const st = core.createStory(); st.noteSubject('animal-bird');
+  assert.equal(st.decide('animal-bird', 'later').note.disposition, 'later');
+  assert.equal(st.S.msgs.filter(m => m.dir === 'out').length, 0);     // nothing was transmitted
+  assert.equal(st.decide('animal-bird', 'bogus'), null);
+  assert.equal(st.decide('nope', 'sent'), null);
+  assert.equal(st.decide('animal-bird', 'private').note.disposition, 'private');
+  assert.equal(st.decide('animal-bird', 'sent'), null);              // OPEN in the spec; closed for now
+  st.noteSubject('animal-frog'); assert.ok(st.decide('animal-frog', 'sent').draft);
+  assert.equal(st.decide('animal-frog', 'private'), null);           // sent is final
+  assert.equal(st.decide('animal-frog', 'sent'), null);
+});
+
+test('send: the desk follows the time of day, a creature gets a task by day, a person goes to Sen', () => {
+  const answer = (id, day) => { const st = core.createStory(); st.noteSubject(id); const r = st.decide(id, 'sent', { connected: true, day }); run(st, 20); return { st, r, msg: st.S.msgs.find(m => m.id.startsWith('wn_')) }; };
+  let x = answer('husk-noire', true);  assert.equal(x.msg.id, 'wn_task_day');  assert.match(x.msg.from, /Mara/); assert.match(x.msg.body, /Task: use another route/);
+  x = answer('husk-noire', false);     assert.equal(x.msg.id, 'wn_call_night'); assert.match(x.msg.from, /Ilyas/);
+  x = answer('animal-bird', true);     assert.equal(x.msg.id, 'wn_call_day');
+  x = answer('animal-bird', false);    assert.equal(x.msg.id, 'wn_call_night');
+  x = answer('sight-figure', false);   assert.equal(x.msg.id, 'wn_person');   assert.match(x.msg.from, /Sen/);
+  assert.deepEqual(x.r.draft.attach, ['sight-figure']);
+  assert.equal(x.st.S.notes.find(n => n.id === 'sight-figure').disposition, 'sent');
+});
+
+test('send without a relay queues, and goes out at the terminal', () => {
+  const st = core.createStory(); st.noteSubject('animal-bird');
+  const r = st.decide('animal-bird', 'sent', { connected: false, day: true }); run(st, 20);
+  assert.equal(r.draft.state, 'Queued'); assert.ok(!st.S.msgs.some(m => m.id.startsWith('wn_')));
+  st.flushQueue(true); run(st, 20);
+  assert.ok(st.S.msgs.some(m => m.id === 'wn_call_day'));
+});
+
+test('a single note sent on its own is not the city field report', () => {
+  const st = core.createStory(); st.noteSubject('husk-skoth');           // a note located in the city
+  st.decide('husk-skoth', 'sent', { connected: true, day: true }); run(st, 20);
+  assert.ok(!st.S.flags.fieldReport && !('OP-12' in st.S.done));
+  assert.ok(!st.S.msgs.some(m => m.id === 'hq_city'));
+});
+
+test("Sen's follow-up: each reply to a sighting gets its own answer and closes the thread", () => {
+  for (const [key, want] of [['none', 'wn_person_none'], ['noapproach', 'wn_person_noapproach']]) {
+    const st = core.createStory(); st.noteSubject('sight-figure'); st.decide('sight-figure', 'sent', { connected: true, day: true }); run(st, 20);
+    const d = st.reply('wn_person', key); st.transmit(d.id, true); run(st, 20);
+    assert.ok(st.S.msgs.some(m => m.id === want), want);
+  }
+});
+
+test('the note key is bound by default and can be rebound with the others', async () => {
+  assert.equal(core.DEFAULT_KEYS.note, 'KeyT');
+  const controls = await import(url(read('controls.js').replace("'./core.js'", JSON.stringify(url(read('core.js').replace("'./content.js'", JSON.stringify(content)))))));
+  assert.ok(controls.KEY_ACTIONS.some(a => a.id === 'note'));
+  assert.ok(controls.buildKeyList().some(r => r[1] === 'note what I see' && r[0] === 'T'));
+});

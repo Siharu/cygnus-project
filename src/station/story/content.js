@@ -63,6 +63,14 @@ export const MESSAGES = {
   hq_region: { from: 'WNCORE HQ', kind: 'Request for information', title: 'Ground check requested', body: 'Our sheet for your sector shows forest and open wilderness past the station. When you go out, confirm the ground. Landmarks, routes, hazards.', replies: [['ack', 'Will confirm on the ground.']] },
   net_bulletin: { from: 'Network bulletin', kind: 'Network bulletin', title: 'General caution', body: 'Several sectors report Infected presenting as survivors. Local conditions differ. Verify before approach. This notice carries no sector or time of observation.' },
   hq_ack: { from: 'WNCORE records desk', kind: 'Acknowledgement', title: 'Field report received', body: 'Received and logged. Hold for review.' },
+  // Replies to a note the Drifter chose to send (spec 3.2). Wording is the spec's 10.8A DRAFT, unchanged: the desk follows the time of day
+  // (Mara by day, Ilyas by night), a person goes to Sen. Operator names are placeholders until approved. Nothing here answers a mystery.
+  wn_task_day: { from: 'WNCORE day desk · Mara', kind: 'Acknowledgement', title: 'Re: your field note', body: 'Received. Filed as a field note. Mark the spot and keep off that street until I say.\n\nTask: use another route.' },
+  wn_call_day: { from: 'WNCORE day desk · Mara', kind: 'Acknowledgement', title: 'Re: your field note', body: 'Received and filed. Nothing from me on this one. Your call.\n\nThread closed.' },
+  wn_call_night: { from: 'WNCORE night desk · Ilyas', kind: 'Acknowledgement', title: 'Re: your field note', body: 'Filed. I have no instruction for you on it. Your judgement stands.\n\nThread closed.' },
+  wn_person: { from: 'WNCORE records desk · Sen', kind: 'Acknowledgement', title: 'Re: your sighting', body: 'Filed as seen, not as confirmed. Anything that shows who it was, send separately.\n\nWaiting.', replies: [['none', 'Nothing more.'], ['noapproach', 'He did not approach me.']] },
+  wn_person_none: { from: 'WNCORE records desk · Sen', kind: 'Acknowledgement', title: 'Your sighting', body: 'Then it stays as seen.\n\nThread closed.' },
+  wn_person_noapproach: { from: 'WNCORE records desk · Sen', kind: 'Acknowledgement', title: 'Your sighting', body: 'Added: did not approach.\n\nThread closed.' },
   hq_city: { from: 'WNCORE HQ', kind: 'Correction / update', title: 'Re: your sector', body: 'Your report places a ruined city where our records describe forest. We are not marking either one as wrong. Keep your observations dated and separate from your conclusions. We are pulling older sheets.', replies: [['ack', 'Understood. The city is physically there. Why our map omits it is unknown.'], ['clar', 'Request the source and date of your sector records.']] },
 };
 
@@ -105,6 +113,19 @@ export const ARCHIVE = [
   { id: 'a-noire', title: 'Field notice: Noire (Temporal Rejection)', source: 'WNCORE Classification Desk', complete: 'Complete', status: 'Active field advisory', event: null, made: null, got: null, body: 'Flat, dark, folded shapes in the unlit middle of streets, after dark only. They do not move until they notice you; the tell is a shadow that falls the wrong way, toward you. They hunt in small groups and will not enter lamplight. Get into the light and wait.' },
   { id: 'a-bloater', title: 'Field notice: Bloater (Vocal Rejection)', source: 'WNCORE Classification Desk', complete: 'Complete', status: 'Active field advisory', event: null, made: null, got: null, body: 'Slow, heavy, nearly blind, hears footsteps from far down a block. Before it screams it stops and its chest swells. The scream calls every Husk nearby to where you were standing. Walk, do not run; if it swells, change streets.' },
 ];
+
+// Things the Drifter writes down with a key press (spec 3.1): kind is creature, animal or person. Observation only, from a scared survivor's
+// view: nothing here names what is not known, answers a mystery, or says what an animal perceives. A null location is filled in from the map.
+export const SUBJECTS = {
+  'husk-glowbub': { kind: 'creature', title: 'Glowbub under the streetlamp', text: 'Folded non-human shape crouched directly beneath a working streetlamp on the east cross street. Stared straight into the bulb until I stepped too close.', status: 'field-verified', location: 'city' },
+  'husk-noire': { kind: 'creature', title: 'Noire at the east crossing', text: 'Three flat dark shapes folded in the unlit middle of the east outer crossing. Their shadows pointed toward me, against every lamp on the street. They would not follow me into the light.', status: 'field-verified', location: 'city' },
+  'husk-bloater': { kind: 'creature', title: 'Bloater at the west crossing', text: 'Heavy, slow shape wandering the west outer crossing. When it heard me it stopped and its chest swelled before it screamed. Other Husks came to where I had been standing.', status: 'field-verified', location: 'city' },
+  'husk-skoth': { kind: 'creature', title: 'Skoth on the west side street', text: 'Human-looking silhouette with failing balance and a dragged arm pacing the west cross street. Reacts to running footsteps; heavy iron forces it back.', status: 'field-verified', location: 'city' },
+  'animal-bird': { kind: 'animal', title: 'A bird close by', text: 'A small bird on the ground near me. I stopped and watched it.', status: 'observed', location: null },
+  'animal-squirrel': { kind: 'animal', title: 'A squirrel', text: 'A squirrel on the ground ahead of me, moving in short runs.', status: 'observed', location: null },
+  'animal-frog': { kind: 'animal', title: 'A frog', text: 'A frog sitting still at the edge of the water.', status: 'observed', location: null },
+  'sight-figure': { kind: 'person', title: 'A man in the street', text: 'One man, alone in the street ahead of me.', status: 'observed', location: 'city', threads: ['m3', 'm2'] },
+};
 
 export const ITEMS = {
   water_bottle: { n: 'Water bottle', cat: 'Supplies', d: 'Drinking water.' },

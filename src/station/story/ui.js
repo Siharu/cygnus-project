@@ -27,7 +27,7 @@ export function createUI(game) {
   const el = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
-  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav>';
+  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav>';
   side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = 'ontouchstart' in window;
   // ---------- pickup feed: icon, name, kind and quantity; identical pickups merge; at most three rows ----------
@@ -162,21 +162,26 @@ export function createUI(game) {
         : `<h4>${esc(m.title)}</h4><p>${esc(m.observation)}</p><footer><b class="stamp">${m.state}</b> ${esc(m.type)} · marked ${esc(m.status)} · ${m.attach.length} attached</footer>`;
     }
     const n = e.n;
-    return `<h4>${n.pinned ? '★ ' : ''}${esc(n.title)}</h4><p>${esc(n.text)}</p><figure></figure>${n.memo ? '<p class="memo">' + esc(n.memo) + '</p>' : ''}<footer><b class="stamp">${esc(n.status)}</b> ${esc(n.source)}<br>${esc(place(n.location))} · written ${when(n.received).replace('field time ', '')}${n.cat === 'Reports' ? ' · event time ' + esc(n.event ?? 'unknown') : ''}</footer><div class="acts">${btn('pin:' + n.id, n.pinned ? 'Unpin' : 'Pin')}${btn('memo:' + n.id, 'Add note')}</div>`;
+    return `<h4>${n.pinned ? '★ ' : ''}${esc(n.title)}</h4><p>${esc(n.text)}</p><figure></figure>${n.memo ? '<p class="memo">' + esc(n.memo) + '</p>' : ''}<footer><b class="stamp">${esc(n.status)}</b> ${esc(n.source)}<br>${esc(place(n.location))} · written ${when(n.received).replace('field time ', '')}${n.disposition === 'private' ? ' · kept private' : n.disposition === 'later' ? ' · waiting' : ''}${n.cat === 'Reports' ? ' · event time ' + esc(n.event ?? 'unknown') : ''}</footer><div class="acts">${n.kind && !n.encoreOf && !['sent', 'private'].includes(n.disposition) ? btn('dec:send:' + n.id, '▶ Send') + btn('dec:private:' + n.id, 'Keep private') : ''}${btn('pin:' + n.id, n.pinned ? 'Unpin' : 'Pin')}${btn('memo:' + n.id, 'Add note')}</div>`;
   }
 
   const SCREENS = {
+    decide() {
+      if (arg.mode === 'pick') return frame('What I saw', null, `<article><h4>${esc(arg.q.n)}</h4></article><p class="dim">The station sheet does not show this ground. What do I put down?</p><div class="acts col">${arg.opts.map((o, i) => btn('pick:' + i, esc(o.label))).join('')}</div>`, 'decide');
+      const n = story.S.notes.find(x => x.id === arg.id); if (!n) return frame('Noted', null, '', 'decide');
+      return frame('Noted', null, `<article><h4>${esc(n.title)}</h4><p>${esc(n.text)}</p></article><p class="dim">It is in the book. What do I do with it?</p><div class="acts col">${btn('dec:send:' + n.id, '▶ Send to WNCORE')}${btn('dec:private:' + n.id, 'Keep private')}${btn('dec:later:' + n.id, 'Decide later')}</div>`, 'decide');
+    },
     log() {
       const S = story.S, have = SECTIONS.filter(s => entries(s).length || (s === 'Network' && 'OP-09' in S.done));
       const tab = have.includes(arg.tab) ? arg.tab : have.find(s => entries(s).some(fresh)) || have[0]; arg.tab = tab;
       const list = tab ? entries(tab) : [], sel = list.find(e => e.key === arg.sel) || list[0]; if (sel) { arg.sel = sel.key; S.read[sel.key] = true; }
       arg.pic = !sel ? null : sel.q ? questionPicture() : sel.n ? picture(sel.n) : null;
       const tabs = have.map(s => btn('tab:' + s, s + (s !== tab && entries(s).some(fresh) ? ' <i>●</i>' : ''), s === tab ? 'on' : '')).join('');
-      const index = (tab === 'Network' && 'OP-09' in S.done ? btn('open:report', '+ Field report', 'new') : '') + list.map(e => btn('sel:' + e.key, esc(e.title) + (fresh(e) ? ' <i>new</i>' : ''), e === sel ? 'on' : '')).join('');
+      const index = (tab === 'Network' && 'OP-09' in S.done ? btn('open:report', '+ Field report', 'new') : '') + list.map(e => btn('sel:' + e.key, esc(e.title) + (fresh(e) ? ' <i>new</i>' : e.n?.disposition === 'private' ? ' <i>private</i>' : ''), e === sel ? 'on' : '')).join('');
       const idx = list.indexOf(sel), at = idx * 2 + 2;
       const prevBtn = idx > 0 ? btn('pg:prev', '‹ Prev', 'pg-nav prev') : '';
       const nextBtn = idx >= 0 && idx < list.length - 1 ? btn('pg:next', 'Next ›', 'pg-nav next') : '';
-      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
+      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><small class="pgs">Pages used ${Math.ceil(story.book().used)} of ${story.book().notePages}</small><div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -312,6 +317,16 @@ export function createUI(game) {
     const [k, v, w] = a.split(':'), S = story.S;
     const find = id => S.notes.find(n => n.id === id);
     if (k === 'close') return close();
+    if (k === 'note') return game.noteKey();
+    if (k === 'pick') { const o = arg.opts?.[+v]; const n = o?.write && story.record(o.write); return n ? open('decide', { id: n.id }) : close(); }
+    if (k === 'dec') { // dec:<send|private|later>:<note id>; ids may hold ':' so the id is cut from the whole string
+      const id = a.slice(4 + v.length + 1), d = v === 'send' ? 'sent' : v;
+      const res = story.decide(id, d, { connected: game.connected(), day: game.isDay() });
+      if (!res) { notify('Already decided.'); return screen === 'decide' ? close() : draw(); }
+      if (res.draft && game.connected() && game.transmission(res.draft.id)) return;
+      notify(res.draft ? (game.connected() ? 'Sent.' : 'No relay out here. It is in the queue, and goes out at the terminal.') : d === 'private' ? 'Kept private.' : 'It waits in the logbook.');
+      return screen === 'decide' ? close() : draw();
+    }
     if (k === 'open') return screen === v ? close() : open(v);
     if (k === 'sneak') return game.toggleSneak();
     if (k === 'scout') return game.scout();
@@ -479,6 +494,7 @@ export function createUI(game) {
     const q = story.S.bag.find(i => i.id === story.S.quick);
     set('h-quick', brief('quick', s.tools.bag && q ? `${touch ? '' : '<kbd>' + esc(keyLabel(kb.quick || 'KeyQ')) + '</kbd> '}${itemIcon(q.id, story.itemDef(q), 'sm')}${esc(story.itemDef(q).n)} ×${q.qty}` : ''));
     // companion and quick item appear for a few seconds when they change, and the companion stays up while busy
+    set('h-note', s.noteable ? `<button type="button" data-a="note" class="note">${touch ? '' : '<kbd>' + esc(keyLabel(kb.note || 'KeyT')) + '</kbd> '}Note: ${esc(s.noteable)}</button>` : '');
     set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.mode);
     marker(s.show ? s.marker : null);
   }

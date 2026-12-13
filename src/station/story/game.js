@@ -1,8 +1,8 @@
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
-import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS } from './core.js';
+import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
 import { codeMatches } from './controls.js';
 import { kindOf, effects } from './items.js';
-import { ROOM_POINTS, PLACES, MYSTERIES } from './content.js';
+import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
 import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
@@ -31,6 +31,10 @@ export function createGame(api) {
     if (name === 'outbox' && ui.screen && ['terminal', 'log'].includes(ui.screen)) ui.draw();
   });
   const S = () => story.S;
+  // something the Drifter can note with a key press is in view (spec 3.1); `pending` is open for a short while, then the chance passes
+  let pending = null, animalT = 0; const seenAt = {};
+  const locOf = a => a.room >= 0 ? 'station' : a.map === 2 ? 'city' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
+  const dayNow = () => isDayHour(api.tod?.save ? api.tod.save().hour : S().time?.hour);
   const obsedia = createObsedia();
   // the dark that closes over the eyes in black rain
   function blackRain(dt, a) {
@@ -52,6 +56,21 @@ export function createGame(api) {
     obsedia,
     questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
+    isDay: dayNow,
+    sighted(id) { // the world says a creature, animal or person is in view. First time: the note key can write it. Seen again after a while: it writes itself.
+      const sub = SUBJECTS[id]; if (!sub || !A().started || !unlocks(S()).log) return;
+      const now = S().play, gap = now - (seenAt[id] ?? -1e9); seenAt[id] = now;
+      if (S().notes.some(n => n.id === id)) { if (gap > 30) story.encore(id); return; }
+      pending = { id, until: now + 20 };
+    },
+    noteKey() { // the note key, or the touch button
+      const a = A();
+      if (!pending || S().play > pending.until || ui.screen || radio.isOpen || a.busy || a.open) return false;
+      const id = pending.id; pending = null;
+      const n = story.noteSubject(id, { location: locOf(a) });
+      if (n) ui.open('decide', { id: n.id });
+      return !!n;
+    },
     transmission(id) { if (!game.canOpen()) return false; ui.close(); api.closeOld(); return radio.open(id); },
     connected: () => A().map === 0 && A().room === 0,
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
@@ -101,7 +120,13 @@ export function createGame(api) {
       const a = A(), loc = a.room >= 0 ? 'station' : a.map === 2 ? 'city' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
       if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') { story.search('cottage'); if ('OP-01' in S().done) beat('empty', 'All four posts are empty. Nobody is here.'); }
       if (/blockade/i.test(q.n)) { story.flag('boulders'); story.place(loc, 'verified', { source: 'My own observation' }); }
-      story.record({ id: 'ex-' + q.n, cat: loc === 'station' && /cottage/i.test(q.n) ? 'Evidence' : 'Places', title: q.n, text: q.note, location: loc, threads: /cottage/i.test(q.n) ? ['m1'] : loc === 'city' ? ['m2'] : [] });
+      const ex = { id: 'ex-' + q.n, cat: loc === 'station' && /cottage/i.test(q.n) ? 'Evidence' : 'Places', title: q.n, text: q.note, location: loc, threads: /cottage/i.test(q.n) ? ['m1'] : loc === 'city' ? ['m2'] : [] };
+      if (PLACES[loc] && !PLACES[loc].onOldMap) { // ground the station sheet does not show: the Drifter picks what they saw (spec 3.1)
+        if (!S().notes.some(n => n.id === ex.id)) ui.open('decide', { mode: 'pick', q, opts: [
+          { label: 'I saw it clearly.', write: ex },
+          { label: 'Something I cannot identify.', write: { ...ex, text: 'I stopped at ' + q.n + '. I cannot say what I am looking at.', status: 'unverified' } },
+          { label: 'Leave it out of the book.', write: null }] });
+      } else story.record(ex);
       if (loc === 'city') { story.place('city', 'verified', { source: 'My own observation' }); story.record({ id: 'city', cat: 'Places', title: 'Ruined city beyond the tree line', text: 'There is a ruined city here. The station map shows forest. I do not know why.', location: 'city', status: 'field-verified', threads: ['m2'] }); if ('OP-09' in S().done) story.flag('cityRecorded'); else story.S.flags.cityRecorded = true; story.sync(); }
     },
     broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported', disposition: 'sent' }); },
@@ -188,6 +213,8 @@ export function createGame(api) {
       }
       const origin = api.cityOrigin();
       enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!origin, origin, boxes: api.boxes, P: api.P });
+      if (enc.active && enc.f.state !== 'gone' && !a.open && Math.hypot(a.x - enc.f.x, a.z - enc.f.z) < 22) game.sighted('sight-figure');
+      animalT -= dt; if (animalT <= 0) { animalT = .6; const k = a.room < 0 && !a.open ? api.animalNear?.() : null; if (k) game.sighted('animal-' + k); }
       // Shu: keen sense of smell warns of the Husk well beforehand. Observational only (no direction/lore).
       scentT -= dt;
       scentAlertT = Math.max(0, scentAlertT - dt);
@@ -214,7 +241,7 @@ export function createGame(api) {
       const g = hush ? null : guide(S(), { map: a.map, room: a.room, building: a.building, waiting: !!scouting?.intro });
       const bimoNote = S().bimoExp ? 'Bimo · scavenging (' + Math.ceil(S().bimoExp.rem) + 's)' : '';
       const compHud = S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentAlertT > 0 ? '<br>Scent alert' : '') + (bimoNote ? '<br>' + bimoNote : '') : (scouting ? 'Bimo is scouting…' : bimoNote);
-      ui.hudUpdate({ show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
+      ui.hudUpdate({ show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, noteable: pending && S().play <= pending.until ? SUBJECTS[pending.id].title : '', tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
         companion: compHud,
         mode: enc.danger ? ('ontouchstart' in window ? 'DETECTED — Hold right to defend, or run' : 'DETECTED — Space to defend, or run') : sneak ? 'Sneaking' : '' });
     },

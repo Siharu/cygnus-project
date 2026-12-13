@@ -612,6 +612,7 @@ function tryRoll(){
 }
 addEventListener('keydown',e=>{K[e.code]=1;
  if(codeMatches(e.code,keyBind('act')||'KeyE'))act();
+ if(codeMatches(e.code,keyBind('note')||'KeyT')&&st==1&&!e.repeat&&G)G.noteKey();
  if(codeMatches(e.code,keyBind('mute')||'KeyM')&&G)G.toggleMute();
  if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(!e.repeat)doSwing()}
  if(codeMatches(e.code,keyBind('roll')||'KeyV')&&!e.repeat)tryRoll();
@@ -999,13 +1000,7 @@ function anim(dt,t){
  ENEMIES.update(G.open||busy?0:dt,{
   here:outd&&MAP==2&&!view&&!!CITY,origin:CITY?.origin,P,col,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,
-  onSight:kind=>{
-   if(!G)return;
-   if(kind==='glowbub')G.story.record({id:'husk-glowbub',cat:'Field notes',title:'Glowbub under the streetlamp',text:'Folded non-human shape crouched directly beneath a working streetlamp on the east cross street. Stared straight into the bulb until I stepped too close.',source:'My own observation',status:'field-verified',location:'city'});
-   else if(kind==='noire')G.story.record({id:'husk-noire',cat:'Field notes',title:'Noire at the east crossing',text:'Three flat dark shapes folded in the unlit middle of the east outer crossing. Their shadows pointed toward me, against every lamp on the street. They would not follow me into the light.',source:'My own observation',status:'field-verified',location:'city'});
-   else if(kind==='bloater')G.story.record({id:'husk-bloater',cat:'Field notes',title:'Bloater at the west crossing',text:'Heavy, slow shape wandering the west outer crossing. When it heard me it stopped and its chest swelled before it screamed. Other Husks came to where I had been standing.',source:'My own observation',status:'field-verified',location:'city'});
-   else G.story.record({id:'husk-skoth',cat:'Field notes',title:'Skoth on the west side street',text:'Human-looking silhouette with failing balance and a dragged arm pacing the west cross street. Reacts to running footsteps; heavy iron forces it back.',source:'My own observation',status:'field-verified',location:'city'});
-  },
+  onSight:kind=>{if(G)G.sighted('husk-'+kind)}, // the player can note it with the note key; seen again later it writes itself
   onPlayerHit:a=>{
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
@@ -1071,7 +1066,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,images:IM,
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
- cityOrigin:()=>CITY?CITY.origin:null,boxes:sol,
+ cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=7;for(const a of c){if((a.kind!='bird'&&a.kind!='squirrel'&&a.kind!='frog')||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z);if(d<b){b=d;k=a.kind}}return k},boxes:sol,
  audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
   if(aud.mg)aud.mg.gain.value=muted?0:VOL;
   if(aud.amb)aud.amb.gain.value=VOL_BUS.amb;

@@ -10,6 +10,7 @@ export const KEY_ACTIONS = [
   { id: 'swing', label: 'swing' },
   { id: 'roll', label: 'roll (open ground)' },
   { id: 'act', label: 'examine' },
+  { id: 'note', label: 'note what I see' },
   { id: 'rest', label: 'rest' },
   { id: 'log', label: 'logbook', need: 'log' },
   { id: 'bag', label: 'field bag', need: 'bag' },
@@ -23,7 +24,7 @@ export const KEY_ACTIONS = [
   { id: 'help', label: 'this help' },
 ];
 
-export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','swing'],['V','roll (open ground)'],['E','examine'],['Click','companion'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
+export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','swing'],['V','roll (open ground)'],['E','examine'],['T','note what I see'],['Click','companion'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
 export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap pal','companion'],['Hold right','swing'],['2x tap left','rest'],['Top right','logbook']];
 // keys for tools the story has not reached yet stay off the list
 const NEED = { logbook: 'log', 'field bag': 'bag', chart: 'map', sneak: 'sneak', 'Bimo scouts': 'scout', 'use quick item': 'bag', compass: 'compass' };
