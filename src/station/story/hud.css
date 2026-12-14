@@ -4,11 +4,11 @@
    subtitles and prompt bottom-centre, tools bottom-right. Notes: docs/HUD_NOTES.md */
 :root{
  --hudq:.8;
- --hud-ink:#ece1c4;--hud-dim:#aaa28b;--hud-amber:#e0a642;--hud-teal:#86bdb6;--hud-ok:#93c56c;--hud-bad:#e07a68;
+ --hud-ink:#ece1c4;--hud-dim:#cfc7ae;--hud-amber:#e0a642;--hud-teal:#a6d6cf;--hud-ok:#93c56c;--hud-bad:#e07a68;
  --hud-line:#8d7a5280;--hud-line2:#a68b57;--hud-glass:#070a0ed4;--hud-glass2:#070a0e94;
  --hud-fs:clamp(13px,.3vw + 9px,16px);--hud-label:clamp(11px,.22vw + 8.4px,13px);
  --hud-edge:max(12px,env(safe-area-inset-left));--hud-top:max(10px,env(safe-area-inset-top));
- --hud-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px 0 #000,0 0 5px #000,0 0 10px #000a;
+ --hud-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px 0 #000,0 0 3px #000,0 0 6px #000,0 0 11px #000a;
  --hud-brk:linear-gradient(var(--hud-line2),var(--hud-line2)) 0 0/9px 1px no-repeat,linear-gradient(var(--hud-line2),var(--hud-line2)) 0 0/1px 9px no-repeat,
   linear-gradient(var(--hud-line2),var(--hud-line2)) 100% 0/9px 1px no-repeat,linear-gradient(var(--hud-line2),var(--hud-line2)) 100% 0/1px 9px no-repeat,
   linear-gradient(var(--hud-line2),var(--hud-line2)) 0 100%/9px 1px no-repeat,linear-gradient(var(--hud-line2),var(--hud-line2)) 0 100%/1px 9px no-repeat,
@@ -23,7 +23,7 @@ body.hud-idle #h-obj{opacity:.82}
 #h-status{position:fixed;left:var(--hud-edge);top:var(--hud-top);z-index:6;display:flex;flex-direction:column;min-width:128px;pointer-events:none;text-shadow:var(--hud-shadow)}
 #h-status>#st,#h-status>#wx,#h-vit{position:relative;left:auto;top:auto;bottom:auto;background:none!important;border:0;box-shadow:none}
 #h-status>#st{padding:6px 12px 5px 31px;font:var(--hud-label)/1.55 Silk,monospace;letter-spacing:.1em;color:var(--hud-teal);opacity:1;
- background:no-repeat 8px 7px/16px 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cg fill='none' stroke='%2386bdb6' stroke-width='1.5'%3E%3Crect x='1.5' y='6.5' width='15' height='9'/%3E%3Cpath d='M4 6.5 13 1.5'/%3E%3Ccircle cx='6' cy='11' r='2'/%3E%3C/g%3E%3Cpath d='M10.5 10h4M10.5 12.5h4' stroke='%2386bdb6' stroke-width='1.3'/%3E%3C/svg%3E")!important}
+ background:no-repeat 8px 7px/16px 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cg fill='none' stroke='%23a6d6cf' stroke-width='1.5'%3E%3Crect x='1.5' y='6.5' width='15' height='9'/%3E%3Cpath d='M4 6.5 13 1.5'/%3E%3Ccircle cx='6' cy='11' r='2'/%3E%3C/g%3E%3Cpath d='M10.5 10h4M10.5 12.5h4' stroke='%23a6d6cf' stroke-width='1.3'/%3E%3C/svg%3E")!important}
 #h-status>#st::first-line{color:var(--hud-ink);letter-spacing:.14em}
 #h-status #st span{font-size:inherit!important;color:inherit!important}
 #h-status>#wx{margin-top:0;padding:3px 12px 3px 8px;gap:7px;font:var(--hud-label)/1.3 Silk,monospace;letter-spacing:.1em;color:var(--hud-ink);opacity:1;pointer-events:none}

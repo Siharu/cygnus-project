@@ -21,8 +21,12 @@ Other screens can adopt these later.
 ## Checks
 `node tools/hud_check.mjs` (needs Playwright, like smoke): at 390x780, 844x390 and 1280x720 with every tool unlocked and food low, it hit-tests every HUD button at its centre, keeps buttons out of the top-right logbook gesture zone, confirms text panels let touches through, and checks that the HUD groups stay on screen and do not overlap.
 
+## Screenshots
+`docs/hud/`: `before_*` (old HUD, dusk, tools locked) and `after_dusk_*` / `after_day_*` (new HUD, every tool unlocked, food low, sample subtitle and place name shown), PC 1280x720 and phone 390x780, maps 0, 3 and 6.
+
 ## Not done / rough
-- Subtitles in the arrival intro (`intro.css`) were not restyled.
+- The arrival intro subtitles were already plain text with a shadow; only the label size went up to 11px.
 - No item/hotbar affordance: the game's quick item already shows in `#h-quick`.
 - The "Top right = logbook" touch gesture still works under the objective panel (the panel does not take touches).
-- Compass at 1920/2560 not screenshotted; sizes use clamp().
+- 1920 and 2560 wide, and the compass on screen, were not screenshotted; sizes use clamp().
+- The dock's "above the logbook" gesture zone is unchanged.
