@@ -640,7 +640,7 @@ async function openTitle(){
  }catch(e){console.warn('title scene',e)}
  try{const m=await import('./title_menu.js');if(st)return;$('ov').classList.add('live');$('ovs').remove();$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH})}
  catch(e){console.warn('menu',e);$('ovs').textContent='Click to begin';$('ov').addEventListener('click',start)}}
-function titleFrame(dt,t){WX.update(dt,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(dt,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
+function titleFrame(dt,t){WX.update(dt,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(0,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
  pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.ck.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;
  ren.setRenderTarget(rt);ren.render(TITLE.scene,TITLE.camera);ren.setRenderTarget(null);ren.render(pS,pC);pu.kt.value=kt}
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
@@ -883,7 +883,9 @@ function anim(dt,t){
  const Zw=outd?zone(MAP):null;
  WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
   persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
- TOD.update(dt,WX);
+
+ // the 24h clock waits for the player: it stays at the opening dusk through the title screen and the arrival cinematic
+ TOD.update(CINE?0:dt,WX);
  const look=TOD.mapLook(MAP,WX,_look);
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
   const ft=look?look.fogT:WX.fogT;
@@ -938,7 +940,7 @@ function anim(dt,t){
  const skyYaw=(Zw&&Zw.skyYaw)||0;
  TOD.dirForYaw(TOD.lightDir,skyYaw,_wLight);
  const mapShAng2=Math.atan2(_wLight.z,-_wLight.x);
- pls.visible=setCfg.qShadows&&!hang&&IN<0&&!CINE&&castStr>.01;
+ pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
  pls.material.map=pmat.map;
  pls.material.opacity=outd?.44*castStr:0;
  pls.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
@@ -1022,7 +1024,7 @@ function anim(dt,t){
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd&&!(view>0)?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   C.update(t,dt,ctx);
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();

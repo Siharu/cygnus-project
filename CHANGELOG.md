@@ -3,6 +3,14 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-14] — Sky lighting pass, first part (`feature/sky-lighting-pass`, not merged)
+- **Opening clock**: the 24h clock no longer runs through the title screen or the arrival cinematic. The game now starts at 18:21 when you get control, so the first ~50 s of sun shadow are played, not burnt. Day length is unchanged.
+- **Drifter shadow in the arrival cinematic**: shows once the drifter is on the ground.
+- **Companion cast shadows on the low-camera maps (3-6)**: the `view>0` gate is gone. NOT yet confirmed on screen (a companion did not appear in the test).
+- **Ground shadow layer**: always re-bakes when the sun strength reaches 0 or 1, so the last slice of sun shadow clears.
+- Not included: shadows for foliage and rocks on the overlook and embankment (see the notes file; blocked on a stencil issue).
+
+---
 ## [2026-12-14] — WNCORE steps 3–6: Husk report, forum alive, factions, reporting flags (`feature/wncore-steps-3-6`, not merged)
 - WNCORE spec section 10 text integrated verbatim (10.1 to 10.7, 10.8D, 10.8F): Mara's Husk opener and follow-ups, city answers and the Sen chain, silence (no link / same spot with signal / empty ground), busy lines, past-life talk, relay-check close-out. Existing hq_three / hq_ask / hq_region bodies are unchanged and still differ from the spec (see SPEC_DIFFERS). Husk field labels and 12 forum threads remain DRAFT (SPEC_TEXT_NEEDED).
 
