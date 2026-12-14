@@ -30,6 +30,10 @@ export function createUI(game) {
   hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav>';
   side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = 'ontouchstart' in window;
+  // status cluster (top-left): signal, time and weather, and the vitals strip that only shows when food or water runs low.
+  // #st and #wx are written by main.js by id, so they are moved in as they are.
+  const cluster = el('h-status'); for (const id of ['st', 'wx']) if ($(id)) cluster.appendChild($(id));
+  cluster.insertAdjacentHTML('beforeend', '<div id="h-vit" role="status"></div>');
   // ---------- pickup feed: icon, name, kind and quantity; identical pickups merge; at most three rows ----------
   const feedEl = el('h-pick'), feed = createFeed(3, 3.4), rowEl = {}, rowT = {};
   feedEl.setAttribute('aria-live', 'polite');
@@ -493,7 +497,7 @@ export function createUI(game) {
   };
 
   const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>' + esc(keyLabel(story.S.settings.keys?.help || 'KeyH')) + '</kbd>');
-  const set = (id, h) => { const d = $(id); if (d.__h !== h) { d.__h = h; d.innerHTML = h; } };
+  const set = (id, h) => { const d = $(id); if (d.__h !== h) { const had = d.__h !== undefined && d.__h !== ''; d.__h = h; d.innerHTML = h; if (had && h && id === 'h-obj') { d.classList.remove('pulse'); void d.offsetWidth; d.classList.add('pulse'); } } };
   function hudUpdate(s) {
     const now = performance.now();
     hud.classList.toggle('hide', !s.show);
@@ -513,6 +517,9 @@ export function createUI(game) {
     // companion and quick item appear for a few seconds when they change, and the companion stays up while busy
     set('h-note', s.noteable ? `<button type="button" data-a="note" class="note">${touch ? '' : '<kbd>' + esc(keyLabel(kb.note || 'KeyT')) + '</kbd> '}Note: ${esc(s.noteable)}</button>` : '');
     set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.mode);
+    // vitals strip: only what the game already tracks (food, water), only once one of them runs low
+    const vit = story.S.vit, lowV = v => v < 0.35 ? (v < 0.2 ? ' crit' : ' low') : '';
+    set('h-vit', s.show && vit && (vit.food < 0.35 || vit.water < 0.35) ? ['food', 'water'].map(k => `<span class="v${lowV(vit[k])}"><i>${k}</i><b><u style="width:${Math.round(Math.max(0, Math.min(1, vit[k])) * 100)}%"></u></b></span>`).join('') : '');
     marker(s.show ? s.marker : null);
   }
   // objective marker: over the target when it is on screen, pinned to the edge and pointing when not
@@ -523,10 +530,11 @@ export function createUI(game) {
     const on = !m.behind && x > 40 && x < W - 40 && y > 70 && y < H - 110;
     let turn = 0;
     if (!on) { const dx = x - cx, dy = y - cy, k = Math.min((cx - 44) / Math.abs(dx || 1e-6), (cy - 130) / Math.abs(dy || 1e-6), 1); x = cx + dx * k; y = cy + dy * k; turn = Math.atan2(dy, dx) * 180 / Math.PI - 90; }
+    box.classList.toggle('near', on && m.dist < 8);
     set('h-mark', `<i>${icon('mark')}</i><span>${m.label ? esc(m.label) + ' ' : ''}${m.dist}m</span>`);
     const hw = box.offsetWidth / 2, hh = box.offsetHeight / 2;
     x = Math.max(hw + 6, Math.min(W - hw - 6, x)); y = Math.max(hh + 6, Math.min(H - hh - 6, y - (on ? hh : 0)));
-    for (const id of ['h-obj', 'h-unlock', 'h-pick', 'snote', 'nav-hud', 'st', 'autosave-ind', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg']) { // never sit on top of the rest of the HUD
+    for (const id of ['h-obj', 'h-unlock', 'h-pick', 'snote', 'nav-hud', 'h-status', 'autosave-ind', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg', 'ttl']) { // never sit on top of the rest of the HUD
       const e = $(id), r = e?.getBoundingClientRect(); if (!r?.width || !e.textContent.trim() && !e.children.length || getComputedStyle(e).opacity === '0') continue;
       if (x + hw > r.left && x - hw < r.right && y + hh > r.top && y - hh < r.bottom) y = r.top < cy ? r.bottom + hh + 6 : r.top - hh - 6;
     }

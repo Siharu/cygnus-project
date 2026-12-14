@@ -1,0 +1,28 @@
+# HUD notes (branch feature/hud-redesign)
+
+Files: `src/station/story/hud.css` (all HUD styling, tokens at the top), HUD parts of `story/ui.js` (`hudUpdate`, `#h-*`),
+one-line hooks in `main.js` (toast key label, signal class) and `compass.js` (overlap list).
+
+## Tokens (`:root` in hud.css)
+`--hud-ink #ece1c4` text, `--hud-dim #aaa28b` secondary, `--hud-amber #e0a642` objective and key hints, `--hud-teal #86bdb6` signal,
+`--hud-ok`, `--hud-bad`, `--hud-line` / `--hud-line2` hairlines, `--hud-glass` / `--hud-glass2` panel backing, `--hud-brk` corner brackets,
+`--hud-fs` body size (13px phone to 16px large desktop), `--hud-label` label size (11 to 13px), `--hud-edge` / `--hud-top` safe-area margins, `--hud-shadow` text-shadow stack.
+Other screens can adopt these later.
+
+## Elements
+- `#h-status` (top-left): one panel. `#st` signal (bars stutter when the signal is weak or gone), `#wx` time, phase and weather, `#h-vit` food and water bars. The vitals row shows only when food or water is under 35% (amber under 35%, red under 20%).
+- `#nav-hud` compass (top-centre; on phones it sits under the top panels so it never covers the objective).
+- `#h-right` objective: amber-edged panel. The detail line and counter fold away after 7 s without input (`body.hud-idle`), and come back on any input or when the objective changes (the card pulses once).
+- `#msg` subtitles and toasts: soft dark band behind the text. `#pr` prompt chip. `#ttl` place name.
+- `#h-dock` and `#help-btn`: unchanged on purpose (bare round icons, no panel behind them).
+- `#h-mark` objective marker and `#wp-mark` waypoint: bigger glyph, distance chip, edge-clamped arrow; the objective marker dims within 8 m. The marker now also avoids the place name.
+- Sneak hint in toasts: `(C)` is replaced with the real binding (or "sneak button" on touch).
+
+## Checks
+`node tools/hud_check.mjs` (needs Playwright, like smoke): at 390x780, 844x390 and 1280x720 with every tool unlocked and food low, it hit-tests every HUD button at its centre, keeps buttons out of the top-right logbook gesture zone, confirms text panels let touches through, and checks that the HUD groups stay on screen and do not overlap.
+
+## Not done / rough
+- Subtitles in the arrival intro (`intro.css`) were not restyled.
+- No item/hotbar affordance: the game's quick item already shows in `#h-quick`.
+- The "Top right = logbook" touch gesture still works under the objective panel (the panel does not take touches).
+- Compass at 1920/2560 not screenshotted; sizes use clamp().
