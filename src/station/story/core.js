@@ -52,6 +52,11 @@ export const isDay = hour => Number.isFinite(hour) ? hour >= DAY_START && hour <
 export const SILENCE_NO_LINK_SEC = 900;      // OPEN: outside with no relay link for this long -> Ilyas asks at the next terminal visit
 export const SILENCE_SAME_SPOT_SEC = 300;    // OPEN: staying near one spot for this long -> Mara asks at the next terminal visit
 export const SAME_SPOT_RADIUS = 6;           // OPEN: world units that still count as "the same spot"
+export const SILENCE_EMPTY_SEC = 600;        // OPEN: time on ground the station sheet does not show before Mara asks (spec 10.8D says "an hour" in game time, about 44 s of play each; day/night hours are open)
+export const SILENCE_ANSWER_SEC = 120;       // OPEN: how long Mara waits for an answer to the quiet-stretch question
+export const BUSY_QUEUE = 3;                 // OPEN: outgoing messages in flight at once before the desk says it is busy (spec 10.7)
+export const TALK_MAX = 2;                    // spec 10.6 gives two lines per operator
+export const TALK_QUIET_SEC = 30;            // OPEN: how long the line must be quiet before a past-life offer
 export const FAR_FROM_SIGHTING = 60;         // OPEN: world units from the last sighting that count as "far" (same map). Different named places are always far.
 // The big reporting choices are a few NAMED threads, not a count of skipped Husks (spec 4.1). The Unknown Man (m3) is the first.
 export const NAMED_THREADS = ['m3'];
@@ -132,7 +137,7 @@ export function fresh() {
     companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings(),
     time: { day: 0, hour: 7.4 },
     // version 3: last Husk sighting, terminal visits, messages held for the next visit, silence watch, forum unlocks, report keys, named-thread states
-    husk: { last: null }, term: { visits: 0 }, pending: [], watch: { linkAt: 0, noLinkAsked: false, spot: null }, forum: { fired: {}, shown: {} }, reported: {}, threads: {} };
+    husk: { last: null }, term: { visits: 0 }, pending: [], watch: { linkAt: 0, noLinkAsked: false, spot: null, emptyAt: 0, emptyAsked: false }, talk: { mara: 0, ilyas: 0, sen: 0, last: 0 }, forum: { fired: {}, shown: {} }, reported: {}, threads: {} };
 }
 
 // version 3 fields on any state (a fresh one, a loaded one, or a hand-built one in a test). Never drops anything it does not understand.
@@ -141,7 +146,8 @@ export function ensureV3(s) {
   s.husk = plain(s.husk, { last: null });
   s.term = plain(s.term, { visits: 0 }); if (!Number.isFinite(s.term.visits) || s.term.visits < 0) s.term.visits = 0;
   s.pending = (Array.isArray(s.pending) ? s.pending : []).filter(p => p && typeof p.key === 'string' && MESSAGES[p.key]).map(p => ({ key: p.key, visit: Number.isFinite(p.visit) ? p.visit : 0 }));
-  s.watch = plain(s.watch, { linkAt: 0, noLinkAsked: false, spot: null }); if (!Number.isFinite(s.watch.linkAt)) s.watch.linkAt = 0;
+  s.watch = plain(s.watch, { linkAt: 0, noLinkAsked: false, spot: null, emptyAt: 0, emptyAsked: false });
+  s.talk = plain(s.talk, { mara: 0, ilyas: 0, sen: 0, last: 0 }); for (const k of ['mara', 'ilyas', 'sen', 'last']) if (!Number.isFinite(s.talk[k])) s.talk[k] = 0; if (!Number.isFinite(s.watch.linkAt)) s.watch.linkAt = 0;
   s.forum = plain(s.forum, { fired: {}, shown: {} }); s.forum.fired = plain(s.forum.fired, {}); s.forum.shown = plain(s.forum.shown, {});
   s.reported = plain(s.reported, {}); s.threads = plain(s.threads, {});
   s.timers = Array.isArray(s.timers) ? s.timers : [];
@@ -187,7 +193,11 @@ export function createStory(state = fresh(), on = () => {}) {
     }
   }
   const syncThreads = () => { const r = reportingStyle(S); S.threads = r.threads; S.flags.reportingStyle = r.style; };
-  function flag(k, v = true) { if (S.flags[k] === v) return; S.flags[k] = v; sync(); }
+  function flag(k, v = true) {
+    if (S.flags[k] === v) return; S.flags[k] = v;
+    if (k === 'relayChecked' && v && !S.flags.relayDone) { S.flags.relayDone = 1; after(6, 'relay'); }   // spec 10.1: Mara closes the thread after the relay check
+    sync();
+  }
   function search(area) { if (!S.flags.searched[area]) { S.flags.searched[area] = true; sync(); } }
   const current = () => OBJECTIVES.find(o => !(o.id in S.done)) || null;
 
@@ -337,6 +347,8 @@ export function createStory(state = fresh(), on = () => {}) {
     if (!key) return;
     S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false });
     record({ id: 'msg-' + key, cat: 'Reports', title: d.title, text: d.body, source: d.from, status: 'reported', disposition: 'sent', threads: key === 'hq_three' ? ['m1'] : /city|region/.test(key) ? ['m2'] : [] });
+    if (base === 'silence_spot') after(SILENCE_ANSWER_SEC, 'noans', key);   // 10.8D: no answer -> "Noted. Waiting."
+    if (d.next) after(6, 'in', d.next + '#' + (uid || key));   // a second desk follows on its own (spec 10.3: Ilyas asks Sen, Sen answers)
     emit('message', key);
   }
   function draft(m) {
@@ -374,19 +386,24 @@ export function createStory(state = fresh(), on = () => {}) {
   function onSent(m) {
     m.state = 'Sent'; m.sentAt = S.play;
     record({ id: 'tx-' + m.id, cat: 'Transmissions', title: m.title, text: m.observation, source: 'My transmission', status: m.status, disposition: 'sent' });
+    const busy = S.msgs.filter(o => o.dir === 'out' && o !== m && ['Queued', 'Transmitting'].includes(o.state)).length >= BUSY_QUEUE;   // spec 10.7
+    const night = m.husk?.day === false || m.day === false, desk = night ? 'ilyas' : 'mara', lag = busy ? 8 : 0;
+    if (busy) after(5, 'in', 'busy_' + desk + '#' + m.id);
     if (m.type === 'station') { flag('stationReport'); after(4, 'in', 'hq_three'); after(3, 'ack', m.id); }
-    else if (m.wnKey) { after(6, 'ack', m.id); after(8, 'in', m.wnKey + '#' + m.id); }   // a single note sent on its own is not the city field report
-    else if (m.husk) { after(6, 'ack', m.id); after(8, 'in', (m.husk.day === false ? 'husk_night' : 'husk_q_' + m.husk.rule) + '#' + m.id); }   // exactly one follow-up
-    else if (isBareCity(m)) { after(6, 'ack', m.id); after(8, 'in', 'wn_city_bare#' + m.id); }   // Waiting: it is not filed until a record is attached
-    else if (isCityReport(m)) {
-      flag('fieldReport'); after(4, 'ack', m.id); after(5, 'in', 'hq_ack');
-      if (!m.obsKey) after(11, 'in', 'wn_city_with#' + m.id);   // obsKey 0 = "It is physically there. I saw it myself." The other three lines have no Ilyas answer yet (spec text missing)
-      after(18, 'in', 'hq_city');
+    else if (m.wnKey) { after(6, 'ack', m.id); after(8 + lag, 'in', m.wnKey + '#' + m.id); }   // a single note sent on its own is not the city field report
+    else if (m.husk) { after(6, 'ack', m.id); after(8 + lag, 'in', (night ? 'husk_night' : 'husk_q_' + m.husk.rule) + '#' + m.id); }   // exactly one follow-up
+    else if (m.type !== 'reply' && (isCityReport(m) || isBareCity(m))) {
+      // spec 10.3: Ilyas answers the observation line first, then files it (with a record) or will not (bare)
+      const bare = !isCityReport(m);
+      if (!bare) flag('fieldReport');
+      after(4, 'ack', m.id); after(6 + lag, 'in', 'wn_city_obs' + (m.obsKey >= 0 && m.obsKey <= 3 ? m.obsKey : 0) + '#' + m.id);
+      after(14 + lag, 'in', (bare ? 'wn_city_bare#' : 'wn_city_with#') + m.id);
     }
     else {
-      after(6, 'ack', m.id); if (m.replyKey === 'ask') after(8, 'in', 'hq_ask');
+      after(6, 'ack', m.id);
+      if (m.replyKey === 'ask') { after(8, 'in', 'hq_ask'); if (S.flags.relayDone && m.replyTo === 'hq_three') after(16, 'in', 'wn_sen_station'); }
       const [base, uid] = String(m.replyTo).split('#'), fu = m.replyTo && m.replyKey ? base + '_' + m.replyKey : null;   // a reply may have its own follow-up
-      if (fu && MESSAGES[fu]) after(8, 'in', fu + '#' + (uid || m.id));
+      if (fu && MESSAGES[fu]) after(8 + lag, 'in', fu + '#' + (uid || m.id));
     }
     markReported(m);
   }
@@ -400,13 +417,25 @@ export function createStory(state = fresh(), on = () => {}) {
     return d;
   }
   // ---------- silence (spec 10.5): noticed while the Drifter is out, asked about at the NEXT terminal visit, never as a call ----------
-  function track({ map = 0, room = -1, x = 0, z = 0, connected = false } = {}) {
-    const w = S.watch;
-    if (connected) { w.linkAt = S.play; w.noLinkAsked = false; }
+  function track({ map = 0, room = -1, x = 0, z = 0, connected = false, bars = null } = {}) {
+    const w = S.watch, link = bars == null ? connected : bars > 0;
+    if (link) { w.linkAt = S.play; w.noLinkAsked = false; }
     if (!w.spot || w.spot.map !== map || Math.hypot(x - w.spot.x, z - w.spot.z) > SAME_SPOT_RADIUS) w.spot = { map, x, z, at: S.play, asked: false };
-    if (map === 0 || !('OP-02' in S.done)) { w.spot.at = S.play; return; }   // at the base the relay is right there; and nothing is asked before the first contact
-    if (!w.noLinkAsked && S.play - w.linkAt > SILENCE_NO_LINK_SEC) { w.noLinkAsked = true; hold('silence_nolink'); }
-    if (!w.spot.asked && S.play - w.spot.at > SILENCE_SAME_SPOT_SEC) { w.spot.asked = true; hold('silence_spot'); }
+    if (map === 0 || !('OP-02' in S.done)) { w.spot.at = S.play; w.emptyAt = S.play; return; }   // at the base the relay is right there; and nothing is asked before the first contact
+    if (!w.noLinkAsked && !link && S.play - w.linkAt > SILENCE_NO_LINK_SEC) { w.noLinkAsked = true; hold('silence_nolink'); }   // 10.5: Ilyas, no link
+    if (!w.spot.asked && link && S.play - w.spot.at > SILENCE_SAME_SPOT_SEC) { w.spot.asked = true; hold('silence_stay'); }       // 10.5: Mara, same spot WITH signal
+    // 10.8D: a long stretch somewhere the station sheet does not show
+    const ground = (map === 2 || map === 3) && !Object.values(PLACES).some(p => p.onOldMap && p.map === map);
+    if (!ground) { w.emptyAt = S.play; w.emptyAsked = false; }
+    else if (!w.emptyAsked && S.play - w.emptyAt > SILENCE_EMPTY_SEC) { w.emptyAsked = true; hold('silence_spot'); }
+  }
+  // ---------- past-life talk (spec 10.6): offered as "Stay on the line?" after a thread closes, when the line is quiet. Skipping costs nothing. ----------
+  function offerTalk(base) {
+    const d = MESSAGES[base], op = /Mara/.test(d?.from) ? 'mara' : /Ilyas/.test(d?.from) ? 'ilyas' : /Sen/.test(d?.from) ? 'sen' : null;
+    if (!op || d.exit !== 'closed' || /^(talk_|busy_)/.test(base) || S.talk[op] >= TALK_MAX) return;
+    const quiet = !S.pending.length && !S.timers.some(t => t.kind === 'in') && !S.msgs.some(o => o.dir === 'out' && ['Queued', 'Transmitting'].includes(o.state));
+    if (!quiet || S.play - S.talk.last < TALK_QUIET_SEC) return;
+    S.talk[op]++; S.talk.last = S.play; hold('talk_' + op + '_' + S.talk[op]);
   }
   function tick(dt) {
     S.play += dt;
@@ -416,7 +445,14 @@ export function createStory(state = fresh(), on = () => {}) {
       const m = S.msgs.find(m => m.id === t.arg);
       if (t.kind === 'sent' && m) onSent(m);
       else if (t.kind === 'ack' && m && m.state === 'Sent') m.state = 'Acknowledged';
-      else if (t.kind === 'in') { receive(t.arg); if (t.arg === 'hq_city') for (const o of S.msgs) if (o.dir === 'out' && isCityReport(o)) o.state = 'Replied'; }
+      else if (t.kind === 'in') {
+        receive(t.arg);
+        const [base, uid] = String(t.arg).split('#');
+        if (base === 'wn_city_with' || base === 'wn_city_bare') { const o = S.msgs.find(o => o.id === uid && o.dir === 'out'); if (o) o.state = 'Replied'; }
+        offerTalk(base);
+      }
+      else if (t.kind === 'noans') { const q = S.msgs.find(o => o.id === t.arg); if (q && !q.answered) receive('silence_spot_noanswer'); }
+      else if (t.kind === 'relay') { receive('wn_relay_done'); if (S.msgs.some(o => o.dir === 'out' && o.replyTo === 'hq_three' && o.replyKey === 'ask')) after(10, 'in', 'wn_sen_station'); }   // Sen only if "Who spoke to you" was picked
       else if (t.kind === 'post') forumCheck();   // a time trigger came due: the thread is "fired" and shows after the next terminal visit
       emit('outbox');
     }
@@ -456,6 +492,7 @@ export function migrate(s) {
   out.book = { total: BOOK_PAGES, reserved: OWN_PAGES, used: pagesUsed(out.notes) };
   // version 3: Husk sighting, terminal visits, held messages, silence watch, forum unlocks, report keys and the named-thread states. Nothing is dropped.
   ensureV3(out);
+  if (out.flags.relayChecked && !out.flags.relayDone) out.flags.relayDone = 1;   // old saves do not get the relay-check close-out retroactively
   const r = reportingStyle(out); out.threads = r.threads; out.flags.reportingStyle = r.style;
   out.saveVersion = SAVE_VERSION;
   return out;

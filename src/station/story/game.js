@@ -192,7 +192,7 @@ export function createGame(api) {
       if (ui.screen === 'map') { map.render(t); }
       if (!a.started) return;
       story.tick(dt);
-      story.track({ map: a.map, room: a.room, x: a.x, z: a.z, connected: game.connected() });   // silence: asked about at the next terminal visit
+      story.track({ map: a.map, room: a.room, x: a.x, z: a.z, connected: game.connected(), bars: game.signal().bars });   // silence: asked about at the next terminal visit
       blackRain(dt, a);
       calling(dt, a);
       if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }

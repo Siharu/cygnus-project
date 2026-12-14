@@ -60,7 +60,7 @@ export const PLACES = {
 export const MESSAGES = {
   hq_three: { from: 'WNCORE HQ', kind: 'HQ instruction', title: 'Re: station status', body: 'Say again. All four absent? That cannot be right. We spoke with your field operators three hours ago.\n\nDo not leave the post. Keep the station operational and find out what happened. Report what you can see, and tell us which parts you only suspect.', replies: [['ack', 'Acknowledged. I will investigate and keep the relay running.'], ['ask', 'Which operator spoke to you, and what did they say?']] },
   hq_ask: { from: 'WNCORE HQ', kind: 'Acknowledgement', title: 'Your question', body: 'Logged. The desk that took the call is off shift. We will answer when we have it from them directly, not second hand.' },
-  hq_region: { from: 'WNCORE HQ', kind: 'Request for information', title: 'Ground check requested', body: 'Our sheet for your sector shows forest and open wilderness past the station. When you go out, confirm the ground. Landmarks, routes, hazards.', replies: [['ack', 'Will confirm on the ground.']] },
+  hq_region: { from: 'WNCORE HQ', kind: 'Request for information', title: 'Ground check requested', body: 'Our sheet for your sector shows forest and open wilderness past the station. When you go out, confirm the ground. Landmarks, routes, hazards.', replies: [['ack', 'Will confirm on the ground.'], ['old', 'How old is your sheet?']] },
   net_bulletin: { from: 'Network bulletin', kind: 'Network bulletin', title: 'General caution', body: 'Several sectors report Infected presenting as survivors. Local conditions differ. Verify before approach. This notice carries no sector or time of observation.' },
   hq_ack: { from: 'WNCORE records desk', kind: 'Acknowledgement', title: 'Field report received', body: 'Received and logged. Hold for review.' },
   // Replies to a note the Drifter chose to send (spec 3.2). Wording is the spec's 10.8A DRAFT, unchanged: the desk follows the time of day
@@ -74,46 +74,80 @@ export const MESSAGES = {
   hq_city: { from: 'WNCORE HQ', kind: 'Correction / update', title: 'Re: your sector', body: 'Your report places a ruined city where our records describe forest. We are not marking either one as wrong. Keep your observations dated and separate from your conclusions. We are pulling older sheets.', replies: [['ack', 'Understood. The city is physically there. Why our map omits it is unknown.'], ['clar', 'Request the source and date of your sector records.']] },
 };
 
-// ---- WNCORE desk lines written WITHOUT the spec text (DRIFTER_WNCORE_Spec_Text.txt was not available when steps 3-6 were built).
-// Every key below is a placeholder to be replaced verbatim from the spec; the logic around it does not depend on the wording.
-// Lines the task prompt quoted word for word are NOT in this list. Do not answer the five mysteries in any replacement.
-export const SPEC_TEXT_NEEDED = [
-  'husk_q_heard', 'husk_q_heard_near', 'husk_q_heard_far', 'husk_q_many', 'husk_q_many_together', 'husk_q_many_apart',
-  'husk_q_far', 'husk_q_far_same', 'husk_q_far_other', 'husk_q_else', 'husk_q_else_no', 'husk_q_else_yes', 'husk_night',
-  'silence_nolink', 'silence_nolink_fine', 'silence_nolink_report', 'silence_spot_honest', 'silence_spot_nothing', 'wn_city_bare',
-  'forum:n-*', 'forum:p-sheet-report', 'forum:p-husks-inside', 'husk field labels (HUSK_FIELDS)',
-];
-// Every exchange ends on one of these (spec 5): 'closed' and 'waiting' are the last line, 'task' is a line that starts "Task: ".
+// ---- WNCORE desk lines. Source: DRIFTER_WNCORE_Spec_Text.txt section 10 (Act 1 dialogue draft), VERBATIM. Names and past lives are placeholders until approved.
+// Nothing here answers a mystery. Every exchange ends Thread closed, Task or Waiting. `exit` says how a leaf ends; `implied: true` means the spec line
+// has no closing word of its own (the exit is implied by the spec flow), so none is added. `next` = a second message that follows on its own.
 export const EXIT_LINE = { closed: 'Thread closed.', waiting: 'Waiting.', task: 'Task: ' };
-export const HUSK_OPEN = 'Husk report, go.';   // quoted in the task prompt: every Husk report opens with it
-const MARA = 'WNCORE day desk · Mara', ILYAS = 'WNCORE night desk · Ilyas';
-const husk = (from, title, body, exit, extra = {}) => ({ from, kind: 'Acknowledgement', title, body, exit, ...extra });
+export const HUSK_OPEN = 'Husk report, go.';   // Mara opens every Husk report with this (spec 10.4)
+const MARA = 'WNCORE day desk · Mara', ILYAS = 'WNCORE night desk · Ilyas', SEN = 'WNCORE records desk · Sen';
+const leaf = (from, title, body, exit, implied = false, extra = {}) => ({ from, kind: 'Acknowledgement', title, body, exit, ...(implied ? { implied: true } : {}), ...extra });
+const ask = (from, title, body, replies) => ({ from, kind: 'Request for information', title, body, replies });
+// Existing messages (hq_three, hq_ask, hq_region, hq_ack, hq_city) pre-date the spec text and DIFFER from spec 10.1 / 10.2 wording. They are left as they were
+// (do not rewrite what exists); listed here so Siharu can decide whether to swap them for the spec lines.
+export const SPEC_DIFFERS = ['hq_three', 'hq_ask', 'hq_region', 'hq_ack', 'hq_city'];
+// Still placeholders because the spec has no text for them: Husk field option labels and the forum drafts (spec 6.2 gives only the mix, not the posts).
+export const SPEC_TEXT_NEEDED = ['HUSK_FIELDS option labels', 'forum:n-* (all new threads except p-sheet-report)', 'forum:p-husks-inside'];
 Object.assign(MESSAGES, {
-  // Mara (day desk) asks exactly one follow-up per Husk report: first match of heard-only, more than one, far from the last sighting, otherwise.
-  husk_q_heard: { from: MARA, kind: 'Request for information', title: 'Re: your Husk report', body: 'Heard only. How far off was it, by your guess?', replies: [['near', 'Close. Inside a block.'], ['far', 'Further than that.']] },
-  husk_q_heard_near: husk(MARA, 'Your Husk report', 'Logged as heard, near.\n\nTask: mark the spot in the book.', 'task'),
-  husk_q_heard_far: husk(MARA, 'Your Husk report', 'Logged as heard, far. Nothing more from me.\n\nThread closed.', 'closed'),
-  husk_q_many: { from: MARA, kind: 'Request for information', title: 'Re: your Husk report', body: 'More than one. Did they move together?', replies: [['together', 'Together.'], ['apart', 'Apart.']] },
-  husk_q_many_together: husk(MARA, 'Your Husk report', 'Logged as a group. Keep off that ground.\n\nWaiting.', 'waiting'),
-  husk_q_many_apart: husk(MARA, 'Your Husk report', 'Logged as separate.\n\nThread closed.', 'closed'),
-  husk_q_far: { from: MARA, kind: 'Request for information', title: 'Re: your Husk report', body: 'That is a long way from your last sighting. The same one, or another?', replies: [['same', 'I cannot tell.'], ['other', 'Another.']] },
-  husk_q_far_same: husk(MARA, 'Your Husk report', 'Logged, unmatched.\n\nThread closed.', 'closed'),
-  husk_q_far_other: husk(MARA, 'Your Husk report', 'Logged as a second.\n\nWaiting.', 'waiting'),
-  husk_q_else: { from: MARA, kind: 'Request for information', title: 'Re: your Husk report', body: 'Anything else for the sheet?', replies: [['no', 'No.'], ['yes', 'One thing.']] },
-  husk_q_else_no: husk(MARA, 'Your Husk report', 'Filed.\n\nThread closed.', 'closed'),
-  husk_q_else_yes: husk(MARA, 'Your Husk report', 'Send it as a note and I will attach it.\n\nTask: write it down and send the note.', 'task'),
-  // the spec names only Mara for follow-ups; what the night desk says to a Husk report is an open question, so this is a neutral filing line
-  husk_night: husk(ILYAS, 'Your Husk report', 'Filed. Nothing further from me on it.\n\nThread closed.', 'closed'),
-  // silence (spec 10.5): shown at the next terminal visit, never as a call. The Mara line is quoted in the task prompt.
-  silence_nolink: { from: ILYAS, kind: 'Request for information', title: 'No link', body: 'No link from you for a long stretch. Status?', replies: [['fine', 'Fine. Out of range.'], ['report', 'I have something to report.']] },
-  silence_nolink_fine: husk(ILYAS, 'Your status', 'Noted.\n\nThread closed.', 'closed'),
-  silence_nolink_report: husk(ILYAS, 'Your status', 'Send it when you have a link.\n\nWaiting.', 'waiting'),
-  silence_spot: { from: MARA, kind: 'Request for information', title: 'Quiet stretch', body: 'You spent an hour somewhere our sheet calls empty. Anything to report?', replies: [['honest', 'Yes. I will file it.'], ['nothing', 'Nothing.']] },
-  silence_spot_honest: husk(MARA, 'Your status', 'File it from the terminal.\n\nWaiting.', 'waiting'),
-  silence_spot_nothing: husk(MARA, 'Your status', 'Noted.\n\nThread closed.', 'closed'),
-  // city report (spec 10.3): Ilyas answers. The second line is quoted in the task prompt; the first is cut off there after "I can't file it bare".
-  wn_city_bare: husk(ILYAS, 'Re: your field report', 'I can’t file it bare. Attach a record and send it again.\n\nWaiting.', 'waiting'),
-  wn_city_with: { from: ILYAS, kind: 'Acknowledgement', title: 'Re: your field report', body: 'Our sheet says forest. I’m not calling either one wrong. Sen is pulling older sheets.' },
+  // 10.1: the missing answer to "Acknowledged", then after the relay check Mara closes it and, only if "Who spoke to you" was picked, Sen adds her entry.
+  hq_three_ack: leaf(MARA, 'Re: station status', 'Good. Racks first, one floor up. Tell me what the lamps say. Task: check the relay.', 'task'),
+  wn_relay_done: leaf(MARA, 'Relay', "Logged. Then it isn't the equipment. Thread closed.", 'closed'),
+  wn_sen_station: ask(SEN, 'Station call', "Records desk. The call used your station code. It reported all normal. No operator name was entered. I don't know why. That field is required.", [['could', 'Could it have been someone else?'], ['keep', "Keep that entry. Don't correct it."]]),
+  wn_sen_station_could: leaf(SEN, 'Station call', "It could. I can't record \"could\". Tell me if you find something that shows it.", 'closed', true),
+  wn_sen_station_keep: leaf(SEN, 'Station call', "I don't correct entries. I add to them. Added: queried by station.", 'closed', true),
+  // 10.2: the second reply and both answers (the existing body of hq_region is unchanged)
+  hq_region_ack: leaf(MARA, 'Ground check', 'Report what you see, not what the sheet says. Task: leave the station.', 'task'),
+  hq_region_old: leaf(MARA, 'Ground check', "No date on it. That's why you're walking. Task: leave the station.", 'task'),
+  // 10.3: Ilyas answers the observation line picked, then files (with a record) or will not (without)
+  wn_city_obs0: ask(ILYAS, 'Re: your field report', "A city. You're sure you stood in it? Then I'll write \"stood in\", not \"saw\".", null),
+  wn_city_obs1: ask(ILYAS, 'Re: your field report', "Don't name it for me. Shape, size, did it move?", null),
+  wn_city_obs2: ask(ILYAS, 'Re: your field report', 'Which way is blocked, and which way got you home?', null),
+  wn_city_obs3: ask(ILYAS, 'Re: your field report', "Good. Most people don't. Which line was wrong?", null),
+  wn_city_bare: leaf(ILYAS, 'Re: your field report', "I believe you're telling me something. I can't file it bare. Attach what you wrote down and send it again. Waiting.", 'waiting'),
+  wn_city_with: ask(ILYAS, 'Re: your field report', "Received. Our sheet says forest. I'm not calling either one wrong. Sen is pulling older sheets.", [['there', "The city is there. I don't know why your map omits it."], ['source', 'What is the source and date of your sheet?']]),
+  wn_city_with_there: leaf(ILYAS, 'Your field report', 'Then that\'s the report. "Why" stays blank. Thread closed.', 'closed'),
+  wn_city_with_source: leaf(ILYAS, 'Your field report', 'Asking Sen. Waiting.', 'waiting', false, { next: 'wn_city_sen_source' }),
+  wn_city_sen_source: leaf(SEN, 'Your field report', 'Source: regional survey. Date: the corner is torn. I can tell you it was filed as current. Thread closed.', 'closed'),
+  // 10.4: Mara opens every Husk report with the same line and asks ONE follow-up: heard only, more than one, far from the last sighting, otherwise
+  husk_q_heard: ask(MARA, 'Re: your Husk report', HUSK_OPEN + "\nHeard, not seen. I'll file it as a noise. What kind of noise?", [['foot', 'Footsteps, dragging.'], ['voice', 'A voice.']]),
+  husk_q_heard_foot: leaf(MARA, 'Your Husk report', "Filed as possible. Don't go to check alone.", 'closed', true),
+  husk_q_heard_voice: leaf(MARA, 'Your Husk report', 'Do not answer it. Filed.', 'closed', true),
+  husk_q_many: ask(MARA, 'Re: your Husk report', HUSK_OPEN + '\nDid they move together, or just end up in one place?', [['together', 'Together.'], ['unsure', "Couldn't tell."]]),
+  husk_q_many_together: leaf(MARA, 'Your Husk report', "Then treat that street as closed. I'm warning the next Drifter.", 'closed', true),
+  husk_q_many_unsure: leaf(MARA, 'Your Husk report', 'Leave it blank. Closed street until someone can.', 'closed', true),
+  husk_q_far: ask(MARA, 'Re: your Husk report', HUSK_OPEN + '\nMy last sighting has you well away from there. When did this happen?', [['now', 'Just now.'], ['while', 'A while ago.']]),
+  husk_q_far_now: leaf(MARA, 'Your Husk report', 'Then you move faster than my screen. Noted.', 'closed', true),
+  husk_q_far_while: leaf(MARA, 'Your Husk report', 'Old news goes in as old news. Still useful.', 'closed', true),
+  husk_q_else: ask(MARA, 'Re: your Husk report', HUSK_OPEN + '\nWhat set it off?', [['sound', 'Sound.'], ['saw', 'It saw me.'], ['unsure', "I don't know."]]),
+  husk_q_else_sound: leaf(MARA, 'Your Husk report', "Walk, don't run. Filed.", 'closed', true),
+  husk_q_else_saw: leaf(MARA, 'Your Husk report', 'Break line of sight early next time. Filed.', 'closed', true),
+  husk_q_else_unsure: leaf(MARA, 'Your Husk report', "Good. Don't invent it. Filed as unsure.", 'closed', true),
+  // 10.7: when the Drifter's queue is full, the desk's busy line comes first. At night this is also what the Husk report gets (the spec names only Mara
+  // for Husk follow-ups, so what the night desk says to one is still an open question).
+  busy_mara: leaf(MARA, 'Desk busy', 'Hold. I have another Drifter on.', 'waiting', true),
+  husk_night: leaf(ILYAS, 'Desk busy', 'Sorry, say that again. I had two of you talking.', 'waiting', true),
+  busy_ilyas: leaf(ILYAS, 'Desk busy', 'Sorry, say that again. I had two of you talking.', 'waiting', true),
+  busy_sen: leaf(SEN, 'Desk busy', 'You are fourth in my tray. Your report is not lost.', 'waiting', true),
+  // 10.5 sightings and silence: shown at the next terminal visit. 10.8D: the quiet stretch somewhere the sheet calls empty.
+  silence_nolink: leaf(ILYAS, 'No link', "Your dot sat still on my screen for a while. I know that's the link. I still watched it.", 'closed', true),
+  silence_stay: ask(MARA, 'Not moving', "You haven't moved. Injured, resting, or searching? One word.", [['resting', 'Resting.'], ['searching', 'Searching.'], ['injured', 'Injured.']]),
+  silence_stay_resting: leaf(MARA, 'Not moving', 'Fine. Eat something.', 'closed', true),
+  silence_stay_searching: leaf(MARA, 'Not moving', 'Report what you find.', 'waiting', true),
+  silence_stay_injured: leaf(MARA, 'Not moving', 'Get inside. Report again once the door is shut.', 'waiting', true),
+  silence_spot: ask(MARA, 'Quiet stretch', 'You spent an hour somewhere our sheet calls empty. Anything to report?', [['nothing', 'Nothing.'], ['honest', 'Yes. I have something to report.']]),
+  silence_spot_nothing: leaf(MARA, 'Quiet stretch', 'Nothing. Noted as nothing. Thread closed.', 'closed'),
+  silence_spot_honest: leaf(MARA, 'Quiet stretch', 'Person report, go.', 'waiting', true),   // DRAFT: 10.8D says "Honest report → as above"; the person-report form itself is not built
+  silence_spot_noanswer: leaf(MARA, 'Quiet stretch', 'Noted. Waiting.', 'waiting'),
+});
+// 10.6 past-life talk: offered as "Stay on the line?" after a closed thread, once per operator visit, only when the queue is quiet. Skipping costs nothing:
+// the offer has one reply and no answer is owed to not replying.
+export const TALK = {
+  mara: [MARA, ['Queue\'s empty. I drove a bus. You learn who\'s going to be late by how they run.', 'Last week of the route, people still waited at stops. I kept stopping.']],
+  ilyas: [ILYAS, ['This hour I used to be putting bread in. My body still thinks I should be.', 'There was a man who came before we opened. I left one loaf out. I don\'t know when he stopped coming.']],
+  sen: [SEN, ['I taught small children. They are very exact about what they did and did not see.', 'I still have the register. I have not marked anyone absent. I haven\'t decided what to write.']],
+};
+for (const [op, [from, lines]] of Object.entries(TALK)) lines.forEach((line, i) => {
+  MESSAGES['talk_' + op + '_' + (i + 1)] = ask(from, 'Stay on the line?', 'Stay on the line?', [['stay', 'Stay on the line.']]);
+  MESSAGES['talk_' + op + '_' + (i + 1) + '_stay'] = leaf(from, 'On the line', line, 'closed', true);
 });
 
 // Structured Husk report fields (spec 4.3): how many, where, what it did, seen or heard, how you got away. Labels are placeholders.
@@ -125,7 +159,7 @@ export const HUSK_FIELDS = {
 };
 export const huskText = (f, placeName = 'unknown') => {
   const lab = (k) => HUSK_FIELDS[k][1].find(o => o[0] === f[k])?.[1] || 'not said';
-  return HUSK_OPEN + '\nHow many: ' + lab('count') + '. Where: ' + placeName + '. What it did: ' + lab('did') + '. Seen or heard: ' + lab('sense') + '. How I got away: ' + lab('away') + '.';
+  return 'How many: ' + lab('count') + '. Where: ' + placeName + '. What it did: ' + lab('did') + '. Seen or heard: ' + lab('sense') + '. How I got away: ' + lab('away') + '.';
 };
 
 // ---- Forum people (spec 6.4): atmosphere only. wNcoRe_boss32 is the admin: always online, never posts, no lines.
@@ -221,10 +255,10 @@ const NEW_FORUM = [
     ['Field Support', 'Walk the block and count again.'],
     ['Quartermaster 3', 'I did. Two short.']]),
   // operators talk about the Drifter ONLY once something weird has been reported (spec 6.4). Placeholder wording until the spec text is in.
-  T('p-sheet-report', 'A sector sheet and a field report that disagree', 'Registry update', { report: 'weird' }, [
-    ['Field Relay', 'The mountain station filed a field report that does not match our sector sheet.'],
-    ['Registry Desk', 'Two records that disagree are two records. Neither is wrong until one is checked.'],
-    ['North Watch', 'Then who checks?']], { about: 'player' }),
+  T('p-sheet-report', 'A sector sheet and a field report that disagree', 'Registry update', { report: 'weird' }, [   // spec 10.8F, verbatim
+    ['Field Relay', 'Is anyone else getting a report that conflicts with the sheet for that sector?'],
+    ['Registry Desk', 'Not confirmed. Keep it provisional until there is a second source.'],
+    ['North Watch', "If it's real, someone will be asked to explain it."]], { about: 'player' }),
   T('p-husks-inside', 'Mountain station: Husks reported inside the new ground', 'Field report — single source', { report: 'husk:city' }, [
     ['Field Report', 'The mountain station reports Husks inside the ground its report adds to the sheet. Single source.'],
     ['Classification Desk', 'Keep it provisional until a second report matches.']], { about: 'player' }),
