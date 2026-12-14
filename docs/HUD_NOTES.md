@@ -30,3 +30,9 @@ Other screens can adopt these later.
 - The "Top right = logbook" touch gesture still works under the objective panel (the panel does not take touches).
 - 1920 and 2560 wide, and the compass on screen, were not screenshotted; sizes use clamp().
 - The dock's "above the logbook" gesture zone is unchanged.
+
+## Handoff for agent C (sky lighting)
+- My edits in `main.js` are two one-liners: `toast()` swaps "(C)" for the real sneak key, and the `setH('st', ...)` line adds a `b<bars>` class to `.net`. No lighting or shadow code was touched. If a rebase conflicts on either line, keep both changes.
+- `ui.js` moves `#st` and `#wx` into a `#h-status` container. Any HUD overlap logic should use `h-status`, not `st` (already changed in `compass.js` and the marker code in `ui.js`).
+- HUD text has no backing, only a strong text shadow, tuned at noon and dusk. If the lighting pass changes scene brightness a lot, re-check legibility.
+- Do not edit `hud.css`, `ui.js` or `story.css`. Run `node tools/hud_check.mjs` alongside smoke. `SAVE_VERSION` was not touched. Use `?hour=10` for a stable daylight shot. Reference shots are in `docs/hud/`.
