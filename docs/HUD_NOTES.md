@@ -10,12 +10,12 @@ one-line hooks in `main.js` (toast key label, signal class) and `compass.js` (ov
 Other screens can adopt these later.
 
 ## Elements
-- `#h-status` (top-left): one panel. `#st` signal (bars stutter when the signal is weak or gone), `#wx` time, phase and weather, `#h-vit` food and water bars. The vitals row shows only when food or water is under 35% (amber under 35%, red under 20%).
+- `#h-status` (top-left): one block of text, no box. `#st` signal (bars stutter when the signal is weak or gone), `#wx` time, phase and weather, `#h-vit` food and water bars. The vitals row shows only when food or water is under 35% (amber under 35%, red under 20%).
 - `#nav-hud` compass (top-centre; on phones it sits under the top panels so it never covers the objective).
-- `#h-right` objective: amber-edged panel. The detail line and counter fold away after 7 s without input (`body.hud-idle`), and come back on any input or when the objective changes (the card pulses once).
-- `#msg` subtitles and toasts: soft dark band behind the text. `#pr` prompt chip. `#ttl` place name.
+- `#h-right` objective: words only, with an amber diamond. The detail line and counter fold away after 7 s without input (`body.hud-idle`), and come back on any input or when the objective changes (the card pulses once).
+- `#msg` subtitles and toasts: plain text with a strong shadow, no band. `#pr` prompt. `#ttl` place name.
 - `#h-dock` and `#help-btn`: unchanged on purpose (bare round icons, no panel behind them).
-- `#h-mark` objective marker and `#wp-mark` waypoint: bigger glyph, distance chip, edge-clamped arrow; the objective marker dims within 8 m. The marker now also avoids the place name.
+- `#h-mark` objective marker and `#wp-mark` waypoint: bigger glyph, distance text, edge-clamped arrow; the objective marker dims within 8 m. The marker now also avoids the place name.
 - Sneak hint in toasts: `(C)` is replaced with the real binding (or "sneak button" on touch).
 
 ## Checks
