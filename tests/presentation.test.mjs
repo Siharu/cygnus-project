@@ -37,8 +37,9 @@ test('both hq_three replies send once, and outgoing progress follows the real st
 
 test('the board shows all four threads with every post in order', () => {
   const index = F.forumView({}, {});
-  assert.equal(C.FORUM.length, 4);
-  for (const f of C.FORUM) {
+  const base = C.FORUM.filter(f => !f.unlock);   // the threads that are there from the start; the unlockable ones are tested in forum.test.mjs
+  assert.equal(base.length, 4);
+  for (const f of base) {
     assert.ok(plain(index).includes(f.title));
     const page = plain(F.forumView({ id: f.id }, {}));
     let at = 0;
