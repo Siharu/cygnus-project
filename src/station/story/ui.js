@@ -1,5 +1,5 @@
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
-import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES } from './content.js';
+import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
 import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport } from './core.js';
 import { unlocks, openQuestions } from './guide.js';
 import { icon, itemIcon, onArt, loadArt } from './icons.js';
@@ -206,7 +206,8 @@ export function createUI(game) {
       else if (!q.length) body = '<p>No traffic waiting.</p>';
       body += q.map(m => `<article><small>${m.state}</small><h4>${esc(m.title)}</h4>${btn('send:' + m.id, '▶ Transmit')}</article>`).join('');
       body += S.msgs.filter(m => m.dir === 'in').reverse().map(m => btn('radio:' + m.id, '◉ ' + (m.read ? 'Replay' : 'Receive') + ': ' + esc(m.title), 'row')).join('');
-      const bar = ('OP-09' in S.done ? btn('open:report', 'New report') : '') + (unlocks(S).log ? btn('tabopen:Network', 'Messages') : '') + btn('open:menu', 'Save');
+      const sawHusk = S.husk?.last || S.notes.some(n => /^husk-/.test(n.id));
+      const bar = ('OP-09' in S.done ? btn('open:report', 'New report') : '') + (sawHusk ? btn('open:husk', 'Husk report') : '') + (unlocks(S).log ? btn('tabopen:Network', 'Messages') : '') + btn('open:menu', 'Save');
       return frame('WNCORE TERMINAL', null, body + `<div class="acts">${bar}</div>`);
     },
     report() {
@@ -215,7 +216,15 @@ export function createUI(game) {
       return frame('FIELD REPORT', null,
         `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false"><label>Where<select id="r-loc"><option value="">Unknown</option>${places.map(([id, p]) => `<option value="${id}" ${id === 'city' ? 'selected' : ''}>${p.n}</option>`).join('')}</select></label><label>What I observed<select id="r-obs"><option>It is physically there. I saw it myself.</option><option>I saw something I cannot identify.</option><option>A route or hazard differs from the record.</option><option>I need to correct an earlier report.</option></select></label><fieldset><legend>Attach records</legend>${S.notes.filter(n => n.cat !== 'Transmissions').map(n => `<label class="check"><input type="checkbox" name="att" value="${esc(n.id)}" ${n.location === 'city' ? 'checked' : ''}> ${esc(n.title)}</label>`).join('') || '<i>No records.</i>'}</fieldset><details><summary>More details</summary><label>Title<input class="txt" id="r-title" maxlength="80" value="Field report"></label><label>Type<select id="r-type">${opts(TYPES)}</select></label><label>How sure<select id="r-status">${opts(STATUS, 'observed')}</select></label><label>Request<select id="r-req"><option value="">None</option><option>Please compare with network records.</option><option>Please advise.</option></select></label></details><div class="acts">${btn('file:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('file:draft', 'Save draft')}</div></form>`);
     },
-    forum() { return forumView(arg, story.S.read); },
+    // Husk report (spec 4.3): the same form pattern as the field report above, with structured choices only
+    husk() {
+      const S = story.S, w = game.where?.() || {}, opts = (a, sel) => a.map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
+      const places = Object.entries(PLACES).filter(([id]) => story.placeState(id) !== 'unknown');
+      const pick = k => `<label>${HUSK_FIELDS[k][0]}<select id="hk-${k}">${HUSK_FIELDS[k][1].map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+      return frame('HUSK REPORT', null,
+        `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false">${pick('count')}<label>Where<select id="hk-where"><option value="">Unknown</option>${places.map(([id, p]) => `<option value="${id}" ${id === w.location ? 'selected' : ''}>${p.n}</option>`).join('')}</select></label>${pick('did')}${pick('sense')}${pick('away')}<label>How sure<select id="hk-status">${opts(STATUS, 'observed')}</select></label><div class="acts">${btn('husk:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('husk:draft', 'Save draft')}</div></form>`);
+    },
+    forum() { return forumView(arg, story.S.read, story.S); },
     map() {
       const layer = (k, label) => btn('layer:' + k, label, game.map.layers[k] ? 'on' : '');
       const known = id => story.placeState(id) !== 'unknown';
@@ -305,7 +314,8 @@ export function createUI(game) {
   function open(name, a = {}) {
     if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]])) return;
     screen = name; arg = a; document.body.classList.toggle('on-chart', name === 'map'); document.body.classList.toggle('on-book', name === 'log'); document.body.classList.add('on-screen');
-    if (name === 'report' || name === 'terminal') arg.connected = game.connected();
+    if (name === 'report' || name === 'terminal' || name === 'husk') arg.connected = game.connected();
+    if (name === 'terminal') story.terminalVisit();   // held messages and new forum threads arrive once the terminal is used
     if (name === 'menu') arg.atStation = game.connected();
     if (name === 'map') game.openMap();
     if (name === 'log') { game.logOpened(); game.sfx?.('page', 0.35); }
@@ -393,8 +403,15 @@ export function createUI(game) {
       const q = id => root.querySelector('#r-' + id).value, attach = [...root.querySelectorAll('[name=att]:checked')].map(i => i.value);
       if (v === 'send' && !attach.length) return notify('HQ will want evidence. Attach at least one record.');
       if (v === 'send' && !arg.review) { arg.review = true; return notify('Check it over, then press again to send.'); }
-      const d = story.draft({ type: q('type'), title: q('title') || 'Field report', location: q('loc') || null, observation: q('obs') + (q('req') ? ' ' + q('req') : ''), status: q('status'), request: q('req'), attach });
+      const d = story.draft({ type: q('type'), title: q('title') || 'Field report', location: q('loc') || null, observation: q('obs') + (q('req') ? ' ' + q('req') : ''), status: q('status'), request: q('req'), attach, obsKey: root.querySelector('#r-obs').selectedIndex });
       if (v === 'send') story.transmit(d.id, game.connected());
+      if (v === 'send' && d.state !== 'Queued' && game.transmission(d.id)) return;
+      notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Network' }) : close();
+    }
+    else if (k === 'husk') {
+      const q = id => root.querySelector('#hk-' + id)?.value || '', w = game.where?.() || {}, where = q('where') || null, here = where && where === w.location;
+      const d = story.huskReport({ count: q('count'), where, did: q('did'), sense: q('sense'), away: q('away'), status: q('status') || 'observed', x: here ? w.x : null, z: here ? w.z : null, map: here ? w.map : null },
+        { connected: game.connected(), day: game.isDay(), send: v === 'send' });
       if (v === 'send' && d.state !== 'Queued' && game.transmission(d.id)) return;
       notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Network' }) : close();
     }

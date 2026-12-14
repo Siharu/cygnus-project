@@ -60,7 +60,7 @@ export const PLACES = {
 export const MESSAGES = {
   hq_three: { from: 'WNCORE HQ', kind: 'HQ instruction', title: 'Re: station status', body: 'Say again. All four absent? That cannot be right. We spoke with your field operators three hours ago.\n\nDo not leave the post. Keep the station operational and find out what happened. Report what you can see, and tell us which parts you only suspect.', replies: [['ack', 'Acknowledged. I will investigate and keep the relay running.'], ['ask', 'Which operator spoke to you, and what did they say?']] },
   hq_ask: { from: 'WNCORE HQ', kind: 'Acknowledgement', title: 'Your question', body: 'Logged. The desk that took the call is off shift. We will answer when we have it from them directly, not second hand.' },
-  hq_region: { from: 'WNCORE HQ', kind: 'Request for information', title: 'Ground check requested', body: 'Our sheet for your sector shows forest and open wilderness past the station. When you go out, confirm the ground. Landmarks, routes, hazards.', replies: [['ack', 'Will confirm on the ground.']] },
+  hq_region: { from: 'WNCORE HQ', kind: 'Request for information', title: 'Ground check requested', body: 'Our sheet for your sector shows forest and open wilderness past the station. When you go out, confirm the ground. Landmarks, routes, hazards.', replies: [['ack', 'Will confirm on the ground.'], ['old', 'How old is your sheet?']] },
   net_bulletin: { from: 'Network bulletin', kind: 'Network bulletin', title: 'General caution', body: 'Several sectors report Infected presenting as survivors. Local conditions differ. Verify before approach. This notice carries no sector or time of observation.' },
   hq_ack: { from: 'WNCORE records desk', kind: 'Acknowledgement', title: 'Field report received', body: 'Received and logged. Hold for review.' },
   // Replies to a note the Drifter chose to send (spec 3.2). Wording is the spec's 10.8A DRAFT, unchanged: the desk follows the time of day
@@ -74,7 +74,110 @@ export const MESSAGES = {
   hq_city: { from: 'WNCORE HQ', kind: 'Correction / update', title: 'Re: your sector', body: 'Your report places a ruined city where our records describe forest. We are not marking either one as wrong. Keep your observations dated and separate from your conclusions. We are pulling older sheets.', replies: [['ack', 'Understood. The city is physically there. Why our map omits it is unknown.'], ['clar', 'Request the source and date of your sector records.']] },
 };
 
-export const FORUM = [
+// ---- WNCORE desk lines. Source: DRIFTER_WNCORE_Spec_Text.txt section 10 (Act 1 dialogue draft), VERBATIM. Names and past lives are placeholders until approved.
+// Nothing here answers a mystery. Every exchange ends Thread closed, Task or Waiting. `exit` says how a leaf ends; `implied: true` means the spec line
+// has no closing word of its own (the exit is implied by the spec flow), so none is added. `next` = a second message that follows on its own.
+export const EXIT_LINE = { closed: 'Thread closed.', waiting: 'Waiting.', task: 'Task: ' };
+export const HUSK_OPEN = 'Husk report, go.';   // Mara opens every Husk report with this (spec 10.4)
+const MARA = 'WNCORE day desk · Mara', ILYAS = 'WNCORE night desk · Ilyas', SEN = 'WNCORE records desk · Sen';
+const leaf = (from, title, body, exit, implied = false, extra = {}) => ({ from, kind: 'Acknowledgement', title, body, exit, ...(implied ? { implied: true } : {}), ...extra });
+const ask = (from, title, body, replies) => ({ from, kind: 'Request for information', title, body, replies });
+// Existing messages (hq_three, hq_ask, hq_region, hq_ack, hq_city) pre-date the spec text and DIFFER from spec 10.1 / 10.2 wording. They are left as they were
+// (do not rewrite what exists); listed here so Siharu can decide whether to swap them for the spec lines.
+export const SPEC_DIFFERS = ['hq_three', 'hq_ask', 'hq_region', 'hq_ack', 'hq_city'];
+// Still placeholders because the spec has no text for them: Husk field option labels and the forum drafts (spec 6.2 gives only the mix, not the posts).
+export const SPEC_TEXT_NEEDED = ['HUSK_FIELDS option labels', 'forum:n-* (all new threads except p-sheet-report)', 'forum:p-husks-inside'];
+Object.assign(MESSAGES, {
+  // 10.1: the missing answer to "Acknowledged", then after the relay check Mara closes it and, only if "Who spoke to you" was picked, Sen adds her entry.
+  hq_three_ack: leaf(MARA, 'Re: station status', 'Good. Racks first, one floor up. Tell me what the lamps say. Task: check the relay.', 'task'),
+  wn_relay_done: leaf(MARA, 'Relay', "Logged. Then it isn't the equipment. Thread closed.", 'closed'),
+  wn_sen_station: ask(SEN, 'Station call', "Records desk. The call used your station code. It reported all normal. No operator name was entered. I don't know why. That field is required.", [['could', 'Could it have been someone else?'], ['keep', "Keep that entry. Don't correct it."]]),
+  wn_sen_station_could: leaf(SEN, 'Station call', "It could. I can't record \"could\". Tell me if you find something that shows it.", 'closed', true),
+  wn_sen_station_keep: leaf(SEN, 'Station call', "I don't correct entries. I add to them. Added: queried by station.", 'closed', true),
+  // 10.2: the second reply and both answers (the existing body of hq_region is unchanged)
+  hq_region_ack: leaf(MARA, 'Ground check', 'Report what you see, not what the sheet says. Task: leave the station.', 'task'),
+  hq_region_old: leaf(MARA, 'Ground check', "No date on it. That's why you're walking. Task: leave the station.", 'task'),
+  // 10.3: Ilyas answers the observation line picked, then files (with a record) or will not (without)
+  wn_city_obs0: ask(ILYAS, 'Re: your field report', "A city. You're sure you stood in it? Then I'll write \"stood in\", not \"saw\".", null),
+  wn_city_obs1: ask(ILYAS, 'Re: your field report', "Don't name it for me. Shape, size, did it move?", null),
+  wn_city_obs2: ask(ILYAS, 'Re: your field report', 'Which way is blocked, and which way got you home?', null),
+  wn_city_obs3: ask(ILYAS, 'Re: your field report', "Good. Most people don't. Which line was wrong?", null),
+  wn_city_bare: leaf(ILYAS, 'Re: your field report', "I believe you're telling me something. I can't file it bare. Attach what you wrote down and send it again. Waiting.", 'waiting'),
+  wn_city_with: ask(ILYAS, 'Re: your field report', "Received. Our sheet says forest. I'm not calling either one wrong. Sen is pulling older sheets.", [['there', "The city is there. I don't know why your map omits it."], ['source', 'What is the source and date of your sheet?']]),
+  wn_city_with_there: leaf(ILYAS, 'Your field report', 'Then that\'s the report. "Why" stays blank. Thread closed.', 'closed'),
+  wn_city_with_source: leaf(ILYAS, 'Your field report', 'Asking Sen. Waiting.', 'waiting', false, { next: 'wn_city_sen_source' }),
+  wn_city_sen_source: leaf(SEN, 'Your field report', 'Source: regional survey. Date: the corner is torn. I can tell you it was filed as current. Thread closed.', 'closed'),
+  // 10.4: Mara opens every Husk report with the same line and asks ONE follow-up: heard only, more than one, far from the last sighting, otherwise
+  husk_q_heard: ask(MARA, 'Re: your Husk report', HUSK_OPEN + "\nHeard, not seen. I'll file it as a noise. What kind of noise?", [['foot', 'Footsteps, dragging.'], ['voice', 'A voice.']]),
+  husk_q_heard_foot: leaf(MARA, 'Your Husk report', "Filed as possible. Don't go to check alone.", 'closed', true),
+  husk_q_heard_voice: leaf(MARA, 'Your Husk report', 'Do not answer it. Filed.', 'closed', true),
+  husk_q_many: ask(MARA, 'Re: your Husk report', HUSK_OPEN + '\nDid they move together, or just end up in one place?', [['together', 'Together.'], ['unsure', "Couldn't tell."]]),
+  husk_q_many_together: leaf(MARA, 'Your Husk report', "Then treat that street as closed. I'm warning the next Drifter.", 'closed', true),
+  husk_q_many_unsure: leaf(MARA, 'Your Husk report', 'Leave it blank. Closed street until someone can.', 'closed', true),
+  husk_q_far: ask(MARA, 'Re: your Husk report', HUSK_OPEN + '\nMy last sighting has you well away from there. When did this happen?', [['now', 'Just now.'], ['while', 'A while ago.']]),
+  husk_q_far_now: leaf(MARA, 'Your Husk report', 'Then you move faster than my screen. Noted.', 'closed', true),
+  husk_q_far_while: leaf(MARA, 'Your Husk report', 'Old news goes in as old news. Still useful.', 'closed', true),
+  husk_q_else: ask(MARA, 'Re: your Husk report', HUSK_OPEN + '\nWhat set it off?', [['sound', 'Sound.'], ['saw', 'It saw me.'], ['unsure', "I don't know."]]),
+  husk_q_else_sound: leaf(MARA, 'Your Husk report', "Walk, don't run. Filed.", 'closed', true),
+  husk_q_else_saw: leaf(MARA, 'Your Husk report', 'Break line of sight early next time. Filed.', 'closed', true),
+  husk_q_else_unsure: leaf(MARA, 'Your Husk report', "Good. Don't invent it. Filed as unsure.", 'closed', true),
+  // 10.7: when the Drifter's queue is full, the desk's busy line comes first. At night this is also what the Husk report gets (the spec names only Mara
+  // for Husk follow-ups, so what the night desk says to one is still an open question).
+  busy_mara: leaf(MARA, 'Desk busy', 'Hold. I have another Drifter on.', 'waiting', true),
+  husk_night: leaf(ILYAS, 'Desk busy', 'Sorry, say that again. I had two of you talking.', 'waiting', true),
+  busy_ilyas: leaf(ILYAS, 'Desk busy', 'Sorry, say that again. I had two of you talking.', 'waiting', true),
+  busy_sen: leaf(SEN, 'Desk busy', 'You are fourth in my tray. Your report is not lost.', 'waiting', true),
+  // 10.5 sightings and silence: shown at the next terminal visit. 10.8D: the quiet stretch somewhere the sheet calls empty.
+  silence_nolink: leaf(ILYAS, 'No link', "Your dot sat still on my screen for a while. I know that's the link. I still watched it.", 'closed', true),
+  silence_stay: ask(MARA, 'Not moving', "You haven't moved. Injured, resting, or searching? One word.", [['resting', 'Resting.'], ['searching', 'Searching.'], ['injured', 'Injured.']]),
+  silence_stay_resting: leaf(MARA, 'Not moving', 'Fine. Eat something.', 'closed', true),
+  silence_stay_searching: leaf(MARA, 'Not moving', 'Report what you find.', 'waiting', true),
+  silence_stay_injured: leaf(MARA, 'Not moving', 'Get inside. Report again once the door is shut.', 'waiting', true),
+  silence_spot: ask(MARA, 'Quiet stretch', 'You spent an hour somewhere our sheet calls empty. Anything to report?', [['nothing', 'Nothing.'], ['honest', 'Yes. I have something to report.']]),
+  silence_spot_nothing: leaf(MARA, 'Quiet stretch', 'Nothing. Noted as nothing. Thread closed.', 'closed'),
+  silence_spot_honest: leaf(MARA, 'Quiet stretch', 'Person report, go.', 'waiting', true),   // DRAFT: 10.8D says "Honest report → as above"; the person-report form itself is not built
+  silence_spot_noanswer: leaf(MARA, 'Quiet stretch', 'Noted. Waiting.', 'waiting'),
+});
+// 10.6 past-life talk: offered as "Stay on the line?" after a closed thread, once per operator visit, only when the queue is quiet. Skipping costs nothing:
+// the offer has one reply and no answer is owed to not replying.
+export const TALK = {
+  mara: [MARA, ['Queue\'s empty. I drove a bus. You learn who\'s going to be late by how they run.', 'Last week of the route, people still waited at stops. I kept stopping.']],
+  ilyas: [ILYAS, ['This hour I used to be putting bread in. My body still thinks I should be.', 'There was a man who came before we opened. I left one loaf out. I don\'t know when he stopped coming.']],
+  sen: [SEN, ['I taught small children. They are very exact about what they did and did not see.', 'I still have the register. I have not marked anyone absent. I haven\'t decided what to write.']],
+};
+for (const [op, [from, lines]] of Object.entries(TALK)) lines.forEach((line, i) => {
+  MESSAGES['talk_' + op + '_' + (i + 1)] = ask(from, 'Stay on the line?', 'Stay on the line?', [['stay', 'Stay on the line.']]);
+  MESSAGES['talk_' + op + '_' + (i + 1) + '_stay'] = leaf(from, 'On the line', line, 'closed', true);
+});
+
+// Structured Husk report fields (spec 4.3): how many, where, what it did, seen or heard, how you got away. Labels are placeholders.
+export const HUSK_FIELDS = {
+  count: ['How many', [['one', 'One'], ['many', 'More than one']]],
+  did: ['What it did', [['still', 'Stood still'], ['toward', 'Came toward me'], ['away', 'Moved away'], ['sound', 'Made a sound'], ['unaware', 'Did not notice me']]],
+  sense: ['Seen or heard', [['seen', 'Seen'], ['heard', 'Heard only']]],
+  away: ['How I got away', [['hid', 'Hid'], ['ran', 'Ran'], ['quiet', 'Moved quietly'], ['iron', 'Drove it back'], ['none', 'Did not need to']]],
+};
+export const huskText = (f, placeName = 'unknown') => {
+  const lab = (k) => HUSK_FIELDS[k][1].find(o => o[0] === f[k])?.[1] || 'not said';
+  return 'How many: ' + lab('count') + '. Where: ' + placeName + '. What it did: ' + lab('did') + '. Seen or heard: ' + lab('sense') + '. How I got away: ' + lab('away') + '.';
+};
+
+// ---- Forum people (spec 6.4): atmosphere only. wNcoRe_boss32 is the admin: always online, never posts, no lines.
+// DRAFT - names and desks are placeholders; needs Siharu approval.
+export const POSTERS = [
+  { name: 'wNcoRe_boss32', desk: 'Admin', online: true, silent: true },
+  { name: 'Registry Desk', desk: 'Registry', online: true }, { name: 'Field Relay', desk: 'Relay', online: true }, { name: 'North Watch', desk: 'North post', online: false },
+  { name: 'Personnel Desk', desk: 'Personnel', online: false }, { name: 'Field Support', desk: 'Support', online: true }, { name: 'Moderator', desk: 'Moderation', online: true },
+  { name: 'Field Report', desk: 'Field', online: false }, { name: 'Classification Desk', desk: 'Classification', online: false }, { name: 'Regional Desk', desk: 'Regional', online: true },
+  { name: 'Network Watch', desk: 'Network', online: false }, { name: 'Mountain Relay', desk: 'Mountain station', online: true },
+  { name: 'Mara', desk: 'Day desk', online: true }, { name: 'Ilyas', desk: 'Night desk', online: false }, { name: 'Sen', desk: 'Records', online: true },
+  { name: 'Tideline Relay', desk: 'Coastal relay', online: true }, { name: 'Quartermaster 3', desk: 'Supply', online: false }, { name: 'Dell', desk: 'Night shift', online: true },
+  { name: 'Orchard Post', desk: 'Orchard relay', online: false }, { name: 'Ines K', desk: 'Staffing', online: true }, { name: 'Hollow Pass', desk: 'Pass relay', online: false },
+];
+export const ADMIN = 'wNcoRe_boss32';
+export const posterOf = name => POSTERS.find(p => p.name === name) || null;
+
+const BASE_FORUM = [
   { id: 'f-a', title: 'Ghuul Registry: 173 Identified', label: 'Registry update', posts: [
     ['Registry Desk', 'The shared WNCORE record now lists 173 identified Ghuuls. This is the current number of identified cases in the record. Do not repeat it as the total number existing worldwide.'],
     ['Field Relay', 'Are we counting confirmed sightings only, or cases with enough evidence to distinguish them from other infected?'],
@@ -97,6 +200,87 @@ export const FORUM = [
     ['Regional Desk', 'The available report confirms the disguise and the deaths. It does not establish exactly how the attackers entered. Do not fill the gaps with guesses.'],
     ['Mountain Relay', 'For the record, the WNCORE mountain station remains secure and is still reporting normally.'],
     ['Network Watch', 'Then keep it that way. Verify every approach. A familiar face is not proof of a human being.']] },
+];
+
+// Forum threads (spec 6, 6.4). unlock: null = there from the start. Otherwise { after: seconds of play | flag: a story flag or objective id | report: a report key,
+// needsTerminal: it only shows after the next terminal visit once the trigger has fired }. about: 'player' = operators talking about the Drifter, which only
+// happens after something weird was reported. No dates anywhere. Everything below this line is DRAFT, written from a scared survivor's observational view:
+// it explains nothing and answers no mystery. // DRAFT — needs Siharu approval
+const T = (id, title, label, unlock, posts, extra = {}) => ({ id, title, label, unlock: { needsTerminal: true, ...unlock }, about: null, ...extra, posts });
+const NEW_FORUM = [
+  T('n-tea', 'The tea is gone again', 'Supply', { after: 90 }, [
+    ['Quartermaster 3', 'The tea tin is empty again. I counted it full.'],
+    ['Dell', 'Not me. I take coffee.'],
+    ['Quartermaster 3', 'Nobody takes coffee. There is no coffee.']]),
+  T('n-fuse', 'Fuse stock, anyone spare?', 'Supply', { after: 240 }, [
+    ['Orchard Post', 'Two fuses to spare, anyone? Ours blew twice.'],
+    ['Quartermaster 3', 'Two in the red tin. Do not take the red tin. It is the only one.'],
+    ['Orchard Post', 'Then one fuse. We will make it last.']]),
+  T('n-cook', 'Hiring: kitchen hand, mountain relay', 'Staffing', { after: 420 }, [
+    ['Ines K', 'Kitchen hand wanted for the mountain relay. Boots, an apron and a bunk provided.'],
+    ['Mountain Relay', 'We have a kitchen. It is clean, and cold.'],
+    ['Ines K', 'Then the post is still open.']]),
+  T('n-stairs', 'Hiring: stair listener, nights', 'Staffing', { flag: 'OP-07' }, [
+    ['Ines K', 'Stair listener wanted, nights. Sit on the third step and write down what you hear. No experience needed. Boots provided.'],
+    ['Dell', 'Is that a real post?'],
+    ['Ines K', 'It is on the roster.'],
+    ['Dell', 'Who held it before?'],
+    ['Ines K', 'The roster does not say.']]),
+  T('n-lamp', 'Hiring: lamp tender (unlit lamps only)', 'Staffing', { flag: 'OP-09' }, [
+    ['Ines K', 'Lamp tender wanted for the east block. Unlit lamps only. Do not touch the lit ones.'],
+    ['Moderator', 'Keep hiring posts to real roles, please.'],
+    ['Ines K', 'It is a real role. It pays in rations.']]),
+  T('n-radio', 'Anyone else sleep with the radio on?', 'Off duty', { after: 600 }, [
+    ['Tideline Relay', 'I cannot sleep without it on. Even just the hiss.'],
+    ['Mara', 'Day desk. Turn it down. The relay hums enough.'],
+    ['Dell', 'I sleep with it on. If it stops, I wake.']]),
+  T('n-dog', 'A dog at the fence', 'Off duty', { after: 780 }, [
+    ['Orchard Post', 'A dog came to the fence at the orchard post. Fed him what we had. He ate and left. Did anyone lose a dog?'],
+    ['Tideline Relay', 'Not ours.'],
+    ['Orchard Post', 'He did not bark once.']]),
+  T('n-chairs', 'Chairs in the common room', 'Off duty', { flag: 'OP-05' }, [
+    ['Hollow Pass', 'I counted the chairs in the common room. One more than people. I carried it out to the hall.'],
+    ['Moderator', 'Furniture gets moved. Check who was on shift.'],
+    ['Hollow Pass', 'I was on shift. It was back at the table when I came in again.']]),
+  T('n-swap', 'Cover for the north post?', 'Staffing', { after: 900 }, [
+    ['Dell', 'Can anyone cover the north post? My boots are wet through.'],
+    ['North Watch', 'Take mine. Leave them by the door when you are done.'],
+    ['Dell', 'Thanks. I will bring them back dry.']]),
+  T('n-callsign', 'Heard my own call sign on the net', 'Network', { after: 1200 }, [
+    ['Hollow Pass', 'Heard my own call sign on the net and answered. The channel was empty. I did not key up first.'],
+    ['Sen', 'Log it as heard, not as confirmed.'],
+    ['Hollow Pass', 'I logged it. It is the only entry on that page.']]),
+  T('n-lamps', 'Lamp count, east block', 'Supply', { flag: 'OP-08' }, [
+    ['Quartermaster 3', 'East block lamp count is short by two. Both on the sheet, neither on the street.'],
+    ['Field Support', 'Walk the block and count again.'],
+    ['Quartermaster 3', 'I did. Two short.']]),
+  // operators talk about the Drifter ONLY once something weird has been reported (spec 6.4). Placeholder wording until the spec text is in.
+  T('p-sheet-report', 'A sector sheet and a field report that disagree', 'Registry update', { report: 'weird' }, [   // spec 10.8F, verbatim
+    ['Field Relay', 'Is anyone else getting a report that conflicts with the sheet for that sector?'],
+    ['Registry Desk', 'Not confirmed. Keep it provisional until there is a second source.'],
+    ['North Watch', "If it's real, someone will be asked to explain it."]], { about: 'player' }),
+  T('p-husks-inside', 'Mountain station: Husks reported inside the new ground', 'Field report — single source', { report: 'husk:city' }, [
+    ['Field Report', 'The mountain station reports Husks inside the ground its report adds to the sheet. Single source.'],
+    ['Classification Desk', 'Keep it provisional until a second report matches.']], { about: 'player' }),
+];
+export const FORUM = [...BASE_FORUM.map(f => ({ unlock: null, about: null, ...f })), ...NEW_FORUM];
+
+// what the board shows: threads with no unlock, plus the ones whose trigger fired and whose terminal visit has happened (S.forum.shown)
+export const visibleThreads = S => FORUM.filter(f => !f.unlock || S?.forum?.shown?.[f.id] != null);
+// who is on the board: the admin first (always), then the rest that are online. Pure atmosphere.
+export const onlineOperators = () => [...POSTERS.filter(p => p.name === ADMIN), ...POSTERS.filter(p => p.online && p.name !== ADMIN)];
+
+// Known factions (spec 6.3). Only WNCORE, "white node" and Logbook Drifters are on good terms. OPEN: whether "white node" is the lore bible's
+// Pale Node is NOT decided, so the two stay separate entries. For the rest nothing is known beyond radio calls: name and "no contact" only.
+// `line` is at most one survivor-view line taken from radio text that already exists; there is none yet, so every line is null.
+export const FACTIONS = [
+  { id: 'wncore', name: 'WNCORE', contact: 'good', line: null },
+  { id: 'white-node', name: 'white node', contact: 'good', line: null },
+  { id: 'logbook-drifters', name: 'Logbook Drifters', contact: 'good', line: null },
+  { id: 'blood-pact', name: 'Blood Pact', contact: 'none', line: null },
+  { id: 'remaining-governments', name: 'Remaining Governments', contact: 'none', line: null },
+  { id: 'pale-node', name: 'Pale Node', contact: 'none', line: null },
+  { id: 'rooftop-seers', name: 'Rooftop Seers', contact: 'none', line: null },
 ];
 
 // DRAFT archive records. null = the source does not say.

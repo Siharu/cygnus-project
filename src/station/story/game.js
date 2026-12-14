@@ -57,6 +57,7 @@ export function createGame(api) {
     questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
     isDay: dayNow,
+    where() { const a = A(); return { location: locOf(a), map: a.map, x: a.x, z: a.z }; },   // for the Husk report: where the Drifter stands now
     sighted(id) { // the world says a creature, animal or person is in view. First time: the note key can write it. Seen again after a while: it writes itself.
       const sub = SUBJECTS[id]; if (!sub || !A().started || !unlocks(S()).log) return;
       const now = S().play, gap = now - (seenAt[id] ?? -1e9); seenAt[id] = now;
@@ -191,6 +192,7 @@ export function createGame(api) {
       if (ui.screen === 'map') { map.render(t); }
       if (!a.started) return;
       story.tick(dt);
+      story.track({ map: a.map, room: a.room, x: a.x, z: a.z, connected: game.connected(), bars: game.signal().bars });   // silence: asked about at the next terminal visit
       blackRain(dt, a);
       calling(dt, a);
       if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }

@@ -3,6 +3,20 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-14] — WNCORE steps 3–6: Husk report, forum alive, factions, reporting flags (`feature/wncore-steps-3-6`, not merged)
+- WNCORE spec section 10 text integrated verbatim (10.1 to 10.7, 10.8D, 10.8F): Mara's Husk opener and follow-ups, city answers and the Sen chain, silence (no link / same spot with signal / empty ground), busy lines, past-life talk, relay-check close-out. Existing hq_three / hq_ask / hq_region bodies are unchanged and still differ from the spec (see SPEC_DIFFERS). Husk field labels and 12 forum threads remain DRAFT (SPEC_TEXT_NEEDED).
+
+- **Save v3** (v1 and v2 saves still load, nothing dropped): last Husk sighting, terminal visit count, held messages, silence watch, forum unlocks, report keys, named-thread states.
+- **Husk report** at the terminal (same form pattern as the field report): how many, where, what it did, seen or heard, how I got away, how sure. Opens with "Husk report, go." Mara asks ONE follow-up, first match of heard only / more than one / far from the last sighting / otherwise (a missing last sighting skips "far"). Every exchange ends Thread closed, Task or Waiting. Queues offline. Night desk answers with one neutral line (open question).
+- **Held messages**: the general bulletin now arrives on the next terminal visit, never with the ground check. Silence (no link / same spot for a long stretch) is asked at the next visit, never as a call. Thresholds are named constants marked OPEN at the top of `core.js`.
+- **City report**: Ilyas will not file one with no record attached ("Waiting"); with a record, the "physically there" line gets his answer.
+- **Fix**: a repeating exchange (a second note reply, a second Husk report) was swallowed by the one-message-per-key rule; repeats now get their own message id.
+- **Forum**: 13 new draft threads, 9 new posters, timer kind `post`, unlock by play time, flag/objective or report key, shown after the next terminal visit. `wNcoRe_boss32` is always online and never posts. Operators talk about the Drifter only after a weird report. Online list on the board. The scanline overlay respects the calm setting.
+- **Known factions** tab. "white node" is NOT merged with Pale Node (open question).
+- **Named threads**: `reportingStyle(S)` returns open / selective / silent per named thread (m3 first). Flags only; no ending text.
+- Every line the spec text should supply is a placeholder listed in `SPEC_TEXT_NEEDED` (the spec file was not available).
+
+---
 ## [2026-12-12] — Live 3D Shu and Bimo (`feature/improvements-wave2`, not merged)
 
 - Shu and Bimo now load `assets/companion/final/shu.glb` and `Bimo.glb` (rigged, 6 clips each) and animate live. The behaviour code is unchanged; `assets/companion/model3d.js` draws the state it produces.

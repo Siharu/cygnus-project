@@ -16,6 +16,8 @@ body #sui.s-forum{width:100vw;height:100dvh;max-width:none;max-height:none;backg
   box-shadow:inset 0 2px 0 #bcac76,inset 0 -4px 0 #31280f,inset 0 0 26px rgba(66,44,8,.55),0 18px 40px #000a}
 #sui .glass{position:relative;flex:1;min-height:0;background:#050705;border:7px solid #1d1e1b;border-radius:10px;overflow:hidden}
 #sui .glass::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.09) 2px 3px);box-shadow:inset 0 0 42px rgba(0,0,0,.55)}
+body.calm-ui #sui .glass::after{background:none}   /* the scanline overlay respects the calm setting */
+#sui .board .online{margin:0;padding:3px 10px;border-bottom:1px solid var(--line);font:11px "Courier New",monospace;opacity:.85;overflow-wrap:anywhere}
 #sui .chin{display:flex;align-items:center;gap:10px;height:34px;flex:none}
 #sui .chin .plate{margin-right:auto;font:bold 10px "Courier New",monospace;letter-spacing:2px;color:#2b220c}
 #sui .chin i{width:12px;height:12px;border-radius:50%;background:#3a3220;box-shadow:inset 0 1px 2px #000,0 1px 0 #a8975f}

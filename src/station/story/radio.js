@@ -2,7 +2,7 @@
 // It never creates, receives or edits a message: it reads story.S.msgs, sets `read`, and replies through story.reply().
 
 // calls that put themselves on screen; every message can still be replayed from the station terminal
-export const AUTO_CALLS = ['hq_three', 'hq_region', 'hq_city'];
+export const AUTO_CALLS = ['hq_three', 'hq_region', 'hq_city', 'wn_city_with'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const clock = t => t == null ? '--:--' : String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
