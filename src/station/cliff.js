@@ -312,7 +312,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   // plants and stones: [name, x, y, z, height, shade]
   const mats = {};
   const prop = (k, x, y, z, h, s = .55, turn = 0) => { const i = img[k], id = k + s + (turn ? 'r' : ''); mats[id] = mats[id] || new T.MeshBasicMaterial({ map: tex(i, true), color: new T.Color(s * .82, s, s * 1.08), alphaTest: .5, side: T.DoubleSide });
-    const m = new T.Mesh(new T.PlaneGeometry(h * i.width / i.height, h).translate(0, h / 2, 0), mats[id]); m.position.set(x, y, z); m.rotation.y = turn; m.userData.keep = true; grp.add(m); return m; };
+    const m = new T.Mesh(new T.PlaneGeometry(h * i.width / i.height, h).translate(0, h / 2, 0), mats[id]); m.position.set(x, y, z); m.rotation.y = turn; m.userData.keep = true; grp.add(m); if (!turn) caster(mats[id].map, k, x, z, h * i.width / i.height, h); return m; };
+  const shCast = [];   // tall things on the ledge that cast a sun or moon shadow (sprite_shadows.js reads these)
+  const caster = (map, key, x, z, w, h) => { if (h < .55 || z < edgeZ(x) + .35 || !/tree|pine|bush|shrub|banyan|rok_/.test(key)) return; /* trees, bushes and rocks only; not grass or ferns */ shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02 }, material: { map }, position: { x: OX + x, y: 0, z: OZ + z }, scale: { x: w, y: h } }); };
   const front = [];   // what stands on the ledge; most of it is hidden while the camera is out over the drop, except what is marked keep
   for (let i = 0; i < 150; i++) { const x = rr(-32, 32), z = rr(.2, 20); if (Math.abs(x - ROPE.x * Math.max(0, 1 - z / 18)) < 2.6 || z < edgeZ(x) + .5) continue;
     const rim = z < 3, k = pick(R() < .22 ? PLANTS.slice(5) : PLANTS.slice(0, 5)); front.push(prop(k, x, -.05, z, k[0] === 'r' ? rr(.4, rim ? .9 : 1.3) : rr(.5, rim ? 1 : 1.5), rr(.45, .68))); }
@@ -334,7 +336,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   for (let i = 0; i < 420; i++) { const x = rr(-12, 12), z = rr(.4, 21); if (Math.abs(x - ROPE.x * Math.max(0, 1 - z / 18)) < 2.4 || z < edgeZ(x) + .5) continue;
     tuft(pick(['grass_tuft', 'fol_fern_clump', 'grass_tuft', 'fol_tall_wild_grass']), x, -.12, z, rr(.25, Math.abs(x) > 7 ? 1 : .6), rr(.5, .9)); }
   // the ledge's own foliage stays up while you climb, so there is still a treeline above you
-  for (const [k, l] of Object.entries(edge)) { const m = cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }); m.userData.keep = true; front.push(m); }
+  for (const [k, l] of Object.entries(edge)) { const m = cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }); m.userData.keep = true; front.push(m); for (const [x, , z, w, h] of l) caster(m.material.uniforms.map.value, k, x, z, w, h); }
   front.push(...slope);
   // climb-only treeline behind the ledge: fills the empty middle so the skyline above the lip is never bare.
   // Hidden on the ledge itself (it would stand between the camera and the drifter), with a thin gap left for the trail.
@@ -495,6 +497,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       { const p = flyG.attributes.position; flies.forEach(([x, y, z, ph], i) => p.setXYZ(i, x + Math.sin(t * .5 + ph) * 1.2, y + Math.sin(t * .8 + ph * 2) * .5, z + Math.cos(t * .4 + ph) * .9)); p.needsUpdate = true; flyP.material.opacity = .7 + .3 * Math.sin(t * 3); flyP.visible = !c && rain < .3 && day < .55; }
       lantern.material.opacity = (.38 + .1 * Math.sin(t * 9) * Math.sin(t * 5.3)) * Math.max(.2, lampK);
     },
+    shadowCasters: shCast,
     setVisible(v) { grp.visible = v; },
   };
   return API;

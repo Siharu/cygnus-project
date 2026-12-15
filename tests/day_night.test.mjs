@@ -57,7 +57,10 @@ test('sun rises and sets fully through the horizon and stays in scenic camera fr
 
   // Sunrise and sunset sit on opposite sides horizontally and well inside +-35 deg FOV
   assert.ok(sunrise.sunDir[0] * sunset.sunDir[0] < 0, 'sunrise and sunset are on opposite sides');
-  assert.ok(Math.abs(Math.atan2(sunrise.sunDir[0], sunrise.sunDir[2])) < 0.62, 'sunrise azimuth inside camera FOV');
+  // the sun now makes a real east-west arc (sunrise far to one side), but the setting sun must still land in the scenic frame
+  assert.ok(Math.abs(Math.atan2(golden.sunDir[0], golden.sunDir[2])) < 0.62, 'golden-hour sun azimuth inside camera FOV');
+  assert.ok(Math.abs(Math.atan2(sunset.sunDir[0], sunset.sunDir[2])) < 0.62, 'sunset azimuth inside camera FOV');
+  assert.ok(Math.abs(Math.atan2(sunrise.sunDir[0], sunrise.sunDir[2])) > 1.2, 'sunrise is far round to the east');
   assert.ok(Math.abs(Math.atan2(sunset.sunDir[0], sunset.sunDir[2])) < 0.62, 'sunset azimuth inside camera FOV');
 
   // Seamless wrap at 0 / 24

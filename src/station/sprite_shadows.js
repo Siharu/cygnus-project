@@ -54,7 +54,8 @@ export function createSpriteShadows(T, sc) {
     pool,
     hideAll() { for (const m of pool) if (m.visible) { m.userData._wasVis = true; m.visible = false; } else m.userData._wasVis = false; },
     restoreAll() { for (const m of pool) if (m.userData._wasVis) m.visible = true; },
-    update(dt, { on, SPR, P, strength, ang = -Math.PI / 2, lenMul = 1, shadowRGB = null, t = 0, wind = 1, wdx = .82, wdz = -.57 }) {
+    // extra: sprite-like casters a perspective map supplies itself (cards that are not in SPR): { visible, userData:{key,h,ax,c}, material:{map}, position, scale }
+    update(dt, { on, SPR, P, strength, ang = -Math.PI / 2, lenMul = 1, shadowRGB = null, t = 0, wind = 1, wdx = .82, wdz = -.57, extra = null, extraMax = 40, extraRange = 34 }) {
       if (!on || strength <= 0.008) { for (const m of pool) m.visible = false; wait = 0; return; }
       uTime.value = t; uWind.value = Math.min(2.6, wind); uWDir.value.set(wdx, wdz);
       const op = Math.min(.72, .58 * strength);
@@ -77,6 +78,15 @@ export function createSpriteShadows(T, sc) {
         const lim = isBld ? 58 : RANGE;
         const d = (s.position.x - P.x) ** 2 + (s.position.z - P.z) ** 2;
         if (d < lim * lim) near.push([isBld ? d * .25 : d, s, isBld]);
+      }
+      if (extra && extra.length) {
+        const ex = [];
+        for (const s of extra) {
+          const d = (s.position.x - P.x) ** 2 + (s.position.z - P.z) ** 2;
+          if (d < extraRange * extraRange) ex.push([d, s, false, true]);
+        }
+        ex.sort((a, b) => a[0] - b[0]);
+        for (let i = 0; i < ex.length && i < extraMax; i++) near.push(ex[i]);
       }
       near.sort((a, b) => a[0] - b[0]);
       pool.forEach((m, i) => {

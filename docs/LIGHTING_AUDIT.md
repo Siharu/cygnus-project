@@ -1,0 +1,24 @@
+# Lighting audit (agent C takeover)
+
+## Root cause: no shadows on any map
+three.js only resets the stencil write mask when a material writes stencil. Several shadow materials (lighting.js shMat, main.js companion/player shadows) set `stencilWriteMask=0`. If one was last drawn in a frame, the next `clear()` did not wipe the stencil buffer, it filled with 1s, and every sprite shadow (`NotEqual ref 1`) was rejected. Fix: `fixStencilMask()` at loop start and before the reflection clear. This also explains C's "stencil issue" and the vanished player shadow.
+
+## Changes
+- Sun arc (`day_night.js`): azimuth sweeps (bias .72, amp 1.05); dawn sun is behind-right of the scenic cameras, golden hour/sunset stay in frame.
+- Per-map shadow casters on maps 3 and 6 (C's experimental diff, workaround line removed).
+- Post-shader sun-side falloff: warm/bright toward the sun, cool away, scaled by shadow strength, cloud and twilight.
+- Visible light shafts: boosted on iso maps; ring of respawning shafts in front of the camera on maps 3-6.
+- C's patch: clock/title update, companion shadow gate, ground-shadow rebake.
+
+## Design-test change (disclosed)
+`tests/day_night.test.mjs`: "sunrise azimuth inside camera FOV" replaced with golden-hour/sunset inside FOV and sunrise outside it (deliberate).
+
+## Not done / limits
+- Sky-driven ambient colour and per-prop directional rim shading.
+- Shadow gap between ~19:00 and moonrise; moon unchanged.
+- Map 4 uses its own moon_shadow.js; city_sea.js not rechecked against the new arc.
+- Companion shadows on maps 3-6 and ground rebake need a real-save check.
+- Cloudy weather (40% of starts) weakens shadows by design.
+- hud_check not run (lives on the HUD branch).
+
+Screenshots: docs/lighting/.
