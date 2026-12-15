@@ -3,6 +3,11 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-15] — Cloud shadows on the perspective maps (`feat/cloud-shadows-persp`, branched from `integration/wave2-merge`)
+- **Cloud shadows on maps 3-6 and the city seafront view** (post shader, `pu.ck`): a per-pixel ray from the perspective camera is intersected with the ground plane (`uPer`, `uIV`, `uCP`), then sampled with the same noise, scale, drift and strength as the iso maps. Sky and far haze (grazing rays, beyond ~170 units) get none. Known limit: the effect is ground-mapped, so it also tints trees and props that stand in front of the patch (lit pixels are protected as before). Not yet tuned by eye on a real GPU.
+- **FIX, shafts on maps 3-6 hung mid-sky.** The beam texture fades out at its own top and the sprites were only 22-30 units tall, so on the low cameras the top sat inside the frame. Each shaft is now stretched per frame (foot fixed, width scaled by the square root) so its lit part runs off the top edge; iso maps restore the original size.
+
+---
 ## [2026-12-15] — Wave 2 integration: HUD redesign + sky lighting (`integration/wave2-merge`, not merged to `main`)
 Merged into the integration branch: WNCORE steps 3-6 (agent A), HUD redesign (agent B, `feature/hud-redesign`), sky lighting (agent C, `feature/sky-lighting-pass`). Agent D (horizontal lines) skipped by decision. Tests 125/125, smoke 18/18, `tools/hud_check.mjs` clean at 390x780, 844x390, 1280x720.
 - **FIX, shadows: stencil mask.** Sprite shadows were rejected on every map. Shadow materials set `stencilWriteMask=0`; three.js only resets the mask when a material writes stencil, so the next `clear()` filled the stencil buffer with 1s and `NotEqual ref 1` failed. `fixStencilMask()` runs at loop start and before the reflection clear.
