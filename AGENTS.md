@@ -26,6 +26,13 @@ Handoff for any AI agent working on this repo. Written 2026-12-09.
 - Newest work is on **`feature/drifter-sprites`**, not on `main`. Check it out first.
 - It has: new Blender-rendered drifter sprites, furniture in all ten interiors, the embankment road map, Silvan trail lamps, ground cloud shadows, Bimo area scout, fading HUD labels, and `main`'s relay lighting (Siharu prefers it; keep it).
 
+## Wave 2 status (2026-12-15)
+- **`integration/wave2-merge`** holds agents A (WNCORE 3-6), B (HUD) and C (lighting), tested (125 unit, smoke 18/18, hud_check clean). Agent D skipped. Not merged to `main`; Siharu reviews first.
+- Lighting: read `docs/LIGHTING_AUDIT.md`. HUD: `docs/HUD_NOTES.md`. Do not add debug hooks (`__W.SSH`, `castDbg`) to shipped code.
+- Gotcha: any material with `stencilWriteMask=0` must be followed by `fixStencilMask()` logic (see `main.js` loop) or all sprite shadows vanish.
+- Cloud shadows exist only on iso maps 0-2 (post shader `pu.ck`, ortho ground mapping). Maps 3-6 have none.
+- Siharu is having a separate Claude build a sample "Cygnus environmental and shadowing module" (one shared sun/sky/cloud/shadow source for every map). Do not start a competing lighting refactor; integrate with that module when it arrives.
+
 ## Maps
 | id | place | camera |
 |---|---|---|

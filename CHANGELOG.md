@@ -3,6 +3,20 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## [2026-12-15] — Wave 2 integration: HUD redesign + sky lighting (`integration/wave2-merge`, not merged to `main`)
+Merged into the integration branch: WNCORE steps 3-6 (agent A), HUD redesign (agent B, `feature/hud-redesign`), sky lighting (agent C, `feature/sky-lighting-pass`). Agent D (horizontal lines) skipped by decision. Tests 125/125, smoke 18/18, `tools/hud_check.mjs` clean at 390x780, 844x390, 1280x720.
+- **FIX, shadows: stencil mask.** Sprite shadows were rejected on every map. Shadow materials set `stencilWriteMask=0`; three.js only resets the mask when a material writes stencil, so the next `clear()` filled the stencil buffer with 1s and `NotEqual ref 1` failed. `fixStencilMask()` runs at loop start and before the reflection clear.
+- **Sun arc** (`day_night.js`): azimuth now sweeps (bias .72, amp 1.05). Dawn sun sits behind-right of the scenic cameras; golden hour and sunset stay in frame. Test changed on purpose: the "sunrise azimuth inside FOV" assertion now expects golden hour/sunset inside, sunrise outside.
+- **Shadows on maps 3 and 6**: per-map caster lists (`shadowCasters`) in `cliff.js`, `embankment.js`, fed to `SSH.update` via `extra`.
+- **Sun-side / far-side lighting**: screen-space falloff in the post shader (`uSun`): warm and brighter toward the sun, cooler away; scaled by shadow strength, cloud, twilight.
+- **Visible sun shafts**: stronger on the iso maps; on maps 3-6 a ring of respawning shafts in front of the camera.
+- **After-sunset gap closed**: sun shadows keep a faint long tail to sunY -0.03, the moon takes over at zero strength on both sides (no direction swing).
+- **Shadow tuning**: opacity cap .7, length multiplier cap 1.3 (higher values made a black blob at golden hour).
+- **HUD** (see `docs/HUD_NOTES.md`): words-only status cluster, objective with amber diamond that folds when idle, vitals strip only when food/water < .35, real sneak key in toasts, no fills or boxes behind text. Dock and help button keep the original bare round icons.
+- Details and limits: `docs/LIGHTING_AUDIT.md`. Screenshots: `docs/lighting/`, `docs/hud/`.
+- Not done: companion shadows on maps 3-6 and ground-shadow rebake need a real-save check; `city_sea.js` not rechecked against the new sun arc; no per-prop shading; cloud shadows still iso-only (maps 0-2).
+
+---
 ## [2026-12-14] — Sky lighting pass, first part (`feature/sky-lighting-pass`, not merged)
 - **Opening clock**: the 24h clock no longer runs through the title screen or the arrival cinematic. The game now starts at 18:21 when you get control, so the first ~50 s of sun shadow are played, not burnt. Day length is unchanged.
 - **Drifter shadow in the arrival cinematic**: shows once the drifter is on the ground.
