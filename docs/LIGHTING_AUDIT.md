@@ -14,8 +14,9 @@ three.js only resets the stencil write mask when a material writes stencil. Seve
 `tests/day_night.test.mjs`: "sunrise azimuth inside camera FOV" replaced with golden-hour/sunset inside FOV and sunrise outside it (deliberate).
 
 ## Not done / limits
-- Sky-driven ambient colour and per-prop directional rim shading.
-- Shadow gap between ~19:00 and moonrise; moon unchanged.
+- After-sunset gap closed: sun shadow keeps a faint long tail (to sunY -0.03), moon takes over at zero strength both sides (no swing). Shadow opacity raised (cap .8).
+- Ambient colour was already sky-driven (hemi light from skyHex/gndHex, sun light follows the new arc); no change needed.
+- Per-prop directional shading is covered by the screen-space sun-side falloff; no per-sprite shader change (risk/benefit).
 - Map 4 uses its own moon_shadow.js; city_sea.js not rechecked against the new arc.
 - Companion shadows on maps 3-6 and ground rebake need a real-save check.
 - Cloudy weather (40% of starts) weakens shadows by design.

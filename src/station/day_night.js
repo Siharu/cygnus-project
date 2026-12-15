@@ -175,9 +175,9 @@ export function sampleDayNight(hour, opts = null) {
   // ---- 5. Active shadow caster & handover fade (shadows fade out & back in; never swing!) ----
   // Sun owns shadows while sunY > 0.015; moon owns shadows when sunY <= 0.015.
   // Both weights hit 0 around sunY = 0.015 so the angle flips only while shadowStrength === 0.
-  const sunShadowW = smoothstep(0.018, 0.10, sunY);
-  const moonShadowW = smoothstep(0.02, 0.10, moonY) * smoothstep(0.08, 0.30, moonIllum) * (1 - smoothstep(-0.04, 0.012, sunY));
-  const activeBody = sunY > 0.015 ? 'sun' : 'moon';
+  const sunShadowW = Math.max(smoothstep(0.018, 0.10, sunY), 0.3 * smoothstep(-0.03, 0.018, sunY)); // faint long dusk tail until the moon takes over
+  const moonShadowW = smoothstep(0.02, 0.10, moonY) * smoothstep(0.08, 0.30, moonIllum) * (1 - smoothstep(-0.08, -0.03, sunY));
+  const activeBody = sunY > -0.03 ? 'sun' : 'moon';
   const shadowStrength = activeBody === 'sun' ? sunShadowW : moonShadowW * lerp(0.45, 0.85, moonIllum);
 
   const lX = activeBody === 'sun' ? sunX : moonX;
