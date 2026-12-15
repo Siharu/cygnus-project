@@ -100,7 +100,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
 
   // upright cut-outs, one mesh per picture
   const TX = {}, tex = k => TX[k] || (TX[k] = Object.assign(new T.Texture(IM[k]), { needsUpdate: true }));
-  const cards = (key, list, tint, sway) => {
+  const shCast = [];   // bushes and the second tree cast a sun or moon shadow (the lone tree already has one painted into the ground shader)
+  const cards = (key, list, tint, sway, casts = false) => {
     const pos = [], uv = [], ix = [];
     list.forEach(([x, z, h, dy = -.12], i) => { const w = h * IM[key].width / IM[key].height, y = groundY(x, z) + dy, f = R() < .5 ? 1 : 0, b = i * 4;
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
@@ -112,6 +113,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
  gl_FragColor=vec4(haze(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w),1.);}`,
       { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway } }, { side: T.DoubleSide }));
     m.frustumCulled = false; grp.add(m);
+    if (casts) for (const [x, z, h, dy = -.12] of list) shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02 }, material: { map: tex(key) }, position: { x: OX + x, y: groundY(x, z), z: OZ + z }, scale: { x: h * IM[key].width / IM[key].height, y: h } });
   };
   const tufts = [], edge = [];
   for (let i = 0; i < 2600; i++) { const z = Z_START + 8 - Math.pow(R(), 1.6) * 130, side = R() < .5 ? -1 : 1, off = RW + .15 + Math.pow(R(), 1.8) * 9;
@@ -119,9 +121,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
   for (let i = 0; i < 140; i++) { const z = rr(-90, 30), side = R() < .5 ? -1 : 1; edge.push([roadX(z) + side * rr(RW + 3, 22), z, rr(.4, .9)]); }
   cards('fol_tall_wild_grass', tufts.sort((a, b) => a[1] - b[1]), [1.5, 1.7, .6], .05);
   cards('fol_white_wildflower_patch', edge.filter((_, i) => i % 4 === 0), [1.25, 1.35, .9], .03);
-  cards('fol_low_wide_bush', edge.filter((_, i) => i % 4), [1.2, 1.45, .6], .03);
+  cards('fol_low_wide_bush', edge.filter((_, i) => i % 4), [1.2, 1.45, .6], .03, true);
   cards('fol_wide_branching_tree', [[TREE.x, TREE.z, 15.5, -.6]], [1.15, 1.3, .7], .22);
-  cards('fol_round_canopy_tree', [[roadX(-30) - 13, -30, 6.5, -.4]], [1.1, 1.3, .7], .12);
+  cards('fol_round_canopy_tree', [[roadX(-30) - 13, -30, 6.5, -.4]], [1.1, 1.3, .7], .12, true);
   // the far shore: a low blue-green line of woods all along the horizon
   for (const k of ['fol_round_canopy_tree', 'fol_dense_bush']) { const far = [];
     for (let x = -330; x < 330; x += rr(2, 5)) far.push([x, -330 + rr(-14, 14) + (R() < .1 ? 40 : 0), rr(3, 7) * (x < -150 ? 2 : 1), -.6]);
@@ -135,6 +137,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
     bounds: { x0: OX - 40, x1: OX + 20, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [1.58, 1.46, 1.22], fog: 0x94b8d6, fogD: .002,
     skyYaw: SKY_YAW,
+    shadowCasters: shCast,
     reset() {},
     elev(x, z) { return groundY(x - OX, z - OZ); },
     col(o) { const c = OX + roadX(o.z - OZ); o.x = Math.max(c - WALK, Math.min(c + WALK, o.x)); },

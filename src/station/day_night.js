@@ -30,7 +30,11 @@ const CYCLE_SECONDS = 720;       // base 12m; with 0.4x slow dawn/dusk bands a f
 const SOLAR_NOON = 12.5;
 const SUN_DECL_BIAS = 0.165;     // sunrise ~5.85, sunset ~19.15 (~13.3h daylight)
 const SUN_MAX_SIN = 0.68;        // ~42.8 deg noon elevation
-const SUN_AZ_AMP = 0.48;         // +-27.5 deg horizon azimuth (inside Title +-40 deg & Overlook sea gap)
+// The sun makes a real east-west arc: it rises far off to one side (behind the scenic cameras' shoulder), climbs through the
+// forward-right sky at noon and sets low on the forward-left, so the setting sun still lands inside the Overlook sea gap and the
+// Title frame (az -0.33 rad at sunset) while morning and noon light come from the side, and shadows swing across the day.
+const SUN_AZ_AMP = 1.05;         // half-sweep of the arc (rad)
+const SUN_AZ_BIAS = 0.72;        // the whole arc is turned toward the right: noon az +0.72 (41 deg), sunset az -0.33 (-19 deg), sunrise behind-right
 
 const MOON_DECL_BIAS = 0.08;
 const MOON_MAX_SIN = 0.245;      // ~14.2 deg peak so full moon at 00:30 sits in frame on Overlook & Title
@@ -97,7 +101,7 @@ export function sampleDayNight(hour, opts = null) {
   // ---- 1. Solar ephemeris ----
   const ha = ((h - SOLAR_NOON) / 24) * Math.PI * 2;
   const sunY = ((Math.cos(ha) + SUN_DECL_BIAS) / (1 + SUN_DECL_BIAS)) * SUN_MAX_SIN;
-  const sunAz = -SUN_AZ_AMP * Math.sin(ha);
+  const sunAz = SUN_AZ_BIAS - SUN_AZ_AMP * Math.sin(ha);
   const sHoriz = Math.sqrt(Math.max(0, 1 - sunY * sunY));
   const sunX = sHoriz * Math.sin(sunAz);
   const sunZ = sHoriz * Math.cos(sunAz);
@@ -171,9 +175,9 @@ export function sampleDayNight(hour, opts = null) {
   // ---- 5. Active shadow caster & handover fade (shadows fade out & back in; never swing!) ----
   // Sun owns shadows while sunY > 0.015; moon owns shadows when sunY <= 0.015.
   // Both weights hit 0 around sunY = 0.015 so the angle flips only while shadowStrength === 0.
-  const sunShadowW = smoothstep(0.018, 0.10, sunY);
-  const moonShadowW = smoothstep(0.02, 0.10, moonY) * smoothstep(0.08, 0.30, moonIllum) * (1 - smoothstep(-0.04, 0.012, sunY));
-  const activeBody = sunY > 0.015 ? 'sun' : 'moon';
+  const sunShadowW = Math.max(smoothstep(0.018, 0.10, sunY), 0.3 * smoothstep(-0.03, 0.018, sunY)); // faint long dusk tail until the moon takes over
+  const moonShadowW = smoothstep(0.02, 0.10, moonY) * smoothstep(0.08, 0.30, moonIllum) * (1 - smoothstep(-0.08, -0.03, sunY));
+  const activeBody = sunY > -0.03 ? 'sun' : 'moon';
   const shadowStrength = activeBody === 'sun' ? sunShadowW : moonShadowW * lerp(0.45, 0.85, moonIllum);
 
   const lX = activeBody === 'sun' ? sunX : moonX;

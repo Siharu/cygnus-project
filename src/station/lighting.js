@@ -142,7 +142,7 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     } else {
       dl.position.set(-L.dir.x * 26, tod ? tod.sunY : 24, -L.dir.z * 26);
     }
-    const moved = angDiff(a, baked) >= 0.052 || Math.abs(lenM - bakedLen) > 0.10 || Math.abs(soft - bakedSoft) > 0.12 || Math.abs(dirStr - bakedStr) > 0.14 || shCol !== bakedSh;
+    const moved = angDiff(a, baked) >= 0.052 || Math.abs(lenM - bakedLen) > 0.10 || Math.abs(soft - bakedSoft) > 0.12 || Math.abs(dirStr - bakedStr) > 0.14 || (dirStr < 0.02 && bakedStr >= 0.02) || (dirStr > 0.98 && bakedStr <= 0.98) || shCol !== bakedSh; // the end states always re-bake, so the last slice of sun shadow clears when the strength reaches 0
     if (e.vis && moved && (t - lastBakeT >= 0.25 || t < lastBakeT || dt === 0)) {
       bakedStr = dirStr;
       lastBakeT = t;
