@@ -67,6 +67,7 @@ Detailed pixel art, dark outline, muted worn colours. Isometric camera: pitch 35
 Act One, Part 1 is the current release. See "Story plan" in `PLAN.md`. Do not raise, answer or invent the held mysteries.
 
 ## Next
+See `NEXT_PLAN.md` for the plan after wave 2 (environment module, dappled canopy light, review and merge). Older list:
 1. Furniture polish: booth drawer crowds the exit door; some pump-room wall pieces barely show; drifter too bright near lamps in pump room, shed, depot.
 2. Buildify city test: make a small sample block in this art style and see if it works in-game. File on Siharu's PC: `D:\buildify_1.0.blend`. Not started.
 3. More maps and scenic places before more story (Siharu's direction). Rail-crossing scene is an idea.
@@ -99,4 +100,4 @@ Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.
 - No visual or page-load tests.
 
 ## Older docs
-`README.md` is the public overview. `PLAN.md` holds open technical tasks; its map list is older than the table above.
+`NEXT_PLAN.md` is the current plan after wave 2 (read it first). `IMPROVEMENTS.md` is the backlog. `docs/LIGHTING_AUDIT.md` and `docs/HUD_NOTES.md` cover the wave-2 lighting and HUD work. `README.md` is the public overview. `PLAN.md` holds open technical tasks; its map list is older than the table above.

@@ -1,7 +1,7 @@
 # A DIFFERENT SKY — Improvements Roadmap
 
 Living backlog of gameplay, world, visual, and technical improvements for **A Different Sky** (WNCORE Station 01).  
-Updated: 2026-12-10.
+Updated: 2026-12-15.
 
 ---
 
@@ -39,6 +39,16 @@ Updated: 2026-12-10.
   - Done: ramps in below 12% (was only at empty); stamina recovers up to 55% slower; screen edges desaturate (`#vit-vig` backdrop filter, centre stays clear). Calm mode and the sway setting still turn the vignette off.
 - [x] **Additional Enemy Variety**: Bring Noire (nocturnal ambush pack) and Bloater (distant vocal attraction) into outer city blocks once Wave 1 Skoth/Glowbub feel right.
   - Done: Noire pack of 3 at the east outer crossing (54, −62), night only: holds frame 0 folded, its shadow stretches toward you for 1.6 s, then the pack runs you down; it never steps into a lamp pool. Bloater at the west outer crossing (−54, −106) with two Skoth on nearby streets: hears far (rain halves it), swells 1.8 s, screams, and every Husk within 48 m walks to where you stood. Logbook notes, WNCORE advisories, hit toasts, tests in `tests/enemies.test.mjs`.
+
+---
+
+## Wave 2b — Agents (done, in `integration/wave2-merge`, 2026-12-15)
+
+- [x] **WNCORE steps 3-6** (agent A): Husk report, forum, factions, reporting flags. See CHANGELOG 2026-12-14.
+- [x] **HUD redesign** (agent B): words-only status, folding objective, vitals strip. See `docs/HUD_NOTES.md`.
+- [x] **Sky lighting** (agent C + takeover): stencil shadow fix, sun arc, shadows on maps 3/6, sun-side falloff, shafts, dusk tail. See `docs/LIGHTING_AUDIT.md`.
+- [ ] Agent D (horizontal lines) skipped.
+- Next: see `NEXT_PLAN.md` (shared environment/shadow module, dappled canopy light, cloud shadows on all maps).
 
 ---
 
