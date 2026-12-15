@@ -509,7 +509,7 @@ const keyBind=id=>G?.story?.S?.settings?.keys?.[id];
 const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;return c=='ShiftLeft'&&!!K.ShiftRight};
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
-function toast(t){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
+function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
 function closeP(){open='';$('pn').classList.add('hide');if(aud.stat)aud.stat.gain.value=0}
 // the controls live behind the "?" button instead of on screen
 
@@ -880,7 +880,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
- const net=G.signal();setH('st','WNCORE NET<br><span class="net" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+' '+TOD.phase+' · '+WX.label:'')}
+ const net=G.signal();setH('st','WNCORE NET<br><span class="net b'+net.bars+'" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+' '+TOD.phase+' · '+WX.label:'')}
 const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_wLight=new T.Vector3();
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
