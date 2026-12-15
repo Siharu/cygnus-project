@@ -23,8 +23,7 @@ Handoff for any AI agent working on this repo. Written 2026-12-09.
 - **Do not merge into `main` until Siharu has seen it and approved.**
 
 ## Current state
-- Newest work is on **`feature/drifter-sprites`**, not on `main`. Check it out first.
-- It has: new Blender-rendered drifter sprites, furniture in all ten interiors, the embankment road map, Silvan trail lamps, ground cloud shadows, Bimo area scout, fading HUD labels, and `main`'s relay lighting (Siharu prefers it; keep it).
+- Newest work is on **`integration/wave2-merge`** (see Wave 2 status below), not on `main`. Older work on `feature/drifter-sprites` has: new Blender-rendered drifter sprites, furniture in all ten interiors, the embankment road map, Silvan trail lamps, ground cloud shadows, Bimo area scout, fading HUD labels, and `main`'s relay lighting (Siharu prefers it; keep it).
 
 ## Wave 2 status (2026-12-15)
 - **`integration/wave2-merge`** holds agents A (WNCORE 3-6), B (HUD) and C (lighting), tested (125 unit, smoke 18/18, hud_check clean). Agent D skipped. Not merged to `main`; Siharu reviews first.
@@ -55,7 +54,7 @@ On maps 0-2 the drifter uses material `pmat`; on 3-6, `cmat`.
 
 ## Run and check
     npx serve .
-    node --test tests/*.test.mjs   # 56 passed on 2026-12-11
+    node --test tests/*.test.mjs   # 125 passed on 2026-12-15
     node tools/smoke.mjs           # every map + interior in headless Chromium (needs Playwright)
 
 Also load the game and check for page errors; tests do not cover visuals.

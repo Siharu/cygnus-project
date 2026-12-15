@@ -38,6 +38,38 @@ Walk the station grounds. Look inside the buildings. Read the traces people left
 
 This is an actively developed **playable field build**. The focus is exploration, environmental storytelling, atmosphere, and building a world that feels like it existed before the player arrived.
 
+## ▸ IN THE FIELD
+
+Captured from the live build (clear weather, no cinematic).
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01_station_golden_hour.jpg" alt="WNCORE Station 01 at golden hour, with building and fence shadows"><br><sub>WNCORE STATION 01 · GOLDEN HOUR</sub></td>
+    <td width="50%"><img src="docs/screenshots/04_overlook.jpg" alt="The overlook at midday, sun shafts in the sky"><br><sub>THE OVERLOOK · SUN SHAFTS</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/05_grassland.jpg" alt="The grassland under a blue sky with light shafts through the trees"><br><sub>THE GRASSLAND</sub></td>
+    <td width="50%"><img src="docs/screenshots/07_embankment.jpg" alt="The embankment road at midday"><br><sub>THE EMBANKMENT ROAD</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/06_wet_road.jpg" alt="The wet road at dusk, a watchtower above the mist"><br><sub>THE WET ROAD · DUSK</sub></td>
+    <td width="50%"><img src="docs/screenshots/03_city_approach.jpg" alt="The approach to the unnamed city, a rope hanging from the cliff"><br><sub>THE APPROACH TO ???</sub></td>
+  </tr>
+</table>
+
+## ▸ LIGHT, SHADOW AND SKY
+
+The world runs on a real-time day cycle (it starts at dusk, 18:21, and a full day takes a few minutes of play).
+
+- **A moving sun.** The sun rises on one side, crosses in front of the camera at midday and sets on the other. Shadows fall away from it and stretch long at dawn and dusk.
+- **Shadows on every map.** Characters, buildings, fences, trees and props cast shadows that follow the sun, fade out at sunset and hand over to the moon without swinging.
+- **Sun side and far side.** The side of the screen facing the sun is warm and brighter. The far side is cooler.
+- **Light shafts.** Sun rays show through the air in the daytime, strongest in mist and at golden hour.
+- **Cloud shadows** drift across the ground on the isometric maps.
+- **Weather** (clear, cloudy, mist, drizzle, rain, storm, black rain) changes light, fog, wind, wet ground and sound together.
+
+Details and known limits: [`docs/LIGHTING_AUDIT.md`](docs/LIGHTING_AUDIT.md). Next: dappled light through leaves and one shared lighting module for every map ([`NEXT_PLAN.md`](NEXT_PLAN.md)).
+
 ## ▸ VISUAL ARCHIVE
 
 A look at the characters, environments, and sprite libraries behind the field build.
@@ -115,10 +147,13 @@ The current build is **Act One, Part 1**. Part 2 will follow once a new area in 
 - **Weather:** One weather state (clear to storm) carries across every map, with rain, wet ground, wind and sound that suit the surroundings (`src/station/weather.js`).
 - **Walk-in interiors:** Room layouts use camera-facing sprites, dedicated collision, lighting, and interaction points.
 - **Checkpoint gate:** A layered checkpoint scene separates the ground, booth, posts, and barrier arm; the gate has raised and lowered states.
+- **Live 3D companions:** Shu and Bimo are rigged 3D models (six clips each) drawn into the sprite world, with a sprite fallback.
+- **HUD:** words-only status, a folding objective, a vitals strip that only appears when food or water run low, a compass with waypoint markers. No panels or boxes.
+- **WNCORE terminal:** field reports, a Husk report, a forum that fills over time, factions, and messages that arrive on your next visit.
 - **Radio and discoveries:** Tune into WNCORE broadcasts, examine objects, and collect discoveries in the logbook.
 - **Supplies and vitals:** Ten one-use supplies are placed in the relay tower and six in the ??? city. FOOD and WATER meters drain over time and warn when low.
 
-<sub>Field note: low FOOD / WATER currently triggers warnings only. Survival consequences are not implemented yet.</sub>
+<sub>Field note: low FOOD / WATER slows stamina recovery and dims the edges of the screen. Nothing more yet.</sub>
 
 ## ▸ CONTROLS
 
@@ -206,7 +241,8 @@ cygnus-project/
 
 The world is still being built. Current development targets include:
 
-- Give low FOOD / WATER levels actual gameplay consequences.
+- One shared lighting module for every map, with dappled light through leaves and cloud shadows everywhere (see [`NEXT_PLAN.md`](NEXT_PLAN.md)).
+- Deeper survival consequences for low FOOD / WATER.
 - Add usable medical items, a battery, flashlight, handheld radio, and extinguisher.
 - Place supplies and survival interactions in Silvan.
 - Add walk-in interiors to the ??? city.
@@ -218,7 +254,7 @@ The live field build is hosted as a static site on Vercel. The game is served fr
 
 **[drifter-tale.vercel.app →](https://drifter-tale.vercel.app)**
 
-The Vercel ignore file excludes Git metadata, legacy deployment material, and ZIP archives from the deployment upload. The source asset collections remain in the repository.
+Preview deployments are made for every pushed branch. The Vercel ignore file excludes Git metadata, legacy deployment material, and ZIP archives from the deployment upload. The source asset collections remain in the repository.
 
 ## ▸ LICENSE
 
