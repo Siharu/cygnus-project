@@ -59,7 +59,7 @@ assets/drifter_player_complete_animations_8d/drifter_player_walk_8d.png
 assets/drifter_player_complete_animations_8d/manifest.json
 
 # ---- Companion models & non-frame source atlases/previews ----
-assets/companion/final/
+# NOTE: assets/companion/final/ (shu.glb, Bimo.glb) is loaded at runtime by model3d.js - do NOT ignore it.
 assets/companion/SHU_BIMO_sprite_pack/previews/
 assets/companion/SHU_BIMO_sprite_pack/source_previews/
 assets/companion/SHU_BIMO_sprite_pack/shu/walk/source/

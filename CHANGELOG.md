@@ -14,6 +14,7 @@ Merged into the integration branch: WNCORE steps 3-6 (agent A), HUD redesign (ag
 - **Shadow tuning**: opacity cap .7, length multiplier cap 1.3 (higher values made a black blob at golden hour).
 - **HUD** (see `docs/HUD_NOTES.md`): words-only status cluster, objective with amber diamond that folds when idle, vitals strip only when food/water < .35, real sneak key in toasts, no fills or boxes behind text. Dock and help button keep the original bare round icons.
 - Details and limits: `docs/LIGHTING_AUDIT.md`. Screenshots: `docs/lighting/`, `docs/hud/`.
+- **FIX, deploy: live 3D Shu and Bimo were missing on Vercel.** `.vercelignore` excluded `assets/companion/final/`, so `shu.glb` and `Bimo.glb` returned 404 on every deploy (including `main`) and the game fell back to sprites. The folder is no longer ignored (6.5 MB).
 - Not done: companion shadows on maps 3-6 and ground-shadow rebake need a real-save check; `city_sea.js` not rechecked against the new sun arc; no per-prop shading; cloud shadows still iso-only (maps 0-2).
 
 ---
