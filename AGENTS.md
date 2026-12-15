@@ -99,4 +99,4 @@ Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.
 - No visual or page-load tests.
 
 ## Older docs
-`NEXT_PLAN.md` is the current plan after wave 2 (read it first). `IMPROVEMENTS.md` is the backlog. `docs/LIGHTING_AUDIT.md` and `docs/HUD_NOTES.md` cover the wave-2 lighting and HUD work. `README.md` is the public overview. `PLAN.md` holds open technical tasks; its map list is older than the table above.
+`NEXT_PLAN.md` is the current plan after wave 2 (read it first). `IMPROVEMENTS.md` is the backlog. `docs/LIGHTING_HANDOVER.md` is the handover for lighting and shadow work; `docs/LIGHTING_AUDIT.md` and `docs/HUD_NOTES.md` cover the wave-2 lighting and HUD work. `README.md` is the public overview. `PLAN.md` holds open technical tasks; its map list is older than the table above.
