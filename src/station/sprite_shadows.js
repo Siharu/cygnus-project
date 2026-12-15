@@ -58,8 +58,8 @@ export function createSpriteShadows(T, sc) {
     update(dt, { on, SPR, P, strength, ang = -Math.PI / 2, lenMul = 1, shadowRGB = null, t = 0, wind = 1, wdx = .82, wdz = -.57, extra = null, extraMax = 40, extraRange = 34 }) {
       if (!on || strength <= 0.008) { for (const m of pool) m.visible = false; wait = 0; return; }
       uTime.value = t; uWind.value = Math.min(2.6, wind); uWDir.value.set(wdx, wdz);
-      const op = Math.min(.8, .68 * strength);
-      const lm = Math.max(.55, Math.min(1.85, lenMul));
+      const op = Math.min(.7, .6 * strength);
+      const lm = Math.max(.55, Math.min(1.3, lenMul));
       const sr = shadowRGB ? shadowRGB[0] / 255 : 4 / 255;
       const sg = shadowRGB ? shadowRGB[1] / 255 : 7 / 255;
       const sb = shadowRGB ? shadowRGB[2] / 255 : 18 / 255;
