@@ -1,5 +1,6 @@
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
 import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
+import { recordSurvivedTrip } from '../companion_trust.js';
 import { codeMatches } from './controls.js';
 import { kindOf, effects } from './items.js';
 import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
@@ -172,7 +173,13 @@ export function createGame(api) {
       if (S().settings.dev) return;   // dev jumps leave story progress alone
       if (to === 6 || from === 6) { dirty = true; return; }   // not an expedition
       if (from === 0 && to !== 0) { story.depart(); ui.notify('Expedition started with ' + S().companion + '.'); }
-      if (to === 0 && from !== 0) { story.returnToBase(); ui.notify('Back at base.'); }
+      if (to === 0 && from !== 0) {
+        story.returnToBase();
+        const tr = recordSurvivedTrip(S().flags);
+        ui.notify(tr.leveledUp
+          ? `Back at base. ${S().companion} trusts you more (Trust ${tr.level}).`
+          : 'Back at base.');
+      }
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
       if (to === 3) { story.place('city', 'visited', { source: 'Seen from the overlook' }); story.flag('beyond'); story.record({ id: 'sighting', cat: 'Places', title: 'Lights below the overlook', text: 'From the cliff there are buildings and lights where the station map shows forest.', location: 'city', threads: ['m2'] }); }

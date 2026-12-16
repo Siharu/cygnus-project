@@ -7,6 +7,7 @@ import { kindOf, effects, kindsPresent, createFeed } from './items.js';
 import { keyLabel } from './controls.js';
 import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
 import { picture, questionPicture } from './art.js';
+import { creatureFieldIntel } from '../creature_intel.js';
 import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { forumView, quoteText } from './forum.js';
 import { exposureHudState, WARMTH_WARN_BELOW, COLD_WARNING_TEXT, HUD_WET_SHOW } from '../vitals.js';
@@ -172,7 +173,11 @@ export function createUI(game) {
         : `<h4>${esc(m.title)}</h4><p>${esc(m.observation)}</p><footer><b class="stamp">${m.state}</b> ${esc(m.type)} · marked ${esc(m.status)} · ${m.attach.length} attached</footer>`;
     }
     const n = e.n;
-    return `<h4>${n.pinned ? '★ ' : ''}${esc(n.title)}</h4><p>${esc(n.text)}</p><figure></figure>${n.memo ? '<p class="memo">' + esc(n.memo) + '</p>' : ''}<footer><b class="stamp">${esc(n.status)}</b> ${esc(n.source)}<br>${esc(place(n.location))} · written ${when(n.received).replace('field time ', '')}${n.disposition === 'private' ? ' · kept private' : n.disposition === 'later' ? ' · waiting' : ''}${n.cat === 'Reports' ? ' · event time ' + esc(n.event ?? 'unknown') : ''}</footer><div class="acts">${n.kind && !n.encoreOf && !['sent', 'private'].includes(n.disposition) ? btn('dec:send:' + n.id, '▶ Send') + btn('dec:private:' + n.id, 'Keep private') : ''}${btn('pin:' + n.id, n.pinned ? 'Unpin' : 'Pin')}${btn('memo:' + n.id, 'Add note')}</div>`;
+    const ci = creatureFieldIntel(n);
+    const intelHtml = ci
+      ? `<div class="intel"><b>FIELD INTEL</b><span><b>Sense:</b> ${esc(ci.sense)}</span><span><b>Light:</b> ${esc(ci.light)}</span><span><b>Crowbar:</b> ${esc(ci.crowbar)}</span></div>`
+      : '';
+    return `<h4>${n.pinned ? '★ ' : ''}${esc(n.title)}</h4><p>${esc(n.text)}</p><figure></figure>${intelHtml}${n.memo ? '<p class="memo">' + esc(n.memo) + '</p>' : ''}<footer><b class="stamp">${esc(n.status)}</b> ${esc(n.source)}<br>${esc(place(n.location))} · written ${when(n.received).replace('field time ', '')}${n.disposition === 'private' ? ' · kept private' : n.disposition === 'later' ? ' · waiting' : ''}${n.cat === 'Reports' ? ' · event time ' + esc(n.event ?? 'unknown') : ''}</footer><div class="acts">${n.kind && !n.encoreOf && !['sent', 'private'].includes(n.disposition) ? btn('dec:send:' + n.id, '▶ Send') + btn('dec:private:' + n.id, 'Keep private') : ''}${btn('pin:' + n.id, n.pinned ? 'Unpin' : 'Pin')}${btn('memo:' + n.id, 'Add note')}</div>`;
   }
 
   const SCREENS = {
