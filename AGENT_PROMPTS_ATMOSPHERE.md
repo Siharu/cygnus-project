@@ -1,6 +1,6 @@
 # Agent prompts — atmosphere system (paste one per agent)
 
-Master plan: `ATMOSPHERE_PLAN.md` (read sections 3, 4, 5 first). Agent 0 lands first; 1-8 run in parallel. Each agent works on its own branch from `integration/wave2-merge`:
+Master plan: `ATMOSPHERE_PLAN.md` (read sections 3, 4, 5 first). Agent 0 lands first; 1-9 run in parallel. Each agent works on its own branch from `integration/wave2-merge`:
 
 | # | Branch |
 |---|---|
@@ -13,6 +13,7 @@ Master plan: `ATMOSPHERE_PLAN.md` (read sections 3, 4, 5 first). Agent 0 lands f
 | 6 | `feature/env-exposure` |
 | 7 | `feature/repo-cleanup` |
 | 8 | `feature/env-map-chart` |
+| 9 | `feature/env-enemies` |
 
 ## Shared preamble (put at the top of every prompt)
 ```
@@ -119,4 +120,11 @@ Do:
 2. Dedupe the byte-identical copies (about 26 MB): choose canonical paths and change loader paths only after agents 1-6 merged (otherwise conflicts); until then only prepare the list.
 3. Move confirmed-unused files to _to_delete/ (one reversible commit). Never delete anything, never delete GLBs, never touch src/ except loader paths, never rewrite git history.
 Acceptance: tests and smoke unchanged, no new 404s, a short report with sizes before/after and the open questions from CLEANUP_PLAN.md section 4.
+```
+
+## Agent 9 — ENEMIES (`feature/env-enemies`)
+```
+Goal: more enemies, enemies that don't give up, and every creature sprite set used. Read ENEMY_PLAN.md fully (findings + work E1-E4) and A_DIFFERENT_SKY_STORY_v0.3.md section 17 (enemy table, senses, fairness, memory).
+Do: E1 shared senses and memory (alert ladder, hysteresis, last-known-position search ~8 s, rain/wind masking, speeds tuned against the player's walk 4.6 / run 9.4), unit-tested. E2 roster -> maps. E3 MAP_ENEMIES descriptor replacing the hard-coded city list (keep the 7 existing actors identical, regression test), lazy-load sheets per map, cap ~12 active. Map 0: threats OUTSIDE the compound only (compound stays a safe base), dusk/night/rain heavier. Ghuul = scripted sighting/presence only, never a chase. E4 weather/audio hooks via ENV.
+Rules from the plan apply. Do not delete or move any file in assets/enemies/. Acceptance in ENEMY_PLAN.md section 4.
 ```

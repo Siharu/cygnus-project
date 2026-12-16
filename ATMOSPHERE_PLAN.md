@@ -86,6 +86,7 @@ Agent 0 lands the contract FIRST (target: a few hours, small diff: `env.js` that
 | 5 | **INTERIOR MOOD** | `interior.js`, light parts of `interiors_hub.js`, `src/env/interior_mood.js` | `ENV.*`, `MAP_ENV.interiors` | main.js: interior light uniforms |
 | 6 | **EXPOSURE** | `vitals.js`, `src/env/exposure.js`, story/logbook text, HUD status icons (small) | `ENV.exposure` | main.js: drain call, SAVE_VERSION (only this agent bumps it) |
 | 8 | **MAP (the M chart)** | `story/map3d.js`, `story/chart_model.js`, chart rules in `story.css`, `src/env/chart_env.js`, small HUD moon-phase icon | `ENV.*`, `MAP_ENV` | main.js/ui.js: one-line hooks |
+| 9 | **ENEMIES** | `enemies.js`, new `enemy_*.js`, `tests/enemies.test.mjs`, `assets/enemies/` | `ENV.wx/wind/key` | main.js: enemy update call |
 | 7 | **CLEANUP** | assets/, tools/, docs/ moves, `CLEANUP_PLAN.md` | all | loader path edits only after agents 1-6 merge |
 
 ### Agent 1 — SKY
@@ -174,5 +175,12 @@ Merge order: 0, then 2 and 1 (light before sky so shafts see the cloud field), t
 - Interior windows: **yes, agents may add simple window-light cards**, flagged as art notes for Siharu to replace (agent 5).
 - "Calendar" = the **M chart/map screen**, not a date picker: rework is agent 8. It must follow the live day/night cycle.
 
-## 10. Still open
+## 10. Resolved: sky locks
+- **No sky or sun/moon direction is locked on any map** (Siharu, 2026-12-16). Special sky events (eclipse, red moon, aurora, meteors, black-rain sky, story-driven sky changes) come later.
+- So agent 0 reserves an **event layer** now: `ENV.events` (list of active events) and `registerSkyEvent({id, start, end, apply(env)})` that may override sun/moon colour, cloud tint, star density, or add a sky object. Nothing ships in it yet; sky, light and storm agents must read `ENV.events` rather than hard-code special cases, so adding an event later touches one file.
+
+## 11. Other agents
+- Agent 9, enemies and creature roster: `ENEMY_PLAN.md`. Disjoint from agents 0-8 except it reads `ENV.wx`, wind and light for senses.
+
+## 12. Still open (previous item, now resolved above)
 1. Does any map keep its current sun/moon direction for story reasons? Not answered. Default until he says: **no locks**, every map gets its own `skyYaw`, and agents leave the current look as the starting yaw so nothing jumps.

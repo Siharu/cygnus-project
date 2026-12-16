@@ -30,7 +30,8 @@ Rule: `assets/game/**` is the runtime copy. The `HUB`, `DRIFTER_*` folders are s
 | `assets/DRIFTER_POI_Asset_Library_v2` | 8.5 MB unref (4 files) | check whether anything loads it |
 | `assets/game/interior_hub` | 8.4 MB unref of 9.2 | mostly dup of `assets/HUB`; interior not enterable yet |
 | `assets/HUB/01_HUB_Archives_interiors` | 6.3 MB unref | source art for the same interiors |
-| `assets/enemies/previews` + `preview` | 6 MB unref | preview renders only; also `blender_source`, `models_glb` need a decision |
+| `assets/enemies/previews` + `preview` | 6 MB unref | preview renders only: the one enemy folder allowed in `_to_delete/` (after Siharu OK) |
+| `assets/enemies/spritesheets/*`, `textures`, `models_glb`, `blender_source` | 8 + 31 + 11 MB | **KEEP, do not touch.** 18 of 22 sprite sets are not used yet; Siharu wants them used. `ENEMY_PLAN.md` (agent 9) wires them in. GLBs and Blender sources stay as the source for re-rendering |
 | `assets/game/interior` | 5.4 MB unref | same question as `interior_hub` |
 | `assets/companion/SHU_BIMO_sprite_pack` (v1) | 10.1 MB | only loaded with `?v1`; keep if v1 fallback stays supported, else archive |
 | `assets/game/furniture` | 1.4 MB unref | |
@@ -46,6 +47,12 @@ Rule: `assets/game/**` is the runtime copy. The `HUB`, `DRIFTER_*` folders are s
 - Merge `NEXT_PLAN.md` into this plan set (sections 1-3 become `ATMOSPHERE_PLAN.md`), leave a one-line pointer.
 - `AGENTS.md` still says "Shu and Bimo GLB": update to SpriteV2 default.
 - Keep story and Blender docs; move them to `docs/`.
+
+## 1d. What to do with duplicates and extras (rules)
+1. **Duplicate = same bytes in two paths.** Keep one canonical copy: runtime art in `assets/game/**`, source libraries in their own folder. Repoint code, delete the other copy (via `_to_delete/` first).
+2. **Unused but wanted** (enemy sprites, companion GLBs, story assets for later maps) is not clutter: keep and plan to use. Mark it in a small `assets/README.md` table: `used / planned (which map or agent) / source only`.
+3. **Unused and unwanted** (preview renders, superseded packs, stale patches): quarantine in `_to_delete/`, review, then delete in a separate commit.
+4. **Never** delete GLBs, Blender sources, or anything the manifest shows as requested; never rewrite git history without a separate explicit yes.
 
 ## 2. Phases
 | # | Task | Output | Risk |
