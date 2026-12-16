@@ -30,7 +30,8 @@ import { createDayNight } from './day_night.js';
 import { addSway, windSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
 import { createEnemies } from './enemies.js';
-import { updateEnv } from '../env/env.js';
+import { ENV, updateEnv } from '../env/env.js';
+import { updateExposure, tickExposureVitals, shiverOffset, createBreathPuff, sneezeSfx } from '../env/exposure.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -367,6 +368,7 @@ const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3(),SCR
 const scRing=new T.Mesh(new T.RingGeometry(SCR-.22,SCR,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xe0a642,transparent:true,opacity:.45,depthWrite:false,depthTest:false,fog:false}));scRing.visible=false;sc.add(scRing);
 const pL=PL(0,2,0,0xffd6a0,.8,8);
 const PSPR=createPlayerSprites(T,IM,{outline:true}),FR=PSPR.FR;
+const EXP_FX=createBreathPuff({T,sc});
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
@@ -535,6 +537,7 @@ function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
 function vitTick(dt){const VIT=G.story.S.vit;
  for(const k of drainVitals(VIT,dt,G.obsedia.drain))toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.');
+ tickExposureVitals(VIT,ENV,dt,{P,resting:P.resting,drain:G.obsedia.drain,active:st==1&&!open&&!G.open&&!busy,calm:calm||!setCfg.fxSway,elev:IN<0?(MAP==1&&FST?FST.elev(P.x,P.z):hill()?hill().elev(P.x,P.z):0):0,PH,IS:IN>=0?1.4:1,fx:EXP_FX,toast,sneeze:()=>sneezeSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,live:()=>!muted&&st==1}),msgEl:$('msg')});
  // soft survival consequences (no death; respects calm/reduced effects)
  const ex=exhaustion(VIT);
  P.exhaust=ex;
@@ -871,9 +874,9 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
  if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
  const wantRun=keyDown('run')&&!G.sneak&&il>0;
- const ex=P.exhaust||0;
- if(ex>0&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex));   // hungry or thirsty: breath comes back slower
- const runSp=ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4;
+ const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
+ if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul);   // hungry, thirsty or cold: breath comes back slower
+ const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul;
  const sp=rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
@@ -896,6 +899,7 @@ function anim(dt,t){
  // the 24h clock waits for the player: it stays at the opening dusk through the title screen and the arrival cinematic
  TOD.update(CINE?0:dt,WX);
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg});
+ updateExposure(ENV,{map:MAP,player:P,room:IN,building:BQ});
  const look=TOD.mapLook(MAP,WX,_look);
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
   const ft=look?look.fogT:WX.fogT;
@@ -944,7 +948,7 @@ function anim(dt,t){
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=PSPR.aspectOf(an)/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=PSPR.aspectOf(an)/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);EXP_FX.update(dt,ENV.wind);
  // Directional shadows fade cleanly out & in across sun/moon handover and soften under cloud/rain
  const castStr=outd?Math.min(1,TOD.shadowStrength*(.20+WX.sun*.85+WX.flash*.65)):0;
  const skyYaw=(Zw&&Zw.skyYaw)||0;

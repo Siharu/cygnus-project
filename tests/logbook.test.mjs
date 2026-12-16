@@ -60,7 +60,7 @@ test('migrate: a version 1 save loads, nothing is lost, notes gain the new field
   ];
   const m = core.migrate(JSON.parse(JSON.stringify(old)));
   assert.ok(m, 'loads');
-  assert.equal(m.saveVersion, core.SAVE_VERSION); assert.equal(core.SAVE_VERSION, 3);   // step 3-6 bumped the save to v3; a v1 save still loads
+  assert.equal(m.saveVersion, core.SAVE_VERSION); assert.equal(core.SAVE_VERSION, 4);   // exposure bumped the save to v4; a v1 save still loads
   assert.equal(m.notes.length, 6);
   const by = id => m.notes.find(n => n.id === id);
   assert.equal(by('msg-hq_three').disposition, 'sent'); assert.equal(by('tx-out1').disposition, 'sent'); assert.equal(by('radio-hello').disposition, 'sent');
