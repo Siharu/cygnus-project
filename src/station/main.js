@@ -605,7 +605,7 @@ function doSwing(){
   const pq=IOB.find(q=>q.t=='pry'&&Math.hypot(q.x-P.x,q.z-P.z)<2.7);
   if(pq)pryCrate(pq);
  }
- if(MAP==2&&IN<0)ENEMIES.onPlayerSwing({P,hasCrowbar:cb});
+ if(IN<0)ENEMIES.onPlayerSwing({P,hasCrowbar:cb});
 }
 function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
@@ -1013,17 +1013,17 @@ function anim(dt,t){
   swingArc.material.opacity=Math.sin(u*Math.PI)*.85;
  }
  ENEMIES.update(G.open||busy?0:dt,{
-  here:outd&&MAP==2&&!view&&!!CITY,origin:CITY?.origin,P,col,quat:cam.quaternion,
-  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,
-  onSight:kind=>{if(G)G.sighted('husk-'+kind)}, // the player can note it with the note key; seen again later it writes itself
+  map:MAP,view,here:outd&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
+  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:window.__ENV||null,
+  onSight:kind=>{if(G)G.sighted('husk-'+kind)},
   onPlayerHit:a=>{
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
    sfx('impact',.65);
-   toast(a.kind==='noire'?'It comes out of the dark at you. Get under a streetlamp.':a.kind==='bloater'?'The swollen thing slams into you. Get off its street.':hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.');
+   toast(ENEMIES.hitMsg?.(a.kind,hasCrowbar())||(hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.'));
   },
  });
- const liveHusk=outd&&MAP==2?ENEMIES.nearestTo(P.x,P.z):null;
+ const liveHusk=outd?ENEMIES.nearestTo(P.x,P.z):null;
  const visPals=PALS.filter(palHere).map(p=>({p,s:p.get().state}));
  const activePois=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP)?.objects||[]):OB;
  const activeCritters=(outd&&CRIT[MAP]?.list)||[];
