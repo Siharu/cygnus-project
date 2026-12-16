@@ -2,6 +2,13 @@
 
 Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions and the **two-lane AI work split**. The initial integration merge ended at `18952c3` + wiring at `6f80060`. This is a review branch. Do not merge to `main`.
 
+## Lane A — Overlook and outdoor mood (2bff7b8)
+
+- Siharu preferred the softer, more realistic atmosphere before the first sky integration. Dry overcast now has lighter cloud undersides and a softer horizon. Dense mist obscures the sun and spreads and attenuates shafts. Broken cloud keeps visible rays. The perspective outdoor grade cools shadows, restrains bright greens and preserves warm lights.
+- Map 3 has irregular soil, gravel and moss, raised shoulders outside the trail and slope lighting. Feet and rope still use the level strip. Four samples along the view ray approximate height-dependent fog over the valley, river, sea and trees. The lowest cloud quality skips noisy fog detail and volumetric rays.
+- 217/217 unit tests and 210/210 environment checks across seven maps passed. In Chromium, the player walked toward the rope during a storm (Z 2008 to 2005.53). A separate simulated grab and slide verified the cliff camera. Reviewed overcast, late afternoon shafts, storm and mist. The 90 indoor captures below predate this outdoor pass.
+- Compare against the previous visual pass at `8d7f36d` using the scenes below. Captures live outside Git in `/workspace/mood`. The game still needs a real GPU frame-time check and Siharu's visual review.
+
 ## Lane A progress after 452cf51
 
 - `8913e28` shares the approved shader between the prototype and game. The denser overcast layer, moon scatter, event tints, world-space density and shadow samples use the same cloud field. Storm flashes now sample the same curved shell. Field lamp range follows Lane B's lamp specs outdoors, with 45% more intensity on high and zero on off.

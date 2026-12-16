@@ -39,8 +39,10 @@ If work has diverged, inspect it before integrating. Continue on `feature/env-bu
 To avoid file collisions and use each model's strengths while quotas refresh, work is split into two non-overlapping lanes:
 
 #### Lane A — Codex (Astra 6.3): Atmosphere, Sky, Lighting, Storm FX, Interior Mood
-**Owns:** `tools/sky_proto.html`, `src/env/cloud_field.js`, `src/env/light.js`, `src/env/storm.js`, `src/env/interior_mood.js`, `src/station/city_sea.js` (sky shader), `src/station/atmos_fx.js`, `src/station/lighting.js`, `src/station/moon_shadow.js`, `src/station/wind.js`, `src/station/weather.js` (visual/particle sections ONLY), `src/station/interior.js`, `src/station/interiors_hub.js`, `tools/env_check.mjs`, `tools/interior_matrix.mjs`.
+**Owns:** `src/station/cliff.js` (Overlook visuals), `tools/sky_proto.html`, `src/env/cloud_field.js`, `src/env/light.js`, `src/env/storm.js`, `src/env/interior_mood.js`, `src/station/city_sea.js` (sky shader), `src/station/atmos_fx.js`, `src/station/lighting.js`, `src/station/moon_shadow.js`, `src/station/wind.js`, `src/station/weather.js` (visual/particle sections ONLY), `src/station/interior.js`, `src/station/interiors_hub.js`, `tools/env_check.mjs`, `tools/interior_matrix.mjs`.
 **Lane A handoff** — The approved sky is wired into play. The prototype imports the same `SKY_FRAG` from `city_sea.js`. Change it there to keep the two views together. `bindGameSky(TOD)` attaches the cloud sampler on game start. The title runs before the first ENV update. Keep cloud drift in `ENV.cloud.offsetX/Z` and apply map yaw only once. Shaft brightness is limited across overlapping rays in `light.js`.
+
+Siharu prefers the softer original overcast and mist. Reserve strong rays for broken clouds. Dense mist should obscure the solar disc and soften distant trees. Keep clear skies free of rays, preserve detail at night and avoid moon rings. The perspective outdoor grade lives in `light.js`. The Overlook in `cliff.js` samples valley fog along view rays. Keep the walking strip level for player, shadow and rope alignment. Compare map 3 overcast at 15:00, cloudy at 17:00, and map 4 mist at 17:00 before changing contrast.
 
 Run the unit suite, then `node tools/env_check.mjs` (210 cases, including overcast). With a static game server on port 3000, run `node tools/interior_matrix.mjs --shots /workspace/review/rooms`. Run one Chromium job at a time. Read the current results in `PROGRESS_STATUS.md`.
 
@@ -62,7 +64,7 @@ Run the unit suite, then `node tools/env_check.mjs` (210 cases, including overca
 |---|---|---|---|
 | Foundation + chart | Lane B | Integrated (`env.js`, `maps_env.js`, `chart_env.js`, HUD) | Polish/verify unlocked chart |
 | Sky + Clouds | Lane A (Codex) | Shared dome, denser overcast and cloud sampler integrated | Check the look and GPU budget on device |
-| Light + Shafts | Lane A (Codex) | Stronger gap rays with a combined brightness cap | Check contrast in mist on device |
+| Light + Shafts | Lane A (Codex) | Broad rays through gaps, subdued mist, Overlook valley scattering | Profile on hardware and review with Siharu |
 | Storm FX | Lane A (Codex) | Captured and reviewed on maps 0, 1, 3, 4, 5, 6 | Check frame time on hardware |
 | Interiors | Lane A (Codex) | 90/90 combinations captured, ten room sheets reviewed | Repeat matrix after changes to room lighting |
 | Enemies | Lane B (Antigravity) | Integrated, **needs gating fix** | Remove map 0 & map 1 spawns; gate outside enemies behind visiting city (map 2); run `enemy_probe.mjs` |
