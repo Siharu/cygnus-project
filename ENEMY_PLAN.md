@@ -20,6 +20,7 @@ Textures and GLBs for all of them are also in `assets/enemies/`. **Keep them all
 5. Noire `hunt` gives up when `d > 18` or after 1.2 s lit. That one is by design (light is the counterplay), so keep it.
 
 ## 2. Targets
+- **Chase difficulty is per creature, not one global setting** (Siharu): each kind has its own behaviour profile (section E1b).
 - Every threat keeps the doc's fairness rules: tell >= 1.5 s before it can hurt, avoidable without a fight, never a cheap kill.
 - A chase should feel dangerous but escapable: break line of sight, sneak, a lamp, a door, a decoy, climb, a companion distraction.
 - Each map has a believable population with a reason to be there. New maps get theirs from a descriptor, not code.
@@ -34,6 +35,17 @@ Textures and GLBs for all of them are also in `assets/enemies/`. **Keep them all
 - Soft leash: pursuit can drag past the home point, then the search + return happens.
 - Unit tests: lose-sight timer, last-known-position search, hysteresis, rain/wind modifiers, speed ordering.
 
+### E1b. Per-creature chase profiles (`ENEMY_PROFILES` in `enemy_roster.js`)
+Each kind declares: senses, pursuit speed, give-up rule, what it is attached to, what stops it. Decided so far:
+- **Glowbub: light-bound.** Always drawn to and fixated on the biggest nearby light source (lamps, beacons). If it notices you it chases, but if the chase pulls it into a place with **no usable light source** it stays stuck to you: it loses its anchor, cannot return to the lamp and keeps following you through the dark. Counterplay: lead it back to a big light (it re-anchors and lets go), keep your own lamp fed, never run into the dark with it behind you. Needs a "light source" query (`LT` lamps by intensity and radius, and `ENV` night) and a re-anchor check.
+- **Noire: shadow-bound.** Gives up when lit (existing rule) or in daylight. Keep.
+- **Skoth: stalker.** Freezes when faced, follows by sound/sight, searches the last known spot ~8 s then goes home.
+- **Jawie: sound hunter.** Ignores sight, follows noise, small groups, decoy lures them.
+- **White: edge-of-light.** Waits at the light's edge, advances when the light fails.
+- **Disabled blind: hears only. Deaf: sees only. Crippled: slow, tireless.**
+- **Bloater: loud, slow, calls others** (existing).
+- New creatures add a profile; the shared senses/memory code (E1) is what they are built from.
+
 ### E2. Roster -> maps (matches the story doc; `src/station/enemy_roster.js`)
 | Creature(s) | Role | Where (story map) | Notes |
 |---|---|---|---|
@@ -44,9 +56,9 @@ Textures and GLBs for all of them are also in `assets/enemies/`. **Keep them all
 | Jawie | hunts by sound in small groups | City (M5) | 3 attack anims; decoy counterplay |
 | Noire | follows indoors, never in daylight | City + night approaches | exists |
 | Bloater | scream calls others | City (exists) | |
-| Oldbones | rare heavy, slow, huge reach | roaming boss-like threat in one place (decide) | needs a tell and an escape; not a health-bar fight |
+| Oldbones | rare heavy, slow, huge reach | **a different (future) map, decided by Siharu**. Keep the sprite set and profile ready, do not spawn it on maps 0-6 now | needs a tell and an escape; not a health-bar fight |
 | Disabled blind / deaf / crippled | each trivially defeats one sense: blind hunts by sound only, deaf by sight only, crippled slow runner | teaches stealth rules; map 0 outskirts, Silvan | great for tutorialising hearing vs sight |
-| Aquatic | water threat, "report only" in design | shore/river edges (map 1 river, map 5 wet road puddles, coast) | start as a sign/ripple tell, attack only at water edges |
+| Aquatic | **sighting only**: near the ocean the player sees it slide under the water. It never attacks. The player reports it to WNCORE, who reply that another drifter reported the same | the coast / overlook facing the sea (story M7 The Shore) | scripted event: ripple, a glimpse, it submerges; logbook sighting + a WNCORE radio reply line (coordinate with story agent/`story/content.js`) |
 | Ghuul specimen B (+Obsedia) | **scripted sighting or presence only, no chase, no health bar** | camps (M6), north (M8), black rain | idle only; static + companion freeze; never a roaming enemy |
 
 ### E3. Population by descriptor (`src/station/enemy_spawns.js`)
@@ -54,7 +66,7 @@ Textures and GLBs for all of them are also in `assets/enemies/`. **Keep them all
 - Replace the hard-coded city list with the descriptor; keep the 7 existing actors exactly (regression test: same ids and positions).
 - Lazy-load sheets per map and per kind (today all 4 load on city entry). Max active actors ~12 per map, others sleep out of range.
 - Gating by `ENV`: night spawns more, rain and black rain spawn more and mask footsteps, daytime keeps only day-safe creatures (Noire never in daylight), no spawns inside rooms except the doc's "follows indoors".
-- **Map 0 (station)**: story says M1 is "safe base, no threat" and "the four posts are empty". Default plan: the compound itself stays safe. Add a perimeter ring outside it (checkpoint road, tree line, near the ruined building and depot approaches): at dusk/night and in rain, 2 Skoth patrols, 1-2 disabled (crippled/blind) wanderers that teach the hearing rule, a White at the light edge by the far lamps, rare Infected survivor sighting near the road at night. Pure daytime stays calm. Companions react 2 s early (existing brain hooks).
+- **Map 0 (station)**: **the base is a safe zone with no enemies** (Siharu: it sits high in the mountains). Hard rule: no spawn, patrol, chase or search path may enter the compound boundary; encode as a `safeZones` polygon in `MAP_ENEMIES[0]` and test it (nothing spawns inside, chases stop at the edge). Outside the boundary, populate the surroundings with mountain-appropriate threats and keep the count modest: the checkpoint road, tree line and the approaches to the ruined building and depot. Suggested: 2 Skoth patrols, 1-2 disabled wanderers (crippled/blind, teaching the hearing rule), a White at the far lamps' light edge at night, rare Infected survivor sighting near the road at night; daytime stays calm, dusk/night/rain heavier. Companions react 2 s early (existing brain hooks). Ask Siharu if the outskirts feel too crowded after a playtest.
 - Silvan/other maps: populate per the roster table, number kept low, atmosphere over action.
 
 ### E4. Atmosphere hooks (uses the ENV system)
@@ -67,8 +79,12 @@ Textures and GLBs for all of them are also in `assets/enemies/`. **Keep them all
 - Screenshots: each new creature on its map in game lighting, a chase sequence frame, and the search pose.
 - Report: which creatures are now used (target: all 22 sets except Ghuul as scripted sighting), and counts per map.
 
-## 5. Open questions (Siharu)
-1. Map 0: ok to put threats **outside** the compound while the compound stays safe (matches "safe base")? Or should the compound itself be threatened too?
-2. Oldbones: a roaming heavy threat or a one-off set-piece?
-3. Aquatic: real enemy at water edges or only a sign/ripple tell, as the story doc says?
-4. How hard should a chase be: forgiving (escape by walking away) or tense (must hide/light/door)?
+## 5. Decisions (Siharu, 2026-12-16)
+1. Map 0: **the base stays safe, no enemies in it** (mountain base). Threats only outside the compound (assumption: outskirts allowed, few; confirm after playtest).
+2. Chase difficulty depends on the creature. Glowbub sticks to big light sources; lure it into a place with no light and it stays stuck to you.
+3. Oldbones is for a different map later.
+4. Aquatic: seen only submerging near the ocean; reported to WNCORE, who answer that another drifter said the same.
+
+## 6. Still open
+- Which future map gets Oldbones, and which sea view hosts the Aquatic sighting (story doc says M7 The Shore; the current seafront/overlook may stand in).
+- Exact outskirts count on map 0 after first playtest.
