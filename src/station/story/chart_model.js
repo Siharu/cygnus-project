@@ -71,3 +71,201 @@ export function weatherLook(w = {}, tod = null) {
     daylight, twilight, phase, clockStr,
   };
 }
+
+// ---------- Declutter: visual hierarchy, progressive disclosure by zoom, and zero-overlap label layout ----------
+export const MAJOR_PLACES = new Set(['station', 'city', 'silvan', 'meadow', 'overlook']);
+
+export function markTier(m) {
+  if (!m) return 4;
+  if (m.k === 'me' || m.id === 'me') return 0;
+  if (m.k === 'pin' || m.state === 'pin') return 1;
+  if (MAJOR_PLACES.has(m.id)) return (m.k === 'X' || m.k === 'V') ? 2 : 3;
+  return 4;
+}
+
+export function markPriority(m, selectedId = null, hoverId = null) {
+  let p = 0;
+  if (m.id === selectedId) p += 300;
+  else if (m.id === hoverId) p += 220;
+  if (m.k === 'me' || m.id === 'me') return p + 100;
+  if (m.k === 'pin' || m.state === 'pin') return p + 85;
+  const major = MAJOR_PLACES.has(m.id);
+  const stateScore = m.k === 'X' ? 20 : m.k === 'V' ? 14 : m.k === 'S' ? 8 : 4;
+  return p + (major ? 58 : 22) + stateScore;
+}
+
+function boxesOverlap(a, b, pad = 0) {
+  return a[0] < b[0] + b[2] + pad && a[0] + a[2] + pad > b[0] &&
+         a[1] < b[1] + b[3] + pad && a[1] + a[3] + pad > b[1];
+}
+
+export function countOverlaps(placements, pad = 0) {
+  const boxes = placements.filter(p => p && p.mode !== 'hidden' && p.box).map(p => p.box);
+  let n = 0;
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      if (boxesOverlap(boxes[i], boxes[j], pad)) n++;
+    }
+  }
+  return n;
+}
+
+export function layoutChartMarks(items, opts = {}) {
+  const zoom = typeof opts.zoom === 'number' ? opts.zoom : 9;
+  const W = opts.width || 1280;
+  const H = opts.height || 720;
+  const headerH = opts.headerH ?? 52;
+  const footerH = opts.footerH ?? 42;
+  const selectedId = opts.selectedId ?? null;
+  const hoverId = opts.hoverId ?? null;
+  const pad = opts.pad ?? 5;
+  const measureWidth = typeof opts.measureWidth === 'function'
+    ? opts.measureWidth
+    : (txt => Math.ceil(txt.length * 8.2) + 26);
+
+  // Reserve bottom-right cartographic corner (compass + moon dial + scale)
+  const avoidCorners = W >= 560 && H >= 400
+    ? [[W - 180, H - 204, 180, 204]]
+    : [];
+
+  const inBounds = box =>
+    box[0] >= 8 &&
+    box[1] >= headerH + 6 &&
+    box[0] + box[2] <= W - 8 &&
+    box[1] + box[3] <= H - footerH &&
+    !avoidCorners.some(c => boxesOverlap(box, c, 2));
+
+  const sorted = items.map(m => ({
+    m,
+    tier: markTier(m),
+    prio: markPriority(m, selectedId, hoverId),
+    focused: m.id === selectedId || m.id === hoverId,
+  })).sort((a, b) => b.prio - a.prio || a.m.sy - b.m.sy || a.m.sx - b.m.sx);
+
+  const placed = [];
+  const anchors = [];
+  const results = [];
+
+  const conflicts = (box, skipAnchor) => {
+    for (const p of placed) if (boxesOverlap(box, p, pad)) return true;
+    for (const a of anchors) {
+      if (a.id === skipAnchor) continue;
+      if (a.x >= box[0] - 4 && a.x <= box[0] + box[2] + 4 && a.y >= box[1] - 4 && a.y <= box[1] + box[3] + 4) return true;
+    }
+    return false;
+  };
+
+  for (const { m, tier, prio, focused } of sorted) {
+    const sx = m.sx, sy = m.sy;
+    // Skip far off-screen marks
+    if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) {
+      results.push({ id: m.id, m, tier, prio, mode: 'hidden', box: null, anchorX: sx, anchorY: sy, stem: false });
+      continue;
+    }
+
+    // Progressive disclosure by zoom & importance
+    let wantMode;
+    if (focused) {
+      wantMode = 'full';
+    } else if (zoom < 6.5) {
+      // Far overview: hide minor markers completely; show key landmarks & You/pins
+      if (tier >= 4) {
+        results.push({ id: m.id, m, tier, prio, mode: 'hidden', box: null, anchorX: sx, anchorY: sy, stem: false });
+        continue;
+      }
+      wantMode = tier <= 2 ? 'full' : 'compact';
+    } else if (zoom < 13.5) {
+      // Default zoom: You, pins, and major places get readable labels; minor places stay compact dots
+      wantMode = tier <= 3 ? 'full' : 'compact';
+    } else {
+      // Close zoom: all places request full labels
+      wantMode = 'full';
+    }
+
+    const txt = (m.n || m.name || '') + (m.contra ? ' ≠' : '');
+    const lw = Math.max(44, measureWidth(txt, tier));
+    const lh = tier === 0 ? 24 : tier <= 2 ? 22 : 20;
+
+    let chosen = null;
+    if (wantMode === 'full') {
+      const cands = m.k === 'me'
+        ? [
+            [sx - lw / 2, sy + 13],
+            [sx + 13, sy - lh / 2],
+            [sx - lw - 13, sy - lh / 2],
+            [sx - lw / 2, sy - lh - 12],
+            [sx + 10, sy + 11],
+            [sx - lw - 10, sy + 11],
+            [sx + 10, sy - lh - 10],
+            [sx - lw - 10, sy - lh - 10],
+            [sx - lw / 2, sy + 38],
+            [sx - lw / 2, sy - lh - 36],
+          ]
+        : [
+            [sx - lw / 2, sy - lh - 10],
+            [sx + 13, sy - lh / 2],
+            [sx - lw - 13, sy - lh / 2],
+            [sx - lw / 2, sy + 11],
+            [sx + 10, sy - lh - 9],
+            [sx - lw - 10, sy - lh - 9],
+            [sx + 10, sy + 9],
+            [sx - lw - 10, sy + 9],
+            [sx - lw / 2, sy - lh - 35],
+            [sx - lw / 2, sy + 35],
+            [sx + 24, sy - lh - 22],
+            [sx - lw - 24, sy - lh - 22],
+          ];
+      for (const [bx, by] of cands) {
+        const box = [Math.round(bx), Math.round(by), Math.round(lw), lh];
+        if (inBounds(box) && !conflicts(box, m.id)) {
+          chosen = { mode: 'full', box, stem: true };
+          break;
+        }
+      }
+      // If focused and no in-bounds free slot, try clamped non-overlapping slot
+      if (!chosen && focused) {
+        const cx = Math.max(8, Math.min(W - 8 - lw, sx - lw / 2));
+        const cy = Math.max(headerH + 6, Math.min(H - footerH - lh, sy - lh - 10));
+        const box = [Math.round(cx), Math.round(cy), Math.round(lw), lh];
+        if (!placed.some(p => boxesOverlap(box, p, 2))) {
+          chosen = { mode: 'full', box, stem: true };
+        }
+      }
+    }
+
+    // Compact badge fallback (or primary mode for minor markers at default zoom)
+    if (!chosen) {
+      const s = tier === 0 ? 22 : tier <= 2 ? 19 : tier === 3 ? 17 : 14;
+      const ccands = [
+        [sx - s / 2, sy - s / 2],
+        [sx - s / 2, sy - s - 5],
+        [sx + 7, sy - s / 2],
+        [sx - s - 7, sy - s / 2],
+        [sx - s / 2, sy + 7],
+        [sx + 11, sy - s - 4],
+        [sx - s - 11, sy - s - 4],
+        [sx + 11, sy + 6],
+        [sx - s - 11, sy + 6],
+      ];
+      for (const [bx, by] of ccands) {
+        const box = [Math.round(bx), Math.round(by), s, s];
+        if (inBounds(box) && !placed.some(p => boxesOverlap(box, p, 3))) {
+          const distFromAnchor = Math.hypot(box[0] + s / 2 - sx, box[1] + s / 2 - sy);
+          chosen = { mode: 'compact', box, stem: distFromAnchor > s * 0.65 };
+          break;
+        }
+      }
+    }
+
+    if (chosen) {
+      placed.push(chosen.box);
+      anchors.push({ id: m.id, x: sx, y: sy });
+      results.push({ id: m.id, m, tier, prio, mode: chosen.mode, box: chosen.box, anchorX: sx, anchorY: sy, stem: chosen.stem });
+    } else {
+      results.push({ id: m.id, m, tier, prio, mode: 'hidden', box: null, anchorX: sx, anchorY: sy, stem: false });
+    }
+  }
+
+  return results;
+}
+
