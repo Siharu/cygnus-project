@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A Different Sky — Sky &amp; Cloud Prototype</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: rgba(9, 14, 22, 0.78);
+      --border: rgba(164, 194, 224, 0.22);
+      --text: #d7e2ec;
+      --muted: #8ea3b8;
+      --accent: #e89658;
+      --cool: #88b8e6;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg);
+      color: var(--text);
+      font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      user-select: none;
+    }
+    #canvas-wrap { position: fixed; inset: 0; cursor: grab; }
+    #canvas-wrap:active { cursor: grabbing; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    #ui {
+      position: fixed; top: 12px; left: 12px; width: 292px;
+      max-height: calc(100vh - 24px); overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      backdrop-filter: blur(6px);
+      transition: opacity 0.18s ease;
+    }
+    #ui.hidden { opacity: 0; pointer-events: none; }
+    .hdr {
+      display: flex; justify-content: space-between; align-items: baseline;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px; margin-bottom: 8px;
+    }
+    .hdr h1 {
+      margin: 0; font-size: 12px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--text);
+    }
+    .hdr span { font-size: 10px; color: var(--muted); }
+    .row { margin-bottom: 7px; }
+    .row label {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 2px; color: var(--muted); font-size: 11px;
+    }
+    .row label b { color: var(--text); font-weight: 600; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--cool); height: 14px; cursor: pointer;
+    }
+    .grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px;
+    }
+    button {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px 6px;
+      font: 11px/1.2 inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+    button:hover { background: rgba(136, 184, 230, 0.18); border-color: rgba(136, 184, 230, 0.5); }
+    button.active { background: rgba(232, 150, 88, 0.24); border-color: var(--accent); color: #fff; }
+    .sec {
+      margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border);
+    }
+    .sec-title {
+      font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 5px;
+    }
+    .chk {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; color: var(--muted); margin: 4px 0; cursor: pointer;
+    }
+    .chk input { accent-color: var(--accent); }
+    #telemetry {
+      position: fixed; right: 12px; bottom: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 9px;
+      font-size: 11px; color: var(--muted);
+      text-align: right;
+      pointer-events: none;
+    }
+    #telemetry.hidden { display: none; }
+    #telemetry b { color: var(--text); }
+    #caption {
+      position: fixed; left: 12px; bottom: 12px;
+      background: rgba(7, 11, 18, 0.62);
+      border: 1px solid rgba(164, 194, 224, 0.16);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px; letter-spacing: 0.04em; color: rgba(215, 226, 236, 0.88);
+      pointer-events: none;
+    }
+    #ui:not(.hidden) ~ #caption { left: 316px; }
+    #caption.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div id="ui">
+    <div class="hdr">
+      <h1>Sky Prototype</h1>
+      <span>[H] hide · drag view</span>
+    </div>
+
+    <div class="row">
+      <label>Hour <b id="v-hour">00:30</b></label>
+      <input id="s-hour" type="range" min="0" max="24" step="0.05" value="0.5" />
+    </div>
+    <div class="row">
+      <label>Moon Phase (16d) <b id="v-phase">Day 8.0 · Full</b></label>
+      <input id="s-phase" type="range" min="0" max="1" step="0.005" value="0.5" />
+    </div>
+    <div class="row">
+      <label>Cloud Coverage <b id="v-cov">0.48</b></label>
+      <input id="s-cov" type="range" min="0" max="1" step="0.01" value="0.48" />
+    </div>
+    <div class="row">
+      <label>Wind Speed <b id="v-wind">1.10</b></label>
+      <input id="s-wind" type="range" min="0" max="4" step="0.05" value="1.1" />
+    </div>
+    <div class="row">
+      <label>Wind Angle <b id="v-wang">18°</b></label>
+      <input id="s-wang" type="range" min="0" max="360" step="1" value="18" />
+    </div>
+    <div class="row">
+      <label>Cloud Time Offset <b id="v-time">0.0s</b></label>
+      <input id="s-time" type="range" min="0" max="240" step="0.5" value="0" />
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">HD-2D Style &amp; Quality</div>
+      <div class="row">
+        <label>Tonal Bands <b id="v-bands">24</b></label>
+        <input id="s-bands" type="range" min="0" max="48" step="2" value="24" />
+      </div>
+      <div class="row">
+        <label>Dither Pixel Scale <b id="v-pix">2px</b></label>
+        <input id="s-pix" type="range" min="1" max="4" step="1" value="2" />
+      </div>
+      <div class="row">
+        <label>Quality Tier <b id="v-tier">1 (3 oct)</b></label>
+        <input id="s-tier" type="range" min="0" max="2" step="1" value="1" />
+      </div>
+      <label class="chk"><input id="c-play" type="checkbox" checked /> Animate cloud drift</label>
+      <label class="chk"><input id="c-horizon" type="checkbox" checked /> Horizon ridge silhouette</label>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">Presets</div>
+      <div class="grid" id="presets">
+        <button data-preset="moon_thin">Moon · Thin</button>
+        <button data-preset="moon_medium">Moon · Medium</button>
+        <button data-preset="moon_thick">Moon · Thick</button>
+        <button data-preset="night_clear">Night · Full Clear</button>
+        <button data-preset="moon_crescent">Night · Crescent</button>
+        <button data-preset="sunset_clear">Sunset · Clear</button>
+        <button data-preset="sunset_cloudy">Sunset · Cloudy</button>
+        <button data-preset="overcast">Overcast</button>
+      </div>
+      <div class="grid" style="margin-top:6px;">
+        <button id="b-look-moon">Aim at Moon</button>
+        <button id="b-look-sun">Aim at Sun</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="caption"></div>
+  <div id="telemetry"></div>
+
+  <script src="../lib/three.min.js"></script>
+  <script type="module">
+    import {
+      CLOUD_FIELD_GLSL,
+      cloudDensity,
+      cloudProjectUV,
+      octavesForTier,
+    } from '../src/env/cloud_field.js';
+
+    const T = window.THREE;
+    if (!T) {
+      document.body.innerHTML = '<p style="padding:20px;color:#f88">Three.js r128 failed to load from ../lib/three.min.js</p>';
+      throw new Error('THREE missing');
+    }
+
+    // ---- 16-day synodic moon cycle & solar ephemeris (matches day_night.js arcs) ----
+    const MOON_CYCLE_DAYS = 16;
+    const SOLAR_NOON = 12.5;
+    const SUN_DECL_BIAS = 0.165;
+    const SUN_MAX_SIN = 0.68;
+    const SUN_AZ_AMP = 1.05;
+    const SUN_AZ_BIAS = 0.72;
+    const MOON_DECL_BIAS = 0.08;
+    const MOON_MAX_SIN = 0.245;
+    const MOON_AZ_AMP = 0.44;
+    const MOON_AZ_OFFSET = 0.06;
+
+    function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    function smoothstep(e0, e1, x) {
+      const t = clamp01((x - e0) / (e1 - e0));
+      return t * t * (3 - 2 * t);
+    }
+
+    function computeEphemeris(hour, moonPhase) {
+      const h = ((hour % 24) + 24) % 24;
+      const ph = ((moonPhase % 1) + 1) % 1;
+      const ha = ((h - SOLAR_NOON) / 24) * Math.PI * 2;
+      const sunY = ((Math.cos(ha) + SUN_DECL_BIAS) / (1 + SUN_DECL_BIAS)) * SUN_MAX_SIN;
+      const sunAz = SUN_AZ_BIAS - SUN_AZ_AMP * Math.sin(ha);
+      const sH = Math.sqrt(Math.max(0, 1 - sunY * sunY));
+      const sunDir = new T.Vector3(sH * Math.sin(sunAz), sunY, sH * Math.cos(sunAz)).normalize();
+
+      const moonHa = ha - ph * Math.PI * 2;
+      const moonY = ((Math.cos(moonHa) + MOON_DECL_BIAS) / (1 + MOON_DECL_BIAS)) * MOON_MAX_SIN;
+      const moonAz = -MOON_AZ_AMP * Math.sin(moonHa) + MOON_AZ_OFFSET;
+      const mH = Math.sqrt(Math.max(0, 1 - moonY * moonY));
+      const moonDir = new T.Vector3(mH * Math.sin(moonAz), moonY, mH * Math.cos(moonAz)).normalize();
+
+      const moonIllum = 0.5 * (1 - Math.cos(ph * Math.PI * 2));
+      const moonUp = smoothstep(-0.02, 0.11, moonY);
+      const moonLight = 0.22 + 0.78 * moonIllum * moonUp;
+      const starAngle = h * 0.261799;
+
+      return { sunDir, moonDir, moonPhase: ph, moonIllum, moonLight, starAngle };
+    }
+
+    function phaseName(ph) {
+      const p = ((ph % 1) + 1) % 1;
+      if (p < 0.04 || p >= 0.96) return 'New Moon';
+      if (p < 0.21) return 'Waxing Crescent';
+      if (p < 0.29) return 'First Quarter';
+      if (p < 0.46) return 'Waxing Gibbous';
+      if (p < 0.54) return 'Full Moon';
+      if (p < 0.71) return 'Waning Gibbous';
+      if (p < 0.79) return 'Last Quarter';
+      return 'Waning Crescent';
+    }
+
+    function formatHour(h) {
+      const w = ((h % 24) + 24) % 24;
+      const hh = Math.floor(w);
+      const mm = Math.floor((w - hh) * 60);
+      return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    }
+
+    // ---- Sky + Cloud + Moon/Sun Prototype Shader (WebGL 1 / GLSL ES 1.00) ----
+    const SKY_FRAG = `
+precision highp float;
+
+uniform float uT;
+uniform float uCov;
+uniform vec2 uWindDir;
+uniform float uWindSpeed;
+uniform float uOctaves;
+uniform vec3 uSun;
+uniform vec3 uMoonDir;
+uniform float uMoonPhase;
+uniform float uMoonLight;
+uniform float uStarAngle;
+uniform float uBands;
+uniform float uPixScale;
+uniform float uShowHorizon;
+
+varying vec3 vDir;
+
+${CLOUD_FIELD_GLSL}
+
+// Branchless 4x4 ordered Bayer dithering for HD-2D tonal banding (GLSL ES 1.00)
+float bayer2(vec2 a) {
+  a = floor(a);
+  return fract(a.x * 0.5 + a.y * a.y * 0.75);
+}
+float bayer4(vec2 p) {
+  return bayer2(p * 0.5) * 0.25 + bayer2(p);
+}
+
+// High-entropy 2D hash for organic starfield scattering (no lattice diagonals)
+float starHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+vec2 starHash2(vec2 p) {
+  return vec2(
+    fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453),
+    fract(sin(dot(p, vec2(113.5, 271.9))) * 43758.5453)
+  );
+}
+
+// Base atmospheric gradient: muted post-collapse palette with teal zenith at sunset
+vec3 skyBase(vec3 v, vec3 sDir, float cov) {
+  float y = max(v.y, 0.0);
+  float se = sDir.y;
+
+  float dayK   = smoothstep(-0.02, 0.28, se);
+  float lowK   = smoothstep(-0.11, 0.03, se) * (1.0 - smoothstep(0.08, 0.32, se));
+  float blueK  = smoothstep(-0.16, -0.055, se) * (1.0 - smoothstep(-0.025, 0.045, se));
+  float goldK  = smoothstep(0.01, 0.12, se) * (1.0 - smoothstep(0.20, 0.42, se));
+
+  vec2 sHz = normalize(vec2(sDir.x, sDir.z) + vec2(0.00001, 0.0));
+  vec2 vHz = normalize(vec2(v.x, v.z) + vec2(0.00001, 0.0));
+  float sunSide = clamp(dot(vHz, sHz) * 0.5 + 0.5, 0.0, 1.0);
+
+  // Night (deep indigo-navy, gently lifted by moonlight)
+  vec3 nTop = mix(vec3(0.010, 0.018, 0.038), vec3(0.020, 0.038, 0.074), uMoonLight);
+  vec3 nMid = mix(vec3(0.024, 0.038, 0.074), vec3(0.050, 0.076, 0.132), uMoonLight);
+  vec3 nHor = mix(vec3(0.050, 0.072, 0.116), vec3(0.104, 0.134, 0.202), uMoonLight);
+
+  // Blue hour (deep slate-teal to dusty rose-amber horizon)
+  vec3 bTop = vec3(0.026, 0.076, 0.145);
+  vec3 bMid = vec3(0.068, 0.145, 0.232);
+  vec3 bHor = mix(vec3(0.12, 0.18, 0.26), vec3(0.46, 0.23, 0.22), pow(sunSide, 2.5));
+
+  // Sunset / sunrise: deep TEAL zenith grading into warm burnt-orange sun horizon
+  vec3 tTop = vec3(0.035, 0.205, 0.275);
+  vec3 tMid = mix(vec3(0.095, 0.305, 0.365), vec3(0.46, 0.29, 0.27), pow(sunSide, 1.65));
+  vec3 tHor = mix(vec3(0.19, 0.33, 0.38), vec3(0.86, 0.41, 0.18), pow(sunSide, 1.75));
+
+  // Golden hour (teal-cerulean zenith to warm amber horizon)
+  vec3 gTop = vec3(0.075, 0.265, 0.395);
+  vec3 gMid = mix(vec3(0.20, 0.41, 0.52), vec3(0.60, 0.47, 0.35), pow(sunSide, 1.8));
+  vec3 gHor = mix(vec3(0.42, 0.55, 0.63), vec3(0.84, 0.55, 0.31), pow(sunSide, 1.6));
+
+  // Daytime (weathered sky matching Overlook / Embankment)
+  vec3 dTop = vec3(0.10, 0.27, 0.50);
+  vec3 dMid = vec3(0.27, 0.48, 0.66);
+  vec3 dHor = vec3(0.54, 0.66, 0.75);
+
+  vec3 top = mix(nTop, dTop, dayK);
+  top = mix(top, gTop, goldK * 0.55);
+  top = mix(top, bTop, blueK * 0.78);
+  top = mix(top, tTop, lowK * 0.90);
+
+  vec3 mid = mix(nMid, dMid, dayK);
+  mid = mix(mid, gMid, goldK * 0.62);
+  mid = mix(mid, bMid, blueK * 0.80);
+  mid = mix(mid, tMid, lowK * 0.90);
+
+  vec3 hor = mix(nHor, dHor, dayK);
+  hor = mix(hor, gHor, goldK * 0.68);
+  hor = mix(hor, bHor, blueK * 0.82);
+  hor = mix(hor, tHor, lowK * 0.92);
+
+  vec3 c = mix(hor, mid, smoothstep(0.0, 0.19, y));
+  c = mix(c, top, smoothstep(0.14, 0.60, y));
+
+  // Directional low-horizon sunset glow (no circular halo)
+  float hBand = exp(-y * 9.5) * pow(sunSide, 3.2);
+  vec3 glowCol = mix(vec3(0.76, 0.28, 0.18), vec3(0.95, 0.46, 0.17), smoothstep(-0.08, 0.05, se));
+  glowCol = mix(glowCol, vec3(0.92, 0.66, 0.38), smoothstep(0.06, 0.24, se));
+  c += glowCol * hBand * (lowK * 0.38 + goldK * 0.24 + blueK * 0.18) * (1.0 - cov * 0.58);
+
+  // Subtle overcast ambient desaturation of background sky
+  float ovK = smoothstep(0.65, 1.0, cov);
+  vec3 ovSky = mix(vec3(0.042, 0.056, 0.084), vec3(0.32, 0.39, 0.46), dayK);
+  ovSky = mix(ovSky, vec3(0.26, 0.22, 0.25), lowK * 0.55);
+  c = mix(c, ovSky, ovK * 0.58);
+
+  return c;
+}
+
+void main() {
+  vec3 v = normalize(vDir);
+  vec3 sDir = normalize(uSun);
+  vec3 mDir = normalize(uMoonDir);
+  float se = sDir.y;
+
+  float dayK   = smoothstep(-0.02, 0.28, se);
+  float lowK   = smoothstep(-0.11, 0.03, se) * (1.0 - smoothstep(0.08, 0.32, se));
+  float goldK  = smoothstep(0.01, 0.12, se) * (1.0 - smoothstep(0.20, 0.42, se));
+  float nightK = 1.0 - smoothstep(-0.14, 0.02, se);
+
+  vec2 sHz = normalize(vec2(sDir.x, sDir.z) + vec2(0.00001, 0.0));
+  vec2 vHz = normalize(vec2(v.x, v.z) + vec2(0.00001, 0.0));
+  float sunSide = clamp(dot(vHz, sHz) * 0.5 + 0.5, 0.0, 1.0);
+
+  // ---- 1. Sample shared cloud density field along view ray ----
+  vec2 uv = cfProjectSkyUV(v);
+  float dRaw = cfCloudDensity(uv, uT, uCov, uWindDir, uWindSpeed, uOctaves);
+  float clHoriz = smoothstep(0.004, 0.075, v.y);
+  float dEff = dRaw * clHoriz;
+
+  vec3 c = skyBase(v, sDir, uCov);
+
+  // ---- 2. Stars (fade naturally by sun elevation and local cloud density) ----
+  float mDist = distance(v, mDir);
+  float mIllum = 0.5 * (1.0 - cos(uMoonPhase * 6.2831853));
+  float mHoriz = smoothstep(-0.018, 0.025, mDir.y) * smoothstep(-0.006, 0.012, v.y);
+
+  float starCloudTrans = exp(-dEff * 5.2);
+  float starBase = (1.0 - smoothstep(-0.14, -0.015, se)) * starCloudTrans;
+  if (starBase > 0.004 && v.y > 0.012) {
+    float ca = cos(uStarAngle), sa = sin(uStarAngle);
+    vec3 sv = vec3(v.x * ca - v.z * sa, v.y, v.x * sa + v.z * ca);
+    sv = normalize(vec3(sv.x, sv.y * 0.92 + sv.z * 0.39, -sv.y * 0.39 + sv.z * 0.92));
+    float sAz = atan(sv.x, sv.z);
+    float sEl = asin(clamp(sv.y, -1.0, 1.0));
+
+    vec2 sp1 = vec2(sAz * 130.0, sEl * 160.0);
+    vec2 sp2 = vec2(sAz * 235.0, sEl * 280.0);
+    vec2 id1 = floor(sp1);
+    vec2 id2 = floor(sp2) + vec2(41.0, 19.0);
+    float r1 = starHash(id1);
+    float r2 = starHash(id2);
+
+    float sBright = step(0.9945, r1) * smoothstep(-0.02, -0.09, se);
+    float sFaint  = step(0.9935, r2) * smoothstep(-0.06, -0.15, se) * 0.56;
+
+    // Jitter each star organically inside its cell so no grid or diagonal lines appear
+    vec2 f1 = fract(sp1) - 0.5 - (starHash2(id1) - 0.5) * 0.52;
+    vec2 f2 = fract(sp2) - 0.5 - (starHash2(id2) - 0.5) * 0.52;
+    float p1 = sBright * smoothstep(0.28, 0.05, length(f1));
+    float p2 = sFaint  * smoothstep(0.26, 0.06, length(f2));
+
+    float tw1 = 0.70 + 0.30 * sin(uT * 1.4 + r1 * 80.0);
+    float tw2 = 0.72 + 0.28 * sin(uT * 2.1 + r2 * 110.0);
+    vec3 stTint = mix(vec3(0.78, 0.88, 1.0), vec3(1.0, 0.92, 0.80), fract(r1 * 29.0));
+
+    // Gently dim stars right next to a bright moon disc (not a ring, just natural glare mask)
+    float mGlare = exp(-mDist * 11.0) * mIllum * mHoriz;
+    float starMask = smoothstep(0.02, 0.16, v.y) * (1.0 - mGlare * 0.72);
+    c += stTint * (p1 * tw1 + p2 * tw2) * starMask * starBase * 0.95;
+  }
+
+  // ---- 3. Phased Moon Disc (16-day terminator + maria + earthshine, NO rings/halos) ----
+  // Transmittance through cloud:
+  //   thin (d ~ 0.18..0.32): disc clearly visible through cloud veil
+  //   medium (d ~ 0.44..0.60): disc dissolves into asymmetric cloud-shaped smear
+  //   thick (d >= 0.72): disc fully occluded -> diffused glow only
+  float moonDiscTrans = exp(-pow(dEff * 2.75, 2.1)) * (1.0 - smoothstep(0.50, 0.66, dEff));
+  float mRad = 0.033;
+  vec3 mRight = normalize(cross(mDir, vec3(0.0, 1.0, 0.0)));
+  vec3 mUp = cross(mRight, mDir);
+  vec3 dvM = v - mDir;
+  vec2 mp = vec2(dot(dvM, mRight), dot(dvM, mUp)) / mRad;
+  float r2m = dot(mp, mp);
+
+  if (r2m < 1.25 && mHoriz > 0.001 && moonDiscTrans > 0.005) {
+    // Edge softens progressively as cloud density enters medium veil
+    float edgeBlur = mix(0.14, 0.62, smoothstep(0.18, 0.52, dEff));
+    float disc = 1.0 - smoothstep(1.0 - edgeBlur, 1.0 + edgeBlur * 0.42, r2m);
+    vec3 nM = vec3(mp.x, mp.y, sqrt(max(0.0, 1.0 - min(1.0, r2m))));
+    float pa = uMoonPhase * 6.2831853;
+    vec3 lM = normalize(vec3(sin(pa), 0.16 * sin(pa), -cos(pa)));
+    float ndl = dot(nM, lM);
+    float term = smoothstep(-0.06, 0.14, ndl);
+
+    float maria = 0.78 + 0.30 * cfFbm(mp * 3.1 + vec2(1.4, 2.8), 3.0)
+                       - 0.16 * smoothstep(0.45, 0.75, cfFbm(mp * 1.5 - vec2(0.6, 1.1), 2.0));
+    float limb = 0.85 + 0.15 * nM.z;
+
+    vec3 litCol = mix(vec3(0.95, 0.84, 0.72), vec3(0.92, 0.94, 0.97), smoothstep(0.0, 0.18, mDir.y)) * maria * limb;
+    vec3 earthshine = mix(vec3(0.045, 0.064, 0.112), vec3(0.105, 0.132, 0.192), maria) * limb * (1.0 - dayK * 0.90);
+    vec3 mFace = mix(earthshine, litCol, term);
+
+    // In daytime, dark side blends into bright sky so only lit crescent shows
+    float dayAlpha = mix(1.0, term * 0.50, dayK);
+    vec3 behindSky = max(c * dayK * 0.72, mFace);
+    c = mix(c, behindSky, disc * mHoriz * moonDiscTrans * dayAlpha);
+  }
+
+  // ---- 4. Sun Disc (also sits behind clouds, NO hard halo rings) ----
+  float sDist = distance(v, sDir);
+  float sHoriz = smoothstep(-0.022, 0.020, sDir.y) * smoothstep(-0.006, 0.010, v.y);
+  float sunDiscTrans = exp(-pow(dEff * 2.6, 2.0)) * (1.0 - smoothstep(0.54, 0.72, dEff));
+  if (sHoriz > 0.001) {
+    float sRad = 0.028;
+    float sCore = smoothstep(sRad * 1.15, sRad * 0.78, sDist);
+    // Broad natural forward haze (very gentle, never a sharp ring)
+    float sBroad = exp(-sDist * 5.2) * 0.16 * (1.0 - dEff * 0.85);
+    vec3 sCoreCol = mix(vec3(1.0, 0.66, 0.36), vec3(1.0, 0.88, 0.68), smoothstep(0.02, 0.24, se));
+    sCoreCol = mix(sCoreCol, vec3(1.0, 0.96, 0.88), smoothstep(0.24, 0.44, se));
+    vec3 sHazeCol = mix(vec3(0.95, 0.44, 0.18), vec3(0.95, 0.74, 0.46), smoothstep(0.02, 0.24, se));
+    c += sHazeCol * sBroad * sHoriz;
+    c = mix(c, sCoreCol, sCore * sHoriz * sunDiscTrans);
+  }
+
+  // ---- 5. Smeared Gassy Cloud Layer (Orange Sunset Undersides + Moon Behind Cloud) ----
+  if (dEff > 0.003) {
+    float lOct = max(1.0, uOctaves - 1.0);
+
+    // Sample toward the sun along the cloud shell for sunset underside & crest lighting
+    vec2 sunUV = cfProjectSkyUV(normalize(vec3(sDir.x, max(sDir.y, 0.04), sDir.z)));
+    vec2 toSun = sunUV - uv;
+    float toSunLen = length(toSun);
+    vec2 sunStep = (toSun / max(toSunLen, 0.35)) * 0.24;
+    float dSun = cfCloudDensity(uv + sunStep, uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
+
+    // Sample slightly lower elevation to separate glowing undersides from shadowed cloud tops
+    vec3 vLow = normalize(vec3(v.x, max(v.y - 0.032, 0.005), v.z));
+    float dUnder = cfCloudDensity(cfProjectSkyUV(vLow), uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
+
+    // Sunlit rim & underside weight
+    float sunEdge = clamp(0.45 + (dEff - dSun) * 2.5, 0.0, 1.0);
+    float undersideMask = clamp((dEff - dUnder) * 3.0 + (1.0 - dEff) * 0.28 + (dEff - dSun) * 1.5, 0.0, 1.0);
+    float sAng = acos(clamp(dot(v, sDir), -1.0, 1.0));
+    float sunFwd = exp(-sAng * 3.2) * smoothstep(-0.08, 0.08, se);
+
+    // Night cloud colours
+    vec3 nBelly = mix(vec3(0.018, 0.026, 0.048), vec3(0.030, 0.042, 0.070), uMoonLight);
+    vec3 nEdge  = mix(vec3(0.045, 0.064, 0.104), vec3(0.092, 0.122, 0.182), uMoonLight);
+
+    // Sunset cloud colours: dark dusky slate-teal tops vs fiery ORANGE undersides
+    vec3 tBelly = mix(vec3(0.08, 0.15, 0.21), vec3(0.16, 0.16, 0.23), sunSide * 0.65);
+    vec3 tUnder = mix(vec3(0.68, 0.28, 0.19), vec3(0.98, 0.43, 0.14), pow(sunSide, 0.85));
+    vec3 tRim   = mix(tUnder, vec3(1.0, 0.70, 0.32), clamp(sunFwd * 0.85 + (1.0 - dEff) * 0.35, 0.0, 1.0));
+    vec3 tCloud = mix(tBelly, tUnder, clamp(undersideMask * 0.82 + sunEdge * 0.28, 0.0, 1.0));
+    tCloud = mix(tCloud, tRim, clamp(sunFwd * (1.0 - dEff * 0.55) * 0.78 + max(0.0, dEff - dSun) * 1.5, 0.0, 1.0));
+
+    // Golden hour cloud colours
+    vec3 gBelly = vec3(0.26, 0.34, 0.43);
+    vec3 gRim   = mix(vec3(0.86, 0.58, 0.36), vec3(0.98, 0.76, 0.48), sunFwd);
+    vec3 gCloud = mix(gBelly, gRim, clamp(sunEdge * 0.75 + sunFwd * 0.45, 0.0, 1.0));
+
+    // Day & overcast cloud colours (brooding belly-to-seam contrast when overcast)
+    float ovC = smoothstep(0.45, 1.0, uCov);
+    vec3 dBelly = mix(vec3(0.45, 0.53, 0.61), vec3(0.16, 0.21, 0.28), ovC * 0.88);
+    vec3 dRim   = mix(vec3(0.88, 0.90, 0.92), vec3(0.56, 0.63, 0.70), ovC * 0.78);
+    float ovBillow = clamp((1.0 - dEff) * 1.35 + (dEff - dSun) * 1.8, 0.0, 1.0);
+    float dLitW = mix(clamp(sunEdge * 0.82 + sunFwd * 0.30, 0.0, 1.0), clamp(ovBillow * 0.75 + sunEdge * 0.35, 0.0, 1.0), ovC);
+    vec3 dCloud = mix(dBelly, dRim, dLitW);
+
+    vec3 nCloud = mix(nBelly, nEdge, clamp((1.0 - dEff) * 0.55 + 0.15, 0.0, 1.0));
+
+    vec3 clCol = mix(nCloud, dCloud, dayK);
+    clCol = mix(clCol, gCloud, goldK * 0.68);
+    clCol = mix(clCol, tCloud, lowK * 0.94);
+
+    // ---- Moon-behind-cloud optical scattering (cloud-shaped smear + silver-blue rim, NO rings) ----
+    float mActive = mHoriz * mIllum * (1.0 - dayK * 0.85);
+    vec3 moonScatter = vec3(0.0);
+    if (mActive > 0.005) {
+      vec2 moonUV = cfProjectSkyUV(normalize(vec3(mDir.x, max(mDir.y, 0.04), mDir.z)));
+      vec2 toMoon = moonUV - uv;
+      float toMoonLen = length(toMoon);
+      vec2 moonStep = (toMoon / max(toMoonLen, 0.28)) * 0.22;
+      float dMoonStep = cfCloudDensity(uv + moonStep, uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
+
+      float mAng = acos(clamp(dot(v, mDir), -1.0, 1.0));
+      // Warp angular falloff by local cloud density & gradient so glow is CLOUD-SHAPED, never a circular ring
+      float mAngCloud = max(0.0, mAng + (dEff - dMoonStep) * 0.12 + (0.48 - dEff) * 0.08);
+
+      // 1) Medium-cloud luminous smear (peaks in dEff ~ 0.25..0.62, vanishes at dEff = 0)
+      float medBell = smoothstep(0.04, 0.36, dEff) * exp(-max(0.0, dEff - 0.36) * 2.4);
+      float smearFwd = exp(-mAngCloud * 7.6) * 0.82 + exp(-mAngCloud * 3.3) * 0.38;
+      vec3 smearCol = vec3(0.76, 0.85, 0.97);
+
+      // 2) Silver-blue backlit cloud rim (thin edges & edges facing the moon)
+      float edgeFacing = clamp((dEff - dMoonStep) * 3.3, 0.0, 1.0);
+      float thinWisp = smoothstep(0.03, 0.20, dEff) * (1.0 - smoothstep(0.28, 0.60, dEff));
+      float rimMask = clamp(edgeFacing * 0.72 + thinWisp * 0.65, 0.0, 1.0);
+      float rimSpread = exp(-mAng * 2.7);
+      vec3 rimCol = vec3(0.50, 0.68, 0.92);
+
+      // 3) Thick-cloud diffused glow (only glow visible when dEff >= 0.70; leaks brighter through thinner seams)
+      float thickSeam = smoothstep(0.38, 0.72, dEff) * clamp(1.18 - 0.68 * dEff, 0.25, 1.0);
+      float broadGlow = exp(-mAngCloud * 3.4) * 0.44 + exp(-mAngCloud * 1.55) * 0.16;
+      vec3 thickCol = vec3(0.34, 0.48, 0.68);
+
+      moonScatter = (
+        smearCol * medBell * smearFwd * 0.95 +
+        rimCol   * rimMask * rimSpread * 0.56 +
+        thickCol * thickSeam * broadGlow * 0.78
+      ) * mActive;
+    }
+
+    // ---- Sun-behind-cloud silver/orange forward lining ----
+    vec3 sunScatter = vec3(0.0);
+    float sActive = smoothstep(-0.08, 0.06, se);
+    if (sActive > 0.005) {
+      float sMed = smoothstep(0.04, 0.34, dEff) * exp(-max(0.0, dEff - 0.34) * 2.6);
+      float sThick = smoothstep(0.45, 0.80, dEff) * clamp(1.15 - 0.65 * dEff, 0.2, 1.0);
+      vec3 sEdgeCol = mix(vec3(1.0, 0.54, 0.20), vec3(1.0, 0.88, 0.70), smoothstep(0.04, 0.28, se));
+      sunScatter = sEdgeCol * (sMed * exp(-sAng * 4.2) * 0.55 + sThick * exp(-sAng * 2.4) * 0.24) * sActive;
+    }
+
+    // Beer-Lambert cloud opacity: thin clouds let sky & phased moon shine through cleanly
+    float clAlpha = clamp(1.0 - exp(-dEff * 3.1), 0.0, 0.97) * smoothstep(0.003, 0.04, dEff);
+    // Preserve transmitted crisp moon disc where thin cloud overlays it
+    float onMoonDisc = (1.0 - smoothstep(0.75, 1.05, r2m)) * mHoriz;
+    float effAlpha = clAlpha * mix(1.0, 1.0 - moonDiscTrans * 0.75, onMoonDisc);
+
+    c = mix(c, clCol, effAlpha) + moonScatter + sunScatter;
+  }
+
+  // ---- 6. Atmospheric horizon haze & optional distant ridge silhouette ----
+  vec3 horFog = skyBase(normalize(vec3(v.x, 0.015, v.z)), sDir, uCov);
+  c = mix(c, horFog, smoothstep(0.065, 0.0, v.y) * 0.55);
+
+  if (uShowHorizon > 0.5) {
+    float az = atan(v.x, v.z);
+    // Layered distant mountain silhouette (dark backlit ridge matching A Different Sky tone)
+    float ridge = -0.010 + 0.034 * pow(cfFbm(vec2(az * 2.1 + 2.8, 1.7), 3.0), 1.35)
+                         + 0.011 * cfFbm(vec2(az * 6.8 + 9.2, 4.3), 2.0);
+    if (v.y < ridge) {
+      float depth = clamp((ridge - v.y) / 0.12, 0.0, 1.0);
+      vec3 darkRidge = mix(vec3(0.015, 0.022, 0.034), vec3(0.055, 0.068, 0.088), dayK);
+      darkRidge = mix(darkRidge, vec3(0.048, 0.042, 0.058), lowK * 0.7);
+      vec3 sillCol = mix(mix(darkRidge, horFog * 0.24, 0.35), darkRidge * 0.45, smoothstep(0.0, 0.50, depth));
+      c = mix(c, sillCol, smoothstep(ridge, ridge - 0.003, v.y));
+    }
+  }
+
+  // ---- 7. HD-2D Stylisation: Perceptual Tonal Banding + 4x4 Ordered Bayer Dithering ----
+  c = max(c, vec3(0.0));
+  if (uBands >= 4.0) {
+    vec2 px = floor(gl_FragCoord.xy / max(1.0, uPixScale));
+    float dither = bayer4(px) - 0.46875;
+    // Work in perceptual gamma space (~sqrt) so dark night tones & bright sunset bands step evenly
+    vec3 g = sqrt(clamp(c, 0.0, 1.0));
+    vec3 q = floor(g * uBands + dither * 0.85 + 0.5) / uBands;
+    // Gentle blend (0.86) preserves crisp stars & lunar maria while giving clear HD-2D banded/dithered texture
+    g = mix(g, clamp(q, 0.0, 1.0), 0.86);
+    c = g * g;
+  } else {
+    // Minimal 8-bit anti-banding dither when smooth mode is selected
+    c += (bayer4(gl_FragCoord.xy) - 0.5) / 255.0;
+  }
+
+  gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+    // ---- Three.js r128 Scene Setup ----
+    const wrap = document.getElementById('canvas-wrap');
+    const renderer = new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 0, 0);
+
+    const uniforms = {
+      uT:           { value: 0 },
+      uCov:         { value: 0.48 },
+      uWindDir:     { value: new T.Vector2(Math.cos(18 * Math.PI / 180), Math.sin(18 * Math.PI / 180)) },
+      uWindSpeed:   { value: 1.1 },
+      uOctaves:     { value: 3.0 },
+      uSun:         { value: new T.Vector3(0.4, 0.2, 0.9).normalize() },
+      uMoonDir:     { value: new T.Vector3(0.0, 0.24, 0.97).normalize() },
+      uMoonPhase:   { value: 0.5 },
+      uMoonLight:   { value: 1.0 },
+      uStarAngle:   { value: 0.0 },
+      uBands:       { value: 24.0 },
+      uPixScale:    { value: 2.0 },
+      uShowHorizon: { value: 1.0 },
+    };
+
+    const dome = new T.Mesh(
+      new T.SphereGeometry(400, 48, 32),
+      new T.ShaderMaterial({
+        uniforms,
+        side: T.BackSide,
+        depthWrite: false,
+        vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: SKY_FRAG,
+      })
+    );
+    scene.add(dome);
+
+    // ---- State & Camera Orientation ----
+    const state = {
+      hour: 0.5,
+      moonPhase: 0.5,
+      coverage: 0.48,
+      windSpeed: 1.1,
+      windAngleDeg: 18,
+      timeOffset: 0.0,
+      simTime: 0.0,
+      animate: true,
+      bands: 24,
+      pixScale: 2,
+      tier: 1,
+      showHorizon: true,
+      camYaw: 0.06,    // rad, looking roughly toward +Z (canonical horizon)
+      camPitch: 0.18,  // rad (~10.3 deg up)
+      caption: '',
+      preset: '',
+    };
+
+    function updateCamera() {
+      const cp = Math.cos(state.camPitch);
+      const tx = Math.sin(state.camYaw) * cp;
+      const ty = Math.sin(state.camPitch);
+      const tz = Math.cos(state.camYaw) * cp;
+      camera.lookAt(tx, ty, tz);
+    }
+
+    function aimAt(vec3) {
+      state.camYaw = Math.atan2(vec3.x, vec3.z);
+      state.camPitch = Math.max(-0.1, Math.min(1.15, Math.asin(Math.max(-1, Math.min(1, vec3.y))) - 0.03));
+      updateCamera();
+    }
+
+    // Search for a deterministic cloud time offset where JS cloudDensity at moonDir hits [lo, hi]
+    function findCloudTimeForTarget(moonDir, cov, wx, wz, speed, oct, lo, hi, startT = 0) {
+      const [u, v] = cloudProjectUV(moonDir.x, moonDir.y, moonDir.z);
+      let bestT = startT;
+      let bestDist = Infinity;
+      const mid = (lo + hi) * 0.5;
+      for (let i = 0; i <= 480; i++) {
+        const t = startT + i * 0.5;
+        const d = cloudDensity(u, v, t, cov, wx, wz, speed, oct);
+        if (d >= lo && d <= hi) {
+          // Prefer a spot with interesting surrounding cloud gradient (smear/wisps nearby!)
+          const dSide = cloudDensity(u + 0.35, v - 0.2, t, cov, wx, wz, speed, oct);
+          const grad = Math.abs(d - dSide);
+          const score = Math.abs(d - mid) - grad * 0.25;
+          if (score < bestDist) {
+            bestDist = score;
+            bestT = t;
+          }
+        }
+      }
+      return bestT;
+    }
+
+    // ---- Presets covering every showcase condition ----
+    const PRESETS = {
+      moon_thin: () => {
+        const eph = computeEphemeris(0.5, 0.5);
+        const wx = Math.cos(18 * Math.PI / 180), wz = Math.sin(18 * Math.PI / 180);
+        const t = findCloudTimeForTarget(eph.moonDir, 0.44, wx, wz, 1.1, 3, 0.20, 0.28, 0);
+        return {
+          hour: 0.5, moonPhase: 0.5, coverage: 0.44, windSpeed: 1.1, windAngleDeg: 18,
+          timeOffset: t, simTime: 0, animate: false, caption: 'Moon Behind Thin Cloud (disc visible through wisps)',
+          aim: 'moon',
+        };
+      },
+      moon_medium: () => {
+        const eph = computeEphemeris(0.5, 0.5);
+        const wx = Math.cos(18 * Math.PI / 180), wz = Math.sin(18 * Math.PI / 180);
+        const t = findCloudTimeForTarget(eph.moonDir, 0.58, wx, wz, 1.1, 3, 0.46, 0.55, 0);
+        return {
+          hour: 0.5, moonPhase: 0.5, coverage: 0.58, windSpeed: 1.1, windAngleDeg: 18,
+          timeOffset: t, simTime: 0, animate: false, caption: 'Moon Behind Medium Cloud (cloud-shaped smear + silver-blue rim)',
+          aim: 'moon',
+        };
+      },
+      moon_thick: () => {
+        const eph = computeEphemeris(0.5, 0.5);
+        const wx = Math.cos(18 * Math.PI / 180), wz = Math.sin(18 * Math.PI / 180);
+        const t = findCloudTimeForTarget(eph.moonDir, 0.82, wx, wz, 1.1, 3, 0.78, 0.90, 0);
+        return {
+          hour: 0.5, moonPhase: 0.5, coverage: 0.82, windSpeed: 1.1, windAngleDeg: 18,
+          timeOffset: t, simTime: 0, animate: false, caption: 'Moon Behind Thick Cloud (diffused glow only, no disc)',
+          aim: 'moon',
+        };
+      },
+      night_clear: () => ({
+        hour: 0.5, moonPhase: 0.5, coverage: 0.0, windSpeed: 1.0, windAngleDeg: 18,
+        timeOffset: 0, simTime: 0, animate: false, caption: 'Night Clear — Full Moon (Day 8/16, no rings/halos)',
+        aim: 'moon',
+      }),
+      moon_crescent: () => ({
+        // Real ephemeris: at 20:15 with phase 0.16 (Day 2.6/16 slender waxing crescent), sun is well below horizon and crescent sits cleanly in deep starry night!
+        hour: 20.25, moonPhase: 0.16, coverage: 0.0, windSpeed: 1.0, windAngleDeg: 18,
+        timeOffset: 0, simTime: 0, animate: false, caption: 'Night Clear — Waxing Crescent (Day 2.6/16, terminator + earthshine)',
+        aim: 'moon',
+      }),
+      sunset_clear: () => ({
+        hour: 18.85, moonPhase: 0.5, coverage: 0.0, windSpeed: 1.0, windAngleDeg: 14,
+        timeOffset: 0, simTime: 0, animate: false, caption: 'Sunset Clear — Teal Zenith to Warm Horizon',
+        aim: 'sun',
+      }),
+      sunset_cloudy: () => ({
+        hour: 18.85, moonPhase: 0.5, coverage: 0.54, windSpeed: 1.2, windAngleDeg: 14,
+        timeOffset: 16.0, simTime: 0, animate: false, caption: 'Sunset Cloudy — Orange Cloud Undersides + Teal Zenith',
+        aim: 'sun',
+      }),
+      overcast: () => ({
+        hour: 14.0, moonPhase: 0.5, coverage: 0.96, windSpeed: 1.6, windAngleDeg: 25,
+        timeOffset: 24.0, simTime: 0, animate: false, caption: 'Overcast — Heavy Billowing Cloud Deck',
+        aim: 'horizon',
+      }),
+    };
+
+    // ---- UI Wiring ----
+    const $ = id => document.getElementById(id);
+    const ui = $('ui');
+    const captionEl = $('caption');
+    const telemEl = $('telemetry');
+
+    function syncControlsFromState() {
+      $('s-hour').value = state.hour;
+      $('s-phase').value = state.moonPhase;
+      $('s-cov').value = state.coverage;
+      $('s-wind').value = state.windSpeed;
+      $('s-wang').value = state.windAngleDeg;
+      $('s-time').value = state.timeOffset;
+      $('s-bands').value = state.bands;
+      $('s-pix').value = state.pixScale;
+      $('s-tier').value = state.tier;
+      $('c-play').checked = state.animate;
+      $('c-horizon').checked = state.showHorizon;
+
+      const dayNum = (state.moonPhase * MOON_CYCLE_DAYS).toFixed(1);
+      $('v-hour').textContent = formatHour(state.hour);
+      $('v-phase').textContent = `Day ${dayNum} · ${phaseName(state.moonPhase)}`;
+      $('v-cov').textContent = state.coverage.toFixed(2);
+      $('v-wind').textContent = state.windSpeed.toFixed(2);
+      $('v-wang').textContent = `${Math.round(state.windAngleDeg)}°`;
+      $('v-time').textContent = `${state.timeOffset.toFixed(1)}s`;
+      $('v-bands').textContent = state.bands >= 4 ? String(state.bands) : 'Smooth';
+      $('v-pix').textContent = `${state.pixScale}px`;
+      $('v-tier').textContent = `${state.tier} (${octavesForTier(state.tier)} oct)`;
+
+      document.querySelectorAll('#presets button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.preset === state.preset);
+      });
+      if (state.caption) {
+        captionEl.textContent = state.caption;
+        captionEl.classList.remove('hidden');
+      } else {
+        captionEl.classList.add('hidden');
+      }
+    }
+
+    function applyPreset(name) {
+      const fn = PRESETS[name];
+      if (!fn) return false;
+      const cfg = fn();
+      Object.assign(state, cfg, { preset: name });
+      const eph = computeEphemeris(state.hour, state.moonPhase);
+      if (cfg.aim === 'moon') aimAt(eph.moonDir);
+      else if (cfg.aim === 'sun') {
+        aimAt(eph.sunDir);
+        state.camPitch = 0.24; // show both warm orange horizon clouds AND teal zenith!
+        updateCamera();
+      } else if (cfg.aim === 'horizon') {
+        state.camYaw = 0.1;
+        state.camPitch = 0.26;
+        updateCamera();
+      }
+      syncControlsFromState();
+      renderOnce();
+      return true;
+    }
+
+    function bindRange(id, key, parse = parseFloat) {
+      $(id).addEventListener('input', e => {
+        state[key] = parse(e.target.value);
+        state.preset = '';
+        state.caption = '';
+        syncControlsFromState();
+      });
+    }
+    bindRange('s-hour', 'hour');
+    bindRange('s-phase', 'moonPhase');
+    bindRange('s-cov', 'coverage');
+    bindRange('s-wind', 'windSpeed');
+    bindRange('s-wang', 'windAngleDeg');
+    bindRange('s-time', 'timeOffset');
+    bindRange('s-bands', 'bands', v => parseInt(v, 10));
+    bindRange('s-pix', 'pixScale', v => parseInt(v, 10));
+    bindRange('s-tier', 'tier', v => parseInt(v, 10));
+
+    $('c-play').addEventListener('change', e => { state.animate = e.target.checked; });
+    $('c-horizon').addEventListener('change', e => { state.showHorizon = e.target.checked; });
+
+    document.querySelectorAll('#presets button').forEach(btn => {
+      btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+    });
+    $('b-look-moon').addEventListener('click', () => {
+      aimAt(computeEphemeris(state.hour, state.moonPhase).moonDir);
+    });
+    $('b-look-sun').addEventListener('click', () => {
+      const eph = computeEphemeris(state.hour, state.moonPhase);
+      aimAt(eph.sunDir);
+      state.camPitch = Math.max(0.18, state.camPitch);
+      updateCamera();
+    });
+
+    // Drag to look around the sky dome
+    let dragging = false, lx = 0, ly = 0;
+    wrap.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      lx = e.clientX; ly = e.clientY;
+      state.camYaw -= dx * 0.004;
+      state.camPitch = Math.max(-0.25, Math.min(1.25, state.camPitch + dy * 0.004));
+      updateCamera();
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key === 'h' || e.key === 'H') {
+        ui.classList.toggle('hidden');
+        telemEl.classList.toggle('hidden');
+      }
+    });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderOnce();
+    });
+
+    // ---- Uniform sync & frame render ----
+    let lastFrameMs = performance.now();
+    let smoothMs = 16.0;
+
+    function syncUniforms() {
+      const eph = computeEphemeris(state.hour, state.moonPhase);
+      const angRad = state.windAngleDeg * Math.PI / 180;
+      const wx = Math.cos(angRad), wz = Math.sin(angRad);
+      const oct = octavesForTier(state.tier);
+      const totalT = state.timeOffset + state.simTime;
+
+      uniforms.uT.value = totalT;
+      uniforms.uCov.value = state.coverage;
+      uniforms.uWindDir.value.set(wx, wz);
+      uniforms.uWindSpeed.value = state.windSpeed;
+      uniforms.uOctaves.value = oct;
+      uniforms.uSun.value.copy(eph.sunDir);
+      uniforms.uMoonDir.value.copy(eph.moonDir);
+      uniforms.uMoonPhase.value = eph.moonPhase;
+      uniforms.uMoonLight.value = eph.moonLight;
+      uniforms.uStarAngle.value = eph.starAngle;
+      uniforms.uBands.value = state.bands;
+      uniforms.uPixScale.value = state.pixScale;
+      uniforms.uShowHorizon.value = state.showHorizon ? 1.0 : 0.0;
+
+      // Exact CPU cloud density at the moon's sky UV (using shared cloud_field.js!)
+      const [mu, mv] = cloudProjectUV(eph.moonDir.x, eph.moonDir.y, eph.moonDir.z);
+      const dMoon = cloudDensity(mu, mv, totalT, state.coverage, wx, wz, state.windSpeed, oct);
+      const regime = dMoon < 0.08 ? 'CLEAR'
+        : dMoon < 0.36 ? 'THIN (disc)'
+        : dMoon < 0.68 ? 'MEDIUM (smear)'
+        : 'THICK (glow)';
+
+      telemEl.innerHTML =
+        `moon d=<b>${dMoon.toFixed(2)}</b> [${regime}]<br>` +
+        `illum <b>${Math.round(eph.moonIllum * 100)}%</b> · sun el <b>${(Math.asin(eph.sunDir.y) * 180 / Math.PI).toFixed(1)}°</b> · moon el <b>${(Math.asin(eph.moonDir.y) * 180 / Math.PI).toFixed(1)}°</b><br>` +
+        `frame <b>${smoothMs.toFixed(1)} ms</b>`;
+
+      return { eph, dMoon, regime };
+    }
+
+    function renderOnce() {
+      const t0 = performance.now();
+      const info = syncUniforms();
+      updateCamera();
+      renderer.render(scene, camera);
+      const dtMs = performance.now() - t0;
+      smoothMs = smoothMs * 0.85 + dtMs * 0.15;
+      return info;
+    }
+
+    // ---- URL params & prototype automation hook (dev prototype tool only) ----
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get('hud') === '0') {
+      ui.classList.add('hidden');
+      telemEl.classList.add('hidden');
+    }
+    if (qs.get('caption') === '0') captionEl.classList.add('hidden');
+    if (qs.has('preset')) {
+      applyPreset(qs.get('preset'));
+    } else {
+      applyPreset('moon_medium');
+      state.animate = qs.get('play') !== '0';
+      syncControlsFromState();
+    }
+    if (qs.has('hour')) state.hour = parseFloat(qs.get('hour'));
+    if (qs.has('phase')) state.moonPhase = parseFloat(qs.get('phase'));
+    if (qs.has('cov')) state.coverage = parseFloat(qs.get('cov'));
+    if (qs.has('wind')) state.windSpeed = parseFloat(qs.get('wind'));
+    if (qs.has('time')) state.timeOffset = parseFloat(qs.get('time'));
+    if (qs.has('bands')) state.bands = parseInt(qs.get('bands'), 10);
+    if (qs.has('tier')) state.tier = parseInt(qs.get('tier'), 10);
+    if (qs.has('play')) state.animate = qs.get('play') !== '0';
+    syncControlsFromState();
+
+    window.__SKY = {
+      state,
+      applyPreset,
+      renderOnce,
+      setHud(visible) {
+        ui.classList.toggle('hidden', !visible);
+        telemEl.classList.toggle('hidden', !visible);
+      },
+      setCaption(text) {
+        state.caption = text || '';
+        syncControlsFromState();
+      },
+      getMoonScreenPos() {
+        const eph = computeEphemeris(state.hour, state.moonPhase);
+        const p = eph.moonDir.clone().multiplyScalar(400).project(camera);
+        return {
+          x: (p.x * 0.5 + 0.5) * window.innerWidth,
+          y: (-p.y * 0.5 + 0.5) * window.innerHeight,
+          inFront: p.z < 1,
+        };
+      },
+      getInfo() {
+        return renderOnce();
+      },
+    };
+
+    function loop(now) {
+      const dt = Math.min(0.1, (now - lastFrameMs) * 0.001);
+      lastFrameMs = now;
+      if (state.animate) state.simTime += dt;
+      renderOnce();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
