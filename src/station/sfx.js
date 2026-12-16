@@ -31,9 +31,10 @@ function sfx(kind,v){const AC=ctx();if(!AC||!live()||v<=.02)return;try{
   const fl=AC.createBiquadFilter();let s;if(f1){s=AC.createOscillator();s.type='square';s.frequency.setValueAtTime(f,t);s.frequency.linearRampToValueAtTime(f1,t+len);fl.type='lowpass';fl.frequency.value=900}
   else{s=AC.createBufferSource();s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f;fl.Q.value=.9}
   s.connect(fl);fl.connect(g);g.connect(out());s.start(t);s.stop(t+len+.02)}}catch(e){/* audio is optional */}}
-function dripSfx(){const AC=ctx();if(!AC||!quiet())return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),f=900+Math.random()*700;o.type='sine';
- o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.9,t+.05);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.012,t+.004);g.gain.exponentialRampToValueAtTime(.0002,t+.16);
- o.connect(g);g.connect(amb());o.start(t);o.stop(t+.18)}catch(e){}}
+function dripSfx(o){const AC=ctx();if(!AC||!quiet())return;try{const t=AC.currentTime,osc=AC.createOscillator(),g=AC.createGain(),f=(o&&Number.isFinite(o.pitch)?o.pitch:900+Math.random()*700),lv=o&&Number.isFinite(o.gain)?o.gain:.012;osc.type='sine';
+ osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(f*1.9,t+.05);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(lv,t+.004);g.gain.exponentialRampToValueAtTime(.0002,t+.16);
+ let dst=amb();if(o&&Number.isFinite(o.pan)&&AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,o.pan));p.connect(dst);dst=p}
+ osc.connect(g);g.connect(dst);osc.start(t);osc.stop(t+.18)}catch(e){}}
 function footstep(run,sneak,o){const AC=ctx();if(!AC||!live())return;try{
  const sfxBuf=noise(AC);
  const sf=o.surface,[f,q,len,lv,body]=STEP[sf],amp=(run?.048:sneak?.014:.03)*lv,dst=out();

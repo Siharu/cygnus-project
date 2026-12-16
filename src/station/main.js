@@ -34,6 +34,7 @@ import { moonHudIcon } from '../env/chart_env.js';
 import { ENV, updateEnv } from '../env/env.js';
 import { createLightSystem } from '../env/light.js';
 import { createStormFx } from '../env/storm.js';
+import { createAmbience } from '../env/ambience.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -463,18 +464,12 @@ let AC=null,aud={},muted=false,VOL=.9,VOL_BUS={amb:1,radio:1,sfx:1}; // VOL: mas
 function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;
  const mkBus=v=>{const g=AC.createGain();g.gain.value=v;g.connect(mg);return g};
  aud.amb=mkBus(VOL_BUS.amb);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);
- WX.audio(AC,aud.amb);
- const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;d[i]=l*3.5}
- const mk=(f)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=f;const g=AC.createGain();g.gain.value=.0;s.connect(fl);fl.connect(g);g.connect(aud.amb);s.start();return g};
- aud.wind=mk(380);aud.wind.gain.value=.12;aud.river=mk(1100);aud.city=mk(170);aud.room=mk(120); // aud.room: the low air of a closed room // aud.city: low far-off town, rises as the trail reaches the streets
- aud.hum=AC.createGain();aud.hum.gain.value=.0;aud.hum.connect(aud.amb);[50,100,150].forEach((f,i)=>{const o=AC.createOscillator();o.type=i?'sine':'sawtooth';o.frequency.value=f;const g=AC.createGain();g.gain.value=[.05,.03,.015][i];o.connect(g);g.connect(aud.hum);o.start()});
- const ns=AC.createBufferSource();const wb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),wd=wb.getChannelData(0);for(let i=0;i<wd.length;i++)wd[i]=Math.random()*2-1;ns.buffer=wb;ns.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=.7;aud.stat=AC.createGain();aud.stat.gain.value=0;ns.connect(bp);bp.connect(aud.stat);aud.stat.connect(aud.radio);ns.start();
- aud.cr=()=>{if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=4300+Math.random()*700;o.connect(g);g.connect(aud.amb);const n=2+(Math.random()*3|0);g.gain.setValueAtTime(0,t);for(let i=0;i<n;i++){g.gain.setValueAtTime(.012,t+i*.07);g.gain.setValueAtTime(0,t+i*.07+.035)}o.start(t);o.stop(t+n*.07+.05)}
+ aud.env=createAmbience({ac:AC,amb:aud.amb,radio:aud.radio});WX.audio(AC,aud.amb,aud.env);
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
 // sound effects live in sfx.js; these route them through the Effects bus under master gain
 const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,live:()=>!muted&&st==1,quiet:()=>!muted});
-const{sfx,breathSfx,dripSfx}=SND;
+const{sfx,breathSfx}=SND;
 const surface=()=>pickSurface({room:IN,building:BQ,map:MAP,zone:MAP==0&&IN<0?zoneW(P.x,P.z,0):null,cityZ:CITY?P.z-CITY.origin.z:null});
 const footstep=(run,sneak)=>SND.footstep(run,sneak,{surface:surface(),indoor:IN>=0,wet:WX.wet>.45||MAP==5});
 const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
@@ -519,7 +514,7 @@ const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;re
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
-function closeP(){open='';$('pn').classList.add('hide');if(aud.stat)aud.stat.gain.value=0}
+function closeP(){open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
 // the controls live behind the "?" button instead of on screen
 
 // keys for tools the story has not reached yet stay off the list
@@ -529,7 +524,7 @@ function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';c
  p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+klist.filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
  $('wp-close').onclick=closeP}
 $('help-btn').addEventListener('click',e=>{e.currentTarget.blur();help()});
-function bc(){open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div>';if(aud.stat)aud.stat.gain.value=.05}
+function bc(){open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div>';aud.env?.setRadioStatic(.05)}
 function lg(tab){open='l';const p=$('pn');p.classList.remove('hide');p.classList.add('log');const T2=['DISCOVERIES','BROADCASTS','NOTES'],L=[found.map(f=>f.n+' — '+f.note),bcs,['Station 01 still answers.','Both ends of the road are sealed.','Someone is keeping the lights on. Find out who.']][tab];
  p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div>'}
 window.__lg=lg;
@@ -637,7 +632,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>K[e.code]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
-function start(){if(st)return;st=1;last=performance.now();endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();if(aud.wind)aud.wind.gain.value=.12;const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
+function start(){if(st)return;st=1;last=performance.now();endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y)});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
@@ -649,7 +644,7 @@ async function openTitle(){
  // sound starts at once where the browser allows it; otherwise the first click, key or touch anywhere wakes it
  audioStart();if(AC){unlock=()=>{if(AC.state=='suspended')AC.resume().catch(()=>{})};for(const ev of UNLOCK)addEventListener(ev,unlock,true);unlock()}
  try{const [mod,snd]=await Promise.all([import('./title.js'),import('./title_audio.js')]);
-  if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.amb||aud.mg);aud.wind.gain.value=0;aud.hum.gain.value=0}
+  if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.amb||aud.mg);aud.env?.setActive(false)}
   const t=await mod.buildTitle({T,IM,META});if(st){t.dispose();return}TITLE=t;document.body.classList.add('titling')
  }catch(e){console.warn('title scene',e)}
  try{const m=await import('./title_menu.js');if(st)return;$('ov').classList.add('live');$('ovs').remove();$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH})}
@@ -890,7 +885,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
  const net=G.signal();setH('st','WNCORE NET<br><span class="net b'+net.bars+'" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+moonHudIcon(window.__ENV,TOD)+TOD.phase+' · '+WX.label:'')}
-const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_wLight=new T.Vector3(),_shA={};
+const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_wLight=new T.Vector3(),_shA={},_ambOrigin={x:IX,z:IZ},_ambDuck={radio:false,broadcast:false,story:false,cine:false},_ambCtx={env:ENV,map:0,player:null,interiorOrigin:_ambOrigin,surface:'',air:null,riverDist:999,cityUrban:0,mastDist:999,muted:false,burst:false,duck:_ambDuck};
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
@@ -916,10 +911,6 @@ function anim(dt,t){
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,zone:Zw});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
- if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
- if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
- if(aud.room){const fl=IN>=0?surface():'';aud.room.gain.value=muted||IN<0?0:fl=='concrete'||fl=='metal'?.05:.028;   // hard rooms hold more air
-  if(IN>=0&&!muted&&WX.wet>.3&&(fl=='concrete'||fl=='metal')&&Math.random()<dt*.35)dripSfx()}   // a leak somewhere after rain
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;
@@ -933,7 +924,7 @@ function anim(dt,t){
  PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive,TOD);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
- if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
+ if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
  if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/.56*8));P.lastStep=-1}
  else if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
@@ -1077,10 +1068,11 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,images:IM,
  sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=7;for(const a of c){if((a.kind!='bird'&&a.kind!='squirrel'&&a.kind!='frog')||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z);if(d<b){b=d;k=a.kind}}return k},boxes:sol,
  audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
-  if(aud.mg)aud.mg.gain.value=muted?0:VOL;
-  if(aud.amb)aud.amb.gain.value=VOL_BUS.amb;
-  if(aud.radio)aud.radio.gain.value=VOL_BUS.radio;
-  if(aud.sfx)aud.sfx.gain.value=VOL_BUS.sfx},
+  const now=AC?AC.currentTime:0;
+  if(aud.mg)aud.mg.gain.setTargetAtTime(muted?0:VOL,now,.03);
+  if(aud.amb)aud.amb.gain.setTargetAtTime(VOL_BUS.amb,now,.03);
+  if(aud.radio)aud.radio.gain.setTargetAtTime(VOL_BUS.radio,now,.03);
+  if(aud.sfx)aud.sfx.gain.setTargetAtTime(VOL_BUS.sfx,now,.03)},
  sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),
  calm:v=>{calm=!!v;pu.kn.value=calm?0:FXK.kn;pu.kb.value=calm?FXK.kb*.4:FXK.kb},
  settings:t=>{
