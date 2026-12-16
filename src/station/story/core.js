@@ -1,7 +1,7 @@
 // ===== STORY CORE — state, rules and saves. No DOM, no Three.js (tested with node).
 import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS, SUBJECTS, FORUM, huskText, visibleThreads, onlineOperators } from './content.js';
 
-export const SAVE_VERSION = 3, BUILD = 'act1-2026.11.30';
+export const SAVE_VERSION = 4, BUILD = 'act1-2026.11.30';
 // ---- the Logbook is one book of 509 pages. 9 are strictly the Drifter's own information (so a Drifter who finds the book after a death
 // can recover it); the other 500 hold notes. Note count is unlimited, several notes share a page (docs/WNCORE_SPEC section 3.3).
 export const BOOK_PAGES = 509, OWN_PAGES = 9, NOTE_PAGES = BOOK_PAGES - OWN_PAGES;
@@ -134,7 +134,7 @@ export function fresh() {
   return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [],
     book: { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 },
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
-    companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8 }, taken: [], settings: cloneSettings(),
+    companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8, warmth: 1, wetness: 0, cold: false }, taken: [], settings: cloneSettings(),
     time: { day: 0, hour: 7.4 },
     // version 3: last Husk sighting, terminal visits, messages held for the next visit, silence watch, forum unlocks, report keys, named-thread states
     husk: { last: null }, term: { visits: 0 }, pending: [], watch: { linkAt: 0, noLinkAsked: false, spot: null, emptyAt: 0, emptyAsked: false }, talk: { mara: 0, ilyas: 0, sen: 0, last: 0 }, forum: { fired: {}, shown: {} }, reported: {}, threads: {} };
@@ -154,8 +154,26 @@ export function ensureV3(s) {
   return s;
 }
 
+// version 4: exposure vitals (warmth=1, wetness=0, cold=false defaults for v1-v3 saves; strips transient cue timers).
+export function ensureV4(s) {
+  const v = s.vit && typeof s.vit === 'object' && !Array.isArray(s.vit) ? s.vit : {};
+  const c01 = (x, d) => Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : d;
+  const warn = v.warn && typeof v.warn === 'object' && !Array.isArray(v.warn) ? { ...v.warn } : undefined;
+  s.vit = {
+    food: c01(v.food, 0.85),
+    water: c01(v.water, 0.8),
+    warmth: c01(v.warmth, 1),
+    wetness: c01(v.wetness, 0),
+    cold: !!v.cold,
+    ...(Number.isFinite(v.coldExposure) && v.coldExposure > 0 ? { coldExposure: v.coldExposure } : {}),
+    ...(Number.isFinite(v.coldRest) && v.coldRest > 0 ? { coldRest: c01(v.coldRest, 0) } : {}),
+    ...(warn ? { warn } : {}),
+  };
+  return s;
+}
+
 export function createStory(state = fresh(), on = () => {}) {
-  let S = ensureV3(state);
+  let S = ensureV4(ensureV3(state));
   const emit = (name, data) => on(name, data);
 
   function sync() {
@@ -459,7 +477,7 @@ export function createStory(state = fresh(), on = () => {}) {
   }
 
   scheduleForum();
-  return { get S() { return S; }, load(s) { S = ensureV3(s); syncThreads(); sync(); }, book: () => bookState(S), noteSubject, encore, decide, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync, huskReport, track, terminalVisit, hold, style: () => reportingStyle(S), threads: () => S.threads };
+  return { get S() { return S; }, load(s) { S = ensureV4(ensureV3(s)); syncThreads(); sync(); }, book: () => bookState(S), noteSubject, encore, decide, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync, huskReport, track, terminalVisit, hold, style: () => reportingStyle(S), threads: () => S.threads };
 }
 
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------
@@ -492,6 +510,8 @@ export function migrate(s) {
   out.book = { total: BOOK_PAGES, reserved: OWN_PAGES, used: pagesUsed(out.notes) };
   // version 3: Husk sighting, terminal visits, held messages, silence watch, forum unlocks, report keys and the named-thread states. Nothing is dropped.
   ensureV3(out);
+  // version 4: exposure vitals (warmth=1, wetness=0, cold=false defaults for v1-v3 saves).
+  ensureV4(out);
   if (out.flags.relayChecked && !out.flags.relayDone) out.flags.relayDone = 1;   // old saves do not get the relay-check close-out retroactively
   const r = reportingStyle(out); out.threads = r.threads; out.flags.reportingStyle = r.style;
   out.saveVersion = SAVE_VERSION;

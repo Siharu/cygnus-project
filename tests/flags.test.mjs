@@ -61,13 +61,13 @@ test('migrate: a v2 save gets the flags derived from its notes, nothing is dropp
     { id: 'misc', cat: 'Field notes', title: 'm', text: 'x', threads: [], kind: null, disposition: null, pages: 1 / 3 }];
   for (const k of ['husk', 'term', 'pending', 'watch', 'forum', 'reported', 'threads']) delete old[k];
   const m = core.migrate(JSON.parse(JSON.stringify(old)));
-  assert.equal(m.saveVersion, 3); assert.equal(core.SAVE_VERSION, 3);
+  assert.equal(m.saveVersion, 4); assert.equal(core.SAVE_VERSION, 4);
   assert.deepEqual(m.threads, { m3: 'selective' }); assert.equal(m.flags.reportingStyle, 'selective');
   assert.equal(m.notes.length, 2); assert.equal(m.notes[0].disposition, 'private');
   const v1 = core.fresh(); v1.saveVersion = 1; delete v1.book; delete v1.husk; delete v1.forum;
-  const m1 = core.migrate(JSON.parse(JSON.stringify(v1))); assert.ok(m1); assert.equal(m1.saveVersion, 3); assert.deepEqual(m1.threads, { m3: 'silent' });
-  const future = JSON.parse(JSON.stringify(core.fresh())); future.saveVersion = 4; assert.equal(core.migrate(future), null);
-  assert.deepEqual(core.migrate(JSON.parse(JSON.stringify(m))), m);                  // v3 round-trips unchanged
+  const m1 = core.migrate(JSON.parse(JSON.stringify(v1))); assert.ok(m1); assert.equal(m1.saveVersion, 4); assert.deepEqual(m1.threads, { m3: 'silent' });
+  const future = JSON.parse(JSON.stringify(core.fresh())); future.saveVersion = 5; assert.equal(core.migrate(future), null);
+  assert.deepEqual(core.migrate(JSON.parse(JSON.stringify(m))), m);                  // v4 round-trips unchanged
 });
 
 test('bad v3 fields in a save are repaired, not trusted', () => {

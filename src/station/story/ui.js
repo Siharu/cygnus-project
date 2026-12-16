@@ -9,8 +9,14 @@ import { renderAudioSection, renderDisplaySection, renderControlsSection, applyS
 import { picture, questionPicture } from './art.js';
 import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { forumView, quoteText } from './forum.js';
+import { exposureHudState, WARMTH_WARN_BELOW } from '../vitals.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const EXP_ICO = {
+  wet: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2C6 5.4 3.6 7.8 3.6 10.3a4.4 4.4 0 0 0 8.8 0C12.4 7.8 10 5.4 8 2.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.2 10.6a2 2 0 0 0 1.4 1.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+  chill: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 8.8V3.6a1.6 1.6 0 0 0-3.2 0v5.2a2.9 2.9 0 1 0 3.2 0z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="11.2" r="1.2" fill="currentColor"/><path d="M8 6.4v4.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  cold: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6M13.2 5L2.8 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M6.6 3.2 8 4.4l1.4-1.2M6.6 12.8 8 11.6l1.4 1.2" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
+};
 const when = t => t == null ? 'unknown' : 'field time ' + Math.floor(t / 60) + 'm ' + String(Math.floor(t % 60)).padStart(2, '0') + 's';
 const SECTIONS = ['Notes', 'Places', 'People', 'Network', 'Questions'];
 const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
@@ -30,10 +36,10 @@ export function createUI(game) {
   hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav>';
   side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = 'ontouchstart' in window;
-  // status cluster (top-left): signal, time and weather, and the vitals strip that only shows when food or water runs low.
+  // status cluster (top-left): signal, time and weather, exposure status icons, and the vitals strip when food or water runs low.
   // #st and #wx are written by main.js by id, so they are moved in as they are.
   const cluster = el('h-status'); for (const id of ['st', 'wx']) if ($(id)) cluster.appendChild($(id));
-  cluster.insertAdjacentHTML('beforeend', '<div id="h-vit" role="status"></div>');
+  cluster.insertAdjacentHTML('beforeend', '<div id="h-exp" role="status"></div><div id="h-vit" role="status"></div>');
   // ---------- pickup feed: icon, name, kind and quantity; identical pickups merge; at most three rows ----------
   const feedEl = el('h-pick'), feed = createFeed(3, 3.4), rowEl = {}, rowT = {};
   feedEl.setAttribute('aria-live', 'polite');
@@ -185,7 +191,12 @@ export function createUI(game) {
       const idx = list.indexOf(sel), at = idx * 2 + 2;
       const prevBtn = idx > 0 ? btn('pg:prev', '‹ Prev', 'pg-nav prev') : '';
       const nextBtn = idx >= 0 && idx < list.length - 1 ? btn('pg:next', 'Next ›', 'pg-nav next') : '';
-      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><small class="pgs">Pages used ${Math.ceil(story.book().used)} of ${story.book().notePages}</small>${game.map.moonLogbookHtml?.() || ''}<div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
+      const coldNote = S.vit?.cold
+        ? '<small class="pgs">Cold — rest indoors to recover.</small>'
+        : (S.vit?.warmth ?? 1) < WARMTH_WARN_BELOW
+          ? "<small class=\"pgs\">It's getting cold. Find shelter or you'll catch a cold.</small>"
+          : '';
+      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><small class="pgs">Pages used ${Math.ceil(story.book().used)} of ${story.book().notePages}</small>${game.map.moonLogbookHtml?.() || ''}${coldNote}<div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -198,8 +209,9 @@ export function createUI(game) {
       const confirm = sel && arg.drop === sel.id;
       const acts = !d ? '' : (d.use ? btn('use:' + sel.id, 'Use') + btn('quick:' + sel.id, S.quick === sel.id ? 'Quick item ✓' : 'Set as quick item') : '') + (d.locked ? '' : btn('drop:' + sel.id, confirm ? 'Press again to leave it' : sel.qty > 1 ? 'Leave one behind' : 'Leave behind', confirm ? 'warn' : ''));
       const detail = d ? `<article class="det"><div class="big">${itemIcon(sel.id, d, 'lg')}</div><div><h4>${esc(d.n)}</h4>${d.d ? '<p>' + esc(d.d) + '</p>' : ''}<dl><dt>Kind</dt><dd>${esc(kindOf(d))}</dd><dt>Quantity</dt><dd>${sel.qty}</dd>${eff.length ? '<dt>Restores</dt><dd>' + eff.join(' · ') + '</dd>' : ''}</dl>${d.locked ? '<p><i>Issue equipment. It stays with me.</i></p>' : ''}<div class="acts">${acts}</div></div></article>` : '';
-      const bars = v => '▮'.repeat(Math.ceil(v * 5)) + '▯'.repeat(5 - Math.ceil(v * 5));
-      return frame('FIELD BAG ' + S.bag.length + '/' + BAG_SLOTS, tabs, `<p>Food ${bars(S.vit.food)} &nbsp; Water ${bars(S.vit.water)}</p>${S.bag.length ? '' : '<p class="dim">The bag is empty.</p>'}<div class="slots">${slots}</div>${detail}`);
+      const bars = v => '▮'.repeat(Math.ceil(Math.max(0, Math.min(1, v)) * 5)) + '▯'.repeat(5 - Math.ceil(Math.max(0, Math.min(1, v)) * 5));
+      const cond = S.vit.cold ? ' &nbsp; Cold (rest indoors)' : (S.vit.wetness ?? 0) >= 0.25 ? ' &nbsp; Wet' : '';
+      return frame('FIELD BAG ' + S.bag.length + '/' + BAG_SLOTS, tabs, `<p>Food ${bars(S.vit.food)} &nbsp; Water ${bars(S.vit.water)} &nbsp; Warmth ${bars(S.vit.warmth ?? 1)}${cond}</p>${S.bag.length ? '' : '<p class="dim">The bag is empty.</p>'}<div class="slots">${slots}</div>${detail}`);
     },
     terminal() {
       const S = story.S, st = S.flags.stationReport, open = S.msgs.find(m => m.dir === 'in' && m.replies && !m.answered), q = S.msgs.filter(m => m.dir === 'out' && ['Draft', 'Queued', 'Failed'].includes(m.state));
@@ -522,8 +534,14 @@ export function createUI(game) {
     // companion and quick item appear for a few seconds when they change, and the companion stays up while busy
     set('h-note', s.noteable ? `<button type="button" data-a="note" class="note">${touch ? '' : '<kbd>' + esc(keyLabel(kb.note || 'KeyT')) + '</kbd> '}Note: ${esc(s.noteable)}</button>` : '');
     set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.mode);
-    // vitals strip: only what the game already tracks (food, water), only once one of them runs low
+    // vitals & exposure status icons: shown only when low/wet/chilled/cold
     const vit = story.S.vit, lowV = v => v < 0.35 ? (v < 0.2 ? ' crit' : ' low') : '';
+    const ex = vit ? exposureHudState(vit) : null;
+    set('h-exp', s.show && ex && ex.any ? [
+      ex.wet ? `<span class="ex wet${ex.wet > 1 ? ' hi' : ''}" title="${ex.wet > 1 ? 'Soaked' : 'Damp'}">${EXP_ICO.wet}<span>${ex.wet > 1 ? 'Wet' : 'Damp'}</span></span>` : '',
+      ex.chilled ? `<span class="ex chill${ex.chilled > 1 ? ' hi' : ''}" title="${ex.chilled > 1 ? 'Shivering' : 'Chilled'}">${EXP_ICO.chill}<span>${ex.chilled > 1 ? 'Freezing' : 'Chilled'}</span></span>` : '',
+      ex.cold ? `<span class="ex cold" title="Cold — rest indoors to recover">${EXP_ICO.cold}<span>Cold</span></span>` : '',
+    ].join('') : '');
     set('h-vit', s.show && vit && (vit.food < 0.35 || vit.water < 0.35) ? ['food', 'water'].map(k => `<span class="v${lowV(vit[k])}"><i>${k}</i><b><u style="width:${Math.round(Math.max(0, Math.min(1, vit[k])) * 100)}%"></u></b></span>`).join('') : '');
     marker(s.show ? s.marker : null);
   }

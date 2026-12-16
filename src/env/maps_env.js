@@ -27,10 +27,25 @@ export const MAP_ENV = {
       ],
       density: 0.7,
     },
-    // TODO(agents 3/6): populate lee zones behind relay station, depot, shed, cottage, and compound fence.
-    windShelter: [],
-    // TODO(agents 4/6): populate solid/overhang roof zones (cottage porch, depot awning, booth overhang).
-    roofZones: [],
+    // Lee zones behind relay station, depot, shed, cottage, booth, and ruin walls (all inside bounds; (0,0) and spawn stay open)
+    windShelter: [
+      { box: { x0: -19, x1: -9.5, z0: -19, z1: -9.5 }, factor: 0.6 },
+      { box: { x0: -36, x1: -26, z0: -12, z1: -1.5 }, factor: 0.65 },
+      { box: { x0: -4, x1: 5, z0: -20, z1: -10.5 }, factor: 0.55 },
+      { box: { x0: 10.5, x1: 20, z0: -7.5, z1: 4.5 }, factor: 0.6 },
+      { box: { x0: -15.5, x1: -7.5, z0: 6.0, z1: 12.6 }, factor: 0.55 },
+      { box: { x0: 25.5, x1: 36, z0: -19, z1: -6.5 }, factor: 0.45 },
+    ],
+    // Outdoor overhead shelter: relay entry, depot awning, cottage porch, checkpoint canopy, shed eaves, water tower deck, ruin doorway
+    roofZones: [
+      { box: { x0: -14.2, x1: -10.2, z0: -17.2, z1: -13.2 }, kind: 'overhang', factor: 0.9 },
+      { box: { x0: -35.8, x1: -26.8, z0: -5.4, z1: -1.8 }, kind: 'overhang', factor: 0.9 },
+      { box: { x0: 11.2, x1: 18.8, z0: 0.4, z1: 3.8 }, kind: 'overhang', factor: 0.85 },
+      { box: { x0: -14.8, x1: -8.0, z0: 6.8, z1: 12.4 }, kind: 'overhang', factor: 0.85 },
+      { box: { x0: -3.2, x1: 4.2, z0: -13.4, z1: -10.8 }, kind: 'overhang', factor: 0.8 },
+      { box: { x0: 6.4, x1: 12.0, z0: -28.0, z1: -25.4 }, kind: 'overhang', factor: 0.7 },
+      { box: { x0: 26.2, x1: 31.8, z0: -10.0, z1: -6.8 }, kind: 'overhang', factor: 0.55 },
+    ],
     // All 10 station interiors live on map 0. roofKind judged from exterior building art sprites.
     // Windows aligned to wall sprites in interior_layout.js / interiors_hub_layout.js;
     // rooms lacking window art (cottage, wtower, shed, depot clerestory) carry card:true + artNote for Siharu.
@@ -199,10 +214,17 @@ export const MAP_ENV = {
       ],
       density: 1.0,
     },
-    // TODO(agents 3/6): populate dense forest wind-shelter stands away from river clearings.
-    windShelter: [],
-    // TODO(agents 4/6): populate tree-canopy roofZones (kind:'canopy', factor ~0.28 matching forest air.shelter 0.72).
-    roofZones: [],
+    // Dense forest wind-shelter stands away from river clearing (968..1012 stays breezy)
+    windShelter: [
+      { box: { x0: 890, x1: 968, z0: -38, z1: 38 }, factor: 0.45 },
+      { box: { x0: 1012, x1: 1112, z0: -38, z1: 38 }, factor: 0.45 },
+    ],
+    // Tree-canopy roofZones (0.28 general canopy; denser shelter under the hollow banyan at x~1094)
+    roofZones: [
+      { box: { x0: 890, x1: 968, z0: -38, z1: 38 }, kind: 'canopy', factor: 0.28 },
+      { box: { x0: 1012, x1: 1112, z0: -38, z1: 38 }, kind: 'canopy', factor: 0.28 },
+      { box: { x0: 1088, x1: 1100, z0: -14, z1: 14 }, kind: 'canopy', factor: 0.65 },
+    ],
     interiors: [],
     water: { level: 0.03, reflect: true },
     rainFloor: 0,
@@ -227,10 +249,19 @@ export const MAP_ENV = {
       ],
       density: 0.85,
     },
-    // TODO(agents 3/6): populate city street-canyon lee zones along building blocks.
-    windShelter: [],
-    // TODO(agents 4/6): populate shop awnings and overhang zones.
-    roofZones: [],
+    // City street-canyon lee zones along building blocks (southern seafront stays exposed)
+    windShelter: [
+      { box: { x0: -40, x1: -6, z0: 1016, z1: 1046 }, factor: 0.55 },
+      { box: { x0: -42, x1: -7, z0: 998, z1: 1007 }, factor: 0.5 },
+      { box: { x0: 11, x1: 44, z0: 952, z1: 1002 }, factor: 0.55 },
+      { box: { x0: 11, x1: 42, z0: 1016, z1: 1048 }, factor: 0.5 },
+    ],
+    // Shop awnings and industrial overhang zones (world coords = OX=0, OZ=1000)
+    roofZones: [
+      { box: { x0: -10.5, x1: -7.0, z0: 1017.5, z1: 1044.0 }, kind: 'overhang', factor: 0.85 },
+      { box: { x0: -37.0, x1: -8.5, z0: 1001.5, z1: 1005.0 }, kind: 'overhang', factor: 0.8 },
+      { box: { x0: 12.5, x1: 39.0, z0: 997.5, z1: 1001.0 }, kind: 'overhang', factor: 0.78 },
+    ],
     interiors: [],
     water: { level: -0.02, reflect: true },
     rainFloor: 0,
@@ -254,10 +285,14 @@ export const MAP_ENV = {
       ],
       density: 0.8,
     },
-    // TODO(agents 3/6): optional shelter near cliffside pines back from the rim.
-    windShelter: [],
-    // TODO(agents 4/6): optional overhanging bough canopy at trail entry.
-    roofZones: [],
+    // Shelter near cliffside pines back from the exposed rim
+    windShelter: [
+      { box: { x0: 1992, x1: 2008, z0: 2010.5, z1: 2014.6 }, factor: 0.35 },
+    ],
+    // Overhanging pine bough canopy at trail entry
+    roofZones: [
+      { box: { x0: 1993, x1: 2007, z0: 2011.2, z1: 2014.6 }, kind: 'canopy', factor: 0.25 },
+    ],
     interiors: [],
     water: { level: -55.6, reflect: true },
     rainFloor: -9,
@@ -282,8 +317,10 @@ export const MAP_ENV = {
       ],
       density: 0.95,
     },
-    // TODO(agents 3/6): optional lee strip along the far north tree line.
-    windShelter: [],
+    // Lee strip along the far north tree line (rest of the meadow is open)
+    windShelter: [
+      { box: { x0: 2976, x1: 3024, z0: 2898.5, z1: 2908 }, factor: 0.38 },
+    ],
     // Open meadow: no overhead roof zones.
     roofZones: [],
     interiors: [],
@@ -309,10 +346,14 @@ export const MAP_ENV = {
       ],
       density: 0.9,
     },
-    // TODO(agents 3/6): roadside tree-wall wind shelter.
-    windShelter: [],
-    // TODO(agents 4/6): overhanging canopy along the road (kind:'canopy', factor ~0.38 matching air.shelter 0.62).
-    roofZones: [],
+    // Roadside right-bank tree-wall wind shelter
+    windShelter: [
+      { box: { x0: 3985, x1: 4038, z0: 3890, z1: 4028 }, factor: 0.45 },
+    ],
+    // Overhanging canopy along the road (factor 0.38 matching air.shelter 0.62)
+    roofZones: [
+      { box: { x0: 3988, x1: 4038, z0: 3890, z1: 4028 }, kind: 'canopy', factor: 0.38 },
+    ],
     interiors: [],
     water: null,
     rainFloor: 0,
@@ -336,8 +377,10 @@ export const MAP_ENV = {
       ],
       density: 0.65,
     },
-    // TODO(agents 3/6): optional lee shelter near the lone roadside tree.
-    windShelter: [],
+    // Small lee shelter near the lone roadside tree (world x~5011.5, z~4991)
+    windShelter: [
+      { box: { x0: 5006, x1: 5017, z0: 4986, z1: 4996 }, factor: 0.30 },
+    ],
     // Open embankment road: no overhead roof zones.
     roofZones: [],
     interiors: [],
