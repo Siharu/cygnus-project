@@ -30,6 +30,29 @@ export function outdoorDarkness(env, daylight) {
 // Shared display-space curve and near-ground air. uAir.x selects title (0),
 // enclosed room (1), outdoor camera (2), or suspended camera (3).
 // yzw carry normalized mist, storm and fog from the current ENV frame.
+export const FOCUS_GLSL = `
+// Reuse the 25 colour and bloom fetches. A golden-angle disk avoids
+// square highlights. The sharp band follows the camera's framing.
+float focalY=mix(.49,.35,uPer);
+float defocus=kt>0.?smoothstep(.115,.47,abs(u.y-focalY)):0.;
+float radius=defocus*min(8.,kt*2.9)*(u.y>focalY?.77:1.);
+vec3 c=vec3(0.),l=vec3(0.);
+float weights=0.;
+for(int i=0;i<25;i++){
+  float fi=float(i);
+  vec2 disk=vec2(cos(fi*2.399963),sin(fi*2.399963))*sqrt(fi/24.);
+  vec3 sampleColor=texture2D(t,uv+disk*px*radius).rgb;
+  float weight=1.+defocus*3.*smoothstep(.48,.98,max(sampleColor.r,sampleColor.g));
+  c+=sampleColor*weight;
+  weights+=weight;
+  vec2 halo=uAir.x>.5?disk*10.:vec2(mod(fi,5.)-2.,floor(fi/5.)-2.)*4.;
+  vec3 spark=texture2D(t,uv+halo*px).rgb;
+  l+=max(spark-(uAir.x>.5?.32:.40),0.);
+}
+c/=weights;
+l/=25.;
+`;
+
 export const ATMOSPHERE_GLSL = `
 if (uAir.x > .5) {
   float y = dot(c, vec3(.24,.67,.09));
@@ -84,6 +107,24 @@ if (uAir.x > .5) {
     air=mix(air,vec3(.85,.53,.36),.56*uTwil);
     c=mix(c,air*(1.-.39*uAir.z),veil);
   }
+  // Frame the in-focus strip with cool corners and luminous midtones.
+  // Preserve lamp colour as daylight gives way to moonlight.
+  vec2 frame=(u-vec2(.5,focalY))*vec2(1.38,1.72);
+  float edgeFall=smoothstep(.28,1.04,length(frame));
+  float pool=exp(-dot(frame,frame)*2.8);
+  float dusk=uTwil*(1.-.67*uAir.z);
+  float night=(1.-uDay)*(1.-dusk);
+  vec3 moonFill=vec3(.025,.16,.28)*night;
+  vec3 honey=vec3(.52,.14,-.19)*dusk;
+  vec3 wash=mix(moonFill+honey,vec3(.19,.06,-.05),room?.68:0.);
+  vec3 stage=c*(1.+wash);
+  stage*=1.+pool*(.24+.17*night)-edgeFall*.37;
+  stage+=vec3(.018,.045,.071)*night*pool*smoothstep(.018,.20,y);
+  float gold=smoothstep(.045,.24,c.r-c.b)*smoothstep(.16,.53,y);
+  stage+=vec3(.32,.17,.045)*gold;
+  vec3 glow=l*vec3(1.,.80,.55)+wg/16.*vec3(1.,.65,.31);
+  stage+=glow*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-smoothstep(.52,.94,y));
+  c=mix(stage,c,keep*.17);
   // Integrate bright openings towards the projected key. Canopy silhouettes
   // interrupt the source. Attenuate as the ray passes into the undergrowth.
   if(uAir.x==2. && uBeam.z>.005 && uCldOct>1. && u.y<uBeam.y){

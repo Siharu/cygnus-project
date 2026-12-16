@@ -35,7 +35,7 @@ import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.
 import { moonHudIcon } from '../env/chart_env.js';
 import { bindGameSky } from './city_sea.js';
 import { ENV, updateEnv } from '../env/env.js';
-import { createLightSystem, CLOUD_SHADOW_GLSL, ATMOSPHERE_GLSL, outdoorDarkness } from '../env/light.js';
+import { createLightSystem, CLOUD_SHADOW_GLSL, ATMOSPHERE_GLSL, FOCUS_GLSL, outdoorDarkness } from '../env/light.js';
 import { createStormFx } from '../env/storm.js';
 import { createAmbience } from '../env/ambience.js';
 import { createInteriorMood } from '../env/interior_mood.js';
@@ -121,11 +121,9 @@ ${CLOUD_SHADOW_GLSL}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
-float b=smoothstep(.16,.5,abs(u.y-.5))*kt;vec3 c=vec3(0.),l=vec3(0.);
-for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j));c+=texture2D(t,uv+o*px*b).rgb;l+=max(texture2D(t,uv+o*px*4.).rgb-.40,0.);}
-c/=25.;l/=25.;
+${FOCUS_GLSL}
 vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=max(s1-.28,0.)*(.1+.9*smoothstep(-.02,.1,s1.r-s1.b))+max(s2-.28,0.)*(.1+.9*smoothstep(-.02,.1,s2.r-s2.b));} // lamp halation: warm sources only; a cool bright moon would otherwise be copied 16 times into a ring of ghost discs
-float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);
+float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);if(defocus<.04){c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);}
 // Protect lit lamps, pools, windows & warm reflections from cloud/rain sky darkening
 float lu0=dot(c,vec3(.3,.59,.11));
 float warm=smoothstep(.03,.18,c.r-c.b);
@@ -944,7 +942,7 @@ function anim(dt,t){
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;
  pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;
  if(outd){const dk=outdoorDarkness(ENV,TOD.daylight);pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}
- pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
+ pu.kg.value=FXK.kg;pu.kt.value=FXK.kt;
  const lampK=TOD.lampFactor;
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
