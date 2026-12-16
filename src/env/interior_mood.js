@@ -466,9 +466,9 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
 
   // 4. Subtle drifter tint indoors (stays balanced so drifter never blows out or goes black)
   const dtc = out.drifterTint;
-  dtc[0] = clamp(lerp(1.0, st[0], 0.55) + flash * 0.18, 0.80, 1.22);
-  dtc[1] = clamp(lerp(1.0, st[1], 0.55) + flash * 0.20, 0.82, 1.24);
-  dtc[2] = clamp(lerp(1.0, st[2], 0.55) + flash * 0.24, 0.85, 1.28);
+  dtc[0] = clamp(st[0], 0.80, 1.22);
+  dtc[1] = clamp(st[1], 0.82, 1.24);
+  dtc[2] = clamp(st[2], 0.85, 1.28);
 
   // 5. Post-shader indoor damp darkening (gentle in rain/storm, keeps readability high)
   const postDark = clamp(
