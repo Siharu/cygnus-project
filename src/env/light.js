@@ -19,10 +19,19 @@ export const CLOUD_UV_SCALE = 1 / 38;
 export const CLOUD_GAP_STEP = 0.28;
 export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
 
-// Outdoor print curve in display space. Compress sunlit foliage and lift
-// the blue toe just enough to keep detail in shadow. Preserve lamp colour.
-export const OUTDOOR_GRADE = `
-if (uPer > 0.5) {
+// Central weather response. No map IDs: any camera using the game post pass
+// inherits the same response. The room system owns indoor exposure.
+export function outdoorDarkness(env, daylight) {
+  const wx = env.wx;
+  return Math.min(.55, Math.max(0,env.cloud.coverage-.55)*.2 +
+    wx.rain*.22 + wx.storm*.21) * (1-daylight*.45);
+}
+
+// Shared display-space curve and near-ground air. uAir.x selects title (0),
+// enclosed room (1), outdoor camera (2), or suspended camera (3).
+// yzw carry normalized mist, storm and fog from the current ENV frame.
+export const ATMOSPHERE_GLSL = `
+if (uAir.x > .5) {
   float y = dot(c, vec3(.24,.67,.09));
   float shade = 1.0 - smoothstep(.13,.70, y);
   float leaf = smoothstep(.015,.21,c.g - max(c.r,c.b));
@@ -40,10 +49,41 @@ if (uPer > 0.5) {
   float skyLight = smoothstep(.34,.87,y)*uDay;
   film *= mix(vec3(1.),mix(vec3(1.12,1.04,.91),vec3(.91,1.03,1.07),wetSky),skyLight);
   film = mix(film,vec3(dot(film,vec3(.25,.65,.10))),.19*wetSky);
-  c = mix(film,c,keep*.92);
+  bool room = uAir.x < 1.5;
+  // Keep authored interior pools warm. Darken the unlit periphery and
+  // allow a little warm spill around lamps using the existing bloom samples.
+  float strength = room ? .38 : (uPer>.5 ? 1. : .73);
+  c = mix(c,film,strength*(1.-keep*.92));
+  if(room){
+    float edge=smoothstep(.18,.69,length(u-.5));
+    c*=1.-edge*(.13+.09*uAir.z)*(1.-keep);
+    c+=wg*(.012+.006*uAir.z)*vec3(1.,.75,.49);
+  }
+  // Approximate the near layer by intersecting a horizontal sheet with
+  // the view ray. Fade out above the horizon and around the player's feet.
+  // Distant terrain can still supply real height-dependent fog.
+  if(uAir.x==2. && uCldOct>1.){
+    vec2 world=g0+gx*u.x+gy*u.y;
+    float path=smoothstep(.18,.97,u.y);
+    if(uPer>.5){
+      vec4 farPoint=uIV*vec4(u*2.-1.,1.,1.);
+      vec3 ray=normalize(farPoint.xyz/farPoint.w-uCP);
+      float down=max(.001,-ray.y);
+      float distanceToLayer=max(.4,uCP.y-uGndY-.7)/down;
+      world=uCP.xz+ray.xz*min(110.,distanceToLayer);
+      path=smoothstep(9.,42.,distanceToLayer)*(1.-smoothstep(55.,110.,distanceToLayer));
+    }
+    vec2 drift=world*vec2(.049,.082)-uCldOff*.72;
+    float bank=.68*cfNoise(drift)+.32*cfNoise(2.3*drift+uCldOff*.21);
+    float wet=.035+.30*uAir.y+.14*uAir.w+.08*uAir.z;
+    float veil=path*wet*smoothstep(.18,.82,bank)*(1.-keep);
+    vec3 air=mix(vec3(.11,.15,.24),vec3(.60,.73,.79),uDay);
+    air=mix(air,vec3(.85,.53,.36),.56*uTwil);
+    c=mix(c,air*(1.-.39*uAir.z),veil);
+  }
   // Integrate bright openings towards the projected key. Canopy silhouettes
   // interrupt the source. Attenuate as the ray passes into the undergrowth.
-  if(uBeam.z>.005 && uCldOct>1. && u.y<uBeam.y){
+  if(uAir.x==2. && uBeam.z>.005 && uCldOct>1. && u.y<uBeam.y){
     vec2 axis=uBeam.xy-u;
     float reach=min(1.,.58/max(.001,length(axis)));
     float energy=0.;
@@ -66,7 +106,7 @@ if (uPer > 0.5) {
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
 uniform float uCldOct;
-uniform vec4 uBeam;
+uniform vec4 uBeam, uAir;
 float groundCloud(vec2 ground) {
   vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE} - uCldOff;
   return cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);
@@ -317,7 +357,10 @@ export function createLightSystem() {
      */
     updatePostCloud({ env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt }) {
       if (!pu || !cam) return;
-      const per = view > 0 && !hang;
+      const per = (view > 0 || cam.isPerspectiveCamera === true) && !hang;
+      if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
+        env.wx.mist, env.wx.storm, env.wx.fog);
+      if (pu.uBeam) pu.uBeam.value.set(0,0,0,0);
       const on = outd && !hang && (per || cam.isOrthographicCamera);
       pu.ck.value = on ? state.cloudShadowStrength : 0;
       pu.uPer.value = on && per ? 1 : 0;
@@ -341,6 +384,16 @@ export function createLightSystem() {
           } else beam.set(0,0,0,0);
         }
       } else if (cdir && cpt) {
+        // Parallel light rays for an orthographic camera. A distant
+        // vanishing point follows the projected key as the camera rotates.
+        if (pu.uBeam) {
+          const e = cam.matrixWorld.elements, d = state.dir;
+          const dx=e[0]*d.x+e[1]*d.y+e[2]*d.z;
+          const dy=e[4]*d.x+e[5]*d.y+e[6]*d.z;
+          const aspect=(cam.right-cam.left)/(cam.top-cam.bottom);
+          pu.uBeam.value.set(.5+4*dx/aspect,.5+4*dy,
+            state.shaftBase*pu.uDay.value*smoothstep(.05,.5,dy),state.keyWarmth);
+        }
         cam.getWorldDirection(cdir);
         const gp = (nx, ny, o) => {
           cpt.set(nx, ny, 0).unproject(cam);

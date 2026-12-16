@@ -1,13 +1,14 @@
 // Headless environment consistency checker (ATMOSPHERE_PLAN.md §3.3).
-// Runs hours [6, 12, 18, 21, 0, 3] x weathers [clear, cloudy, overcast, rain, storm] for one map
-// or all maps (0..6), prints sun/moon/key/shadow directions, and fails on disagreement.
+// Runs hours [6, 12, 18, 21, 0, 3] x weathers [clear, cloudy, overcast, mist, drizzle, rain, storm, black] for one map
+// or all registered maps, prints sun/moon/key/shadow directions, and fails on disagreement.
 //
-//   node tools/env_check.mjs          # checks all maps 0..6
+//   node tools/env_check.mjs          # checks all registered maps
 //   node tools/env_check.mjs 3        # checks map 3 only
 //   node tools/env_check.mjs 0 --url http://127.0.0.1:3000/
 //
 // Wrap in `flock /tmp/chromium.lock` on shared VMs.
 
+import { MAP_ENV } from '../src/env/maps_env.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +24,7 @@ for (let i = 0; i < args.length; i++) {
   posArgs.push(args[i]);
 }
 
-const ALL_MAPS = [0, 1, 2, 3, 4, 5, 6];
+const ALL_MAPS = Object.values(MAP_ENV).map(map => map.id);
 const MAPS = posArgs.length ? posArgs.map(Number).filter(n => ALL_MAPS.includes(n)) : ALL_MAPS;
 if (!MAPS.length) {
   console.error('Usage: node tools/env_check.mjs [mapId ...] [--url URL]');
@@ -31,7 +32,7 @@ if (!MAPS.length) {
 }
 
 const HOURS = [6, 12, 18, 21, 0, 3];
-const WEATHERS = ['clear', 'cloudy', 'overcast', 'rain', 'storm'];
+const WEATHERS = ['clear', 'cloudy', 'overcast', 'mist', 'drizzle', 'rain', 'storm', 'black'];
 
 async function loadPlaywright() {
   try { return await import('playwright'); } catch {}
@@ -104,7 +105,7 @@ for (const mapId of MAPS) {
 
     const { createSkyUniforms, syncSkyUniforms } = await import('/src/station/city_sea.js');
     const { cloudDensity, octavesForTier } = await import('/src/env/cloud_field.js');
-    const { computeKeyLightState } = await import('/src/env/light.js');
+    const { computeKeyLightState, outdoorDarkness } = await import('/src/env/light.js');
     const sky = createSkyUniforms(window.THREE);
     const W = window.__W;
     const mEnv = MAP_ENV[mapId];
@@ -164,6 +165,9 @@ for (const mapId of MAPS) {
         if (Math.abs(ENV.sky.yaw - yaw) > 1e-6) issues.push(`yaw=${ENV.sky.yaw}!=${yaw}`);
         if (ENV.key.body !== W.TOD.activeBody) issues.push(`body=${ENV.key.body}!=${W.TOD.activeBody}`);
         if (maxErrDeg > 0.5) issues.push(`angErr=${maxErrDeg.toFixed(2)}deg`);
+        const dark = outdoorDarkness(ENV, W.TOD.daylight);
+        if (!(dark >= 0 && dark <= .55)) issues.push('invalid exterior darkness');
+        if (w === 'mist' && ENV.wx.mist < .9) issues.push('mist preset did not reach atmosphere');
         if (ENV.wx.name !== w) issues.push(`wx=${ENV.wx.name}!=${w}`);
         if (!Number.isFinite(ENV.key.shadowStrength)) issues.push('shadowStrength NaN');
 

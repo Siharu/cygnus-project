@@ -35,7 +35,7 @@ import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.
 import { moonHudIcon } from '../env/chart_env.js';
 import { bindGameSky } from './city_sea.js';
 import { ENV, updateEnv } from '../env/env.js';
-import { createLightSystem, CLOUD_SHADOW_GLSL, OUTDOOR_GRADE } from '../env/light.js';
+import { createLightSystem, CLOUD_SHADOW_GLSL, ATMOSPHERE_GLSL, outdoorDarkness } from '../env/light.js';
 import { createStormFx } from '../env/storm.js';
 import { createAmbience } from '../env/ambience.js';
 import { createInteriorMood } from '../env/interior_mood.js';
@@ -115,7 +115,7 @@ ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domE
 const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uBeam:{value:new T.Vector4()},uGndY:{value:0}};
+const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -153,7 +153,7 @@ c+=vec3(-.008,.010,.020)*(1.-lu)*1.5*(1.-uDay*.75);
 c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);
 c+=vec3(.022,.008,-.010)*uTwil*.6;
 c=c*.98+vec3(.014,.022,.032)*(1.-uDay*.65);
-${OUTDOOR_GRADE}
+${ATMOSPHERE_GLSL}
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
@@ -675,7 +675,7 @@ async function openTitle(){
  try{const m=await import('./title_menu.js');if(st)return;$('ov').classList.add('live');$('ovs').remove();$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH})}
  catch(e){console.warn('menu',e);$('ovs').textContent='Click to begin';$('ov').addEventListener('click',start)}}
 function titleFrame(dt,t){WX.update(dt,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(0,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
- pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.ck.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;
+ pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.uAir.value.x=0;pu.ck.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;
  ren.setRenderTarget(rt);ren.render(TITLE.scene,TITLE.camera);ren.setRenderTarget(null);ren.render(pS,pC);pu.kt.value=kt}
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
 const IX=300,IZ=300,RW=22;
@@ -943,7 +943,7 @@ function anim(dt,t){
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;
  pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;
- if(outd){const dk=Math.min(.55,(MAP==0?Math.max(0,(WX.cloud-.55)*1.0)*.20:0)+WX.rain*.24+WX.black*.32)*(MAP>=3?.5:1)*(1-TOD.daylight*.45);pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}
+ if(outd){const dk=outdoorDarkness(ENV,TOD.daylight);pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}
  pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
  const lampK=TOD.lampFactor;
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
