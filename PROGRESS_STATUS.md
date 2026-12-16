@@ -1,0 +1,50 @@
+# PROGRESS STATUS — checkpoint 2026-12-16
+
+Branch `wip/master-bundle-2026-12-16`, branched from `integration/wave2-merge` @ `7dd3327`. **Not for `main`.** Plan source: `MASTER_BUNDLE.md`.
+
+This branch merges the four finished, verified pieces of work. Six more pieces were still in progress when the agents ran out of quota. Their uncommitted files are saved as separate snapshot branches (below), **unmerged and unverified**.
+
+Unit tests on this branch: **149 pass, 0 fail**. Smoke (`tools/smoke.mjs`) was 18/18 clean on each piece before merging. It has not been re-run on the combined branch.
+
+## Done and merged here
+| Piece | Source branch | Commit | What it is |
+|---|---|---|---|
+| Foundation (agent 0) | `feature/env-foundation` | `7d47cdd` | `src/env/env.js` (`ENV` contract + `registerSkyEvent`), `src/env/maps_env.js` (`MAP_ENV` maps 0-6), 16-day moon cycle, `docs/ENV_CONTRACT.md`, `docs/NEW_MAP.md`, `tools/env_check.mjs` (168/168 checks), `tests/env_maps.test.mjs`. No behaviour change. |
+| Sky prototype (agent 1, steps 1-2) | `feature/env-sky` | `c177357` | `tools/sky_proto.html`, `src/env/cloud_field.js` (JS + GLSL kept in sync), `tests/cloud_field.test.mjs`. Not wired into the game. |
+| Map chart (agent 8) | `feature/env-map-chart` | `db838d0` | Decluttered chart UI, 0 label overlaps, relief lit by key light, cloud shadows, day/dusk/night/storm grade, 16-day moon phase on chart, HUD clock and Field Log. `src/env/chart_env.js`, `tests/chart.test.mjs`. |
+| Cleanup C0 / C1-prep / C2 (agent 7) | `feature/repo-cleanup` | `d402805` | `tools/unused_assets.py`, `tools/asset_manifest.txt`, `docs/DEDUPE_LIST.md`, `assets/README.md`, `AGENTS.md` update. 868 unused files (115.96 MB) moved to `_to_delete/` with `git mv`. Nothing deleted, no GLB/.blend/enemy sprite touched. |
+
+Merge note: the only conflict was two imports in `src/station/main.js` (`updateEnv` and `moonHudIcon`). Both are kept. The chart reads `window.__ENV` with a `TOD`/`WX` fallback; passing the imported `ENV` directly is a one-line follow-up.
+
+## In progress (snapshots only, uncommitted work when quota ran out)
+Each snapshot is one commit on top of the listed base, containing the worker's files as they were. None were tested or verified, and none are merged here.
+
+| Piece | Snapshot branch | Base | Files so far |
+|---|---|---|---|
+| Enemies (agent 9) | `wip/snapshot-env-enemies` | `7dd3327` | `enemy_roster.js`, `enemy_senses.js`, `enemy_spawns.js`, `enemies.js`, `tools/enemy_probe.mjs`, tests, story hooks. Worker reported 148/148 unit tests. Still needed: enemy probe, smoke, screenshots. |
+| Light (agent 2) | `wip/snapshot-env-light` | `7d47cdd` | `src/env/light.js`, edits to `atmos_fx.js`, `lighting.js`, `moon_shadow.js`, `main.js`. Early. |
+| Storm FX (agent 3) | `wip/snapshot-env-storm-fx` | `7d47cdd` | `src/env/storm.js`, edits to `weather.js`, `wind.js`, `field.js`, `grassland.js`, `embankment.js`, `tests/storm_fx.test.mjs`. |
+| Audio (agent 4) | `wip/snapshot-env-audio` | `7d47cdd` | `src/env/ambience.js`, edits to `sfx.js`, `weather.js`, `tools/audio_levels.mjs`. |
+| Interior mood (agent 5) | `wip/snapshot-env-interior-mood` | `7d47cdd` | `src/env/interior_mood.js`, edits to `interior.js`, `interiors_hub.js`, `tests/interior_mood.test.mjs`. |
+| Exposure (agent 6) | `wip/snapshot-env-exposure` | `7d47cdd` | `src/env/exposure.js`, edits to `vitals.js`, HUD/logbook, tests. Check whether `SAVE_VERSION` was bumped. |
+
+Agents 3 and 4 both edit `weather.js` (visual vs audio sections). Expect a merge conflict there.
+
+## Still to do
+1. **Siharu:** approve or adjust the sky look in `tools/sky_proto.html`. Then wire the sky into `city_sea.js` / `main.js` (agent 1, step 3).
+2. **Siharu:** answer the cleanup questions:
+   - Keep the v1 companion pack (`?v1` fallback)?
+   - Keep the DRIFTER player animations and libraries in this repo?
+   - Keep `interior`, `interior_hub` and `HUB` here?
+3. Finish and verify agents 2, 3, 4, 5, 6, 9 from their snapshots.
+4. Merge in this order: 0, 2, 1, 3, 4, 5, 6, 8, 9, 7.
+5. After each merge: all `tests/*.test.mjs`, `tools/smoke.mjs`, `tools/env_check.mjs`.
+6. Cleanup after the agents merge: loader path dedupe (C1), delete the quarantine (C4), root tidy.
+7. Screenshot matrix, then Siharu checks frame time on his own device (the sandbox is software-rendered).
+8. Siharu reviews the full branch before anything goes near `main`. Update `CHANGELOG.md` and `AGENTS.md` (new `src/env/`, safe-base rule).
+
+## Known limits
+- Everything was checked in software-rendered headless Chromium only.
+- `ENV.cloud.density` uses a fallback until the sky's `cloud_field.js` is wired in with `setCloudDensityFn`.
+- `roofZones` and `windShelter` in `MAP_ENV` are still empty; agents 3, 4, 6 fill them.
+- Tiny chart polish: "PAGES USED 1 OF 500" sits close to the rule under FIELD LOG.
