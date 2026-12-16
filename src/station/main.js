@@ -30,6 +30,8 @@ import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
 import { createEnemies, COMBAT_FEEL } from './enemies.js';
+import { createMeleeState, beginCharge, releaseCharge, stepMelee, cancelToRoll } from './combat_melee.js';
+import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.js';
 import { moonHudIcon } from '../env/chart_env.js';
 import { ENV, updateEnv } from '../env/env.js';
 import { createLightSystem, CLOUD_SHADOW_GLSL } from '../env/light.js';
@@ -574,7 +576,8 @@ const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx,hitSfx:SND.hitSfx});
 const swingArcTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.strokeStyle='rgba(220,232,245,.9)';g.lineWidth=6;g.beginPath();g.arc(32,32,24,-1.05,1.05);g.stroke();g.strokeStyle='rgba(11,14,19,.85)';g.lineWidth=2;g.beginPath();g.arc(32,32,27,-1.05,1.05);g.stroke();return new T.CanvasTexture(c)})();
 const swingArc=new T.Mesh(new T.PlaneGeometry(2.5,2.5).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:swingArcTex,transparent:true,opacity:0,depthWrite:false,fog:false}));
 swingArc.renderOrder=3;swingArc.visible=false;sc.add(swingArc);
-let hitStopT=0,hitShakeT=0,hitShakeAmp=0,pendingSwing=null;
+let hitStopT=0,hitShakeT=0,hitShakeAmp=0;
+const MELEE=createMeleeState(),LAMP=createLampState();
 function takeTool(q){
  const key='tool:'+q.id;
  if(G.story.S.taken.includes(key))return;
@@ -585,7 +588,7 @@ function takeTool(q){
  G.ui.pickup(q.id,def,1);sfx('impact',.5);
  if(q.propId&&BQ)BI.hideProp(BQ,q.propId);
  const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;
- toast('Picked up '+q.n+'. Press Space to swing or E to pry nailed crates.');
+ toast('Picked up '+q.n+'. Tap Space (quick repel) or hold Space (heavy stagger); E to pry nailed crates.');
  G.mark();
 }
 function pryCrate(q){
@@ -602,16 +605,29 @@ function pryCrate(q){
  const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;
  toast(got.length?'Pried open with the crowbar: '+got.join(', ')+'.':'Pried open — bag is full.');
 }
-function doSwing(){
- if(st!=1||open||G?.open||busy||clock<P.rollUntil||clock<P.swingUntil-.22)return;
- P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false;
+function startReleasedSwing(rel){
+ if(!rel)return;
+ P.swingStart=clock;P.swingUntil=clock+(rel.tier==='heavy'?.92:.62);P.resting=false;
  const cb=hasCrowbar();
  SND.swingSfx(cb);
  if(cb&&IN>=0){
   const pq=IOB.find(q=>q.t=='pry'&&Math.hypot(q.x-P.x,q.z-P.z)<2.7);
   if(pq)pryCrate(pq);
  }
- if(IN<0)pendingSwing={at:clock+COMBAT_FEEL.impactDelay,cb};
+}
+function doSwing(){
+ if(st!=1||open||G?.open||busy||clock<P.rollUntil)return;
+ const cb=hasCrowbar();
+ if(beginCharge(MELEE,cb)&&!cb){startReleasedSwing(releaseCharge(MELEE));}
+}
+function endSwingHold(){
+ if(MELEE.phase==='charge')startReleasedSwing(releaseCharge(MELEE));
+}
+function toggleLamp(){
+ if(st!=1||open||G?.open||busy)return;
+ cycleLampMode(LAMP);
+ sfx('click',.35);
+ toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
 function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
@@ -619,6 +635,7 @@ function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)r
 function tryRoll(){
  if(st!=1||open||G?.open||busy||IN>=0||MAP<3||(MAP==3&&CLIFF&&CLIFF.climb))return;
  if(!PSPR.has('rolling')||clock<P.rollUntil+.35)return;
+ if(!cancelToRoll(MELEE))return;
  const l=Math.hypot(P.hx||0,P.hz===undefined?1:P.hz)||1;
  P.rollDx=(P.hx||0)/l;P.rollDz=(P.hz===undefined?1:P.hz)/l;
  P.rollStart=clock;P.rollUntil=clock+.56;P.resting=false;P.swingUntil=-99;
@@ -630,12 +647,13 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(codeMatches(e.code,keyBind('mute')||'KeyM')&&G)G.toggleMute();
  if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(!e.repeat)doSwing()}
  if(codeMatches(e.code,keyBind('roll')||'KeyV')&&!e.repeat)tryRoll();
+ if(e.code=='KeyF'&&!e.repeat)toggleLamp();
  if(codeMatches(e.code,keyBind('rest')||'KeyR')&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
  if(codeMatches(e.code,keyBind('compass')||'KeyN')&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
  if(codeMatches(e.code,keyBind('help')||'KeyH')&&!e.repeat)help();
  if(codeMatches(e.code,keyBind('log')||'Tab')){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}
  if(e.code=='Escape')closeP()});
-addEventListener('keyup',e=>K[e.code]=0);
+addEventListener('keyup',e=>{K[e.code]=0;if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
 function start(){if(st)return;st=1;last=performance.now();endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y)});
@@ -1008,14 +1026,19 @@ function anim(dt,t){
   swingArc.rotation.y=ang-u*.9+.45;
   swingArc.material.opacity=Math.sin(u*Math.PI)*.85;
  }
- if(pendingSwing&&clock>=pendingSwing.at){
-  const ps_=pendingSwing;pendingSwing=null;
-  if(IN<0){const res=ENEMIES.onPlayerSwing({P,hasCrowbar:ps_.cb,elev:shuElev});if(res&&res.hit){hitStopT=res.hitStop;hitShakeT=.18;hitShakeAmp=res.shake;}}
+ const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:VIT.cold?.8:1});
+ if(mev.released)startReleasedSwing(mev.released);
+ if(mev.enterActive&&IN<0){
+  const res=ENEMIES.onPlayerSwing({P,hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
+  if(res&&res.hit){hitStopT=res.hitStop;hitShakeT=.18;hitShakeAmp=res.shake;}
  }
+ if(mev.bufferedRoll)tryRoll();
+ const lev=stepLamp(LAMP,G.open||busy?0:dt,{indoors:IN>=0,atStation:MAP===0});
+ if(lev.depleted)toast('Field lamp ran dry. Refill indoors at Station 01.');
  const enemyDt=hitStopT>0?(hitStopT=Math.max(0,hitStopT-dt),0):(G.open||busy?0:dt);
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
  ENEMIES.update(enemyDt,{
-  map:MAP,view,here:outd&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
+  map:MAP,view,here:outd&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:LAMP.mode,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   onPlayerHit:a=>{

@@ -20,6 +20,8 @@ import {
 } from './enemy_senses.js';
 import { ENEMY_SHEETS, ENEMY_PROFILES, resolveClip } from './enemy_roster.js';
 import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible, isMapEnemiesUnlocked } from './enemy_spawns.js';
+import { MELEE_CFG, recordHeavyStagger } from './combat_melee.js';
+import { LAMP_CFG } from './lamp_mode.js';
 
 // Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
 export const COMBAT_FEEL = {
@@ -418,21 +420,23 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     sfx(prof.tellSfx, vol);
   }
 
-  // Called when player swings Space (crowbar gives wider reach & stronger knockback/stun).
+  // Called when player swings Space (Tap = Quick Repel, Hold = Heavy Stagger).
   // Works on any outdoor map with enemies; ignores scripted sightings (Ghuul / Aquatic).
-  function onPlayerSwing({ P, hasCrowbar, elev }) {
+  function onPlayerSwing({ P, hasCrowbar, elev, tier = 'quick', spec = null, hitSet = null, nowSec = 0 }) {
     let hitCount = 0;
-    let heavyHit = false;
-    const hitSet = new Set();
-    const reach = hasCrowbar ? 3.3 : 2.15;
+    const isHeavy = hasCrowbar && tier === 'heavy';
+    let heavyHit = isHeavy;
+    const seen = hitSet || new Set();
+    const cfg = spec || (isHeavy ? MELEE_CFG.heavy : MELEE_CFG.quick);
+    const reach = hasCrowbar ? cfg.reachCrowbar : cfg.reachBare;
     const reachSq = reach * reach;
-    const push = hasCrowbar ? COMBAT_FEEL.recoilCrowbar : COMBAT_FEEL.recoilBare;
-    const stunDur = hasCrowbar ? 1.65 : 0.75;
-    const dmg = hasCrowbar ? 1 : 0;
+    const push = hasCrowbar ? cfg.knockbackCrowbar : cfg.knockbackBare;
+    const stunDur = hasCrowbar ? cfg.staggerCrowbar : cfg.staggerBare;
+    const dmg = hasCrowbar ? cfg.dmgCrowbar : cfg.dmgBare;
     const phl = Math.hypot(P.hx || 0, P.hz === undefined ? 1 : P.hz) || 1;
     const fx = (P.hx || 0) / phl, fz = (P.hz === undefined ? 1 : P.hz) / phl;
     for (const a of list) {
-      if (!a.mesh.visible || hitSet.has(a.id)) continue;
+      if (!a.mesh.visible || seen.has(a.id)) continue;
       const prof = ENEMY_PROFILES[a.kind];
       if (!prof || prof.presenceOnly || prof.sightingOnly) continue;
       const dx = a.x - P.x, dz = a.z - P.z, dSq = dx * dx + dz * dz;
@@ -441,27 +445,30 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const nx = dx / d, nz = dz / d;
       // Forward-facing ±60° cone guard (dot >= 0.50) unless enemy is right on top of player (< 1.1 m)
       if (d > 1.1 && (nx * fx + nz * fz) < 0.50) continue;
-      hitSet.add(a.id);
+      seen.add(a.id);
       a.vx = nx * push;
       a.vz = nz * push;
-      a.stun = stunDur;
+      a.stun = a.kind === 'oldbones' ? (isHeavy ? 0.6 : 0.25) : stunDur;
       a.flash = COMBAT_FEEL.flashDur;
       a.jolt = COMBAT_FEEL.joltDur;
       a.atkT = 0;
+      // Heavy Stagger cancels Bloater swell/scream charge before it wakes the street
+      if (isHeavy && a.kind === 'bloater' && a.scream > 0) a.scream = 0;
       if (prof.friendlyAtRange) a.turned = true;
       a.hp = Math.max(0, a.hp - dmg);
       const hitElev = elev ? elev(a.x, a.z) : 0;
       spawnHitSparks(P.x + dx * 0.65, hitElev + a.h * 0.48, P.z + dz * 0.65, nx, nz, hasCrowbar);
-      if (a.hp <= 0) {
+      const forcedRetreat = isHeavy && recordHeavyStagger(a, nowSec || (a.t || 0), a.kind);
+      if (a.hp <= 0 || forcedRetreat) {
         heavyHit = true;
         a.retreat = 9.0; // backs off rather than arcadey death
         a.hp = prof.hp;
         a.mem.alert = 'return';
         a.unanchored = false;
         if (a.kind === 'noire') { a.state = 'lose'; a.inv = null; }
-        if (say) say(prof.retreatMsg || 'The iron bar catches it squarely. It reels back into the dark.');
+        if (say) say(prof.retreatMsg || 'Heavy iron stagger. It breaks off and retreats into the dark.');
       } else if (say && !hitCount) {
-        say(hasCrowbar ? 'Solid iron impact. It staggers back.' : 'Bare hands barely push it back. Need something heavy.');
+        say(isHeavy ? 'Heavy iron stagger! Move while it reels.' : hasCrowbar ? 'Quick iron repel. It staggers back.' : 'Bare hands barely push it back. Need something heavy.');
       }
       hitCount++;
     }
@@ -472,8 +479,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         hit: true,
         heavy: heavyHit,
         count: hitCount,
-        hitStop: hasCrowbar ? COMBAT_FEEL.hitStopCrowbar * (heavyHit ? 1.25 : 1) : COMBAT_FEEL.hitStopBare,
-        shake: hasCrowbar ? COMBAT_FEEL.shakeCrowbar * (heavyHit ? 1.3 : 1) : COMBAT_FEEL.shakeBare,
+        hitStop: hasCrowbar ? cfg.hitStop : COMBAT_FEEL.hitStopBare,
+        shake: hasCrowbar ? cfg.shake : COMBAT_FEEL.shakeBare,
       };
     }
     return { hit: false, heavy: false, count: 0, hitStop: 0, shake: 0 };
@@ -530,6 +537,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const obsMood = ctx.obsedia?.mood || (env.black > 0.3 ? 'calm' : 'normal');
     const obsNotice = ctx.obsedia?.notice ?? 1;
     const obsHaste = ctx.obsedia?.haste ?? 1;
+    const lampMode = ctx.lampMode || 'low';
+    const lampCfg = LAMP_CFG.modes[lampMode] || LAMP_CFG.modes.low;
     const playerState = {
       x: P.x, z: P.z,
       hx: P.hx ?? 0, hz: P.hz ?? 1,
@@ -1012,10 +1021,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           const obsCalm = obsMood === 'calm' && d > 3.5;
           const sense = evaluateSenses({
             actor: a, player: playerState, env, lights: ctx.lights, profile: prof,
-            obsediaNotice: obsCalm ? 0.35 : obsNotice,
+            obsediaNotice: obsCalm ? 0.35 : obsNotice, lampMode,
           });
           // White holds back when player stands inside strong light (advances in darkness)
-          const heldByLight = !!(prof.edgeOfLight && (pLit || pLightLv > 0.68) && d > 2.6);
+          const heldByLight = !!(prof.edgeOfLight && lampMode !== 'off' && (pLit || pLightLv > 0.68 || lampMode === 'high') && d > 2.6);
 
           const tr = stepAlert(a.mem, sense, prof, dt, {
             actorX: a.x, actorZ: a.z, homeX: a.homeX, homeZ: a.homeZ,
@@ -1034,8 +1043,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             anim = resolveClip(a.kind, prof.noticeAnim || 'idle');
           } else if (tr.alert === 'chase') {
             a.hx = dx; a.hz = dz;
-            // Skoth: freezes when watched directly by the Drifter (keep facing & back away)
-            const frozen = !!(prof.freezeWhenFaced && d > 2.4 && d < 14.5 && playerFacingActor(P.x, P.z, playerState.hx, playerState.hz, a.x, a.z, 0.45));
+            // Skoth: freezes when watched directly (±38° standard, ±52° High Beam)
+            const frozen = !!(prof.freezeWhenFaced && d > 2.4 && d < 14.5 && playerFacingActor(P.x, P.z, playerState.hx, playerState.hz, a.x, a.z, lampCfg.skothFreezeCos));
             if (frozen) {
               anim = 'idle';
             } else if (heldByLight) {

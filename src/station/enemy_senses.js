@@ -234,17 +234,19 @@ export function playerFacingActor(px, pz, phx, phz, ax, az, cosThresh = 0.788) {
 
 // Combined sense evaluation for one actor against the player.
 // Hysteresis: when already chasing, effective sight & hearing expand by `hysteresisMul` (default 1.6x).
-export function evaluateSenses({ actor, player, env, lights, profile, obsediaNotice = 1 }) {
+export function evaluateSenses({ actor, player, env, lights, profile, obsediaNotice = 1, lampMode = 'low' }) {
   const chasing = actor.alert === 'chase';
   const hyst = chasing ? (profile.hysteresisMul ?? 1.6) : 1.0;
   const mul = hyst * Math.max(0.5, obsediaNotice);
+  const lampDetectMul = lampMode === 'high' ? 1.35 : lampMode === 'off' ? 0.55 : 1.0;
 
-  const playerLit = litAt(player.x, player.z, lights, env.lampFactor ?? 1)
+  const playerLit = (lampMode === 'high')
+    || (lampMode !== 'off' && litAt(player.x, player.z, lights, env.lampFactor ?? 1))
     || lightLevelAt(player.x, player.z, lights, env.lampFactor ?? 1, env.daylight ?? 0) > 0.55;
 
   const sBase = profile.sight ?? 0;
   const sRange = sBase > 0
-    ? sightRange(sBase, env, { playerLit, nightVision: profile.nightVision ?? 0.5 }) * mul
+    ? sightRange(sBase, env, { playerLit, nightVision: profile.nightVision ?? 0.5 }) * mul * lampDetectMul
     : 0;
   const cone = inSightCone(
     actor.x, actor.z, actor.hx, actor.hz,
