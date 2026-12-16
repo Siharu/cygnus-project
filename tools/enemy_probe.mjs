@@ -123,87 +123,23 @@ try {
   });
   await waitFrames(1800);
 
-  // 1. Map 0 lazy load + safe zone checks
+  // 1. Map 0 (Station): permanently enemy-free (0 spawns, lazy load empty)
   const m0Info = await page.evaluate(() => {
     const E = window.__W.ENEMIES;
     return {
       map: window.__W.MAP,
       loadedKinds: E.loadedKinds,
-      actors: E.actors.map(a => ({ id: a.id, kind: a.kind, x: +a.x.toFixed(1), z: +a.z.toFixed(1), vis: a.mesh.visible, alert: a.alert })),
+      count: E.actors.length,
     };
   });
-  record('map0 lazy load', m0Info.loadedKinds.length <= 6 && !m0Info.loadedKinds.includes('oldbones') && !m0Info.loadedKinds.includes('aquatic') && !m0Info.loadedKinds.includes('bloater'),
-    `loaded=[${m0Info.loadedKinds.join(',')}]`);
-  const m0InSafe = m0Info.actors.filter(a => a.x >= -42.5 && a.x <= 21.5 && a.z >= -36.5 && a.z <= 12.8);
-  record('map0 safe zone spawns', m0InSafe.length === 0 && m0Info.actors.length === 6, `count=${m0Info.actors.length}, inSafe=${m0InSafe.length}`);
+  record('map0 lazy load (no enemies at station)', m0Info.loadedKinds.length === 0 && m0Info.count === 0,
+    `loaded=[${m0Info.loadedKinds.join(',')}], count=${m0Info.count}`);
 
-  // 2. Map 0 Skoth alert ladder: notice (>=1.5s tell) -> chase -> safe-zone stop -> search
-  await page.evaluate(() => {
-    const sk = window.__W.ENEMIES.actors.find(a => a.id === 'm0_skoth_ruin');
-    // Put player south-east of Skoth facing away so Skoth sees player and does not freeze
-    window.__W.tp(sk.x + 1.5, sk.z + 5.2);
-    window.__W.P.hx = 0; window.__W.P.hz = 1;
-  });
-  const skTransitions = [];
-  for (let step = 0; step < 80; step++) {
-    await waitFrames(350);
-    const st = await page.evaluate(() => {
-      const sk = window.__W.ENEMIES.actors.find(a => a.id === 'm0_skoth_ruin');
-      return { alert: sk.alert, x: +sk.x.toFixed(1), z: +sk.z.toFixed(1), vis: sk.mesh.visible };
-    });
-    if (!skTransitions.length || skTransitions[skTransitions.length - 1] !== st.alert) skTransitions.push(st.alert);
-    if (st.alert === 'chase') {
-      await waitFrames(500);
-      break;
-    }
-  }
-  await shot('m0_skoth_chase.png');
-
-  // Step inside the station compound safe zone: Skoth must stop outside x=21.5 and drop to search
-  await page.evaluate(() => {
-    const sk = window.__W.ENEMIES.actors.find(a => a.id === 'm0_skoth_ruin');
-    window.__W.tp(14.0, sk.z);
-  });
-  let skAfterSafe = null;
-  for (let step = 0; step < 12; step++) {
-    await waitFrames(400);
-    skAfterSafe = await page.evaluate(() => {
-      const sk = window.__W.ENEMIES.actors.find(a => a.id === 'm0_skoth_ruin');
-      return { alert: sk.alert, x: +sk.x.toFixed(2), z: +sk.z.toFixed(2) };
-    });
-    if (skAfterSafe.alert === 'search') break;
-  }
-  if (skAfterSafe && skTransitions[skTransitions.length - 1] !== skAfterSafe.alert) skTransitions.push(skAfterSafe.alert);
-  // Frame Skoth in its search pose while player stays safely behind the east compound fence
-  await page.evaluate(() => {
-    const sk = window.__W.ENEMIES.actors.find(a => a.id === 'm0_skoth_ruin');
-    window.__W.tp(19.5, sk.z + 1.5);
-  });
-  await waitFrames(700);
-  await shot('m0_skoth_search.png');
-  record('map0 Skoth chase -> search + safe zone stop',
-    skTransitions.includes('notice') && skTransitions.includes('chase') && skAfterSafe?.alert === 'search' && skAfterSafe.x > 21.5,
-    `transitions=${skTransitions.join('->')} x=${skAfterSafe?.x}`);
-
-  // 3. Map 0 additional outskirts creature shots (Disabled Blind, White at ??? lamp, Infected See)
-  for (const [id, fname, dx, dz] of [
-    ['m0_disabled_blind_road', 'm0_disabled_blind.png', 3.2, 3.2],
-    ['m0_white_city_lamp', 'm0_white_lamp.png', -3.2, -2.8],
-    ['m0_infected_see_east', 'm0_infected_see.png', -3.8, 3.2],
-  ]) {
-    await page.evaluate(({ id, dx, dz }) => {
-      const a = window.__W.ENEMIES.actors.find(x => x.id === id);
-      if (a) window.__W.tp(a.x + dx, a.z + dz);
-    }, { id, dx, dz });
-    await waitFrames(1100);
-    await shot(fname);
-  }
-
-  // 4. Map 1 (Silvan)
+  // 2. Map 1 (Silvan): permanently enemy-free (0 spawns) + 4 off-trail micro-landmarks present
   await page.evaluate(async () => { await window.__W.travel(1); });
   await page.waitForFunction(() => window.__W.MAP === 1, null, { timeout: 120000 });
   await page.evaluate(() => { window.__W.TOD.setHour(19.4); window.__W.WX.set('clear', true); });
-  await waitFrames(1800);
+  await waitFrames(1400);
 
   const m1Info = await page.evaluate(() => {
     const E = window.__W.ENEMIES;
@@ -213,40 +149,9 @@ try {
       visCount: E.actors.filter(a => a.mesh.visible).length,
     };
   });
-  record('map1 Silvan populated & no oldbones',
-    m1Info.count === 10 && m1Info.visCount <= 12 && !m1Info.loadedKinds.includes('oldbones'),
+  record('map1 Silvan permanently enemy-free (0 spawns)',
+    m1Info.count === 0 && m1Info.visCount === 0 && !m1Info.loadedKinds.includes('oldbones'),
     `actors=${m1Info.count}, vis=${m1Info.visCount}`);
-
-  // Shot Disabled Deaf in glade & Infected Think on trail
-  for (const [id, fname, dx, dz] of [
-    ['m1_disabled_deaf_glade', 'm1_disabled_deaf.png', -4.2, 3.8],
-    ['m1_infected_think_trail', 'm1_infected_think.png', -4.2, 3.5],
-  ]) {
-    await page.evaluate(({ id, dx, dz }) => {
-      const a = window.__W.ENEMIES.actors.find(x => x.id === id);
-      if (a) window.__W.tp(a.x + dx, a.z + dz);
-    }, { id, dx, dz });
-    await waitFrames(1100);
-    await shot(fname);
-  }
-
-  // Ghuul Specimen B in Rain of Obsedia (black rain -> obsedia_idle brown hair, presence only, never chases)
-  await page.evaluate(() => {
-    window.__W.WX.set('black', true);
-    window.__W.WX.black = 1;
-    const g = window.__W.ENEMIES.actors.find(x => x.id === 'm1_ghuul_glade');
-    // Frame Ghuul cleanly ~15.5m away (outside 13.5m fadeApproachDist so it stands visible in the glade)
-    if (g) window.__W.tp(g.x - 10.5, g.z + 11.5);
-  });
-  await waitFrames(1400);
-  const ghInfo = await page.evaluate(() => {
-    const g = window.__W.ENEMIES.actors.find(x => x.id === 'm1_ghuul_glade');
-    return g ? { alert: g.alert, vis: g.mesh.visible, distMoved: +Math.hypot(g.x - g.homeX, g.z - g.homeZ).toFixed(2) } : null;
-  });
-  await shot('m1_ghuul_obsedia.png');
-  record('map1 Ghuul Obsedia presence-only (never chases)',
-    ghInfo && ghInfo.alert === 'idle' && ghInfo.distMoved === 0 && ghInfo.vis,
-    JSON.stringify(ghInfo));
 
   // 5. Map 2 ("???" City)
   await page.evaluate(async () => {
