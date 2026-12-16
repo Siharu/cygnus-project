@@ -12,6 +12,8 @@ import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { PROPS, PROP_SIZE } from './props.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
+import { getInteriorEnv } from '../env/maps_env.js';
+import { buildInteriorMoodRig, updateInteriorMoodRig, computeLampFlicker } from '../env/interior_mood.js';
 const purl = k => new URL('../../assets/game/props/' + k + '.png', import.meta.url).href;
 
 const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? 'furniture/' : 'interior/') + k + '.png', import.meta.url).href;
@@ -49,15 +51,17 @@ export function createInterior(T, sc, IX, IZ, sol) {
 
   // ---------- rooms ----------
   const rooms = [0, 1, 2].map(() => { const g = new T.Group(); g.position.set(IX, 0, IZ); g.visible = false; sc.add(g); return g; });
-  const built = [false, false, false], S = [[], [], []], FX = [[], [], []];
+  const built = [false, false, false], S = [[], [], []], FX = [[], [], []], MATS = [[], [], []], RIGS = [null, null, null];
+  const baseRgb = ROOMS.map(r => [((r.tint >> 16) & 255) / 255, ((r.tint >> 8) & 255) / 255, (r.tint & 255) / 255]);
   const solid = (i, x, z, rx, rz) => S[i].push({ x: IX + x, z: IZ + z, rx, rz });
   const key = new T.PointLight(0xffc880, 0, 20, 1.2), acc = new T.PointLight(0x66ff99, 0, 9, 1.2);
   key.position.set(IX, 4.6, IZ); acc.position.set(IX, 2, IZ); sc.add(key, acc);
   let cur = -1;
 
-  const mkSprite = (R, it, tint) => {
+  const mkSprite = (R, it, tint, mats) => {
     const d = DEFS[it.k], W = d.W, H = W * d.h / d.w, flip = !!it.flip;
     const m = new T.SpriteMaterial({ map: tex(it.k, flip), alphaTest: .4, transparent: false, fog: false, color: tint });
+    if (mats) mats.push(m);
     const s = new T.Sprite(m);
     s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
@@ -92,8 +96,9 @@ export function createInterior(T, sc, IX, IZ, sol) {
   const build = i => {
     for (const p of PROPS[i]) PS[i].push(mkProp(rooms[i], p));
     built[i] = true; const r = ROOMS[i], R = rooms[i];
-    for (const it of r.items) { mkSprite(R, it, r.tint); if (it.solid) solid(i, it.x, it.z, it.solid[0], it.solid[1]); }
+    for (const it of r.items) { mkSprite(R, it, r.tint, MATS[i]); if (it.solid) solid(i, it.x, it.z, it.solid[0], it.solid[1]); }
     for (const g of r.glows || []) FX[i].push(mkGlow(R, g));
+    RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i));
   };
 
   // preload every interior image shortly after start so the first entry never pops in
@@ -121,17 +126,30 @@ export function createInterior(T, sc, IX, IZ, sol) {
         { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
       ];
     },
-    update(t) {
+    update(t, imood) {
       if (cur < 0) return;
+      const env = imood && imood.env;
+      const mood = imood && imood.mood;
       for (const e of PS[cur]) if (!gone.has(e.p.id)) e.gm.opacity = .35 + .25 * Math.sin(t * 3 + e.ph);
       for (const f of FX[cur]) {
         const k = f.kind;
-        f.m.opacity = f.op * (k == 'lantern' ? .82 + .18 * Math.sin(t * 9 + f.ph) * Math.sin(t * 3.7 + f.ph)
-          : k == 'mon' ? .8 + .2 * Math.sin(t * 5 + f.ph) * (Math.sin(t * 23 + f.ph) > .94 ? .6 : 1)
-          : Math.sin(t * 2.3 + f.ph) > -.2 ? 1 : .35);
+        if (env) {
+          f.m.opacity = f.op * computeLampFlicker(env, t, f.ph, k);
+        } else {
+          f.m.opacity = f.op * (k == 'lantern' ? .82 + .18 * Math.sin(t * 9 + f.ph) * Math.sin(t * 3.7 + f.ph)
+            : k == 'mon' ? .8 + .2 * Math.sin(t * 5 + f.ph) * (Math.sin(t * 23 + f.ph) > .94 ? .6 : 1)
+            : Math.sin(t * 2.3 + f.ph) > -.2 ? 1 : .35);
+        }
       }
-      if (cur == 1) acc.intensity = 1.2 + .2 * Math.sin(t * 17) * Math.sin(t * 3.1);
-      if (cur == 2) acc.intensity = .4 + (Math.sin(t * 23) > .96 ? -.2 : 0);
+      if (mood) {
+        key.intensity = ROOMS[cur].key[1] * mood.keyLightMul;
+        const b = baseRgb[cur], m = mood.spriteTintMul, ms = MATS[cur];
+        const rr = b[0] * m[0], gg = b[1] * m[1], bb = b[2] * m[2];
+        for (let i = 0; i < ms.length; i++) ms[i].color.setRGB(rr, gg, bb);
+        if (RIGS[cur] && env) updateInteriorMoodRig(RIGS[cur], env, mood, t);
+      }
+      if (cur == 1) acc.intensity = (1.2 + .2 * Math.sin(t * 17) * Math.sin(t * 3.1)) * (mood ? mood.keyLightMul : 1);
+      if (cur == 2) acc.intensity = (.4 + (Math.sin(t * 23) > .96 ? -.2 : 0)) * (mood ? mood.keyLightMul : 1);
     },
   };
 }
