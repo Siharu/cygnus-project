@@ -254,7 +254,7 @@ export function createWeather({ T, sc, FXK }) {
     const n = near ? 2 + (Math.random() * 3 | 0) : 1 + (Math.random() * 2 | 0); let at = 0;
     for (let i = 0; i < n; i++) { pulses.push({ at, a: near ? .6 + Math.random() * .4 : .16 + Math.random() * .16 }); at += .08 + Math.random() * .16; }
     const dist = near ? Math.random() * .35 : .55 + Math.random() * .45;
-    W.lastBolt = { near, delay: .25 + dist * 4.5 };
+    W.lastBolt = { near, dist, delay: (.08 + dist * 1.65) / .343 };
     thunder(W.lastBolt.delay, dist);
   }
   W.strike = (near = true) => strike(clockT, near);
@@ -324,9 +324,10 @@ export function createWeather({ T, sc, FXK }) {
 
   W.fxMeshes = [drops?.m, blk?.m, splash?.m, debris?.m].filter(Boolean);
 
-  // ---- sound: rain hiss / patter / low roar, and thunder ----
-  let A = null;
-  W.audio = (AC, dest) => {
+  // ---- sound: delegates rain & wall-filtered thunder to src/env/ambience.js (smooth fallback if standalone) ----
+  let A = null, ambSink = null;
+  W.audio = (AC, dest, ambience = null) => {
+    if (ambience && typeof ambience.triggerThunder === 'function') { ambSink = ambience; return; }
     try {
       const nb = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate), d = nb.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -340,6 +341,7 @@ export function createWeather({ T, sc, FXK }) {
     } catch (e) { console.warn('weather audio', e); }
   };
   function thunder(delay, dist) {
+    if (ambSink) { ambSink.triggerThunder(delay, dist); return; }
     if (!A) return;
     try {
       const AC = A.AC, t0 = AC.currentTime + delay;
@@ -463,10 +465,13 @@ export function createWeather({ T, sc, FXK }) {
       }
     }
 
-    if (A) {
+    if (A && !ambSink) {
+      const now = A.AC.currentTime;
       const m = W.air, r = W.rain * (ctx.out ? m.shelter : .22), mix = k => ctx.out ? m[k] : 1;
-      A.hiss.g.gain.value = .045 * r * mix('hiss'); A.body.g.gain.value = .05 * r * mix('patter'); A.low.g.gain.value = .07 * r * r * mix('roar');
-      A.hiss.fl.frequency.value = ctx.out ? 2600 : 700;
+      A.hiss.g.gain.setTargetAtTime(.045 * r * mix('hiss'), now, .08);
+      A.body.g.gain.setTargetAtTime(.05 * r * mix('patter'), now, .08);
+      A.low.g.gain.setTargetAtTime(.07 * r * r * mix('roar'), now, .08);
+      A.hiss.fl.frequency.setTargetAtTime(ctx.out ? 2600 : 700, now, .12);
     }
   };
   return W;
