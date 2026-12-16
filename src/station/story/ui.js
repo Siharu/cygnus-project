@@ -8,6 +8,8 @@ import { keyLabel } from './controls.js';
 import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
 import { picture, questionPicture } from './art.js';
 import { creatureFieldIntel } from '../creature_intel.js';
+import { createMiniWeather } from './hud_weather_mini.js';
+import { ENV } from '../../env/env.js';
 import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { forumView, quoteText } from './forum.js';
 import { exposureHudState, WARMTH_WARN_BELOW, COLD_WARNING_TEXT, HUD_WET_SHOW } from '../vitals.js';
@@ -34,12 +36,27 @@ export function createUI(game) {
   const el = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
-  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav>';
+  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
   side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = 'ontouchstart' in window;
-  // status cluster (top-left): signal, time and weather, exposure status icons, and the vitals strip when food or water runs low.
-  // #st and #wx are written by main.js by id, so they are moved in as they are.
-  const cluster = el('h-status'); for (const id of ['st', 'wx']) if ($(id)) cluster.appendChild($(id));
+  const dockToggle = $('h-dock-toggle');
+  const setDockOpen = open => {
+    document.body.classList.toggle('dock-open', open);
+    if (dockToggle) dockToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  const closeDock = () => setDockOpen(false);
+  if (dockToggle) dockToggle.addEventListener('click', e => {
+    e.stopPropagation();
+    setDockOpen(!document.body.classList.contains('dock-open'));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Escape' && document.body.classList.contains('dock-open')) closeDock();
+  });
+  // status cluster (top-left): tiny vertical animated weather window + time/cond + signal pip + conditional exposure/vitals
+  const cluster = el('h-status');
+  const miniWx = createMiniWeather(cluster);
+  cluster.insertAdjacentHTML('beforeend', '<div id="wx-meta"><b id="wx-time"></b><span id="wx-cond"></span></div>');
+  for (const id of ['wx', 'st']) if ($(id)) cluster.appendChild($(id));
   cluster.insertAdjacentHTML('beforeend', '<div id="h-exp" role="status"></div><div id="h-vit" role="status"></div>');
   // ---------- pickup feed: icon, name, kind and quantity; identical pickups merge; at most three rows ----------
   const feedEl = el('h-pick'), feed = createFeed(3, 3.4), rowEl = {}, rowT = {};
@@ -334,6 +351,7 @@ export function createUI(game) {
   }
   function open(name, a = {}) {
     if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]])) return;
+    closeDock();
     screen = name; arg = a; document.body.classList.toggle('on-chart', name === 'map'); document.body.classList.toggle('on-book', name === 'log'); document.body.classList.add('on-screen');
     if (name === 'report' || name === 'terminal' || name === 'husk') arg.connected = game.connected();
     if (name === 'terminal') story.terminalVisit();   // held messages and new forum threads arrive once the terminal is used
@@ -488,7 +506,7 @@ export function createUI(game) {
     if (res.redraw) draw();
   });
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (screen === 'menu') draw(); });
-  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { b.blur(); act(b.dataset.a); } });
+  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });
 
   // chart: the map handles pan and zoom itself; pins and mark details come back here
   game.map.on.pin = p => { const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.openMap(true); };
@@ -518,11 +536,27 @@ export function createUI(game) {
     setInfo(esc(it.name), `${meta}${body}`, true);
   };
 
-  const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>' + esc(keyLabel(story.S.settings.keys?.help || 'KeyH')) + '</kbd>');
+  const help = $('help-btn');
+  if (help) {
+    help.innerHTML = icon('question') + (touch ? '' : '<kbd>' + esc(keyLabel(story.S.settings.keys?.help || 'KeyH')) + '</kbd>');
+    help.addEventListener('click', () => closeDock());
+  }
   const set = (id, h) => { const d = $(id); if (d.__h !== h) { const had = d.__h !== undefined && d.__h !== ''; d.__h = h; d.innerHTML = h; if (had && h && id === 'h-obj') { d.classList.remove('pulse'); void d.offsetWidth; d.classList.add('pulse'); } } };
+  const wxTimeEl = $('wx-time'), wxCondEl = $('wx-cond');
   function hudUpdate(s) {
     const now = performance.now();
     hud.classList.toggle('hide', !s.show);
+    if (s.show) {
+      const hr = ENV?.time?.hour ?? 12;
+      const wxName = ENV?.wx?.name || 'clear';
+      const indoors = !!(ENV?.interior?.id);
+      miniWx.render(now, { hour: hr, wx: wxName, moonPhase: ENV?.moon?.phase ?? 0.5, flash: ENV?.wx?.flash ?? 0 });
+      const hh = Math.floor(((hr % 24) + 24) % 24), mm = Math.floor((hr - Math.floor(hr)) * 60);
+      const tStr = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+      const cStr = indoors ? 'INDOORS' : wxName.toUpperCase();
+      if (wxTimeEl && wxTimeEl.textContent !== tStr) wxTimeEl.textContent = tStr;
+      if (wxCondEl && wxCondEl.textContent !== cStr) wxCondEl.textContent = cStr;
+    }
     // objective card: the finished step is ticked off before the next one shows
     const g = s.guide, ticking = doneTitle && now < doneT;
     $('h-obj').classList.toggle('hide', !s.show || !g); $('h-obj').classList.toggle('done', !!ticking);
