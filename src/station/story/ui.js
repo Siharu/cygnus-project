@@ -16,7 +16,7 @@ const SECTIONS = ['Notes', 'Places', 'People', 'Network', 'Questions'];
 const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
   map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Sneak', 'C', 'sneak', 'Move quietly. You are harder to notice.'],
   scout: ['Scout', 'F', 'scout', 'Send Bimo ahead.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
-const MAP_HELP = 'Drag to pan. Pinch or scroll to zoom. Select a mark for its source. Double-click to drop a pin (up to 5).<br>? reported · ◌ scouted · ● visited · ✔ verified';
+const MAP_HELP = 'Drag to pan · Scroll or pinch to zoom · Click a mark for details · Double-click to drop a pin (up to 5).';
 const NEEDS = { log: 'log', bag: 'bag', map: 'map' };
 const MENU_TABS = ['Saves', 'Audio', 'Display', 'Controls'], MENU_ICON = { Saves: 'save', Audio: 'audio', Display: 'display', Controls: 'controls' };
 const STATUS = ['unverified', 'reported', 'observed', 'corroborated', 'contradicted', 'field-verified'];
@@ -185,7 +185,7 @@ export function createUI(game) {
       const idx = list.indexOf(sel), at = idx * 2 + 2;
       const prevBtn = idx > 0 ? btn('pg:prev', '‹ Prev', 'pg-nav prev') : '';
       const nextBtn = idx >= 0 && idx < list.length - 1 ? btn('pg:next', 'Next ›', 'pg-nav next') : '';
-      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><small class="pgs">Pages used ${Math.ceil(story.book().used)} of ${story.book().notePages}</small><div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
+      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><small class="pgs">Pages used ${Math.ceil(story.book().used)} of ${story.book().notePages}</small>${game.map.moonLogbookHtml?.() || ''}<div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -230,12 +230,12 @@ export function createUI(game) {
     },
     forum() { return forumView(arg, story.S.read, story.S); },
     map() {
-      const layer = (k, label) => btn('layer:' + k, label, game.map.layers[k] ? 'on' : '');
+      const layer = (k, label) => btn('layer:' + k, label, 'm-btn' + (game.map.layers[k] ? ' on' : ''));
       const known = id => story.placeState(id) !== 'unknown';
       const jumps = [['station', 'Station'], ['meadow', 'Meadow'], ['silvan', 'Silvan'], ['overlook', 'Overlook'], ['city', '???']]
         .filter(([id]) => id === 'station' || known(id))
         .map(([id, label]) => btn('mfocus:' + id, label, 'm-jump')).join('');
-      return `<header><b>CHART · N↑</b>${layer('old', 'Station sheet')}${layer('field', 'My field notes')}${btn('zoom:1.25', '+')}${btn('zoom:0.8', '−')}${btn('reset', 'Reset')}${btn('me', 'My position')}<span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x')}</header><aside id="map-info">${MAP_HELP}</aside>`;
+      return `<header><b>CHART</b><span class="m-grp">${layer('old', 'Sheet')}${layer('field', 'Notes')}</span><span class="m-grp">${btn('zoom:1.25', '+', 'm-btn')}${btn('zoom:0.8', '−', 'm-btn')}${btn('reset', 'Reset', 'm-btn')}${btn('me', 'You', 'm-btn')}</span><span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x m-close')}</header><div id="map-legend" aria-label="Chart legend"><span><i class="lg-me">▲</i>You</span><span><i class="lg-pin">◆</i>Pin</span><span><i class="lg-x">✓</i>Verified</span><span><i class="lg-v">●</i>Visited</span><span><i class="lg-s">◌</i>Scouted</span><span><i class="lg-r">?</i>Reported</span></div><aside id="map-info" class="collapsed"><button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="false"><span>Chart guide</span><i>▴</i></button><div class="m-info-body">${MAP_HELP}</div></aside>`;
     },
     menu() {
       const t = story.S.settings, tab = MENU_TABS.includes(arg.tab) ? arg.tab : 'Saves';
@@ -431,6 +431,7 @@ export function createUI(game) {
     else if (k === 'reset') { game.map.reset(); return; }
     else if (k === 'me') { game.map.centreOnMe(); return; }
     else if (k === 'mfocus') { game.map.focus?.(v); return; }
+    else if (k === 'minfo') { const info = root.querySelector('#map-info'); if (info) { const col = info.classList.toggle('collapsed'); const tg = info.querySelector('.m-info-toggle'); if (tg) { tg.setAttribute('aria-expanded', String(!col)); const ic = tg.querySelector('i'); if (ic) ic.textContent = col ? '▴' : '▾'; } } return; }
     else if (k === 'delpin') { const i = +v; if (i >= 0 && i < story.S.pins.length) { story.S.pins.splice(i, 1); game.openMap(true); } return; }
     else if (k === 'save') notify(saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
     else if (k === 'load') return game.load(v);
@@ -476,7 +477,11 @@ export function createUI(game) {
   game.map.on.pin = p => { const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.openMap(true); };
   game.map.on.select = it => {
     const info = root.querySelector('#map-info'); if (!info) return;
-    if (!it) { info.innerHTML = MAP_HELP; return; }
+    const setInfo = (title, html, expand) => {
+      info.classList.toggle('collapsed', !expand);
+      info.innerHTML = `<button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="${expand}"><span>${title}</span><i>${expand ? '▾' : '▴'}</i></button><div class="m-info-body">${html}</div>`;
+    };
+    if (!it) { setInfo('Chart guide', MAP_HELP, false); return; }
     const linked = story.S.notes.filter(n => n.location === it.id);
     const sec = game.map.gridRef ? game.map.gridRef(it.x, it.y) : '';
     const me = game.map.items?.find(m => m.id === 'me');
@@ -493,7 +498,7 @@ export function createUI(game) {
       : it.state === 'me'
         ? 'Current field fix.'
         : `${it.source ? 'Source: ' + esc(it.source) + '<br>' : ''}${PLACES[it.id]?.onOldMap ? 'Marked on station sheet.' : 'Not on station sheet.'}${it.optional ? '<br>Optional ground in this act.' : ''}${linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
-    info.innerHTML = `<b>${esc(it.name)}</b>${meta}${body}`;
+    setInfo(esc(it.name), `${meta}${body}`, true);
   };
 
   const help = $('help-btn'); if (help) help.innerHTML = icon('question') + (touch ? '' : '<kbd>' + esc(keyLabel(story.S.settings.keys?.help || 'KeyH')) + '</kbd>');
