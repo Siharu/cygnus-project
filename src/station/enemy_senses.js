@@ -1,0 +1,420 @@
+// ===== CYGNUS — SHARED ENEMY SENSES, MEMORY & SAFE-ZONE GEOMETRY (E1) =====
+// Pure ES module (no Three.js / DOM) so every rule is unit-testable in Node.
+// Reads ENV contract fields when available, falling back to WX / TOD / flat ctx fields.
+
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+// Local adapter for the ENV contract (ATMOSPHERE_PLAN section 3.1).
+// Works identically before and after src/env/env.js lands on integration/wave2-merge.
+export function readEnv(ctx = {}) {
+  const e = ctx.env || null;
+  const wx = e?.wx || ctx.WX || null;
+  const windObj = e?.wind || null;
+  const key = e?.key || null;
+  const tod = ctx.TOD || null;
+
+  const rain = clamp01(wx?.rain ?? ctx.rain ?? 0);
+  const wet = clamp01(wx?.wet ?? ctx.wet ?? rain);
+  const black = clamp01(wx?.black ?? ctx.WX?.black ?? ctx.black ?? 0);
+  const fogRaw = wx?.fog ?? (ctx.WX ? Math.max(0, (ctx.WX.fogM ?? 1) - 1) : (ctx.fog ?? 0));
+  const fog = clamp01(fogRaw);
+  const mist = clamp01(wx?.mist ?? (ctx.WX ? Math.max(0, (ctx.WX.mist ?? 1) - 1) : 0));
+  const storm = clamp01(wx?.storm ?? (wx?.name === 'storm' ? 1 : Math.max(0, rain - 0.6) * 2.5));
+  const flash = clamp01(wx?.flash ?? ctx.WX?.flash ?? ctx.flash ?? 0);
+  const lightning = clamp01(wx?.lightning ?? flash);
+
+  const windSpeed = Math.max(0, windObj?.speed ?? ctx.WX?.windNow ?? ctx.WX?.wind ?? ctx.wind ?? 1);
+  const gust = clamp01(windObj?.gust ?? Math.max(0, (windSpeed - 1.5) / 2.5));
+
+  const daylight = clamp01(
+    ctx.daylight !== undefined ? ctx.daylight
+      : tod?.daylight !== undefined ? tod.daylight
+      : key?.body === 'sun' ? clamp01(key.intensity ?? 0.8) : 0
+  );
+  const lampFactor = clamp01(
+    ctx.lampFactor !== undefined ? ctx.lampFactor
+      : tod?.lampFactor !== undefined ? tod.lampFactor
+      : 1 - daylight * 0.85
+  );
+  const night = daylight < 0.4;
+  const dusk = daylight < 0.65;
+  const weatherName = wx?.name || (black > 0.3 ? 'black' : storm > 0.6 ? 'storm' : rain > 0.2 ? 'rain' : 'clear');
+
+  return {
+    rain, wet, black, fog, mist, storm, flash, lightning,
+    windSpeed, gust, daylight, lampFactor, night, dusk, weatherName,
+  };
+}
+
+// ---------- Light queries ----------
+// Is (x, z) inside a working lamp pool? Kept compatible with legacy enemies.js API.
+export function litAt(x, z, lights, lampFactor = 1, r = 4.6) {
+  if (!lights || lampFactor < 0.25) return false;
+  const r2 = r * r;
+  for (const l of lights) {
+    const effI = (l.I ?? 1) * (l.dyn ? (l.cur ?? 1) : (l.fm ?? 1));
+    if (effI < 0.5) continue;
+    const dx = l.x - x, dz = l.z - z;
+    if (dx * dx + dz * dz < r2) return true;
+  }
+  return false;
+}
+
+// Continuous illumination 0..1 at (x, z) from daylight and working lamps.
+export function lightLevelAt(x, z, lights, lampFactor = 1, daylight = 0) {
+  let lv = clamp01(daylight * 0.95);
+  if (!lights || lampFactor < 0.15) return lv;
+  for (const l of lights) {
+    const effI = (l.I ?? 1) * (l.dyn ? (l.cur ?? 1) : (l.fm ?? 1)) * lampFactor;
+    if (effI < 0.2) continue;
+    const R = Math.max(4.5, l.R ?? 14);
+    const d = Math.hypot(l.x - x, l.z - z);
+    if (d >= R) continue;
+    const f = 1 - d / R;
+    lv = Math.max(lv, clamp01(effI * f * (0.45 + 0.55 * f)));
+  }
+  return lv;
+}
+
+// Query the biggest usable light source near (x, z) (used by Glowbub to anchor & re-anchor).
+// Returns { light, x, z, dist, strength } or null when no usable big light exists within maxDist.
+export function biggestLightNear(x, z, lights, lampFactor = 1, maxDist = 26, minStrength = 0.35) {
+  if (!lights || !lights.length || lampFactor < 0.25) return null;
+  let best = null, bestScore = 0;
+  for (const l of lights) {
+    const effI = (l.I ?? 1) * (l.dyn ? (l.cur ?? 1) : (l.fm ?? 1)) * lampFactor;
+    if (effI < 0.45) continue;
+    const dist = Math.hypot(l.x - x, l.z - z);
+    const reach = Math.min(maxDist, Math.max(10, (l.R ?? 15) * 1.45));
+    if (dist > reach) continue;
+    // Bigger lights (higher I and R) win; proximity breaks ties smoothly.
+    const strength = effI * (1 - (dist / (reach * 1.15)));
+    if (strength < minStrength) continue;
+    const score = effI * (1 + (l.R ?? 14) / 24) / (1 + dist * 0.08);
+    if (score > bestScore) {
+      bestScore = score;
+      best = { light: l, x: l.x, z: l.z, dist, strength, intensity: effI };
+    }
+  }
+  return best;
+}
+
+// ---------- Safe-zone polygon geometry ----------
+// Standard ray-casting point-in-polygon for XZ polygons: [[x0, z0], [x1, z1], ...]
+export function pointInPoly(x, z, poly) {
+  if (!poly || poly.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1];
+    const xj = poly[j][0], zj = poly[j][1];
+    const intersect = ((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / (zj - zi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+export function inSafeZones(x, z, safeZones) {
+  if (!safeZones || !safeZones.length) return false;
+  for (const poly of safeZones) {
+    if (pointInPoly(x, z, poly)) return true;
+  }
+  return false;
+}
+
+// Project (x, z) onto the nearest edge outside a polygon, pushed outward by margin.
+function nearestEdgePoint(x, z, poly) {
+  let bestX = x, bestZ = z, bestD2 = Infinity;
+  let outNx = 0, outNz = 1;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const ax = poly[j][0], az = poly[j][1];
+    const bx = poly[i][0], bz = poly[i][1];
+    const dx = bx - ax, dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    if (l2 < 1e-8) continue;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    const px = ax + dx * t, pz = az + dz * t;
+    const ex = x - px, ez = z - pz;
+    const d2 = ex * ex + ez * ez;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      bestX = px; bestZ = pz;
+      const len = Math.sqrt(l2);
+      // Test both normals; pick the one that steps outside the polygon.
+      const n1x = dz / len, n1z = -dx / len;
+      const probe1 = !pointInPoly(px + n1x * 0.25, pz + n1z * 0.25, poly);
+      outNx = probe1 ? n1x : -n1x;
+      outNz = probe1 ? n1z : -n1z;
+    }
+  }
+  return { x: bestX, z: bestZ, nx: outNx, nz: outNz };
+}
+
+export function clampOutsideSafeZones(x, z, safeZones, margin = 0.65) {
+  if (!safeZones || !safeZones.length) return { x, z, clamped: false };
+  let cx = x, cz = z, clamped = false;
+  for (let pass = 0; pass < 2; pass++) {
+    let hit = false;
+    for (const poly of safeZones) {
+      if (!pointInPoly(cx, cz, poly)) continue;
+      const e = nearestEdgePoint(cx, cz, poly);
+      cx = e.x + e.nx * margin;
+      cz = e.z + e.nz * margin;
+      clamped = true;
+      hit = true;
+    }
+    if (!hit) break;
+  }
+  return { x: cx, z: cz, clamped };
+}
+
+// ---------- Hearing & Sight senses ----------
+// Hearing radius (story doc section 17):
+//   run 10 m, walk 5 m, sneak 2 m; rain halves it; wind gusts and thunder further mask footsteps.
+//   Standing still makes 0 footstep noise (but remains visible inside sight cones).
+export function hearR(base = { run: 10, walk: 5, sneak: 2 }, opts = {}) {
+  const { moving = false, run = false, sneak = false, rain = 0, wind = 0, thunder = 0 } = opts;
+  if (!moving) return 0;
+  const r = sneak ? (base.sneak ?? 2) : run ? (base.run ?? 10) : (base.walk ?? 5);
+  if (r <= 0) return 0;
+  const rainMul = 1 - 0.5 * clamp01(rain); // doc: rain halves hearing
+  const windExtra = Math.max(0, wind - 1);
+  const windMul = Math.max(0.55, 1 / (1 + windExtra * 0.22));
+  const thunderMul = thunder > 0.25 ? (1 - 0.45 * clamp01(thunder)) : 1;
+  return r * rainMul * windMul * thunderMul;
+}
+
+// Effective sight range modulated by daylight, fog, mist, rain, black rain, lamp light and lightning flash.
+export function sightRange(baseRange, env = {}, opts = {}) {
+  if (!baseRange || baseRange <= 0) return 0;
+  const { daylight = 0, fog = 0, mist = 0, rain = 0, black = 0, flash = 0 } = env;
+  const { playerLit = false, nightVision = 0.45 } = opts;
+  // Night trims sight unless the target is lit by a lamp or creature sees well in the dark.
+  const lightVisibility = playerLit
+    ? Math.max(0.95, 0.75 + daylight * 0.35)
+    : (nightVision + (1 - nightVision) * clamp01(daylight));
+  const weatherMul = (1 - 0.28 * clamp01(fog))
+    * (1 - 0.16 * clamp01(mist))
+    * (1 - 0.22 * clamp01(rain))
+    * (1 - 0.30 * clamp01(black));
+  const flashBoost = flash > 0.35 ? (1 + 0.35 * clamp01(flash)) : 1;
+  return Math.max(0, baseRange * lightVisibility * weatherMul * flashBoost);
+}
+
+// Sight cone test: standing still is NOT invisible when inside the cone!
+export function inSightCone(ax, az, hx, hz, px, pz, range, halfAngleRad = 1.05, close360 = 2.0) {
+  if (range <= 0) return { seen: false, dist: Infinity, cosAngle: -1 };
+  const dx = px - ax, dz = pz - az;
+  const dist = Math.hypot(dx, dz);
+  if (dist > range) return { seen: false, dist, cosAngle: -1 };
+  if (dist <= close360 || dist < 1e-4) return { seen: true, dist, cosAngle: 1 };
+  const hl = Math.hypot(hx, hz) || 1;
+  const cosAngle = (dx * hx + dz * hz) / (dist * hl);
+  return { seen: cosAngle >= Math.cos(halfAngleRad), dist, cosAngle };
+}
+
+// Is the player currently facing toward the actor? (Used by Skoth freeze-when-faced behaviour.)
+export function playerFacingActor(px, pz, phx, phz, ax, az, cosThresh = 0.45) {
+  const dx = ax - px, dz = az - pz;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1e-4) return true;
+  const pl = Math.hypot(phx, phz);
+  if (pl < 1e-4) return false;
+  return ((dx * phx + dz * phz) / (dist * pl)) >= cosThresh;
+}
+
+// Combined sense evaluation for one actor against the player.
+// Hysteresis: when already chasing, effective sight & hearing expand by `hysteresisMul` (default 1.6x).
+export function evaluateSenses({ actor, player, env, lights, profile, obsediaNotice = 1 }) {
+  const chasing = actor.alert === 'chase';
+  const hyst = chasing ? (profile.hysteresisMul ?? 1.6) : 1.0;
+  const mul = hyst * Math.max(0.5, obsediaNotice);
+
+  const playerLit = litAt(player.x, player.z, lights, env.lampFactor ?? 1)
+    || lightLevelAt(player.x, player.z, lights, env.lampFactor ?? 1, env.daylight ?? 0) > 0.55;
+
+  const sBase = profile.sight ?? 0;
+  const sRange = sBase > 0
+    ? sightRange(sBase, env, { playerLit, nightVision: profile.nightVision ?? 0.5 }) * mul
+    : 0;
+  const cone = inSightCone(
+    actor.x, actor.z, actor.hx, actor.hz,
+    player.x, player.z, sRange,
+    chasing ? Math.min(Math.PI, (profile.fovHalf ?? 1.05) * 1.35) : (profile.fovHalf ?? 1.05),
+    chasing ? 3.5 : (profile.close360 ?? 2.2)
+  );
+
+  const hBase = profile.hear || { run: 10, walk: 5, sneak: 2 };
+  const hRange = hearR(hBase, {
+    moving: !!player.moving,
+    run: !!player.run,
+    sneak: !!player.sneak,
+    rain: env.rain,
+    wind: env.windSpeed,
+    thunder: env.flash,
+  }) * mul;
+  const dist = Math.hypot(player.x - actor.x, player.z - actor.z);
+  const heard = hRange > 0 && dist <= hRange;
+  const seen = cone.seen;
+
+  return {
+    seen,
+    heard,
+    sensed: seen || heard,
+    dist,
+    sightRange: sRange,
+    hearRange: hRange,
+    playerLit,
+  };
+}
+
+// ---------- Shared Alert Ladder & Memory ----------
+// States: 'idle' -> 'notice' (>= 1.5s tell) -> 'chase' -> 'search' (~8s at last known pos) -> 'return'
+export function createMemory(homeX = 0, homeZ = 0) {
+  return {
+    alert: 'idle',
+    noticeT: 0,
+    loseT: 0,
+    searchT: 0,
+    searchPhase: 0,
+    lastX: homeX,
+    lastZ: homeZ,
+    hasLast: false,
+    sweeps: null,
+    sweepIdx: 0,
+  };
+}
+
+// Build a widening 3-point search arc around (lx, lz) respecting safe zones.
+export function buildSearchArc(lx, lz, hx, hz, safeZones) {
+  const baseAng = Math.atan2(hz || 1, hx || 0);
+  const offsets = [
+    [0, 0],
+    [Math.cos(baseAng + 0.7) * 2.6, Math.sin(baseAng + 0.7) * 2.6],
+    [Math.cos(baseAng - 0.8) * 3.8, Math.sin(baseAng - 0.8) * 3.8],
+    [Math.cos(baseAng + 0.15) * 4.6, Math.sin(baseAng + 0.15) * 4.6],
+  ];
+  return offsets.map(([ox, oz]) => {
+    const c = clampOutsideSafeZones(lx + ox, lz + oz, safeZones, 0.9);
+    return [c.x, c.z];
+  });
+}
+
+// Advance the shared alert ladder for one tick.
+// Returns { alert, prevAlert, entered, targetX, targetZ, tellProgress }.
+export function stepAlert(mem, sense, profile, dt, {
+  actorX, actorZ, homeX, homeZ, playerX, playerZ, safeZones = null, forceLost = false,
+} = {}) {
+  const prevAlert = mem.alert;
+  const tellSec = Math.max(1.5, profile.tellSec ?? 1.6);   // fairness guarantee: >= 1.5s tell before chase/harm
+  const loseSightSec = profile.loseSightSec ?? 1.8;
+  const searchSec = profile.searchSec ?? 8.0;
+  const softLeash = profile.softLeash ?? 38;
+  const hardLeash = Number.isFinite(softLeash) ? softLeash * 1.45 : Infinity;
+
+  const playerInSafe = inSafeZones(playerX, playerZ, safeZones);
+  const sensed = !forceLost && !playerInSafe && !!sense.sensed;
+
+  if (sensed) {
+    const safeGoal = clampOutsideSafeZones(playerX, playerZ, safeZones, 0.85);
+    mem.lastX = safeGoal.x;
+    mem.lastZ = safeGoal.z;
+    mem.hasLast = true;
+  }
+
+  const homeDist = Math.hypot(actorX - homeX, actorZ - homeZ);
+
+  if (mem.alert === 'idle' || mem.alert === 'return') {
+    if (sensed) {
+      mem.alert = 'notice';
+      mem.noticeT = tellSec;
+      mem.loseT = 0;
+    } else if (mem.alert === 'return' && homeDist < 0.9) {
+      mem.alert = 'idle';
+    }
+  } else if (mem.alert === 'notice') {
+    mem.noticeT = Math.max(0, mem.noticeT - dt);
+    if (playerInSafe || forceLost) {
+      mem.alert = mem.hasLast ? 'search' : 'return';
+      mem.searchT = Math.min(3.5, searchSec * 0.45);
+      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, playerX - actorX, playerZ - actorZ, safeZones);
+      mem.sweepIdx = 0;
+    } else if (!sensed) {
+      mem.loseT += dt;
+      if (mem.loseT > 1.1) {
+        // Player slipped away before tell completed -> inspect last known point briefly instead of snapping to chase
+        mem.alert = 'search';
+        mem.searchT = Math.min(4.5, searchSec * 0.55);
+        mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
+        mem.sweepIdx = 0;
+      }
+    } else {
+      mem.loseT = 0;
+      if (mem.noticeT <= 0) {
+        mem.alert = 'chase';
+        mem.loseT = 0;
+      }
+    }
+  } else if (mem.alert === 'chase') {
+    if (playerInSafe || forceLost || homeDist > hardLeash) {
+      // Safe zone edge or hard leash reached: search at boundary / last known spot, then go home
+      mem.alert = 'search';
+      mem.searchT = playerInSafe ? Math.min(3.0, searchSec * 0.4) : searchSec;
+      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
+      mem.sweepIdx = 0;
+      mem.loseT = 0;
+    } else if (sensed) {
+      mem.loseT = 0;
+    } else {
+      // Soft leash: if dragged past softLeash and sight breaks, drop to search faster; otherwise wait loseSightSec
+      const dropDelay = homeDist > softLeash ? Math.min(0.6, loseSightSec) : loseSightSec;
+      mem.loseT += dt;
+      if (mem.loseT >= dropDelay) {
+        mem.alert = 'search';
+        mem.searchT = searchSec;
+        mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
+        mem.sweepIdx = 0;
+        mem.loseT = 0;
+      }
+    }
+  } else if (mem.alert === 'search') {
+    if (sensed) {
+      // Re-acquired during active search -> back into chase immediately (already warned & searching)
+      mem.alert = 'chase';
+      mem.loseT = 0;
+      mem.sweeps = null;
+    } else {
+      mem.searchT = Math.max(0, mem.searchT - dt);
+      mem.searchPhase += dt;
+      if (mem.sweeps && mem.sweepIdx < mem.sweeps.length) {
+        const wp = mem.sweeps[mem.sweepIdx];
+        if (Math.hypot(wp[0] - actorX, wp[1] - actorZ) < 0.85) {
+          mem.sweepIdx = (mem.sweepIdx + 1) % mem.sweeps.length;
+        }
+      }
+      if (mem.searchT <= 0) {
+        mem.alert = 'return';
+        mem.sweeps = null;
+      }
+    }
+  }
+
+  let targetX = homeX, targetZ = homeZ;
+  if (mem.alert === 'chase' || mem.alert === 'notice') {
+    targetX = mem.lastX;
+    targetZ = mem.lastZ;
+  } else if (mem.alert === 'search') {
+    const wp = mem.sweeps && mem.sweeps[mem.sweepIdx];
+    targetX = wp ? wp[0] : mem.lastX;
+    targetZ = wp ? wp[1] : mem.lastZ;
+  }
+
+  const tellProgress = mem.alert === 'notice' ? clamp01(1 - mem.noticeT / tellSec) : 0;
+  return {
+    alert: mem.alert,
+    prevAlert,
+    entered: mem.alert !== prevAlert,
+    targetX,
+    targetZ,
+    tellProgress,
+  };
+}

@@ -265,7 +265,7 @@ export function createStory(state = fresh(), on = () => {}) {
   // creature note a task, everything else is the Drifter's call, and a person always goes to Sen.
   function sendNote(n, { connected = false, day = true } = {}) {
     const person = n.kind === 'person', creature = n.kind === 'creature';
-    const key = person ? 'wn_person' : creature && day ? 'wn_task_day' : day ? 'wn_call_day' : 'wn_call_night';
+    const key = n.wnKey || (person ? 'wn_person' : creature && day ? 'wn_task_day' : day ? 'wn_call_day' : 'wn_call_night');
     const d = draft({ type: person ? 'survivor sighting' : creature ? 'hazard' : 'discovery', title: n.title, location: n.location, observation: n.text, status: n.status, attach: [n.id], noteId: n.id, wnKey: key });
     transmit(d.id, connected); return d;
   }
