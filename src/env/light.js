@@ -124,6 +124,11 @@ if (uAir.x > .5) {
   stage+=vec3(.32,.17,.045)*gold;
   vec3 glow=l*vec3(1.,.80,.55)+wg/16.*vec3(1.,.65,.31);
   stage+=glow*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-smoothstep(.52,.94,y));
+  // Ease saturated light back into display range as a single RGB ratio.
+  // Channel-wise clipping would turn the entire sunset into a white strip.
+  float peak=max(stage.r,max(stage.g,stage.b));
+  float excess=max(0.,peak-.78);
+  stage*=1.-(excess*excess)/((.22+excess)*max(.001,peak));
   c=mix(stage,c,keep*.17);
   // Integrate bright openings towards the projected key. Canopy silhouettes
   // interrupt the source. Attenuate as the ray passes into the undergrowth.
