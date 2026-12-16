@@ -207,7 +207,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
 function shaftOpacity(q, t, base, front, gap) {
   // Lift partial openings, preserving zero energy at uniform cover and clear sky.
   const pulse = 0.82 + 0.18 * Math.sin(t * 0.5 + q.ph);
-  return Math.min(0.56, q.b * 7.8 * pulse * base * front * Math.sqrt(gap));
+  return Math.min(0.26, q.b * 6.2 * pulse * base * front * Math.sqrt(gap));
 }
 
 export function createLightSystem() {
@@ -323,7 +323,7 @@ export function createLightSystem() {
         cam.getWorldDirection(cdir);
         const tanH = Math.tan(pv.fov * 0.00872665);
         const fwdAng = Math.atan2(cdir.z, cdir.x);
-        let ai = 0;
+        let ai = 0, totalOpacity = 0;
         for (const q of SHAFT) {
           if (ai++ >= NATM) break;
           const sp = q.s.position;
@@ -334,7 +334,9 @@ export function createLightSystem() {
             // Pick best candidate among 6 angles so shafts preferentially sit at real cloud gaps
             let bestX = P.x, bestZ = P.z, bestGap = -1;
             for (let tries = 0; tries < 6; tries++) {
-              const a = fwdAng + (Math.random() - 0.5) * 1.7;
+              // Stratify candidate angles so several shafts do not all
+              // choose the same bright opening and bleach the landscape.
+              const a = fwdAng + ((ai - 1 + Math.random()) / NATM - 0.5) * 1.55;
               const d = 16 + Math.random() * 34;
               const cx = P.x + Math.cos(a) * d;
               const cz = P.z + Math.sin(a) * d;
@@ -357,6 +359,12 @@ export function createLightSystem() {
           q.s.material.rotation = A.ang;
           const gap = (A.ok && base > 0.001) ? sampleCloudGap(env, sp.x, sp.z, t) : 0;
           q.s.material.opacity = A.ok ? shaftOpacity(q, t, base, A.front, gap) : 0;
+          totalOpacity += q.s.material.opacity;
+        }
+        // Additive sprites converge at the key. Limit their combined energy
+        // when mist opens many gaps at once, independently of quality preset.
+        if (totalOpacity > 1.15) {
+          for (let i = 0; i < NATM; i++) SHAFT[i].s.material.opacity *= 1.15 / totalOpacity;
         }
       } else {
         // Isometric / orthographic maps (0-2): project ENV.key.dir into screen space via shaftAimOrtho
