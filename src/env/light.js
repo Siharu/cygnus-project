@@ -31,7 +31,34 @@ if (uPer > 0.5) {
   film *= mix(vec3(.94,.96,.98), vec3(.74,.80,.85), shade * (.56+.44*uDay));
   film += vec3(.004,.008,.012) * shade;
   film *= 1.0 - .13 * smoothstep(.34,.72,length(u-.5));
-  c = mix(film,c,keep*.84);
+  // Silver-blue shadows and a warm shoulder. Keep midtones on the
+  // sheltered side of the frame darker than the open sky.
+  float wetSky = smoothstep(.64,.95,uCldCov);
+  float shelter = (1.-smoothstep(.09,.63,y))*uDay;
+  film *= mix(vec3(1.),vec3(.59,.78,.86),shelter*(.68+.32*wetSky));
+  film += vec3(.006,.014,.019)*shade*uDay;
+  float skyLight = smoothstep(.34,.87,y)*uDay;
+  film *= mix(vec3(1.),mix(vec3(1.12,1.04,.91),vec3(.91,1.03,1.07),wetSky),skyLight);
+  film = mix(film,vec3(dot(film,vec3(.25,.65,.10))),.19*wetSky);
+  c = mix(film,c,keep*.92);
+  // Integrate bright openings towards the projected key. Canopy silhouettes
+  // interrupt the source. Attenuate as the ray passes into the undergrowth.
+  if(uBeam.z>.005 && uCldOct>1. && u.y<uBeam.y){
+    vec2 axis=uBeam.xy-u;
+    float reach=min(1.,.58/max(.001,length(axis)));
+    float energy=0.;
+    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    for(int i=0;i<16;i++){
+      float f=(float(i)+jitter)/16.;
+      vec2 tap=u+axis*(f*reach);
+      if(tap.y>1. || tap.x<0. || tap.x>1.) break;
+      vec3 source=texture2D(t,tap).rgb;
+      float gap=smoothstep(.58,.94,min(source.r,source.g));
+      energy+=gap*(1.-f)*smoothstep(.48,.78,tap.y);
+    }
+    vec3 sun=mix(vec3(1.,.94,.8),vec3(1.,.63,.3),uBeam.w);
+    c+=sun*(energy*.069*uBeam.z)*(1.-smoothstep(.34,.86,y));
+  }
 }
 `;
 
@@ -39,6 +66,7 @@ if (uPer > 0.5) {
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
 uniform float uCldOct;
+uniform vec4 uBeam;
 float groundCloud(vec2 ground) {
   vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE} - uCldOff;
   return cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);
@@ -303,6 +331,15 @@ export function createLightSystem() {
       if (per) {
         pu.uIV.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
         pu.uCP.value.setFromMatrixPosition(cam.matrixWorld);
+        if (pu.uBeam) {
+          const beam = pu.uBeam.value, dir = state.dir;
+          beam.set(dir.x,dir.y,dir.z,0).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
+          if (beam.w > .15) {
+            const x = .5 + .5 * beam.x / beam.w, y = .5 + .5 * beam.y / beam.w;
+            const fade = 1 - smoothstep(.5,1.1,Math.hypot(x-.5,y-.5));
+            beam.set(x,y,state.shaftBase * fade * pu.uDay.value,state.keyWarmth);
+          } else beam.set(0,0,0,0);
+        }
       } else if (cdir && cpt) {
         cam.getWorldDirection(cdir);
         const gp = (nx, ny, o) => {

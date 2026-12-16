@@ -81,7 +81,7 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
       float low=1.-smoothstep(-48.,-6.,pos.y);
       vec2 drift=pos.xz*.022-uCloudOffset*.65;
       float bank=uOctaves<2.? .5:n(drift);
-      float density=.00075+low*(.00045+.0016*bank)+.0024*uMistAir+.0014*uStormAir;
+      float density=.0009+low*(.00065+.003*bank)+.0024*uMistAir+.0014*uStormAir;
       float optical=stepLen*density;
       if(uScatter>.001 && uOctaves>1.){
         vec2 shaft=(pos.xz+uKeyDir.xz*(${CLOUD_ALT.toFixed(1)}-pos.y)/max(.25,uKeyDir.y))*${CLOUD_UV_SCALE}-uCloudOffset;
@@ -93,7 +93,20 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
     }
     float forward=pow(max(0.,dot(vd,uKeyDir)),8.);
     vec3 rays=mix(vec3(.46,.62,.88),vec3(1.,.88,.67),uDay)*light*uScatter*(.2+.8*forward);
-    return mix(air,c,exp(-depth))+rays+uFlash*.12;
+    // A temperature inversion traps drifting fog below the tallest crowns.
+    // Sample the bank in world space so the skyline cuts through its surface.
+    vec2 flow=wp.xz*vec2(.019,.046)-uCloudOffset*.55;
+    float roll=uOctaves<2.? .5:.67*n(flow)+.33*n(flow*2.7+uCloudOffset);
+    float top=-47.+28.*roll+9.*uMistAir+4.*uStormAir;
+    float basin=(1.-smoothstep(top-13.,top+8.,wp.y))*smoothstep(30.,105.,d)
+                *(1.-smoothstep(265.,400.,d));
+    float deck=smoothstep(.60,.98,uCov);
+    vec3 milk=mix(vec3(.13,.18,.31),vec3(.63,.76,.82),uDay);
+    milk=mix(milk,vec3(.84,.51,.39),uTwil*.65);
+    milk*=1.-.42*uStormAir;
+    vec3 scene=mix(air,c,exp(-depth));
+    scene=mix(scene,milk,basin*(.31+.15*deck+.31*uMistAir)*(.61+.68*roll));
+    return scene+rays*1.55+uFlash*.12;
   }`;
   const COAST = `float coast(float x){return -284.-14.*sin(x*.021)-8.*sin(x*.067+1.)-3.*sin(x*.19);}`;
   const coast = x => -284 - 14 * Math.sin(x * .021) - 8 * Math.sin(x * .067 + 1) - 3 * Math.sin(x * .19);
@@ -222,7 +235,13 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
       uniforms: { ...u, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, ...windUniforms, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
       vertexShader: CARD_WIND_GLSL + 'attribute float shade;varying vec2 q;varying float s,d;varying vec3 w;void main(){q=uv;s=shade;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uRain,uFlash;varying vec2 q;varying float s,d;varying vec3 w;${SKY_GLSL}${HAZE}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.45,.42,.32),uDay+uTwil*.6)*rim*q.y*s;vec3 farL=mix(vec3(1.)*mix(.78,1.08,uMoonLight),vec3(1.80,1.68,1.38),uDay);farL=mix(farL,vec3(1.42,1.10,1.04),uTwil*.6);c*=mix(uAmb,farL,smoothstep(35.,170.,d));gl_FragColor=vec4(haze(c,d,w),1.);}`,
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.45,.42,.32),uDay+uTwil*.6)*rim*q.y*s;vec3 farL=mix(vec3(1.)*mix(.78,1.08,uMoonLight),vec3(1.80,1.68,1.38),uDay);farL=mix(farL,vec3(1.42,1.10,1.04),uTwil*.6);c*=mix(uAmb,farL,smoothstep(35.,170.,d));
+ // Backlit tips over a cool, sheltered understory.
+ float local=1.-smoothstep(24.,82.,d);
+ float crown=smoothstep(.31,.97,q.y);
+ c*=mix(vec3(1.),mix(vec3(.45,.59,.68),vec3(1.18,1.12,.94),crown),local);
+ if(over<.42)c+=vec3(.27,.21,.12)*crown*local*uScatter;
+ gl_FragColor=vec4(haze(c,d,w),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); return m;
   };
@@ -369,6 +388,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
         float slope=dot(normalize(vBank),uKeyDir)-uKeyDir.y;
         float shelter=smoothstep(5.,15.,abs(vWetW.x-${OX}.));
         b0*=1.-.32*shelter+slope*(.24+.46*uScatter);
+        // Cool canopy shade breaks up around the mouth of the trail.
+        vec2 local=vWetW.xz-vec2(${OX}.,${OZ}.);
+        float skyView=1.-smoothstep(1.,8.,length((local-vec2(3.,2.))*vec2(.92,.55)));
+        b0*=mix(vec3(.58,.71,.79),vec3(1.52,1.41,1.19),skyView*uDay);
         vec3 lit=b0`);
   };
   ledge.customProgramCacheKey = () => 'overlook-wet-bank';
@@ -429,6 +452,29 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   // forest floor: undergrowth over the whole ledge, thinning to nothing on the trail
   for (let i = 0; i < 420; i++) { const x = rr(-12, 12), z = rr(.4, 21); if (Math.abs(x - ROPE.x * Math.max(0, 1 - z / 18)) < 2.4 || z < edgeZ(x) + .5) continue;
     tuft(pick(['grass_tuft', 'fol_fern_clump', 'grass_tuft', 'fol_tall_wild_grass']), x, -.12, z, rr(.25, Math.abs(x) > 7 ? 1 : .6), rr(.5, .9)); }
+  // Clumps follow the eroded trail boundary. Bake contact shade into
+  // the ledge canvas and batch the blades with the existing wind cards.
+  const ctx=ground.getContext('2d');
+  ctx.save();
+  ctx.scale(ground.width/SX,ground.height/LEN);
+  ctx.translate(SX/2,4);
+  for(let i=0;i<1650;i++){
+    const z=.5+soil()*19, x=soil()*22-11;
+    const margin=Math.abs(x-trail(z))+.9*(noise(x,z)-.5);
+    if(z<edgeZ(x)+.35 || margin<1.1)continue;
+    const patch=noise(x*.63,z*.81);
+    const h=(.18+.72*patch*patch)*smooth(.9,2.6,margin);
+    if(h<.12)continue;
+    const fern=soil()<.18;
+    tuft(fern?'fol_fern_clump':'fol_tall_wild_grass',x,-h*.1,z,h,.66+soil()*.62);
+    const a=ctx.createRadialGradient(x,z,0,x,z,h*.79);
+    a.addColorStop(0,'rgba(2,8,14,.66)');
+    a.addColorStop(1,'rgba(2,8,14,0)');
+    ctx.fillStyle=a;
+    ctx.fillRect(x-h,z-h,h*2,h*2);
+  }
+  ctx.restore();
+  ledge.map.needsUpdate=true;
   // the ledge's own foliage stays up while you climb, so there is still a treeline above you
   for (const [k, l] of Object.entries(edge)) { const m = cards(l.sort((a, b) => a[2] - b[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: /pine|tree/.test(k) ? .12 : .08 }); m.userData.keep = true; front.push(m); for (const [x, , z, w, h] of l) caster(m.material.uniforms.map.value, k, x, z, w, h); }
   front.push(...slope);
@@ -569,7 +615,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
-      winA.material.opacity = (.88 + .12 * Math.sin(t * 1.3)) * lampK; winB.material.opacity = (.7 + .3 * Math.sin(t * 2.9 + 2)) * lampK;
+      const windows=Math.max(lampK, .40*smooth(.7,.97,cover)+.17*rain);
+      winA.material.opacity = (.88 + .12 * Math.sin(t * 1.3)) * windows; winB.material.opacity = (.7 + .3 * Math.sin(t * 2.9 + 2)) * windows;
       roadDots.material.opacity = .85 * lampK;
       cityGlow1.material.opacity = .36 * lampK; cityGlow2.material.opacity = .16 * lampK;
       beacon.material.opacity = (Math.sin(t * 2.4) > -.1 ? 1 : .12) * (.45 + .55 * lampK);
