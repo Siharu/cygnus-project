@@ -1,4 +1,4 @@
-import { wash, WASH_GLSL } from './wind.js';
+import { wash, WASH_GLSL, windUniforms, GUST_GLSL } from './wind.js';
 // ===== DRIFTER — GRASSLAND (wind-animated grass) =====
 // Four species from assets/DRIFTER_Terrain_Asset_Library_Animated_Grass_v2, halved to
 // assets/game/grass_*.png (4 frames in a row, 192x128 each). One InstancedMesh per species,
@@ -50,22 +50,24 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
     const mat = new T.MeshBasicMaterial({ map: tex, alphaTest: .45, side: T.DoubleSide, fog: true });
     mat.onBeforeCompile = sh => {
       sh.uniforms.uT = time; sh.uniforms.uWd = windU; sh.uniforms.uWDir = windDir; sh.uniforms.uP = walker; sh.uniforms.uH = { value: h }; sh.uniforms.uWash = wash;
-      sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uWDir;\nuniform float uH;\nuniform float uWd;\n' + WASH_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
+      sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
+      sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uWDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + WASH_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
         `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
-        // grass flattens around the player and ripples in traveling downwind gust waves
+        // grass flattens around the player and ripples in traveling downwind gust fronts
         .replace('#include <begin_vertex>', `#include <begin_vertex>
  vec2 wp = instanceMatrix[3].xz;
  float along = dot(wp, uWDir);
- float gust = 0.48 + 0.52 * sin(along * 0.13 - uT * 1.55 + sin(wp.x * 0.09) * 1.2);
+ float gw = gustWaveAt(wp, uWDir, uGustPhase, uGustEnv);
  float sway = sin(uT * 0.65 - along * 0.18) * 0.55
-            + sin(uT * 1.9 - dot(wp, vec2(0.31, 0.2)) + aPhase * 1.57) * 0.22 * gust;
+            + sin(uT * 2.1 - dot(wp, vec2(0.31, 0.2)) + aPhase * 1.57) * (0.24 + 0.34 * uStorm) * (0.4 + gw);
  float dirScreen = dot(uWDir, vec2(0.7071, -0.7071));
- float lean = (0.32 * dirScreen + sway * (0.65 + 0.65 * gust)) * uWd;
+ float lean = ((0.36 + 0.85 * gw) * dirScreen * (1.0 + uStorm * 0.65) + sway * (0.60 + 0.80 * gw)) * uWd;
  float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
- transformed.x += lean * 0.22 * uH * bend * aFlip;
+ transformed.x += lean * 0.24 * uH * bend * aFlip;
+ float pressDown = min(0.38, abs(lean) * 0.085 * uStorm) * bend;
  vec2 w = washBend(wp - .3, uT, aPhase * 5.0 + wp.x);
  transformed.x += w.x * 1.15 * uH * bend * aFlip;
- transformed.y *= (1.0 - min(.7, w.y) * bend) * mix(0.35, 1.0, smoothstep(0.6, 2.2, distance(instanceMatrix[3].xz - 0.3, uP)));`);
+ transformed.y *= (1.0 - pressDown) * (1.0 - min(.7, w.y) * bend) * mix(0.35, 1.0, smoothstep(0.6, 2.2, distance(instanceMatrix[3].xz - 0.3, uP)));`);
     };
     const mesh = new T.InstancedMesh(geo, mat, items.length);
     const m = new T.Matrix4(), pos = new T.Vector3(), scl = new T.Vector3(), col = new T.Color();
@@ -91,7 +93,7 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
     meshes,
     count: meshes.reduce((n, m) => n + m.count, 0),
     update(t, visible, P, wind = 1, tr = 1, tg = 1, tb = 1, wdx = .82, wdz = -.57) {
-      time.value = t; windU.value = Math.min(2.1, wind); windDir.value.set(wdx, wdz); walker.value.set(P.x, P.z);
+      time.value = t; windU.value = Math.min(3.8, wind); windDir.value.set(wdx, wdz); walker.value.set(P.x, P.z);
       for (const m of meshes) { m.visible = visible; m.material.color.setRGB(tr, tg, tb); }
     },
   };
