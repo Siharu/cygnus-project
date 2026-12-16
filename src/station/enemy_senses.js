@@ -222,14 +222,14 @@ export function inSightCone(ax, az, hx, hz, px, pz, range, halfAngleRad = 1.05, 
   return { seen: cosAngle >= Math.cos(halfAngleRad), dist, cosAngle };
 }
 
-// Is the player currently facing toward the actor? (Used by Skoth freeze-when-faced behaviour.)
-export function playerFacingActor(px, pz, phx, phz, ax, az, cosThresh = 0.45) {
+// Is the player currently facing toward the actor? (Used by Skoth freeze-when-faced: ±38° -> cos 0.788)
+export function playerFacingActor(px, pz, phx, phz, ax, az, cosThresh = 0.788) {
   const dx = ax - px, dz = az - pz;
-  const dist = Math.hypot(dx, dz);
-  if (dist < 1e-4) return true;
-  const pl = Math.hypot(phx, phz);
-  if (pl < 1e-4) return false;
-  return ((dx * phx + dz * phz) / (dist * pl)) >= cosThresh;
+  const distSq = dx * dx + dz * dz;
+  if (distSq < 1e-8) return true;
+  const plSq = phx * phx + phz * phz;
+  if (plSq < 1e-8) return false;
+  return ((dx * phx + dz * phz) / Math.sqrt(distSq * plSq)) >= cosThresh;
 }
 
 // Combined sense evaluation for one actor against the player.
@@ -287,6 +287,7 @@ export function createMemory(homeX = 0, homeZ = 0) {
     loseT: 0,
     searchT: 0,
     searchPhase: 0,
+    lingerNoLosT: 0,
     lastX: homeX,
     lastZ: homeZ,
     hasLast: false,
@@ -324,6 +325,21 @@ export function stepAlert(mem, sense, profile, dt, {
 
   const playerInSafe = inSafeZones(playerX, playerZ, safeZones);
   const sensed = !forceLost && !playerInSafe && !!sense.sensed;
+
+  // Menace Pacing Valve (anti-camping): if an active hunter lingers within 12 m without visual confirmation
+  // for 10.0 s, force a retreat so tight interiors never stalemate at doorways.
+  const dPlayerSq = (playerX - actorX) * (playerX - actorX) + (playerZ - actorZ) * (playerZ - actorZ);
+  if ((mem.alert === 'chase' || mem.alert === 'search') && !sense.seen && dPlayerSq <= 144) {
+    mem.lingerNoLosT = (mem.lingerNoLosT || 0) + dt;
+    if (mem.lingerNoLosT >= 10.0) {
+      mem.lingerNoLosT = 0;
+      mem.alert = 'return';
+      mem.sweeps = null;
+      return { alert: 'return', prevAlert, entered: prevAlert !== 'return', targetX: homeX, targetZ: homeZ, tellProgress: 0 };
+    }
+  } else {
+    mem.lingerNoLosT = 0;
+  }
 
   if (sensed) {
     const safeGoal = clampOutsideSafeZones(playerX, playerZ, safeZones, 0.85);

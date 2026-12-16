@@ -414,3 +414,19 @@ test('dir8 stays in range', () => {
     assert.ok(d >= 0 && d < 8);
   }
 });
+
+test('Menace Pacing Valve: 10s unspotted linger within 12m forces retreat; Skoth ±38° cone', () => {
+  const mem = createMemory(0, 0);
+  mem.alert = 'search';
+  mem.searchT = 20;
+  let tr;
+  for (let i = 0; i < 10; i++) {
+    tr = stepAlert(mem, { sensed: false, seen: false }, ENEMY_PROFILES.skoth, 1.05, {
+      actorX: 5, actorZ: 0, homeX: 0, homeZ: 0, playerX: 10, playerZ: 0,
+    });
+  }
+  assert.equal(tr.alert, 'return', 'anti-camping pacing valve forces retreat after 10s without LOS within 12m');
+  // ±38° Skoth look-cone (cos 38° = 0.788): 30° is facing, 50° is not
+  assert.equal(playerFacingActor(0, 0, 1, 0, Math.cos(0.52), Math.sin(0.52)), true, '30 deg inside ±38 deg cone');
+  assert.equal(playerFacingActor(0, 0, 1, 0, Math.cos(0.87), Math.sin(0.87)), false, '50 deg outside ±38 deg cone');
+});

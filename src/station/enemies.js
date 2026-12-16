@@ -423,17 +423,25 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   function onPlayerSwing({ P, hasCrowbar, elev }) {
     let hitCount = 0;
     let heavyHit = false;
+    const hitSet = new Set();
     const reach = hasCrowbar ? 3.3 : 2.15;
+    const reachSq = reach * reach;
     const push = hasCrowbar ? COMBAT_FEEL.recoilCrowbar : COMBAT_FEEL.recoilBare;
     const stunDur = hasCrowbar ? 1.65 : 0.75;
     const dmg = hasCrowbar ? 1 : 0;
+    const phl = Math.hypot(P.hx || 0, P.hz === undefined ? 1 : P.hz) || 1;
+    const fx = (P.hx || 0) / phl, fz = (P.hz === undefined ? 1 : P.hz) / phl;
     for (const a of list) {
-      if (!a.mesh.visible) continue;
+      if (!a.mesh.visible || hitSet.has(a.id)) continue;
       const prof = ENEMY_PROFILES[a.kind];
       if (!prof || prof.presenceOnly || prof.sightingOnly) continue;
-      const dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz);
-      if (d > reach || d < 0.001) continue;
+      const dx = a.x - P.x, dz = a.z - P.z, dSq = dx * dx + dz * dz;
+      if (dSq > reachSq || dSq < 1e-6) continue;
+      const d = Math.sqrt(dSq);
       const nx = dx / d, nz = dz / d;
+      // Forward-facing ±60° cone guard (dot >= 0.50) unless enemy is right on top of player (< 1.1 m)
+      if (d > 1.1 && (nx * fx + nz * fz) < 0.50) continue;
+      hitSet.add(a.id);
       a.vx = nx * push;
       a.vz = nz * push;
       a.stun = stunDur;
