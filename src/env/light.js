@@ -70,8 +70,11 @@ if (uAir.x > .5) {
       vec3 ray=normalize(farPoint.xyz/farPoint.w-uCP);
       float down=max(.001,-ray.y);
       float distanceToLayer=max(.4,uCP.y-uGndY-.7)/down;
-      world=uCP.xz+ray.xz*min(110.,distanceToLayer);
-      path=smoothstep(9.,42.,distanceToLayer)*(1.-smoothstep(55.,110.,distanceToLayer));
+      // Compress the sampling footprint at grazing angles. A hard far
+      // cutoff here draws a horizontal stripe across shallow views.
+      float travel=distanceToLayer/(1.+distanceToLayer/48.);
+      world=uCP.xz+ray.xz*travel;
+      path=.60*smoothstep(5.,30.,distanceToLayer)*smoothstep(-.055,.14,-ray.y);
     }
     vec2 drift=world*vec2(.049,.082)-uCldOff*.72;
     float bank=.68*cfNoise(drift)+.32*cfNoise(2.3*drift+uCldOff*.21);
