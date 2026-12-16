@@ -7,7 +7,10 @@ Continue from the tip of `feature/env-bundle`, not the historical snapshot branc
 - `8913e28` shares the approved shader between the prototype and game. The denser overcast layer, moon scatter, event tints, world-space density and shadow samples use the same cloud field. Storm flashes now sample the same curved shell. Field lamp range follows Lane B's lamp specs outdoors, with 45% more intensity on high and zero on off.
 - `59eb329` spreads the rays and caps their combined brightness after a first mist render showed white clipping. Clear and fully covered skies reject shafts. The main loop now reads the live story vitals for the melee hook because the former out-of-scope VIT stopped rendering.
 - 217 unit tests passed. The expanded environment check passed 210/210 on seven maps, including overcast. The checker now loads actual weather values before sampling, checks the dome directions and cloud sampler, and fails on shader errors.
-- Browser follow-up in progress. Inspect the 90 room captures, storm coverage and revised shaft comparison. Keep the real-device GPU check open.
+- `128ff8a` binds the game sky after the title closes. The 217 unit and 210 environment checks passed on this revision. A separate check verified moon tint, coverage, yaw and restoration after removing a temporary sky event.
+- The interior matrix completed 90 scenes across ten rooms, three times and three weather conditions. All ten sheets were reviewed. Storm renders on maps 0, 1, 3, 4, 5 and 6, a midnight road scene, and the prototype's medium-cloud moon and overcast presets rendered without browser errors.
+- For a visual comparison use Overlook at 15:00 overcast and 17:00 cloudy, then Meadow at 17:00 mist. Use a fresh browser profile with the same viewport and spawn. At 452cf51 the baseline needs the live vitals reference from 8913e28 for the frame to reach the shaft pass. Captures are in the task workspace under `/workspace/lane`, outside Git.
+- Next for Lane A is Siharu's on-device visual and frame-time review. Headless software rendering cannot establish the GPU budget. Leave Lane B work with its owner.
 
 ## Lane B feedback and work list from the prior handoff
 2. **Lane B — Antigravity (Gemini / Claude): Enemies, Attack Feel & SFX, Audio, Exposure, Chart, Cleanup**

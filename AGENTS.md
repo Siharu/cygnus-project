@@ -63,8 +63,8 @@ Run the unit suite, then `node tools/env_check.mjs` (210 cases, including overca
 | Foundation + chart | Lane B | Integrated (`env.js`, `maps_env.js`, `chart_env.js`, HUD) | Polish/verify unlocked chart |
 | Sky + Clouds | Lane A (Codex) | Shared dome, denser overcast and cloud sampler integrated | Check the look and GPU budget on device |
 | Light + Shafts | Lane A (Codex) | Stronger gap rays with a combined brightness cap | Check contrast in mist on device |
-| Storm FX | Lane A (Codex) | Integrated | Inspect storm screenshots on 0, 1, 4, 6 |
-| Interiors | Lane A (Codex) | Integrated (10 rooms) | Run `tools/interior_matrix.mjs` and inspect |
+| Storm FX | Lane A (Codex) | Captured and reviewed on maps 0, 1, 3, 4, 5, 6 | Check frame time on hardware |
+| Interiors | Lane A (Codex) | 90/90 combinations captured, ten room sheets reviewed | Repeat matrix after changes to room lighting |
 | Enemies | Lane B (Antigravity) | Integrated, **needs gating fix** | Remove map 0 & map 1 spawns; gate outside enemies behind visiting city (map 2); run `enemy_probe.mjs` |
 | Attack Feel & SFX | Lane B (Antigravity) | **New** | Weighty swing/impact SFX, hit-stop, micro-shake, contact spark/recoil |
 | Audio | Lane B (Antigravity) | Integrated | Check `audio_levels.mjs` + combat SFX mix |
