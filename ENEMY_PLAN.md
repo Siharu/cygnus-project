@@ -58,7 +58,7 @@ Each kind declares: senses, pursuit speed, give-up rule, what it is attached to,
 | Bloater | scream calls others | City (exists) | |
 | Oldbones | rare heavy, slow, huge reach | **a different (future) map, decided by Siharu**. Keep the sprite set and profile ready, do not spawn it on maps 0-6 now | needs a tell and an escape; not a health-bar fight |
 | Disabled blind / deaf / crippled | each trivially defeats one sense: blind hunts by sound only, deaf by sight only, crippled slow runner | teaches stealth rules; map 0 outskirts, Silvan | great for tutorialising hearing vs sight |
-| Aquatic | **sighting only**: near the ocean the player sees it slide under the water. It never attacks. The player reports it to WNCORE, who reply that another drifter reported the same | the coast / overlook facing the sea (story M7 The Shore) | scripted event: ripple, a glimpse, it submerges; logbook sighting + a WNCORE radio reply line (coordinate with story agent/`story/content.js`) |
+| Aquatic | **sighting only**: near the ocean the player sees it slide under the water. It never attacks. The player reports it to WNCORE, who reply that another drifter reported the same | **the city seafront (map 2 low sea view): the only sea scene in the game today**; story M7 The Shore later | scripted event: ripple, a glimpse, it submerges; logbook sighting + a WNCORE radio reply line (coordinate with story agent/`story/content.js`) |
 | Ghuul specimen B (+Obsedia) | **scripted sighting or presence only, no chase, no health bar** | camps (M6), north (M8), black rain | idle only; static + companion freeze; never a roaming enemy |
 
 ### E3. Population by descriptor (`src/station/enemy_spawns.js`)
