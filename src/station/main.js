@@ -30,6 +30,7 @@ import { createDayNight } from './day_night.js';
 import { addSway, windSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
 import { createEnemies } from './enemies.js';
+import { updateEnv } from '../env/env.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -894,6 +895,7 @@ function anim(dt,t){
 
  // the 24h clock waits for the player: it stays at the opening dusk through the title screen and the arrival cinematic
  TOD.update(CINE?0:dt,WX);
+ updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg});
  const look=TOD.mapLook(MAP,WX,_look);
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
   const ft=look?look.fogT:WX.fogT;

@@ -1,0 +1,354 @@
+// ===== A DIFFERENT SKY — PER-MAP ENVIRONMENT DESCRIPTORS =====
+// Single data table describing every map's environment, biome, debris, interiors,
+// shelter zones, water, and sky compass yaw (ATMOSPHERE_PLAN.md §3.2).
+// Pure ES module (no Three.js dependency). Adding a new map = adding one entry here.
+
+export const MAP_IDS = [0, 1, 2, 3, 4, 5, 6];
+
+export const VALID_CAMERAS = ['iso', 'persp'];
+export const VALID_BIOMES = ['meadow', 'forest', 'city', 'coast', 'road', 'station', 'cliff'];
+export const VALID_ROOF_KINDS = ['tin', 'wood', 'concrete', 'glass'];
+export const VALID_ROOF_ZONE_KINDS = ['solid', 'canopy', 'overhang'];
+
+export const MAP_ENV = {
+  0: {
+    id: 0,
+    name: 'WNCORE Station 01',
+    skyYaw: 0,
+    camera: 'iso',
+    biome: 'station',
+    bounds: { x0: -36, x1: 36, z0: -36, z1: 36 },
+    debris: {
+      kinds: ['leaf', 'grass', 'twig', 'paper'],
+      tint: [
+        [0.34, 0.28, 0.20],
+        [0.28, 0.34, 0.22],
+        [0.58, 0.56, 0.50],
+      ],
+      density: 0.7,
+    },
+    // TODO(agents 3/6): populate lee zones behind relay station, depot, shed, cottage, and compound fence.
+    windShelter: [],
+    // TODO(agents 4/6): populate solid/overhang roof zones (cottage porch, depot awning, booth overhang).
+    roofZones: [],
+    // All 10 station interiors live on map 0. roofKind judged from exterior building art sprites.
+    // TODO(agent 5): refine window pos/size/facing and add window light cards for rooms lacking window art.
+    interiors: [
+      {
+        id: 'relay0',
+        name: 'Control room',
+        roofKind: 'concrete',
+        baseOpenness: 0.18,
+        windows: [
+          { pos: [-4.67, 2.2, -7.0], size: [2.2, 1.8], facing: [0, 0, -1] },
+          { pos: [-7.0, 2.2, 0.0], size: [2.2, 1.8], facing: [-1, 0, 0] },
+        ],
+        leaks: [{ pos: [3.2, -4.5], rate: 0.15 }],
+        door: { pos: [-7.0, 0, 4.67] },
+      },
+      {
+        id: 'relay1',
+        name: 'Equipment room',
+        roofKind: 'concrete',
+        baseOpenness: 0.12,
+        windows: [
+          { pos: [0.0, 2.2, -7.0], size: [2.2, 1.8], facing: [0, 0, -1] },
+        ],
+        leaks: [{ pos: [-1.2, -4.8], rate: 0.25 }],
+        door: { pos: [4.6, 0, 4.4] },
+      },
+      {
+        id: 'relay2',
+        name: 'Briefing office',
+        roofKind: 'concrete',
+        baseOpenness: 0.15,
+        windows: [
+          { pos: [4.67, 2.2, -7.0], size: [2.2, 1.8], facing: [0, 0, -1] },
+        ],
+        leaks: [{ pos: [2.8, -5.2], rate: 0.1 }],
+        door: { pos: [4.6, 0, 4.4] },
+      },
+      {
+        id: 'cottage',
+        name: "Operator's cottage",
+        // Timber cabin walls/floorboards; weathered corrugated panels over wood rafters.
+        roofKind: 'wood',
+        baseOpenness: 0.2,
+        windows: [
+          // TODO(agent 5): verify cottage window card positions against cottage wall sprites.
+          { pos: [-2.77, 2.0, -5.55], size: [1.8, 1.5], facing: [0, 0, -1] },
+          { pos: [-5.55, 2.0, -2.77], size: [1.8, 1.5], facing: [-1, 0, 0] },
+        ],
+        leaks: [],
+        door: { pos: [-4.2, 0, 2.77] },
+      },
+      {
+        id: 'booth',
+        name: 'Checkpoint booth',
+        // Flat poured-concrete slab roof with dish mount; wide glass service windows.
+        roofKind: 'concrete',
+        baseOpenness: 0.35,
+        windows: [
+          { pos: [-5.55, 2.1, -2.77], size: [2.6, 1.6], facing: [-1, 0, 0] },
+          { pos: [-5.55, 2.1, 2.77], size: [2.6, 1.6], facing: [-1, 0, 0] },
+        ],
+        leaks: [{ pos: [1.8, -4.4], rate: 0.12 }],
+        door: { pos: [2.77, 0, -4.05] },
+      },
+      {
+        id: 'wtower',
+        name: 'Pump room',
+        // Riveted sheet-metal conical tank roof and metal grating interior.
+        roofKind: 'tin',
+        baseOpenness: 0.12,
+        windows: [],
+        leaks: [
+          { pos: [-3.9, 2.4], rate: 0.45 },
+          { pos: [-0.9, 3.9], rate: 0.35 },
+        ],
+        door: { pos: [-2.53, 0, -3.55] },
+      },
+      {
+        id: 'shed',
+        name: 'Utility shed',
+        // Corrugated sheet-metal roof and walls.
+        roofKind: 'tin',
+        baseOpenness: 0.22,
+        windows: [],
+        leaks: [{ pos: [2.2, -3.6], rate: 0.2 }],
+        door: { pos: [-2.47, 0, -3.44] },
+      },
+      {
+        id: 'depot',
+        name: 'Maintenance depot',
+        // Corrugated rusty tin roof with raised roller bay shutter.
+        roofKind: 'tin',
+        baseOpenness: 0.38,
+        windows: [
+          { pos: [0.0, 2.4, -5.49], size: [4.0, 2.8], facing: [0, 0, -1] },
+        ],
+        leaks: [
+          { pos: [-3.4, -2.0], rate: 0.3 },
+          { pos: [3.8, 1.2], rate: 0.25 },
+        ],
+        door: { pos: [0.0, 0, -3.99] },
+      },
+      {
+        id: 'wtch',
+        name: 'Watchtower',
+        // Wooden lookout cab with hipped roof and panoramic observation windows/slits.
+        roofKind: 'wood',
+        baseOpenness: 0.45,
+        windows: [
+          { pos: [-2.74, 2.2, -5.49], size: [2.6, 1.5], facing: [0, 0, -1] },
+          { pos: [2.74, 2.2, -5.49], size: [2.6, 1.5], facing: [0, 0, -1] },
+          { pos: [-5.49, 2.2, -2.74], size: [2.4, 1.3], facing: [-1, 0, 0] },
+          { pos: [-5.49, 2.2, 2.74], size: [2.4, 1.3], facing: [-1, 0, 0] },
+        ],
+        leaks: [],
+        door: { pos: [2.74, 0, -2.74] },
+      },
+      {
+        id: 'ruin',
+        name: 'Collapsed building',
+        // Cracked concrete structure with collapsed roof opening to the sky.
+        roofKind: 'concrete',
+        baseOpenness: 0.75,
+        windows: [
+          { pos: [-6.07, 2.0, 3.03], size: [2.4, 2.0], facing: [-1, 0, 0] },
+          { pos: [-6.07, 2.0, -3.03], size: [2.8, 2.4], facing: [-1, 0, 0] },
+        ],
+        leaks: [
+          { pos: [-0.3, -1.2], rate: 0.85 },
+          { pos: [-3.0, 3.0], rate: 0.7 },
+          { pos: [-5.3, 3.6], rate: 0.5 },
+        ],
+        door: { pos: [3.03, 0, -4.57] },
+      },
+    ],
+    water: null,
+    rainFloor: 0,
+    groundWet: 0.25,
+    fogBase: 0.0135,
+    ambienceBed: 'station',
+  },
+
+  1: {
+    id: 1,
+    name: 'Silvan',
+    skyYaw: 0,
+    camera: 'iso',
+    biome: 'forest',
+    bounds: { x0: 884, x1: 1116, z0: -40, z1: 40 },
+    debris: {
+      kinds: ['leaf', 'twig', 'spore', 'petal'],
+      tint: [
+        [0.24, 0.34, 0.20],
+        [0.36, 0.27, 0.16],
+        [0.68, 0.78, 0.72],
+      ],
+      density: 1.0,
+    },
+    // TODO(agents 3/6): populate dense forest wind-shelter stands away from river clearings.
+    windShelter: [],
+    // TODO(agents 4/6): populate tree-canopy roofZones (kind:'canopy', factor ~0.28 matching forest air.shelter 0.72).
+    roofZones: [],
+    interiors: [],
+    water: { level: 0.03, reflect: true },
+    rainFloor: 0,
+    groundWet: 0.35,
+    fogBase: 0.0105,
+    ambienceBed: 'forest',
+  },
+
+  2: {
+    id: 2,
+    name: 'City',
+    skyYaw: 0,
+    camera: 'iso',
+    biome: 'city',
+    bounds: { x0: -150, x1: 150, z0: 706.4, z1: 1169 },
+    debris: {
+      kinds: ['paper', 'leaf', 'dust'],
+      tint: [
+        [0.66, 0.64, 0.58],
+        [0.32, 0.28, 0.22],
+        [0.48, 0.50, 0.54],
+      ],
+      density: 0.85,
+    },
+    // TODO(agents 3/6): populate city street-canyon lee zones along building blocks.
+    windShelter: [],
+    // TODO(agents 4/6): populate shop awnings and overhang zones.
+    roofZones: [],
+    interiors: [],
+    water: { level: -0.02, reflect: true },
+    rainFloor: 0,
+    groundWet: 0.30,
+    fogBase: 0.0100,
+    ambienceBed: 'city',
+  },
+
+  3: {
+    id: 3,
+    name: 'Overlook',
+    skyYaw: Math.PI,
+    camera: 'persp',
+    biome: 'cliff',
+    bounds: { x0: 1991.5, x1: 2008.5, z0: 2000.7, z1: 2014.8 },
+    debris: {
+      kinds: ['leaf', 'grass', 'twig'],
+      tint: [
+        [0.28, 0.34, 0.22],
+        [0.38, 0.30, 0.18],
+      ],
+      density: 0.8,
+    },
+    // TODO(agents 3/6): optional shelter near cliffside pines back from the rim.
+    windShelter: [],
+    // TODO(agents 4/6): optional overhanging bough canopy at trail entry.
+    roofZones: [],
+    interiors: [],
+    water: { level: -55.6, reflect: true },
+    rainFloor: -9,
+    groundWet: 0.20,
+    fogBase: 0.0031,
+    ambienceBed: 'cliff',
+  },
+
+  4: {
+    id: 4,
+    name: 'Meadow',
+    skyYaw: Math.PI,
+    camera: 'persp',
+    biome: 'meadow',
+    bounds: { x0: 2974, x1: 3026, z0: 2898, z1: 3034 },
+    debris: {
+      kinds: ['grass', 'petal', 'leaf', 'spore'],
+      tint: [
+        [0.34, 0.44, 0.24],
+        [0.84, 0.80, 0.62],
+        [0.76, 0.84, 0.72],
+      ],
+      density: 0.95,
+    },
+    // TODO(agents 3/6): optional lee strip along the far north tree line.
+    windShelter: [],
+    // Open meadow: no overhead roof zones.
+    roofZones: [],
+    interiors: [],
+    water: null,
+    rainFloor: 0,
+    groundWet: 0.25,
+    fogBase: 0.0035,
+    ambienceBed: 'meadow',
+  },
+
+  5: {
+    id: 5,
+    name: 'Wet road',
+    skyYaw: Math.PI,
+    camera: 'persp',
+    biome: 'road',
+    bounds: { x0: 3960, x1: 4040, z0: 3888, z1: 4030 },
+    debris: {
+      kinds: ['leaf', 'twig', 'petal'],
+      tint: [
+        [0.32, 0.26, 0.18],
+        [0.22, 0.32, 0.20],
+      ],
+      density: 0.9,
+    },
+    // TODO(agents 3/6): roadside tree-wall wind shelter.
+    windShelter: [],
+    // TODO(agents 4/6): overhanging canopy along the road (kind:'canopy', factor ~0.38 matching air.shelter 0.62).
+    roofZones: [],
+    interiors: [],
+    water: null,
+    rainFloor: 0,
+    groundWet: 0.85,
+    fogBase: 0.0080,
+    ambienceBed: 'road',
+  },
+
+  6: {
+    id: 6,
+    name: 'Embankment road',
+    skyYaw: Math.PI,
+    camera: 'persp',
+    biome: 'road',
+    bounds: { x0: 4960, x1: 5020, z0: 4880, z1: 5030 },
+    debris: {
+      kinds: ['grass', 'leaf', 'dust'],
+      tint: [
+        [0.38, 0.42, 0.24],
+        [0.46, 0.36, 0.22],
+      ],
+      density: 0.65,
+    },
+    // TODO(agents 3/6): optional lee shelter near the lone roadside tree.
+    windShelter: [],
+    // Open embankment road: no overhead roof zones.
+    roofZones: [],
+    interiors: [],
+    water: null,
+    rainFloor: 0,
+    groundWet: 0.25,
+    fogBase: 0.0030,
+    ambienceBed: 'road',
+  },
+};
+
+export function getMapEnv(mapId) {
+  return MAP_ENV[mapId] || MAP_ENV[0];
+}
+
+export function getInteriorEnv(mapId, interiorId) {
+  if (!interiorId) return null;
+  const m = getMapEnv(mapId);
+  if (!m || !Array.isArray(m.interiors)) return null;
+  for (let i = 0; i < m.interiors.length; i++) {
+    if (m.interiors[i].id === interiorId) return m.interiors[i];
+  }
+  return null;
+}
