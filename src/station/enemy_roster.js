@@ -178,6 +178,8 @@ export const ENEMY_PROFILES = {
     anchorMode: 'biggest_light',
     stickWithoutLight: true,
     anchorRange: 24,
+    reanchorRange: 14,
+    reanchorSec: 3,
     attackRange: 2.1,
     attackDur: 0.65,
     attackCool: 1.6,
@@ -739,7 +741,7 @@ export const ENEMY_PROFILES = {
     neverAttack: true,
     fadeApproachDist: 13.5,   // vanishes calmly if the Drifter tries to walk right up to it
     obsediaClip: 'obsedia_idle',
-    tellSfx: 'rustle',
+    tellSfx: 'static',
     noticeAnim: 'special',
     moveAnim: 'walk',
     chaseAnim: 'idle',

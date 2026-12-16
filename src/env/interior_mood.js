@@ -168,7 +168,9 @@ export function computeWindowLight(env, win, t = 0, out = _winOut) {
   const facingWeight = 0.74 + 0.26 * (0.5 + 0.5 * dotFace);
 
   // Tangential shear along the wall so floor beams sweep gently across the 24h cycle
-  const tang = hnx * facing[2] - hnz * facing[0];
+  // Rig tangents point along +x on the back wall and +z on the side wall.
+  // Project away from the key on either axis, including left-wall windows.
+  const tang = Math.abs(facing[2]) > Math.abs(facing[0]) ? -hnx : -hnz;
   const beamShear = clamp(tang * 0.58, -0.52, 0.52) * (1 - overcastFlat * 0.65);
 
   // Base light colour: noon neutral-warm -> sunset warm amber -> night cold blue -> rain flat grey
@@ -486,7 +488,7 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
   if (overcastFlat > 0.01) mixRgb(dsc, _winColorRain, overcastFlat * 0.8, dsc);
   if (isBlack) mixRgb(dsc, _winColorBlack, 0.85, dsc);
   if (flash > 0.005) mixRgb(dsc, _winColorFlash, clamp01(flash * 0.95), dsc);
-  const doorBaseVis = lerp(0.22 + 0.22 * (moon.illum || 0.5), 0.52, dayK) * (1 - overcastFlat * 0.32);
+  const doorBaseVis = lerp(0.22 + 0.22 * (moon.illum ?? 0.5), 0.52, dayK) * (1 - overcastFlat * 0.32);
   const doorSpillOpacity = clamp((doorBaseVis * (0.45 + 0.55 * open) + flash * 0.55) * (0.55 + 0.45 * cloudPass), 0, 0.78);
 
   out.openness = open;
@@ -724,6 +726,7 @@ const RAIN_GLASS_FRAG = `
 uniform float uTime, uRain, uWind, uFlash, uSeed;
 uniform vec3 uColor;
 varying vec2 vUv;
+float gaussian(float x){return exp(-x*x);}
 float h11(float p){return fract(sin(p*127.1+uSeed*31.7)*43758.5453);}
 float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7))+uSeed*17.3)*43758.5453);}
 void main(){
@@ -739,18 +742,18 @@ void main(){
   float ph=h11(ci+19.7);
   float ySlide=fract(p.y*1.6+uTime*spd+ph);
   // Running droplet head + thin wet trail behind it
-  float head=exp(-pow((ySlide-0.14)*16.0,2.0))*exp(-pow(fx*6.5,2.0));
-  float trail=smoothstep(0.14,0.82,ySlide)*(1.0-smoothstep(0.75,0.98,ySlide))*exp(-pow(fx*11.0,2.0))*0.42;
+  float head=gaussian((ySlide-0.14)*16.0)*gaussian(fx*6.5);
+  float trail=smoothstep(0.14,0.82,ySlide)*(1.0-smoothstep(0.75,0.98,ySlide))*gaussian(fx*11.0)*0.42;
   // Secondary finer drizzle layer
   float cols2=24.0;
   float ci2=floor(p.x*cols2+0.5);
   float fx2=fract(p.x*cols2+0.5)-0.5;
   float y2=fract(p.y*2.8+uTime*(0.9+0.6*h11(ci2+41.0))+h11(ci2+7.3));
-  float fine=exp(-pow((y2-0.18)*20.0,2.0))*exp(-pow(fx2*7.0,2.0))*0.55;
+  float fine=gaussian((y2-0.18)*20.0)*gaussian(fx2*7.0)*0.55;
   // Static beaded mist specks near edges
   float speck=step(0.92,h21(floor(uv*vec2(26.0,18.0))))*0.18;
   // Soft rectangular edge mask so streaks stay cleanly inside the glass frame
-  float edge=smoothstep(0.0,0.08,uv.x)*smoothstep(1.0,0.92,uv.x)*smoothstep(0.0,0.08,uv.y)*smoothstep(1.0,0.92,uv.y);
+  float edge=smoothstep(0.0,0.08,uv.x)*smoothstep(0.0,0.08,1.0-uv.x)*smoothstep(0.0,0.08,uv.y)*smoothstep(0.0,0.08,1.0-uv.y);
   float a=(head+trail+fine+speck)*edge*uRain*(0.62+uFlash*0.85);
   vec3 col=mix(vec3(0.72,0.82,0.94), uColor*1.25+vec3(0.22), 0.55)+vec3(uFlash*0.45);
   gl_FragColor=vec4(col, clamp(a,0.0,0.85));
@@ -790,10 +793,12 @@ function makeQuadGeo(T) {
  * volumetric shafts, doorway spill, optional open-roof sky pool, and shared dust motes to a room group.
  * Zero Three.js lights are created.
  */
-export function buildInteriorMoodRig(T, group, desc) {
+export function buildInteriorMoodRig(T, group, desc, halfX, halfZ) {
   if (!T || !group || !desc) return null;
   const A = getSharedAssets(T);
   const wins = Array.isArray(desc.windows) ? desc.windows : [];
+  // Floor and wall art do not write depth. Keep depth testing on these
+  // transparent overlays so opaque furniture and the player still occlude them.
   const winRigs = [];
 
   for (let i = 0; i < wins.length; i++) {
@@ -819,7 +824,6 @@ export function buildInteriorMoodRig(T, group, desc) {
       const cardMat = new T.MeshBasicMaterial({
         map: w.cardStyle === 'wood' ? A.cardWood : A.cardMetal,
         transparent: true,
-        depthTest: false,
         depthWrite: false,
         fog: false,
         side: T.DoubleSide,
@@ -839,7 +843,6 @@ export function buildInteriorMoodRig(T, group, desc) {
       color: new T.Color(0.5, 0.6, 0.8),
       transparent: true,
       opacity: 0.25,
-      depthTest: false,
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
@@ -858,7 +861,6 @@ export function buildInteriorMoodRig(T, group, desc) {
       blending: T.AdditiveBlending,
       transparent: true,
       opacity: 0.35,
-      depthTest: false,
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
@@ -888,7 +890,6 @@ export function buildInteriorMoodRig(T, group, desc) {
         fragmentShader: RAIN_GLASS_FRAG,
         transparent: true,
         blending: T.AdditiveBlending,
-        depthTest: false,
         depthWrite: false,
         side: T.DoubleSide,
       });
@@ -910,7 +911,6 @@ export function buildInteriorMoodRig(T, group, desc) {
       blending: T.AdditiveBlending,
       transparent: true,
       opacity: 0.28,
-      depthTest: false,
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
@@ -928,7 +928,6 @@ export function buildInteriorMoodRig(T, group, desc) {
       blending: T.AdditiveBlending,
       transparent: true,
       opacity: 0.08,
-      depthTest: false,
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
@@ -941,6 +940,7 @@ export function buildInteriorMoodRig(T, group, desc) {
     winRigs.push({
       def: w,
       wx, wy, wz, sw, sh, inX, inZ, tx, tz,
+      wallHalfWidth: isBackWall ? halfX : halfZ,
       cardMesh,
       tintMesh, tintMat,
       glowMesh, glowMat,
@@ -965,7 +965,6 @@ export function buildInteriorMoodRig(T, group, desc) {
       blending: T.AdditiveBlending,
       transparent: true,
       opacity: 0.2,
-      depthTest: false,
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
@@ -986,7 +985,6 @@ export function buildInteriorMoodRig(T, group, desc) {
       blending: T.AdditiveBlending,
       transparent: true,
       opacity: 0.22,
-      depthTest: false,
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
@@ -1018,12 +1016,11 @@ export function buildInteriorMoodRig(T, group, desc) {
     const mMat = new T.PointsMaterial({
       map: A.mote,
       color: new T.Color(1.0, 0.92, 0.74),
-      size: 0.22,
+      size: 2, // pixel units with sizeAttenuation disabled
       sizeAttenuation: false,
       blending: T.AdditiveBlending,
       transparent: true,
       opacity: 0,
-      depthTest: false,
       depthWrite: false,
       fog: false,
     });
@@ -1036,6 +1033,16 @@ export function buildInteriorMoodRig(T, group, desc) {
   }
 
   return { id: desc.id, desc, winRigs, doorSpill, roofPool, motes };
+}
+
+// A long, oblique sunset beam from a corner window can extend through the
+// adjacent wall. End the trapezoid (and attached dust and shaft) at that wall.
+export function floorBeamReach(win, wallHalfWidth, { beamLength, beamShear }) {
+  if (!beamShear || !Number.isFinite(wallHalfWidth)) return beamLength;
+  const along = Math.abs(win.facing[2]) > Math.abs(win.facing[0]) ? win.pos[0] : win.pos[2];
+  const farHalfWidth = win.size[0] * 0.52 * 1.18;
+  const clearance = wallHalfWidth - farHalfWidth - along * Math.sign(beamShear);
+  return clamp(clearance / Math.abs(beamShear), 0, beamLength);
 }
 
 /**
@@ -1081,7 +1088,7 @@ export function updateInteriorMoodRig(rig, env, mood, t) {
     // 5. Dynamic sheared floor beam trapezoid
     const halfW = wr.sw * 0.52;
     const farHalfW = halfW * 1.18;
-    const len = wl.beamLength;
+    const len = floorBeamReach(wr.def, wr.wallHalfWidth, wl);
     const shear = wl.beamShear * len;
     const nOff = 0.22; // start just inside the wall baseboard
     const nx0 = wr.wx + wr.inX * nOff - wr.tx * halfW;

@@ -4,8 +4,11 @@
 // Contract frozen in docs/ENV_CONTRACT.md (ATMOSPHERE_PLAN.md §3.1 & §10).
 // Pure ES module: works in browser and Node.js without Three.js; zero per-frame allocations.
 
+import { cfFbm, octavesForTier } from './cloud_field.js';
 import { rotateDomeDir } from '../station/day_night.js';
-import { getMapEnv, getInteriorEnv } from './maps_env.js';
+import { getMapEnv, getInteriorEnv, resolveInteriorId } from './maps_env.js';
+import { updateExposure } from './exposure.js';
+export { resolveInteriorId };
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -42,42 +45,20 @@ function setNormalized(x, y, z, out) {
   return out;
 }
 
-// Fast, deterministic 2D value-noise FBM for default ENV.cloud.density(u, v, t).
-// Agent 1 (cloud_field.js) may replace the implementation via setCloudDensityFn().
-function hash2(ix, iy) {
-  const s = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
-  return s - Math.floor(s);
-}
+// Integrate the downwind displacement once per tick. Multiplying absolute time by
+// a turning wind vector makes the entire cloud field jump as a session gets longer.
+// The ground shader and shaft samples share the same permutation noise and offset.
+export const CLOUD_NOISE_SCALE = 2.2;
+let cloudTime = 0;
 
-function valueNoise2(x, y) {
-  const ix = Math.floor(x), iy = Math.floor(y);
-  const fx = x - ix, fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx);
-  const uy = fy * fy * (3 - 2 * fy);
-  const a = hash2(ix, iy);
-  const b = hash2(ix + 1, iy);
-  const c = hash2(ix, iy + 1);
-  const d = hash2(ix + 1, iy + 1);
-  return lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
-}
-
-export function defaultCloudDensity(u, v, t = 0) {
-  const cov = clamp01(ENV.cloud.coverage);
+export function defaultCloudDensity(u, v, t = cloudTime) {
+  const c = ENV.cloud;
+  const cov = clamp01(c.coverage);
   if (cov <= 0.001) return 0;
-  const advX = ENV.cloud.dirx * ENV.cloud.speed * t;
-  const advZ = ENV.cloud.dirz * ENV.cloud.speed * t;
-  const px = u * 2.2 + advX;
-  const pz = v * 2.2 + advZ;
-  const oct = ENV.quality.tier === 0 ? 1 : ENV.quality.tier === 1 ? 3 : 4;
-  let sum = 0, amp = 0.5, norm = 0, fx = px, fz = pz;
-  for (let i = 0; i < oct; i++) {
-    sum += amp * valueNoise2(fx, fz);
-    norm += amp;
-    fx = fx * 2.03 + 7.3;
-    fz = fz * 2.03 + 7.3;
-    amp *= 0.5;
-  }
-  const fbm = norm > 0 ? sum / norm : 0.5;
+  const ahead = (t - cloudTime) * c.speed;
+  const px = u * CLOUD_NOISE_SCALE - c.offsetX - c.dirx * ahead;
+  const pz = v * CLOUD_NOISE_SCALE - c.offsetZ - c.dirz * ahead;
+  const fbm = cfFbm(px, pz, octavesForTier(ENV.quality.tier));
   const lo = 0.76 - cov * 0.68;
   const hi = 0.97 - cov * 0.55;
   return smoothstep(lo, hi, fbm + cov * 0.28);
@@ -140,8 +121,9 @@ export const ENV = {
   },
   cloud: {
     coverage: 0.1,
-    density(u, v, t = 0) { return _cloudDensityImpl(u, v, t); },
+    density(u, v, t = cloudTime) { return _cloudDensityImpl(u, v, t); },
     speed: 0.022,
+    offsetX: 0, offsetZ: 0,
     dirx: 1,
     dirz: 0,
     underlit: [0.56, 0.42, 0.32],
@@ -166,6 +148,7 @@ export const ENV = {
   exposure: {
     outdoors: 1,
     roofed: 0,
+    lee: 0,
     wetFall: 0,
     windChill: 0,
     sky: 1,
@@ -217,32 +200,6 @@ export function unregisterSkyEvent(id) {
 export function clearSkyEvents() {
   _skyEvents.length = 0;
   ENV.events.length = 0;
-}
-
-export function resolveInteriorId(room, building) {
-  if (room === null || room === undefined || room < 0) return null;
-  if (room === 9) return building || null;
-  return 'relay' + room;
-}
-
-function pointInZone(px, pz, zone) {
-  if (!zone) return false;
-  if (zone.box) {
-    const b = zone.box;
-    if (Array.isArray(b)) return px >= b[0] && px <= b[2] && pz >= b[1] && pz <= b[3];
-    return px >= b.x0 && px <= b.x1 && pz >= b.z0 && pz <= b.z1;
-  }
-  if (Array.isArray(zone.poly) && zone.poly.length >= 3) {
-    let inside = false;
-    const p = zone.poly;
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1];
-      const hit = ((zi > pz) !== (zj > pz)) && (px < ((xj - xi) * (pz - zi)) / ((zj - zi) || 1e-9) + xi);
-      if (hit) inside = !inside;
-    }
-    return inside;
-  }
-  return false;
 }
 
 function deriveQualityTier(q) {
@@ -406,7 +363,7 @@ export function updateEnv(dt, t, ctx = null) {
   mixRgb(ENV.cloud.underlit, _oUnder, clamp01(Math.max(rain, smoothstep(0.55, 1, cloudCov) * 0.7)), ENV.cloud.underlit);
   mixRgb(ENV.cloud.underlit, _blkSky, black * 0.9, ENV.cloud.underlit);
 
-  // ---- Interior & Exposure (baseline defaults; refined by Agents 5 & 6) ----
+  // ---- Interior & exposure at the player ----
   const room = Number.isFinite(c.room) ? c.room : -1;
   const building = c.building || null;
   const indoors = room >= 0;
@@ -419,41 +376,10 @@ export function updateEnv(dt, t, ctx = null) {
     const winCount = desc && Array.isArray(desc.windows) ? desc.windows.length : 0;
     _interiorState.windowView = winCount > 0 ? clamp01(0.35 * winCount) : 0;
     ENV.interior = _interiorState;
-
-    ENV.exposure.outdoors = 0;
-    ENV.exposure.roofed = 1;
-    ENV.exposure.wetFall = 0;
-    ENV.exposure.windChill = 0;
-    ENV.exposure.sky = 0;
   } else {
     ENV.interior = null;
-    let roofFactor = 0;
-    let shelterFactor = 0;
-    const px = c.player && Number.isFinite(c.player.x) ? c.player.x : 0;
-    const pz = c.player && Number.isFinite(c.player.z) ? c.player.z : 0;
-    if (Array.isArray(mapEnv.roofZones)) {
-      for (let i = 0; i < mapEnv.roofZones.length; i++) {
-        const z = mapEnv.roofZones[i];
-        if (pointInZone(px, pz, z)) roofFactor = Math.max(roofFactor, clamp01(z.factor ?? 1));
-      }
-    }
-    if (Array.isArray(mapEnv.windShelter)) {
-      for (let i = 0; i < mapEnv.windShelter.length; i++) {
-        const z = mapEnv.windShelter[i];
-        if (pointInZone(px, pz, z)) shelterFactor = Math.max(shelterFactor, clamp01(z.factor ?? 0.5));
-      }
-    }
-    const effWindChill = clamp01(
-      (windSpeed / 3.5) * 0.55 * (1 - shelterFactor) +
-      (1 - (tod && Number.isFinite(tod.daylight) ? tod.daylight : 0.5)) * 0.30 +
-      rain * (1 - roofFactor) * 0.35
-    );
-    ENV.exposure.outdoors = 1;
-    ENV.exposure.roofed = roofFactor;
-    ENV.exposure.wetFall = clamp01(rain * (1 - roofFactor));
-    ENV.exposure.windChill = effWindChill;
-    ENV.exposure.sky = clamp01(1 - roofFactor);
   }
+  updateExposure(ENV, c);
 
   // ---- Sky Event Layer (ATMOSPHERE_PLAN.md §10) ----
   ENV.events.length = 0;
@@ -471,5 +397,9 @@ export function updateEnv(dt, t, ctx = null) {
     }
   }
 
+  cloudTime = timeSec;
+  const travel = Math.max(0, dt || 0) * ENV.cloud.speed;
+  ENV.cloud.offsetX += ENV.cloud.dirx * travel;
+  ENV.cloud.offsetZ += ENV.cloud.dirz * travel;
   return ENV;
 }

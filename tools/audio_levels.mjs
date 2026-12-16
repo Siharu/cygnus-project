@@ -57,10 +57,10 @@ const SCENARIOS = [
   {
     label: 'Doorway (depot door ajar)',
     params: {
-      env: makeEnv({ indoors: true, interiorId: 'depot', roofKind: 'tin', openness: 0.55 }),
+      env: makeEnv({ indoors: true, interiorId: 'depot', roofKind: 'tin', openness: depotDesc.baseOpenness }),
       map: 0,
       interiorDesc: depotDesc,
-      localPos: { x: 0.0, z: -3.6 }, // right at depot door [0, 0, -3.99]
+      localPos: { x: depotDesc.door.pos[0], z: depotDesc.door.pos[2] + 0.4 },
       surface: 'concrete',
       mastDist: 6,
     },

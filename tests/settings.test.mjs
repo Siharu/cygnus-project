@@ -117,3 +117,15 @@ test('shared settings_ui actions handle two-step reset, toggles, and rebinding',
   assert.equal(reb.ok, true);
   assert.equal(s.keys.roll, 'KeyZ');
 });
+
+test('atmosphere detail migrates to automatic and persists independently of weather density', () => {
+  const settings = core.cloneSettings({ qWeather: 0.6 });
+  assert.equal(settings.envTier, -1);
+  for (const tier of [0, 1, 2]) {
+    sui.applySettingAction(settings, 'val:envTier:' + tier, {});
+    assert.equal(core.cloneSettings(settings).envTier, tier);
+    assert.equal(settings.qWeather, 0.6);
+  }
+  sui.applySettingAction(settings, 'reset', { confirmReset: true });
+  assert.equal(settings.envTier, -1);
+});

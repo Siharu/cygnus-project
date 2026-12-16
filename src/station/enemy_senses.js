@@ -107,6 +107,9 @@ export function pointInPoly(x, z, poly) {
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const xi = poly[i][0], zi = poly[i][1];
     const xj = poly[j][0], zj = poly[j][1];
+    // Fence lines and corners belong to the safe side, including east and south edges.
+    if ((x - xi) * (zj - zi) === (z - zi) * (xj - xi)
+      && (x - xi) * (x - xj) <= 0 && (z - zi) * (z - zj) <= 0) return true;
     const intersect = ((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / (zj - zi) + xi);
     if (intersect) inside = !inside;
   }
@@ -124,10 +127,10 @@ export function inSafeZones(x, z, safeZones) {
 // Project (x, z) onto the nearest edge outside a polygon, pushed outward by margin.
 function nearestEdgePoint(x, z, poly) {
   let bestX = x, bestZ = z, bestD2 = Infinity;
-  let outNx = 0, outNz = 1;
+  let outNx = 0, outNz = 1, area = 0;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const ax = poly[j][0], az = poly[j][1];
-    const bx = poly[i][0], bz = poly[i][1];
+    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    area += ax * bz - bx * az;
     const dx = bx - ax, dz = bz - az;
     const l2 = dx * dx + dz * dz;
     if (l2 < 1e-8) continue;
@@ -135,17 +138,24 @@ function nearestEdgePoint(x, z, poly) {
     const px = ax + dx * t, pz = az + dz * t;
     const ex = x - px, ez = z - pz;
     const d2 = ex * ex + ez * ez;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      bestX = px; bestZ = pz;
-      const len = Math.sqrt(l2);
-      // Test both normals; pick the one that steps outside the polygon.
-      const n1x = dz / len, n1z = -dx / len;
-      const probe1 = !pointInPoly(px + n1x * 0.25, pz + n1z * 0.25, poly);
-      outNx = probe1 ? n1x : -n1x;
-      outNz = probe1 ? n1z : -n1z;
+    if (d2 >= bestD2) continue;
+    bestD2 = d2;
+    bestX = px; bestZ = pz;
+    const len = Math.sqrt(l2);
+    outNx = dz / len;
+    outNz = -dx / len;
+    if (t === 0 || t === 1) {
+      // At a concave corner, a single edge normal lands ON the other
+      // fence. Move along the bisector so the whole margin stays outside.
+      const [qx, qz] = poly[t === 0 ? (j + poly.length - 1) % poly.length : (i + 1) % poly.length];
+      const scale = (t === 0 ? -1 : 1) / (Math.hypot(qx - px, qz - pz) || 1);
+      outNx += (qz - pz) * scale;
+      outNz -= (qx - px) * scale;
+      const n = Math.hypot(outNx, outNz) || 1;
+      outNx /= n; outNz /= n;
     }
   }
+  if (area < 0) { outNx *= -1; outNz *= -1; }
   return { x: bestX, z: bestZ, nx: outNx, nz: outNz };
 }
 
@@ -273,6 +283,7 @@ export function createMemory(homeX = 0, homeZ = 0) {
   return {
     alert: 'idle',
     noticeT: 0,
+    warned: false,
     loseT: 0,
     searchT: 0,
     searchPhase: 0,
@@ -327,6 +338,7 @@ export function stepAlert(mem, sense, profile, dt, {
     if (sensed) {
       mem.alert = 'notice';
       mem.noticeT = tellSec;
+      mem.warned = false;
       mem.loseT = 0;
     } else if (mem.alert === 'return' && homeDist < 0.9) {
       mem.alert = 'idle';
@@ -351,6 +363,7 @@ export function stepAlert(mem, sense, profile, dt, {
       mem.loseT = 0;
       if (mem.noticeT <= 0) {
         mem.alert = 'chase';
+        mem.warned = true;
         mem.loseT = 0;
       }
     }
@@ -378,8 +391,10 @@ export function stepAlert(mem, sense, profile, dt, {
     }
   } else if (mem.alert === 'search') {
     if (sensed) {
-      // Re-acquired during active search -> back into chase immediately (already warned & searching)
-      mem.alert = 'chase';
+      // Only skip the tell after a chase. A scream may alert an idle actor
+      // and a player may have slipped away before the first tell finished.
+      mem.alert = mem.warned ? 'chase' : 'notice';
+      if (!mem.warned) mem.noticeT = tellSec;
       mem.loseT = 0;
       mem.sweeps = null;
     } else {
@@ -393,6 +408,7 @@ export function stepAlert(mem, sense, profile, dt, {
       }
       if (mem.searchT <= 0) {
         mem.alert = 'return';
+        mem.warned = false;
         mem.sweeps = null;
       }
     }

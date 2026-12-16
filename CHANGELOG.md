@@ -3,6 +3,11 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## Unreleased — feature/env-bundle
+- Connected lighting, moving storm fronts, room weather, sound, the field chart and creature senses to the same environment state. Added atmosphere quality in Display settings.
+- Added wetness, warmth, shelter and recovery. Save format 4 migrates older saves.
+- Added creature memory, patrols outside the safe station boundary, and a non-attacking seafront sighting.
+
 ## [2026-12-16] — Wave 2 fixes: moonlight shafts, companion assets (`integration/wave2-merge`)
 - **FIX, moonlight shafts did not point at the moon.** On maps 3-6 every shaft got one shared lean (`tilt`, from the camera's right vector and the light's *ground* direction only), so they all leaned the same ~4 degrees whatever the moon did on screen; measured 25-53 degrees off the moon. Each shaft now gets its own screen angle from `shaftAim()` (`atmos_fx.js`): the foot and the light direction are projected through the live camera matrix, so parallel rays meet at the light's own vanishing point. Shafts also respawn if they end up behind the camera, fade out as the light leaves the view, and stop at the light instead of running past it. After the fix every shaft axis passes within 0.4 px of the moon's rendered position, at several hours and camera angles.
 - **FIX, moonlight rays under a clear sky.** At night the shafts now only show where cloud or mist scatters the moonlight (`WX.cloud`), so none on a clear night.

@@ -3,23 +3,33 @@
 // Routes directional light, sprite shadow angle, ground shadows, post-shader sun-side falloff,
 // wind-advected cloud shadows, and cloud-gap-gated light shafts through ENV.key + ENV.cloud + ENV.wind.
 // Respects ENV.events automatically (reads mutated ENV fields; never hardcodes special cases).
-// Pure ES module (zero Three.js import required; zero per-frame allocations).
+// Pure ES module with no Three.js import.
 
+import { CLOUD_FIELD_GLSL, octavesForTier } from './cloud_field.js';
+import { CLOUD_NOISE_SCALE } from './env.js';
+import { getMapEnv } from './maps_env.js';
 import { shaftAim, shaftAimOrtho } from '../station/atmos_fx.js';
 
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const smoothstep = (e0, e1, x) => smooth((x - e0) / (e1 - e0));
 
-// Shared cloud-plane geometry linking ENV.cloud.density (shaft gaps) and post-shader cloud shadows.
-// World-space scale 1/38 matches defaultCloudDensity's *2.2 factor -> ~17.3 world units/cell (same as post shader /17).
-export const CLOUD_ALT = 42;
+// Project each beam foot and ground pixel onto the same advected layer.
+export const CLOUD_ALT = 18;
 export const CLOUD_UV_SCALE = 1 / 38;
 export const CLOUD_GAP_STEP = 0.28;
-export const CLOUD_SHADOW_ALT = 18;
-export const CLOUD_ADVECT_SCALE = 3.8; // matches ~0.084 UV/s at baseline wind=1 (speed=0.022)
 export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
+
+// Mirrors defaultCloudDensity in env.js. The warped prototype sky remains separate.
+export const CLOUD_SHADOW_GLSL = `
+${CLOUD_FIELD_GLSL}
+uniform float uCldOct;
+float groundCloud(vec2 ground) {
+  vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE * CLOUD_NOISE_SCALE} - uCldOff;
+  float noiseValue = cfFbm(uv, uCldOct);
+  return smoothstep(.76 - uCldCov * .68, .97 - uCldCov * .55, noiseValue + uCldCov * .28);
+}
+`;
 
 /**
  * Evaluates whether a world point (worldX, worldZ) sits beneath a cloud gap along ENV.key.dir:
@@ -30,8 +40,7 @@ export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
 export function sampleCloudGap(env, worldX, worldZ, t = 0) {
   if (!env || !env.cloud || !env.key || !env.key.dir) return 0;
   const cov = clamp01(env.cloud.coverage ?? 0);
-  const clearGate = smoothstep(CLEAR_SKY_CLOUD_FLOOR, 0.28, cov);
-  if (clearGate <= 1e-5) return 0;
+  if (cov <= CLEAR_SKY_CLOUD_FLOOR || cov >= 0.96) return 0;
 
   const dir = env.key.dir;
   if (!(dir.y > 0.01)) return 0;
@@ -39,7 +48,7 @@ export function sampleCloudGap(env, worldX, worldZ, t = 0) {
   if (typeof densityFn !== 'function') return 0;
 
   // Project ground point up along key light ray to cloud layer
-  const invY = 1 / Math.max(0.22, dir.y);
+  const invY = 1 / Math.max(0.25, dir.y);
   const u0 = (worldX + dir.x * CLOUD_ALT * invY) * CLOUD_UV_SCALE;
   const v0 = (worldZ + dir.z * CLOUD_ALT * invY) * CLOUD_UV_SCALE;
 
@@ -60,7 +69,7 @@ export function sampleCloudGap(env, worldX, worldZ, t = 0) {
   const border = smoothstep(0.24, 0.72, neighborMax);
   const contrast = smoothstep(0.05, 0.28, neighborMax - d0);
 
-  return clamp01(clearGate * bright * border * contrast);
+  return clamp01(bright * border * contrast);
 }
 
 /**
@@ -122,9 +131,9 @@ export function computeKeyLightState(env, opts = null, out = null) {
   o.shadowAng = Math.atan2(-dz, -dx);
   o.shadowAng2 = Math.atan2(dz, -dx);
 
-  const flash = clamp01(env && env.wx ? env.wx.flash : 0);
-  const rain = clamp01(env && env.wx ? env.wx.rain : 0);
-  const mist = clamp01(env && env.wx ? env.wx.mist : 0);
+  const flash = clamp01(env?.wx?.flash ?? 0);
+  const rain = clamp01(env?.wx?.rain ?? 0);
+  const mist = clamp01(env?.wx?.mist ?? 0);
   const cov = clamp01(env && env.cloud ? env.cloud.coverage : 0);
   const wxSun = wx && Number.isFinite(wx.sun) ? clamp01(wx.sun) : clamp01(1 - cov * 0.65 - rain * 0.3);
   const wxHemi = wx && Number.isFinite(wx.hemi) ? wx.hemi : 1;
@@ -145,8 +154,10 @@ export function computeKeyLightState(env, opts = null, out = null) {
   // Scene light intensities (preserves Station 01 relay balance; unified across maps 3-6)
   const keyI = Math.max(0, key && Number.isFinite(key.intensity) ? key.intensity : 0);
   if (outd) {
-    const hemiScale = mapId === 0 ? 0.96 : 1.12;
-    const dlScale = mapId === 0 ? 1.0 : mapId <= 2 ? 1.26 : 0.96;
+    const profile = getMapEnv(mapId);
+    const station = profile.biome === 'station';
+    const hemiScale = station ? 0.96 : 1.12;
+    const dlScale = station ? 1.0 : profile.camera === 'iso' ? 1.26 : 0.96;
     o.hemiIntensity = hemiScale * todHemiI * wxHemi + flash * 1.2;
     o.dlIntensity = dlScale * keyI + flash * 1.6;
   } else {
@@ -165,7 +176,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
   o.cloudShadowStrength = outd ? clBody * clClear * clSolid * clRain * handoverK : 0;
 
   // Cloud shadow horizontal projection along key light direction (capped to avoid horizon stretch)
-  const projScale = Math.min(4.0, 1 / Math.max(0.25, dy)) * CLOUD_SHADOW_ALT * handoverK;
+  const projScale = CLOUD_ALT / Math.max(0.25, dy);
   o.cloudProjX = dx * projScale;
   o.cloudProjZ = dz * projScale;
 
@@ -177,12 +188,12 @@ export function computeKeyLightState(env, opts = null, out = null) {
   const bodyMul = isMoon ? 0.88 : (0.55 + 0.55 * daylight);
   const eventShaftScale = key && Number.isFinite(key.shaftScale) ? Math.max(0, key.shaftScale) : 1;
   o.shaftBase = outd
-    ? clamp01(shStr * clClear * weatherShaft * bodyMul * (1 - rain) * (1 + mist * 0.45) * eventShaftScale)
+    ? clamp01(shStr * clClear * clSolid * weatherShaft * bodyMul * (1 - rain) * (1 + mist * 0.45) * eventShaftScale)
     : 0;
 
   // Shaft tint: blends base TOD shaft colour with ENV.key.color so ENV.events tint shafts naturally
   const hasEvents = env && Array.isArray(env.events) && env.events.length > 0;
-  if (tod && tod.shaftC && !hasEvents) {
+  if (Number.isFinite(tod?.shaftC?.r) && !hasEvents) {
     o.shaftColor[0] = tod.shaftC.r;
     o.shaftColor[1] = tod.shaftC.g;
     o.shaftColor[2] = tod.shaftC.b;
@@ -197,29 +208,20 @@ export function computeKeyLightState(env, opts = null, out = null) {
 }
 
 /**
- * Stateful per-frame lighting controller owned by main.js (zero per-frame allocations).
+ * Stateful per-frame lighting controller owned by main.js.
  */
 export function createLightSystem() {
   const state = computeKeyLightState(null);
   const _shA = {};
-  let cldOffX = 0;
-  let cldOffZ = 0;
 
   return {
     state,
 
     /**
-     * Advances integrated cloud advection from ENV.wind + ENV.cloud and updates dl & hemi lights.
+     * Updates directional and hemisphere lights from the shared key.
      */
     updateLights(dt, t, { env, tod, wx, map, outd, dl, hemi }) {
       computeKeyLightState(env, { outd, map, tod, wx }, state);
-
-      // Integrate cloud shadow advection in world downwind direction (smooth even if wind turns)
-      if (dt > 0 && env && env.cloud) {
-        const sp = (env.cloud.speed || 0.022) * CLOUD_ADVECT_SCALE;
-        cldOffX = (cldOffX - (env.cloud.dirx || 0) * sp * dt) % 256;
-        cldOffZ = (cldOffZ - (env.cloud.dirz || 0) * sp * dt) % 256;
-      }
 
       if (dl && hemi) {
         if (outd) {
@@ -232,8 +234,7 @@ export function createLightSystem() {
           dl.color.setRGB(state.color[0], state.color[1], state.color[2]);
           hemi.intensity = state.hemiIntensity;
           dl.intensity = state.dlIntensity;
-          const elevY = Math.max(8, tod && Number.isFinite(tod.sunY) ? tod.sunY : 10 + 26 * state.dlDir.y);
-          dl.position.set(state.dlDir.x * 26, elevY, state.dlDir.z * 26);
+          dl.position.set(state.dlDir.x * 26, state.dlDir.y * 26, state.dlDir.z * 26);
         } else {
           hemi.intensity = 0.5;
           dl.intensity = 0.4;
@@ -273,10 +274,11 @@ export function createLightSystem() {
     updatePostCloud({ env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt }) {
       if (!pu || !cam) return;
       const per = view > 0 && !hang;
-      const on = outd && (per || (map <= 2 && !(view > 0) && !!cam.isOrthographicCamera));
+      const on = outd && !hang && (per || cam.isOrthographicCamera);
       pu.ck.value = on ? state.cloudShadowStrength : 0;
       pu.uPer.value = on && per ? 1 : 0;
-      if (pu.uCldOff) pu.uCldOff.value.set(cldOffX, cldOffZ);
+      if (pu.uCldOff) pu.uCldOff.value.set(env.cloud.offsetX, env.cloud.offsetZ);
+      if (pu.uCldOct) pu.uCldOct.value = octavesForTier(env.quality?.tier);
       if (pu.uCldKey) pu.uCldKey.value.set(state.cloudProjX, state.cloudProjZ);
       if (pu.uCldCov) pu.uCldCov.value = env && env.cloud ? clamp01(env.cloud.coverage) : 0.1;
       if (pu.uGndY) pu.uGndY.value = Number.isFinite(el) ? el : 0;
@@ -309,7 +311,15 @@ export function createLightSystem() {
       const sr = state.shaftColor[0], sg = state.shaftColor[1], sb = state.shaftColor[2];
       const ce = cam.matrixWorld.elements;
 
-      if (view > 0 && outd && map >= 3) {
+      // The same sprites serve the city seafront, the low-camera maps and the
+      // isometric maps. Forest-only lights remain anchored to their clearings.
+      for (let i = 0; i < SHAFT.length; i++) {
+        const q = SHAFT[i];
+        q.s.visible = outd && base > .001 && (i < NATM || getMapEnv(map).biome === 'forest');
+        if (!q.s.visible) q.s.material.opacity = 0;
+      }
+      if (base <= .001 || !outd) return;
+      if (view > 0) {
         cam.getWorldDirection(cdir);
         const tanH = Math.tan(pv.fov * 0.00872665);
         const fwdAng = Math.atan2(cdir.z, cdir.x);
@@ -317,10 +327,10 @@ export function createLightSystem() {
         for (const q of SHAFT) {
           if (ai++ >= NATM) break;
           const sp = q.s.position;
-          const needSpawn = !q.p || (sp.x - P.x) ** 2 + (sp.z - P.z) ** 2 > 3600 || !q.pm || q.pm !== map
+          const needSpawn = q.pm !== map || (sp.x - P.x) ** 2 + (sp.z - P.z) ** 2 > 3600
             || (sp.x - ce[12]) * cdir.x + (sp.y - ce[13]) * cdir.y + (sp.z - ce[14]) * cdir.z < 0.5;
           if (needSpawn) {
-            q.pm = map; q.p = 1;
+            q.pm = map;
             // Pick best candidate among 6 angles so shafts preferentially sit at real cloud gaps
             let bestX = P.x, bestZ = P.z, bestGap = -1;
             for (let tries = 0; tries < 6; tries++) {
@@ -351,25 +361,30 @@ export function createLightSystem() {
       } else {
         // Isometric / orthographic maps (0-2): project ENV.key.dir into screen space via shaftAimOrtho
         const A = shaftAimOrtho(_shA, ce, lx, ly, lz);
-        for (const q of SHAFT) {
+        for (let i = 0; i < SHAFT.length; i++) {
+          const q = SHAFT[i];
+          if (!q.s.visible) continue;
+          const sp = q.s.position;
+          if (i < NATM) {
+            // Repeat world-fixed anchors beyond the viewport. Without rebasing,
+            // returning from a perspective map leaves every shaft kilometres away.
+            const x = Math.sin(q.ph) * 36, z = Math.cos(2.7 * q.ph) * 36;
+            sp.x = x + 72 * Math.round((P.x - x) / 72);
+            sp.z = z + 72 * Math.round((P.z - z) / 72);
+            sp.y = zn?.elev?.(sp.x, sp.z) || 0;
+            q.pm = null;
+          }
           if (q.h0) { q.s.scale.set(q.w0, q.h0, 1); q.s.center.y = 0.2; q.h0 = 0; }
           q.s.material.color.setRGB(sr, sg, sb);
           q.s.material.rotation = A.ang;
-          if (!outd || view || !A.ok || base <= 0.001) {
+          if (!A.ok) {
             q.s.material.opacity = 0;
           } else {
-            const sp = q.s.position;
             const gap = sampleCloudGap(env, sp.x, sp.z, t);
             q.s.material.opacity = q.b * 3.8 * (0.65 + 0.35 * Math.sin(t * 0.5 + q.ph)) * base * A.front * gap;
           }
         }
-        if (NATM && map < 3) {
-          let ai = 0;
-          for (const q of SHAFT) { if (ai++ >= NATM) break; q.pm = 0; }
-        }
       }
     },
-
-    getCloudOffset() { return { x: cldOffX, z: cldOffZ }; },
   };
 }

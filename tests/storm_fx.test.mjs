@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { createRequire } from 'node:module';
+import { createWeather } from '../src/station/weather.js';
 import assert from 'node:assert/strict';
 import {
   ENV,
@@ -12,6 +14,7 @@ import { MAP_ENV, MAP_IDS } from '../src/env/maps_env.js';
 import { createDayNight } from '../src/station/day_night.js';
 import { windUniforms, windSway, GUST_GLSL } from '../src/station/wind.js';
 import {
+  createStormFx,
   MAX_DEBRIS_INSTANCES,
   QUALITY_PARTICLE_SCALE,
   DEBRIS_KIND_ID,
@@ -280,4 +283,74 @@ test('storm module reads ENV.events overrides without hardcoding special sky eve
   const ovCleared = readStormEventOverrides(ENV);
   assert.equal(ovCleared.windMul, 1);
   assert.equal(ovCleared.noRainbow, false);
+});
+
+test('cloud strikes stay in the forward half of each map’s rotated sky', () => {
+  const tod = createDayNight({ search: '' });
+  tod.update(0, WX_STORM);
+  for (const map of MAP_IDS) {
+    updateEnv(0.016, 20, { tod, wx: WX_STORM, map, room: -1 });
+    const yaw = MAP_ENV[map].skyYaw;
+    for (let i = 0; i < 12; i++) {
+      const { boltDir } = computeCloudLightning(ENV, 20, i);
+      assert.ok(boltDir.z * Math.cos(yaw) + boltDir.x * Math.sin(yaw) > 0.55, 'strike faces the visible horizon');
+      assert.ok(boltDir.y > 0, 'strike above the horizon');
+    }
+  }
+});
+
+test('weather and storm share the actual Three.js pool, wind and motion settings', () => {
+  const T = createRequire(import.meta.url)('../lib/three.min.js');
+  const sc = new T.Scene(), FXK = { rn: 100, sp: 10, ff: 44, mist: 22 };
+  const wx = createWeather({ T, sc, FXK, search: '?weather=storm' });
+  const storm = createStormFx({ T, sc, FXK, weather: wx });
+  const tod = createDayNight({ search: '' });
+  const debris = wx.fxMeshes.find(m => m.material.uniforms.uSprayFrac);
+  const rain = wx.fxMeshes.find(m => m.material.uniforms.uFall);
+  const u = debris.material.uniforms;
+  const cam = new T.PerspectiveCamera(52, 1, .5, 900);
+  function frame(map, quality, options = {}) {
+    const b = MAP_ENV[map].bounds;
+    const P = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
+    cam.position.set(P.x, 6, P.z + 13);
+    const out = options.out ?? true;
+    const persp = map >= 3 ? { cam, ppu: 270, ground: true } : null;
+    const dt = .016, t = 1500;
+    wx.update(dt, t, { cx: P.x, cz: P.z, hw: 24, hh: 15, ppu: 40, out, persp });
+    tod.update(dt, WX_STORM);
+    updateEnv(dt, t, { tod, wx: WX_STORM, map, player: P, room: out ? -1 : 0, quality });
+    storm.update(dt, t, { env: ENV, map, P, cam, persp, out, ...options });
+    return P;
+  }
+
+  for (const map of MAP_IDS) {
+    for (const tier of [0, 1, 2]) {
+      const P = frame(map, tier);
+      const count = debris.geometry.instanceCount;
+      assert.equal(count, storm.debrisBudget.activeCount);
+      assert.ok(count > 100 && count <= MAX_DEBRIS_INSTANCES * QUALITY_PARTICLE_SCALE[tier]);
+      assert.equal(u.uBase.value, 0, 'debris stays above the ledge, even when rain extends down the cliff');
+      assert.equal(u.uGustOrigin.value.x, P.x);
+      assert.equal(u.uGustOrigin.value.y, P.z);
+      assert.equal(u.uGustOrigin, rain.material.uniforms.uGustOrigin);
+      assert.equal(u.uGustPhase.value, windUniforms.uGustPhase.value);
+      assert.equal(rain.geometry.instanceCount, tier === 0 ? 30 : 100);
+      assert.ok(u.uSprayFrac.value > 0);
+      let spray = 0;
+      for (let i = 0; i < count; i++) {
+        if (debris.geometry.attributes.aSeed.getW(i) <= u.uSprayFrac.value) spray++;
+      }
+      assert.ok(Math.abs(spray / count - u.uSprayFrac.value) < .02, 'spray ratio holds at each quality tier');
+    }
+  }
+  assert.ok(Math.abs(u.uStormTime.value - 21 * .016) < 1e-6);
+  frame(0, 2, { rain: false });
+  assert.equal(u.uSprayFrac.value, 0);
+  frame(0, 2, { sway: false });
+  assert.equal(windUniforms.uSwayW.value, 0);
+  assert.equal(debris.visible, false);
+  assert.equal(storm.shake.intensity, 0);
+  frame(0, 2, { out: false });
+  assert.equal(wx.stormHooks.activeDebris, 0);
+  assert.ok(wx.fxMeshes.every(m => !m.visible), 'all outdoor weather layers hidden indoors');
 });

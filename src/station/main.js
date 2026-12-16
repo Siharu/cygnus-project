@@ -32,11 +32,11 @@ import { initPenCursor } from './pen_cursor.js';
 import { createEnemies } from './enemies.js';
 import { moonHudIcon } from '../env/chart_env.js';
 import { ENV, updateEnv } from '../env/env.js';
-import { createLightSystem } from '../env/light.js';
+import { createLightSystem, CLOUD_SHADOW_GLSL } from '../env/light.js';
 import { createStormFx } from '../env/storm.js';
 import { createAmbience } from '../env/ambience.js';
 import { createInteriorMood } from '../env/interior_mood.js';
-import { updateExposure, tickExposureVitals, shiverOffset, createBreathPuff, sneezeSfx } from '../env/exposure.js';
+import { tickExposureVitals, shiverOffset, createBreathPuff, sneezeSfx } from '../env/exposure.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -112,8 +112,9 @@ ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domE
 const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uGndY:{value:0}};
+const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
+${CLOUD_SHADOW_GLSL}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
@@ -130,8 +131,8 @@ vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4
 c*=1.-dark*(1.-litP*(1.-uDay*.45))*(.18+.16*smoothstep(.32,.7,cn));
 if(ck>0.){vec2 gp=g0+gx*u.x+gy*u.y;float cf=1.;
 // perspective cameras (maps 3-6, city seafront): cast a ray per pixel onto the map ground plane (uGndY); sky and far haze get no cloud shadow
-if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=max(.5,uCP.y-uGndY)/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*smoothstep(185.,55.,k);}else cf=0.;}
-vec2 wp=(gp+uCldKey)/17.+uCldOff;float cs=vn(wp)*.62+vn(wp*2.3+5.)*.26+vn(wp*5.1+11.)*.12;float cLo=.76-uCldCov*.68,cHi=.97-uCldCov*.55;c*=1.-ck*cf*(1.-litP*.8)*smoothstep(cLo,cHi,cs+uCldCov*.28)*vec3(1.,.94,.84);}
+if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=max(.5,uCP.y-uGndY)/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*(1.-smoothstep(55.,185.,k));}else cf=0.;}
+c*=1.-ck*cf*(1.-litP*.8)*groundCloud(gp)*vec3(1.,.94,.84);}
 c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.90,.98,1.08),dark*.18*(1.-litP));
 // Subtle edge framing (never crushes lamps or corners to black)
 float vig=mix(.74,.86,uDay);
@@ -532,7 +533,6 @@ function lg(tab){open='l';const p=$('pn');p.classList.remove('hide');p.classList
  p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div>'}
 window.__lg=lg;
 // ---- vitals: food & water drain slowly; supplies in the station restore them (one use each)
-const VIT={food:.85,water:.8,warn:{}};
 function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
  if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
@@ -888,9 +888,10 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
  placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
+ const VIT=G.story.S.vit;
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
- const net=G.signal();setH('st','WNCORE NET<br><span class="net b'+net.bars+'" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+moonHudIcon(window.__ENV,TOD)+TOD.phase+' · '+WX.label:'')}
-const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_wLight=new T.Vector3(),_shA={},_ambOrigin={x:IX,z:IZ},_ambDuck={radio:false,broadcast:false,story:false,cine:false},_ambCtx={env:ENV,map:0,player:null,interiorOrigin:_ambOrigin,surface:'',air:null,riverDist:999,cityUrban:0,mastDist:999,muted:false,burst:false,duck:_ambDuck};
+ const net=G.signal();setH('st','WNCORE NET<br><span class="net b'+net.bars+'" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+moonHudIcon(ENV,TOD)+TOD.phase+' · '+WX.label:'')}
+const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_ambOrigin={x:IX,z:IZ},_ambDuck={radio:false,broadcast:false,story:false,cine:false},_ambCtx={env:ENV,map:0,player:null,interiorOrigin:_ambOrigin,surface:'',air:null,riverDist:999,cityUrban:0,mastDist:999,muted:false,burst:false,duck:_ambDuck};
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
@@ -902,7 +903,6 @@ function anim(dt,t){
  TOD.update(CINE?0:dt,WX);
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg});
  IMOOD.compute(dt,t,ENV,P);
- updateExposure(ENV,{map:MAP,player:P,room:IN,building:BQ});
  const look=TOD.mapLook(MAP,WX,_look);
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
   const ft=look?look.fogT:WX.fogT;
@@ -914,15 +914,15 @@ function anim(dt,t){
  const livePals=PALS.filter(palHere).map(p=>p.get().state);
  uGlassDay.value=Math.max(0,Math.min(1,1-TOD.lampFactor));uGlassSky.value.setHex(TOD.skyHex);
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
- INT.update(t,IMOOD);BI.update(t,IMOOD);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
- STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,zone:Zw});
+ STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,zone:Zw});
+ INT.update(t,IMOOD);BI.update(t,IMOOD);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;
  pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;
- {const dk=outd?Math.min(.55,(MAP==0?Math.max(0,(WX.cloud-.55)*1.0)*.20:0)+WX.rain*.24+WX.black*.32)*(MAP>=3?.5:1)*(1-TOD.daylight*.45):0;pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}
+ if(outd){const dk=Math.min(.55,(MAP==0?Math.max(0,(WX.cloud-.55)*1.0)*.20:0)+WX.rain*.24+WX.black*.32)*(MAP>=3?.5:1)*(1-TOD.daylight*.45);pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}
  pu.kg.value=FXK.kg*(MAP==6&&IN<0?.12:1);pu.kt.value=FXK.kt*(MAP>=3?.25:1); // the overlook is about the distance: less lens blur
  const lampK=TOD.lampFactor;
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
@@ -1007,8 +1007,8 @@ function anim(dt,t){
  }
  ENEMIES.update(G.open||busy?0:dt,{
   map:MAP,view,here:outd&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
-  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:window.__ENV||null,
-  onSight:kind=>{if(G)G.sighted('husk-'+kind)},
+  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
+  onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   onPlayerHit:a=>{
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
@@ -1069,7 +1069,7 @@ function anim(dt,t){
   for(let li=0;li<LT.length;li++){const L=LT[li],dxL=wx-L.x,dzL=wz-L.z,d2=dxL*dxL+dzL*dzL;if(d2<140&&L.cc){const k=(1-Math.sqrt(d2)/11.8)*(L.I||1)*(L.dyn?(L.cur??1):(L.fm||1))*.28*lampK;if(k>0){mr+=L.cc[0]*k;mg+=L.cc[1]*k;mb+=L.cc[2]*k}}}
   m.s.material.color.setRGB(Math.min(1.4,mr),Math.min(1.4,mg),Math.min(1.4,mb));
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
-G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,images:IM,
+G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
  state:()=>({started:st==1,busy,map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
@@ -1087,6 +1087,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,images:IM,
   setCfg.bright=Math.max(.75,Math.min(1.35,t.bright??1));
   setCfg.fxRain=t.fxRain!==false;setCfg.fxFlash=t.fxFlash!==false;
   setCfg.fxGlitch=t.fxGlitch!==false;setCfg.fxSway=t.fxSway!==false;
+  setCfg.tier=[0,1,2].includes(t.envTier)?t.envTier:undefined;
   setCfg.qWeather=t.qWeather??1;setCfg.qShadows=t.qShadows!==false;
   setCfg.qHalos=t.qHalos!==false;setCfg.outline=t.outline!==false;
   setCfg.pauseBlur=t.pauseBlur!==false;

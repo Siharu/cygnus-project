@@ -10,6 +10,7 @@
 //   CLIFF.pose(P, pos, tgt) camera for this frame -> azimuth
 //   CLIFF.update(t, camPos, fogColor, WX)   CLIFF.setVisible(bool)   .air (rain and sound surroundings, see weather.js)
 import { loadImage } from './safe_img.js';
+import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet } from './wet.js';
 import { CAT } from './city_catalog.js';
@@ -46,7 +47,7 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
 
   // ---------- sky: level horizon rotated to face north (-Z) over the valley and sea ----------
   const u = createSkyUniforms(T);
-  const wx = createWet(T), uWd = { value: 1 };   // wetness and weather light; foliage sway strength
+  const wx = createWet(T);
   const sky = createSky(T, u); sky.rotation.set(0, SKY_YAW, 0); sky.updateMatrix(); grp.add(sky);
   const skyMat = new T.Matrix3().setFromMatrix4(sky.matrix);      // dome -> world
   const skyInv = new T.Matrix3().copy(skyMat).transpose();        // world -> dome
@@ -184,8 +185,8 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,   // seen from behind too: the camera looks back at the ledge from the rope
-      uniforms: { ...u, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uWd, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
-      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 w;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(uT*1.15+position.x*.6+position.z)*sway*uWd*uv.y*uv.y;w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      uniforms: { ...u, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, ...windUniforms, map: { value: tex(image) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway } },
+      vertexShader: CARD_WIND_GLSL + 'attribute float shade;varying vec2 q;varying float s,d;varying vec3 w;void main(){q=uv;s=shade;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uRain,uFlash;varying vec2 q;varying float s,d;varying vec3 w;${SKY_GLSL}${HAZE}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.45,.42,.32),uDay+uTwil*.6)*rim*q.y*s;vec3 farL=mix(vec3(1.)*mix(.78,1.08,uMoonLight),vec3(1.80,1.68,1.38),uDay);farL=mix(farL,vec3(1.42,1.10,1.04),uTwil*.6);c*=mix(uAmb,farL,smoothstep(35.,170.,d));gl_FragColor=vec4(haze(c,d,w),1.);}`,
     }));
@@ -455,7 +456,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     update(t, cam, fog, W, tod = null) {
       const { rain, flash } = W, c = !!API.climb;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
-      wx.update(W, .25, 0, 0, false, tod); uWd.value = Math.min(2.2, .55 + W.windNow * .5);
+      wx.update(W, .25, 0, 0, false, tod);
       const dmR = 1 + day * .95 + twil * .55, dmG = 1 + day * .88 + twil * .35, dmB = 1 + day * .75 + twil * .38;
       for (const m of Object.values(mats)) { const b = m.userData.base || (m.userData.base = m.color.clone()); m.color.setRGB(b.r * W.amb[0] * dmR, b.g * W.amb[1] * dmG, b.b * W.amb[2] * dmB); }
       for (const m of boughs) m.material.color.setRGB(W.amb[0] * dmR, W.amb[1] * dmG, W.amb[2] * dmB);

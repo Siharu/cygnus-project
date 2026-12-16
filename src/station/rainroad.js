@@ -12,6 +12,7 @@
 //   RR.setVisible(bool)
 //
 // Tweakables: the BEND and CLIMB constants (shader and JS read the same numbers), RW (road half-width), the rows below.
+import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
@@ -143,7 +144,6 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
   progress(.15, 'Laying the asphalt…'); await wait();
 
   // ---------- upright cut-outs (a list of [x, y, z, w, h, shade]) ----------
-  const uWd = { value: 1 };
   const cards = (list, key, tint, lift, { rim = 0, sway = 0, rimc = [.12, .2, .3], hz = 1, near = 1 } = {}) => {
     const pos = [], uv = [], sh = [], ix = [];
     list.forEach(([x, y, z, w, h, s], i) => { const f = R() < .5;
@@ -154,8 +154,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...u, ...lit, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, uWd, hzm: { value: hz }, uNear: { value: near } },
-      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05);p.x+=wv*sway*uWd*uv.y*uv.y;wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      uniforms: { ...u, ...lit, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, ...windUniforms, hzm: { value: hz }, uNear: { value: near } },
+      vertexShader: CARD_WIND_GLSL + 'attribute float shade;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=windCard();wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uT,uFlash,uRain,hzm,uNear;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${LIGHT_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  if(uNear>.5&&d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
@@ -299,7 +299,6 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       if (hutHalo) hutHalo.material.opacity = .30 * lampK;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);
-      uWd.value = Math.min(2, .5 + W.windNow * .45);
       const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
       for (const s of mist) { const q = s.userData; s.position.x = q.x + Math.sin(t * .05 + q.ph) * q.drift; s.material.opacity = Math.min(.8, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (.5 + .5 * W.mist) * (1 - day * .25)); s.material.color.setRGB(mistR, mistG, mistB); }
       glow.material.opacity = (.42 - .22 * Math.min(1, rain)) * dry * (1 - day * .35); glow.position.x = roadX(-106) + Math.sin(t * .1) * 1.5;

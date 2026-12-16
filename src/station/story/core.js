@@ -75,7 +75,7 @@ export const DEFAULT_SETTINGS = {
   volAmb: 1, volRadio: 1, volSfx: 1,
   bright: 1,
   fxRain: true, fxFlash: true, fxGlitch: true, fxSway: true,
-  qWeather: 1, qShadows: true, qHalos: true,
+  envTier: -1, qWeather: 1, qShadows: true, qHalos: true,
   outline: true,
   pauseBlur: true,
   tod: 'cycle', mood: true, dev: false,
@@ -517,12 +517,18 @@ export function migrate(s) {
   out.saveVersion = SAVE_VERSION;
   return out;
 }
+function saveSnapshot(state) {
+  // Omit animation/audio cue timers from both slots and exported files.
+  // Normalize a copy, preserving the live timers and persistent warning latch.
+  return ensureV4({ ...state, savedAt: new Date().toISOString() });
+}
+
 export function createSaves(storage, prefix = 'drifter.') {
   const read = k => { try { const raw = storage.getItem(prefix + k); return raw ? migrate(JSON.parse(raw)) : null; } catch { return null; } };
   const raw = k => { try { return storage.getItem(prefix + k); } catch { return null; } };
   function write(k, state) {
     try {
-      const text = JSON.stringify(Object.assign({}, state, { savedAt: new Date().toISOString() }));
+      const text = JSON.stringify(saveSnapshot(state));
       storage.setItem(prefix + 'tmp', text);
       if (!migrate(JSON.parse(storage.getItem(prefix + 'tmp')))) return false;
       if (k === 'auto' && read('auto')) storage.setItem(prefix + 'backup', raw('auto'));
@@ -537,7 +543,7 @@ export function createSaves(storage, prefix = 'drifter.') {
   };
 }
 export function exportSaveData(state) {
-  return JSON.stringify(Object.assign({}, state, { savedAt: new Date().toISOString() }), null, 2);
+  return JSON.stringify(saveSnapshot(state), null, 2);
 }
 export function parseSaveImport(text) {
   if (typeof text !== 'string' || !text.trim()) return { ok: false, state: null, error: 'The file is empty.' };

@@ -22,37 +22,33 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 - Never reset or discard existing changes. Keep changes modular.
 - **Do not merge into `main` until Siharu has seen it and approved.**
 
-## PICK UP HERE (handoff, 2026-12-16)
+## PICK UP HERE — feature/env-bundle
 
-This section is for ANY agent (Claude, Gemini, ChatGPT/Codex, a human). Work was done by several agents in parallel and stopped when model quota ran out. Everything below is on GitHub (`Siharu/cygnus-project`); you need nothing from the old session. Read this section, then `MASTER_BUNDLE.md` (the full plan, decisions and per-agent specs) and `PROGRESS_STATUS.md`.
+**Start from `feature/env-bundle`.** The earlier checkpoint `wip/master-bundle-2026-12-16` (e227fdd) and all six WIP snapshot branches are already ancestors. Do not merge the snapshots again. Never push to main. Keep user changes. Read the top of `PROGRESS_STATUS.md` for the latest results and remaining checks, then the relevant parts of `MASTER_BUNDLE.md` for acceptance criteria.
 
-### Where things are
-- **Checkpoint branch (start from this): `wip/master-bundle-2026-12-16`.** It is `integration/wave2-merge` + four finished pieces: foundation, sky prototype, map chart, cleanup. 149 unit tests pass.
-- **Never push to `main`.** Siharu reviews before any `main` merge.
-- The shared design: one `ENV` object (`src/env/env.js`) that every system reads (sun, moon, key light, clouds, weather, wind, exposure). Per-map data lives in `MAP_ENV` (`src/env/maps_env.js`). Contract: `docs/ENV_CONTRACT.md`. New map checklist: `docs/NEW_MAP.md`.
+If the cloud checkout is still pinned to the earlier checkpoint, check `git status -sb` first. With a clean tree run:
+
+    git fetch origin refs/heads/feature/env-bundle:refs/remotes/origin/feature/env-bundle
+    git switch feature/env-bundle || git switch -c feature/env-bundle --track origin/feature/env-bundle
+    git merge --ff-only origin/feature/env-bundle
+
+If work has diverged, inspect it before integrating. Continue on a feature branch. Use the existing checkout, one Chromium job at a time.
 
 ### Task board
-| Piece | Status | Where the work is | Next step |
-|---|---|---|---|
-| Foundation (`ENV`, `MAP_ENV`, 16-day moon) | **done, verified** | `feature/env-foundation` `7d47cdd`, merged in checkpoint | none |
-| Map chart (declutter, lit by key light, moon phase) | **done, verified** | `feature/env-map-chart` `db838d0`, merged | pass imported `ENV` to `map3d.js` instead of `window.__ENV` (one line) |
-| Cleanup (manifest, dedupe list, `_to_delete/`) | **done, verified (C0, C1-prep, C2)** | `feature/repo-cleanup` `d402805`, merged | C1 loader-path edits and C4 delete wait for the other pieces to merge; needs Siharu's answers (see `PROGRESS_STATUS.md`) |
-| Sky (clouds, moon behind cloud, sunset) | **prototype done, game wiring NOT started** | `feature/env-sky` `c177357`, merged | **Blocked on Siharu approving the look** (`tools/sky_proto.html`). Then wire `city_sea.js` sky shader and `setCloudDensityFn` |
-| Storm and wind FX | half built, untested | `wip/snapshot-env-storm-fx` | check `src/env/storm.js` against the spec, run tests, smoke, 3 storm screenshots |
-| Interior mood (window light, weather in rooms) | half built, untested | `wip/snapshot-env-interior-mood` | same |
-| Exposure (cold, wet, shelter; bumps `SAVE_VERSION` 3 to 4) | half built, untested | `wip/snapshot-env-exposure` | same. It is the ONLY piece allowed to bump `SAVE_VERSION` |
-| Light (one key light, shafts, cloud shadows on all maps) | early | `wip/snapshot-env-light` | same |
-| Audio (muffled rain per room, thunder) | early, lower priority | `wip/snapshot-env-audio` | same. Conflicts with storm in `weather.js` (storm = visuals, audio = sound) |
-| Enemies (memory, per-creature AI, safe base) | mostly built, 148 tests passed per its author, no probe or smoke yet | `wip/snapshot-env-enemies` | run `tools/enemy_probe.mjs`, smoke, screenshots |
 
-Snapshot branches hold one commit of the author's uncommitted files on top of the base branch noted in `PROGRESS_STATUS.md`. They are unreviewed. Treat them as a head start, not as finished code.
+| Piece | Integrated work | Next check |
+|---|---|---|
+| Foundation + chart | `src/env/env.js`, `maps_env.js`, `chart_env.js` and HUD read live ENV via game.js | Test chart after unlocking it |
+| Light | Shared cloud sampling, ortho and perspective shafts, shadow alignment | Verify visually on device |
+| Sky | Prototype only in `tools/sky_proto.html` | Wait for Siharu's visual approval before game wiring |
+| Storm | Gusts, wind across cards and grass, debris, mist, lightning, rainbow | Inspect storm views on 0, 1, 4, 6 |
+| Audio | Per-room and outdoor mixes, thunder, ducking, ambient beds | Headphones and real device check |
+| Interiors | Ten room descriptors, window effects, door blend and mood | Run tools/interior_matrix.mjs |
+| Exposure | Shelter, warmth, wetness, cold and save v4 | Check warning, shelter and old saves |
+| Enemies | Senses, memory, per-map roster, protected station and sightings | Run tools/enemy_probe.mjs |
+| Cleanup | Manifest, dedupe audit and quarantine retained | Keep source packs, fallback and quarantine until owner decides |
 
-### How to resume a piece
-1. `git fetch origin && git checkout -b feature/env-<piece> origin/wip/snapshot-env-<piece>`.
-2. `git merge origin/wip/master-bundle-2026-12-16` (resolve conflicts; `main.js` is the usual one, keep both sides' hook lines).
-3. Read the piece's spec in `MASTER_BUNDLE.md` (Part 2 section 4 and Part 4; enemies are Part 3).
-4. Finish it, run the checks below, push the branch, and add a row of notes to `PROGRESS_STATUS.md`.
-5. Merge order when combining: foundation, light, sky, storm, audio, interior, exposure, chart, enemies, cleanup.
+The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`. The prior checkpoint combined foundation, prototype, chart and cleanup. The continuation merged light, storm, audio, interior mood, exposure and enemies in that order.
 
 ### Rules that cost us time before (apply to every agent)
 - Own your files. In other people's files, add only one-line hooks. `main.js` is shared and huge: put logic in `src/env/*.js` or your own module.
@@ -66,7 +62,7 @@ Snapshot branches hold one commit of the author's uncommitted files on top of th
 - Keep constants (cold, wetness, particle counts) in one block at the top of the file so Siharu can tune them.
 
 ### Checks before you call anything done
-    for f in tests/*.test.mjs; do node --test "$f"; done    # 149 pass on the checkpoint branch
+    for f in tests/*.test.mjs; do node --test "$f"; done    # see PROGRESS_STATUS.md for latest results
     node tools/env_check.mjs                                  # sun/moon/shadow agree on all 7 maps (needs Playwright)
     node tools/smoke.mjs                                      # 18/18 stops clean (about 7 min, software GL)
 Install Playwright if missing: `npm i -g playwright && npx playwright install chromium`. Run one Chromium job at a time on small machines. Screenshots are required for anything visual. The sandbox renders in software, so Siharu must check frame time on his own device.
@@ -106,7 +102,7 @@ On maps 0-2 the drifter uses material `pmat`; on 3-6, `cmat`.
 
 ## Run and check
     npx serve .
-    node --test tests/*.test.mjs   # 149 passed on the checkpoint branch, 2026-12-16
+    node --test tests/*.test.mjs   # see PROGRESS_STATUS.md
     node tools/smoke.mjs           # every map + interior in headless Chromium (needs Playwright)
 
 Also load the game and check for page errors; tests do not cover visuals.

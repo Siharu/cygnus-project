@@ -15,7 +15,7 @@
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
-import { windUniforms, GUST_GLSL } from './wind.js';
+import { windUniforms, GUST_GLSL, CARD_WIND_GLSL } from './wind.js';
 
 export const OX = 3000, OZ = 3000;      // far from the station (0,0), Silvan (1000,0), the city (0,1000) and the overlook (2000,2000)
 const SKY_YAW = Math.PI;
@@ -103,8 +103,6 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
   progress(.15, 'Sowing the grass…'); await wait();
 
   // ---------- upright cut-outs: trees, bushes, flowers, stones ----------
-  // the overlook's cards, with the same vertex wind sway; uWd lets the weather's wind strength push them
-  const uWd = { value: 1 };
   const cards = (list, key, tint, lift, { rim = 0, sway = 0 } = {}) => {   // list of [x, y, z, w, h, shade]
     const pos = [], uv = [], sh = [], ix = [];
     list.forEach(([x, y, z, w, h, s], i) => { const f = R() < .5;
@@ -115,8 +113,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new T.Float32BufferAttribute(sh, 1));
     const m = new T.Mesh(g, new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...u, ...moonS.uniforms, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, uWd, uWindDir: windUniforms.uWindDir, uGustPhase: windUniforms.uGustPhase, uGustEnv: windUniforms.uGustEnv, uStorm: windUniforms.uStorm },
-      vertexShader: 'attribute float shade;uniform float uT,sway,uWd;uniform vec2 uWindDir;varying vec2 q;varying float s,d;varying vec3 wp;' + GUST_GLSL + 'void main(){q=uv;s=shade;vec4 p=modelMatrix*vec4(position,1.);float gw=gustWaveAt(p.xz,uWindDir,uGustPhase,uGustEnv);float lean=(.32+.95*gw)*uWindDir.x*(1.+uStorm*1.4)*max(0.,uWd-.3);float wv=sin(uT*1.15+position.x*.6+position.z)+.55*sin(uT*.43-position.x*.08-position.z*.05)+.45*gw*uStorm*sin(uT*6.8+position.x*2.1);float sx=(lean+wv*(.55+.65*gw)*(1.+uStorm*.55))*sway*uWd*uv.y*uv.y;p.x+=sx;p.y-=abs(sx)*(.16+.12*uStorm);wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      uniforms: { ...u, ...moonS.uniforms, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, ...windUniforms },
+      vertexShader: CARD_WIND_GLSL + 'attribute float shade;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=windCard();wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uFlash,uRain;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${MOON_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.42,.40,.30),uDay+uTwil*.6)*rim*q.y*s;float mv=mix(.65,moonVis(wp+uShDir*.55),uMoon);vec3 nLit=mix(vec3(.50,.60,.74)*mix(.80,1.05,uMoonLight),vec3(1.04,1.16,1.38)*mix(.74,1.08,uMoonLight),mv);vec3 dLit=mix(vec3(.78,.84,.88),vec3(1.18,1.15,1.02),mv);c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));c*=uAmb;gl_FragColor=vec4(haze(c,d,wp),1.);}`,
     }));
@@ -199,7 +197,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     const mat = new T.MeshBasicMaterial({ map: texOf(key), alphaTest: .45, side: T.DoubleSide, fog: true });
     mat.onBeforeCompile = sh => {
       sh.uniforms.uT = gTime; sh.uniforms.uWd = gWind; sh.uniforms.uP = walker; sh.uniforms.uC = camL; sh.uniforms.uH = { value: h };
-      sh.uniforms.uWindDir = windUniforms.uWindDir; sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
+      sh.uniforms.uWindDir = windUniforms.uWindDir; sh.uniforms.uGustOrigin = windUniforms.uGustOrigin; sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
       sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uC,uWindDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
         `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -273,7 +271,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     },
     air: { shelter: 1, hiss: .6, patter: 1.45, roar: .75, wind: 1.15, splash: [OX - 40, OZ - 100, OX + 40, OZ + 50] },
     update(t, cam, fog, W, P, tod = null) {
-      const { rain, flash, windNow: wind } = W, dry = 1 - .12 * W.wet;
+      const { rain, flash } = W, wind = windUniforms.uSwayW.value, dry = 1 - .12 * W.wet;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0;
       const amb = [W.amb[0] * dry * (1 + day * .55 + twil * .28), W.amb[1] * dry * (1 + day * .55 + twil * .18), W.amb[2] * dry * (1 + day * .42 + twil * .20)];
       wx.update(W, 1, 0, 0, false, tod);
@@ -283,7 +281,6 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       moonS.uniforms.uMoon.value = (tod ? tod.shadowStrength : 1) * wxSh;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);
-      uWd.value = Math.min(3.8, .55 + wind * .75);   // foliage sway follows the wind (scales into storm gusts)
       gTime.value = t; gWind.value = Math.min(3.4, wind); walker.value.set(P.x - OX, P.z - OZ); camL.value.set(cam.x - OX, cam.z - OZ);
       for (const m of meshes) m.material.color.setRGB(amb[0], amb[1], amb[2]);
       {

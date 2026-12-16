@@ -50,7 +50,7 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
     const mat = new T.MeshBasicMaterial({ map: tex, alphaTest: .45, side: T.DoubleSide, fog: true });
     mat.onBeforeCompile = sh => {
       sh.uniforms.uT = time; sh.uniforms.uWd = windU; sh.uniforms.uWDir = windDir; sh.uniforms.uP = walker; sh.uniforms.uH = { value: h }; sh.uniforms.uWash = wash;
-      sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
+      sh.uniforms.uGustOrigin = windUniforms.uGustOrigin; sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
       sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uWDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + WASH_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
         `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
         // grass flattens around the player and ripples in traveling downwind gust fronts

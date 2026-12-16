@@ -1,13 +1,12 @@
 // ===== A DIFFERENT SKY — PLAYER EXPOSURE & SHELTER SAMPLER (Agent 6) =====
-// Computes ENV.exposure (outdoors, roofed, wetFall, windChill, sky) each frame
+// Computes ENV.exposure (outdoors, roofed, lee, wetFall, windChill, sky) each frame
 // at the player's position from MAP_ENV.roofZones, MAP_ENV.windShelter,
 // interior state, and ENV.wx / ENV.wind / ENV.time / ENV.sun.
 // Pure math functions work in Node.js with zero Three.js dependency and zero
 // per-frame allocations. Visual/audio cue helpers (breath puff, shivering bob,
 // soft sneeze) live here so main.js stays at one-line hooks.
 
-import { getMapEnv, getInteriorEnv } from './maps_env.js';
-import { resolveInteriorId } from './env.js';
+import { getMapEnv, getInteriorEnv, resolveInteriorId } from './maps_env.js';
 import {
   stepExposure,
   coldPenalty,
@@ -106,7 +105,7 @@ export function ambientAirCold(env) {
 }
 
 /**
- * Computes ENV.exposure (outdoors, roofed, wetFall, windChill, sky) in place.
+ * Computes ENV.exposure (outdoors, roofed, lee, wetFall, windChill, sky) in place.
  * @param {object} env Shared ENV state (docs/ENV_CONTRACT.md)
  * @param {object} ctx { map, player, room, building, mapEnv? }
  * @param {object} [out] Target object (defaults to env.exposure)
@@ -126,6 +125,7 @@ export function computeExposure(env, ctx = null, out = null) {
   const gust = clamp01(env && env.wind && Number.isFinite(env.wind.gust) ? env.wind.gust : 0);
 
   if (indoors) {
+    target.lee = 0;
     const intId = resolveInteriorId(room, building);
     const desc = getInteriorEnv(mapId, intId);
     // Enclosed rooms provide complete shelter; collapsed ruin (baseOpenness >= 0.7) is slightly drafty
@@ -165,6 +165,7 @@ export function computeExposure(env, ctx = null, out = null) {
 
   target.outdoors = 1;
   target.roofed = roofFactor;
+  target.lee = lee;
   target.wetFall = wetFall;
   target.windChill = windChill;
   target.sky = clamp01(1 - roofFactor);
@@ -172,7 +173,7 @@ export function computeExposure(env, ctx = null, out = null) {
 }
 
 /**
- * Convenience one-line hook called from main.js right after updateEnv().
+ * Shared sampler for updateEnv and standalone map checks.
  */
 export function updateExposure(env, ctx) {
   return computeExposure(env, ctx, env.exposure);
@@ -315,6 +316,9 @@ export function sneezeSfx({ ctx, out, live }) {
  * soft HUD warnings, shivering/cold-breath cues, and occasional cold sneezes.
  */
 export function tickExposureVitals(vit, env, dt, { P, resting, drain, active, calm, elev = 0, PH = 2.215, IS = 1, fx, toast, sneeze, msgEl }) {
+  // Menus and transitions can hide toasts. Pause this clock so the one-shot
+  // warning and any progression from shivering to illness stay visible.
+  if (active === false) return;
   const ev = stepExposure(vit, env && env.exposure, dt, {
     resting: !!resting,
     sunUp: !!(env && env.sun && env.sun.up),

@@ -114,7 +114,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
-    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(0, id));
+    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(0, id), r.irx, r.irz);
   };
   const setSolids = id => {
     for (let k = sol.length - 1; k >= 0; k--) if (sol[k].interior) sol.splice(k, 1);

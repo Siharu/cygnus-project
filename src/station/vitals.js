@@ -10,6 +10,7 @@ export const CRIT_BELOW = 0.12;               // exhaustion starts here and is f
 
 // ---- Exposure & cold constants (tunable) ----
 export const WET_GAIN_RATE = 1 / 75;          // +1.0 wetness in ~75 s at wetFall = 1 (heavy storm)
+export const WET_CHILL_WEIGHT = 0.25;         // cold, wind-driven rain soaks faster than warm drizzle
 export const WET_DRY_INDOOR_RATE = 1 / 70;    // dries indoors in ~70 s (faster while resting)
 export const WET_DRY_SHELTER_RATE = 1 / 140;  // dries slowly under overhang/canopy or dry outdoor air
 export const WET_DRY_REST_MULT = 1.65;        // drying speed multiplier while resting indoors
@@ -24,6 +25,8 @@ export const WARMTH_RECOVER_SHELTER = 1 / 145;// warms gently under solid overha
 export const WARMTH_RECOVER_REST_MULT = 1.8;  // warming speed multiplier while resting indoors
 export const WARMTH_RECOVER_WARM_AIR = 1 / 180; // gentle outdoor recovery in mild dry air
 export const SHELTER_ROOF_THRESHOLD = 0.65;   // roofed >= 0.65 counts as overhead shelter (porch/awning)
+
+export const SHELTER_LEE_THRESHOLD = 0.5;     // strong lee behind a building, not just light foliage
 
 // ---- Escalation thresholds ----
 export const WARMTH_WARN_BELOW = 0.42;        // fires soft warning once per dip below this
@@ -98,7 +101,7 @@ export function exhaustion(vit) {
  * Pure & deterministic (accepts optional rng for breath/sneeze cadences).
  *
  * @param {object} vit Vitals object (mutated in place)
- * @param {object} exposure ENV.exposure ({ outdoors, roofed, wetFall, windChill, sky })
+ * @param {object} exposure ENV.exposure ({ outdoors, roofed, lee, wetFall, windChill, sky })
  * @param {number} dt Delta time in seconds
  * @param {object} [opts] { resting, sunUp, drain, rng }
  * @returns {{ warnCold:boolean, caughtCold:boolean, curedCold:boolean, shiver:number, breathCue:boolean, sneezeCue:boolean }}
@@ -116,12 +119,14 @@ export function stepExposure(vit, exposure, dt, opts = {}) {
   const roofed = clamp01(exp.roofed ?? 0);
   const wetFall = clamp01(exp.wetFall ?? 0);
   const windChill = clamp01(exp.windChill ?? 0);
-  const sheltered = !indoors && roofed >= SHELTER_ROOF_THRESHOLD;
+  const lee = clamp01(exp.lee ?? 0);
+  const sheltered = !indoors && (roofed >= SHELTER_ROOF_THRESHOLD || lee >= SHELTER_LEE_THRESHOLD);
 
   // 1. Wetness: rain + roofless raises wetness; indoors / overhang / dry air dries slowly
   if (d > 0) {
     if (!indoors && !sheltered && wetFall > 0.05) {
-      vit.wetness = clamp01(vit.wetness + wetFall * WET_GAIN_RATE * d * drain);
+      const soak = wetFall * (1 - WET_CHILL_WEIGHT * (1 - windChill));
+      vit.wetness = clamp01(vit.wetness + soak * WET_GAIN_RATE * d * drain);
     } else if (indoors) {
       const mult = resting ? WET_DRY_REST_MULT : 1;
       const roomDry = 0.7 + 0.3 * roofed;
@@ -162,7 +167,7 @@ export function stepExposure(vit, exposure, dt, opts = {}) {
   let warnCold = false;
   if (vit.warmth >= WARMTH_WARN_RESET) {
     vit.warn.cold = 0;
-  } else if (vit.warmth < WARMTH_WARN_BELOW && !vit.warn.cold) {
+  } else if (!indoors && !sheltered && !vit.cold && vit.warmth < WARMTH_WARN_BELOW && !vit.warn.cold) {
     vit.warn.cold = 1;
     warnCold = true;
   }
@@ -195,7 +200,7 @@ export function stepExposure(vit, exposure, dt, opts = {}) {
 
   if (!vit.cold) {
     if (d > 0) {
-      if (!indoors && vit.warmth <= WARMTH_COLD_BELOW) {
+      if (!indoors && !sheltered && vit.warmth <= WARMTH_COLD_BELOW) {
         vit.coldExposure += d;
         if (vit.coldExposure >= COLD_ONSET_SECONDS) {
           vit.cold = true;

@@ -1,4 +1,5 @@
-import { GUST_GLSL } from './wind.js';
+import { GUST_GLSL, windUniforms } from './wind.js';
+import { MAX_DEBRIS_INSTANCES as MAX_DEBRIS, MAX_TREE_SWIRLS as NTREE_SWIRL, MAX_SHELTER_ZONES as NSHELTER } from '../env/storm.js';
 // ===== DRIFTER — WEATHER =====
 // Dynamic weather for the station and Silvan: clear -> overcast -> mist -> drizzle -> rain -> storm.
 // Upgraded physical rain & wind atmosphere:
@@ -38,9 +39,6 @@ const rand = ([a, b]) => a + Math.random() * (b - a);
 function weighted(tab) { let r = Math.random() * Object.values(tab).reduce((a, b) => a + b, 0); for (const k in tab) { r -= tab[k]; if (r <= 0) return k; } return Object.keys(tab)[0]; }
 
 const NLAMP = 10;
-const MAX_DEBRIS = 1200;
-const NTREE_SWIRL = 12;
-const NSHELTER = 8;
 
 // Instanced physical raindrop ribbon quad: 3 depth layers (far curtain, mid droplets, near gusts) + lamp illumination + gust waves
 const DROP_V = `
@@ -98,7 +96,7 @@ void main(){
   float cx=abs(vUv.x-.5)*2.;
   float taper=mix(1.,.28,vUv.y);
   float core=1.-smoothstep(0.,taper,cx);
-  float head=smoothstep(.26,.04,vUv.y)*(1.-smoothstep(0.,.04,vUv.y))*.55;
+  float head=(1.-smoothstep(.04,.26,vUv.y))*smoothstep(0.,.04,vUv.y)*.55;
   float tailFade=pow(1.-vUv.y,1.35);
   float a=(core*tailFade+head*core)*vA*uAlpha;
   if(a<.012) discard;
@@ -171,12 +169,12 @@ uniform vec3 uColor; uniform float uSquash,uBlack; varying float vPh,vA; varying
 void main(){
   vec2 c=(gl_PointCoord-.5)*2.;
   // Tiny upward crown splash droplets right at impact (vPh < 0.24)
-  float crown=(1.-smoothstep(.04,.24,vPh))*smoothstep(.38,0.,length(vec2(c.x*1.35,(c.y+.22*vPh)*1.7)));
+  float crown=(1.-smoothstep(.04,.24,vPh))*(1.-smoothstep(0.,.38,length(vec2(c.x*1.35,(c.y+.22*vPh)*1.7))));
   float d=length(vec2(c.x,c.y/uSquash));
   if(d>1.05 && crown<.01) discard;
-  float ring1=smoothstep(.13,0.,abs(d-vPh))*step(d,1.);
+  float ring1=(1.-smoothstep(0.,.13,abs(d-vPh)))*step(d,1.);
   float ph2=max(0.,vPh-.26)*1.25;
-  float ring2=smoothstep(.10,0.,abs(d-ph2))*step(.26,vPh)*.5*step(d,1.);
+  float ring2=(1.-smoothstep(0.,.10,abs(d-ph2)))*step(.26,vPh)*.5*step(d,1.);
   float ring=max(ring1+ring2,crown*.85);
   ring=max(ring,uBlack*(1.-smoothstep(.12,.3,d))*(1.-smoothstep(.1,.4,vPh)));
   vec3 col=uColor+vLit*.85;
@@ -188,7 +186,7 @@ void main(){
 // Driven by ENV.wind traveling gust fronts, tree canopy swirl vortices, puddle spray, and windShelter lee zones.
 const DEB_V = `
 attribute vec4 aSeed;
-uniform float uT,uWindS,uRain,uWet,uStreak,uSprayFrac,uPersp,uBase;
+uniform float uT,uStormTime,uWindS,uRain,uWet,uStreak,uSprayFrac,uPersp,uBase;
 uniform vec2 uWindDir,uDrift,uC,uW;
 uniform vec3 uCamR,uCamU,uTint0,uTint1,uTint2;
 uniform vec4 uKinds;
@@ -227,14 +225,16 @@ void main(){
   sp*=.78+.48*fract(aSeed.w*13.9);
 
   vec2 span=uW;
-  vec2 centerW=uPersp>.5?uC:vec2((uC.x/.7071-uC.y/.4082)*.5,(-uC.x/.7071-uC.y/.4082)*.5);
+  vec2 centerW=uC;
   vec2 f=(aSeed.xz-.5)*span;
   vec2 drift=uDrift*sp;
   vec2 turb=vec2(
-    sin(uT*(.75+uStorm*1.2)+aSeed.y*12.3+aSeed.w*17.)*(.45+.55*uStorm),
-    cos(uT*(.68+uStorm*1.1)+aSeed.x*15.1+aSeed.w*21.)*(.45+.55*uStorm)
+    sin(uT*.75+uStormTime*1.2+aSeed.y*12.3+aSeed.w*17.)*(.45+.55*uStorm),
+    cos(uT*.68+uStormTime*1.1+aSeed.x*15.1+aSeed.w*21.)*(.45+.55*uStorm)
   );
-  vec2 worldOff=centerW+f+drift+turb;
+  // Only the wrap boundary follows the camera. Particles themselves
+  // remain in world space so walking through the storm gives parallax.
+  vec2 worldOff=f+drift+turb;
   vec2 xz=mod(worldOff-centerW+span*.5,span)-span*.5+centerW;
 
   // Lee-zone windShelter check: reduce wind speed, lower lift, cull a share of storm debris inside lee
@@ -275,17 +275,19 @@ void main(){
   xz+=swirlVec*(.35+.65*sin(uT*2.2+aSeed.y*9.0))*.45;
 
   // Vertical motion: puddle spray skims wet ground in curved ballistic arcs; leaves/paper ride eddies
-  float fallRate=mix(.06+.14*uStorm,.22+.32*uStorm,isTwig);
-  fallRate=mix(fallRate,.03,isSpore);
-  float ph=fract(aSeed.y-uT*fallRate*(.65+.7*fract(aSeed.w*29.)));
-  float yAir=uBase+.35+ph*(5.2+2.4*uStorm*(1.-shelter*.6))+sin(uT*(1.1+uStorm*1.6)+aSeed.w*31.)*(.32+.45*gw)+swirlLift;
-  float spPh=fract(aSeed.y+uT*(1.15+.95*uStorm));
+  // Integrate speed rather than multiplying elapsed game time by a
+  // changing storm level, which makes leaves jump when a gust arrives.
+  float fall=mix(.06*uT+.14*uStormTime,.22*uT+.32*uStormTime,isTwig);
+  fall=mix(fall,.03*uT,isSpore);
+  float ph=fract(aSeed.y-fall*(.65+.7*fract(aSeed.w*29.)));
+  float yAir=uBase+.35+ph*(5.2+2.4*uStorm*(1.-shelter*.6))+sin(uT*1.1+uStormTime*1.6+aSeed.w*31.)*(.32+.45*gw)+swirlLift;
+  float spPh=fract(aSeed.y+uT*1.15+.95*uStormTime);
   float ySpray=uBase+.05+sin(spPh*3.14159265)*(.28+.58*uStorm)*(1.-shelter*.7);
   float y=mix(yAir,ySpray,isSpray);
 
   // Tumbling spin + 3D-like flip foreshortening + wind streaking along projected velocity
-  vRot=uT*(1.4+3.6*fract(aSeed.w*19.1)+uStorm*4.2)*mix(1.,.35,isSpore)+aSeed.x*6.283;
-  vTumble=cos(uT*(2.6+4.8*fract(aSeed.w*31.7)+uStorm*4.8)+aSeed.z*12.5);
+  vRot=(uT*(1.4+3.6*fract(aSeed.w*19.1))+uStormTime*4.2)*mix(1.,.35,isSpore)+aSeed.x*6.283;
+  vTumble=cos(uT*(2.6+4.8*fract(aSeed.w*31.7))+uStormTime*4.8+aSeed.z*12.5);
   float streak=clamp(uStreak*(.45+.85*gw)*(1.-shelter*.8),0.,1.);
   vStreak=mix(streak,max(streak,.55),isSpray);
 
@@ -407,12 +409,12 @@ void main(){
 }`;
 
 // ctx: { T, sc, FXK }
-export function createWeather({ T, sc, FXK }) {
+export function createWeather({ T, sc, FXK, search = globalThis.location?.search || '' }) {
   const H = 22, UPH = .8165;
   const dir = new T.Vector3(), camRight = new T.Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2);
   const camUp = new T.Vector3(-0.408248, 0.816497, -0.408248);
   const oil = new T.Color(0x6e5c82), ink = new T.Color(0x0b0912);
-  const forced = (location.search.match(/[?&]weather=(\w+)/) || [])[1];
+  const forced = (search.match(/[?&]weather=(\w+)/) || [])[1];
   let name = S[forced] ? forced : (Math.random() < .6 ? 'clear' : 'cloudy');
   let hold = !!S[forced], timer = rand(HOLD[name]);
   const s0 = S[name];
@@ -465,7 +467,7 @@ export function createWeather({ T, sc, FXK }) {
       uT: { value: 0 }, uFall: { value: 26.5 }, uLen: { value: 1.55 }, uH: { value: H }, uDens: { value: 0 }, uAlpha: { value: .65 },
       uPersp: { value: 0 }, uBase: { value: 0 }, uCamR: { value: camRight },
       uWind: { value: new T.Vector2() }, uWindDir: { value: new T.Vector2(1, 0) },
-      uGustPhase: { value: 0 }, uGustEnv: { value: 0.25 }, uStorm: { value: 0 },
+      uGustOrigin: windUniforms.uGustOrigin, uGustPhase: { value: 0 }, uGustEnv: { value: 0.25 }, uStorm: { value: 0 },
       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) },
       uColor: { value: new T.Color(0xb4cae0) }, uLamp: { value: lampPos }, uLCol: { value: lampCol }
     };
@@ -515,16 +517,18 @@ export function createWeather({ T, sc, FXK }) {
       seed[i * 4] = Math.random();
       seed[i * 4 + 1] = Math.random();
       seed[i * 4 + 2] = Math.random();
-      seed[i * 4 + 3] = (i + Math.random()) / n; // evenly stratified 0..1 so any instanceCount has uniform kind/spray mix
+      // Each quality tier draws a prefix of this pool. A monotonic seed
+      // would turn the entire low-tier prefix into ground spray.
+      seed[i * 4 + 3] = ((i + 0.5) * 0.61803398875) % 1;
     }
     g.setAttribute('aSeed', new T.InstancedBufferAttribute(seed, 4));
     const defTrees = Array.from({ length: NTREE_SWIRL }, () => new T.Vector4(1e5, 1e5, 0, 0));
     const defShelters = Array.from({ length: NSHELTER }, () => new T.Vector4(1e5, 1e5, 1e5, 1e5));
     const defShelterF = new Float32Array(NSHELTER);
     const u = {
-      uT: { value: 0 }, uWindS: { value: 1 }, uRain: { value: 0 }, uWet: { value: 0 },
+      uT: { value: 0 }, uStormTime: { value: 0 }, uWindS: { value: 1 }, uRain: { value: 0 }, uWet: { value: 0 },
       uStreak: { value: 0 }, uSprayFrac: { value: 0 }, uPersp: { value: 0 }, uBase: { value: 0 },
-      uWindDir: { value: new T.Vector2(1, 0) }, uGustPhase: { value: 0 }, uGustEnv: { value: 0.25 }, uStorm: { value: 0 },
+      uWindDir: { value: new T.Vector2(1, 0) }, uGustOrigin: windUniforms.uGustOrigin, uGustPhase: { value: 0 }, uGustEnv: { value: 0.25 }, uStorm: { value: 0 },
       uDrift: { value: new T.Vector2(0, 0) }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(54, 48) },
       uCamR: { value: camRight }, uCamU: { value: camUp },
       uKinds: { value: new T.Vector4(0, 1, 4, 3) },
@@ -579,7 +583,8 @@ export function createWeather({ T, sc, FXK }) {
         debris.m.visible = p.out && count > 0;
         if (debris.m.visible) {
           const u = debris.u;
-          u.uT.value = p.t % 997;
+          u.uT.value += p.dt;
+          u.uStormTime.value += p.storm * p.dt;
           u.uWindS.value = p.windSpeed;
           u.uRain.value = p.rain;
           u.uWet.value = p.wet;
@@ -599,8 +604,7 @@ export function createWeather({ T, sc, FXK }) {
             u.uC.value.set(pc.cam.position.x + dir.x / l * 15, pc.cam.position.z + dir.z / l * 15);
             u.uW.value.set(38, 38);
           } else {
-            const cu = (p.cx - p.cz) * .7071, cv = -(p.cx + p.cz) * .4082;
-            u.uC.value.set(cu, cv);
+            u.uC.value.set(p.cx, p.cz);
             u.uW.value.set(Math.max(46, 2 * p.hw + 8), Math.max(46, 2 * p.hh + 14));
           }
           u.uCamR.value.copy(p.camR);
@@ -715,7 +719,7 @@ export function createWeather({ T, sc, FXK }) {
       drops.m.visible = on;
       if (on) {
         const u = drops.u, h = pc ? H : H * UPH;
-        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.22);
+        u.uT.value = t % 997; u.uH.value = h; u.uDens.value = Math.min(1, rn * 1.22);
         u.uAlpha.value = (pc ? .68 : .86) * (.48 + .52 * rn) * (1 + W.flash * .55);
         u.uColor.value.setHex(0xbfd4ea).lerp(oil, W.black);
         u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.85 + .95 * rn) * (pc ? .65 : 1);
@@ -759,7 +763,7 @@ export function createWeather({ T, sc, FXK }) {
         u.uPersp.value = pc ? 1 : 0; u.uWindDir.value.set(W.wdx, W.wdz);
         u.uDrift.value.x += W.wdx * (.45 + 1.15 * effW) * dt;
         u.uDrift.value.y += W.wdz * (.45 + 1.15 * effW) * dt;
-        u.uC.value.set(cu, cv);
+        u.uC.value.set(pc ? cu : ctx.cx, pc ? cv : ctx.cz);
         u.uAmb.value.set(W.amb[0] + W.flash * .4, W.amb[1] + W.flash * .42, W.amb[2] + W.flash * .5);
       } else {
         debris.g.instanceCount = 0;

@@ -98,7 +98,8 @@ export function createInterior(T, sc, IX, IZ, sol) {
     built[i] = true; const r = ROOMS[i], R = rooms[i];
     for (const it of r.items) { mkSprite(R, it, r.tint, MATS[i]); if (it.solid) solid(i, it.x, it.z, it.solid[0], it.solid[1]); }
     for (const g of r.glows || []) FX[i].push(mkGlow(R, g));
-    RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i));
+    const halfWidth = LAYOUT.T * 1.5; // Three tiles across.
+    RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i), halfWidth, halfWidth);
   };
 
   // preload every interior image shortly after start so the first entry never pops in

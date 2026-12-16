@@ -19,7 +19,7 @@ import {
   COLD_WARNING_TEXT,
 } from '../src/station/vitals.js';
 import { ENV, updateEnv } from '../src/env/env.js';
-import { computeExposure, updateExposure, shiverOffset } from '../src/env/exposure.js';
+import { computeExposure, updateExposure, shiverOffset, tickExposureVitals } from '../src/env/exposure.js';
 import { createDayNight } from '../src/station/day_night.js';
 import * as core from '../src/station/story/core.js';
 
@@ -58,7 +58,6 @@ test('exposure sampler: open vs roofZones/windShelter vs indoors across maps 0..
 
   // Map 0 open spawn (-6.5, 13.5) and origin (0, 0) are fully exposed
   updateEnv(0.016, 10, { tod, wx: WX_STORM, map: 0, player: { x: -6.5, z: 13.5 }, room: -1 });
-  updateExposure(ENV, { map: 0, player: { x: -6.5, z: 13.5 }, room: -1 });
   assert.equal(ENV.exposure.outdoors, 1);
   assert.equal(ENV.exposure.roofed, 0);
   assert.equal(ENV.exposure.wetFall, 1);
@@ -75,9 +74,9 @@ test('exposure sampler: open vs roofZones/windShelter vs indoors across maps 0..
 
   // Map 0 indoors (relay0 & depot) gives complete shelter
   updateExposure(ENV, { map: 0, player: { x: 0, z: 0 }, room: 0, building: null });
-  assert.deepEqual(ENV.exposure, { outdoors: 0, roofed: 1, wetFall: 0, windChill: 0, sky: 0 });
+  assert.deepEqual(ENV.exposure, { outdoors: 0, roofed: 1, lee: 0, wetFall: 0, windChill: 0, sky: 0 });
   updateExposure(ENV, { map: 0, player: { x: 0, z: 0 }, room: 9, building: 'depot' });
-  assert.deepEqual(ENV.exposure, { outdoors: 0, roofed: 1, wetFall: 0, windChill: 0, sky: 0 });
+  assert.deepEqual(ENV.exposure, { outdoors: 0, roofed: 1, lee: 0, wetFall: 0, windChill: 0, sky: 0 });
 
   // Collapsed ruin is indoors with slight roof openness
   updateExposure(ENV, { map: 0, player: { x: 0, z: 0 }, room: 9, building: 'ruin' });
@@ -109,7 +108,6 @@ test('exposure vitals: storm outside triggers soft warning within a few minutes 
   tod.setHour(18.35);
   tod.update(0, WX_STORM);
   updateEnv(0.016, 0, { tod, wx: WX_STORM, map: 0, player: { x: -6.5, z: 13.5 }, room: -1 });
-  updateExposure(ENV, { map: 0, player: { x: -6.5, z: 13.5 }, room: -1 });
 
   const vit = defaultVitals();
   let warnedAt = -1;
@@ -139,7 +137,6 @@ test('exposure vitals: clear sunny noon does not drain warmth', () => {
   tod.setHour(12);
   tod.update(0, WX_CLEAR);
   updateEnv(0.016, 0, { tod, wx: WX_CLEAR, map: 0, player: { x: -6.5, z: 13.5 }, room: -1 });
-  updateExposure(ENV, { map: 0, player: { x: -6.5, z: 13.5 }, room: -1 });
 
   const vit = defaultVitals();
   for (let i = 0; i < 180; i++) {
@@ -261,9 +258,20 @@ test('save/load migration: SAVE_VERSION 4 migrates v3 saves with warmth=1, wetne
   st.S.vit.warmth = 0.31;
   st.S.vit.wetness = 0.74;
   st.S.vit.cold = true;
+  st.S.vit.warn = { cold: 1 };
+  st.S.vit.coldRest = 0.45;
   st.S.vit._breathT = 2.1;
   st.S.vit._sneezeT = 9.4;
   assert.ok(saves.write('slot1', st.S));
+  for (const text of [mem.get('drifter.slot1'), core.exportSaveData(st.S)]) {
+    const { vit } = JSON.parse(text);
+    assert.equal('_breathT' in vit, false);
+    assert.equal('_sneezeT' in vit, false);
+    assert.equal(vit.warn.cold, 1);
+    assert.equal(vit.coldRest, 0.45);
+  }
+  assert.equal(st.S.vit._breathT, 2.1);
+  assert.equal(st.S.vit._sneezeT, 9.4);
   const back = saves.read('slot1');
   assert.ok(back);
   assert.equal(back.saveVersion, 4);
@@ -288,4 +296,56 @@ test('save/load migration: SAVE_VERSION 4 migrates v3 saves with warmth=1, wetne
   assert.equal(clean.warmth, 1);
   assert.equal(clean.wetness, 0);
   assert.equal(clean.cold, false);
+});
+
+test('a strong station lee shelters without inventing a roof, even just before cold onset', () => {
+  const tod = createDayNight({ search: '' });
+  tod.setHour(0);
+  tod.update(0, WX_STORM);
+  updateEnv(0.016, 1, { tod, wx: WX_STORM, map: 0, player: { x: 10.8, z: 2 }, room: -1 });
+  assert.equal(ENV.exposure.roofed, 0);
+  assert.equal(ENV.exposure.sky, 1);
+  assert.ok(ENV.exposure.lee >= 0.5);
+  const vit = { ...defaultVitals(), warmth: 0.1, wetness: 0.95, coldExposure: COLD_ONSET_SECONDS - 0.1 };
+  for (let i = 0; i < 40; i++) {
+    const event = stepExposure(vit, ENV.exposure, 1);
+    assert.equal(event.warnCold, false);
+    assert.equal(event.caughtCold, false);
+  }
+  assert.ok(vit.warmth > 0.1);
+  assert.ok(vit.wetness < 0.95);
+  assert.equal(vit.coldExposure, 0);
+  updateEnv(0.016, 2, { tod, wx: WX_STORM, map: 0, player: { x: 0, z: 0 }, room: -1 });
+  assert.equal(ENV.exposure.lee, 0);
+});
+
+test('partial lee on meadow and embankment cuts wind without blocking rain', () => {
+  const env = { wx: { rain: 0.5, storm: 0.5 }, wind: { speed: 2 }, sun: { elev: 0.5 } };
+  for (const [map, x, z] of [[4, 3000, 2900], [6, 5010, 4990]]) {
+    const lee = computeExposure(env, { map, player: { x, z } }, {});
+    const open = computeExposure(env, { map, player: { x, z: z + 20 } }, {});
+    assert.ok(lee.lee > 0 && open.lee === 0);
+    assert.equal(lee.wetFall, open.wetFall);
+    assert.ok(lee.windChill < open.windChill);
+    const a = defaultVitals(), b = defaultVitals();
+    stepExposure(a, lee, 10);
+    stepExposure(b, open, 10);
+    assert.ok(a.wetness > 0 && a.wetness < b.wetness);
+  }
+});
+
+test('paused menus cannot consume the cold warning, and a reload cannot replay it', () => {
+  const vit = { ...defaultVitals(), warmth: WARMTH_WARN_BELOW + 0.001, wetness: 1 };
+  const env = { exposure: { outdoors: 1, roofed: 0, wetFall: 1, windChill: 1 } };
+  const toasts = [];
+  const ctx = { P: {}, active: false, toast: text => toasts.push(text) };
+  tickExposureVitals(vit, env, 10, ctx);
+  assert.equal(vit.warmth, WARMTH_WARN_BELOW + 0.001);
+  assert.deepEqual(toasts, []);
+  ctx.active = true;
+  tickExposureVitals(vit, env, 1, ctx);
+  assert.deepEqual(toasts, [COLD_WARNING_TEXT]);
+  const { state } = core.parseSaveImport(core.exportSaveData({ ...core.fresh(), vit }));
+  tickExposureVitals(state.vit, env, 1, ctx);
+  assert.deepEqual(toasts, [COLD_WARNING_TEXT]);
 });

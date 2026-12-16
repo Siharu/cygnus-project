@@ -43,7 +43,7 @@ export function createGame(api) {
     if (change === 'surge') api.toast('The black rain has stopped. Whatever was standing still will not be now.');
   }
   const bounds = {};
-  const map = createMap({ images: api.images, bounds, weather: api.weather, tod: api.tod });
+  const map = createMap({ images: api.images, bounds, weather: api.weather, tod: api.tod, env: api.env });
   const A = () => api.state();
   const atBase = () => A().map === 0;
   let sneak = false, scouting = null, scentT = 0, scentAlertT = 0, safeT = 0, introEnd = null, revealAt = 0;

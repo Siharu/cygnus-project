@@ -12,10 +12,10 @@ export const MAX_ACTIVE_PER_MAP = 12;
 // Station compound boundary from src/station/fences.js BASE_FENCE_RUNS
 // (x -42.5..21.5, z -36.5..12.8) plus the checkpoint gate apron & spawn pocket (-16..4.5, z 12..16.5).
 export const MAP_0_SAFE_ZONES = [
-  // Main fenced station compound (relay, shed, depot, water tower, watchtower, cottage, checkpoint booth)
-  [[-42.5, -36.5], [21.5, -36.5], [21.5, 12.8], [-42.5, 12.8]],
-  // Checkpoint gate apron & player spawn pocket so nothing camps the gate opening
-  [[-16.0, 12.0], [4.5, 12.0], [4.5, 16.5], [-16.0, 16.5]],
+  // Trace the union once. Overlapping rectangles would push a search target
+  // back and forth across the internal seam at the checkpoint opening.
+  [[-42.5, -36.5], [21.5, -36.5], [21.5, 12.8], [4.5, 12.8],
+   [4.5, 16.5], [-16, 16.5], [-16, 12.8], [-42.5, 12.8]],
 ];
 
 // Original city actors preserved byte-for-byte in local city coordinates (regression-tested).
@@ -356,6 +356,7 @@ export function buildMapSpawns(mapId, origin = { x: 0, z: 0 }) {
 export function isSpawnEligible(actor, env, view = 0) {
   if (actor.seaViewOnly) return view > 0;
   if (view > 0) return false; // on map 2 seafront perspective view, land street husks stay hidden behind the seawall
+  if (ENEMY_PROFILES[actor.kind]?.nightOnly && !env.night) return false;
   const tod = actor.timeOfDay || 'any';
   if (tod === 'night' && !env.night && !(env.black > 0.3)) return false;
   if (tod === 'dusk_night' && !env.dusk && !(env.rain > 0.5) && !(env.black > 0.3)) return false;

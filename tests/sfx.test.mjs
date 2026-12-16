@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickSurface, STEP, SFX } from '../src/station/sfx.js';
-import { getInteriorEnv, VALID_ROOF_KINDS, VALID_BIOMES } from '../src/env/maps_env.js';
+import { getMapEnv, getInteriorEnv, VALID_ROOF_KINDS, VALID_BIOMES } from '../src/env/maps_env.js';
+import { sampleRoofZones } from '../src/env/exposure.js';
+import { computeDoorwayOpenness } from '../src/env/interior_mood.js';
 import {
   ROOF_PROFILES,
   BIOME_PROFILES,
@@ -41,7 +43,7 @@ test('every surface pickSurface can return has a STEP entry', () => {
 });
 
 test('enemy sounds exist', () => {
-  for (const k of ['click', 'swell', 'scream', 'impact']) assert.ok(SFX[k], k);
+  for (const k of ['click', 'swell', 'scream', 'impact', 'splash', 'rustle', 'static']) assert.ok(SFX[k], k);
 });
 
 // ---- Environment audio & acoustic model tests ----
@@ -92,12 +94,12 @@ test('roofKind filters differentiate tin (loud drumming), glass (bright), wood (
 test('door & window proximity raises effective openness and crossfades indoor audio toward outdoor sound', () => {
   const depot = getInteriorEnv(0, 'depot');
   const deepProx = computeOpeningProximity(depot, { x: 4.5, z: 4.5 });
-  const doorProx = computeOpeningProximity(depot, { x: 0.0, z: -3.6 }); // door at [0, 0, -3.99]
+  const doorProx = computeOpeningProximity(depot, { x: depot.door.pos[0], z: depot.door.pos[2] + 0.4 });
   assert.ok(doorProx.doorProx > 0.9, 'standing by depot door has high doorProx');
   assert.equal(deepProx.doorProx, 0, 'deep inside depot has zero doorProx');
 
-  const deepOp = computeEffectiveOpenness({ envOpenness: depot.baseOpenness, doorProx: deepProx.doorProx, windowProx: deepProx.windowProx });
-  const doorOp = computeEffectiveOpenness({ envOpenness: depot.baseOpenness, doorProx: doorProx.doorProx, windowProx: doorProx.windowProx });
+  const deepOp = computeEffectiveOpenness(deepProx, depot.baseOpenness);
+  const doorOp = computeEffectiveOpenness(doorProx, depot.baseOpenness);
   assert.ok(doorOp > deepOp + 0.35, 'doorway openness is significantly higher than deep inside');
 
   const concreteRoom = getInteriorEnv(0, 'relay0');
@@ -108,6 +110,37 @@ test('door & window proximity raises effective openness and crossfades indoor au
   assert.ok(closed.rainHissLP < atDoor.rainHissLP && atDoor.rainHissLP < outdoors.rainHissLP, 'doorway lowpass sits between closed room and outdoors');
   assert.ok(closed.rainHissGain < atDoor.rainHissGain && atDoor.rainHissGain < outdoors.rainHissGain, 'doorway hiss gain sits between closed room and outdoors');
   assert.ok(closed.thunderLP < atDoor.thunderLP && atDoor.thunderLP < outdoors.thunderLP, 'doorway thunderLP sits between closed room and outdoors');
+});
+
+test('only exterior doors admit weather sound, and live door openness is counted once', () => {
+  for (const desc of getMapEnv(0).interiors) {
+    const [x, , z] = desc.door.pos;
+    const live = computeDoorwayOpenness(desc, x, z).openness;
+    const env = stormEnv({ indoors: true, id: desc.id, roofKind: desc.roofKind, openness: live });
+    const m = computeAudioMix({ env, map: 0, localPos: { x, z } });
+    if (desc.door.exterior === false) {
+      assert.equal(m.doorProx, 0, desc.id);
+      // The lookout's internal door is close to a real window.
+      const noDoor = computeAudioMix({ env, map: 0, localPos: { x, z }, interiorDesc: { ...desc, door: null } });
+      assert.equal(m.openness, noDoor.openness, desc.id);
+      if (!m.windowProx) assert.equal(m.openness, desc.baseOpenness, desc.id);
+    } else {
+      assert.equal(m.doorProx, 1, desc.id);
+      const standalone = computeAudioMix({ env: { ...env, interior: { ...env.interior, openness: desc.baseOpenness } }, map: 0, localPos: { x, z } });
+      assert.equal(m.openness, standalone.openness, desc.id);
+      if (m.windowProx === 0) assert.equal(m.openness, live, desc.id);
+    }
+  }
+});
+
+test('windows brighten the rain bed away from the external door', () => {
+  const desc = getInteriorEnv(0, 'relay1');
+  const [x, , z] = desc.windows[0].pos;
+  const env = stormEnv({ indoors: true, id: desc.id, openness: desc.baseOpenness });
+  const near = computeAudioMix({ env, localPos: { x, z } });
+  const deep = computeAudioMix({ env, localPos: { x: 2, z: 2 } });
+  assert.ok(near.windowProx > 0.5);
+  assert.ok(near.rainHissLP > deep.rainHissLP);
 });
 
 test('openness ramp smoothly crossfades over ~0.8 s without overshoot or steps', () => {
@@ -173,6 +206,23 @@ test('outdoor beds vary by biome & surface and muffle under MAP_ENV.roofZones (E
   assert.ok(underSolid.rainLowGain < openStation.rainLowGain, 'solid roof zone reduces low rain roar');
 });
 
+test('Silvan river clearing uses exposed water audio between canopy zones', () => {
+  const sample = (x, riverDist) => {
+    const { factor } = sampleRoofZones(getMapEnv(1), x, 0);
+    return computeAudioMix({
+      env: stormEnv({ roofed: factor }), map: 1, player: { x, z: 0 },
+      air: { shelter: 0.72 }, riverDist,
+    });
+  };
+  const river = sample(990, 3);
+  const underTree = sample(1094, 40);
+  assert.equal(river.roofed, 0);
+  assert.equal(river.rainSurface, 'water');
+  assert.equal(underTree.roofZoneKind, 'canopy');
+  assert.equal(underTree.rainSurface, 'leaves');
+  assert.ok(underTree.thunderLP < river.thunderLP);
+});
+
 test('master mix ducking attenuates ambience for radio/broadcast/story/music with fast attack and smooth release', () => {
   const idle = computeDucking({});
   const radio = computeDucking({ radio: true });
@@ -217,13 +267,14 @@ test('thunder delay scales with lightning distance (343 m/s) and walls low-pass 
   assert.ok(inDoorway.wallLP > inConcrete.wallLP && inDoorway.wallLP < out.wallLP);
 });
 
-test('createAmbience allocates WebAudio nodes once at init and reuses them with zero per-frame allocations or clicks', () => {
+test('createAmbience reuses Web Audio nodes and ramps gain and filter changes', () => {
   let nodeCount = 0;
   let rampCalls = 0;
+  const scheduled = [];
   const mkParam = (v = 0) => ({
     value: v,
     setTargetAtTime(target, _t, tau) { rampCalls++; this.value = target; assert.ok(tau > 0, 'tau must be positive'); },
-    setValueAtTime(val) { this.value = val; },
+    setValueAtTime(val, at) { scheduled.push({ val, at }); this.value = val; },
     linearRampToValueAtTime(val) { this.value = val; },
     exponentialRampToValueAtTime(val) { assert.ok(val > 0, 'exponentialRamp target must be > 0'); this.value = val; },
     cancelScheduledValues() {},
@@ -254,6 +305,12 @@ test('createAmbience allocates WebAudio nodes once at init and reuses them with 
   const envOut = stormEnv({ indoors: false });
   const envIn = stormEnv({ indoors: true, id: 'depot', roofKind: 'tin', openness: 0.38 });
 
+  const cliff = engine.update(1 / 60, fakeAC.currentTime, {
+    env: stormEnv({ roofed: 0.25 }), map: 3, player: { x: 2000, z: 2012 },
+  });
+  assert.equal(cliff.roofZoneKind, 'canopy', 'player position selects the actual roof type');
+  assert.equal(cliff.rainSurface, 'leaves');
+
   // Run 120 frames across outdoors -> indoors -> outdoors transitions + thunder strikes
   for (let i = 0; i < 120; i++) {
     fakeAC.currentTime += 1 / 60;
@@ -267,7 +324,14 @@ test('createAmbience allocates WebAudio nodes once at init and reuses them with 
       mastDist: 10,
       duck: { radio: i >= 50 && i < 65 },
     });
-    if (i === 40 || i === 95) engine.triggerThunder(0.5, 0.3);
+    if (i === 40 || i === 95) {
+      const strikeAt = fakeAC.currentTime + 0.5;
+      const start = scheduled.length;
+      engine.triggerThunder(0.5, 0.3);
+      const events = scheduled.slice(start);
+      assert.ok(events.some(e => e.at === strikeAt && e.val > 1000), 'thunder crack starts at the lightning delay');
+      assert.ok(events.every(e => e.at >= strikeAt), 'no sound scheduled before the lightning delay');
+    }
   }
 
   assert.equal(nodeCount, nodesAfterInit, 'ZERO WebAudio nodes allocated during 120 frames, room enter/exit, and thunder');

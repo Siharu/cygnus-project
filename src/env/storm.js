@@ -7,7 +7,8 @@
 //   5. Reads ENV.events instead of hardcoding special sky events
 // Pure ES module: all math/state functions work in Node.js without Three.js; zero per-frame allocations.
 
-import { getMapEnv } from './maps_env.js';
+import { getMapEnv, MAP_IDS } from './maps_env.js';
+import { sampleWindShelter as leeAt } from './exposure.js';
 import { windSway } from '../station/wind.js';
 
 export const MAX_DEBRIS_INSTANCES = 1200;
@@ -29,37 +30,10 @@ export const DEBRIS_KIND_ID = {
   spray: 7,
 };
 
-// Sensible default wind-shelter lee zones used when MAP_ENV[id].windShelter is empty.
-// If MAP_ENV[id].windShelter has entries, those entries are used directly.
-export const DEFAULT_WIND_SHELTER = {
-  0: [
-    { name: 'relay_lee',   box: { x0: -19, x1: -9, z0: -19, z1: -9 },     factor: 0.62 },
-    { name: 'depot_lee',   box: { x0: -36, x1: -26, z0: -12.5, z1: -3.5 }, factor: 0.65 },
-    { name: 'shed_lee',    box: { x0: -4.5, x1: 4.5, z0: -20.5, z1: -11.5 }, factor: 0.52 },
-    { name: 'cottage_lee', box: { x0: 10, x1: 20.5, z0: -8, z1: 2 },      factor: 0.58 },
-    { name: 'booth_lee',   box: { x0: -15.5, x1: -7.5, z0: 6, z1: 13.5 }, factor: 0.48 },
-  ],
-  1: [
-    { name: 'north_stand', box: { x0: 910, x1: 990, z0: -38, z1: -16 },   factor: 0.50 },
-    { name: 'south_stand', box: { x0: 1020, x1: 1100, z0: 14, z1: 38 },   factor: 0.48 },
-  ],
-  2: [
-    { name: 'street_lee_w', box: { x0: -90, x1: -30, z0: 820, z1: 960 },  factor: 0.55 },
-    { name: 'street_lee_e', box: { x0: 30, x1: 90, z0: 820, z1: 960 },    factor: 0.55 },
-  ],
-  3: [
-    { name: 'rim_pines',   box: { x0: 1992, x1: 1997, z0: 2006, z1: 2014 }, factor: 0.40 },
-  ],
-  4: [
-    { name: 'north_trees', box: { x0: 2975, x1: 3025, z0: 2899, z1: 2914 }, factor: 0.55 },
-  ],
-  5: [
-    { name: 'bank_trees',  box: { x0: 4008, x1: 4039, z0: 3895, z1: 4025 }, factor: 0.45 },
-  ],
-  6: [
-    { name: 'lone_tree',   box: { x0: 5005, x1: 5019, z0: 4984, z1: 4998 }, factor: 0.45 },
-  ],
-};
+// Debris, exposure and sound all use the same shelter descriptors.
+export const DEFAULT_WIND_SHELTER = Object.fromEntries(
+  MAP_IDS.map(id => [id, getMapEnv(id).windShelter])
+);
 
 // Fixed fallback tree-swirl anchors for perspective maps where trees are merged into static card meshes
 const PERSP_TREE_ANCHORS = {
@@ -90,26 +64,6 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const smoothstep = (e0, e1, x) => smooth((x - e0) / (e1 - e0));
 
-function pointInZone(px, pz, zone) {
-  if (!zone) return false;
-  if (zone.box) {
-    const b = zone.box;
-    if (Array.isArray(b)) return px >= b[0] && px <= b[2] && pz >= b[1] && pz <= b[3];
-    return px >= b.x0 && px <= b.x1 && pz >= b.z0 && pz <= b.z1;
-  }
-  if (Array.isArray(zone.poly) && zone.poly.length >= 3) {
-    let inside = false;
-    const p = zone.poly;
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1];
-      const hit = ((zi > pz) !== (zj > pz)) && (px < ((xj - xi) * (pz - zi)) / ((zj - zi) || 1e-9) + xi);
-      if (hit) inside = !inside;
-    }
-    return inside;
-  }
-  return false;
-}
-
 function zoneToBox(zone, out) {
   if (zone.box) {
     const b = zone.box;
@@ -137,7 +91,7 @@ function zoneToBox(zone, out) {
 
 export function getEffectiveWindShelter(mapEnv) {
   if (!mapEnv) return [];
-  if (Array.isArray(mapEnv.windShelter) && mapEnv.windShelter.length > 0) return mapEnv.windShelter;
+  if (Array.isArray(mapEnv.windShelter)) return mapEnv.windShelter;
   return DEFAULT_WIND_SHELTER[mapEnv.id] || [];
 }
 
@@ -146,20 +100,12 @@ export function getEffectiveWindShelter(mapEnv) {
  * 0 = fully exposed, 1 = completely sheltered. Zero allocations.
  */
 export function sampleWindShelter(x, z, mapEnv) {
-  const zones = getEffectiveWindShelter(mapEnv);
-  let best = 0;
-  for (let i = 0; i < zones.length; i++) {
-    const zone = zones[i];
-    if (pointInZone(x, z, zone)) {
-      const f = clamp01(zone.factor ?? 0.5);
-      if (f > best) best = f;
-    }
-  }
-  return best;
+  return leeAt(mapEnv && !mapEnv.windShelter && DEFAULT_WIND_SHELTER[mapEnv.id]
+    ? getMapEnv(mapEnv.id) : mapEnv, x, z);
 }
 
 /**
- * Traveling gust-front wave at world position (x, z) — exact JS mirror of GUST_GLSL in wind.js.
+ * Traveling gust-front wave at map-relative position (x, z) — exact JS mirror of GUST_GLSL in wind.js.
  * As gustTravel increases over time, crests strictly propagate downwind along (dirx, dirz),
  * so upwind trees lean before the gust front hits the player.
  */
@@ -452,7 +398,7 @@ export function computeCloudLightning(env, t, strikeSeed = 0, eventOverrides = n
   const r2 = s2 - Math.floor(s2);
   const yaw = (env && env.sky && Number.isFinite(env.sky.yaw) ? env.sky.yaw : 0);
   // Place strike in forward upper sky dome arc (visible from perspective camera facing -Z when yaw=PI)
-  const az = yaw + Math.PI + (r1 - 0.5) * 1.45;
+  const az = yaw + (r1 - 0.5) * 1.45;
   const elev = 0.24 + r2 * 0.42;
   const ce = Math.cos(elev);
   o.boltDir.x = Math.sin(az) * ce;
@@ -649,6 +595,7 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
   // Pre-allocated scratch buffers (zero per-frame allocations)
   const _evOv = readStormEventOverrides(null);
   const _budget = { activeCount: 0, speedMul: 1, streak: 0, sprayFrac: 0, tierScale: 1, visible: false };
+  const _budgetOptions = { out: true, sway: true, density: 1, eventOverrides: _evOv };
   const _shake = { x: 0, y: 0, intensity: 0 };
   const _rainbow = { active: false, opacity: 0, antiSun: { x: 0, y: -0.2, z: -0.98 } };
   const _mistState = { visible: false, strength: 0, sheetCount: 0, color: [0.6, 0.68, 0.76] };
@@ -800,33 +747,33 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
     }
   }
 
+  function insertTree(cx, cz, tx, tz, rad, str) {
+    const dx = tx - cx, dz = tz - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > 1400) return;
+    // Find worst slot
+    let worst = 0, worstD = treeDist2[0];
+    for (let i = 1; i < MAX_TREE_SWIRLS; i++) {
+      if (treeDist2[i] > worstD) { worstD = treeDist2[i]; worst = i; }
+    }
+    if (d2 < worstD) {
+      treeDist2[worst] = d2;
+      treePacked[worst].set(tx, tz, rad, str);
+    }
+  }
+
   function gatherNearestTrees(mapId, cx, cz, spr, zone) {
     for (let i = 0; i < MAX_TREE_SWIRLS; i++) {
       treeDist2[i] = 1e9;
       treePacked[i].set(1e5, 1e5, 0, 0);
     }
 
-    const insert = (tx, tz, rad, str) => {
-      const dx = tx - cx, dz = tz - cz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 > 1400) return;
-      // Find worst slot
-      let worst = 0, worstD = treeDist2[0];
-      for (let i = 1; i < MAX_TREE_SWIRLS; i++) {
-        if (treeDist2[i] > worstD) { worstD = treeDist2[i]; worst = i; }
-      }
-      if (d2 < worstD) {
-        treeDist2[worst] = d2;
-        treePacked[worst].set(tx, tz, rad, str);
-      }
-    };
-
     if (mapId <= 2 && Array.isArray(spr)) {
       for (let i = 0; i < spr.length; i++) {
         const s = spr[i];
         const u = s.userData;
         if (!u || u.hide || !u.key || !TREE_KEY_RE.test(u.key)) continue;
-        insert(u.x, u.z, Math.max(4.5, (u.w || 6) * 0.65), 0.9);
+        insertTree(cx, cz, u.x, u.z, Math.max(4.5, (u.w || 6) * 0.65), 0.9);
       }
     } else {
       const casters = zone && Array.isArray(zone.shadowCasters) ? zone.shadowCasters : null;
@@ -835,13 +782,13 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
           const c = casters[i];
           const u = c.userData;
           if (!u || !u.key || !TREE_KEY_RE.test(u.key)) continue;
-          insert(c.position.x, c.position.z, Math.max(5.5, (c.scale?.x || 7) * 0.65), 0.9);
+          insertTree(cx, cz, c.position.x, c.position.z, Math.max(5.5, (c.scale?.x || 7) * 0.65), 0.9);
         }
       }
       const fixed = PERSP_TREE_ANCHORS[mapId];
       if (fixed) {
         for (let i = 0; i < fixed.length; i++) {
-          insert(fixed[i][0], fixed[i][1], fixed[i][2], fixed[i][3]);
+          insertTree(cx, cz, fixed[i][0], fixed[i][1], fixed[i][2], fixed[i][3]);
         }
       }
     }
@@ -919,7 +866,9 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
       gustTravel += Math.max(0, Math.min(0.1, dt)) * waveRate;
 
       // Drive wind.js (foliage sprites, grassland, field, embankment share windUniforms)
-      windSway(t, effWind, wdx, wdz, gustEnv, gustTravel, storm);
+      const b = mapEnv.bounds;
+      const originX = (b.x0 + b.x1) * 0.5, originZ = (b.z0 + b.z1) * 0.5;
+      windSway(t, effWind, wdx, wdz, gustEnv, gustTravel, storm, originX, originZ);
 
       // 3. Camera basis & center anchor
       const pc = ctx.persp || null;
@@ -939,22 +888,22 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
       const pz = ctx.P ? ctx.P.z : (ctx.cp ? ctx.cp.z : 0);
       const cx = pc && pc.cam ? pc.cam.position.x + _camFwd.x * 18 : (ctx.cp ? ctx.cp.x : px);
       const cz = pc && pc.cam ? pc.cam.position.z + _camFwd.z * 18 : (ctx.cp ? ctx.cp.z : pz);
-      const baseY = ctx.zone && typeof ctx.zone.elev === 'function' ? ctx.zone.elev(px, pz) : (mapEnv.rainFloor || 0);
+      // rainFloor can be below a walkable ledge. Lift debris from the
+      // playable surface, keeping the lower floor only for valley mist.
+      const baseY = ctx.zone && typeof ctx.zone.elev === 'function' ? ctx.zone.elev(px, pz) : 0;
 
       // 4. Player gust wave & shelter -> tiny gust camera shake
-      const gustAtPlayer = sampleGustWave(px, pz, env.wind, gustTravel);
+      const gustAtPlayer = sampleGustWave(px - originX, pz - originZ, env.wind, gustTravel);
       const shelterAtPlayer = sampleWindShelter(px, pz, mapEnv);
-      computeGustShake(env, gustAtPlayer, shelterAtPlayer, t, calm || !out, _shake);
+      computeGustShake(env, gustAtPlayer, shelterAtPlayer, t, !swayOn || !out || !fxEnabled, _shake);
 
       // 5. Storm debris budget, biome kinds, lee zones, tree swirl -> sync weather.js extended pool
       packShelters(mapEnv);
       packBiomeDebris(mapEnv, _evOv);
-      computeDebrisBudget(env, mapEnv, {
-        out: out && !(pc && pc.ground === false),
-        sway: swayOn,
-        density: densOpt,
-        eventOverrides: _evOv,
-      }, _budget);
+      _budgetOptions.out = out && !(pc && pc.ground === false);
+      _budgetOptions.sway = swayOn;
+      _budgetOptions.density = densOpt;
+      computeDebrisBudget(env, mapEnv, _budgetOptions, _budget);
 
       if (_budget.visible) {
         gatherNearestTrees(mapId, cx, cz, ctx.spr, ctx.zone);
@@ -967,7 +916,7 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
         syncPayload.tierScale = _budget.tierScale;
         syncPayload.speedMul = _budget.speedMul;
         syncPayload.streak = _budget.streak;
-        syncPayload.sprayFrac = _budget.sprayFrac;
+        syncPayload.sprayFrac = ctx.rain === false ? 0 : _budget.sprayFrac;
         syncPayload.windDirX = wdx;
         syncPayload.windDirZ = wdz;
         syncPayload.windSpeed = effWind;
@@ -1044,13 +993,13 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
           valleyMistGeo.instanceCount = _mistState.sheetCount;
           valleyMistU.uT.value = t % 997;
           valleyMistU.uStrength.value = _mistState.strength * densOpt;
-          valleyMistU.uBaseY.value = baseY;
+          valleyMistU.uBaseY.value = Math.min(baseY, mapEnv.rainFloor ?? baseY);
           valleyMistU.uPersp.value = pc ? 1 : 0;
           valleyMistU.uCenter.value.set(cx, cz);
           valleyMistU.uSpan.value.set(pc ? 96 : 84, pc ? 96 : 84);
           valleyMistU.uDrift.value.set(mistDriftX, mistDriftZ);
           // On iso maps, slightly lift mist tint on lightning flashes using sampled cloud density
-          const isoFlashBoost = !pc && _boltState.active ? _boltState.intensity * 0.22 : 0;
+          const isoFlashBoost = flashesOn && !pc && _boltState.active ? _boltState.intensity * 0.22 : 0;
           valleyMistU.uMistCol.value.set(
             clamp01(_mistState.color[0] + isoFlashBoost),
             clamp01(_mistState.color[1] + isoFlashBoost),

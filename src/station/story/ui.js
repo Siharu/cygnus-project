@@ -9,7 +9,7 @@ import { renderAudioSection, renderDisplaySection, renderControlsSection, applyS
 import { picture, questionPicture } from './art.js';
 import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { forumView, quoteText } from './forum.js';
-import { exposureHudState, WARMTH_WARN_BELOW } from '../vitals.js';
+import { exposureHudState, WARMTH_WARN_BELOW, COLD_WARNING_TEXT, HUD_WET_SHOW } from '../vitals.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const EXP_ICO = {
@@ -194,7 +194,7 @@ export function createUI(game) {
       const coldNote = S.vit?.cold
         ? '<small class="pgs">Cold — rest indoors to recover.</small>'
         : (S.vit?.warmth ?? 1) < WARMTH_WARN_BELOW
-          ? "<small class=\"pgs\">It's getting cold. Find shelter or you'll catch a cold.</small>"
+          ? `<small class="pgs">${esc(COLD_WARNING_TEXT)}</small>`
           : '';
       return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><small class="pgs">Pages used ${Math.ceil(story.book().used)} of ${story.book().notePages}</small>${game.map.moonLogbookHtml?.() || ''}${coldNote}<div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
     },
@@ -210,7 +210,7 @@ export function createUI(game) {
       const acts = !d ? '' : (d.use ? btn('use:' + sel.id, 'Use') + btn('quick:' + sel.id, S.quick === sel.id ? 'Quick item ✓' : 'Set as quick item') : '') + (d.locked ? '' : btn('drop:' + sel.id, confirm ? 'Press again to leave it' : sel.qty > 1 ? 'Leave one behind' : 'Leave behind', confirm ? 'warn' : ''));
       const detail = d ? `<article class="det"><div class="big">${itemIcon(sel.id, d, 'lg')}</div><div><h4>${esc(d.n)}</h4>${d.d ? '<p>' + esc(d.d) + '</p>' : ''}<dl><dt>Kind</dt><dd>${esc(kindOf(d))}</dd><dt>Quantity</dt><dd>${sel.qty}</dd>${eff.length ? '<dt>Restores</dt><dd>' + eff.join(' · ') + '</dd>' : ''}</dl>${d.locked ? '<p><i>Issue equipment. It stays with me.</i></p>' : ''}<div class="acts">${acts}</div></div></article>` : '';
       const bars = v => '▮'.repeat(Math.ceil(Math.max(0, Math.min(1, v)) * 5)) + '▯'.repeat(5 - Math.ceil(Math.max(0, Math.min(1, v)) * 5));
-      const cond = S.vit.cold ? ' &nbsp; Cold (rest indoors)' : (S.vit.wetness ?? 0) >= 0.25 ? ' &nbsp; Wet' : '';
+      const cond = S.vit.cold ? ' &nbsp; Cold (rest indoors)' : (S.vit.wetness ?? 0) >= HUD_WET_SHOW ? ' &nbsp; Wet' : '';
       return frame('FIELD BAG ' + S.bag.length + '/' + BAG_SLOTS, tabs, `<p>Food ${bars(S.vit.food)} &nbsp; Water ${bars(S.vit.water)} &nbsp; Warmth ${bars(S.vit.warmth ?? 1)}${cond}</p>${S.bag.length ? '' : '<p class="dim">The bag is empty.</p>'}<div class="slots">${slots}</div>${detail}`);
     },
     terminal() {

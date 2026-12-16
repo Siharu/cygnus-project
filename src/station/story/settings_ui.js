@@ -33,6 +33,10 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
   const pct = v => Math.round((v ?? 1) * 100);
   const gfxBtn = (v, label) =>
     `<button type="button" data-set-act="val:gfx:${v}" class="${t.gfx === v ? 'on' : ''}" aria-pressed="${t.gfx === v}">${label}</button>`;
+  const atmosphere = ['Auto', 'Low', 'Standard', 'Full'].map((label, i) => {
+    const selected = (t.envTier ?? -1) === i - 1;
+    return `<button type="button" data-set-act="val:envTier:${i - 1}" class="${selected ? 'on' : ''}" aria-pressed="${selected}">${label}</button>`;
+  }).join('');
   const wxBtn = (v, label) =>
     `<button type="button" data-set-act="val:qWeather:${v}" class="${t.qWeather === v ? 'on' : ''}" aria-pressed="${t.qWeather === v}">${label}</button>`;
   const tod = t.tod || 'cycle';
@@ -44,7 +48,8 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<h4>Time of day</h4><p class="row">${todBtn('cycle', 'Cycle')}${todBtn('dawn', 'Dawn')}${todBtn('day', 'Day')}${todBtn('dusk', 'Dusk')}${todBtn('night', 'Night')}</p>` +
     `<p class="row">${toggleBtn('mood', 'Moody atmosphere', t.mood !== false)}</p>` +
     `<h4>Render sharpness</h4><p class="row">${gfxBtn(1, 'Light 1×')}${gfxBtn(1.5, 'Standard 1.5×')}${gfxBtn(2, 'Sharp 2×')}</p>` +
-    `<h4>Quality</h4><p class="row"><span class="dim">Weather: </span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +
+    `<h4>Quality</h4><p class="row"><span class="dim">Atmosphere </span>${atmosphere}</p>` +
+    `<p class="row"><span class="dim">Weather density </span></span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +
     `<p class="row">${toggleBtn('qShadows', 'Shadows', t.qShadows !== false)}${toggleBtn('qHalos', 'Light halos', t.qHalos !== false)}${toggleBtn('outline', 'Drifter outline', t.outline !== false)}</p>` +
     `<h3>Readability</h3>` +
     slider('text', 'Text size', 85, 130, 5, pct(t.text)) +

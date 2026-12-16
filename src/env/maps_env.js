@@ -396,6 +396,12 @@ export function getMapEnv(mapId) {
   return MAP_ENV[mapId] || MAP_ENV[0];
 }
 
+export function resolveInteriorId(room, building) {
+  if (room === null || room === undefined || room < 0) return null;
+  if (room === 9) return building || null;
+  return 'relay' + room;
+}
+
 export function getInteriorEnv(mapId, interiorId) {
   if (!interiorId) return null;
   const m = getMapEnv(mapId);

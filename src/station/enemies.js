@@ -2,7 +2,7 @@
 // Renders Blender-generated 8-direction enemy sprite sheets (N, NE, E, SE, S, SW, W, NW)
 // across maps defined in MAP_ENEMIES, with lazy per-map sheet loading, <=12 active cap,
 // shared senses & memory (enemy_senses.js), per-creature profiles (enemy_roster.js),
-// safe-zone enforcement, and zero per-frame allocations in hot loops.
+// safe-zone enforcement and scripted sightings.
 
 import {
   readEnv,
@@ -73,7 +73,9 @@ export function createEnemies({ T, sc, say, sfx }) {
     if (!spec) return;
     const pack = loaded[kind] = { ready: false, frames: {} };
     const keys = Object.keys(spec);
+    // Missing optional poses fall back to idle regardless of network ordering.
     let left = keys.length;
+    const settled = () => { if (--left === 0) pack.ready = !!pack.frames.idle; };
     for (const ak of keys) {
       const s = spec[ak];
       const img = new Image();
@@ -97,9 +99,9 @@ export function createEnemies({ T, sc, say, sfx }) {
           rows.push(row);
         }
         pack.frames[ak] = { rows, fps: s.fps };
-        if (--left === 0) pack.ready = true;
+        settled();
       };
-      img.onerror = () => { if (--left === 0) pack.ready = false; };
+      img.onerror = settled;
       img.src = assetUrl(s.file);
     }
   }
@@ -162,6 +164,7 @@ export function createEnemies({ T, sc, say, sfx }) {
       anchor: spec.lamp ? { x: spec.lamp.x, z: spec.lamp.z } : null,
       unanchored: false,
       unanchorWarned: false,
+      reanchorT: 0,
       patrol: spec.patrol || null,
       patrolIdx: 0,
       timeOfDay: spec.timeOfDay || 'any',
@@ -250,6 +253,7 @@ export function createEnemies({ T, sc, say, sfx }) {
         a.mem.lastZ = clamped.z;
         a.mem.hasLast = true;
         a.mem.alert = 'search';
+        a.mem.warned = false;
         a.mem.searchT = prof.searchSec ?? 8.0;
         a.mem.sweeps = buildSearchArc(clamped.x, clamped.z, clamped.x - a.x, clamped.z - a.z, safeZones);
         a.mem.sweepIdx = 0;
@@ -359,16 +363,19 @@ export function createEnemies({ T, sc, say, sfx }) {
 
   // Nearest active enemy/presence to (px, pz) for companion early warning (Shu reacts ~2s early).
   function nearestTo(px, pz) {
-    let best = null, bd = 1e9;
+    // Keep Shu free to wander in the compound and when the only active
+    // enemies are across the map. ~20 m gives about two seconds at a run.
+    if (inSafeZones(px, pz, MAP_ENEMIES[activeMap]?.safeZones)) return null;
+    let best = null, bd = 20;
     for (const a of list) {
       if (!a.mesh.visible) continue;
       const d = Math.hypot(a.x - px, a.z - pz);
-      if (d < bd) { bd = d; best = a; }
+      if (d < bd && !ENEMY_PROFILES[a.kind].sightingOnly) { bd = d; best = a; }
     }
     if (!best) return null;
     const prof = ENEMY_PROFILES[best.kind];
     return {
-      x: best.x, z: best.z, d: bd, kind: best.kind,
+      x: best.x, z: best.z, d: bd, dist: bd, kind: best.kind,
       alert: best.mem.alert,
       presenceOnly: !!(prof && (prof.presenceOnly || prof.sightingOnly)),
     };
@@ -410,6 +417,7 @@ export function createEnemies({ T, sc, say, sfx }) {
       run: !!ctx.run,
       sneak: !!ctx.sneak,
     };
+    const playerInSafe = inSafeZones(P.x, P.z, safeZones);
     const pLit = litAt(P.x, P.z, ctx.lights, env.lampFactor);
     const pLightLv = lightLevelAt(P.x, P.z, ctx.lights, env.lampFactor, env.daylight);
     const stepOpts = { safeZones, avoidLight: false, lampFactor: env.lampFactor };
@@ -423,6 +431,13 @@ export function createEnemies({ T, sc, say, sfx }) {
     _elig.length = 0;
     for (const a of actors) {
       if (!isSpawnEligible(a, env, view)) {
+        if (a.kind === 'noire' && !env.night) {
+          // Dawn cancels even a pending attack. Never resume yesterday's
+          // hunt when darkness returns.
+          a.x = a.homeX; a.z = a.homeZ;
+          a.state = 'fold'; a.mem.alert = 'idle'; a.inv = null;
+          a.atkT = a.stun = a.retreat = 0;
+        }
         a.mesh.visible = false;
         a.sh.visible = false;
         if (a.ripple) a.ripple.visible = false;
@@ -451,12 +466,9 @@ export function createEnemies({ T, sc, say, sfx }) {
         continue;
       }
 
-      // Noire never out in daylight (transitions only while out of immediate view)
-      if (a.kind === 'noire' && !env.night && a.state !== 'hunt' && Math.hypot(P.x - a.x, P.z - a.z) > 24) {
-        a.mesh.visible = false; a.sh.visible = false;
-        a.x = a.homeX; a.z = a.homeZ; a.state = 'fold'; a.inv = null; a.stun = a.retreat = 0;
-        continue;
-      }
+      // Breaking the perimeter during a wind-up must stop that hit,
+      // even if the player is still in range on the far side of the fence.
+      if (playerInSafe || (a.kind === 'noire' && pLit)) a.atkT = 0;
 
       // Hard safe-zone invariant: if an actor ever ended up inside a safe zone, push it out immediately
       if (safeZones.length && inSafeZones(a.x, a.z, safeZones)) {
@@ -483,6 +495,7 @@ export function createEnemies({ T, sc, say, sfx }) {
         if (a.aqState === 'waiting') {
           if (view > 0 && d < 58) {
             a.aqState = 'surfacing';
+            yOffset = -1.55;
             a.aqT = 0;
             if (sfx) sfx('splash', 0.65);
           } else {
@@ -595,14 +608,16 @@ export function createEnemies({ T, sc, say, sfx }) {
           }
         } else {
           const sense = evaluateSenses({ actor: a, player: playerState, env, lights: ctx.lights, profile: prof, obsediaNotice: obsNotice });
-          const playerInSafe = inSafeZones(P.x, P.z, safeZones);
+          a.reanchorT = Math.max(0, a.reanchorT - dt);
 
           // Re-anchor check: if unanchored and led back to a big usable light (or dawn breaks), re-anchor & let go!
           if (a.unanchored && !inDark) {
             a.unanchored = false;
+            a.reanchorT = prof.reanchorSec;
             a.mem.alert = 'return';
-          } else if (a.unanchored && bigLight && bigLight.dist < 14) {
+          } else if (a.unanchored && bigLight && bigLight.dist < prof.reanchorRange) {
             a.unanchored = false;
+            a.reanchorT = prof.reanchorSec;
             a.anchor = { x: bigLight.x, z: bigLight.z };
             a.homeX = bigLight.x - 1.2;
             a.homeZ = bigLight.z - 1.2;
@@ -611,11 +626,11 @@ export function createEnemies({ T, sc, say, sfx }) {
           }
 
           // While unanchored (no big light nearby), it CANNOT give up and stays stuck following the player
-          const effectiveSense = a.unanchored && !playerInSafe
-            ? { ...sense, sensed: true }
-            : sense;
+          // Allow the player to walk away instead of immediately triggering another notice.
+          if (a.reanchorT > 0) sense.sensed = false;
+          else if (a.unanchored && !playerInSafe) sense.sensed = true;
 
-          const tr = stepAlert(a.mem, effectiveSense, prof, dt, {
+          const tr = stepAlert(a.mem, sense, prof, dt, {
             actorX: a.x, actorZ: a.z,
             homeX: a.homeX, homeZ: a.homeZ,
             playerX: P.x, playerZ: P.z,
@@ -649,7 +664,7 @@ export function createEnemies({ T, sc, say, sfx }) {
               anim = 'walk';
             }
           } else if (tr.alert === 'search') {
-            if (inDark && !bigLight) {
+            if (inDark && !bigLight && a.mem.warned && !playerInSafe) {
               // Lost sight in the dark with no light to return to -> stays stuck to player!
               a.unanchored = true;
               a.mem.alert = 'chase';
@@ -718,7 +733,7 @@ export function createEnemies({ T, sc, say, sfx }) {
             a.mem.alert = 'search';
             a.inv = { x: a.mem.lastX || P.x, z: a.mem.lastZ || P.z, t: 5.5 };
             anim = 'walk';
-          } else if (d < prof.attackRange && a.cool <= 0) {
+          } else if (!pLit && d < prof.attackRange && a.cool <= 0) {
             a.atkClip = pickAttack(a, prof);
             a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
           } else if (d > 1.6) {
@@ -734,7 +749,10 @@ export function createEnemies({ T, sc, say, sfx }) {
             const r = step(a, a.inv.x, a.inv.z, prof.searchSpeed, dt, ctx, nOpts);
             anim = r > 0.6 ? 'run' : 'idle';
             if (a.inv.t <= 0 || r < 0) a.inv = null;
-            if (env.night && d < hr && !pLit) { a.state = 'hunt'; a.mem.alert = 'chase'; a.inv = null; }
+            if (env.night && d < hr && !pLit) {
+              a.state = 'notice'; a.mem.alert = 'notice'; a.timer = prof.tellSec; a.inv = null;
+              playTellSfx(prof, d);
+            }
           } else {
             a.mem.alert = 'return';
             const r = step(a, a.homeX, a.homeZ, prof.returnSpeed, dt, ctx, nOpts);
@@ -770,7 +788,7 @@ export function createEnemies({ T, sc, say, sfx }) {
             if (ctx.onScream) ctx.onScream(a);
           }
           if (a.timer <= 0) { a.state = 'idle'; a.mem.alert = 'idle'; a.t = 0; }
-        } else if (d < prof.attackRange && a.cool <= 0 && !inSafeZones(P.x, P.z, safeZones)) {
+        } else if (a.scream > 0 && d < prof.attackRange && a.cool <= 0 && !playerInSafe) {
           a.atkClip = pickAttack(a, prof);
           a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
         } else if (d < hr && a.scream <= 0 && !inSafeZones(P.x, P.z, safeZones)) {
@@ -815,6 +833,7 @@ export function createEnemies({ T, sc, say, sfx }) {
               a.mem.noticeT -= dt;
               if (a.mem.noticeT <= 0) {
                 a.turned = true;
+                a.mem.warned = true;
                 a.mem.alert = 'chase';
                 if (say && prof.turnMsg) say(prof.turnMsg);
               }
@@ -830,7 +849,11 @@ export function createEnemies({ T, sc, say, sfx }) {
             actorX: a.x, actorZ: a.z, homeX: a.homeX, homeZ: a.homeZ,
             playerX: P.x, playerZ: P.z, safeZones,
           });
-          if (tr.alert === 'chase') {
+          if (tr.alert === 'notice') {
+            a.hx = dx; a.hz = dz;
+            if (tr.entered) playTellSfx(prof, d);
+            anim = prof.tellAnim || 'special';
+          } else if (tr.alert === 'chase') {
             a.hx = dx; a.hz = dz;
             if (d < prof.attackRange && a.cool <= 0) {
               a.atkClip = pickAttack(a, prof);
@@ -947,7 +970,10 @@ export function createEnemies({ T, sc, say, sfx }) {
       const row = clip.rows[dIdx];
       const fi = Math.floor(a.t * clip.fps) % row.length;
       const tex = row[fi];
-      if (a.mat.map !== tex) { a.mat.map = a.mat.emissiveMap = tex; a.mat.needsUpdate = true; }
+      if (a.mat.map !== tex) {
+        if (!a.mat.map) a.mat.needsUpdate = true;
+        a.mat.map = a.mat.emissiveMap = tex;
+      }
 
       // Atmospheric tint + thunder flash silhouette lift + crisp white hit-flash on crowbar strike
       const flashLift = env.flash * 0.55;

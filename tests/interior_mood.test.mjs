@@ -7,6 +7,7 @@ import {
   INTERIOR_ART_NOTES,
   computeDoorwayOpenness,
   computeWindowLight,
+  floorBeamReach,
   computeLampFlicker,
   computeRoomMood,
   createInteriorMood,
@@ -206,4 +207,29 @@ test('interior mood per-frame CPU budget stays well under 0.3 ms', () => {
   }
   const avgMs = (performance.now() - t0) / N;
   assert.ok(avgMs < 0.3, `average JS mood frame time ${avgMs.toFixed(4)} ms must be < 0.3 ms`);
+});
+
+test('back and side window beams project away from the key and end at the adjacent wall', () => {
+  const env = makeEnv(18.25, 'clear');
+  const back = getInteriorEnv(0, 'relay0').windows[0];
+  const side = getInteriorEnv(0, 'booth').windows[0];
+  for (const [win, axis, halfWidth] of [[back, 'x', 7], [side, 'z', 5.45]]) {
+    for (const sign of [-1, 1]) {
+      const key = { ...env.key, dir: { x: sign * 0.7, y: 0.12, z: sign * 0.7 } };
+      const light = computeWindowLight({ ...env, key }, win);
+      assert.ok(key.dir[axis] * light.beamShear < 0, 'beam travels away from the light');
+      const length = floorBeamReach(win, halfWidth, light);
+      assert.ok(length > 0 && length <= light.beamLength);
+      const farCenter = win.pos[axis === 'x' ? 0 : 2] + length * light.beamShear;
+      assert.ok(Math.abs(farCenter) + win.size[0] * 0.52 * 1.18 <= halfWidth + 1e-8);
+    }
+    assert.equal(floorBeamReach(win, halfWidth, { beamLength: 6, beamShear: 0 }), 6);
+  }
+});
+
+test('a new moon gives less doorway light than a half moon', () => {
+  const env = makeEnv(0, 'clear');
+  const room = getInteriorEnv(0, 'relay0');
+  const spill = illum => computeRoomMood({ ...env, moon: { ...env.moon, illum } }, room).doorSpillOpacity;
+  assert.ok(spill(0) < spill(0.5));
 });

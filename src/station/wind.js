@@ -10,6 +10,9 @@ const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const time = { value: 0 };
 const wind = { value: 1 };
 const windDir = { value: { x: 0.82, y: -0.57, isVector2: true } };
+// Anchor the rotating wind field near each map. At world offsets of 5000+
+// even a slight change in heading would otherwise sweep the gust backwards.
+const gustOrigin = { value: { x: 0, y: 0, isVector2: true } };
 const gustPhase = { value: 0 };
 const gustEnv = { value: 0.25 };
 const stormLevel = { value: 0 };
@@ -20,6 +23,7 @@ export const windUniforms = {
   uSwayW: wind,
   uWindDir: windDir,
   uGustPhase: gustPhase,
+  uGustOrigin: gustOrigin,
   uGustEnv: gustEnv,
   uStorm: stormLevel,
 };
@@ -32,7 +36,9 @@ export function setWash(x, z, radius, strength) { Object.assign(wash.value, { x,
 // Propagates strictly downwind along wDir as gPhase increases: upwind trees lean before downwind ones.
 export const GUST_GLSL = `
 uniform float uGustPhase, uGustEnv, uStorm;
+uniform vec2 uGustOrigin;
 float gustWaveAt(vec2 wp, vec2 wDir, float gPhase, float gEnv) {
+  wp -= uGustOrigin;
   float along = dot(wp, wDir);
   float crossD = -wp.x * wDir.y + wp.y * wDir.x;
   float bend = sin(crossD * 0.05 + gPhase * 0.12) * 0.65;
@@ -43,6 +49,29 @@ float gustWaveAt(vec2 wp, vec2 wDir, float gPhase, float gEnv) {
   float r2 = 0.5 + 0.5 * sin(p2);
   float f2 = r2 * r2;
   return clamp(f1 * 0.72 + f2 * 0.28, 0.0, 1.0) * (0.45 + 0.55 * gEnv);
+}
+`;
+
+// Perspective maps batch trees, shrubs and tufts into upright cards. Anchor
+// their roots and sample the same moving front as the sprite and rain shaders.
+// The crest flattens the smaller plants and bows the canopy of larger ones.
+export const CARD_WIND_GLSL = GUST_GLSL + `
+uniform float uSwayW, uSwayT, sway;
+uniform vec2 uWindDir;
+vec4 windCard() {
+  vec4 p = modelMatrix * vec4(position, 1.);
+  if (sway <= 0. || uv.y <= 0. || uSwayW <= 0.) return p;
+  float gw = gustWaveAt(p.xz, uWindDir, uGustPhase, uGustEnv);
+  float lean = (.32 + .95 * gw) * uWindDir.x * (1. + uStorm * 1.4) * smoothstep(.3, 1.5, uSwayW);
+  float wave = sin(uSwayT * 1.15 + position.x * .6 + position.z)
+             + .55 * sin(uSwayT * .43 - position.x * .08 - position.z * .05)
+             + .45 * gw * uStorm * sin(uSwayT * 6.8 + position.x * 2.1);
+  float force = (lean + wave * (.55 + .65 * gw) * (1. + uStorm * .55)) * uSwayW;
+  float maxBend = mix(3.5, 10., smoothstep(.04, .18, sway));
+  float dx = clamp(force, -maxBend, maxBend) * sway * uv.y * uv.y;
+  p.x += dx;
+  p.y -= abs(dx) * (.16 + .12 * uStorm);
+  return p;
 }
 `;
 
@@ -70,6 +99,7 @@ export function addSway(mat, key) {
     sh.uniforms.uSwayW = wind;
     sh.uniforms.uWindDir = windDir;
     sh.uniforms.uGustPhase = gustPhase;
+    sh.uniforms.uGustOrigin = gustOrigin;
     sh.uniforms.uGustEnv = gustEnv;
     sh.uniforms.uStorm = stormLevel;
     sh.uniforms.uSwayB = { value: bend };
@@ -99,7 +129,9 @@ export function addSway(mat, key) {
   mat.customProgramCacheKey = () => 'sway3';
 }
 
-export function windSway(t, strength, wdx = 0.82, wdz = -0.57, gust = 0.25, gPhase = null, storm = 0) {
+export function windSway(t, strength, wdx = 0.82, wdz = -0.57, gust = 0.25, gPhase = null, storm = 0, originX = 0, originZ = 0) {
+  gustOrigin.value.x = originX;
+  gustOrigin.value.y = originZ;
   time.value = t;
   const s = Math.min(4.8, Math.max(0, strength || 0));
   wind.value = s;

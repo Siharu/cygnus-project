@@ -1,4 +1,22 @@
-# PROGRESS STATUS — checkpoint 2026-12-16
+# Current handoff — feature/env-bundle
+
+Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions. The initial integration merge ends at `18952c3`. Shared-file conflicts were resolved in main.js and story/ui.js, retaining both the moon log and exposure notes. This is a review branch. Do not merge to main.
+
+**Checkpoint in progress.** 210/210 unit tests passed together, initial env_check passed 168/168 on the combined branch. An obsolete audio doorway test and a city-report regression were fixed. Existing city Skoth reports retain their location. Outside patrols have their own subject. Full browser checks are still in progress. Re-run the following from the repo as needed. Use a fresh output directory. The local static server must be running on 3000 for the room matrix.
+
+    export PLAYWRIGHT_BROWSERS_PATH=/workspace/.cygnus-tools/browsers
+    node --test tests/*.test.mjs
+    node tools/audio_levels.mjs
+    node tools/env_check.mjs
+    node tools/smoke.mjs
+    node tools/enemy_probe.mjs --shots /workspace/review/enemies
+    node tools/interior_matrix.mjs --shots /workspace/review/rooms
+
+Open decisions are sky prototype approval and long-term asset retention. See historical notes for original design and branch provenance only. Do not delete assets. The combined build must still be reviewed on real hardware for performance and audio.
+
+---
+
+# Historical notes — checkpoint 2026-12-16
 
 Branch `wip/master-bundle-2026-12-16`, branched from `integration/wave2-merge` @ `7dd3327`. **Not for `main`.** Plan source: `MASTER_BUNDLE.md`.
 

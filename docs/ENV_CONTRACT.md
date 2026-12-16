@@ -69,6 +69,7 @@ Subsystems (sky, light, storm, audio, interiors, exposure, map chart, enemies) r
 | | `roofed` | `number` | `[0, 1]` | Overhead shelter factor at player (`1` indoors or solid roof, `0..1` canopy) |
 | | `wetFall` | `number` | `[0, 1]` | Rain reaching the player (`outdoors * (1 - roofed) * rain`) |
 | | `windChill` | `number` | `[0, 1]` | Perceived cold exposure from wind, night, and rain |
+| | `lee` | `number` | `[0, 1]` | Shelter from wind at the player, independent of overhead cover |
 | | `sky` | `number` | `[0, 1]` | Visible sky fraction at player (`outdoors * (1 - roofed)`) |
 | `ENV.interior` | *(object or null)* | `object \| null` | `null` outdoors | Active room state indoors; `null` when `room < 0` |
 | | `id` | `string` | e.g. `'relay0'`, `'depot'` | Interior identifier matching `MAP_ENV[map].interiors[].id` |

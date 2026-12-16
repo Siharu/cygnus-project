@@ -9,6 +9,8 @@
 // All Web Audio nodes are created once at init and reused (zero per-frame allocations).
 
 import { getMapEnv, getInteriorEnv } from './maps_env.js';
+import { sampleRoofZones } from './exposure.js';
+import { computeDoorwayOpenness } from './interior_mood.js';
 
 export const SPEED_OF_SOUND_MPS = 343;
 export const OPENNESS_RAMP_SEC = 0.8;
@@ -192,48 +194,24 @@ export const ROOF_ZONE_PROFILES = {
 
 // ---- 3. Pure helpers (Node.js-testable, zero allocations when out is provided) ----
 
-function pointInZone(px, pz, zone) {
-  if (!zone) return false;
-  if (zone.box) {
-    const b = zone.box;
-    if (Array.isArray(b)) return px >= b[0] && px <= b[2] && pz >= b[1] && pz <= b[3];
-    return px >= b.x0 && px <= b.x1 && pz >= b.z0 && pz <= b.z1;
-  }
-  if (Array.isArray(zone.poly) && zone.poly.length >= 3) {
-    let inside = false;
-    const p = zone.poly;
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1];
-      const hit = ((zi > pz) !== (zj > pz)) && (px < ((xj - xi) * (pz - zi)) / ((zj - zi) || 1e-9) + xi);
-      if (hit) inside = !inside;
-    }
-    return inside;
-  }
-  return false;
-}
+const roofScratch = { factor: 0, kind: null };
+const doorScratch = { openness: 0, doorProximity: 0, hasExteriorDoor: false };
 
 export function resolveRoofZoneKind(mapEnv, player, explicitKind = null) {
   if (explicitKind && ROOF_ZONE_PROFILES[explicitKind]) return explicitKind;
-  if (mapEnv && Array.isArray(mapEnv.roofZones) && player && Number.isFinite(player.x) && Number.isFinite(player.z)) {
-    let bestFactor = -1;
-    let bestKind = null;
-    for (let i = 0; i < mapEnv.roofZones.length; i++) {
-      const z = mapEnv.roofZones[i];
-      if (pointInZone(player.x, player.z, z)) {
-        const f = z.factor ?? 1;
-        if (f > bestFactor) {
-          bestFactor = f;
-          bestKind = z.kind || 'overhang';
-        }
-      }
-    }
-    if (bestKind && ROOF_ZONE_PROFILES[bestKind]) return bestKind;
+  if (player && Number.isFinite(player.x) && Number.isFinite(player.z)) {
+    const { kind } = sampleRoofZones(mapEnv, player.x, player.z, roofScratch);
+    if (kind && ROOF_ZONE_PROFILES[kind]) return kind;
   }
   const biome = mapEnv?.biome || 'station';
   return (biome === 'forest' || biome === 'road') ? 'canopy' : 'overhang';
 }
 
 export function resolveOutdoorRainSurface({ surface, biome, riverDist, roofZoneKind, roofed = 0 } = {}) {
+  return rainSurfaceFor(surface, biome, riverDist, roofZoneKind, roofed);
+}
+
+function rainSurfaceFor(surface, biome, riverDist, roofZoneKind, roofed) {
   if (roofed > 0.2 && roofZoneKind === 'canopy') return 'leaves';
   if (Number.isFinite(riverDist) && riverDist < 10) return 'water';
   if (biome === 'coast') return 'water';
@@ -248,9 +226,10 @@ export function resolveOutdoorRainSurface({ surface, biome, riverDist, roofZoneK
 }
 
 export function computeOpeningProximity(interiorDesc, localPos, out = null) {
-  const res = out || { doorDist: Infinity, doorProx: 0, windowDist: Infinity, windowProx: 0, leakRate: 0, leakPan: 0 };
+  const res = out || {};
   res.doorDist = Infinity;
   res.doorProx = 0;
+  res.doorOpenness = 0;
   res.windowDist = Infinity;
   res.windowProx = 0;
   res.leakRate = 0;
@@ -261,11 +240,14 @@ export function computeOpeningProximity(interiorDesc, localPos, out = null) {
   const px = hasPos ? localPos.x : 0;
   const pz = hasPos ? localPos.z : 0;
 
-  if (hasPos && interiorDesc.door && Array.isArray(interiorDesc.door.pos)) {
-    const dp = interiorDesc.door.pos;
-    const d = Math.hypot(px - dp[0], pz - dp[2]);
-    res.doorDist = d;
-    res.doorProx = smoothstep(5.0, 0.8, d);
+  if (hasPos) {
+    const door = computeDoorwayOpenness(interiorDesc, px, pz, doorScratch);
+    if (door.hasExteriorDoor) {
+      const dp = interiorDesc.door.pos;
+      res.doorDist = Math.hypot(px - dp[0], pz - dp[2]);
+      res.doorProx = door.doorProximity;
+      res.doorOpenness = door.openness;
+    }
   }
 
   if (hasPos && Array.isArray(interiorDesc.windows) && interiorDesc.windows.length > 0) {
@@ -311,10 +293,12 @@ export function computeOpeningProximity(interiorDesc, localPos, out = null) {
   return res;
 }
 
-export function computeEffectiveOpenness({ envOpenness = 0.2, doorProx = 0, windowProx = 0 } = {}) {
-  const base = clamp01(envOpenness);
-  const openingBoost = clamp01(doorProx * 0.68 + windowProx * 0.24);
-  return clamp01(base + (1 - base) * openingBoost);
+// ENV already includes the doorway contribution from interior mood. The local
+// aperture also works for standalone queries, without counting the door twice.
+export function computeEffectiveOpenness(proximity = {}, envOpenness = proximity.envOpenness ?? 0.2) {
+  const door = proximity.doorOpenness ?? (envOpenness + (1 - envOpenness) * (proximity.doorProx ?? 0) * 0.68);
+  const base = clamp01(Math.max(envOpenness, door));
+  return clamp01(base + (1 - base) * (proximity.windowProx ?? 0) * 0.24);
 }
 
 // Smooth exponential ramp completing ~95% of a step in `rampSec` (default 0.8 s)
@@ -407,7 +391,7 @@ export function computeThunderParams({
   };
 }
 
-const _proxScratch = { doorDist: Infinity, doorProx: 0, windowDist: Infinity, windowProx: 0, leakRate: 0, leakPan: 0 };
+const _proxScratch = { doorDist: Infinity, doorProx: 0, doorOpenness: 0, windowDist: Infinity, windowProx: 0, leakRate: 0, leakPan: 0 };
 const _duckScratch = { gain: 1, lp: 18000 };
 
 export function createMixState() {
@@ -487,20 +471,14 @@ export function computeAudioMix(params = {}, out = null) {
     : null;
 
   const air = params.air || null;
-  const envRoofed = clamp01(exp.roofed ?? 0);
   const airShelterRoofed = air && Number.isFinite(air.shelter) ? clamp01(1 - air.shelter) : 0;
-  const roofed = indoors ? 1 : Math.max(envRoofed, airShelterRoofed);
+  // A clearing has zero roof cover even in maps with a sheltered default air mix.
+  const roofed = indoors ? 1 : clamp01(exp.roofed ?? airShelterRoofed);
   const roofZoneKind = !indoors && roofed > 0.001
     ? resolveRoofZoneKind(mapEnv, params.player, params.roofZoneKind || null)
     : null;
 
-  const rainSurface = resolveOutdoorRainSurface({
-    surface: params.surface,
-    biome,
-    riverDist: params.riverDist,
-    roofZoneKind,
-    roofed: indoors ? 0 : roofed,
-  });
+  const rainSurface = rainSurfaceFor(params.surface, biome, params.riverDist, roofZoneKind, indoors ? 0 : roofed);
   const sp = SURFACE_RAIN_PROFILES[rainSurface] || SURFACE_RAIN_PROFILES.road;
 
   // Base outdoor targets (unroofed exterior air, used both outdoors and as doorway crossfade target)
@@ -532,7 +510,7 @@ export function computeAudioMix(params = {}, out = null) {
   m.roofed = roofed;
 
   if (indoors) {
-    const prox = computeOpeningProximity(interiorDesc, params.localPos, _proxScratch);
+    const prox = params.proximity || computeOpeningProximity(interiorDesc, params.localPos, _proxScratch);
     m.doorDist = prox.doorDist;
     m.doorProx = prox.doorProx;
     m.windowDist = prox.windowDist;
@@ -541,11 +519,7 @@ export function computeAudioMix(params = {}, out = null) {
     const envOp = Number.isFinite(env.interior.openness)
       ? env.interior.openness
       : (interiorDesc?.baseOpenness ?? 0.2);
-    const targetOp = computeEffectiveOpenness({
-      envOpenness: envOp,
-      doorProx: prox.doorProx,
-      windowProx: prox.windowProx,
-    });
+    const targetOp = computeEffectiveOpenness(prox, envOp);
     const op = Number.isFinite(params.opennessOverride) ? clamp01(params.opennessOverride) : targetOp;
     m.targetOpenness = targetOp;
     m.openness = op;
@@ -917,7 +891,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
   const exitInteriorScratch = { id: null, roofKind: 'concrete', openness: 1 };
   const exitEnvScratch = { wx: null, wind: null, exposure: null, interior: exitInteriorScratch };
   const mixParamsScratch = {
-    env: null, map: 0, mapEnv: null, interiorDesc: null, localPos: null,
+    env: null, map: 0, mapEnv: null, player: null, interiorDesc: null, localPos: null, proximity: null,
     surface: null, air: null, riverDist: 999, cityUrban: 0, mastDist: 999,
     opennessOverride: 1, duck: null,
   };
@@ -1046,7 +1020,8 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     const now = AC.currentTime;
     const muted = !!ctx.muted;
 
-    if (ctx.interiorOrigin && ctx.player) {
+    const localPos = ctx.interiorOrigin && ctx.player ? localPosScratch : null;
+    if (localPos) {
       localPosScratch.x = (ctx.player.x ?? 0) - (ctx.interiorOrigin.x ?? 0);
       localPosScratch.z = (ctx.player.z ?? 0) - (ctx.interiorOrigin.z ?? 0);
     }
@@ -1059,12 +1034,14 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     // Compute target openness first, then smoothly ramp over ~0.8 s (no clicks on door ajar / enter / exit)
     const interiorDesc = indoors ? getInteriorEnv(mapId, env.interior.id) : null;
     let targetOp = 1;
+    mixParamsScratch.proximity = null;
     if (indoors) {
-      const prox = computeOpeningProximity(interiorDesc, ctx.interiorOrigin ? localPosScratch : null, _proxScratch);
+      const prox = computeOpeningProximity(interiorDesc, localPos, _proxScratch);
       const envOp = Number.isFinite(env.interior.openness)
         ? env.interior.openness
         : (interiorDesc?.baseOpenness ?? 0.2);
-      targetOp = computeEffectiveOpenness({ envOpenness: envOp, doorProx: prox.doorProx, windowProx: prox.windowProx });
+      mixParamsScratch.proximity = prox;
+      targetOp = computeEffectiveOpenness(prox, envOp);
     }
     smoothOpenness = stepOpennessRamp(smoothOpenness, targetOp, dt, OPENNESS_RAMP_SEC);
     const exitingRoom = !indoors && smoothOpenness < 0.985;
@@ -1081,8 +1058,9 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     }
     mixParamsScratch.map = mapId;
     mixParamsScratch.mapEnv = mapEnv;
+    mixParamsScratch.player = ctx.player;
     mixParamsScratch.interiorDesc = exitingRoom ? null : interiorDesc;
-    mixParamsScratch.localPos = ctx.interiorOrigin ? localPosScratch : null;
+    mixParamsScratch.localPos = localPos;
     mixParamsScratch.surface = ctx.surface;
     mixParamsScratch.air = ctx.air;
     mixParamsScratch.riverDist = ctx.riverDist;
