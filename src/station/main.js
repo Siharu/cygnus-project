@@ -33,6 +33,7 @@ import { createEnemies, COMBAT_FEEL } from './enemies.js';
 import { createMeleeState, beginCharge, releaseCharge, stepMelee, cancelToRoll } from './combat_melee.js';
 import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.js';
 import { moonHudIcon } from '../env/chart_env.js';
+import { bindGameSky } from './city_sea.js';
 import { ENV, updateEnv } from '../env/env.js';
 import { createLightSystem, CLOUD_SHADOW_GLSL } from '../env/light.js';
 import { createStormFx } from '../env/storm.js';
@@ -161,6 +162,7 @@ const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
 const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
 const TOD=createDayNight({T}); // src/station/day_night.js: 24h cycle (NIGHT / DAWN / DAY / DUSK)
 const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
+bindGameSky(TOD);
 const LIGHT=createLightSystem(); // src/env/light.js: unified ENV.key lighting, cloud shadows, and cloud-gap shafts
 const STORM=createStormFx({T,sc,FXK,weather:WX}); // src/env/storm.js: unified wind, gust fronts, biome debris, rainbow, mist, cloud lightning
 const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.25);l.position.set(x,y,z);sc.add(l);return l};
@@ -697,7 +699,7 @@ function updateDrifterLight(){
    if(dist<R){const k=1-dist/R;nearL+=l.pl.intensity*k*k}
   }
   const tone=Math.max(.68,Math.min(1,1/(1+.24*nearL)));
-  pL.intensity=(.85-.45*d)*tone;
+  const beam=lampSpec(LAMP);pL.distance=beam.radius;pL.intensity=beam.radius?(.85-.45*d)*tone*(LAMP.mode==='high'?1.45:1):0;
   pmat.color.setRGB(tone*(.96+.08*d+.06*tw),tone*(.96+.06*d-.01*tw),tone*(.98+.02*d-.04*tw));
   pmat.emissiveMap=pmat.map;
   pmat.emissive.setHex(MAP==1?0x1f241b:d>.6?0x2b2924:0x221d18);
@@ -1026,7 +1028,7 @@ function anim(dt,t){
   swingArc.rotation.y=ang-u*.9+.45;
   swingArc.material.opacity=Math.sin(u*Math.PI)*.85;
  }
- const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:VIT.cold?.8:1});
+ const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:G.story.S.vit.cold?.8:1});
  if(mev.released)startReleasedSwing(mev.released);
  if(mev.enterActive&&IN<0){
   const res=ENEMIES.onPlayerSwing({P,hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});

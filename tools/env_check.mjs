@@ -1,5 +1,5 @@
 // Headless environment consistency checker (ATMOSPHERE_PLAN.md §3.3).
-// Runs hours [6, 12, 18, 21, 0, 3] x weathers [clear, cloudy, rain, storm] for one map
+// Runs hours [6, 12, 18, 21, 0, 3] x weathers [clear, cloudy, overcast, rain, storm] for one map
 // or all maps (0..6), prints sun/moon/key/shadow directions, and fails on disagreement.
 //
 //   node tools/env_check.mjs          # checks all maps 0..6
@@ -31,7 +31,7 @@ if (!MAPS.length) {
 }
 
 const HOURS = [6, 12, 18, 21, 0, 3];
-const WEATHERS = ['clear', 'cloudy', 'rain', 'storm'];
+const WEATHERS = ['clear', 'cloudy', 'overcast', 'rain', 'storm'];
 
 async function loadPlaywright() {
   try { return await import('playwright'); } catch {}
@@ -76,7 +76,11 @@ const page = await browser.newPage({ viewport: { width: 240, height: 135 } });
 const pageErrors = [];
 page.on('pageerror', e => pageErrors.push(e.message));
 
-await page.goto(URL0 + '?weather=clear&hour=12', { waitUntil: 'load' });
+page.on('console', message => {
+  if (message.type() === 'error' && /WebGL|shader|GL_INVALID/i.test(message.text())) pageErrors.push(message.text());
+});
+
+await page.goto(URL0, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__W && window.__W.G, null, { timeout: 120000 });
 await page.evaluate(() => { window.__W.G.story.S.settings.dev = true; window.__W.start(); });
 await page.waitForTimeout(1000);
@@ -98,6 +102,10 @@ for (const mapId of MAPS) {
     const { MAP_ENV } = await import('/src/env/maps_env.js');
     const { rotateDomeDir } = await import('/src/station/day_night.js');
 
+    const { createSkyUniforms, syncSkyUniforms } = await import('/src/station/city_sea.js');
+    const { cloudDensity, octavesForTier } = await import('/src/env/cloud_field.js');
+    const { computeKeyLightState } = await import('/src/env/light.js');
+    const sky = createSkyUniforms(window.THREE);
     const W = window.__W;
     const mEnv = MAP_ENV[mapId];
     const yaw = mEnv.skyYaw;
@@ -113,6 +121,8 @@ for (const mapId of MAPS) {
     for (const h of hours) {
       for (const w of weathers) {
         W.TOD.setHour(h);
+        // set() alone relabels a multi-second blend. Snap the physical fields too.
+        if (!W.WX.load({name: w, timer: 300})) throw Error('Cannot load weather ' + w);
         W.WX.set(w, true);
         // Wait for one full animation frame so main.js anim() runs WX.update, TOD.update, updateEnv
         await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -137,6 +147,17 @@ for (const mapId of MAPS) {
 
         const maxErrDeg = Math.max(deg(sunErr), deg(moonErr), deg(shErr), deg(keyBodyErr));
         const issues = [];
+        syncSkyUniforms(sky, W.TOD, W.WX, 0);
+        const { x, y } = sky.uCloudOffset.value;
+        for (const [u, v] of [[0, 0], [1.4, -0.8], [-1, 2]]) {
+          const density = cloudDensity(u - x, v - y, 0, sky.uCov.value, 1, 0, 0, octavesForTier(ENV.quality.tier));
+          if (Math.abs(density - ENV.cloud.density(u, v)) > 1e-6) issues.push('sky/ground cloud mismatch');
+        }
+        for (const [uniform, body] of [[sky.uSun, ENV.sun], [sky.uMoonDir, ENV.moon]]) {
+          const dir = rotateDomeDir(uniform.value, yaw);
+          if (Math.hypot(dir[0]-body.dir.x, dir[1]-body.dir.y, dir[2]-body.dir.z) > 1e-6) issues.push('dome direction mismatch');
+        }
+        if ((w === 'clear' || w === 'overcast') && computeKeyLightState(ENV, {tod: W.TOD, wx: W.WX, outd: true}).shaftBase !== 0) issues.push('shafts without gaps');
         if (Math.abs(sLen - 1) > 1e-3) issues.push(`sunLen=${sLen.toFixed(4)}`);
         if (Math.abs(mLen - 1) > 1e-3) issues.push(`moonLen=${mLen.toFixed(4)}`);
         if (Math.abs(kLen - 1) > 1e-3) issues.push(`keyLen=${kLen.toFixed(4)}`);

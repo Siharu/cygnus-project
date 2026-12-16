@@ -9,6 +9,7 @@
 
 import { getMapEnv, MAP_IDS } from './maps_env.js';
 import { sampleWindShelter as leeAt } from './exposure.js';
+import { cloudProjectUV } from './cloud_field.js';
 import { windSway } from '../station/wind.js';
 
 export const MAX_DEBRIS_INSTANCES = 1200;
@@ -364,6 +365,8 @@ export function computeValleyMistState(env, mapEnv, eventOverrides = null, out =
   return o;
 }
 
+const strikeUV = [0, 0];
+
 /**
  * Lightning illuminating storm clouds from the inside: samples ENV.cloud.density(u, v, t)
  * so thick storm clouds scatter internal glow while cloud seams light up brightly.
@@ -405,10 +408,10 @@ export function computeCloudLightning(env, t, strikeSeed = 0, eventOverrides = n
   o.boltDir.y = Math.sin(elev);
   o.boltDir.z = Math.cos(az) * ce;
 
-  // Sample ENV.cloud.density around strike sky UV (works with default FBM and Agent 1's cloud_field.js)
-  const densityFn = env && env.cloud && typeof env.cloud.density === 'function' ? env.cloud.density : null;
-  const u0 = o.boltDir.x / (o.boltDir.y + 0.35);
-  const v0 = o.boltDir.z / (o.boltDir.y + 0.35);
+  // Sample the exact shell used by the sky shader, in world coordinates.
+  const densityFn = env?.cloud?.density;
+  cloudProjectUV(o.boltDir.x, o.boltDir.y, o.boltDir.z, strikeUV);
+  const u0 = strikeUV[0], v0 = strikeUV[1];
   let cCenter = 0.7;
   let cSpread = 0.2;
   if (densityFn) {

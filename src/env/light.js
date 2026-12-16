@@ -6,7 +6,6 @@
 // Pure ES module with no Three.js import.
 
 import { CLOUD_FIELD_GLSL, octavesForTier } from './cloud_field.js';
-import { CLOUD_NOISE_SCALE } from './env.js';
 import { getMapEnv } from './maps_env.js';
 import { shaftAim, shaftAimOrtho } from '../station/atmos_fx.js';
 
@@ -20,14 +19,13 @@ export const CLOUD_UV_SCALE = 1 / 38;
 export const CLOUD_GAP_STEP = 0.28;
 export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
 
-// Mirrors defaultCloudDensity in env.js. The warped prototype sky remains separate.
+// Match the sky and CPU gap samples, including integrated wind drift.
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
 uniform float uCldOct;
 float groundCloud(vec2 ground) {
-  vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE * CLOUD_NOISE_SCALE} - uCldOff;
-  float noiseValue = cfFbm(uv, uCldOct);
-  return smoothstep(.76 - uCldCov * .68, .97 - uCldCov * .55, noiseValue + uCldCov * .28);
+  vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE} - uCldOff;
+  return cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);
 }
 `;
 
@@ -35,7 +33,6 @@ float groundCloud(vec2 ground) {
  * Evaluates whether a world point (worldX, worldZ) sits beneath a cloud gap along ENV.key.dir:
  * bright sky / thin opening bordering denser cloud.
  * Returns 0 in clear sky (coverage <= 0.14), uniform flat layers, or solid overcast.
- * Works with foundation's defaultCloudDensity now and Agent 1's cloud_field automatically.
  */
 export function sampleCloudGap(env, worldX, worldZ, t = 0) {
   if (!env || !env.cloud || !env.key || !env.key.dir) return 0;
@@ -207,9 +204,12 @@ export function computeKeyLightState(env, opts = null, out = null) {
   return o;
 }
 
-/**
- * Stateful per-frame lighting controller owned by main.js.
- */
+function shaftOpacity(q, t, base, front, gap) {
+  // Lift partial openings, preserving zero energy at uniform cover and clear sky.
+  const pulse = 0.82 + 0.18 * Math.sin(t * 0.5 + q.ph);
+  return Math.min(0.56, q.b * 7.8 * pulse * base * front * Math.sqrt(gap));
+}
+
 export function createLightSystem() {
   const state = computeKeyLightState(null);
   const _shA = {};
@@ -356,7 +356,7 @@ export function createLightSystem() {
           q.s.material.color.setRGB(sr, sg, sb);
           q.s.material.rotation = A.ang;
           const gap = (A.ok && base > 0.001) ? sampleCloudGap(env, sp.x, sp.z, t) : 0;
-          q.s.material.opacity = A.ok ? q.b * 3.8 * (0.65 + 0.35 * Math.sin(t * 0.5 + q.ph)) * base * A.front * gap : 0;
+          q.s.material.opacity = A.ok ? shaftOpacity(q, t, base, A.front, gap) : 0;
         }
       } else {
         // Isometric / orthographic maps (0-2): project ENV.key.dir into screen space via shaftAimOrtho
@@ -381,7 +381,7 @@ export function createLightSystem() {
             q.s.material.opacity = 0;
           } else {
             const gap = sampleCloudGap(env, sp.x, sp.z, t);
-            q.s.material.opacity = q.b * 3.8 * (0.65 + 0.35 * Math.sin(t * 0.5 + q.ph)) * base * A.front * gap;
+            q.s.material.opacity = shaftOpacity(q, t, base, A.front, gap);
           }
         }
       }
