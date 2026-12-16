@@ -85,6 +85,7 @@ Agent 0 lands the contract FIRST (target: a few hours, small diff: `env.js` that
 | 4 | **AUDIO** | `sfx.js`, audio part of `weather.js`, `src/env/ambience.js` | `ENV.wx/wind/interior/exposure` | main.js: replace the ad-hoc `aud.*` weather gains |
 | 5 | **INTERIOR MOOD** | `interior.js`, light parts of `interiors_hub.js`, `src/env/interior_mood.js` | `ENV.*`, `MAP_ENV.interiors` | main.js: interior light uniforms |
 | 6 | **EXPOSURE** | `vitals.js`, `src/env/exposure.js`, story/logbook text, HUD status icons (small) | `ENV.exposure` | main.js: drain call, SAVE_VERSION (only this agent bumps it) |
+| 8 | **MAP (the M chart)** | `story/map3d.js`, `story/chart_model.js`, chart rules in `story.css`, `src/env/chart_env.js`, small HUD moon-phase icon | `ENV.*`, `MAP_ENV` | main.js/ui.js: one-line hooks |
 | 7 | **CLEANUP** | assets/, tools/, docs/ moves, `CLEANUP_PLAN.md` | all | loader path edits only after agents 1-6 merge |
 
 ### Agent 1 — SKY
@@ -123,6 +124,14 @@ Agent 0 lands the contract FIRST (target: a few hours, small diff: `env.js` that
 - Exposure rate scales with `storm`, `wx.rain`, `wind.speed`, night, and `MAP_ENV` roof/lee zones; indoors recovers.
 - Acceptance: pure functions in `vitals.js` tested in `tests/vitals.test.mjs` (drain, recover, thresholds, one warning per dip, save/load); `SAVE_VERSION` bumped with migration for old saves; a `?weather=storm` run shows the warning within a few minutes of standing outside.
 
+### Agent 8 — MAP (the field chart opened with M)
+The chart (`story/map3d.js`, drawn on its own 2D canvas, data from `chart_model.js`) is cluttered and needs a proper render and post-processing pass that follows the live day/night cycle. It already has a time-of-day grade, vignette, grain, drifting fog layers and weather drops (`map3d.js` ~l.274-330); extend it, do not rewrite the story/knowledge logic.
+- **Declutter first**: screenshot the chart at 3 zoom levels before touching it (needs flag `OP-07` done and the map item). Progressive disclosure: place names and markers appear by zoom and importance, no overlapping labels (collision pass), one compact legend, the info panel collapses, fewer simultaneous glyphs, clear visual hierarchy (current position, destination pins, verified places first).
+- **Render + post-processing**: relief shaded from the real key light (`ENV.key`, sun by day, moon by night) so hills and contours light and shadow with the game; cloud shadows drift across the chart from the same cloud field; sky/weather overlay from `ENV.wx`; day = warm paper-and-ink grade, dusk = amber, night = cold blue with moonlight and soft glow on lamps/beacons (bloom-like, cheap), grain and vignette scale with light; fog of knowledge keeps its meaning.
+- **Follows the cycle live**, including moon phase shown on the chart (phase icon + "next full moon" line) and a small phase icon next to the HUD clock. Phase cycle is 16 days (see decisions).
+- Own the moon-phase logbook line ("next full moon"); agent 6 owns the cold/shelter text.
+- Acceptance: before/after screenshots at hours 6/12/18/21/0/3 x clear/rain/storm x 3 zooms, label-overlap count = 0 at default zoom, redraw cost note, quality tier 0 drops bloom and grain, game map-unlock logic unchanged (tests in `story.test.mjs`, `report.test.mjs` pass).
+
 ### Agent 7 — CLEANUP
 Per `CLEANUP_PLAN.md`: asset request manifest, dedupe, `_to_delete/` quarantine. Stays out of `src/`. Loader path edits only after agents 1-6 have merged to avoid conflicts.
 
@@ -158,9 +167,12 @@ Merge order: 0, then 2 and 1 (light before sky so shafts see the cloud field), t
 - Interiors have no real windows in the art; agent 5 may need to add window decals or light cards per room (art task if missing).
 - Moon phase over a month: the cycle is 8 game days today. Real-month length is a design choice (open question below).
 
-## 9. Open questions for Siharu
-1. Month length: keep 8 in-game days per phase cycle, or lengthen?
-2. Cold: only a warning plus a mild debuff, or can it become a story/health risk?
-3. HUD: moon phase icon and a "next full moon" logbook line now, or later?
-4. Any map that must keep its current sun direction for story reasons (`skyYaw` override)?
-5. Window art: ok to add simple window light cards to interiors that have none?
+## 9. Decisions (Siharu, 2026-12-16)
+- Moon cycle: **16 in-game days** (was 8). Agent 0 changes `computeMoonPhase` and the `day_night.test.mjs` expectations; every other reader uses the function.
+- Cold: **warning plus mild debuff**, cured by resting indoors (agent 6).
+- Moon phase: **on the HUD clock cluster, on the chart, and a "next full moon" logbook line now** (agent 8).
+- Interior windows: **yes, agents may add simple window-light cards**, flagged as art notes for Siharu to replace (agent 5).
+- "Calendar" = the **M chart/map screen**, not a date picker: rework is agent 8. It must follow the live day/night cycle.
+
+## 10. Still open
+1. Does any map keep its current sun/moon direction for story reasons? Not answered. Default until he says: **no locks**, every map gets its own `skyYaw`, and agents leave the current look as the starting yaw so nothing jumps.

@@ -1,6 +1,6 @@
 # Agent prompts — atmosphere system (paste one per agent)
 
-Master plan: `ATMOSPHERE_PLAN.md` (read sections 3, 4, 5 first). Agent 0 lands first; 1-7 run in parallel. Each agent works on its own branch from `integration/wave2-merge`:
+Master plan: `ATMOSPHERE_PLAN.md` (read sections 3, 4, 5 first). Agent 0 lands first; 1-8 run in parallel. Each agent works on its own branch from `integration/wave2-merge`:
 
 | # | Branch |
 |---|---|
@@ -12,6 +12,7 @@ Master plan: `ATMOSPHERE_PLAN.md` (read sections 3, 4, 5 first). Agent 0 lands f
 | 5 | `feature/env-interior-mood` |
 | 6 | `feature/env-exposure` |
 | 7 | `feature/repo-cleanup` |
+| 8 | `feature/env-map-chart` |
 
 ## Shared preamble (put at the top of every prompt)
 ```
@@ -25,6 +26,7 @@ Before saying done: rebase on integration/wave2-merge; run `for f in tests/*.tes
 ## Agent 0 — FOUNDATION (`feature/env-foundation`)
 ```
 Goal: create the shared environment contract with ZERO behaviour change, so the other agents can wire into it.
+Decision from Siharu: the moon phase cycle is now 16 in-game days; change computeMoonPhase (day_night.js) and update tests/day_night.test.mjs, keeping the current phase on the current day so nothing jumps.
 Do:
 1. src/env/env.js: ENV object and updateEnv(dt, t, ctx) that fills it each frame from the existing TOD (day_night.js), WX (weather.js), the player position and the map. Fields exactly as ATMOSPHERE_PLAN.md 3.1. Exposure/interior fields start as simple values (outdoors=1 outside, 0 inside) for agents 5 and 6 to refine.
 2. src/env/maps_env.js: MAP_ENV for maps 0-6 as in 3.2. Fill skyYaw, camera, biome, debris, interiors (roofKind per building: tin/wood/concrete/glass, best guess from the art), roofZones and windShelter can start empty with a TODO list.
@@ -96,6 +98,17 @@ Do:
 3. Small HUD status icons using the existing HUD style (docs/HUD_NOTES.md); do not redesign the HUD.
 4. Bump SAVE_VERSION with a migration so old saves load (you are the only agent allowed to).
 Acceptance: tests in tests/vitals.test.mjs (drain, recover, thresholds, one warning per dip, save/load migration); with ?weather=storm standing outside gives the warning within a few minutes; indoors recovers; screenshots of the warning and icons.
+```
+
+## Agent 8 — MAP CHART (`feature/env-map-chart`)
+```
+Goal: rework the field chart Siharu opens with M (story/map3d.js, chart_model.js, chart CSS in story.css). It is cluttered and needs a real render + post-processing pass that follows the live day/night cycle.
+Do:
+1. FIRST screenshot the chart as it is, at 3 zoom levels (set flag OP-07 done and give the player the map item), and list what is cluttered. Show Siharu.
+2. Declutter: progressive disclosure by zoom and importance, label collision pass (zero overlaps at default zoom), one compact legend, collapsible info panel, clear hierarchy (you, pins, verified places first). Do not change the knowledge-fog or unlock logic (story tests must pass unchanged).
+3. Render + post: relief shaded by the real key light (ENV.key: sun by day, moon by night); cloud shadows drifting across it from the same cloud field; weather overlay from ENV.wx; grade by time of day (day warm paper/ink, dusk amber, night cold blue with moonlight and cheap bloom on lamps/beacons); grain and vignette scale with light. Extend the existing grade at map3d.js ~l.274, do not rewrite it.
+4. Moon phase: icon on the chart and next to the HUD clock (one-line hook), and a "next full moon" logbook line (you own it; agent 6 owns the cold text). Phase cycle is 16 days.
+Quality tier 0 drops bloom and grain. Acceptance: before/after screenshots hours 6/12/18/21/0/3 x clear/rain/storm x 3 zooms, redraw cost note, tests pass.
 ```
 
 ## Agent 7 — CLEANUP (`feature/repo-cleanup`)
