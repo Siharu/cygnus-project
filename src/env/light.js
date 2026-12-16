@@ -19,6 +19,22 @@ export const CLOUD_UV_SCALE = 1 / 38;
 export const CLOUD_GAP_STEP = 0.28;
 export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
 
+// Outdoor print curve in display space. Compress sunlit foliage and lift
+// the blue toe just enough to keep detail in shadow. Preserve lamp colour.
+export const OUTDOOR_GRADE = `
+if (uPer > 0.5) {
+  float y = dot(c, vec3(.24,.67,.09));
+  float shade = 1.0 - smoothstep(.13,.70, y);
+  float leaf = smoothstep(.015,.21,c.g - max(c.r,c.b));
+  float keep = smoothstep(.06,.28,c.r-c.b) * smoothstep(.24,.68,y);
+  vec3 film = mix(vec3(y), c, .88 - .19 * leaf);
+  film *= mix(vec3(.94,.96,.98), vec3(.74,.80,.85), shade * (.56+.44*uDay));
+  film += vec3(.004,.008,.012) * shade;
+  film *= 1.0 - .13 * smoothstep(.34,.72,length(u-.5));
+  c = mix(film,c,keep*.84);
+}
+`;
+
 // Match the sky and CPU gap samples, including integrated wind drift.
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
@@ -177,7 +193,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
   o.cloudProjX = dx * projScale;
   o.cloudProjZ = dz * projScale;
 
-  // Shaft master envelope: zero in clear sky, zero at handover, fades in heavy rain, boosted by mist
+  // Shaft master envelope: zero in clear sky, zero at handover, fades in heavy rain and dense mist
   const wxShaft = wx && Number.isFinite(wx.shaft) ? wx.shaft : 1;
   // In cloudy/misty weather WX.shaft can be modest (0.35), while clearGate=0 already suppresses clear sky.
   // Keep strong crepuscular presence when gaps exist, while scaling smoothly with weather & key strength.
@@ -185,7 +201,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
   const bodyMul = isMoon ? 0.88 : (0.55 + 0.55 * daylight);
   const eventShaftScale = key && Number.isFinite(key.shaftScale) ? Math.max(0, key.shaftScale) : 1;
   o.shaftBase = outd
-    ? clamp01(shStr * clClear * clSolid * weatherShaft * bodyMul * (1 - rain) * (1 + mist * 0.45) * eventShaftScale)
+    ? clamp01(shStr * clClear * clSolid * weatherShaft * bodyMul * (1 - rain) * (1 - 0.87 * smoothstep(0.25, 1, mist)) * eventShaftScale)
     : 0;
 
   // Shaft tint: blends base TOD shaft colour with ENV.key.color so ENV.events tint shafts naturally
@@ -352,7 +368,7 @@ export function createLightSystem() {
           if (A.ok) {
             const edge = (A.zc * tanH * 1.1 - A.yc) / Math.max(0.3, Math.cos(A.ang));
             const h = Math.max(q.h0 * 0.45, Math.min(q.h0 * 4, Math.min((edge + 0.2 * q.h0) / 0.75, A.len + 0.2 * q.h0)));
-            q.s.scale.set(q.w0 * Math.sqrt(h / q.h0), h, 1);
+            q.s.scale.set(q.w0 * Math.sqrt(h / q.h0) * (1 + 0.72 * (env.wx?.mist ?? 0)), h, 1);
             q.s.center.y = 0.2 * q.h0 / h;
           }
           q.s.material.color.setRGB(sr, sg, sb);

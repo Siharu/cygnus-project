@@ -35,7 +35,7 @@ import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.
 import { moonHudIcon } from '../env/chart_env.js';
 import { bindGameSky } from './city_sea.js';
 import { ENV, updateEnv } from '../env/env.js';
-import { createLightSystem, CLOUD_SHADOW_GLSL } from '../env/light.js';
+import { createLightSystem, CLOUD_SHADOW_GLSL, OUTDOOR_GRADE } from '../env/light.js';
 import { createStormFx } from '../env/storm.js';
 import { createAmbience } from '../env/ambience.js';
 import { createInteriorMood } from '../env/interior_mood.js';
@@ -153,6 +153,7 @@ c+=vec3(-.008,.010,.020)*(1.-lu)*1.5*(1.-uDay*.75);
 c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);
 c+=vec3(.022,.008,-.010)*uTwil*.6;
 c=c*.98+vec3(.014,.022,.032)*(1.-uDay*.65);
+${OUTDOOR_GRADE}
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}

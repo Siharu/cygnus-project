@@ -94,7 +94,7 @@ uniform float uStarAngle;
 uniform float uBands;
 uniform float uPixScale;
 uniform float uShowHorizon;
-uniform float uBlack, uFlash, uEvent;
+uniform float uBlack, uFlash, uEvent, uMistAir, uStormAir;
 uniform vec3 uMoonTint, uSunTint, uZenith, uHorizon;
 uniform vec2 uCloudOffset;
 uniform float uYaw;
@@ -219,7 +219,7 @@ void main() {
   // ---- 1. Sample shared cloud density field along view ray ----
   vec2 uv = skyUV(v);
   float dRaw = cfCloudDensity(uv, uT, uCov, uWindDir, uWindSpeed, uOctaves);
-  float clHoriz = smoothstep(0.002, mix(0.075, 0.032, smoothstep(0.72, 0.95, uCov)), v.y);
+  float clHoriz = smoothstep(0.002, mix(0.105, 0.035, uStormAir), v.y);
   float dEff = dRaw * clHoriz;
 
   vec3 c = skyBase(v, sDir, uCov);
@@ -315,7 +315,7 @@ void main() {
     sCoreCol = mix(sCoreCol, vec3(1.0, 0.96, 0.88), smoothstep(0.24, 0.44, se));
     vec3 sHazeCol = mix(vec3(0.95, 0.44, 0.18), vec3(0.95, 0.74, 0.46), smoothstep(0.02, 0.24, se));
     c += sHazeCol * sBroad * sHoriz;
-    c = mix(c, sCoreCol * mix(vec3(1.0), uSunTint, uEvent), sCore * sHoriz * sunDiscTrans);
+    c = mix(c, sCoreCol * mix(vec3(1.0), uSunTint, uEvent), sCore * sHoriz * sunDiscTrans * (1.0 - uMistAir));
   }
 
   // ---- 5. Smeared Gassy Cloud Layer (Orange Sunset Undersides + Moon Behind Cloud) ----
@@ -366,6 +366,10 @@ void main() {
     float folds = cfFbm(uv * vec2(1.8, 3.2) + vec2(4.1, 2.5), uOctaves);
     dLitW = mix(dLitW, smoothstep(0.22, 0.79, folds + (dEff - dSun) * 0.9) * 0.76, ovC * 0.79);
     vec3 dCloud = mix(dBelly, dRim, dLitW);
+    // High stratus scatters daylight back into its own shadows.
+    float stratus = smoothstep(0.67, 0.96, uCov) * (1.0 - uStormAir);
+    vec3 slate = mix(vec3(0.32, 0.385, 0.47), vec3(0.61, 0.69, 0.75), dLitW);
+    dCloud = mix(dCloud, slate, stratus * 0.94);
 
     vec3 nCloud = mix(nBelly, nEdge, clamp((1.0 - dEff) * 0.55 + 0.15, 0.0, 1.0));
 
@@ -434,6 +438,16 @@ void main() {
   vec3 horFog = skyBase(normalize(vec3(v.x, 0.015, v.z)), sDir, uCov);
   c = mix(c, horFog, (1.0 - smoothstep(0.0, 0.055, v.y)) * 0.50);
 
+  // Loss of contrast along shallow paths through damp air. Keep the
+  // horizon continuous, even when the sun is behind a small break.
+  float deck = smoothstep(0.66, 0.96, uCov) * (1.0 - uStormAir);
+  float lowAir = exp(-max(v.y, 0.0) * 5.5);
+  vec3 air = mix(vec3(0.072, 0.10, 0.15), vec3(0.57, 0.65, 0.71), dayK);
+  air = mix(air, horFog, 0.23 + 0.25 * lowK);
+  c = mix(c, air, deck * (0.14 + 0.48 * lowAir));
+  float diffusion = exp(-distance(v,sDir) * 3.5) * dayK;
+  c = mix(c, air + diffusion * vec3(0.12,0.087,0.044), uMistAir * (0.73 + 0.21 * lowAir));
+
   if (uShowHorizon > 0.5) {
     float az = atan(v.x, v.z);
     // Layered distant mountain silhouette (dark backlit ridge matching A Different Sky tone)
@@ -473,6 +487,7 @@ void main() {
 export function createSkyUniforms(T, extra = {}) {
   return Object.assign({
     uT: { value: 0 },
+    uMistAir: { value: 0 }, uStormAir: { value: 0 },
     uCov: { value: 0 }, uYaw: { value: 0 },
     uWindDir: { value: new T.Vector2(1, 0) }, uWindSpeed: { value: 1 },
     uCloudOffset: { value: new T.Vector2() }, uOctaves: { value: 3 },
@@ -506,6 +521,10 @@ export function syncSkyUniforms(u, tod, W, t, fog = null) {
   u.uCloud.value = u.uCov.value = cloud;
   u.uBlack.value = black;
   u.uFlash.value = flash;
+  // Coverage and optical thickness are independent. A dry grey day has
+  // high cloud cover but lacks the low, dark shelf of a thunderstorm.
+  u.uStormAir.value = Math.min(1, rain * rain + black);
+  u.uMistAir.value = Math.max(0, Math.min(1, ((W?.mist ?? 1) - 1.35) / 0.6));
   if (tod) {
     u.uDay.value = tod.daylight;
     u.uTwil.value = tod.twilight;
@@ -523,6 +542,7 @@ export function syncSkyUniforms(u, tod, W, t, fog = null) {
       u.uYaw.value = sky.yaw;
       u.uCloud.value = u.uCov.value = cloud.coverage;
       u.uWindSpeed.value = 0;
+      u.uMistAir.value = Math.max(0, (ENV.wx.mist - 0.37) / 0.63);
       u.uCloudOffset.value.set(cloud.offsetX, cloud.offsetZ);
       u.uOctaves.value = octavesForTier(quality.tier);
       u.uEvent.value = events.length ? 1 : 0;

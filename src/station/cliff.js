@@ -12,6 +12,9 @@
 import { loadImage } from './safe_img.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
+import { CLOUD_FIELD_GLSL } from '../env/cloud_field.js';
+import { CLOUD_ALT, CLOUD_UV_SCALE } from '../env/light.js';
+import { ENV } from '../env/env.js';
 import { createWet } from './wet.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
@@ -46,7 +49,9 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
   const canvas = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); return c; };
 
   // ---------- sky: level horizon rotated to face north (-Z) over the valley and sea ----------
-  const u = createSkyUniforms(T);
+  const u = createSkyUniforms(T, {
+    uKeyDir: { value: new T.Vector3() }, uScatter: { value: 0 },
+  });
   const wx = createWet(T);
   const sky = createSky(T, u); sky.rotation.set(0, SKY_YAW, 0); sky.updateMatrix(); grp.add(sky);
   const skyMat = new T.Matrix3().setFromMatrix4(sky.matrix);      // dome -> world
@@ -54,12 +59,41 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
   const _moonW = new T.Vector3();
 
   // distance haze matched directly to the horizon of the shared sky dome
-  const HAZE = `uniform mat3 uSky;vec3 haze(vec3 c,float d,vec3 wp){
+  // Integrate optical depth along each view ray. The basin traps a colder,
+  // denser layer while exposed ridges sit above it. All cutouts sample the
+  // same world coordinates as the land behind them.
+  const HAZE = `${CLOUD_FIELD_GLSL}
+  uniform mat3 uSky;
+  uniform float uCov;
+  uniform vec2 uCloudOffset;
+  uniform float uMistAir, uStormAir, uScatter, uOctaves;
+  uniform vec3 uKeyDir;
+  vec3 haze(vec3 c,float d,vec3 wp){
+    if(d<24.)return c+uFlash*.12;
     vec3 vd=normalize(wp-cameraPosition);
-    vec3 airFar=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
-    vec3 airNear=mix(airFar*.62,airFar*.88,uDay);
-    vec3 air=mix(airNear,airFar,smoothstep(130.,480.,d));
-    return mix(c,air,smoothstep(26.,480.,d)*.90)+uFlash*.12;
+    vec3 air=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
+    float farK=smoothstep(80.,440.,d);
+    air*=mix(.54+.18*uDay,.94,farK);
+    float depth=0., light=0.;
+    float stepLen=(d-24.)*.25;
+    for(int i=0;i<4;i++){
+      vec3 pos=cameraPosition+vd*(24.+(float(i)+.5)*stepLen);
+      float low=1.-smoothstep(-48.,-6.,pos.y);
+      vec2 drift=pos.xz*.022-uCloudOffset*.65;
+      float bank=uOctaves<2.? .5:n(drift);
+      float density=.00075+low*(.00045+.0016*bank)+.0024*uMistAir+.0014*uStormAir;
+      float optical=stepLen*density;
+      if(uScatter>.001 && uOctaves>1.){
+        vec2 shaft=(pos.xz+uKeyDir.xz*(${CLOUD_ALT.toFixed(1)}-pos.y)/max(.25,uKeyDir.y))*${CLOUD_UV_SCALE}-uCloudOffset;
+        // One octave per step keeps the broad gaps aligned with ground shadows.
+        float cloud=cfCloudDensity(shaft,0.,uCov,vec2(1.,0.),0.,1.);
+        light+=exp(-depth)*(1.-exp(-optical))*(1.-smoothstep(.08,.55,cloud));
+      }
+      depth+=optical;
+    }
+    float forward=pow(max(0.,dot(vd,uKeyDir)),8.);
+    vec3 rays=mix(vec3(.46,.62,.88),vec3(1.,.88,.67),uDay)*light*uScatter*(.2+.8*forward);
+    return mix(air,c,exp(-depth))+rays+uFlash*.12;
   }`;
   const COAST = `float coast(float x){return -284.-14.*sin(x*.021)-8.*sin(x*.067+1.)-3.*sin(x*.19);}`;
   const coast = x => -284 - 14 * Math.sin(x * .021) - 8 * Math.sin(x * .067 + 1) - 3 * Math.sin(x * .19);
@@ -94,7 +128,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
   // the sea: the sky thrown back off moving water, with sun/moon road matching the sky dome
   const water = new T.Mesh(new T.PlaneGeometry(2600, 700).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: { ...u, uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
-    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSky,uSkyMat;varying vec3 w;${SKY_GLSL}${COAST}
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);vec3 v=normalize(w-cameraPosition);
  float a=n(p*vec2(.07,.23)+vec2(uT*.16,-uT*.4)),b=n(p*vec2(.2,.62)+vec2(-uT*.3,-uT*.65)),s=n(p*vec2(.018,.05)+vec2(0.,-uT*.06));
@@ -126,7 +160,7 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  float foam=(smoothstep(5.,0.,off)+smoothstep(2.2,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
  c=mix(c,mix(vec3(.48,.52,.68),vec3(.86,.90,.94),dayK),clamp(foam,0.,1.)*.75);
  c=mix(c,skyCol(uSky*normalize(vec3(v.x,.012,v.z)),uFog,uRain,uT),smoothstep(640.,880.,d));
- gl_FragColor=vec4(c+uFlash*.1,1.);}`,
+ gl_FragColor=vec4(haze(c,d,w),1.);}`,
   }));
   water.position.set(0, FLOOR - .6, -590); water.frustumCulled = false; grp.add(water);
 
@@ -265,20 +299,79 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
 
   // ---------- the ledge you stand on ----------
   const SX = 90, LEN = 34;
-  const ground = canvas(1024, 384, (g, w, h) => { // x -45..45, z -4..30
-    g.fillStyle = '#18241f'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { g.fillStyle = pick(['#1f3128', '#14201d', '#26382a', '#2a2f2c', '#101a18']); g.fillRect(R() * w | 0, R() * h | 0, 2 + R() * 7 | 0, 2 + R() * 3 | 0); }
-    const px = x => (x + SX / 2) / SX * w, pz = z => (z + 4) / LEN * h;
-    for (let i = 0; i < 2600; i++) { const t = R(), x = ROPE.x * (1 - t) + rr(-1, 1) * (1.2 + t * 1.5) + Math.sin(t * 5) * 1.5, z = t * 24; g.fillStyle = pick(['#3a342c', '#2f2b26', '#454035']); g.fillRect(px(x) | 0, pz(z) | 0, 3 + R() * 6 | 0, 2 + R() * 4 | 0); }
-    for (let x = -45; x < 45; x += .18) for (let i = 0; i < 9; i++) { const d = R() * R() * 2.6; g.fillStyle = d < .35 ? pick(['#6a7282', '#575f70']) : pick(['#3b4048', '#30353c', '#474b52']); g.fillRect(px(x + rr(-.2, .2)) | 0, pz(edgeZ(x) + d) | 0, 2 + R() * 6 | 0, 2 + R() * 4 | 0); } // bare rock at the lip
+  const soil = mulberry(3181);
+  const values = Float32Array.from({length:4096}, () => soil());
+  const at = (x,z) => values[(x&63)+64*(z&63)];
+  function noise(x,z) {
+    const i=Math.floor(x), j=Math.floor(z), a=smooth(0,1,x-i), b=smooth(0,1,z-j);
+    return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+  }
+  const trail = z => ROPE.x * Math.max(0,1-z/18) + .44*Math.sin(.55*z);
+  // Moss, exposed soil and fractured stone meet on an irregular margin.
+  const ground = canvas(2048, 768, (g,w,h) => {
+    const pixels=g.createImageData(w,h), data=pixels.data;
+    for(let j=0;j<h;j++){
+      const z=j*LEN/h-4, center=trail(z);
+      for(let i=0;i<w;i++){
+        const x=i*SX/w-SX/2, k=4*(i+j*w);
+        const patch=noise(x*1.7,z*2.6), grain=noise(x*8,z*12);
+        const fleck=soil(), broad=noise(x*.46,z*.45);
+        const path=1-smooth(.54,1.95,Math.abs(x-center)+.97*(patch-.5)+.55*(grain-.5));
+        const stone=1-smooth(.22,1.45,z-edgeZ(x)+patch*.88-.42);
+        const shade=.52+.54*broad+.29*patch+.34*(grain-.5)+.27*(fleck-.5);
+        const grit=grain>.66 && fleck>.84 ? 11 : 0;
+        data[k]   = (23+29*path+26*stone)*shade+grit;
+        data[k+1] = (35+10*path+18*stone)*shade+grit;
+        data[k+2] = (29+10*path+26*stone)*shade+grit;
+        data[k+3] = 255;
+      }
+    }
+    g.putImageData(pixels,0,0);
+    for(let i=0;i<1500;i++){
+      const z=soil()*20,x=trail(z)+(soil()-.5)*6;
+      const px=Math.round((x+SX/2)*w/SX), py=Math.round((z+4)*h/LEN);
+      const r=1+Math.floor(soil()**4*6);
+      g.fillStyle='rgba(12,18,20,.55)'; g.fillRect(px,py+1,r+1,2);
+      g.fillStyle=soil()<.45?'#413c35':'#383933'; g.fillRect(px,py,r,2);
+      g.fillStyle='#565247'; g.fillRect(px,py,Math.ceil(r*.6),1);
+    }
   });
-  const shape = new T.Shape(); shape.moveTo(-SX / 2, -30); shape.lineTo(-SX / 2, -edgeZ(-SX / 2));
-  const lip = []; for (let x = -SX / 2; x <= SX / 2; x += .75) { lip.push([x, edgeZ(x) + rr(-.12, .12)]); shape.lineTo(x, -lip[lip.length - 1][1]); }
-  shape.lineTo(SX / 2, -30);
-  const lg = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);   // shape y -> world -z
-  { const p = lg.attributes.position, q = lg.attributes.uv; for (let i = 0; i < p.count; i++) q.setXY(i, (p.getX(i) + SX / 2) / SX, 1 - (p.getZ(i) + 4) / LEN); }
+  // Preserve the original random stream for the lip, rock and plant layouts.
+  for(let i=0;i<9000*5+2600*5+501*9*5;i++)R();
+  const lip = [];
+  for(let x=-SX/2;x<=SX/2;x+=.75)lip.push([x,edgeZ(x)+rr(-.12,.12)]);
+  // The walkable strip stays at zero for feet, shadows and rope contact.
+  // Beyond it the shoulders rise into the roots and slope down to the edge.
+  const rows=66, columns=lip.length;
+  const lg=new T.PlaneGeometry(SX,LEN,columns-1,rows).rotateX(-Math.PI/2);
+  {
+    const {position:p,uv}=lg.attributes;
+    for(let i=0;i<p.count;i++){
+      const [x,edge]=lip[i%columns], t=Math.floor(i/columns)/rows;
+      const z=edge+(30-edge)*t;
+      const bank=smooth(8.6,13,Math.abs(x))*smooth(0,2,z-edge);
+      p.setXYZ(i,x,bank*(noise(x*.6,z*.54)*.66-.14),z);
+      uv.setXY(i,(x+SX/2)/SX,1-(z+4)/LEN);
+    }
+    lg.computeVertexNormals();
+  }
   const ledge = new T.MeshBasicMaterial({ map: tex(ground, true) });
   wx.patch(ledge, [OX, OZ]);   // darkens, pools and ripples with the rain
+  const wetShader = ledge.onBeforeCompile;
+  ledge.onBeforeCompile = shader => {
+    wetShader(shader);
+    shader.uniforms.uKeyDir = u.uKeyDir;
+    shader.uniforms.uScatter = u.uScatter;
+    shader.vertexShader = 'varying vec3 vBank;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n vBank=normal;');
+    shader.fragmentShader = 'varying vec3 vBank; uniform vec3 uKeyDir; uniform float uScatter;\n' +
+      shader.fragmentShader.replace('vec3 lit=b0', `
+        float slope=dot(normalize(vBank),uKeyDir)-uKeyDir.y;
+        float shelter=smoothstep(5.,15.,abs(vWetW.x-${OX}.));
+        b0*=1.-.32*shelter+slope*(.24+.46*uScatter);
+        vec3 lit=b0`);
+  };
+  ledge.customProgramCacheKey = () => 'overlook-wet-bank';
   grp.add(new T.Mesh(lg, ledge));
 
   // ---------- the rock face under the lip, seen from the rope ----------
@@ -469,6 +562,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
           m.position.set(s * (hw + .35) * r, 8.8 - (BOUGH_D[m.userData.row]) * .2 + 4.9 * r, BOUGH_Z[m.userData.row] - OZ);
           m.scale.set(-s * k * r, k * r, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
       syncSkyUniforms(u, tod, W, t, fog);
+      u.uKeyDir.value.copy(ENV.key.dir);
+      const cover = ENV.cloud.coverage;
+      u.uScatter.value = ENV.key.shadowStrength * (ENV.key.shaftScale ?? 1) * smooth(.14,.46,cover) *
+        (1-smooth(.66,.92,cover)) * (1-u.uMistAir.value*.84) * (1-rain);
       wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
