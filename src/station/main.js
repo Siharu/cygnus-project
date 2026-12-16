@@ -29,7 +29,7 @@ import { createPlayerSprites } from './player_sprites.js';
 import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
-import { createEnemies } from './enemies.js';
+import { createEnemies, COMBAT_FEEL } from './enemies.js';
 import { moonHudIcon } from '../env/chart_env.js';
 import { ENV, updateEnv } from '../env/env.js';
 import { createLightSystem, CLOUD_SHADOW_GLSL } from '../env/light.js';
@@ -570,10 +570,11 @@ function palClick(x,y){if(st!=1||busy||open||G.open)return false;const p=palAt(x
 addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.target==ren.domElement)palClick(e.clientX,e.clientY)});
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 const hasCrowbar=()=>!!(G&&G.story.S.bag.some(i=>i.id==='crowbar'));
-const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx});
+const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx,hitSfx:SND.hitSfx});
 const swingArcTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.strokeStyle='rgba(220,232,245,.9)';g.lineWidth=6;g.beginPath();g.arc(32,32,24,-1.05,1.05);g.stroke();g.strokeStyle='rgba(11,14,19,.85)';g.lineWidth=2;g.beginPath();g.arc(32,32,27,-1.05,1.05);g.stroke();return new T.CanvasTexture(c)})();
 const swingArc=new T.Mesh(new T.PlaneGeometry(2.5,2.5).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:swingArcTex,transparent:true,opacity:0,depthWrite:false,fog:false}));
 swingArc.renderOrder=3;swingArc.visible=false;sc.add(swingArc);
+let hitStopT=0,hitShakeT=0,hitShakeAmp=0,pendingSwing=null;
 function takeTool(q){
  const key='tool:'+q.id;
  if(G.story.S.taken.includes(key))return;
@@ -605,12 +606,12 @@ function doSwing(){
  if(st!=1||open||G?.open||busy||clock<P.rollUntil||clock<P.swingUntil-.22)return;
  P.swingStart=clock;P.swingUntil=clock+.62;P.resting=false;
  const cb=hasCrowbar();
- sfx(cb?'swing':'rustle',cb?.7:.3);
+ SND.swingSfx(cb);
  if(cb&&IN>=0){
   const pq=IOB.find(q=>q.t=='pry'&&Math.hypot(q.x-P.x,q.z-P.z)<2.7);
   if(pq)pryCrate(pq);
  }
- if(IN<0)ENEMIES.onPlayerSwing({P,hasCrowbar:cb});
+ if(IN<0)pendingSwing={at:clock+COMBAT_FEEL.impactDelay,cb};
 }
 function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
@@ -993,7 +994,9 @@ function anim(dt,t){
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
- aim();STORM.applyShake(cam,view>0);ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
+ aim();STORM.applyShake(cam,view>0);
+ if(hitShakeT>0){hitShakeT=Math.max(0,hitShakeT-dt);const k=hitShakeT/.18;cam.position.x+=(Math.random()-.5)*hitShakeAmp*k;cam.position.y+=(Math.random()-.5)*hitShakeAmp*.7*k;cam.position.z+=(Math.random()-.5)*hitShakeAmp*k;}
+ ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  LIGHT.updatePostCloud({env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart;
@@ -1005,14 +1008,20 @@ function anim(dt,t){
   swingArc.rotation.y=ang-u*.9+.45;
   swingArc.material.opacity=Math.sin(u*Math.PI)*.85;
  }
- ENEMIES.update(G.open||busy?0:dt,{
-  map:MAP,view,here:outd&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
+ if(pendingSwing&&clock>=pendingSwing.at){
+  const ps_=pendingSwing;pendingSwing=null;
+  if(IN<0){const res=ENEMIES.onPlayerSwing({P,hasCrowbar:ps_.cb,elev:shuElev});if(res&&res.hit){hitStopT=res.hitStop;hitShakeT=.18;hitShakeAmp=res.shake;}}
+ }
+ const enemyDt=hitStopT>0?(hitStopT=Math.max(0,hitStopT-dt),0):(G.open||busy?0:dt);
+ const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
+ ENEMIES.update(enemyDt,{
+  map:MAP,view,here:outd&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   onPlayerHit:a=>{
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
-   sfx('impact',.65);
+   SND.hitSfx(false,true);hitShakeT=.18;hitShakeAmp=.2;
    toast(ENEMIES.hitMsg?.(a.kind,hasCrowbar())||(hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.'));
   },
  });

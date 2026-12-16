@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { litAt, hearR, dir8 } from '../src/station/enemies.js';
+import { litAt, hearR, dir8, COMBAT_FEEL } from '../src/station/enemies.js';
 import {
   readEnv,
   lightLevelAt,
@@ -30,6 +30,7 @@ import {
   mapKinds,
   buildMapSpawns,
   isSpawnEligible,
+  isMapEnemiesUnlocked,
 } from '../src/station/enemy_spawns.js';
 import { createStory } from '../src/station/story/core.js';
 import { SUBJECTS, MESSAGES } from '../src/station/story/content.js';
@@ -314,17 +315,18 @@ test('HARD RULE: map 0 station compound is a SAFE ZONE (nothing spawns, patrols,
     assert.equal(inSafeZones(x, z, MAP_0_SAFE_ZONES), true, `${label} (${x},${z}) must be inside map 0 safe zone`);
   }
 
-  // Every map 0 spawn AND every patrol waypoint must be strictly outside safeZones
-  const m0Spawns = buildMapSpawns(0, { x: 0, z: 0 });
-  assert.ok(m0Spawns.length >= 4, 'map 0 outskirts should have modest population outside compound');
-  for (const s of m0Spawns) {
-    assert.equal(inSafeZones(s.x, s.z, MAP_0_SAFE_ZONES), false, `${s.id} spawned inside safe zone!`);
-    if (s.patrol) {
-      for (const [px, pz] of s.patrol) {
-        assert.equal(inSafeZones(px, pz, MAP_0_SAFE_ZONES), false, `${s.id} patrol waypoint inside safe zone!`);
-      }
-    }
+  // HARD RULE (Siharu, 2026-12-16): Zero enemies in map 0 (relay station / first area) and zero in map 1 (Silvan)
+  assert.equal(buildMapSpawns(0, { x: 0, z: 0 }).length, 0, 'map 0 must have zero enemy spawns');
+  assert.equal(buildMapSpawns(1, { x: 1000, z: 0 }).length, 0, 'map 1 (Silvan) must have zero enemy spawns');
+  assert.equal(isMapEnemiesUnlocked(0, false), false, 'map 0 never unlocks enemies');
+  assert.equal(isMapEnemiesUnlocked(0, true), false, 'map 0 stays enemy-free even after visiting city');
+  assert.equal(isMapEnemiesUnlocked(1, false), false, 'map 1 (Silvan) never unlocks enemies');
+  assert.equal(isMapEnemiesUnlocked(1, true), false, 'map 1 (Silvan) stays enemy-free even after visiting city');
+  for (const m of [3, 4, 5, 6]) {
+    assert.equal(MAP_ENEMIES[m].requiresCityVisit, true, `map ${m} must require city visit`);
+    assert.equal(isMapEnemiesUnlocked(m, false), false, `map ${m} cannot spawn enemies before city visit`);
   }
+  assert.equal(isMapEnemiesUnlocked(2, false), true, 'city (map 2) enemies are active once inside the city');
 
   // Chasing player who runs inside the compound stops at the edge and NEVER searches inside
   const mem = createMemory(24.5, -4);
@@ -351,31 +353,37 @@ test('HARD RULE: map 0 station compound is a SAFE ZONE (nothing spawns, patrols,
   assert.equal(inSafeZones(cl.x, cl.z, MAP_0_SAFE_ZONES), false);
 });
 
-test('per-map lazy loading, active cap, time-of-day gating, and roster coverage across maps 0-2', () => {
+test('per-map lazy loading, active cap, time-of-day gating, and roster coverage in city (map 2)', () => {
   assert.equal(MAX_ACTIVE_PER_MAP, 12);
   const k0 = mapKinds(0), k1 = mapKinds(1), k2 = mapKinds(2);
-  assert.ok(k0.length < ALL_CREATURE_KINDS.length, 'map 0 only loads its own kinds');
-  assert.ok(!k0.includes('aquatic') && !k0.includes('bloater') && !k0.includes('noire'));
+  assert.equal(k0.length, 0, 'map 0 loads zero enemy sheets');
+  assert.equal(k1.length, 0, 'map 1 (Silvan) loads zero enemy sheets');
   assert.ok(k2.includes('aquatic') && k2.includes('jawie') && k2.includes('glowbub'));
 
-  // All 17 active creature kinds (every creature except Oldbones) are placed across maps 0-2
+  // All 17 active creature kinds (every creature except Oldbones) are placed in map 2 (city)
   const used = new Set([...k0, ...k1, ...k2]);
   for (const kind of ALL_CREATURE_KINDS) {
     if (kind === 'oldbones') assert.equal(used.has(kind), false);
-    else assert.equal(used.has(kind), true, `${kind} should be used on maps 0-2`);
+    else assert.equal(used.has(kind), true, `${kind} should be used in map 2 (city)`);
   }
 
   // Time-of-day and seafront view gating
   const dayEnv = readEnv({ daylight: 1, rain: 0 });
   const nightEnv = readEnv({ daylight: 0, rain: 0 });
-  const m0Day = buildMapSpawns(0).filter(a => isSpawnEligible(a, dayEnv, 0));
-  const m0Night = buildMapSpawns(0).filter(a => isSpawnEligible(a, nightEnv, 0));
-  assert.ok(m0Night.length > m0Day.length, 'map 0 outskirts heavier at night than daytime');
+  const m2Day = buildMapSpawns(2).filter(a => isSpawnEligible(a, dayEnv, 0));
+  const m2Night = buildMapSpawns(2).filter(a => isSpawnEligible(a, nightEnv, 0));
+  assert.ok(m2Night.length > m2Day.length, 'city heavier at night than daytime');
 
   const aq = buildMapSpawns(2).find(a => a.kind === 'aquatic');
   assert.ok(aq);
   assert.equal(isSpawnEligible(aq, dayEnv, 0), false, 'Aquatic hidden in city isometric view');
   assert.equal(isSpawnEligible(aq, dayEnv, 1), true, 'Aquatic active in city seafront view');
+
+  // Tunable combat feel constants are valid and crowbar hits harder than bare hand
+  assert.ok(COMBAT_FEEL.impactDelay > 0 && COMBAT_FEEL.impactDelay < 0.2);
+  assert.ok(COMBAT_FEEL.hitStopCrowbar > COMBAT_FEEL.hitStopBare);
+  assert.ok(COMBAT_FEEL.shakeCrowbar > COMBAT_FEEL.shakeBare);
+  assert.ok(COMBAT_FEEL.recoilCrowbar > COMBAT_FEEL.recoilBare);
 });
 
 // ---------- Aquatic sighting logbook + WNCORE radio reply ----------

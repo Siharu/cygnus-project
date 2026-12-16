@@ -87,152 +87,29 @@ export const LEGACY_CITY_ACTORS = [
 ];
 
 export const MAP_ENEMIES = {
-  // Map 0: WNCORE Station 01 — base compound is SAFE; modest threats strictly OUTSIDE the fence.
-  // Daytime stays calm (2 actors on the far road/ruin edges); dusk, night and rain are heavier.
+  // Map 0: WNCORE Station 01 — HARD RULE (Siharu, 2026-12-16): zero enemies inside the relay station / first area.
+  // Safe zone polygon is retained as an invariant so nothing can ever spawn, patrol, chase, or search inside.
   0: {
     safeZones: MAP_0_SAFE_ZONES,
+    requiresCityVisit: true,
     maxActive: MAX_ACTIVE_PER_MAP,
-    entries: [
-      {
-        id: 'm0_skoth_ruin',
-        kind: 'skoth',
-        x: 24.5, z: -4.0,
-        patrol: [[24.5, -2.5], [24.5, -22.5]],
-        timeOfDay: 'any',
-        zone: 'east_ruin_approach',
-      },
-      {
-        id: 'm0_disabled_blind_road',
-        kind: 'disabled_blind',
-        x: -26.5, z: 18.2,
-        patrol: [[-28.5, 18.2], [-18.5, 21.8]],
-        timeOfDay: 'any',
-        zone: 'west_road_verge',
-      },
-      {
-        id: 'm0_skoth_south_trail',
-        kind: 'skoth',
-        x: -16.0, z: 26.5,
-        patrol: [[-14.5, 26.5], [-26.5, 25.5]],
-        timeOfDay: 'dusk_night',
-        zone: 'silvan_trailhead',
-      },
-      {
-        id: 'm0_disabled_crippled_east',
-        kind: 'disabled_crippled',
-        x: 23.5, z: 22.0,
-        patrol: [[22.0, 21.5], [30.5, 24.5]],
-        timeOfDay: 'dusk_night',
-        zone: 'east_road_woods',
-      },
-      {
-        id: 'm0_white_city_lamp',
-        kind: 'white',
-        x: 27.2, z: 30.8,
-        lamp: { x: 30.3, z: 33.1 },
-        timeOfDay: 'night',
-        zone: 'city_road_lamp',
-      },
-      {
-        id: 'm0_infected_see_east',
-        kind: 'infected_see',
-        x: 27.5, z: 16.5,
-        patrol: [[27.5, 16.5], [24.0, 16.5]],
-        timeOfDay: 'night',
-        zone: 'east_blockade',
-      },
-    ],
+    entries: [],
   },
 
-  // Map 1: Silvan Forest — local coordinates around origin (1000, 0), all verified on dry banks near trail.
+  // Map 1: Silvan Forest — HARD RULE (Siharu, 2026-12-16): zero enemies in Silvan.
   1: {
     safeZones: [],
+    requiresCityVisit: true,
     maxActive: MAX_ACTIVE_PER_MAP,
-    entries: [
-      {
-        id: 'm1_skoth_west',
-        kind: 'skoth',
-        x: -76.0, z: -15.5,
-        patrol: [[-82.0, -14.0], [-69.0, -17.5]],
-        timeOfDay: 'any',
-        zone: 'west_trail',
-      },
-      {
-        id: 'm1_disabled_blind_bridge1',
-        kind: 'disabled_blind',
-        x: -42.0, z: 2.5,
-        patrol: [[-46.0, 1.5], [-36.0, 4.0]],
-        timeOfDay: 'any',
-        zone: 'south_bank_west',
-      },
-      {
-        id: 'm1_infected_think_trail',
-        kind: 'infected_think',
-        x: -16.0, z: 12.2,
-        patrol: [[-18.0, 12.0], [-12.0, 13.5]],
-        timeOfDay: 'any',
-        zone: 'mid_clearing',
-      },
-      {
-        id: 'm1_white_bridge2',
-        kind: 'white',
-        x: 6.0, z: 1.5,
-        timeOfDay: 'night',
-        zone: 'mid_bridge_lantern',
-      },
-      {
-        id: 'm1_disabled_deaf_glade',
-        kind: 'disabled_deaf',
-        x: 26.0, z: -12.5,
-        patrol: [[22.0, -12.0], [32.0, -14.0]],
-        timeOfDay: 'any',
-        zone: 'north_glade',
-      },
-      {
-        id: 'm1_skoth_east',
-        kind: 'skoth',
-        x: 49.0, z: -3.5,
-        patrol: [[45.0, -4.0], [54.0, -2.5]],
-        timeOfDay: 'dusk_night',
-        zone: 'east_bend',
-      },
-      {
-        id: 'm1_infected_build_woods',
-        kind: 'infected_build',
-        x: 64.5, z: 16.0,
-        timeOfDay: 'any',
-        zone: 'east_bridge_bank',
-      },
-      {
-        id: 'm1_disabled_crippled_east',
-        kind: 'disabled_crippled',
-        x: 80.0, z: 11.5,
-        patrol: [[76.0, 12.5], [86.0, 10.0]],
-        timeOfDay: 'dusk_night',
-        zone: 'deep_east_trail',
-      },
-      {
-        id: 'm1_infected_trick_east',
-        kind: 'infected_trick',
-        x: 94.0, z: 5.5,
-        timeOfDay: 'dusk_night',
-        zone: 'far_east_woods',
-      },
-      {
-        id: 'm1_ghuul_glade',
-        kind: 'ghuul_specimen_b',
-        x: 99.0, z: -14.0,
-        timeOfDay: 'any',
-        zone: 'far_north_glade',
-      },
-    ],
+    entries: [],
   },
 
   // Map 2: "???" City — local coordinates around origin (0, 1000).
-  // Keeps all 8 existing city actors identical, adds Jawie pack, White, second Glowbub, Infected Talk/Glitch,
-  // scripted Ghuul presence in the north avenue, and Aquatic sighting at the southern seafront (view > 0 only).
+  // Keeps all 8 existing city actors identical, adds Jawie pack, White, second Glowbub, Disabled sense specialists,
+  // Infected variants, scripted Ghuul presence in the north avenue, and Aquatic sighting at the southern seafront (view > 0 only).
   2: {
     safeZones: [],
+    requiresCityVisit: false,
     maxActive: MAX_ACTIVE_PER_MAP,
     entries: [
       ...LEGACY_CITY_ACTORS,
@@ -270,11 +147,63 @@ export const MAP_ENEMIES = {
         zone: 'north_square',
       },
       {
+        id: 'city_disabled_blind_alley',
+        kind: 'disabled_blind',
+        x: -36.0, z: 24.0,
+        patrol: [[-36.0, 18.0], [-36.0, 32.0]],
+        timeOfDay: 'any',
+        zone: 'west_alley',
+      },
+      {
+        id: 'city_disabled_deaf_plaza',
+        kind: 'disabled_deaf',
+        x: 34.0, z: 28.0,
+        patrol: [[30.0, 28.0], [42.0, 28.0]],
+        timeOfDay: 'any',
+        zone: 'east_plaza',
+      },
+      {
+        id: 'city_disabled_crippled_south',
+        kind: 'disabled_crippled',
+        x: -18.0, z: 54.0,
+        patrol: [[-24.0, 54.0], [-12.0, 54.0]],
+        timeOfDay: 'dusk_night',
+        zone: 'south_boulevard',
+      },
+      {
         id: 'city_infected_talk_market',
         kind: 'infected_talk',
         x: 24.0, z: 62.0,
         timeOfDay: 'any',
         zone: 'south_market',
+      },
+      {
+        id: 'city_infected_think_west',
+        kind: 'infected_think',
+        x: -44.0, z: -28.0,
+        timeOfDay: 'any',
+        zone: 'west_courtyard',
+      },
+      {
+        id: 'city_infected_build_depot',
+        kind: 'infected_build',
+        x: 42.0, z: -42.0,
+        timeOfDay: 'any',
+        zone: 'east_yard',
+      },
+      {
+        id: 'city_infected_see_overpass',
+        kind: 'infected_see',
+        x: 16.0, z: -84.0,
+        timeOfDay: 'night',
+        zone: 'north_overpass',
+      },
+      {
+        id: 'city_infected_trick_alley',
+        kind: 'infected_trick',
+        x: -40.0, z: -72.0,
+        timeOfDay: 'dusk_night',
+        zone: 'northwest_alley',
       },
       {
         id: 'city_infected_glitch_north',
@@ -301,12 +230,21 @@ export const MAP_ENEMIES = {
     ],
   },
 
-  // Maps 3-6: low-perspective scenic routes (empty today; ready for future descriptors)
-  3: { safeZones: [], maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
-  4: { safeZones: [], maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
-  5: { safeZones: [], maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
-  6: { safeZones: [], maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
+  // Maps 3-6: low-perspective scenic routes (empty today; gated behind cityVisited if populated later)
+  3: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
+  4: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
+  5: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
+  6: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
 };
+
+// Hard rule (Siharu, 2026-12-16): no enemies appear on any non-city map until the player has visited the city (map 2).
+// Map 0 (station / first area) and Map 1 (Silvan) have zero enemies regardless.
+export function isMapEnemiesUnlocked(mapId, cityVisited = false) {
+  const desc = MAP_ENEMIES[mapId];
+  if (!desc || !desc.entries.length) return false;
+  if (desc.requiresCityVisit && !cityVisited) return false;
+  return true;
+}
 
 // Which creature kinds a map needs so sheets load lazily per map (never loading unused creatures).
 export function mapKinds(mapId) {

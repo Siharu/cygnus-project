@@ -26,6 +26,18 @@ export function pickSurface(s){
 let NB=null;
 const noise=AC=>{if(!NB||NB.sampleRate!==AC.sampleRate){NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return NB};
 
+// Tunable combat feel SFX levels (crowbar iron weight vs bare-hand thump)
+export const COMBAT_SFX_CFG = {
+  swingJitter: 0.08,
+  hitJitter: 0.06,
+  crowbarSwingGain: 0.11,
+  bareSwingGain: 0.055,
+  crowbarThudGain: 0.19,
+  crowbarCrunchGain: 0.15,
+  crowbarRingGain: 0.085,
+  bareHitGain: 0.12,
+};
+
 export function createSfx({ctx,out,amb,live,quiet}){
 function sfx(kind,v){const AC=ctx();if(!AC||!live()||v<=.02)return;try{
  const sfxBuf=noise(AC);
@@ -68,4 +80,54 @@ function breathSfx(){const AC=ctx();if(!AC||!live())return;try{
  s.connect(fl);fl.connect(g);g.connect(out());s.start(t,Math.random()*.4);s.stop(t+.78);
 }catch(e){/* optional */}}
 
-return{sfx,footstep,breathSfx,dripSfx}}
+// Layered melee swing whoosh (heavier iron air-cut for crowbar, lighter snap for bare hand)
+function swingSfx(hasCrowbar){const AC=ctx();if(!AC||!live())return;try{
+ const sfxBuf=noise(AC),t=AC.currentTime,dst=out();
+ const j=1+(Math.random()*2-1)*COMBAT_SFX_CFG.swingJitter;
+ const len=hasCrowbar?.19:.13;
+ const s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
+ s.buffer=sfxBuf;fl.type='bandpass';fl.Q.value=hasCrowbar?1.35:1.1;
+ fl.frequency.setValueAtTime((hasCrowbar?960:1280)*j,t);
+ fl.frequency.exponentialRampToValueAtTime((hasCrowbar?240:440)*j,t+len);
+ const lv=hasCrowbar?COMBAT_SFX_CFG.crowbarSwingGain:COMBAT_SFX_CFG.bareSwingGain;
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(lv,t+.032);g.gain.exponentialRampToValueAtTime(.0004,t+len);
+ s.connect(fl);fl.connect(g);g.connect(dst);s.start(t,Math.random()*.4);s.stop(t+len+.03);
+ if(hasCrowbar){
+  const o=AC.createOscillator(),og=AC.createGain();o.type='triangle';
+  o.frequency.setValueAtTime(195*j,t);o.frequency.exponentialRampToValueAtTime(78*j,t+.14);
+  og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(lv*.55,t+.022);og.gain.exponentialRampToValueAtTime(.0004,t+.15);
+  o.connect(og);og.connect(dst);o.start(t);o.stop(t+.17);
+ }
+}catch(e){/* optional */}}
+
+// Weighty layered melee hit: sub-bass body punch + mid crunch + metallic crowbar ring
+function hitSfx(hasCrowbar,heavy=false){const AC=ctx();if(!AC||!live())return;try{
+ const sfxBuf=noise(AC),t=AC.currentTime,dst=out();
+ const j=1+(Math.random()*2-1)*COMBAT_SFX_CFG.hitJitter;
+ const boost=heavy?1.25:1.0;
+ // 1. Low body thud
+ const sub=AC.createOscillator(),subG=AC.createGain();sub.type='sine';
+ sub.frequency.setValueAtTime((hasCrowbar?155:118)*j,t);
+ sub.frequency.exponentialRampToValueAtTime((hasCrowbar?40:46)*j,t+(hasCrowbar?.125:.09));
+ const subLv=(hasCrowbar?COMBAT_SFX_CFG.crowbarThudGain:COMBAT_SFX_CFG.bareHitGain)*boost;
+ subG.gain.setValueAtTime(.0001,t);subG.gain.linearRampToValueAtTime(subLv,t+.006);subG.gain.exponentialRampToValueAtTime(.0004,t+(hasCrowbar?.14:.1));
+ sub.connect(subG);subG.connect(dst);sub.start(t);sub.stop(t+.16);
+ // 2. Mid impact crunch / slap
+ const n=AC.createBufferSource(),nf=AC.createBiquadFilter(),ng=AC.createGain();
+ n.buffer=sfxBuf;nf.type='bandpass';nf.frequency.setValueAtTime((hasCrowbar?820:540)*j,t);nf.Q.value=hasCrowbar?1.15:.9;
+ const nLv=(hasCrowbar?COMBAT_SFX_CFG.crowbarCrunchGain:COMBAT_SFX_CFG.bareHitGain*.75)*boost;
+ ng.gain.setValueAtTime(.0001,t);ng.gain.linearRampToValueAtTime(nLv,t+.005);ng.gain.exponentialRampToValueAtTime(.0004,t+(hasCrowbar?.105:.075));
+ n.connect(nf);nf.connect(ng);ng.connect(dst);n.start(t,Math.random()*.4);n.stop(t+.13);
+ // 3. Iron crowbar metallic ring (two slightly detuned partials)
+ if(hasCrowbar){
+  for(const [f0,f1,dur,mul] of [[1160,1040,heavy?.22:.16,1],[1730,1580,heavy?.18:.12,.62]]){
+   const m=AC.createOscillator(),mf=AC.createBiquadFilter(),mg=AC.createGain();
+   m.type='triangle';m.frequency.setValueAtTime(f0*j,t+.004);m.frequency.exponentialRampToValueAtTime(f1*j,t+dur);
+   mf.type='bandpass';mf.frequency.value=f0*j;mf.Q.value=4.5;
+   mg.gain.setValueAtTime(.0001,t);mg.gain.linearRampToValueAtTime(COMBAT_SFX_CFG.crowbarRingGain*mul*boost,t+.008);mg.gain.exponentialRampToValueAtTime(.0003,t+dur);
+   m.connect(mf);mf.connect(mg);mg.connect(dst);m.start(t+.004);m.stop(t+dur+.02);
+  }
+ }
+}catch(e){/* optional */}}
+
+return{sfx,footstep,breathSfx,dripSfx,swingSfx,hitSfx}}

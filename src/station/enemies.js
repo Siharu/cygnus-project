@@ -19,7 +19,21 @@ import {
   stepAlert,
 } from './enemy_senses.js';
 import { ENEMY_SHEETS, ENEMY_PROFILES, resolveClip } from './enemy_roster.js';
-import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible } from './enemy_spawns.js';
+import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible, isMapEnemiesUnlocked } from './enemy_spawns.js';
+
+// Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
+export const COMBAT_FEEL = {
+  impactDelay: 0.09,      // s after swing start when contact resolves (matches swing arc sweep)
+  hitStopCrowbar: 0.065,  // s brief hit-stop freeze on iron crowbar contact
+  hitStopBare: 0.028,     // s subtle freeze on bare-hand shove
+  shakeCrowbar: 0.22,     // world-unit micro camera shake on crowbar hit
+  shakeBare: 0.08,        // world-unit micro camera shake on bare-hand hit
+  recoilCrowbar: 7.4,     // knockback velocity on crowbar hit
+  recoilBare: 3.4,        // knockback velocity on bare-hand hit
+  flashDur: 0.34,         // s crisp white impact flash on struck enemy
+  joltDur: 0.22,          // s squash/recoil wobble on struck enemy
+  sparkCount: 8,          // impact spark particles burst per hit
+};
 
 export { litAt, hearR, ENEMY_SHEETS, ENEMY_PROFILES, MAP_ENEMIES };
 
@@ -60,12 +74,93 @@ function makeRippleTex(T) {
   return new T.CanvasTexture(c);
 }
 
-export function createEnemies({ T, sc, say, sfx }) {
+function makeSparkTex(T) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(16, 16, 1, 16, 16, 14);
+  gr.addColorStop(0, 'rgba(255,248,225,1)');
+  gr.addColorStop(0.4, 'rgba(248,205,130,0.85)');
+  gr.addColorStop(1, 'rgba(220,140,70,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 32, 32);
+  return new T.CanvasTexture(c);
+}
+
+export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   const loaded = {};
   const shTex = makeShadowTex(T);
   const shGeo = new T.PlaneGeometry(1.9, 1.15);
   let rippleTex = null;
   let rippleGeo = null;
+  let sparkTex = null;
+  const sparks = [];
+
+  function spawnHitSparks(x, y, z, nx, nz, hasCrowbar) {
+    if (!T || !sc) return;
+    if (!sparkTex) {
+      sparkTex = makeSparkTex(T);
+      for (let i = 0; i < 12; i++) {
+        const mat = new T.SpriteMaterial({
+          map: sparkTex,
+          color: 0xffe4b5,
+          blending: T.AdditiveBlending,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0,
+          fog: false,
+        });
+        const sp = new T.Sprite(mat);
+        sp.visible = false;
+        sp.frustumCulled = false;
+        sp.renderOrder = 6;
+        sc.add(sp);
+        sparks.push({ sp, mat, life: 0, max: 0.25, vx: 0, vy: 0, vz: 0, sz: 0.25 });
+      }
+    }
+    const count = hasCrowbar ? COMBAT_FEEL.sparkCount : Math.ceil(COMBAT_FEEL.sparkCount * 0.5);
+    const colHex = hasCrowbar ? 0xffe6b8 : 0xd6d2c8;
+    let spawned = 0;
+    for (let i = 0; i < sparks.length && spawned < count; i++) {
+      const p = sparks[i];
+      if (p.life > 0 && spawned < count) continue;
+      const spread = (Math.random() - 0.5) * 1.9;
+      const ca = Math.cos(spread), sa = Math.sin(spread);
+      const dx = nx * ca - nz * sa, dz = nx * sa + nz * ca;
+      const spd = (hasCrowbar ? 3.2 : 1.8) + Math.random() * 2.6;
+      p.sp.position.set(x, y, z);
+      p.vx = dx * spd;
+      p.vy = 1.4 + Math.random() * 2.4;
+      p.vz = dz * spd;
+      p.max = (hasCrowbar ? 0.24 : 0.16) + Math.random() * 0.08;
+      p.life = p.max;
+      p.sz = (hasCrowbar ? 0.34 : 0.22) + Math.random() * 0.14;
+      p.mat.color.setHex(colHex);
+      p.mat.opacity = 1;
+      p.sp.scale.set(p.sz, p.sz, 1);
+      p.sp.visible = true;
+      spawned++;
+    }
+  }
+
+  function updateSparks(dt) {
+    for (let i = 0; i < sparks.length; i++) {
+      const p = sparks[i];
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.sp.visible = false; continue; }
+      p.sp.position.x += p.vx * dt;
+      p.sp.position.y += p.vy * dt;
+      p.sp.position.z += p.vz * dt;
+      p.vy -= 9.5 * dt;
+      p.vx *= Math.max(0, 1 - dt * 4.5);
+      p.vz *= Math.max(0, 1 - dt * 4.5);
+      const k = p.life / p.max;
+      p.mat.opacity = k * 0.95;
+      const s = p.sz * (0.45 + 0.55 * k);
+      p.sp.scale.set(s, s, 1);
+    }
+  }
 
   function loadKind(kind) {
     if (loaded[kind]) return;
@@ -325,11 +420,12 @@ export function createEnemies({ T, sc, say, sfx }) {
 
   // Called when player swings Space (crowbar gives wider reach & stronger knockback/stun).
   // Works on any outdoor map with enemies; ignores scripted sightings (Ghuul / Aquatic).
-  function onPlayerSwing({ P, hasCrowbar }) {
-    let hitAny = false;
-    const reach = hasCrowbar ? 3.2 : 2.1;
-    const push = hasCrowbar ? 5.8 : 2.8;
-    const stunDur = hasCrowbar ? 1.55 : 0.7;
+  function onPlayerSwing({ P, hasCrowbar, elev }) {
+    let hitCount = 0;
+    let heavyHit = false;
+    const reach = hasCrowbar ? 3.3 : 2.15;
+    const push = hasCrowbar ? COMBAT_FEEL.recoilCrowbar : COMBAT_FEEL.recoilBare;
+    const stunDur = hasCrowbar ? 1.65 : 0.75;
     const dmg = hasCrowbar ? 1 : 0;
     for (const a of list) {
       if (!a.mesh.visible) continue;
@@ -341,24 +437,38 @@ export function createEnemies({ T, sc, say, sfx }) {
       a.vx = nx * push;
       a.vz = nz * push;
       a.stun = stunDur;
-      a.flash = 0.28;
+      a.flash = COMBAT_FEEL.flashDur;
+      a.jolt = COMBAT_FEEL.joltDur;
       a.atkT = 0;
       if (prof.friendlyAtRange) a.turned = true;
       a.hp = Math.max(0, a.hp - dmg);
+      const hitElev = elev ? elev(a.x, a.z) : 0;
+      spawnHitSparks(P.x + dx * 0.65, hitElev + a.h * 0.48, P.z + dz * 0.65, nx, nz, hasCrowbar);
       if (a.hp <= 0) {
+        heavyHit = true;
         a.retreat = 9.0; // backs off rather than arcadey death
         a.hp = prof.hp;
         a.mem.alert = 'return';
         a.unanchored = false;
         if (a.kind === 'noire') { a.state = 'lose'; a.inv = null; }
         if (say) say(prof.retreatMsg || 'The iron bar catches it squarely. It reels back into the dark.');
-      } else if (say && !hitAny) {
+      } else if (say && !hitCount) {
         say(hasCrowbar ? 'Solid iron impact. It staggers back.' : 'Bare hands barely push it back. Need something heavy.');
       }
-      hitAny = true;
+      hitCount++;
     }
-    if (hitAny && sfx) sfx('impact', hasCrowbar ? 0.9 : 0.45);
-    return hitAny;
+    if (hitCount > 0) {
+      if (hitSfx) hitSfx(hasCrowbar, heavyHit);
+      else if (sfx) sfx('impact', hasCrowbar ? 0.9 : 0.45);
+      return {
+        hit: true,
+        heavy: heavyHit,
+        count: hitCount,
+        hitStop: hasCrowbar ? COMBAT_FEEL.hitStopCrowbar * (heavyHit ? 1.25 : 1) : COMBAT_FEEL.hitStopBare,
+        shake: hasCrowbar ? COMBAT_FEEL.shakeCrowbar * (heavyHit ? 1.3 : 1) : COMBAT_FEEL.shakeBare,
+      };
+    }
+    return { hit: false, heavy: false, count: 0, hitStop: 0, shake: 0 };
   }
 
   // Nearest active enemy/presence to (px, pz) for companion early warning (Shu reacts ~2s early).
@@ -393,9 +503,11 @@ export function createEnemies({ T, sc, say, sfx }) {
   }
 
   function update(dt, ctx) {
+    updateSparks(dt);
     const mapId = ctx.map !== undefined ? ctx.map : 2;
     const desc = MAP_ENEMIES[mapId];
-    if (!ctx.here || !desc || !desc.entries.length) {
+    const unlocked = isMapEnemiesUnlocked(mapId, !!ctx.cityVisited);
+    if (!ctx.here || !unlocked || !desc || !desc.entries.length) {
       hideAll();
       return;
     }
@@ -1000,6 +1112,14 @@ export function createEnemies({ T, sc, say, sfx }) {
       }
 
       const elev = ctx.elev ? ctx.elev(a.x, a.z) : 0;
+      if (a.jolt > 0) {
+        a.jolt = Math.max(0, a.jolt - dt);
+        const k = a.jolt / COMBAT_FEEL.joltDur;
+        const w = Math.sin(k * Math.PI);
+        a.mesh.scale.set(1 + w * 0.22, 1 - w * 0.16, 1);
+      } else if (a.mesh.scale.x !== 1 || a.mesh.scale.y !== 1) {
+        a.mesh.scale.set(1, 1, 1);
+      }
       a.mesh.position.set(a.x, elev + a.h * 0.5 + yOffset, a.z);
       if (ctx.quat) a.mesh.quaternion.copy(ctx.quat);
 

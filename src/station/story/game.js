@@ -176,7 +176,7 @@ export function createGame(api) {
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
       if (to === 3) { story.place('city', 'visited', { source: 'Seen from the overlook' }); story.flag('beyond'); story.record({ id: 'sighting', cat: 'Places', title: 'Lights below the overlook', text: 'From the cliff there are buildings and lights where the station map shows forest.', location: 'city', threads: ['m2'] }); }
-      if (to === 2) story.flag('beyond');
+      if (to === 2) { story.flag('beyond'); story.flag('cityVisited'); }
       if (to === 1 && 'OP-12' in S().done) api.say('Next chapter', 'The way on leads through these trees. That chapter has not been written into the game yet.');
       dirty = true;
     },
