@@ -71,12 +71,14 @@ test('sun rises and sets fully through the horizon and stays in scenic camera fr
   }
 });
 
-test('moon has 8-day phase cycle, phase-locked rise time, and playable light floor', () => {
+test('moon has 16-day phase cycle, phase-locked rise time, and playable light floor', () => {
+  assert.equal(MOON_CYCLE_DAYS, 16, 'moon cycle is 16 in-game days');
+  assert.ok(Math.abs(computeMoonPhase(0, 0) - 0.44) < 1e-6, 'day 0 starts at unchanged phase 0.44');
   const p0 = computeMoonPhase(0, 12);
-  const p4 = computeMoonPhase(4, 12);
-  const p8 = computeMoonPhase(MOON_CYCLE_DAYS, 12);
-  assert.ok(Math.abs(p0 - p8) < 1e-6, 'phase repeats every 8 game days');
-  assert.ok(Math.abs(((p4 - p0 + 1) % 1) - 0.5) < 1e-6, '4 days is half a phase cycle');
+  const pHalf = computeMoonPhase(MOON_CYCLE_DAYS / 2, 12);
+  const pFull = computeMoonPhase(MOON_CYCLE_DAYS, 12);
+  assert.ok(Math.abs(p0 - pFull) < 1e-6, 'phase repeats every 16 game days');
+  assert.ok(Math.abs(((pHalf - p0 + 1) % 1) - 0.5) < 1e-6, '8 days is half a phase cycle');
 
   // Full moon (0.5): rises near sunset, sits clearly in frame at midnight, sets near sunrise
   const fullSunset = sampleDayNight(18.8, { moonPhase: 0.5 });

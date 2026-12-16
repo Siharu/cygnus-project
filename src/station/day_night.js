@@ -19,7 +19,7 @@ function mixHex(h0, h1, t) {
   return (r << 16) | (g << 8) | b;
 }
 
-export const MOON_CYCLE_DAYS = 8;
+export const MOON_CYCLE_DAYS = 16;
 export const MOON_LIGHT_FLOOR = 0.22;
 const PHASE_START_OFFSET = 0.44; // fresh day 0 starts near waxing gibbous so night 1 has visible moonlight
 const CYCLE_SECONDS = 720;       // base 12m; with 0.4x slow dawn/dusk bands a full 24h cycle is ~17.6 min
@@ -106,7 +106,7 @@ export function sampleDayNight(hour, opts = null) {
   const sunX = sHoriz * Math.sin(sunAz);
   const sunZ = sHoriz * Math.cos(sunAz);
 
-  // ---- 2. Lunar ephemeris & phase (8-day synodic cycle; full moon rises near sunset) ----
+  // ---- 2. Lunar ephemeris & phase (16-day synodic cycle; full moon rises near sunset) ----
   const moonPhase = computeMoonPhase(day, h, moonOverride);
   const moonHa = ha - moonPhase * Math.PI * 2;
   const moonY = ((Math.cos(moonHa) + MOON_DECL_BIAS) / (1 + MOON_DECL_BIAS)) * MOON_MAX_SIN;
