@@ -49,7 +49,8 @@ On maps 0-2 the drifter uses material `pmat`; on 3-6, `cmat`.
 - `src/station/main.js`: loop, player, travel, HUD, audio. `go(i)` (`window.__go`) opens relay rooms, `goB(id)` building rooms.
 - Interiors: `interior.js` + `interior_layout.js` (relay rooms 0-2), `interiors_hub.js` + `interiors_hub_layout.js` (cottage, booth, wtower, shed, depot, wtch, ruin).
 - `furniture.js`: Blender prop placements per room. Sprites in `assets/game/furniture/`.
-- `lighting.js`, `weather.js`; story in `src/station/story/`; companions in `assets/companion/`.
+- `lighting.js`, `weather.js`; story in `src/station/story/`; companions in `assets/companion/` — Shu and Bimo use **SpriteV2** (`SHU_BIMO_sprite_pack_v2/`) by default, with 3D GLBs (`assets/companion/final/`) kept as opt-in (`?glb` / `?model3d=1`) and `?v1` fallback.
+- Asset inventory & quarantine status: see `assets/README.md` and `docs/DEDUPE_LIST.md`.
 - Player atlases `assets/game/player*.png`: 64x96 cells, rows N,NE,E,SE,S,SW,W,NW. Walk 8 frames, run 8, idle 6, swing 6. Climb is the older art on purpose.
 
 ## Run and check
