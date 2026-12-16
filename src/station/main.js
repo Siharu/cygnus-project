@@ -6,7 +6,7 @@ import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { createStationFences } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
-import { createAtmosFx } from './atmos_fx.js';
+import { createAtmosFx, shaftAim } from './atmos_fx.js';
 import { installTouch } from './touch.js';
 import { drainVitals, exhaustion } from './vitals.js';
 import { createGrass, MEADOW } from './grassland.js';
@@ -113,7 +113,7 @@ void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,fl
 float b=smoothstep(.16,.5,abs(u.y-.5))*kt;vec3 c=vec3(0.),l=vec3(0.);
 for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j));c+=texture2D(t,uv+o*px*b).rgb;l+=max(texture2D(t,uv+o*px*4.).rgb-.40,0.);}
 c/=25.;l/=25.;
-vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));wg+=max(texture2D(t,uv+d*px*18.).rgb-.28,0.)+max(texture2D(t,uv+d*px*40.).rgb-.28,0.);}
+vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=max(s1-.28,0.)*(.1+.9*smoothstep(-.02,.1,s1.r-s1.b))+max(s2-.28,0.)*(.1+.9*smoothstep(-.02,.1,s2.r-s2.b));} // lamp halation: warm sources only; a cool bright moon would otherwise be copied 16 times into a ring of ghost discs
 float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);
 // Protect lit lamps, pools, windows & warm reflections from cloud/rain sky darkening
 float lu0=dot(c,vec3(.3,.59,.11));
@@ -884,7 +884,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
  const net=G.signal();setH('st','WNCORE NET<br><span class="net b'+net.bars+'" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+' '+TOD.phase+' · '+WX.label:'')}
-const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_wLight=new T.Vector3();
+const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_wLight=new T.Vector3(),_shA={};
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
@@ -1055,18 +1055,18 @@ function anim(dt,t){
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75*lampK;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   u.mat.color.setRGB(Math.min(1.65,r),Math.min(1.65,g),Math.min(1.65,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
- {const sunUp=WX.shaft*TOD.shadowStrength*(.55+.55*TOD.daylight);
-  if(view>0&&outd&&MAP>=3){ // the low-camera maps get their own rays: a ring of shafts that follows the player, brightest when you look toward the sun
-   cam.getWorldDirection(cdir);const hl=Math.hypot(_wLight.x,_wLight.z)||1,face=.4+.6*Math.max(0,(cdir.x*_wLight.x+cdir.z*_wLight.z)/(hl*(Math.hypot(cdir.x,cdir.z)||1))),ce=cam.matrixWorld.elements,tilt=-Math.max(-1,Math.min(1,(ce[0]*_wLight.x+ce[2]*_wLight.z)/((Math.hypot(ce[0],ce[2])||1)*hl)))*.55;
+ {const sunUp=WX.shaft*TOD.shadowStrength*(.55+.55*TOD.daylight)*(TOD.activeBody=='moon'?Math.max(0,Math.min(1,(WX.cloud-.2)/.3)):1); // moonlight only shows as rays where cloud (or mist) scatters it: none under a clear night sky
+  if(view>0&&outd&&MAP>=3){ // the low-camera maps get their own rays: a ring of shafts that follows the player. Each one runs along the light's own direction (see shaftAim), so they meet at the moon or sun on screen, and they fade out as it leaves the view
+   cam.getWorldDirection(cdir);const ce=cam.matrixWorld.elements,tanH=Math.tan(pv.fov*.00872665);
    const zn=zone(MAP);let ai=0;
    for(const q of SHAFT){if(ai++>=NATM){break}const sp=q.s.position;
-    if(!q.p||(sp.x-P.x)**2+(sp.z-P.z)**2>3600||!q.pm||q.pm!==MAP){q.pm=MAP;q.p=1;const a=Math.atan2(cdir.z,cdir.x)+(Math.random()-.5)*1.7,d=16+Math.random()*34;sp.x=P.x+Math.cos(a)*d;sp.z=P.z+Math.sin(a)*d;sp.y=(zn&&zn.elev?zn.elev(sp.x,sp.z):0)||0}
+    if(!q.p||(sp.x-P.x)**2+(sp.z-P.z)**2>3600||!q.pm||q.pm!==MAP||(sp.x-ce[12])*cdir.x+(sp.y-ce[13])*cdir.y+(sp.z-ce[14])*cdir.z<.5){q.pm=MAP;q.p=1;const a=Math.atan2(cdir.z,cdir.x)+(Math.random()-.5)*1.7,d=16+Math.random()*34;sp.x=P.x+Math.cos(a)*d;sp.z=P.z+Math.sin(a)*d;sp.y=(zn&&zn.elev?zn.elev(sp.x,sp.z):0)||0}
     if(!q.h0){q.h0=q.s.scale.y;q.w0=q.s.scale.x}
-    { // the beam texture fades out at its own top; on the low cameras that top used to hang mid-sky. Stretch it so the lit part runs off the top edge of the frame (foot stays put)
-     const vx=sp.x-ce[12],vy=sp.y-ce[13],vz=sp.z-ce[14],zc=vx*cdir.x+vy*cdir.y+vz*cdir.z,yc=vx*ce[4]+vy*ce[5]+vz*ce[6];
-     if(zc>.5){const need=zc*Math.tan(pv.fov*.00872665)*1.1-yc,h=Math.max(q.h0,Math.min(q.h0*4,(need/Math.max(.5,Math.cos(tilt))+.2*q.h0)/.75));
+    const A=shaftAim(_shA,ce,sp.x,sp.y,sp.z,_wLight.x,_wLight.y,_wLight.z);
+    { // the beam texture fades out at its own top; on the low cameras that top used to hang mid-sky. Stretch it so the lit part runs off the top edge of the frame (foot stays put), but not past the light itself: a beam ends where it meets the moon or sun
+     if(A.ok){const edge=(A.zc*tanH*1.1-A.yc)/Math.max(.3,Math.cos(A.ang)),h=Math.max(q.h0*.45,Math.min(q.h0*4,Math.min((edge+.2*q.h0)/.75,A.len+.2*q.h0)));
       q.s.scale.set(q.w0*Math.sqrt(h/q.h0),h,1);q.s.center.y=.2*q.h0/h}}
-    q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=tilt;q.s.material.opacity=q.b*3.2*(.65+.35*Math.sin(t*.5+q.ph))*sunUp*face*(1-WX.rain)}
+    q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=A.ang;q.s.material.opacity=A.ok?q.b*3.2*(.65+.35*Math.sin(t*.5+q.ph))*sunUp*A.front*(1-WX.rain):0}
   }else{
    for(const q of SHAFT){if(q.h0){q.s.scale.set(q.w0,q.h0,1);q.s.center.y=.2;q.h0=0}q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=-TOD.lightDir.x*.5;q.s.material.opacity=view?0:q.b*3.2*(.65+.35*Math.sin(t*.5+q.ph))*sunUp}
    if(NATM&&MAP<3){let ai=0;for(const q of SHAFT){if(ai++>=NATM)break;q.pm=0}}

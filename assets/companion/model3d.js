@@ -8,9 +8,10 @@
 //             flattened onto the ground along the drifter's shadow angle, with the same opacity and the same stencil
 //             trick so overlapping parts do not double-darken. Off indoors, like the drifter's.
 //
-// Opt out with ?sprites (or ?v1) in the URL: the v2 Blender sprite frames come back.
+// OFF by default: normal play uses the v2 Blender sprite packs (companion_assets.js, bimo_assets.js). The GLBs are kept for
+// experiments only; add ?glb (or ?model3d) to the URL to draw them. ?sprites / ?v1 always win and keep the sprites.
 
-export const USE_3D = typeof location === 'undefined' || !/[?&](?:sprites|v1)(?:[=&]|$)/.test(location.search);
+export const USE_3D = typeof location !== 'undefined' && /[?&](?:glb|model3d)(?:[=&]|$)/.test(location.search) && !/[?&](?:sprites|v1)(?:[=&]|$)/.test(location.search);
 
 const SHADOW_RGB = 0x040712;
 const FADE = 0.22;   // seconds of cross-fade between clips

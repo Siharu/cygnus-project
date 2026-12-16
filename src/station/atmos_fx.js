@@ -21,3 +21,30 @@ const FFN=FXK.ff,ffG=new T.BufferGeometry(),ffP=new Float32Array(FFN*3),ffS=[...
  const SHAFT=[];{const r=mulberry(909);for(let i=0;i<FXK.shaft;i++){const a=r()*6.28,d=22+r()*22,m=new T.SpriteMaterial({map:shaftTex,color:0xaac8e0,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.05,fog:false});m.rotation=-.5;const s=new T.Sprite(m);const w=2+r()*4;s.scale.set(w,22+r()*8,1);s.center.set(.5,.2);s.position.set(-10+Math.cos(a)*d,0,-8+Math.sin(a)*d);s.frustumCulled=false;sc.add(s);SHAFT.push({s,ph:r()*9,b:.045+r()*.05})}}
  return { FFN, ffG, ffP, ffS, ff, MIST, shaftTex, SHAFT };
 }
+
+// Where a ground-standing light shaft has to point on screen so that it runs along the light's own direction.
+// Parallel rays meet at one vanishing point on screen: the projection of the light itself, which is the moon (or sun)
+// when it is the active body. A shaft is a screen-facing billboard, so all it needs is its screen angle
+// (SpriteMaterial.rotation: 0 = straight up, positive leans left) and how far the vanishing point is from its foot.
+//   e            camera matrixWorld elements (right e[0..2], up e[4..6], back e[8..10], position e[12..14])
+//   (fx,fy,fz)   the shaft's foot, world space
+//   (lx,ly,lz)   world direction toward the light (need not be unit length)
+// Fills and returns o: ok (false: foot behind the camera, or the light is behind the view plane)
+//   ang    screen angle toward the light's vanishing point, clamped to +-72 degrees
+//   front  0..1, how much the light is in front of the camera (0 behind or far off to the side, 1 within ~53 degrees of dead ahead)
+//   len    distance from the foot to the vanishing point, in world units at the foot's depth
+//   zc, yc the foot's depth and height in camera space (for fitting the beam to the frame)
+export function shaftAim(o, e, fx, fy, fz, lx, ly, lz) {
+  const vx = fx - e[12], vy = fy - e[13], vz = fz - e[14];
+  const zc = -(vx * e[8] + vy * e[9] + vz * e[10]), xc = vx * e[0] + vy * e[1] + vz * e[2], yc = vx * e[4] + vy * e[5] + vz * e[6];
+  const ll = Math.hypot(lx, ly, lz) || 1;
+  const lzc = -(lx * e[8] + ly * e[9] + lz * e[10]) / ll, lxc = (lx * e[0] + ly * e[1] + lz * e[2]) / ll, lyc = (lx * e[4] + ly * e[5] + lz * e[6]) / ll;
+  const k = Math.max(0, Math.min(1, (lzc - .2) / .4));
+  o.zc = zc; o.yc = yc; o.front = k * k * (3 - 2 * k);
+  o.ok = zc > .5 && lzc > .05;
+  if (!o.ok) { o.ang = 0; o.len = 0; return o; }
+  const du = lxc / lzc - xc / zc, dv = lyc / lzc - yc / zc;   // foot -> vanishing point in screen units (equal scale on both axes)
+  o.ang = Math.max(-1.25, Math.min(1.25, Math.atan2(-du, dv)));
+  o.len = zc * Math.hypot(du, dv);
+  return o;
+}
