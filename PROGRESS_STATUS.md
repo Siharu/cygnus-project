@@ -2,6 +2,14 @@
 
 Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions and the **two-lane AI work split**. The initial integration merge ended at `18952c3` + wiring at `6f80060`. This is a review branch. Do not merge to `main`.
 
+## Lane A — Forest and valley lighting (b0ebabe)
+
+- Verified 217/217 unit tests and 210/210 environment checks on seven maps. Five visual comparisons reviewed in software Chromium. No indoor changes. The prior indoor matrix results are below.
+
+- Baseline is `424f1b1`. The first stronger fog pass hid most of the city. The revised bank sits lower, with varying density across the basin and the skyline above it. The Overlook also has denser wind-animated undergrowth, baked contact shadows, brighter crowns and window lights under dark skies.
+- Perspective exteriors have cooler shaded midtones and warmer broken-cloud highlights. The 16-tap screen-space pass projects the current key and samples bright openings. It supplements the four-step valley fog. It cannot account for off-screen occluders. The lowest tier skips both the extra light samples and the noisy bank detail.
+- Compare the Overlook at 15:00 overcast and storm, 17:00 cloudy and 00:00 clear, plus Meadow at 17:00 mist. Local comparison files in `/workspace/wild` are outside Git. Review on hardware for temporal shimmer, frame cost and readability of the path. Visual approval is pending.
+
 ## Lane A — Overlook and outdoor mood (2bff7b8)
 
 - Siharu preferred the softer, more realistic atmosphere before the first sky integration. Dry overcast now has lighter cloud undersides and a softer horizon. Dense mist obscures the sun and spreads and attenuates shafts. Broken cloud keeps visible rays. The perspective outdoor grade cools shadows, restrains bright greens and preserves warm lights.

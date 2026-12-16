@@ -44,6 +44,8 @@ To avoid file collisions and use each model's strengths while quotas refresh, wo
 
 Siharu prefers the softer original overcast and mist. Reserve strong rays for broken clouds. Dense mist should obscure the solar disc and soften distant trees. Keep clear skies free of rays, preserve detail at night and avoid moon rings. The perspective outdoor grade lives in `light.js`. The Overlook in `cliff.js` samples valley fog along view rays. Keep the walking strip level for player, shadow and rope alignment. Compare map 3 overcast at 15:00, cloudy at 17:00, and map 4 mist at 17:00 before changing contrast.
 
+**Overlook review** — Siharu asked for a much stronger change after `424f1b1`. Keep the foreground cool and sheltered, with light catching the crowns and opening onto the city. Check that the drifting fog breaks around rooftops and leaves parts of the forest visible. The new `uBeam` pass samples bright openings in the rendered scene. It inherits the key light's weather envelope and turns off on the lowest tier. Check for streaks on camera movement, especially near bright leaves. Compare on a real GPU before increasing the sample count.
+
 Run the unit suite, then `node tools/env_check.mjs` (210 cases, including overcast). With a static game server on port 3000, run `node tools/interior_matrix.mjs --shots /workspace/review/rooms`. Run one Chromium job at a time. Read the current results in `PROGRESS_STATUS.md`.
 
 #### Lane B — Antigravity (Gemini / Claude): Enemies, Combat Feel & SFX, Exposure, Audio, Map Chart, Cleanup
