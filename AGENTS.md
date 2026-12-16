@@ -24,45 +24,69 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## PICK UP HERE — feature/env-bundle
 
-**Start from `feature/env-bundle`.** The earlier checkpoint `wip/master-bundle-2026-12-16` (e227fdd) and all six WIP snapshot branches are already ancestors. Do not merge the snapshots again. Never push to main. Keep user changes. Read the top of `PROGRESS_STATUS.md` for the latest results and remaining checks, then the relevant parts of `MASTER_BUNDLE.md` for acceptance criteria.
+**Start from `feature/env-bundle`.** The earlier checkpoint `wip/master-bundle-2026-12-16` (e227fdd) and all six WIP snapshot branches are already ancestors. Do not merge the snapshots again. Never push to `main`. Keep user changes. Read the top of `PROGRESS_STATUS.md` for the latest results and remaining checks, then the relevant parts of `MASTER_BUNDLE.md` for acceptance criteria.
 
-If the cloud checkout is still pinned to the earlier checkpoint, check `git status -sb` first. With a clean tree run:
+If the cloud checkout is still pinned to an earlier commit, check `git status -sb` first. With a clean tree run:
 
     git fetch origin refs/heads/feature/env-bundle:refs/remotes/origin/feature/env-bundle
     git switch feature/env-bundle || git switch -c feature/env-bundle --track origin/feature/env-bundle
     git merge --ff-only origin/feature/env-bundle
 
-If work has diverged, inspect it before integrating. Continue on a feature branch. Use the existing checkout, one Chromium job at a time.
+If work has diverged, inspect it before integrating. Continue on `feature/env-bundle` (or a short-lived sub-branch off it). Use the existing checkout, one Chromium job at a time.
+
+### AI Work Split (Siharu, 2026-12-16)
+
+To avoid file collisions and use each model's strengths while quotas refresh, work is split into two non-overlapping lanes:
+
+#### Lane A — Codex (Astra 6.3): Atmosphere, Sky, Lighting, Storm FX, Interior Mood
+**Owns:** `tools/sky_proto.html`, `src/env/cloud_field.js`, `src/env/light.js`, `src/env/storm.js`, `src/env/interior_mood.js`, `src/station/city_sea.js` (sky shader), `src/station/atmos_fx.js`, `src/station/lighting.js`, `src/station/moon_shadow.js`, `src/station/wind.js`, `src/station/weather.js` (visual/particle sections ONLY), `src/station/interior.js`, `src/station/interiors_hub.js`, `tools/env_check.mjs`, `tools/interior_matrix.mjs`.
+**Current priorities from Siharu:**
+1. **Sky + Clouds + Shafts (approved direction, needs punch):** Siharu says the sky prototype looks good, **but overcast clouds and light shafts feel a bit weak**. Strengthen overcast cloud density/presence and boost shaft contrast/visibility where bright sky meets cloud gaps (still zero shafts in clear sky, no rings/halos around moon).
+2. **Wire Sky into the game:** Integrate `cloud_field.js` (`setCloudDensityFn`) and the updated sky shader into `city_sea.js` / `main.js` (Step 3 of Agent 1), respecting `ENV.sky.yaw` and `ENV.events`.
+3. **Verify visuals:** Run `node tools/env_check.mjs` and `node tools/interior_matrix.mjs`, plus capture storm/overcast/shaft screenshots on maps 0, 1, 3, 4, 5, 6.
+
+#### Lane B — Antigravity (Gemini / Claude): Enemies, Combat Feel & SFX, Exposure, Audio, Map Chart, Cleanup
+**Owns:** `src/station/enemies.js`, `src/station/enemy_roster.js`, `src/station/enemy_senses.js`, `src/station/enemy_spawns.js`, `src/station/sfx.js`, `src/env/ambience.js`, `src/station/weather.js` (audio sections ONLY), `src/env/exposure.js`, `src/station/vitals.js`, `src/env/chart_env.js`, `src/station/story/*`, `tools/enemy_probe.mjs`, `tools/audio_levels.mjs`, cleanup/quarantine.
+**Current priorities from Siharu:**
+1. **Enemy placement & story-gating fix (NEW HARD RULE):**
+   - **No enemies inside the relay station / map 0 first area at all, AND no enemies in Silvan (map 1) either.** Remove the map 0 and map 1 spawns from `enemy_spawns.js`.
+   - **No enemies appear outside the city until the player has visited/checked out the city (map 2).** Gate any non-city enemy presence behind the city-visited story/map flag.
+   - Keep city (map 2) enemies, safe-zone protection, Oldbones deferred, Ghuul sighting-only, and Aquatic seafront sighting-only.
+2. **Attack animation hit-feel & SFX (NEW):**
+   - Currently swinging/attacking doesn't feel like you are actually hitting anything.
+   - Add weighty contact feedback: layered swing whoosh + meaty impact/clang SFX (distinct crowbar vs bare hand, slight pitch variation), short hit-stop / micro screen-shake on contact, hit-spark / dust puff, stronger enemy recoil/flash on strike, and synced timing with the swing animation's impact frame.
+3. **Verify gameplay & systems:** Update `tests/enemies.test.mjs` for the new map 0 / map 1 / city-visit rules, run `tools/enemy_probe.mjs`, `tools/audio_levels.mjs`, and `tools/smoke.mjs`. Hold C1/C4 cleanup until Siharu answers the 3 asset questions.
 
 ### Task board
 
-| Piece | Integrated work | Next check |
-|---|---|---|
-| Foundation + chart | `src/env/env.js`, `maps_env.js`, `chart_env.js` and HUD read live ENV via game.js | Test chart after unlocking it |
-| Light | Shared cloud sampling, ortho and perspective shafts, shadow alignment | Verify visually on device |
-| Sky | Prototype only in `tools/sky_proto.html` | Wait for Siharu's visual approval before game wiring |
-| Storm | Gusts, wind across cards and grass, debris, mist, lightning, rainbow | Inspect storm views on 0, 1, 4, 6 |
-| Audio | Per-room and outdoor mixes, thunder, ducking, ambient beds | Headphones and real device check |
-| Interiors | Ten room descriptors, window effects, door blend and mood | Run tools/interior_matrix.mjs |
-| Exposure | Shelter, warmth, wetness, cold and save v4 | Check warning, shelter and old saves |
-| Enemies | Senses, memory, per-map roster, protected station and sightings | Run tools/enemy_probe.mjs |
-| Cleanup | Manifest, dedupe audit and quarantine retained | Keep source packs, fallback and quarantine until owner decides |
+| Piece | Owner Lane | Status | Next step |
+|---|---|---|---|
+| Foundation + chart | Lane B | Integrated (`env.js`, `maps_env.js`, `chart_env.js`, HUD) | Polish/verify unlocked chart |
+| Sky + Clouds | Lane A (Codex) | Prototype done; Siharu wants stronger overcast clouds | Boost overcast clouds, wire into `city_sea.js` + `setCloudDensityFn` |
+| Light + Shafts | Lane A (Codex) | Integrated; Siharu says shafts feel weak | Boost shaft strength at cloud gaps (0 in clear sky), verify on 0–6 |
+| Storm FX | Lane A (Codex) | Integrated | Inspect storm screenshots on 0, 1, 4, 6 |
+| Interiors | Lane A (Codex) | Integrated (10 rooms) | Run `tools/interior_matrix.mjs` and inspect |
+| Enemies | Lane B (Antigravity) | Integrated, **needs gating fix** | Remove map 0 & map 1 spawns; gate outside enemies behind visiting city (map 2); run `enemy_probe.mjs` |
+| Attack Feel & SFX | Lane B (Antigravity) | **New** | Weighty swing/impact SFX, hit-stop, micro-shake, contact spark/recoil |
+| Audio | Lane B (Antigravity) | Integrated | Check `audio_levels.mjs` + combat SFX mix |
+| Exposure | Lane B (Antigravity) | Integrated (save v4) | Verify warning, shelter recovery, v3→v4 migration |
+| Cleanup | Lane B (Antigravity) | C0/C1-prep/C2 done | Hold C1/C4 until Siharu answers the 3 asset questions |
 
-The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`. The prior checkpoint combined foundation, prototype, chart and cleanup. The continuation merged light, storm, audio, interior mood, exposure and enemies in that order.
+The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`.
 
 ### Rules that cost us time before (apply to every agent)
-- Own your files. In other people's files, add only one-line hooks. `main.js` is shared and huge: put logic in `src/env/*.js` or your own module.
+- Own your lane's files. In shared files (`main.js`, `weather.js`), keep edits minimal and in your own section only.
 - Never touch `fixStencilMask()` or stencil settings on shadow materials (sprite shadows vanish).
 - No new lighting system. Connect the existing `TOD` and `WX` through `ENV`. No per-map `if (MAP==4)` lighting tweaks; use `MAP_ENV`.
 - No debug hooks (`__W.SSH`, `castDbg`) and no debug URL params in shipped code. Put probes in `tools/`.
-- Only the exposure piece bumps `SAVE_VERSION`.
+- Only the exposure piece bumps `SAVE_VERSION` (currently 4).
 - Never delete GLBs, Blender sources or `assets/enemies/*`. Cleanup only moves files into `_to_delete/`.
-- No invented story: do not answer the held mysteries. Station base is a safe zone: no enemies inside the compound. Oldbones goes on a later map. Aquatic is a sighting only (seafront, map 2).
+- **Story & enemy hard rules:** Do not invent held mysteries. **Zero enemies in map 0 (relay station / first area) and zero enemies in map 1 (Silvan). No enemies appear outside the city until the player has checked out the city (map 2).** Oldbones goes on a later map. Aquatic is a sighting only (seafront, map 2). Ghuul is sighting/presence only.
 - No sky is locked on any map. Special sky events go through `registerSkyEvent`.
-- Keep constants (cold, wetness, particle counts) in one block at the top of the file so Siharu can tune them.
+- Keep tunable constants (cold, wetness, particle counts, combat feel) in one block at the top of the file so Siharu can tune them.
 
 ### Checks before you call anything done
-    for f in tests/*.test.mjs; do node --test "$f"; done    # see PROGRESS_STATUS.md for latest results
+    for f in tests/*.test.mjs; do node --test "$f"; done    # 210 pass on feature/env-bundle
     node tools/env_check.mjs                                  # sun/moon/shadow agree on all 7 maps (needs Playwright)
     node tools/smoke.mjs                                      # 18/18 stops clean (about 7 min, software GL)
 Install Playwright if missing: `npm i -g playwright && npx playwright install chromium`. Run one Chromium job at a time on small machines. Screenshots are required for anything visual. The sandbox renders in software, so Siharu must check frame time on his own device.
@@ -70,7 +94,7 @@ Install Playwright if missing: `npm i -g playwright && npx playwright install ch
 ### If you are a different AI than the one that wrote this
 - Style: terse, direct, honest about what is rough or untested. Short progress notes. Screenshots for visuals.
 - Do not assume tools. Everything here uses plain git, node and Playwright.
-- Keep this table current. When quota or time runs out, commit, push your branch, and update the row so the next agent can continue without asking.
+- Keep this table and `PROGRESS_STATUS.md` current. When quota or time runs out, commit, push to `feature/env-bundle`, and update your row so the next agent can continue without asking.
 
 ## Earlier state (before the environment work)
 - `integration/wave2-merge` holds wave 2: WNCORE steps 3-6, HUD, lighting. Tested at the time (125 unit, smoke 18/18). Older art work on `feature/drifter-sprites` (drifter sprites, furniture in all ten interiors, embankment road, Silvan lamps, Bimo scout, fading HUD labels, `main`'s relay lighting which Siharu prefers; keep it).

@@ -1,10 +1,21 @@
 # Current handoff — feature/env-bundle
 
-Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions. The initial integration merge ends at `18952c3`. Shared-file conflicts were resolved in main.js and story/ui.js, retaining both the moon log and exposure notes. This is a review branch. Do not merge to main.
+Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions and the **two-lane AI work split**. The initial integration merge ended at `18952c3` + wiring at `6f80060`. This is a review branch. Do not merge to `main`.
 
-**Checkpoint in progress.** 210/210 unit tests passed together, initial env_check passed 168/168 on the combined branch. An obsolete audio doorway test and a city-report regression were fixed. Existing city Skoth reports retain their location. Outside patrols have their own subject. Full browser checks are still in progress. Re-run the following from the repo as needed. Use a fresh output directory. The local static server must be running on 3000 for the room matrix.
+**Status:** 210/210 unit tests pass together; `env_check.mjs` passed 168/168 on the combined branch. Full browser checks (`smoke.mjs`, `enemy_probe.mjs`, `interior_matrix.mjs`) still need a clean pass after the new feedback items below land.
 
-    export PLAYWRIGHT_BROWSERS_PATH=/workspace/.cygnus-tools/browsers
+## Siharu's feedback & next work (2026-12-16)
+1. **Lane A — Codex (Astra 6.3): Atmosphere, Sky, Lighting, Storm FX, Interiors**
+   - Sky prototype looks good overall, **but clouds during overcast and light shafts feel too weak**. Boost overcast cloud thickness/presence and shaft contrast at cloud gaps (keep 0 shafts in clear sky, no moon halo rings).
+   - Wire `cloud_field.js` (`setCloudDensityFn`) and the sky shader into `city_sea.js` / `main.js`.
+   - Run `env_check.mjs`, `interior_matrix.mjs`, and capture storm/overcast/shaft screenshots.
+2. **Lane B — Antigravity (Gemini / Claude): Enemies, Attack Feel & SFX, Audio, Exposure, Chart, Cleanup**
+   - **Enemy gating fix:** Remove all enemies from map 0 (relay station / first area) AND map 1 (Silvan). No enemies may appear outside the city until the player has visited/checked out the city (map 2).
+   - **Attack animation hit-feel & SFX:** Swinging currently doesn't feel like hitting anything. Add weighty swing + layered impact SFX (crowbar vs bare hand, pitch variance), brief hit-stop / micro-shake, contact spark/dust cue, and stronger recoil/flash synced to the swing impact frame.
+   - Update `tests/enemies.test.mjs`, run `enemy_probe.mjs`, `audio_levels.mjs`, and `smoke.mjs`.
+
+Commands to re-run as needed (one Chromium job at a time):
+
     node --test tests/*.test.mjs
     node tools/audio_levels.mjs
     node tools/env_check.mjs
@@ -12,7 +23,7 @@ Continue from the tip of `feature/env-bundle`, not the historical snapshot branc
     node tools/enemy_probe.mjs --shots /workspace/review/enemies
     node tools/interior_matrix.mjs --shots /workspace/review/rooms
 
-Open decisions are sky prototype approval and long-term asset retention. See historical notes for original design and branch provenance only. Do not delete assets. The combined build must still be reviewed on real hardware for performance and audio.
+Open decisions: long-term asset retention (3 cleanup questions in historical notes below). Do not delete assets. Combined build still needs real-hardware frame-time and headphone audio review by Siharu.
 
 ---
 
