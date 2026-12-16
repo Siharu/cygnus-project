@@ -130,20 +130,28 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
 
   let bakedStr = 1;
   L.update = (t, dt, e) => {
-    const W = e.WX, tod = e.tod;
-    const a = tod ? tod.shadowAng : (A0 + AMP * Math.sin(t * 2 * Math.PI / PERIOD));
+    const W = e.WX, tod = e.tod, env = e.env || null;
+    const key = env && env.key ? env.key : null;
+    const a = key && key.dir
+      ? Math.atan2(-key.dir.z, -key.dir.x)
+      : (tod ? tod.shadowAng : (A0 + AMP * Math.sin(t * 2 * Math.PI / PERIOD)));
     const lenM = tod ? tod.shadowLenMul : 1;
     const soft = tod ? tod.shadowSoftness : 0.4;
-    const dirStr = tod ? tod.shadowStrength : 1;
+    const dirStr = key && Number.isFinite(key.shadowStrength) ? key.shadowStrength : (tod ? tod.shadowStrength : 1);
     const shCol = tod && tod.shadowRGB ? `${tod.shadowRGB[0]},${tod.shadowRGB[1]},${tod.shadowRGB[2]}` : SHADOW;
     L.dir.x = Math.cos(a); L.dir.z = Math.sin(a); L.ang2 = Math.atan2(-L.dir.z, L.dir.x);
-    if (tod && tod.lightDir) {
-      dl.position.set(tod.lightDir.x * 26, Math.max(8, tod.sunY), tod.lightDir.z * 26);
-    } else {
-      dl.position.set(-L.dir.x * 26, tod ? tod.sunY : 24, -L.dir.z * 26);
+    if (!e.envManaged) {
+      if (key && key.dir) {
+        dl.position.set(key.dir.x * 26, Math.max(8, tod ? tod.sunY : 24), key.dir.z * 26);
+      } else if (tod && tod.lightDir) {
+        dl.position.set(tod.lightDir.x * 26, Math.max(8, tod.sunY), tod.lightDir.z * 26);
+      } else {
+        dl.position.set(-L.dir.x * 26, tod ? tod.sunY : 24, -L.dir.z * 26);
+      }
     }
+    const flip = angDiff(a, baked) >= 0.35;
     const moved = angDiff(a, baked) >= 0.052 || Math.abs(lenM - bakedLen) > 0.10 || Math.abs(soft - bakedSoft) > 0.12 || Math.abs(dirStr - bakedStr) > 0.14 || (dirStr < 0.02 && bakedStr >= 0.02) || (dirStr > 0.98 && bakedStr <= 0.98) || shCol !== bakedSh; // the end states always re-bake, so the last slice of sun shadow clears when the strength reaches 0
-    if (e.vis && moved && (t - lastBakeT >= 0.25 || t < lastBakeT || dt === 0)) {
+    if (e.vis && moved && (flip || t - lastBakeT >= 0.25 || t < lastBakeT || dt === 0)) {
       bakedStr = dirStr;
       lastBakeT = t;
       bake(a, lenM, shCol, soft, dirStr);

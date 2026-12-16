@@ -6,7 +6,7 @@ import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { createStationFences } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
-import { createAtmosFx, shaftAim } from './atmos_fx.js';
+import { createAtmosFx } from './atmos_fx.js';
 import { installTouch } from './touch.js';
 import { drainVitals, exhaustion } from './vitals.js';
 import { createGrass, MEADOW } from './grassland.js';
@@ -30,7 +30,8 @@ import { createDayNight } from './day_night.js';
 import { addSway, windSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
 import { createEnemies } from './enemies.js';
-import { updateEnv } from '../env/env.js';
+import { ENV, updateEnv } from '../env/env.js';
+import { createLightSystem } from '../env/light.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -106,8 +107,8 @@ ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domE
 const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()}};
-pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy;uniform mat4 uIV;varying vec2 u;
+const pu={t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uGndY:{value:0}};
+pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
@@ -123,9 +124,9 @@ float litP=clamp(smoothstep(.16,.52,lu0)+warm*.8,0.,1.);
 vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4.)*.3+vn(cu*4.3+9.)*.15;
 c*=1.-dark*(1.-litP*(1.-uDay*.45))*(.18+.16*smoothstep(.32,.7,cn));
 if(ck>0.){vec2 gp=g0+gx*u.x+gy*u.y;float cf=1.;
-// perspective cameras (maps 3-6, city seafront): cast a ray per pixel onto the ground plane; sky and far haze get no cloud shadow
-if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=uCP.y/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*smoothstep(170.,55.,k);}else cf=0.;}
-vec2 wp=gp/17.+vec2(time*.085,time*.032);float cs=vn(wp)*.62+vn(wp*2.3+5.)*.26+vn(wp*5.1+11.)*.12;c*=1.-ck*cf*(1.-litP*.8)*smoothstep(.46,.66,cs)*vec3(1.,.94,.84);}
+// perspective cameras (maps 3-6, city seafront): cast a ray per pixel onto the map ground plane (uGndY); sky and far haze get no cloud shadow
+if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=max(.5,uCP.y-uGndY)/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*smoothstep(185.,55.,k);}else cf=0.;}
+vec2 wp=(gp+uCldKey)/17.+uCldOff;float cs=vn(wp)*.62+vn(wp*2.3+5.)*.26+vn(wp*5.1+11.)*.12;float cLo=.76-uCldCov*.68,cHi=.97-uCldCov*.55;c*=1.-ck*cf*(1.-litP*.8)*smoothstep(cLo,cHi,cs+uCldCov*.28)*vec3(1.,.94,.84);}
 c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.90,.98,1.08),dark*.18*(1.-litP));
 // Subtle edge framing (never crushes lamps or corners to black)
 float vig=mix(.74,.86,uDay);
@@ -152,6 +153,7 @@ const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
 const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
 const TOD=createDayNight({T}); // src/station/day_night.js: 24h cycle (NIGHT / DAWN / DAY / DUSK)
 const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
+const LIGHT=createLightSystem(); // src/env/light.js: unified ENV.key lighting, cloud shadows, and cloud-gap shafts
 const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.25);l.position.set(x,y,z);sc.add(l);return l};
 // ---------- 2. ASSETS ----------
 const IM={};
@@ -900,13 +902,8 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
   const ft=look?look.fogT:WX.fogT;
   wxc.r+=(ft[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(ft[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(ft[2]-wxc.b)*w+WX.flash*.11;
-  sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;
-  hemi.color.setHex(TOD.skyHex);hemi.groundColor.setHex(TOD.gndHex);dl.color.setHex(TOD.sunHex);
-  hemi.intensity=(MAP==0?.96:1.12)*TOD.hemiI*WX.hemi+WX.flash*1.2;
-  dl.intensity=(MAP==0?1.0:MAP<=2?1.26:.96)*TOD.sunI*WX.sun+WX.flash*1.6;
-  dl.position.set(TOD.lightDir.x*26,Math.max(8,TOD.sunY),TOD.lightDir.z*26);
-  if(MAP==6){hemi.intensity=Math.max(hemi.intensity,1.15*WX.hemi*TOD.daylight)+WX.flash;dl.intensity=Math.max(dl.intensity,.75*WX.sun*TOD.daylight)+WX.flash}}
- else{hemi.intensity=.5;dl.intensity=.4;hemi.color.setHex(0x5a78a0);hemi.groundColor.setHex(0x16202b);dl.color.setHex(0x7090c0)}
+  sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;}
+ LIGHT.updateLights(dt,t,{env:ENV,tod:TOD,wx:WX,map:MAP,outd,dl,hemi});
  const sprAmb=outd?look.amb:AMB;
  const wild=[sprAmb[0]*WX.amb[0]+WX.flash*.55,sprAmb[1]*WX.amb[1]+WX.flash*.58,sprAmb[2]*WX.amb[2]+WX.flash*.66];
  const livePals=PALS.filter(palHere).map(p=>p.get().state);
@@ -931,7 +928,7 @@ function anim(dt,t){
  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  const reflActive=outd&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows;
  PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive,TOD);
- LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
+ LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
  if(aud.hum){const hv=.1+.9*sm(30,6,dm);aud.hum.gain.value=muted?0:.05*hv;aud.wind.gain.value=(.1+.04*Math.sin(t*.3))*WX.wa*(outd?WX.air.wind:.35);if(open!='b')aud.stat.gain.value=burstU>0?.06:0;if(outd&&Math.random()<dt*(MAP==2?.1+1.8*(1-CITY.urban):.9)*Math.max(0,1-WX.rain*1.8))aud.cr()} // insects go quiet in rain and are not heard indoors
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
@@ -945,14 +942,8 @@ function anim(dt,t){
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=PSPR.aspectOf(an)/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;ps.position.set(P.x,PH*IS/2+bob+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);
- // Directional shadows fade cleanly out & in across sun/moon handover and soften under cloud/rain
- const castStr=outd?Math.min(1,TOD.shadowStrength*(.20+WX.sun*.85+WX.flash*.65)):0;
- const skyYaw=(Zw&&Zw.skyYaw)||0;
- TOD.dirForYaw(TOD.lightDir,skyYaw,_wLight);
- const mapShAng2=Math.atan2(_wLight.z,-_wLight.x);
- {const e=cam.matrixWorld.elements,rl=Math.hypot(e[0],e[2])||1,hl=Math.hypot(_wLight.x,_wLight.z),side=hl>.001?(e[0]*_wLight.x+e[2]*_wLight.z)/(rl*hl):0,cosEl=hl/Math.hypot(hl,TOD.lightDir.y);
-  const k=outd&&IN<0&&!hang?TOD.shadowStrength*(.30+.70*cosEl)*(1-WX.cloud*.6):0,w=.35+.65*TOD.twilight,uS=pu.uSun.value,f=Math.min(1,dt*2.5);
-  uS.set(uS.x+(side-uS.x)*f,uS.y+(k-uS.y)*f,uS.z+(w-uS.z)*f)}
+ // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
+ const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
  pls.material.map=pmat.map;
  pls.material.opacity=outd?.44*castStr:0;
@@ -987,12 +978,9 @@ function anim(dt,t){
   m.rotation.y=Math.atan2(-dz,dx)-Math.PI/2;
   m.scale.z=Math.max(.75,Math.min(2.45,.78+(hit.d/ly)*.56));
  }
- {const per=view>0&&!hang,on=outd&&(per||MAP<=2&&!(view>0)&&!!cam.isOrthographicCamera),cl=WX.cloud;pu.ck.value=on?.34*Math.max(0,1-Math.max(0,cl-.65)*3)*(.6+.4*Math.min(1,cl/.5)):0;pu.uPer.value=on&&per?1:0;
-  if(on&&per){cam.updateMatrixWorld();pu.uIV.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);pu.uCP.value.setFromMatrixPosition(cam.matrixWorld)}
-  else if(on){cam.updateMatrixWorld();cam.getWorldDirection(cdir);const gp=(nx,ny,o)=>{cpt.set(nx,ny,0).unproject(cam);const k=-cpt.y/cdir.y;return o.set(cpt.x+cdir.x*k,cpt.z+cdir.z*k)};gp(-1,-1,pu.g0.value);gp(1,-1,pu.gx.value).sub(pu.g0.value);gp(-1,1,pu.gy.value).sub(pu.g0.value)}}
  scRing.visible=!!scoutRun&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
  {const pz=outd&&MAP>=3?zone(MAP):null,ex=pz&&!hang&&!(MAP==3&&CLIFF.climb)?pz.shadowCasters:null; // the low-camera maps hand over their own foliage and rocks
- SSH.update(dt,{on:setCfg.qShadows&&outd&&(MAP<=2&&!(view>0)||!!ex),SPR:MAP<=2?SPR:[],extra:ex,extraMax:14,P,strength:castStr,ang:MAP<=2?LGT.ang2:mapShAng2,lenMul:TOD.shadowLenMul,shadowRGB:TOD.shadowRGB,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz})}
+ SSH.update(dt,{on:setCfg.qShadows&&outd&&(MAP<=2&&!(view>0)||!!ex),SPR:MAP<=2?SPR:[],extra:ex,extraMax:14,P,strength:castStr,ang:mapShAng2,lenMul:TOD.shadowLenMul,shadowRGB:TOD.shadowRGB,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz})}
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
@@ -1004,6 +992,7 @@ function anim(dt,t){
   veil.style.opacity=dip}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  aim();ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
+ LIGHT.updatePostCloud({env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart;
  const swShow=hasCrowbar()&&swAge>=.04&&swAge<.28&&!hang;
@@ -1057,22 +1046,7 @@ function anim(dt,t){
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75*lampK;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   u.mat.color.setRGB(Math.min(1.65,r),Math.min(1.65,g),Math.min(1.65,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
- {const sunUp=WX.shaft*TOD.shadowStrength*(.55+.55*TOD.daylight)*(TOD.activeBody=='moon'?Math.max(0,Math.min(1,(WX.cloud-.2)/.3)):1); // moonlight only shows as rays where cloud (or mist) scatters it: none under a clear night sky
-  if(view>0&&outd&&MAP>=3){ // the low-camera maps get their own rays: a ring of shafts that follows the player. Each one runs along the light's own direction (see shaftAim), so they meet at the moon or sun on screen, and they fade out as it leaves the view
-   cam.getWorldDirection(cdir);const ce=cam.matrixWorld.elements,tanH=Math.tan(pv.fov*.00872665);
-   const zn=zone(MAP);let ai=0;
-   for(const q of SHAFT){if(ai++>=NATM){break}const sp=q.s.position;
-    if(!q.p||(sp.x-P.x)**2+(sp.z-P.z)**2>3600||!q.pm||q.pm!==MAP||(sp.x-ce[12])*cdir.x+(sp.y-ce[13])*cdir.y+(sp.z-ce[14])*cdir.z<.5){q.pm=MAP;q.p=1;const a=Math.atan2(cdir.z,cdir.x)+(Math.random()-.5)*1.7,d=16+Math.random()*34;sp.x=P.x+Math.cos(a)*d;sp.z=P.z+Math.sin(a)*d;sp.y=(zn&&zn.elev?zn.elev(sp.x,sp.z):0)||0}
-    if(!q.h0){q.h0=q.s.scale.y;q.w0=q.s.scale.x}
-    const A=shaftAim(_shA,ce,sp.x,sp.y,sp.z,_wLight.x,_wLight.y,_wLight.z);
-    { // the beam texture fades out at its own top; on the low cameras that top used to hang mid-sky. Stretch it so the lit part runs off the top edge of the frame (foot stays put), but not past the light itself: a beam ends where it meets the moon or sun
-     if(A.ok){const edge=(A.zc*tanH*1.1-A.yc)/Math.max(.3,Math.cos(A.ang)),h=Math.max(q.h0*.45,Math.min(q.h0*4,Math.min((edge+.2*q.h0)/.75,A.len+.2*q.h0)));
-      q.s.scale.set(q.w0*Math.sqrt(h/q.h0),h,1);q.s.center.y=.2*q.h0/h}}
-    q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=A.ang;q.s.material.opacity=A.ok?q.b*3.2*(.65+.35*Math.sin(t*.5+q.ph))*sunUp*A.front*(1-WX.rain):0}
-  }else{
-   for(const q of SHAFT){if(q.h0){q.s.scale.set(q.w0,q.h0,1);q.s.center.y=.2;q.h0=0}q.s.material.color.copy(TOD.shaftC);q.s.material.rotation=-TOD.lightDir.x*.5;q.s.material.opacity=view?0:q.b*3.2*(.65+.35*Math.sin(t*.5+q.ph))*sunUp}
-   if(NATM&&MAP<3){let ai=0;for(const q of SHAFT){if(ai++>=NATM)break;q.pm=0}}
-  }}
+ LIGHT.updateShafts(dt,t,{env:ENV,outd,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir});
  // fireflies (fade out in daytime, hush in rain/high wind) & volumetric light-tinted mist
  const ffWind=Math.max(0,1-Math.max(0,WX.windNow-1.6)*.45)*(1-Math.min(1,WX.rain*1.6));
  const ffFade=Math.max(0,1-TOD.daylight*1.6);

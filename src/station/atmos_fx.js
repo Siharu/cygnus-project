@@ -48,3 +48,33 @@ export function shaftAim(o, e, fx, fy, fz, lx, ly, lz) {
   o.len = zc * Math.hypot(du, dv);
   return o;
 }
+
+// Orthographic / isometric camera variant of shaftAim: all parallel rays share one screen-space direction.
+// Projects the world-space key light direction (lx, ly, lz) onto the camera's right/up plane (e[0..2], e[4..6]).
+//   e            camera matrixWorld elements (right e[0..2], up e[4..6], back e[8..10])
+//   (lx,ly,lz)   world direction toward the light (need not be unit length)
+// Fills and returns o:
+//   ok           false when light is at/below the horizon (ly <= 0.01)
+//   ang          SpriteMaterial.rotation (0 = straight up, positive leans left), clamped to +-72 degrees
+//   front        0..1 smooth horizon fade (0 at/below horizon, 1 once clearly above)
+//   lxc,lyc,lzc  camera-space unit components of the light direction
+export function shaftAimOrtho(o, e, lx, ly, lz) {
+  const ll = Math.hypot(lx, ly, lz) || 1;
+  const nx = lx / ll, ny = ly / ll, nz = lz / ll;
+  const lxc = nx * e[0] + ny * e[1] + nz * e[2];
+  const lyc = nx * e[4] + ny * e[5] + nz * e[6];
+  const lzc = -(nx * e[8] + ny * e[9] + nz * e[10]);
+  o.lxc = lxc; o.lyc = lyc; o.lzc = lzc;
+  const k = Math.max(0, Math.min(1, (ny - .01) / .07));
+  o.front = k * k * (3 - 2 * k);
+  o.ok = ny > .01;
+  if (!o.ok) { o.ang = 0; o.len = 0; return o; }
+  // Preserve exact camera-up projection (lyc) when light is in front or camera is horizontal;
+  // when light comes over the shoulder of a downward-pitched iso camera (lyc < ny * |e[5]|),
+  // use the vertical elevation projection so ground-anchored shafts always descend from sky to ground.
+  const dv = Math.max(lyc, ny * Math.max(.25, Math.abs(e[5])));
+  o.ang = Math.max(-1.25, Math.min(1.25, Math.atan2(-lxc, dv)));
+  o.len = 1;
+  return o;
+}
+

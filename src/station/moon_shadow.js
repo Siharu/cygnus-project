@@ -1,11 +1,14 @@
 // ===== dynamic directional shadow map for low-camera maps (Meadow, Rain Road) =====
-// Caches the depth scene once and re-bakes only when the active light direction moves >= ~3 deg (throttled).
+// Caches the depth scene once and re-bakes when ENV.key direction moves >= ~3 deg (or immediately on sun/moon handover).
+import { ENV } from '../env/env.js';
+
 export const MOON_GLSL = `uniform sampler2D uSM;uniform mat4 uSMat;uniform float uMoon;uniform vec3 uShDir;
 #include <packing>
 float moonVis(vec3 wp){vec4 q=uSMat*vec4(wp,1.);vec3 s=q.xyz/q.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)return 1.;float v=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=step(s.z-.0025,unpackRGBAToDepth(texture2D(uSM,s.xy+vec2(float(i),float(j))/1400.)));return v/9.;}`;
 
 const MIN_ANGLE_RAD = 0.05236; // ~3 degrees
+const HANDOVER_FLIP_RAD = 0.35; // >20 deg jump = sun/moon body handover -> re-bake immediately
 
 export function createMoonShadow(T, dirTo) {
   const rt = new T.WebGLRenderTarget(2048, 2048, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
@@ -93,8 +96,10 @@ export function createMoonShadow(T, dirTo) {
       renderDepth(ren, initDir);
     },
     update(ren, dir, t = 0, { minAngle = MIN_ANGLE_RAD, minInterval = 0.25 } = {}) {
-      if (!ren || !ms || !dir) return false;
-      workDir.copy(dir);
+      if (!ren || !ms) return false;
+      const src = (!dir || (ENV.events && ENV.events.length > 0)) && ENV.key && ENV.key.dir ? ENV.key.dir : dir;
+      if (!src) return false;
+      workDir.set(src.x, src.y, src.z);
       if (workDir.y < 0.18) workDir.y = 0.18;
       workDir.normalize();
       if (!baked) {
@@ -104,7 +109,7 @@ export function createMoonShadow(T, dirTo) {
       }
       const dot = Math.max(-1, Math.min(1, workDir.dot(lastDir)));
       const ang = Math.acos(dot);
-      if (ang >= minAngle && (t - lastBakeT >= minInterval || t < lastBakeT)) {
+      if (ang >= HANDOVER_FLIP_RAD || (ang >= minAngle && (t - lastBakeT >= minInterval || t < lastBakeT))) {
         renderDepth(ren, workDir);
         lastBakeT = t;
         return true;
