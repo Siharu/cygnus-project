@@ -1,13 +1,50 @@
-// ===== DRIFTER — FOLIAGE SWAY (isometric maps) =====
-// Moves the tops of fol_* billboard sprites in the weather's wind. Traveling spatial gust waves
-// sweep across the clearing along the live wind vector (uWindDir), with fine leaf shudder on gusts
-// and slight vertical bow when wind presses canopies down. Uses abs(scale.y) horizontally so
-// upside-down planar puddle reflections sway in exact lockstep with the trees above them.
+// ===== DRIFTER — FOLIAGE SWAY & SHARED GUST FRONT =====
+// Moves the tops of fol_* billboard sprites and grass/perspective foliage in the shared ENV.wind.
+// Traveling spatial gust-front waves sweep downwind along uWindDir so gusts visibly bend upwind
+// trees before hitting the player, with fine leaf shudder and canopy bow on strong storm gusts.
+// Uses abs(scale.y) horizontally and sign(scale.y) vertically so upside-down planar puddle
+// reflections stay in exact lockstep with the trees above them.
 
-const time = { value: 0 }, wind = { value: 1 }, windDir = { value: { x: .82, y: -.57, isVector2: true } };
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+const time = { value: 0 };
+const wind = { value: 1 };
+const windDir = { value: { x: 0.82, y: -0.57, isVector2: true } };
+const gustPhase = { value: 0 };
+const gustEnv = { value: 0.25 };
+const stormLevel = { value: 0 };
+
+// Shared live wind uniforms (read by wind.js, grassland.js, field.js, embankment.js)
+export const windUniforms = {
+  uSwayT: time,
+  uSwayW: wind,
+  uWindDir: windDir,
+  uGustPhase: gustPhase,
+  uGustEnv: gustEnv,
+  uStorm: stormLevel,
+};
+
 // local downdraught (helicopter): x, z, radius, strength 0..1. Shared with grassland.js; zero = off.
 export const wash = { value: { x: 0, y: 0, z: 1, w: 0, isVector4: true } };
 export function setWash(x, z, radius, strength) { Object.assign(wash.value, { x, y: z, z: radius, w: strength }); }
+
+// Traveling gust-front wave (exact GLSL mirror of sampleGustWave in src/env/storm.js).
+// Propagates strictly downwind along wDir as gPhase increases: upwind trees lean before downwind ones.
+export const GUST_GLSL = `
+uniform float uGustPhase, uGustEnv, uStorm;
+float gustWaveAt(vec2 wp, vec2 wDir, float gPhase, float gEnv) {
+  float along = dot(wp, wDir);
+  float crossD = -wp.x * wDir.y + wp.y * wDir.x;
+  float bend = sin(crossD * 0.05 + gPhase * 0.12) * 0.65;
+  float p1 = gPhase - along * 0.085 + bend;
+  float r1 = 0.5 + 0.5 * sin(p1 - 0.35 * sin(p1));
+  float f1 = r1 * r1;
+  float p2 = gPhase * 1.73 - along * 0.17 + crossD * 0.04 + 1.4;
+  float r2 = 0.5 + 0.5 * sin(p2);
+  float f2 = r2 * r2;
+  return clamp(f1 * 0.72 + f2 * 0.28, 0.0, 1.0) * (0.45 + 0.55 * gEnv);
+}
+`;
 
 export const WASH_GLSL = `
 uniform vec4 uWash;
@@ -23,41 +60,55 @@ vec2 washBend(vec2 p, float t, float ph){
 `;
 
 // how far the top travels, as a share of sprite height: canopies least, soft plants most
-const bendOf = key => /tree|sapling/.test(key) ? .0085 : /bush|shrub|banana/.test(key) ? .016 : /creeping|fallen/.test(key) ? 0 : .032;
+const bendOf = key => /tree|sapling/.test(key) ? .0115 : /bush|shrub|banana/.test(key) ? .020 : /creeping|fallen/.test(key) ? 0 : .036;
 
 export function addSway(mat, key) {
   const bend = bendOf(key);
   if (!bend) return;
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uSwayT = time; sh.uniforms.uSwayW = wind; sh.uniforms.uWindDir = windDir;
-    sh.uniforms.uSwayB = { value: bend }; sh.uniforms.uWash = wash;
-    sh.vertexShader = 'uniform float uSwayT,uSwayW,uSwayB;uniform vec2 uWindDir;\n' + WASH_GLSL + sh.vertexShader.replace('vec2 rotatedPosition;', `{
+    sh.uniforms.uSwayT = time;
+    sh.uniforms.uSwayW = wind;
+    sh.uniforms.uWindDir = windDir;
+    sh.uniforms.uGustPhase = gustPhase;
+    sh.uniforms.uGustEnv = gustEnv;
+    sh.uniforms.uStorm = stormLevel;
+    sh.uniforms.uSwayB = { value: bend };
+    sh.uniforms.uWash = wash;
+    sh.vertexShader = 'uniform float uSwayT,uSwayW,uSwayB;uniform vec2 uWindDir;\n' + GUST_GLSL + WASH_GLSL + sh.vertexShader.replace('vec2 rotatedPosition;', `{
   vec2 o = modelMatrix[3].xz;
   float hAbs = abs(scale.y);
-  // Spatial gust wave traveling downwind across the landscape
-  float along = dot(o, uWindDir);
-  float gustWave = .52 + .48 * sin(along * .11 - uSwayT * 1.45 + sin(o.x * .08 - o.y * .06) * 1.4);
-  float steadyLean = (.28 + .42 * gustWave) * max(0., uSwayW - .35) * dot(uWindDir, vec2(.7071, -.7071));
+  // Spatial gust-front wave traveling downwind across the landscape
+  float gw = gustWaveAt(o, uWindDir, uGustPhase, uGustEnv);
+  float stormMul = 1.0 + uStorm * 1.55;
+  float dirScreen = dot(uWindDir, vec2(.7071, -.7071));
+  float steadyLean = (.30 + .95 * gw) * max(0., uSwayW - .25) * dirScreen * stormMul;
   float osc = sin(uSwayT * (1.15 + .5 * fract(o.x * .37)) + o.x * .9 + o.y * 1.3)
-            + .38 * sin(uSwayT * 2.85 + o.y * 2.1)
-            + .22 * gustWave * clamp(uSwayW - .8, 0., 1.8) * sin(uSwayT * 6.4 + o.x * 3.7 + uv.x * 4.2);
-  float swayX = (steadyLean + osc * (.55 + .55 * gustWave) * uSwayW) * uSwayB * hAbs * uv.y * uv.y;
+            + .42 * sin(uSwayT * 2.95 + o.y * 2.1)
+            + .45 * gw * clamp(uSwayW - .55, 0., 3.2) * sin(uSwayT * 7.8 + o.x * 3.7 + uv.x * 4.5);
+  float swayX = (steadyLean + osc * (.48 + .72 * gw) * min(uSwayW, 4.5) * (1.0 + uStorm * 0.55)) * uSwayB * hAbs * uv.y * uv.y;
   alignedPosition.x += swayX;
-  // Subtle canopy depression when gusts bend the plant sideways
-  alignedPosition.y -= abs(swayX) * .16 * sign(scale.y);
+  // Canopy bows downward as strong gusts press it sideways (exact lockstep in puddle reflections)
+  alignedPosition.y -= abs(swayX) * (.18 + .14 * uStorm) * sign(scale.y);
   vec2 w = washBend(o, uSwayT, o.x * 3.1);
-  float soft = min(1., uSwayB / .032);
+  float soft = min(1., uSwayB / .036);
   alignedPosition.x += w.x * .24 * soft * min(hAbs, 6.) * uv.y * uv.y;
   alignedPosition.y -= w.y * .55 * soft * scale.y * uv.y * uv.y;
  }
  vec2 rotatedPosition;`);
   };
-  mat.customProgramCacheKey = () => 'sway2';
+  mat.customProgramCacheKey = () => 'sway3';
 }
 
-export function windSway(t, strength, wdx = .82, wdz = -.57) {
+export function windSway(t, strength, wdx = 0.82, wdz = -0.57, gust = 0.25, gPhase = null, storm = 0) {
   time.value = t;
-  wind.value = Math.min(2.6, strength);
-  windDir.value.x = wdx;
-  windDir.value.y = wdz;
+  const s = Math.min(4.8, Math.max(0, strength || 0));
+  wind.value = s;
+  const len = Math.hypot(wdx, wdz);
+  if (len > 1e-6) {
+    windDir.value.x = wdx / len;
+    windDir.value.y = wdz / len;
+  }
+  gustEnv.value = clamp01(gust);
+  gustPhase.value = Number.isFinite(gPhase) ? gPhase : t * (0.85 + 0.45 * Math.min(4.5, s));
+  stormLevel.value = clamp01(storm);
 }

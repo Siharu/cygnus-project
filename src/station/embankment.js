@@ -1,6 +1,7 @@
 // ===== THE EMBANKMENT ROAD: a gravel track on a grass dike over open green country =====
 // Same low perspective shot and interface as rainroad.js. A scenic place: no story hooks.
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
+import { windUniforms, GUST_GLSL } from './wind.js';
 
 export const OX = 5000, OZ = 5000;
 const SKY_YAW = Math.PI;
@@ -107,11 +108,11 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     const m = new T.Mesh(g, mat(
-      'uniform float uT,sway;varying vec2 q;varying vec3 w;varying float d;void main(){q=uv;vec4 p=modelMatrix*vec4(position,1.);p.x+=(sin(uT*1.4+position.x*.5+position.z)+.5*sin(uT*.6+position.z*.2))*sway*uv.y*uv.y;w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      'uniform float uT,sway,uSwayW;uniform vec2 uWindDir;varying vec2 q;varying vec3 w;varying float d;' + GUST_GLSL + 'void main(){q=uv;vec4 p=modelMatrix*vec4(position,1.);float gw=gustWaveAt(p.xz,uWindDir,uGustPhase,uGustEnv);float windK=max(0.,uSwayW);float lean=(.35+1.15*gw)*uWindDir.x*(1.+uStorm*1.65)*max(0.,windK-.25);float wv=sin(uT*1.4+position.x*.5+position.z)+.5*sin(uT*.6+position.z*.2)+.45*gw*uStorm*sin(uT*7.2+position.x*2.3);float sx=(lean+wv*(.55+.75*gw)*(.45+.55*min(windK,4.2))*(1.+uStorm*.55))*sway*uv.y*uv.y;p.x+=sx;p.y-=abs(sx)*(.16+.14*uStorm);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       `uniform sampler2D map;uniform vec3 tint;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.55*q.y);c+=vec3(.14,.11,.03)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
  gl_FragColor=vec4(haze(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w),1.);}`,
-      { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway } }, { side: T.DoubleSide }));
+      { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway }, uSwayW: windUniforms.uSwayW, uWindDir: windUniforms.uWindDir, uGustPhase: windUniforms.uGustPhase, uGustEnv: windUniforms.uGustEnv, uStorm: windUniforms.uStorm }, { side: T.DoubleSide }));
     m.frustumCulled = false; grp.add(m);
     if (casts) for (const [x, z, h, dy = -.12] of list) shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02 }, material: { map: tex(key) }, position: { x: OX + x, y: groundY(x, z), z: OZ + z }, scale: { x: h * IM[key].width / IM[key].height, y: h } });
   };

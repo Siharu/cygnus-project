@@ -27,10 +27,11 @@ import { playIntro } from './story/intro.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
 import { createPlayerSprites } from './player_sprites.js';
 import { createDayNight } from './day_night.js';
-import { addSway, windSway } from './wind.js';
+import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
 import { createEnemies } from './enemies.js';
-import { updateEnv } from '../env/env.js';
+import { ENV, updateEnv } from '../env/env.js';
+import { createStormFx } from '../env/storm.js';
 // THREE comes from the <script> tag in index.html (global).
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
@@ -152,6 +153,7 @@ const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
 const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
 const TOD=createDayNight({T}); // src/station/day_night.js: 24h cycle (NIGHT / DAWN / DAY / DUSK)
 const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
+const STORM=createStormFx({T,sc,FXK,weather:WX}); // src/env/storm.js: unified wind, gust fronts, biome debris, rainbow, mist, cloud lightning
 const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.25);l.position.set(x,y,z);sc.add(l);return l};
 // ---------- 2. ASSETS ----------
 const IM={};
@@ -913,9 +915,9 @@ function anim(dt,t){
  uGlassDay.value=Math.max(0,Math.min(1,1-TOD.lampFactor));uGlassSky.value.setHex(TOD.skyHex);
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  INT.update(t);BI.update(t);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
- const effWind=(calm||!setCfg.fxSway)?0:WX.windNow;
- windSway(t,effWind,WX.wdx,WX.wdz);
- GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),WX.wdx,WX.wdz);
+ const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
+ STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,zone:Zw});
+ GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  if(aud.river)aud.river.gain.value=(muted||MAP!=1)?0:.02+.12*sm(20,2,FST.riverDist(P.x,P.z));
  if(aud.city)aud.city.gain.value=(muted||MAP!=2||IN>=0)?0:.02+.2*CITY.urban;
  if(aud.room){const fl=IN>=0?surface():'';aud.room.gain.value=muted||IN<0?0:fl=='concrete'||fl=='metal'?.05:.028;   // hard rooms hold more air
@@ -1003,7 +1005,7 @@ function anim(dt,t){
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
- aim();ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
+ aim();STORM.applyShake(cam,view>0);ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart;
  const swShow=hasCrowbar()&&swAge>=.04&&swAge<.28&&!hang;
