@@ -647,7 +647,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(codeMatches(e.code,keyBind('mute')||'KeyM')&&G)G.toggleMute();
  if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(!e.repeat)doSwing()}
  if(codeMatches(e.code,keyBind('roll')||'KeyV')&&!e.repeat)tryRoll();
- if(e.code=='KeyF'&&!e.repeat)toggleLamp();
+ if(e.code=='KeyL'&&!e.repeat)toggleLamp();
  if(codeMatches(e.code,keyBind('rest')||'KeyR')&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
  if(codeMatches(e.code,keyBind('compass')||'KeyN')&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
  if(codeMatches(e.code,keyBind('help')||'KeyH')&&!e.repeat)help();

@@ -126,7 +126,7 @@ body.hud-idle #h-obj:not(.pulse) span,body.hud-idle #h-obj:not(.pulse) em{max-he
 #h-dock{gap:5px;right:calc(max(14px,env(safe-area-inset-right)) + 48px)}
 #h-dock kbd,#help-btn kbd{display:none;top:auto;bottom:-17px;padding:1px 4px;background:var(--bg-recess);border:1px solid var(--border-hair);color:var(--hud-amber);font:9px Silk,monospace;box-shadow:none}
 #h-dock button:hover kbd,#h-dock button:focus-visible kbd,#help-btn:hover kbd{display:block}
-#help-btn{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));opacity:.92;filter:none;display:grid;place-items:center}
+#help-btn{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));opacity:.92;filter:none;display:grid;place-items:center}
 .hb-face{fill:none;stroke:none}.hb-wave,.hb-ring{display:none}.hb-q,.hb-q path{animation:none;fill:var(--hud-ink)}
 
 /* ---- prompt, transmission subtitles, area title ---- */
