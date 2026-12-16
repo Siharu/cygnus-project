@@ -9,6 +9,8 @@ import { HUB } from './interiors_hub_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
+import { getInteriorEnv } from '../env/maps_env.js';
+import { buildInteriorMoodRig, updateInteriorMoodRig, computeLampFlicker } from '../env/interior_mood.js';
 const url = (k, prop) => new URL('../../assets/game/' + (prop ? 'props/' : FURN_DEFS[k] ? 'furniture/' : 'interior_hub/') + k + '.png', import.meta.url).href;
 
 export function createBuildingInterior(T, sc, IX, IZ, sol) {
@@ -44,15 +46,16 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
 
   // ---------- rooms (built on first entry) ----------
   const R = {};
-  const room = id => R[id] || (R[id] = { g: null, fx: [], sol: [], byId: {} });
+  const room = id => R[id] || (R[id] = { g: null, fx: [], sol: [], byId: {}, mats: [], baseRgb: [1, 1, 1], rig: null });
   const key = new T.PointLight(0xffc880, 0, 20, 1.2), acc = new T.PointLight(0x66ff99, 0, 9, 1.2);
   key.position.set(IX, 4.6, IZ); acc.position.set(IX, 2, IZ); sc.add(key, acc);
   let cur = null;
 
-  const mkSprite = (g, it, tint, byId) => {
+  const mkSprite = (g, it, tint, byId, mats) => {
     const d = DEFS[it.k] || { w: 192, h: 192, ax: .5, c: .22, W: it.W || 1.0 };
     const W = it.W || d.W, H = W * d.h / d.w, flip = !!it.flip, prop = !!it.prop;
     const m = new T.SpriteMaterial({ map: tex(it.k, flip, null, prop), alphaTest: .4, transparent: false, fog: false, color: tint });
+    if (mats) mats.push(m);
     const s = new T.Sprite(m);
     s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
@@ -76,11 +79,12 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     const mx = pts.reduce((s, p) => s + p[0], 0) / 4, my = pts.reduce((s, p) => s + p[1], 0) / 4;
     return pts.map(([x, y]) => [(x + (mx - x) * .034) / w, 1 - (y + (my - y) * .034) / h]);   // trimmed cleanly past outline notches
   };
-  const mkFloor = (g, it, size, tint) => {
+  const mkFloor = (g, it, size, tint, mats) => {
     const h = size / 2 + .04, geo = new T.BufferGeometry(), uv = new T.Float32BufferAttribute(new Float32Array(8), 2);
     geo.setAttribute('position', new T.Float32BufferAttribute([-h, 0, -h, h, 0, -h, h, 0, h, -h, 0, h], 3));
     geo.setAttribute('uv', uv); geo.setIndex([0, 2, 1, 0, 3, 2]);
     const m = new T.MeshBasicMaterial({ map: tex(it.k, false), color: tint, side: T.DoubleSide, fog: false, depthTest: false, depthWrite: false });
+    if (mats) mats.push(m);
     const q = new T.Mesh(geo, m); q.position.set(it.x, 0, it.z); q.renderOrder = -10; q.frustumCulled = false; q.visible = false; g.add(q);
     tex(it.k, false, () => { corners(m.map.image).forEach((p, i) => uv.setXY(i, p[0], p[1])); uv.needsUpdate = true; q.visible = true; });
   };
@@ -93,6 +97,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
   const build = id => {
     const r = ROOMS[id], e = room(id), g = new T.Group();
     g.position.set(IX, 0, IZ); g.visible = false; sc.add(g); e.g = g;
+    e.baseRgb = [((r.tint >> 16) & 255) / 255, ((r.tint >> 8) & 255) / 255, (r.tint & 255) / 255];
     const floors = r.items.filter(i => i.layer == 'floor');
     if (r.flatFloor) {      // dark sub-floor backing + slab near edges so no tile gaps/notches ever peek through
       const s = r.flatFloor / 2, x0 = Math.min(...floors.map(i => i.x)) - s, x1 = Math.max(...floors.map(i => i.x)) + s,
@@ -105,10 +110,11 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
       }
     }
     for (const it of r.items) {
-      if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint); else mkSprite(g, it, r.tint, e.byId);
+      if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint, e.mats); else mkSprite(g, it, r.tint, e.byId, e.mats);
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
+    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(0, id));
   };
   const setSolids = id => {
     for (let k = sol.length - 1; k >= 0; k--) if (sol[k].interior) sol.splice(k, 1);
@@ -147,13 +153,29 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
         { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
       ];
     },
-    update(t) {
+    update(t, imood) {
       if (!cur) return;
-      for (const f of room(cur).fx) {
+      const e = room(cur);
+      const env = imood && imood.env;
+      const mood = imood && imood.mood;
+      for (const f of e.fx) {
         const k = f.kind;
-        f.m.opacity = f.op * (k == 'lantern' ? .82 + .18 * Math.sin(t * 9 + f.ph) * Math.sin(t * 3.7 + f.ph)
-          : k == 'mon' ? .8 + .2 * Math.sin(t * 5 + f.ph) * (Math.sin(t * 23 + f.ph) > .94 ? .6 : 1)
-          : Math.sin(t * 2.3 + f.ph) > -.2 ? 1 : .35);
+        if (env) {
+          f.m.opacity = f.op * computeLampFlicker(env, t, f.ph, k);
+        } else {
+          f.m.opacity = f.op * (k == 'lantern' ? .82 + .18 * Math.sin(t * 9 + f.ph) * Math.sin(t * 3.7 + f.ph)
+            : k == 'mon' ? .8 + .2 * Math.sin(t * 5 + f.ph) * (Math.sin(t * 23 + f.ph) > .94 ? .6 : 1)
+            : Math.sin(t * 2.3 + f.ph) > -.2 ? 1 : .35);
+        }
+      }
+      if (mood) {
+        const r = ROOMS[cur];
+        key.intensity = r.key[1] * mood.keyLightMul;
+        acc.intensity = r.acc[1] * mood.keyLightMul;
+        const b = e.baseRgb, m = mood.spriteTintMul, ms = e.mats;
+        const rr = b[0] * m[0], gg = b[1] * m[1], bb = b[2] * m[2];
+        for (let i = 0; i < ms.length; i++) ms[i].color.setRGB(rr, gg, bb);
+        if (e.rig && env) updateInteriorMoodRig(e.rig, env, mood, t);
       }
     },
   };

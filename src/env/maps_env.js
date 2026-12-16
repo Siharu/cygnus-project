@@ -32,7 +32,8 @@ export const MAP_ENV = {
     // TODO(agents 4/6): populate solid/overhang roof zones (cottage porch, depot awning, booth overhang).
     roofZones: [],
     // All 10 station interiors live on map 0. roofKind judged from exterior building art sprites.
-    // TODO(agent 5): refine window pos/size/facing and add window light cards for rooms lacking window art.
+    // Windows aligned to wall sprites in interior_layout.js / interiors_hub_layout.js;
+    // rooms lacking window art (cottage, wtower, shed, depot clerestory) carry card:true + artNote for Siharu.
     interiors: [
       {
         id: 'relay0',
@@ -40,11 +41,11 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.18,
         windows: [
-          { pos: [-4.67, 2.2, -7.0], size: [2.2, 1.8], facing: [0, 0, -1] },
-          { pos: [-7.0, 2.2, 0.0], size: [2.2, 1.8], facing: [-1, 0, 0] },
+          { pos: [-4.67, 2.75, -7.0], size: [2.1, 1.85], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
+          { pos: [-7.0, 2.75, 0.0], size: [2.1, 1.85], facing: [-1, 0, 0], kind: 'boarded', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [3.2, -4.5], rate: 0.15 }],
-        door: { pos: [-7.0, 0, 4.67] },
+        door: { pos: [-7.0, 0, 4.67], facing: [-1, 0, 0], exterior: true, ajar: 0.72 },
       },
       {
         id: 'relay1',
@@ -52,10 +53,10 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.12,
         windows: [
-          { pos: [0.0, 2.2, -7.0], size: [2.2, 1.8], facing: [0, 0, -1] },
+          { pos: [0.0, 2.75, -7.0], size: [2.1, 1.85], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [-1.2, -4.8], rate: 0.25 }],
-        door: { pos: [4.6, 0, 4.4] },
+        door: { pos: [4.6, 0, 4.4], exterior: false },
       },
       {
         id: 'relay2',
@@ -63,10 +64,10 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.15,
         windows: [
-          { pos: [4.67, 2.2, -7.0], size: [2.2, 1.8], facing: [0, 0, -1] },
+          { pos: [4.67, 2.75, -7.0], size: [2.1, 1.85], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [2.8, -5.2], rate: 0.1 }],
-        door: { pos: [4.6, 0, 4.4] },
+        door: { pos: [4.6, 0, 4.4], exterior: false },
       },
       {
         id: 'cottage',
@@ -75,12 +76,11 @@ export const MAP_ENV = {
         roofKind: 'wood',
         baseOpenness: 0.2,
         windows: [
-          // TODO(agent 5): verify cottage window card positions against cottage wall sprites.
-          { pos: [-2.77, 2.0, -5.55], size: [1.8, 1.5], facing: [0, 0, -1] },
-          { pos: [-5.55, 2.0, -2.77], size: [1.8, 1.5], facing: [-1, 0, 0] },
+          { pos: [0.0, 2.55, -5.55], size: [1.85, 1.45], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: true, cardStyle: 'wood', artNote: 'Cottage back wall art is solid wallpaper; replace wood-framed window light card with painted window.' },
+          { pos: [-5.55, 2.55, -2.55], size: [1.85, 1.45], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: true, cardStyle: 'wood', artNote: 'Cottage left wall art is solid wallpaper; replace wood-framed window light card with painted window.' },
         ],
         leaks: [],
-        door: { pos: [-4.2, 0, 2.77] },
+        door: { pos: [-5.55, 0, 2.77], facing: [-1, 0, 0], exterior: true, ajar: 0.78 },
       },
       {
         id: 'booth',
@@ -89,24 +89,27 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.35,
         windows: [
-          { pos: [-5.55, 2.1, -2.77], size: [2.6, 1.6], facing: [-1, 0, 0] },
-          { pos: [-5.55, 2.1, 2.77], size: [2.6, 1.6], facing: [-1, 0, 0] },
+          { pos: [-5.55, 2.55, -2.77], size: [3.1, 1.55], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: false },
+          { pos: [-5.55, 2.55, 2.77], size: [3.1, 1.55], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [1.8, -4.4], rate: 0.12 }],
-        door: { pos: [2.77, 0, -4.05] },
+        door: { pos: [2.77, 0, -5.55], facing: [0, 0, -1], exterior: true, ajar: 0.82 },
       },
       {
         id: 'wtower',
         name: 'Pump room',
         // Riveted sheet-metal conical tank roof and metal grating interior.
         roofKind: 'tin',
-        baseOpenness: 0.12,
-        windows: [],
+        baseOpenness: 0.14,
+        windows: [
+          { pos: [2.35, 3.25, -5.05], size: [1.9, 0.85], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: true, cardStyle: 'metal', artNote: 'Pump room riveted back wall lacks window art; replace high industrial clerestory card.' },
+          { pos: [-5.05, 3.25, 1.85], size: [1.8, 0.80], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: true, cardStyle: 'metal', artNote: 'Pump room riveted left wall lacks window art; replace high industrial clerestory card.' },
+        ],
         leaks: [
           { pos: [-3.9, 2.4], rate: 0.45 },
           { pos: [-0.9, 3.9], rate: 0.35 },
         ],
-        door: { pos: [-2.53, 0, -3.55] },
+        door: { pos: [-2.53, 0, -5.05], facing: [0, 0, -1], exterior: true, ajar: 0.75 },
       },
       {
         id: 'shed',
@@ -114,24 +117,29 @@ export const MAP_ENV = {
         // Corrugated sheet-metal roof and walls.
         roofKind: 'tin',
         baseOpenness: 0.22,
-        windows: [],
+        windows: [
+          { pos: [-4.94, 2.85, -2.35], size: [1.85, 1.05], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: true, cardStyle: 'metal', artNote: 'Shed corrugated left wall lacks window art; replace workshop window card above workbench.' },
+          { pos: [-4.94, 2.85, 2.55], size: [1.85, 1.05], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: true, cardStyle: 'metal', artNote: 'Shed corrugated left wall lacks window art; replace workshop window card near jerry cans.' },
+        ],
         leaks: [{ pos: [2.2, -3.6], rate: 0.2 }],
-        door: { pos: [-2.47, 0, -3.44] },
+        door: { pos: [-2.47, 0, -4.94], facing: [0, 0, -1], exterior: true, ajar: 0.48 },
       },
       {
         id: 'depot',
         name: 'Maintenance depot',
-        // Corrugated rusty tin roof with raised roller bay shutter.
+        // Corrugated rusty tin roof with raised roller bay shutter and open personnel doorway.
         roofKind: 'tin',
         baseOpenness: 0.38,
         windows: [
-          { pos: [0.0, 2.4, -5.49], size: [4.0, 2.8], facing: [0, 0, -1] },
+          { pos: [0.0, 0.85, -5.49], size: [3.6, 1.2], facing: [0, 0, -1], kind: 'opening', hasGlass: false, card: false },
+          { pos: [-8.23, 1.9, 2.74], size: [1.5, 2.6], facing: [-1, 0, 0], kind: 'opening', hasGlass: false, card: false },
+          { pos: [-8.23, 3.35, -2.74], size: [2.7, 0.95], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: true, cardStyle: 'metal', artNote: 'Depot left wall lacks upper glazing; replace high factory clerestory window card.' },
         ],
         leaks: [
           { pos: [-3.4, -2.0], rate: 0.3 },
           { pos: [3.8, 1.2], rate: 0.25 },
         ],
-        door: { pos: [0.0, 0, -3.99] },
+        door: { pos: [0.0, 0, -5.49], facing: [0, 0, -1], exterior: true, ajar: 0.86 },
       },
       {
         id: 'wtch',
@@ -140,13 +148,13 @@ export const MAP_ENV = {
         roofKind: 'wood',
         baseOpenness: 0.45,
         windows: [
-          { pos: [-2.74, 2.2, -5.49], size: [2.6, 1.5], facing: [0, 0, -1] },
-          { pos: [2.74, 2.2, -5.49], size: [2.6, 1.5], facing: [0, 0, -1] },
-          { pos: [-5.49, 2.2, -2.74], size: [2.4, 1.3], facing: [-1, 0, 0] },
-          { pos: [-5.49, 2.2, 2.74], size: [2.4, 1.3], facing: [-1, 0, 0] },
+          { pos: [-2.74, 2.5, -5.49], size: [2.85, 1.55], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: false },
+          { pos: [2.74, 2.5, -5.49], size: [2.85, 1.55], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: false },
+          { pos: [-5.49, 2.7, -2.74], size: [2.3, 0.65], facing: [-1, 0, 0], kind: 'slit', hasGlass: true, card: false },
+          { pos: [-5.49, 2.7, 2.74], size: [2.3, 0.65], facing: [-1, 0, 0], kind: 'slit', hasGlass: true, card: false },
         ],
         leaks: [],
-        door: { pos: [2.74, 0, -2.74] },
+        door: { pos: [2.74, 0, -2.74], exterior: false },
       },
       {
         id: 'ruin',
@@ -154,16 +162,18 @@ export const MAP_ENV = {
         // Cracked concrete structure with collapsed roof opening to the sky.
         roofKind: 'concrete',
         baseOpenness: 0.75,
+        openRoof: true,
         windows: [
-          { pos: [-6.07, 2.0, 3.03], size: [2.4, 2.0], facing: [-1, 0, 0] },
-          { pos: [-6.07, 2.0, -3.03], size: [2.8, 2.4], facing: [-1, 0, 0] },
+          { pos: [-3.03, 2.35, -6.07], size: [2.5, 1.65], facing: [0, 0, -1], kind: 'opening', hasGlass: false, card: false },
+          { pos: [-6.07, 2.7, -3.03], size: [2.9, 1.85], facing: [-1, 0, 0], kind: 'opening', hasGlass: false, card: false },
+          { pos: [-6.07, 2.3, 3.03], size: [2.3, 1.75], facing: [-1, 0, 0], kind: 'opening', hasGlass: false, card: false },
         ],
         leaks: [
           { pos: [-0.3, -1.2], rate: 0.85 },
           { pos: [-3.0, 3.0], rate: 0.7 },
           { pos: [-5.3, 3.6], rate: 0.5 },
         ],
-        door: { pos: [3.03, 0, -4.57] },
+        door: { pos: [3.03, 0, -6.07], facing: [0, 0, -1], exterior: true, ajar: 1.0 },
       },
     ],
     water: null,
