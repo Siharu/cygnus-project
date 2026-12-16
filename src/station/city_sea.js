@@ -513,7 +513,7 @@ export function syncSkyUniforms(u, tod, W, t, fog = null) {
     if (tod.moonDir) u.uMoonDir.value.copy(tod.moonDir);
     u.uMoonPhase.value = tod.moonPhase;
     u.uMoonLight.value = tod.moonLight;
-    // The title uses its own clock. During play read the post-event state,
+    // The title runs before ENV is updated. During play read post-event state,
     // undoing the mesh yaw exactly once for celestial directions.
     if (tod === gameClock) {
       const { sky, cloud, sun, moon, events, quality } = ENV;

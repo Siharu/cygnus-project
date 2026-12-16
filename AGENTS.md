@@ -40,10 +40,9 @@ To avoid file collisions and use each model's strengths while quotas refresh, wo
 
 #### Lane A — Codex (Astra 6.3): Atmosphere, Sky, Lighting, Storm FX, Interior Mood
 **Owns:** `tools/sky_proto.html`, `src/env/cloud_field.js`, `src/env/light.js`, `src/env/storm.js`, `src/env/interior_mood.js`, `src/station/city_sea.js` (sky shader), `src/station/atmos_fx.js`, `src/station/lighting.js`, `src/station/moon_shadow.js`, `src/station/wind.js`, `src/station/weather.js` (visual/particle sections ONLY), `src/station/interior.js`, `src/station/interiors_hub.js`, `tools/env_check.mjs`, `tools/interior_matrix.mjs`.
-**Current priorities from Siharu:**
-1. **Sky + Clouds + Shafts (approved direction, needs punch):** Siharu says the sky prototype looks good, **but overcast clouds and light shafts feel a bit weak**. Strengthen overcast cloud density/presence and boost shaft contrast/visibility where bright sky meets cloud gaps (still zero shafts in clear sky, no rings/halos around moon).
-2. **Wire Sky into the game:** Integrate `cloud_field.js` (`setCloudDensityFn`) and the updated sky shader into `city_sea.js` / `main.js` (Step 3 of Agent 1), respecting `ENV.sky.yaw` and `ENV.events`.
-3. **Verify visuals:** Run `node tools/env_check.mjs` and `node tools/interior_matrix.mjs`, plus capture storm/overcast/shaft screenshots on maps 0, 1, 3, 4, 5, 6.
+**Lane A handoff** — The approved sky is wired into play. The prototype imports the same `SKY_FRAG` from `city_sea.js`. Change it there to keep the two views together. `bindGameSky(TOD)` attaches the cloud sampler on game start. The title runs before the first ENV update. Keep cloud drift in `ENV.cloud.offsetX/Z` and apply map yaw only once. Shaft brightness is limited across overlapping rays in `light.js`.
+
+Run the unit suite, then `node tools/env_check.mjs` (210 cases, including overcast). With a static game server on port 3000, run `node tools/interior_matrix.mjs --shots /workspace/review/rooms`. Run one Chromium job at a time. Read the current results in `PROGRESS_STATUS.md`.
 
 #### Lane B — Antigravity (Gemini / Claude): Enemies, Combat Feel & SFX, Exposure, Audio, Map Chart, Cleanup
 **Owns:** `src/station/enemies.js`, `src/station/enemy_roster.js`, `src/station/enemy_senses.js`, `src/station/enemy_spawns.js`, `src/station/sfx.js`, `src/env/ambience.js`, `src/station/weather.js` (audio sections ONLY), `src/env/exposure.js`, `src/station/vitals.js`, `src/env/chart_env.js`, `src/station/story/*`, `tools/enemy_probe.mjs`, `tools/audio_levels.mjs`, cleanup/quarantine.
@@ -62,8 +61,8 @@ To avoid file collisions and use each model's strengths while quotas refresh, wo
 | Piece | Owner Lane | Status | Next step |
 |---|---|---|---|
 | Foundation + chart | Lane B | Integrated (`env.js`, `maps_env.js`, `chart_env.js`, HUD) | Polish/verify unlocked chart |
-| Sky + Clouds | Lane A (Codex) | Prototype done; Siharu wants stronger overcast clouds | Boost overcast clouds, wire into `city_sea.js` + `setCloudDensityFn` |
-| Light + Shafts | Lane A (Codex) | Integrated; Siharu says shafts feel weak | Boost shaft strength at cloud gaps (0 in clear sky), verify on 0–6 |
+| Sky + Clouds | Lane A (Codex) | Shared dome, denser overcast and cloud sampler integrated | Check the look and GPU budget on device |
+| Light + Shafts | Lane A (Codex) | Stronger gap rays with a combined brightness cap | Check contrast in mist on device |
 | Storm FX | Lane A (Codex) | Integrated | Inspect storm screenshots on 0, 1, 4, 6 |
 | Interiors | Lane A (Codex) | Integrated (10 rooms) | Run `tools/interior_matrix.mjs` and inspect |
 | Enemies | Lane B (Antigravity) | Integrated, **needs gating fix** | Remove map 0 & map 1 spawns; gate outside enemies behind visiting city (map 2); run `enemy_probe.mjs` |

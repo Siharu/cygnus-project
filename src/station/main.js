@@ -162,7 +162,6 @@ const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
 const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
 const TOD=createDayNight({T}); // src/station/day_night.js: 24h cycle (NIGHT / DAWN / DAY / DUSK)
 const WX=createWeather({T,sc,FXK}); // src/station/weather.js: state machine, rain, wind, lightning, sound
-bindGameSky(TOD);
 const LIGHT=createLightSystem(); // src/env/light.js: unified ENV.key lighting, cloud shadows, and cloud-gap shafts
 const STORM=createStormFx({T,sc,FXK,weather:WX}); // src/env/storm.js: unified wind, gust fronts, biome debris, rainbow, mist, cloud lightning
 const PL=(x,y,z,c,i,d)=>{const l=new T.PointLight(c,i,d,1.25);l.position.set(x,y,z);sc.add(l);return l};
@@ -657,7 +656,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>{K[e.code]=0;if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
-function start(){if(st)return;st=1;last=performance.now();endTitle();setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
+function start(){if(st)return;st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y)});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------

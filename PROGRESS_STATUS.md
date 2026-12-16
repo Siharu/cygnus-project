@@ -2,13 +2,14 @@
 
 Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions and the **two-lane AI work split**. The initial integration merge ended at `18952c3` + wiring at `6f80060`. This is a review branch. Do not merge to `main`.
 
-**Status:** 210/210 unit tests pass together; `env_check.mjs` passed 168/168 on the combined branch. Full browser checks (`smoke.mjs`, `enemy_probe.mjs`, `interior_matrix.mjs`) still need a clean pass after the new feedback items below land.
+## Lane A progress after 452cf51
 
-## Siharu's feedback & next work (2026-12-16)
-1. **Lane A — Codex (Astra 6.3): Atmosphere, Sky, Lighting, Storm FX, Interiors**
-   - Sky prototype looks good overall, **but clouds during overcast and light shafts feel too weak**. Boost overcast cloud thickness/presence and shaft contrast at cloud gaps (keep 0 shafts in clear sky, no moon halo rings).
-   - Wire `cloud_field.js` (`setCloudDensityFn`) and the sky shader into `city_sea.js` / `main.js`.
-   - Run `env_check.mjs`, `interior_matrix.mjs`, and capture storm/overcast/shaft screenshots.
+- `8913e28` shares the approved shader between the prototype and game. The denser overcast layer, moon scatter, event tints, world-space density and shadow samples use the same cloud field. Storm flashes now sample the same curved shell. Field lamp range follows Lane B's lamp specs outdoors, with 45% more intensity on high and zero on off.
+- `59eb329` spreads the rays and caps their combined brightness after a first mist render showed white clipping. Clear and fully covered skies reject shafts. The main loop now reads the live story vitals for the melee hook because the former out-of-scope VIT stopped rendering.
+- 217 unit tests passed. The expanded environment check passed 210/210 on seven maps, including overcast. The checker now loads actual weather values before sampling, checks the dome directions and cloud sampler, and fails on shader errors.
+- Browser follow-up in progress. Inspect the 90 room captures, storm coverage and revised shaft comparison. Keep the real-device GPU check open.
+
+## Lane B feedback and work list from the prior handoff
 2. **Lane B — Antigravity (Gemini / Claude): Enemies, Attack Feel & SFX, Audio, Exposure, Chart, Cleanup**
    - **Enemy gating fix:** Remove all enemies from map 0 (relay station / first area) AND map 1 (Silvan). No enemies may appear outside the city until the player has visited/checked out the city (map 2).
    - **Attack animation hit-feel & SFX:** Swinging currently doesn't feel like hitting anything. Add weighty swing + layered impact SFX (crowbar vs bare hand, pitch variance), brief hit-stop / micro-shake, contact spark/dust cue, and stronger recoil/flash synced to the swing impact frame.
