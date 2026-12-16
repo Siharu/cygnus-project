@@ -2,6 +2,16 @@
 
 Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions and the **two-lane AI work split**. The initial integration merge ended at `18952c3` + wiring at `6f80060`. This is a review branch. Do not merge to `main`.
 
+## Lane A — Game-wide atmosphere (332814f, e57b7f5, cd25617, 574a4a3)
+
+- The reference-driven focus pass reuses the existing 25 colour and halo samples. Soft edges, warm highlights, blue night fill and a sharp play area apply to all game cameras. This approximates focus by screen height. It does not measure geometry depth. The final highlight curve preserves ratios to avoid clipping the sunset.
+- Final shader passed 219 unit tests and 336 environment checks. After highlight compression, reviewed the station at midnight, misty Silvan and Meadow, Overlook sunset and night, and dusk relay0, cottage and ruin. See `/workspace/lens/scenes.jpg` and `/workspace/lens/interiors.jpg` in this workspace.
+- The complete indoor matrix produced 90/90 scenes before the focus revision. Subsequent screenshots are in `/workspace/lens`. Review on hardware, including at mobile aspect ratios. Lane B's independent progression changes were merged from 6db4b45.
+
+- Siharu clarified the visual direction applies to the entire game and future maps. The shared post pass handles orthographic and perspective outdoor cameras, rooms and the rope. `outdoorDarkness` uses weather and daylight, replacing hardcoded map tests. Cloud drift anchors moving haze to a projected ground plane. Screen-space shafts follow the key. Rooms suppress exterior effects while retaining local window, door and lamp lighting.
+- `tools/env_check.mjs` discovers the map registry and includes mist, drizzle and black rain. The near layer approximates distance and can cross foreground silhouettes. The Overlook's actual basin height and vegetation still live in `cliff.js`. Check frame cost and temporal stability on hardware before increasing shader samples.
+- Matched comparisons against b0ed3fb are in `/workspace/all` outside Git. City travel arrives on the Overlook rope. Use a direct trip from the station to review the valley.
+
 ## Lane A — Forest and valley lighting (b0ebabe)
 
 - Verified 217/217 unit tests and 210/210 environment checks on seven maps. Five visual comparisons reviewed in software Chromium. No indoor changes. The prior indoor matrix results are below.
