@@ -29,11 +29,11 @@ function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(se
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const rand=(r,a,b)=>a+(b-a)*r();
 const CFG={
- station:{seed:197,hour:18.45,cloud:.84,mist:1.85,rain:.14,fog:1.6,eye:[0,1.68,-24],look:[.5,7,14],fov:52},
- silvan:{seed:392,hour:15.8,cloud:.56,mist:1.65,rain:0,fog:1.55,eye:[-2.3,1.68,-8],look:[.2,2.8,17],fov:60},
- city:{seed:528,hour:18.65,cloud:.91,mist:1.87,rain:.15,fog:1.75,eye:[.6,1.68,-17],look:[-.5,3.8,22],fov:58},
+ station:{seed:197,hour:18.12,cloud:.89,mist:1.85,rain:.14,fog:1.6,eye:[0,1.68,-24],look:[.5,7,14],fov:52},
+ silvan:{seed:392,hour:15.8,cloud:.50,mist:1.65,rain:0,fog:1.55,eye:[-1.25,1.68,-8],look:[.1,2.5,17],fov:60},
+ city:{seed:528,hour:17.85,cloud:.96,mist:1.87,rain:.15,fog:1.75,eye:[.6,1.68,-17],look:[-.5,3.8,22],fov:58},
  relay:{seed:649,hour:19.2,cloud:.95,mist:1,rain:0,fog:.55,eye:[.15,1.68,-7.2],look:[.15,1.9,5],fov:63,indoor:true},
- sighting:{seed:720,hour:18.55,cloud:.8,mist:1.85,rain:0,fog:.70,eye:[-1,37.68,-9],look:[4,24,105],fov:56}
+ sighting:{seed:720,hour:18.10,cloud:.88,mist:1.85,rain:0,fog:.51,eye:[-1,37.68,-.85],look:[2,13,105],fov:54}
 };
 function standard(color,extra={}){return new T.MeshPhongMaterial({color,shininess:6,specular:0x252a28,...extra});}
 function basic(color,extra={}){return new T.MeshBasicMaterial({color,...extra});}
@@ -71,19 +71,19 @@ function atmosphere(s,camera,cfg,r,tod){
   const valley=cfg===CFG.sighting;
   for(let i=0;i<fx.MIST.length;i++){
     const o=fx.MIST[i].s;
-    o.position.set(rand(r,valley?-55:-17,valley?55:17),valley?rand(r,4,15):rand(r,.35,1.7),valley?rand(r,27,140):rand(r,9,62));
+    o.position.set(rand(r,valley?-55:-17,valley?55:17),valley?rand(r,3,9):rand(r,.35,1.7),valley?rand(r,27,140):rand(r,9,62));
     o.scale.set(valley?rand(r,45,95):rand(r,13,27),valley?rand(r,7,15):rand(r,1.8,4),1);
-    o.material.color.setHex(valley?0x8a9aa9:0x9ca9b3);o.material.opacity=valley?.22:.10;
+    o.material.color.setHex(valley?0x8a9aa9:0x9ca9b3);o.material.opacity=valley?.18:.10;
   }
   if(cfg!==CFG.silvan)return;
   // Use the real game shaft texture. Planes point toward the same ephemeris
   // as the shared sky; their horizontal widths face the eye, not the map.
   const dir=V(...tod.sunDir).normalize();
-  for(const [x,z,w] of [[-1,12,2.1],[3,17,1.5],[-4,25,2.7],[4,32,2.3],[0,41,1.8]]){
+  for(const [x,z,w] of [[-.3,5,2.1],[1.2,11,1.55],[-.4,19,2.3],[3,28,2.3],[0,41,1.8]]){
     const foot=V(x,.25,z),top=foot.clone().addScaledVector(dir,19),center=foot.clone().add(top).multiplyScalar(.5);
     const axis=top.clone().sub(foot).normalize(),toward=camera.position.clone().sub(center).normalize(),right=new T.Vector3().crossVectors(axis,toward).normalize();
     const normal=new T.Vector3().crossVectors(right,axis).normalize();
-    const m=basic(tod.shaftHex,{map:fx.shaftTex,transparent:true,opacity:.18,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
+    const m=basic(tod.shaftHex,{map:fx.shaftTex,transparent:true,opacity:.42,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
     const beam=mesh(s,new T.PlaneGeometry(w,19),m);beam.position.copy(center);
     beam.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,axis,normal));
   }
@@ -121,12 +121,12 @@ function hut(s,x,z,w,d,h,wall,roof){
   for(const k of [-1,1]){box(s,x+k*w*.28,h*.66,z-d/2-.04,w*.19,h*.25,.08,trim);box(s,x+k*w*.28,h*.66,z-d/2-.09,w*.15,h*.19,.04,dark);}
 }
 function pine(s,r,x,z,h,baseY=0){
-  const bark=standard(0x3d403a),needles=[0x263d35,0x314c3d,0x3c5141,0x475d49].map(c=>standard(c));
+  const bark=textured('soil',0x716b60,1,5),needles=[0x30483c,0x3b5745,0x45604c,0x536b50].map(c=>standard(c));
   const drift=rand(r,-.25,.25);
   rod(s,V(x,baseY,z),V(x+drift,baseY+h,z),h*.025,bark,h*.008);
   for(let i=0;i<6;i++){
     const at=.43+i*.1,rad=h*(.16-i*.017)*rand(r,.8,1.12);
-    const o=mesh(s,new T.ConeGeometry(rad,h*.26,8,1),needles[i%4],x+drift*at,baseY+h*at,z);o.rotation.y=rand(r,0,Math.PI);
+    const geo=new T.ConeGeometry(rad,h*.26,11,3);const pos=geo.attributes.position;for(let j=0;j<pos.count;j++){const xx=pos.getX(j),zz=pos.getZ(j),yy=pos.getY(j);const variation=1+.13*Math.sin(Math.atan2(zz,xx)*5+i*1.7+yy*.7);pos.setXYZ(j,xx*variation,yy+.11*Math.sin(Math.atan2(zz,xx)*7+i),zz*variation);}geo.computeVertexNormals();const o=mesh(s,geo,needles[i%4],x+drift*at,baseY+h*at,z);o.rotation.y=rand(r,0,Math.PI);
     if(i<3){const a=rand(r,0,6.28);rod(s,V(x,baseY+h*at,z),V(x+Math.cos(a)*rad*.95,baseY+h*at-.3,z+Math.sin(a)*rad*.95),h*.009,bark,.015);}
   }
 }
@@ -241,10 +241,10 @@ function relay(s,c,r){
 function sighting(s,c,r){
   plane(s,0,-.08,120,250,280,textured('grass',0x4e625c,45,55));
   // Actual eye height is 1.68 above the ledge, not an airborne overview.
-  box(s,0,35.8,-12,34,2.4,24,textured('soil',0x626d60,6,5));
-  for(let i=0;i<17;i++)rock(s,r,rand(r,-16,16),36.9,rand(r,-3,.6),rand(r,.45,1.5));
-  for(let i=0;i<24;i++){const x=(i%2?1:-1)*rand(r,4.3,15),z=rand(r,-9,0);foliage(s,c,i%2?'fern':'reeds',x,37,z,rand(r,.7,1.8),rand(r,.45,1.1),0x8c9c85);}
-  pine(s,r,-6,-1,13,36.8);pine(s,r,6.9,-2,12,36.8);
+  box(s,0,34.8,-12,34,2.4,24,textured('soil',0x626d60,6,5));
+  for(let i=0;i<17;i++)rock(s,r,(i%2?1:-1)*rand(r,3.5,16),36,rand(r,-3,-.1),rand(r,.45,1.2));
+  for(let i=0;i<24;i++){const x=(i%2?1:-1)*rand(r,4.3,15),z=rand(r,-9,0);foliage(s,c,i%2?'fern':'reeds',x,36,z,rand(r,.7,1.8),rand(r,.45,1.1),0x8c9c85);}
+  pine(s,r,-6,-1,13,36);pine(s,r,6.9,-2,12,36);
   for(let i=0;i<45;i++){const x=rand(r,-64,64),z=rand(r,8,61);pine(s,r,x,z,rand(r,8,19));}
   for(let i=0;i<26;i++){
     const x=rand(r,-45,45),z=rand(r,72,148),h=rand(r,7,22),w=rand(r,4,10),d=rand(r,5,11);
@@ -297,9 +297,9 @@ window.renderJournalScene=async function(name){
     u.uWindSpeed.value=.2;u.uCloudOffset.value.set(.11,.08);
     const sky=createSky(T,u);sky.position.copy(camera.position);s.add(sky);
   }
-  s.add(new T.HemisphereLight(cfg.indoor?0x91a6b2:tod.skyHex,cfg.indoor?0x34434a:tod.gndHex,cfg.indoor?.48:tod.hemiI*.93));
+  s.add(new T.HemisphereLight(cfg.indoor?0x91a6b2:tod.skyHex,cfg.indoor?0x34434a:tod.gndHex,cfg.indoor?.52:tod.hemiI*(cfg===CFG.city?1.36:1.13)));
   if(!cfg.indoor){
-    const key=new T.DirectionalLight(tod.sunHex,tod.sunI*(1-cfg.cloud*.57));key.position.copy(V(...tod.lightDir).multiplyScalar(60));s.add(key);
+    const key=new T.DirectionalLight(tod.sunHex,tod.sunI*(1-cfg.cloud*.57));key.position.copy(V(...tod.lightDir).multiplyScalar(60));s.add(key);const fill=new T.DirectionalLight(0x9eb5c1,cfg===CFG.city?.32:.17);fill.position.set(-9,12,-18);s.add(fill);
   }
   const water=waterSystem(s,camera);setups[name](s,camera,r,water);atmosphere(s,camera,cfg,r,tod);
   s.updateMatrixWorld(true);water.render();
