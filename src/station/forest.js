@@ -9,6 +9,8 @@
 //
 // Tweakables are at the top of buildForest(): river shape (zc/hw), bridge x targets, densities.
 
+import { buildSilvanLandmarks } from './silvan_landmarks.js';
+
 export const OX = 1000, OZ = 0;
 
 export async function buildForest(ctx, progress) {
@@ -195,6 +197,7 @@ export async function buildForest(ctx, progress) {
 
   // ---------- trail markers: a small amber lamp every few paces, from the cairn to the wet road ----------
   const marks = new T.Group(); sc.add(marks);
+  const microLandmarks = buildSilvanLandmarks({ T, grp: marks, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced });
   let trailGlowM = null, trailPoolM = null;
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.18, 'rgba(255,170,80,.75)'); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -427,6 +430,7 @@ void main(){
     },
     elev(x, z) { const b = onDeck(x - OX, z - OZ); if (!b) return 0; const [, v] = bridgeFrame(b, x - OX, z - OZ); return .3 * Math.min(1, Math.max(0, (b.half + 1.2 - Math.abs(v)) / 1.2)); },
     riverDist: (x, z) => Math.max(0, riverD(x - OX, z - OZ)),
+    landmarkZones: microLandmarks.zones,
     update(t, tod = null) {
       wu.time.value = t;
       const lampK = tod ? tod.lampFactor : 1;
@@ -435,6 +439,7 @@ void main(){
       if (trailGlowM) trailGlowM.opacity = lampK;
       if (trailPoolM) trailPoolM.opacity = .34 * lampK;
       lPoolMat.opacity = .30 * lampK;
+      microLandmarks.update(t);
     },
     stats: { sprites: null, ground: [W, H], bridges: BR.map(b => +b.bx.toFixed(1)) },
     _debug: { zc, hw, riverD, trail, BR }

@@ -11,6 +11,7 @@
 import { getMapEnv, getInteriorEnv } from './maps_env.js';
 import { sampleRoofZones } from './exposure.js';
 import { computeDoorwayOpenness } from './interior_mood.js';
+import { createMicrolifeAudio } from './microlife_audio.js';
 
 export const SPEED_OF_SOUND_MPS = 343;
 export const OPENNESS_RAMP_SEC = 0.8;
@@ -698,6 +699,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
   duckGain.gain.value = 0; // fades in smoothly once active (stays silent on title screen)
   duckLP.connect(duckGain);
   duckGain.connect(amb);
+  const microlife = createMicrolifeAudio(AC, duckLP);
 
   const mkLoop = (buf, type, freq, Q = 0.7, dest = duckLP) => {
     const src = AC.createBufferSource();
@@ -1148,6 +1150,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
         nextCricketAt = now + 0.8 + Math.random() * 1.4;
       }
     }
+    microlife.update(dt, now, { map: ctx.map ?? 0, indoors: mixState.indoors, env, active: effActive });
 
     return mixState;
   }
