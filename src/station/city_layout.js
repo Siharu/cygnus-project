@@ -33,26 +33,31 @@ export const SOLID = {
 // Fronts face the viewer's side of a street: the +z face is drawn on the left, the +x face on the right.
 // Mirroring swaps the two (sprites with lettering are never mirrored).
 export const BUILDINGS = [
-  // SW: shop row, fronts on the avenue
-  ['p11', 'e-9.6', 'n18.5'], ['p14', 'e-9.6', 'n24.6', 1], ['p13', 'e-9.6', 'n30.2'], ['p17', 'e-9.6', 'n35'], ['p15', 'e-9.6', 'n39.8'],
-  // SW: two rows of homes behind it
-  ['p26', 'e-20', 'n19', 0, [[.22, .60]]], ['p7', 'e-20', 'n26.4', 1], ['p8', 'e-20', 'n34', 1], ['p12', 'e-20', 'n41.8', 1, [[.34, .56]]],
-  ['p5', 'e-34', 'n18.5'], ['p1', 'e-34', 'n27', 1], ['p3', 'e-34', 'n37.5', 1],
-  // north side of the cross street: supermarket, yakitori shop, clinic, a collapsed block
-  ['p9', 'e-9.8', 's2.4'], ['p16', 'e-18.8', 's2.4'], ['p6', 'e-24.4', 's2.4', 0, [[.36, .78]]], ['p2', 'e-36', 's2.4'],
-  // NW: residential lane, one side facing it
-  ['p4', 'w-29.5', 's-15'], ['p7', 'w-29.5', 's-28'], ['p12', 'w-29.5', 's-40', 0, [[.34, .56]]],
-  ['p5', 'e-36.5', 's-16'], ['p26', 'e-36.5', 's-28'], ['p17', 'e-36.5', 's-40'],
-  ['p25', -43.5, -9], ['p27', -22.5, -25],
-  // SE: near side of both streets, so it stays low
-  ['p10', 'w12.5', 'n18'], ['p20', 'w32', 'n18.5'], ['p54', 'w13', 's37'], ['p43', 'w20', 's37'], ['p44', 'w13', 's45.5'], ['p54', 'w21', 's45.5', 1],
-  ['p26', 'w29', 's45.5'], ['p17', 'w37.5', 's45.5'], ['p40', 'w37.5', 's36'], ['p26', 'w29', 's36', 1],
-  // NE: industrial yard, workshop fronts toward the street in straight rows
-  ['p41', 'w13.5', 's-1.6'], ['p21', 'w21.6', 's-1.6'], ['p22', 'w33.5', 's-1.6'],
-  ['p24', 'w14.5', 's-18'], ['p19', 'w26', 's-18'], ['p18', 'w36.5', 's-18'],
-  ['p42', 23.5, -13.5],
-  ['p37', 'w19.5', 's-33'], ['p20', 'w28', 's-33'], ['p41', 'w38', 's-33'],
-  ['p45', 29.5, -46.5], ['p26', 'w39', 's-42'],
+  // SW: avenue shop row — 3 cohesive 2-story shops facing +x onto the main avenue with clean pedestrian alleys
+  ['p11', 'e-9.6', 'n18.5', 1], ['p14', 'e-9.6', 'n28.2', 1], ['p13', 'e-9.6', 'n37.9', 1],
+  // SW: residential block behind the shops — 3-story apartments facing +x toward the back lane
+  ['p26', 'e-20.5', 'n18.5', 1, [[.22, .60]]], ['p7', 'e-20.5', 'n28.4', 1], ['p12', 'e-20.5', 'n38.3', 1, [[.34, .56]]],
+  // SW: outer skyline row — tall office blocks + apartment backdrop facing +x
+  ['p5', 'e-33.0', 'n18.5', 1], ['p1', 'e-33.0', 'n28.0', 1], ['p3', 'e-33.0', 'n40.2', 1],
+
+  // NW cross-street frontage — shops and office blocks facing +z onto the cross street
+  ['p9', 'e-9.8', 's2.4', 0], ['p16', 'e-19.2', 's2.4', 0], ['p6', 'e-29.0', 's2.4', 0, [[.36, .78]]],
+  // NW: residential lane — paired apartment rows facing the lane + collapsed ruins on the edge
+  ['p4', 'w-29.5', 's-14', 1], ['p7', 'w-29.5', 's-26', 1], ['p12', 'w-29.5', 's-38', 1, [[.34, .56]]],
+  ['p5', 'e-37.5', 's-14', 1], ['p26', 'e-37.5', 's-26', 1], ['p17', 'e-37.5', 's-38', 1],
+  ['p25', -44.5, -6, 0], ['p27', -20.4, -24, 1],
+
+  // SE: corner shop + low fuel/market yard + southern apartment backing
+  ['p10', 'w12.5', 'n18', 0], ['p20', 'w31.5', 'n18.5', 0],
+  ['p54', 'w13', 's37', 0], ['p43', 'w22.5', 's37', 0], ['p40', 'w35.5', 's37', 0],
+  ['p44', 'w13', 's45.5', 0], ['p26', 'w24', 's45.5', 0], ['p17', 'w35', 's45.5', 0],
+
+  // NE: industrial yard — uniform pitched-roof warehouses facing +z in straight rows + rear office anchor
+  ['p41', 'w13.5', 's-1.6', 0], ['p21', 'w23.8', 's-1.6', 0], ['p22', 'w34.2', 's-1.6', 0],
+  ['p24', 'w14.5', 's-17.5', 0], ['p19', 'w25.0', 's-17.5', 0], ['p18', 'w36.5', 's-17.5', 0],
+  ['p37', 'w16.0', 's-33.5', 0], ['p20', 'w26.5', 's-33.5', 0], ['p41', 'w37.0', 's-33.5', 0],
+  ['p45', 26.0, -45.5, 0], ['p26', 'w38.0', 's-43.0', 0],
+
   // the second mast, at the head of the square
   ['p23', 0, -43],
 ];

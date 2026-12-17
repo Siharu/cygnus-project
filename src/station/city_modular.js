@@ -6,13 +6,13 @@
 import { loadImage } from './safe_img.js';
 
 export const ARCH_TYPES = {
-  apartment: { district: 'H', hScale: 0.88, roof: 'flat' },
-  shop:      { district: 'S', hScale: 0.80, roof: 'flat' },
-  office:    { district: 'T', hScale: 0.94, roof: 'flat' },
-  warehouse: { district: 'I', hScale: 0.72, roof: 'gable-z', eaveRatio: 141 / 170 },
-  ruin:      { district: 'R', hScale: 0.68, roof: 'flat' },
-  fuel:      { district: 'M', hScale: 0.62, roof: 'flat' },
-  cottage:   { district: 'station', hScale: 0.68, roof: 'gable-x', eaveRatio: 0.66 },
+  apartment: { district: 'H', w: 7.4,  d: 4.8, h: 10.2, roof: 'flat' },
+  shop:      { district: 'S', w: 8.0,  d: 4.8, h: 6.6,  roof: 'flat' },
+  office:    { district: 'T', w: 10.6, d: 7.2, h: 9.6,  roof: 'flat' },
+  warehouse: { district: 'I', w: 8.4,  d: 6.2, h: 6.8,  roof: 'gable-z', eaveRatio: 141 / 170 },
+  ruin:      { district: 'R', w: 7.4,  d: 5.6, h: 6.6,  roof: 'flat' },
+  fuel:      { district: 'M', w: 7.2,  d: 4.4, h: 4.8,  roof: 'flat' },
+  cottage:   { district: 'station', w: 7.6, d: 5.4, h: 5.8, roof: 'gable-x', eaveRatio: 0.66 },
 };
 
 // Map legacy isometric building sprite keys (city_layout.js / city_expand.js) -> 3D hybrid building types.
@@ -398,6 +398,11 @@ export async function loadModularArchitecture(T, baseUrl) {
     }
   }
 
+  function getDimensions(typeId) {
+    const cfg = ARCH_TYPES[typeId];
+    return cfg ? { w: cfg.w, d: cfg.d, h: cfg.h } : { w: 7.5, d: 5.0, h: 7.0 };
+  }
+
   /**
    * Create a 3D hybrid building mesh occupying footprint (a x b) at world (wx, wz).
    * When flip is true, rotates 90 deg around Y so the front facade faces +x instead of +z.
@@ -405,13 +410,13 @@ export async function loadModularArchitecture(T, baseUrl) {
   function createBuilding(typeId, { wx, wz, a, b, h, flip = false }) {
     const mats = matsByType[typeId];
     if (!mats) return null;
-    const cfg = ARCH_TYPES[typeId] || { hScale: 0.85 };
-    const bh = Math.max(3.2, h * cfg.hScale);
+    const nat = getDimensions(typeId);
+    const bh = h || nat.h;
     const sx = flip ? b : a;
     const sz = flip ? a : b;
 
     const mesh = new T.Mesh(geomByType[typeId] || unitBox, mats);
-    mesh.scale.set(sx * 0.96, bh, sz * 0.96);
+    mesh.scale.set(sx * 0.98, bh, sz * 0.98);
     mesh.position.set(wx, bh * 0.5, wz);
     if (flip) mesh.rotation.y = Math.PI * 0.5;
     mesh.castShadow = false;
@@ -420,7 +425,7 @@ export async function loadModularArchitecture(T, baseUrl) {
     return mesh;
   }
 
-  return { types: cityTypes, createBuilding };
+  return { types: cityTypes, getDimensions, createBuilding };
 }
 
 /**

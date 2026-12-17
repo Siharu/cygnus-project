@@ -106,12 +106,17 @@ export async function buildCity(ctx, progress = () => {}) {
   // ---------- buildings ----------
   const lots = [];
   function building(k, x, z, flip, lit) {
-    const { m, w, h } = dims(k);
-    let a = m.a * w, b = m.b * w; if (flip) [a, b] = [b, a];
+    const modType = resolveModularType(k);
+    const { m, w, h: spriteH } = dims(k);
+    let a = m.a * w, b = m.b * w, h = spriteH;
+    if (modType) {
+      const nat = MOD.getDimensions(modType);
+      a = nat.w; b = nat.d; h = nat.h;
+    }
+    if (flip) [a, b] = [b, a];
     // lot lines (see city_layout.js): push that side of the footprint against the line
     if (typeof x === 'string') x = +x.slice(1) + (x[0] === 'e' ? -a / 2 : a / 2);
     if (typeof z === 'string') z = +z.slice(1) + (z[0] === 's' ? -b / 2 : b / 2);
-    const modType = resolveModularType(k);
     if (modType) {
       const mesh = MOD.createBuilding(modType, { wx: OX + x, wz: OZ + z, a, b, h, flip });
       if (mesh) grp.add(mesh);
