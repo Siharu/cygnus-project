@@ -152,18 +152,23 @@ if (uAir.x > .5) {
     vec2 frame=(u-vec2(.5,focalY))*vec2(1.38,1.72);
     float edgeFall=smoothstep(.28,1.04,length(frame));
     float pool=exp(-dot(frame,frame)*2.8);
+    // Preserve the sky and bright lamps. Lose the broad warm fill on
+    // shaded surfaces while the sun is close to the horizon.
+    float land=uPer>.5?1.-smoothstep(.38,.72,u.y):1.;
+    float twilightShade=lowSun()*land*(1.-smoothstep(.47,.85,y));
     float dusk=uTwil*(1.-.67*uAir.z);
     float night=(1.-uDay)*(1.-dusk);
     vec3 moonFill=vec3(.025,.16,.28)*night;
     vec3 honey=vec3(.52,.14,-.19)*dusk;
-    vec3 wash=moonFill+honey;
+    vec3 wash=moonFill+honey*(1.-.85*twilightShade);
     vec3 stage=c*(1.+wash);
-    stage*=1.+pool*(.24*(1.-noon)+.17*night)-edgeFall*.37;
+    stage*=1.-twilightShade*vec3(.29,.21,.13);
+    stage*=1.+pool*(1.-twilightShade)*(.24*(1.-noon)+.17*night)-edgeFall*.37;
     stage+=vec3(.018,.045,.071)*night*pool*smoothstep(.018,.20,y);
     float gold=smoothstep(.045,.24,c.r-c.b)*smoothstep(.16,.53,y);
-    stage+=vec3(.32,.17,.045)*gold*(1.-noon);
+    stage+=vec3(.32,.17,.045)*gold*(1.-noon)*(1.-.92*twilightShade);
     vec3 glow=l*vec3(1.,.80,.55)+wg/16.*vec3(1.,.65,.31);
-    stage+=glow*(1.-.93*noon)*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-smoothstep(.52,.94,y));
+    stage+=glow*(1.-.76*twilightShade)*(1.-.93*noon)*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-smoothstep(.52,.94,y));
     // Ease saturated light back into display range as a single RGB ratio.
     // Channel-wise clipping would turn the entire sunset into a white strip.
     float peak=max(stage.r,max(stage.g,stage.b));
@@ -198,9 +203,13 @@ ${CLOUD_FIELD_GLSL}
 uniform float uCldOct, uHighSun;
 uniform vec4 uBeam, uAir;
 ${GROUND_AIR_GLSL}
-float groundCloud(vec2 ground) {
+vec3 cloudTransmission(vec2 ground, float lit, float warmPixel) {
   vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE} - uCldOff;
-  return cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);
+  float cloud=cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);
+  // Bright dirt and grass still receive shadows. Protect warm lamps at night.
+  float litMask=mix(lit*.8, .22*warmPixel, uDay);
+  float occlusion=mix(cloud,smoothstep(.07,.79,cloud),uDay);
+  return (1.-litMask)*occlusion*vec3(1.,.91,.76);
 }
 `;
 
@@ -344,7 +353,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
   // Cloud shadow strength & key-projected offset (zero in clear sky, zero at handover, fades in solid overcast)
   const clClear = smoothstep(CLEAR_SKY_CLOUD_FLOOR, 0.28, cov);
   const clSolid = 1 - smoothstep(0.72, 0.96, cov);
-  const clBody = isMoon ? 0.26 : 0.36;
+  const clBody = isMoon ? 0.26 : 0.45 * (1 - .72 * mist);
   const clRain = 1 - rain * 0.75;
   o.cloudShadowStrength = outd ? clBody * clClear * clSolid * clRain * handoverK : 0;
 

@@ -4,6 +4,8 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Environment 2.0
 
+Low sun reference — Compare Silvan WNC-01B at 06:30 and 18:30 clear. Check the path and lantern against shaded foliage. At cloudy noon advance ENV.cloud offsets with the camera fixed to review ground shadow travel. Keep the shared wind and sky field in sync.
+
 High sun reference — Check the Silvan WNC-01B clearing near world (924, -28) at 14:00 clear before tuning bloom. Preserve readable concrete and player silhouettes. The outdoor response in light.js eases off in low sun, thick mist and full overcast. Use biome canopy density instead of map IDs.
 
 Read [ENVIRONMENT_2.0.md](ENVIRONMENT_2.0.md) for the living world plan, worker assignments and runtime contract. Continue from the latest status in [PROGRESS_STATUS.md](PROGRESS_STATUS.md). Use [site.js](src/env/site.js) for raw site conditions and `moisture.sample` in [moisture.js](src/env/moisture.js) for local ground water. The main loop already advances moisture, so rendering and audio consumers must only read it. Keep player exposure and the frozen ENV schema intact. Preserve the restored indoor look at `2b2285b`, including the room-specific focus, glow and Drifter tint.

@@ -4,6 +4,8 @@ Continue from the tip of `feature/env-bundle`, not the historical snapshot branc
 
 ## Environment 2.0 — start here
 
+- E04 follow-up on feature/env-bundle. Shared low sun shading reduces gold fill and bloom under shelter. Ground grain follows sun direction in wet.js. Passing clouds cool bright paths via the existing ground projection in light.js. This estimates shade on a plane and uses local exposure and biome canopy for shelter. Verified 237 unit tests and 336 environment checks across seven maps. Visual review at Silvan WNC-01B in /workspace/shade with staged cloud offsets. Next check open terrain and hardware frame time.
+
 - E04 first daylight pass at `6de75e2` (236 unit and 336 environment checks passed) reduces stacked gold bloom and center boost under high sun. Direct and ambient light respond differently to biome canopy. This is a broad adjustment, not per-tree occlusion. Reviewed clear 14:00, cloudy noon and clear 18:30 at WNC-01B. Local comparisons in `/workspace/noon`. Check other open sites on hardware before increasing exposure.
 
 - Read [the implementation log](ENVIRONMENT_2.0.md#implementation-log). E01 added the profile resolver, site sampler and registry-driven map IDs in `16e574e`. All 224 unit tests passed including five new tests. No gameplay or save changes.

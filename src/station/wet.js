@@ -9,6 +9,19 @@ import { groundUniforms, GROUND_AIR_GLSL } from '../env/ground_air.js';
 const CORE = `
 float wh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
+// Light the existing depressions and a finer grain in world space.
+// The brighter side of each ridge switches as the sun crosses the sky.
+vec3 groundRelief(vec3 c,vec2 p,float basin,vec3 water,float dist){
+  float nearK=1.-smoothstep(24.,55.,dist);
+  if(nearK<=0.) return c;
+  vec2 slope=uTerrainSun.xy*.31;
+  float relief=wn(p*2.9+slope)-wn(p*2.9-slope);
+  float shade=1.-water.z;
+  float horizon=lowSun()*(.16+.30*shade+.16*uTerrainSun.w);
+  float cavities=smoothstep(.44,.84,basin);
+  vec3 cool=vec3(1.,.88,.69);
+  return c*(1.+nearK*(relief*.24*uDay-cool*(horizon+.115*cavities*uDay)));
+}
 float ripple(vec2 p){
  vec2 c=floor(p),f=fract(p)-.5;float k=wh(c),t=uClock*(.78+k*.65)+k*7.;float ph=fract(t);
  vec2 o=vec2(wh(c+3.1),wh(c+7.7))-.5;
@@ -32,6 +45,7 @@ vec3 wet(vec3 c,vec2 p,float pooling,float dist,vec2 worldXZ){
  c*=1.-.19*film;
  float lum=dot(c,vec3(.3,.59,.11));c=mix(vec3(lum),c,1.+.32*film);
  float low=wn(p*.52)*.65+wn(p*1.65+9.)*.35;
+ c=groundRelief(c,p,low,water,dist);
  float edge=mix(.74,.55,smoothstep(.25,1.,film));
  float soakRim=smoothstep(edge-.08,edge+.02,low)*(1.-smoothstep(edge,edge+.05,low))*pooling*smoothstep(.15,.5,film);
  c*=1.-.28*soakRim;
@@ -123,7 +137,7 @@ export function createWet(T) {
  sharp*=uLampK; smear*=uLampK; glowPool*=uLampK;
  // 1. Damp surface darkening & wet asphalt sheen film
  float damp=wn(p*.8)*.6+wn(p*3.1)*.4;
- vec3 c=gl_FragColor.rgb;
+ vec3 c=groundRelief(gl_FragColor.rgb,p,low,siteWater,length(vWetW-cameraPosition));
  float lum=dot(c,vec3(.3,.59,.11));
  vec3 mud=mix(vec3(lum),c,1.32)*vec3(.88,.79,.69)*(1.-.24*smoothstep(.35,.7,damp));
  c=mix(c,mud,soil*soak);

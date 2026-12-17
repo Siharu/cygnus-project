@@ -22,3 +22,16 @@ test('forest canopy attenuates direct daylight more than ambient fill', () => {
   for (const env of [scene(.9),scene(.1)])
     assert.equal(computeKeyLightState(env,{map:1,outd:false}).dlIntensity,.4);
 });
+
+test('moving cloud shadows peak in broken cloud and soften in mist', () => {
+  function strength(coverage, mist=0, outd=true) {
+    const env = scene(.7,coverage,mist);
+    env.key.shadowStrength = 1;
+    return computeKeyLightState(env,{outd}).cloudShadowStrength;
+  }
+  assert.equal(strength(.1),0);
+  assert.equal(strength(.97),0);
+  assert.equal(strength(.62,0,false),0);
+  assert.ok(strength(.62) > strength(.62,.8));
+  assert.ok(strength(.62) > strength(.85));
+});

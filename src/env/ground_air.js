@@ -6,9 +6,11 @@ import { sampleSite } from './site.js';
 const N = 128;
 const pixels = new Uint8Array(N*N*4);
 const bounds = new Float32Array(4);
+const sun = new Float32Array(4);
 const water = new Float32Array(4);
 let current;
 export const groundUniforms = {
+  uTerrainSun: { value: sun },
   uRoofMask: { value: null },
   uSiteBounds: { value: bounds },
   uWaterState: { value: water }
@@ -31,6 +33,11 @@ export function updateGroundAir(T, dt, env, map) {
     tex.magFilter = tex.minFilter = T.LinearFilter;
     tex.needsUpdate = true;
   }
+  // World-space horizontal light vector, height and biome canopy fraction.
+  sun[0] = env.sun.dir.x ?? 0;
+  sun[1] = env.sun.dir.z ?? 0;
+  sun[2] = env.sun.dir.y;
+  sun[3] = state.profile.canopy;
   water[0] = state.open[0];
   water[1] = state.shade[0];
   water[2] = state.open[1];
@@ -39,7 +46,10 @@ export function updateGroundAir(T, dt, env, map) {
 
 export const GROUND_AIR_GLSL = `
 uniform sampler2D uRoofMask;
-uniform vec4 uSiteBounds, uWaterState;
+uniform vec4 uSiteBounds, uWaterState, uTerrainSun;
+float lowSun(){
+  return smoothstep(-.16,.025,uTerrainSun.z)*(1.-smoothstep(.06,.45,uTerrainSun.z));
+}
 // Surface film, soil saturation and rain exposure.
 vec3 groundWater(vec2 worldXZ){
   vec2 uv=(worldXZ-uSiteBounds.xy)*uSiteBounds.zw;
