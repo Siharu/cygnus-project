@@ -18,6 +18,7 @@ catch { pw = await import(new URL('file://'+path.join(execFileSync('npm',['root'
 const mime = {'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.png':'image/png','.jpg':'image/jpeg','.json':'application/json'};
 const server = http.createServer(async (req,res)=>{
   try {
+    if(req.url==='/favicon.ico'){res.writeHead(204);res.end();return;}
     const f=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
     if (!f.startsWith(root+path.sep)) {res.writeHead(403);res.end();return;}
     const bytes=await fs.readFile(f);
@@ -32,7 +33,7 @@ try {
   const page=await browser.newPage({viewport:{width:864,height:540},deviceScaleFactor:1});
   const errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
-  page.on('console',m=>{if(m.type()==='error') errors.push(m.text());});
+  page.on('console',m=>{if(m.type()==='error') errors.push(m.text()+' ('+(m.location().url||'unknown resource')+')');});
   page.on('response',r=>{if(r.status()>=400) errors.push(r.status()+' '+r.url());});
   await page.goto('http://127.0.0.1:'+server.address().port+'/tools/journal_scenes.html');
   await page.waitForFunction(()=>typeof window.renderJournalScene==='function',{},{timeout:60000});
