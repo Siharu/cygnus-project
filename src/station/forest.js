@@ -9,7 +9,7 @@
 //
 // Tweakables are at the top of buildForest(): river shape (zc/hw), bridge x targets, densities.
 
-import { buildSilvanLandmarks } from './silvan_landmarks.js';
+import { buildSilvanLandmarks, resolveAllSilvanLandmarkSpots } from './silvan_landmarks.js';
 
 export const OX = 1000, OZ = 0;
 
@@ -111,13 +111,16 @@ export async function buildForest(ctx, progress) {
   const CAIRN = { x: trail[ci][0], z: trail[ci][1] }, nx_ = trail[ci + 1], dl_ = Math.hypot(nx_[0] - CAIRN.x, nx_[1] - CAIRN.z);
   const SPAWN = { x: CAIRN.x + (nx_[0] - CAIRN.x) / dl_ * 3.8, z: CAIRN.z + (nx_[1] - CAIRN.z) / dl_ * 3.8 };   // just up the trail from the cairn
   addPlaced(CAIRN.x, CAIRN.z, 5);
+  const microSpots = resolveAllSilvanLandmarkSpots({ px: PX - 5, pz: PZ - 4, trailAtX, riverD });
+  const nearMicro = (x, z, r = 7.8) => microSpots.some(s => Math.hypot(x - s.lx, z - s.lz) < r || Math.hypot(x - (s.lx + 5.5), z - (s.lz + 5.5)) < 8.5);
+  for (const s of microSpots) addPlaced(s.lx, s.lz, 5.2);
 
   // trees (dense woods, thinner glades, tight wall outside the walk bounds)
   { let n = 0;
     for (let k = 0; k < 40000 && n < 820; k++) {
       const x = rr(-FX, FX), z = rr(-FZ, FZ), play = Math.abs(x) < PX + 8 && Math.abs(z) < PZ + 6;
       if (RN() > (play ? .08 + .92 * sm(.4, .58, dens(x, z)) : .95)) continue;
-      if (riverD(x, z) < 3.4 || trailD(x, z) < 6.2 || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || !free(x, z, 3.1)) continue;
+      if (riverD(x, z) < 3.4 || trailD(x, z) < 6.2 || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || nearMicro(x, z, 7.8) || !free(x, z, 3.1)) continue;
       const t = pick(TREES); put(t[0], x, z, t[1] * rr(.74, .98), { r: .55, sp: 3.1, sh: t[2], sa: .5 }); n++;
       if (k % 400 == 0) await slice();
     } }
@@ -197,7 +200,7 @@ export async function buildForest(ctx, progress) {
 
   // ---------- trail markers: a small amber lamp every few paces, from the cairn to the wet road ----------
   const marks = new T.Group(); sc.add(marks);
-  const microLandmarks = buildSilvanLandmarks({ T, grp: marks, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced });
+  const microLandmarks = buildSilvanLandmarks({ T, grp: marks, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced, spots: microSpots });
   let trailGlowM = null, trailPoolM = null;
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.18, 'rgba(255,170,80,.75)'); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);

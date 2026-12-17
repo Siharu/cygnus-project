@@ -7,30 +7,29 @@ const S = (k, x, z, r) => P(k, x, z, { solid: [r, r] });           // standing, 
 const W = (k, x, z, y) => P(k, x, z, { y, layer: 'wallart' });     // fixed to a wall
 const T = (k, x, z, y) => P(k, x, z, { y, top: 1 });               // on a table, desk or shelf
 export const FURN = {
-  // operator's cottage: lived in, left mid-meal
+  // operator's cottage: lived in, left mid-meal (table already has 4 painted chairs)
   cottage: [
-    P('chair_wood_se', -1.9, .1, {}), P('chair_wood_nw', 2.0, .4, {}),
     T('plate', -.3, -.1, 1.45), T('bowl', .8, .2, 1.45), T('cup_tin', .1, .6, 1.45), T('book_open', .5, -.6, 1.45),
-    S('drawer_unit_se_closed', -4.7, -1.2, .7), T('kettle', -4.7, -1.5, 2.0), T('plate_stack', -4.6, -.8, 2.0),
-    P('water_jug', -3.0, -3.0, {}), P('pot_lidded', -4.4, -3.1, {}), P('books_stack', 4.7, .9, {}),
+    S('drawer_unit_se_closed', -4.7, -1.2, .7), T('kettle', -4.7, -1.5, 1.55), T('plate_stack', -4.6, -.8, 1.55),
+    P('water_jug', -2.6, -3.5, {}), P('pot_lidded', -4.4, -2.6, {}), P('books_stack', 4.7, .9, {}),
     W('lamp_wall_back_on', 4.0, -5.4, 3.0), W('switch_wall_left_on', -5.4, 1.0, 2.2),
   ],
   booth: [
-    S('drawer_unit_se_closed', -4.55, 2.45, .65), T('lamp_desk_se_on', -4.55, 2.45, 2.0), T('ledger', -3.9, -1.0, 1.7), T('pen_and_pencil_cup', -4.2, -2.0, 1.7),
-    P('box_card_closed', -3.1, 3.6, {}), P('papers_loose', -2.0, .6, {}), W('fuse_box_left_closed', -5.4, -3.6, 2.2), W('outlet_wall_left', -5.4, 1.8, .9),
+    S('drawer_unit_sw_closed', 4.5, -4.4, .65), T('lamp_desk_sw_on', 4.5, -4.4, 1.65), T('ledger', -3.9, -1.0, 1.7), T('pen_and_pencil_cup', -4.2, -2.0, 1.7),
+    P('box_card_closed', 4.5, -2.0, {}), P('papers_loose', -1.8, .8, {}), W('fuse_box_left_closed', -5.4, -3.6, 2.2), W('outlet_wall_left', -5.4, 1.4, .9),
   ],
   wtower: [
-    W('valve_wheel_back', 3.9, -4.8, 3.5), W('conduit_straight_back', 1.6, -4.8, 4.1), W('junction_box_left', -4.8, 3.5, 2.6),
-    P('hose_coil', 1.2, -3.0, {}), S('barrel_metal_olive', 3.9, .2, .5), P('wrench', 1.6, -2.2, {}),
+    W('valve_wheel_back', 4.3, -4.8, 2.2), W('conduit_straight_back', -2.2, -4.8, 3.9), W('junction_box_left', -4.8, -3.4, 2.5),
+    P('hose_coil', .4, 1.8, {}), S('barrel_metal_olive', 3.9, .2, .5), P('wrench', 1.4, 1.2, {}),
   ],
   shed: [
-    T('toolbox_open', -3.5, -1.4, 1.7), T('hammer', -3.7, -2.5, 1.7), P('crowbar', -.9, -.8, { prop: 1, id: 'shed_crowbar', W: 1.35 }),
+    T('toolbox_open', -3.3, -1.1, 1.7), T('hammer', -3.6, -2.4, 1.7), P('crowbar', -.9, -.8, { prop: 1, id: 'shed_crowbar', W: 1.35 }),
     S('barrel_metal_rust', 4.0, .0, .5), P('extension_cord_coil', 1.7, -2.0, {}),
-    P('crate_wood_closed', 3.4, 2.9, { solid: [1.0, 1.0], id: 'shed_crate' }), P('spare_parts_pile', 1.0, 3.6, {}), W('fuse_box_back_open', -1.4, -4.7, 2.3), W('lamp_wall_left_on', -4.7, .6, 3.0),
+    P('crate_wood_closed', 3.4, 2.9, { solid: [1.0, 1.0], id: 'shed_crate' }), P('spare_parts_pile', 1.0, 3.6, {}), W('fuse_box_left_open', -4.7, 1.4, 2.3), W('lamp_wall_left_on', -4.7, -.5, 3.0),
   ],
   depot: [
     P('crate_wood_closed', 4.2, -1.8, { solid: [.85, .85], id: 'depot_crate' }), S('crate_stack', 6.6, 1.6, 1.0), S('barrel_metal_rust', 6.9, -1.4, .45), S('barrel_metal_olive', 6.6, -2.5, .45), S('pallet', 4.8, 4.1, 1.0),
-    P('gear_single', .6, 1.2, {}), P('spare_parts_pile', .8, -.6, {}), P('toolbox_open', -4.4, .6, {}), W('fuse_box_back_closed', 2.6, -5.2, 2.4), W('lamp_wall_back_on', -2.6, -5.2, 3.2),
+    P('gear_single', 1.1, 2.4, {}), P('spare_parts_pile', .9, -.4, {}), P('toolbox_open', -4.4, .6, {}), W('fuse_box_left_closed', -7.4, .4, 2.4), W('lamp_wall_back_on', -2.6, -5.2, 3.2),
   ],
   wtch: [
     S('crate_wood_open', 3.6, 3.0, 1.0), P('box_card_open', -3.8, .8, {}), P('binder_stack', -4.4, 1.6, {}), P('cup_tin', 1.3, 1.2, {}), W('lamp_wall_left_off', -5.1, .4, 2.8),

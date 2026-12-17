@@ -66,43 +66,55 @@ export function resolveSafeLandmarkPos(candX, candZ, { px = 112, pz = 36, riverD
 }
 
 /**
+ * Resolve all 4 Silvan off-trail landmark local coordinates upfront so forest.js
+ * can reserve open canopy clearings BEFORE scattering trees.
+ */
+export function resolveAllSilvanLandmarkSpots({ px = 112, pz = 36, trailAtX, riverD } = {}) {
+  return SILVAN_MICRO_LANDMARKS.map(def => {
+    const base = trailAtX(def.anchorX);
+    const [lx, lz] = resolveSafeLandmarkPos(base[0], base[1] + def.side * def.offset, {
+      px,
+      pz,
+      riverD,
+      side: def.side,
+    });
+    return { def, lx, lz };
+  });
+}
+
+/**
  * Build the 4 Silvan off-trail micro-landmarks into the forest scene group.
  * Returns { zones, update(t) } so forest.js can animate wind-fluttering tarp/ribbon
  * and expose acoustic proximity zones without touching any Lane A files.
  */
 export function buildSilvanLandmarks(ctx) {
-  const { T, grp, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced } = ctx;
+  const { T, grp, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced, spots } = ctx;
   const animated = [];
   const zones = [];
 
   const mkMat = (hex, extra = {}) => new T.MeshLambertMaterial(Object.assign({ color: hex }, extra));
-  const mConcrete = mkMat(0x6d706c);
-  const mRust = mkMat(0x5a3b2c);
-  const mPorcelain = mkMat(0xdcdad2);
+  const mConcrete = mkMat(0x7c807b);
+  const mRust = mkMat(0x6b4532);
+  const mPorcelain = mkMat(0xe8e5dc);
   const mWire = mkMat(0x1b1d20);
-  const mWood = mkMat(0x4c3a2b);
-  const mWoodWet = mkMat(0x3a2e23);
+  const mWood = mkMat(0x5e4733);
+  const mWoodWet = mkMat(0x46372a);
   const mAsh = new T.MeshBasicMaterial({ color: 0x1d1e1f, transparent: true, opacity: 0.72, depthWrite: false });
-  const mMug = mkMat(0x9aa4a6);
-  const mTarp = mkMat(0x465242, { side: T.DoubleSide });
-  const mAlum = mkMat(0x8c9296);
-  const mRibbon = mkMat(0xd6c86a, { side: T.DoubleSide });
-  const mStone = mkMat(0x9ca19c);
-  const mBrass = mkMat(0x9a7d3a);
+  const mMug = mkMat(0xb6c0c2);
+  const mTarp = mkMat(0x576950, { side: T.DoubleSide });
+  const mAlum = mkMat(0xa8afb4);
+  const mRibbon = mkMat(0xe5d46e, { side: T.DoubleSide });
+  const mStone = mkMat(0xb6bbb4);
+  const mBrass = mkMat(0xc4a14a);
 
-  for (const def of SILVAN_MICRO_LANDMARKS) {
-    const base = trailAtX(def.anchorX);
-    const [lx, lz] = resolveSafeLandmarkPos(base[0], base[1] + def.side * def.offset, {
-      px: PX - 5,
-      pz: PZ - 4,
-      riverD,
-      side: def.side,
-    });
+  const list = spots || resolveAllSilvanLandmarkSpots({ px: PX - 5, pz: PZ - 4, trailAtX, riverD });
+  for (const { def, lx, lz } of list) {
     const wx = OX + lx, wz = OZ + lz;
     addPlaced(lx, lz, 4.2);
 
     const g = new T.Group();
     g.position.set(wx, 0, wz);
+    g.scale.setScalar(1.35);
     grp.add(g);
 
     if (def.id === 'silvan_wnc01b') {
