@@ -4,7 +4,7 @@ import { loadImage } from './safe_img.js';
 const TYPES = {"apartment":{"district":"H","aspect":1.4423076923076923},"shop":{"district":"S","aspect":0.7968749999999999},"office":{"district":"T","aspect":0.7555555555555555},"warehouse":{"district":"I","aspect":0.3270676691729323},"ruin":{"district":"R","aspect":0.46956521739130436},"fuel":{"district":"M","aspect":0.23161764705882354},"cottage":{"district":"station","aspect":0.26666666666666666}};
 const FACES = ["front","back","left","right","roof"];
 const KINDS = {"H":["p1","p3","p4","p5","p7","p8","p12"],"S":["p11","p13","p14","p15","p17"],"T":["p1","p2","p3","p6","p7","p8"],"I":["p21","p22","p41","p42"],"R":["p25","p27"],"M":["p43","p44","p54"]};
-const CORE = {"p4":"apartment","p5":"apartment","p7":"apartment","p8":"apartment","p12":"apartment","p25":"ruin","p27":"ruin","p41":"warehouse","p42":"warehouse","p54":"fuel"};
+const CORE = {"p4":"apartment","p5":"apartment","p7":"apartment","p8":"apartment","p12":"apartment","p14":"shop","p15":"shop","p25":"ruin","p27":"ruin","p41":"warehouse","p42":"warehouse","p54":"fuel"};
 
 function selectArchitecture(k,district,lit,glare){
   if(lit?.length || glare?.length) return null;
