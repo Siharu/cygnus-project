@@ -10,6 +10,10 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 
 ## Implementation log
 
+### Near-ground fog after `4f796c4`
+
+The outdoor post shader in `src/env/light.js` takes three height samples along a short segment toward the camera. It uses the static light depth from `object_shadows.js` for shaded air and the existing roof mask for shelter. Keep the depthless ground fallback and clear-sky shaft gate. Review the Silvan marker at 09:00 clear, 13:00 mist and 16:00 cloudy, then the Overlook at 17:00 mist. Test camera motion on slopes and frame time on hardware before increasing sample count.
+
 ### Object shadows
 
 Lane A added local sun and moon shadows after `929e2d5`. The post pass uses scene depth from both camera types. Wrapped artwork should write depth on opaque pixels and use alpha testing for cutouts. A transparent overlay sees the depth behind it. Ground-level coverage fades below 0.38 world units above the player's ground elevation so the original stencil pass retains contact shadows.

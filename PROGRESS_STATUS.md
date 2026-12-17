@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- Lane A after `4f796c4` added depth-aware low fog and canopy attenuation of light shafts, with gentler daytime highlights. Reviewed Silvan and Overlook comparisons in /workspace/shade/air.jpg. 257 unit tests and 336 environment checks passed. Verify slope transitions and hardware cost next.
+
 - Lane A after `929e2d5` added [object shadows](ENVIRONMENT_2.0.md#object-shadows). Drifter and scenery cast into separate light views. WebGL2 depth-writing props and characters receive nearby sun and moon shadows. Silvan screenshots used a fixed frame with shade toggled. 257 unit tests and 336 environment checks passed across seven maps. A detached test box verified the proxy API at the marker. No production 5D wrapper was present. Next verify a wrapped model, static card alignment in strong wind and hardware frame time. Preserve existing stencil and interior paths.
 
 Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Codex resumed Lane A from `33fd693`. Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 completed the documentation sync and standalone journal artwork renderer. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.

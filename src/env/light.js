@@ -110,9 +110,9 @@ if (uAir.x > .5) {
     c*=1.-edge*(.13+.09*uAir.z)*(1.-keep);
     c+=wg*(.012+.006*uAir.z)*vec3(1.,.75,.49);
   }
-  // Approximate the near layer by intersecting a horizontal sheet with
-  // the view ray. Fade out above the horizon and around the player's feet.
-  // Distant terrain can still supply real height-dependent fog.
+  // Depthless terrain uses a ground intersection. For nearby visible surfaces
+  // sample only the air between the receiver and camera.
+  float airLight=1.;
   if(uAir.x==2. && uCldOct>1.){
     vec2 world=g0+gx*u.x+gy*u.y;
     float path=smoothstep(.18,.97,u.y);
@@ -127,6 +127,37 @@ if (uAir.x > .5) {
       world=uCP.xz+ray.xz*travel;
       path=.60*smoothstep(5.,30.,distanceToLayer)*smoothstep(-.055,.14,-ray.y);
     }
+    vec3 foot=vec3(world.x,uGndY,world.y);
+    vec3 towardEye=vec3(0.,1.,0.);
+    float local=uHasDepth?1.:0.;
+    if(uHasDepth){
+      if(uPer<.5) towardEye=normalize((uIV*vec4(0.,0.,-1.,0.)).xyz);
+      float depth=texture2D(uReceiverDepth,uv).r;
+      if(depth<1.){
+        vec4 hit=uIV*vec4(uv*2.-1.,depth*2.-1.,1.);
+        vec3 surface=hit.xyz/hit.w;
+        local=1.-smoothstep(26.,52.,distance(surface.xz,uCP.xz))*uPer;
+        foot=mix(foot,surface,local);
+      }
+    }
+    if(uPer>.5) towardEye=normalize(uCP-foot);
+    vec3 segment=towardEye*min(3.6,distance(foot,uCP));
+    world=(foot+segment*.35).xz;
+    float density=0.;
+    float shadeInAir=0.;
+    for(int j=0;j<3;j++){
+      vec3 pos=foot+segment*((float(j)+.5)/3.);
+      float low=1.-smoothstep(.35,3.2+uAir.y*1.6,pos.y-uGndY);
+      density+=low;
+      if(uObjectShade>.001 && low>.01){
+        vec3 q=(uFixedVP*vec4(pos,1.)).xyz*.5+.5;
+        float edge=max(abs(q.x-.5),abs(q.y-.5));
+        if(edge<.5) shadeInAir+=low*(1.-smoothstep(.39,.5,edge))*
+          smoothstep(.002,.005,q.z-texture2D(uFixedDepth,q.xy).r);
+      }
+    }
+    airLight=1.-.65*local*min(1.,uObjectShade*5.)*shadeInAir/max(.01,density);
+    path*=mix(1.,.18+.36*density,local);
     vec2 drift=world*vec2(.049,.082)-uCldOff*.72;
     float bank=.68*cfNoise(drift)+.32*cfNoise(2.3*drift+uCldOff*.21);
     // After the rain, streaks of humid air slip across low ground.
@@ -136,15 +167,16 @@ if (uAir.x > .5) {
     float strands=cfNoise(world*vec2(.075,.18)-uCldOff*1.42);
     float lifting=recovery*(.48+.52*strands)*(.6+.4*uDay);
     float wet=.035+.30*uAir.y+.14*uAir.w+.08*uAir.z;
+    path*=mix(.48,1.,water.z);
     float veil=path*wet*smoothstep(.18,.82,bank)*(1.-keep);
     vec3 air=mix(vec3(.11,.15,.24),vec3(.60,.73,.79),uDay);
     air=mix(air,vec3(.85,.53,.36),.56*uTwil);
-    c=mix(c,air*(1.-.39*uAir.z),veil);
+    c=mix(c,air*(1.-.39*uAir.z)*mix(.68,1.,airLight),veil);
     float ribbon=smoothstep(.24,.74,.68*bank+.32*strands);
     float glow=path*lifting*ribbon*(1.-keep);
     vec3 vapor=mix(vec3(.18,.28,.39),vec3(.72,.84,.86),uDay);
     vapor=mix(vapor,vec3(.99,.70,.42),uTwil*.76);
-    c=mix(c,vapor,.49*glow);
+    c=mix(c,vapor,.42*glow*airLight);
   }
   if(!room){
     // Frame the in-focus strip with cool corners and luminous midtones.
@@ -172,6 +204,9 @@ if (uAir.x > .5) {
     // Ease saturated light back into display range as a single RGB ratio.
     // Channel-wise clipping would turn the entire sunset into a white strip.
     float peak=max(stage.r,max(stage.g,stage.b));
+    // Roll back bright outdoor midtones without crushing night fill or lamp cores.
+    stage*=1.-.115*uDay*land*smoothstep(.19,.66,peak)*(1.-keep);
+    peak=max(stage.r,max(stage.g,stage.b));
     float excess=max(0.,peak-.78);
     stage*=1.-(excess*excess)/((.22+excess)*max(.001,peak));
     c=mix(stage,c,keep*.17);
@@ -192,7 +227,7 @@ if (uAir.x > .5) {
       energy+=gap*(1.-f)*smoothstep(.48,.78,tap.y);
     }
     vec3 sun=mix(vec3(1.,.94,.8),vec3(1.,.63,.3),uBeam.w);
-    c+=sun*(energy*.069*uBeam.z)*(1.-smoothstep(.34,.86,y));
+    c+=sun*(energy*.061*uBeam.z*airLight)*(1.-smoothstep(.34,.86,y));
   }
 }
 `;

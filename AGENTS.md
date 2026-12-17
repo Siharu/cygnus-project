@@ -96,7 +96,7 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 | Exposure | Lane B (Antigravity) | Integrated (save v4) | Verify warning, shelter recovery, v3→v4 migration |
 | Cleanup | Lane B (Antigravity) | C0/C1-prep/C2 done | Hold C1/C4 until Siharu answers the 3 asset questions |
 | E01–E03 | Lane A / integrator | Profiles, benchmark, local moisture integrated | Preserve contract; verify current branch |
-| E04–E05 | Lane A (Codex) | Local object shade, cloud receivers and leaf litter integrated in part | Review low plant recovery and GPU cost on hardware |
+| E04–E05 | Lane A (Codex) | Local fog, object shade, cloud receivers and leaf litter integrated in part | Review low plant recovery and GPU cost on hardware |
 | HUD / Logbook | Lane B (Gemini, active) | Compact status card; photo pipeline in progress; five curated PNGs rendered | Verify journal UI after wiring at `33fd693` |
 
 The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`.
