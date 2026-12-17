@@ -450,19 +450,9 @@ async function sighting(s,c,r,water,tod){
   cliff.update(24,c.position,s.fog.color,wx,clock);
   for(const o of group.children){
     if(o.isPoints&&o.material?.color){o.material.opacity*=.58;o.material.size*=.80;}
-    // The authored rope anchor (not the new guardrail) stands right beside the eye.
-    // Reuse the same dark weathered steel surface in this tool-only composition.
-    if(o.isMesh&&o.geometry?.type==='BoxGeometry'&&Math.abs(o.position.x-5.2)<.02&&o.position.z>-.8&&o.position.z<2&&o.position.y>.4&&o.position.y<1.2){
-      o.material=painted('rustSteel',o.position.y>.8?0x9da09a:0x717d7b);
-    }
     if(o.isSprite&&Math.abs(o.position.x+3)<.01&&Math.abs(o.position.z+239)<.01){o.material.opacity=.44;o.scale.set(3.4,3.4,1);}
   }
-  // Add the requested rusted rail at the actual ledge lip. Keep its
-  // center low enough that the valley remains the subject.
-  const rust=painted('rustSteel',0x9da39e),steel=painted('rustSteel',0x899b9e);
-  for(const x of [1998,2001,2004,2007,2010]){rod(s,V(x,0,2000.65),V(x,1.02,2000.65),.05,steel);box(s,x,.08,2000.65,.22,.16,.26,rust);}
-  box(s,2004,1.03,2000.65,12,.16,.13,rust);box(s,2004,.52,2000.65,12,.10,.085,steel);
-  for(const x of [1998,2001,2004,2007,2010]){box(s,x,1.02,2000.65,.14,.19,.17,steel);for(const yy of [.52,1.04])mesh(s,new T.SphereGeometry(.025,6,4),steel,x,yy,2000.73);}
+  // No guardrail: preserve the authored cliff lip and original rope anchor.
   for(let i=0;i<32;i++){const x=2004+(i%2?1:-1)*rand(r,1.8,6),z=rand(r,2000.8,2004.1);assetCard(s,c,i%3?'tall':'fern',x,0,z,rand(r,.44,1.1),0xa4b6a7);}
 }
 const setups={station,silvan,city,relay,sighting};

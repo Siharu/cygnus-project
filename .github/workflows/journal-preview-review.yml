@@ -25,20 +25,13 @@ jobs:
           if command -v google-chrome >/dev/null; then export CHROMIUM_PATH="$(command -v google-chrome)"; fi
           node --check tools/journal_scenes.js
           node --check tools/render_journal_scenes.mjs
-          JOURNAL_OUT="$PWD/review/journal" node tools/render_journal_scenes.mjs sighting city relay
-      - uses: actions/download-artifact@v4
-        with:
-          name: journal-perspective-review
-          run-id: 49973084809
-          github-token: ${{ github.token }}
-          path: previous-review
+          JOURNAL_OUT="$PWD/review/journal" node tools/render_journal_scenes.mjs sighting
       - name: Stage exact preview PNGs on isolated branch
         run: |
-          cp previous-review/journal/{station,silvan}.png assets/game/journal/
-          cp review/journal/{sighting,city,relay}.png assets/game/journal/
+          cp review/journal/sighting.png assets/game/journal/sighting.png
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/game/journal/{station,silvan,sighting,city,relay}.png
+          git add assets/game/journal/sighting.png
           git commit -m "art: stage reviewed journal preview images"
           git push origin HEAD:work/journal-perspective-review-2026-12-17
       - uses: actions/upload-artifact@v4
