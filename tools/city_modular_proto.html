@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Different Sky — architecture review</title>
+<style>
+html,body{margin:0;background:#1c252d;color:#d9d5ca;font:14px system-ui;height:100%;overflow:hidden}header{height:72px;box-sizing:border-box;padding:10px 16px;background:#171e24;display:flex;align-items:center;gap:16px;flex-wrap:wrap}strong{font-weight:600;letter-spacing:.04em}small{color:#9da8a5}select,button{background:#303a40;color:#eee9df;border:1px solid #52605e;padding:7px 9px;border-radius:4px}#view{width:100%;height:calc(100% - 72px);display:block}#status{position:absolute;bottom:12px;left:16px;color:#c5c8c1;background:#171e24b8;padding:8px}canvas{image-rendering:pixelated}
+</style>
+<header><div><strong>A DIFFERENT SKY / ARCHITECTURE</strong><br><small>Actual game face textures + runtime modular geometry</small></div>
+<label>Building <select id="building"><option value="all">All seven</option></select></label>
+<label>View <select id="camera"><option value="iso">Game angle</option><option value="eye">Eye level</option><option value="roof">Roof</option><option value="back">Rear</option></select></label>
+<label>Light <select id="light"><option value="neutral">Texture review</option><option value="overcast">Overcast tint</option><option value="dusk">Dusk tint</option></select></label>
+</header><canvas id="view"></canvas><div id="status">Loading the original PNGs…</div>
+<script src="../lib/three.min.js"></script>
+<script type="module">
+import {TYPES,loadArchitecture,createModularBuilding} from '../src/station/city_modular.js';
+const T=window.THREE,cv=document.querySelector('#view'),status=document.querySelector('#status'),sel=document.querySelector('#building'),mode=document.querySelector('#camera'),light=document.querySelector('#light');
+const ren=new T.WebGLRenderer({canvas:cv,antialias:false,preserveDrawingBuffer:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setClearColor(0x34434a);
+const sc=new T.Scene();sc.fog=new T.FogExp2(0x34434a,.008);
+const ground=new T.Mesh(new T.PlaneGeometry(120,100),new T.MeshBasicMaterial({color:0x383b39}));ground.rotation.x=-Math.PI/2;ground.position.y=-.03;sc.add(ground);
+const reference={
+ apartment:[5.2,7.5,3.0],shop:[6.4,5.1,3.65],office:[13.5,10.2,8.3],warehouse:[13.3,4.35,9.4],ruin:[11.5,5.4,6.8],fuel:[13.6,3.15,8.2],cottage:[10.5,2.8,5.9]
+};
+const positions=[[-18,9],[-6,9],[9,9],[25,9],[-15,-10],[2,-10],[18,-10]];
+const atlas=await loadArchitecture(T),meshes=new Map();
+let i=0;for(const id of Object.keys(TYPES)){const [w,h,d]=reference[id],mesh=createModularBuilding(T,atlas,id,{w,h,d});if(!mesh)continue;const [x,z]=positions[i++];mesh.position.set(x,0,z);mesh.userData.home=mesh.position.clone();sc.add(mesh);meshes.set(id,mesh);const opt=document.createElement('option');opt.value=id;opt.textContent=id;sel.append(opt);}
+let angle=Math.PI/4,zoom=1,drag=null;
+const palettes={neutral:[1,1,1,0x34434a],overcast:[.83,.87,.94,0x414b55],dusk:[.91,.75,.67,0x323746]};
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight;ren.setSize(w,h,false);const all=sel.value==='all',p=palettes[light.value];ren.setClearColor(p[3]);sc.fog.color.setHex(p[3]);
+ for(const [id,m] of meshes){m.visible=all||id===sel.value;m.position.copy(all?m.userData.home:new T.Vector3());m.material.color.setRGB(...p.slice(0,3));}
+ const target=new T.Vector3(all?3:0,all?2.6:(meshes.get(sel.value)?.userData.meshHeight||5)*.45,all?0:0),dist=all?70:Math.max(...reference[sel.value])*3;
+ const ar=w/Math.max(1,h),camera=mode.value==='eye'?new T.PerspectiveCamera(47,ar,.1,240):new T.OrthographicCamera(-dist*.32*ar/zoom,dist*.32*ar/zoom,dist*.32/zoom,-dist*.32/zoom,.1,240);
+ let yaw=angle,pitch=mode.value==='roof'?1.47:Math.atan(1/Math.sqrt(2));if(mode.value==='back')yaw+=Math.PI;
+ if(mode.value==='eye'){const reach=dist*.52/zoom;camera.position.set(target.x+Math.sin(yaw)*reach,1.68,target.z+Math.cos(yaw)*reach);target.y=all?2.6:Math.min(target.y,3.8);}
+ else camera.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*dist,target.y+Math.sin(pitch)*dist,target.z+Math.cos(yaw)*Math.cos(pitch)*dist);
+ camera.lookAt(target);ren.render(sc,camera);
+ status.textContent=meshes.size+'/7 loaded · '+mode.options[mode.selectedIndex].text+' · Drag to rotate, wheel to zoom · Standalone review (not game post-processing)';
+}
+for(const el of [sel,mode,light])el.addEventListener('change',()=>{zoom=1;angle=Math.PI/4;draw()});
+cv.addEventListener('pointerdown',e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag===null)return;angle+=(e.clientX-drag)*.009;drag=e.clientX;draw()});
+cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(3,zoom*Math.exp(-e.deltaY*.001)));draw()},{passive:false});
+window.addEventListener('resize',draw);draw();window.previewReady=meshes.size===7;
+</script></html>
