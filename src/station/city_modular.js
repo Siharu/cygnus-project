@@ -9,10 +9,10 @@ export const ARCH_TYPES = {
   apartment: { district: 'H', hScale: 0.88, roof: 'flat' },
   shop:      { district: 'S', hScale: 0.80, roof: 'flat' },
   office:    { district: 'T', hScale: 0.94, roof: 'flat' },
-  warehouse: { district: 'I', hScale: 0.72, roof: 'gable-z', eaveRatio: 70 / 92 },
+  warehouse: { district: 'I', hScale: 0.72, roof: 'gable-z', eaveRatio: 141 / 170 },
   ruin:      { district: 'R', hScale: 0.68, roof: 'flat' },
   fuel:      { district: 'M', hScale: 0.62, roof: 'flat' },
-  cottage:   { district: 'station', hScale: 0.68, roof: 'gable-x', eaveRatio: 45 / 69 },
+  cottage:   { district: 'station', hScale: 0.68, roof: 'gable-x', eaveRatio: 0.66 },
 };
 
 // Map legacy isometric building sprite keys (city_layout.js / city_expand.js) -> 3D hybrid building types.
@@ -202,6 +202,144 @@ export function buildGableGeometry(T, { eaveRatio = 0.76, ridgeAxis = 'z', overh
   return geo;
 }
 
+// Normalized [u0, v0, u1, v1, h, matKind] rooftop extrusions matching each flat roof.png
+// u: left->right (0..1), v: top->bottom of PNG (0..1), h: height as fraction of building unit height
+const ROOF_DETAILS = {
+  shop: {
+    parapet: { t: 0.045, h: 0.045 },
+    boxes: [
+      [0.55, 0.39, 0.83, 0.72, 0.13, 'metal'], // main HVAC louver unit
+      [0.71, 0.22, 0.79, 0.40, 0.075, 'metal'], // exhaust duct behind HVAC
+      [0.86, 0.08, 0.94, 0.19, 0.11, 'metal'], // north cylindrical vent cap
+      [0.86, 0.75, 0.94, 0.86, 0.11, 'metal'], // south cylindrical vent cap
+      [0.885, 0.18, 0.915, 0.76, 0.055, 'metal'], // connecting roof pipe
+    ],
+  },
+  apartment: {
+    parapet: { t: 0.05, h: 0.04 },
+    boxes: [
+      [0.49, 0.16, 0.80, 0.45, 0.11, 'metal'], // rooftop AC fan housing
+      [0.68, 0.72, 0.81, 0.86, 0.085, 'metal'], // electrical junction box
+      [0.86, 0.33, 0.92, 0.80, 0.05, 'metal'], // conduit pipe along right parapet
+    ],
+  },
+  fuel: {
+    parapet: { t: 0.06, h: 0.055 },
+    boxes: [
+      [0.59, 0.13, 0.84, 0.39, 0.14, 'metal'],  // rooftop HVAC unit (top-right)
+      [0.21, 0.60, 0.36, 0.76, 0.12, 'metal'],  // turbine roof vent (bottom-left)
+      [0.35, 0.66, 0.64, 0.70, 0.045, 'metal'], // horizontal vent pipe
+      [0.61, 0.38, 0.64, 0.68, 0.045, 'metal'], // vertical pipe leg to HVAC
+    ],
+  },
+  ruin: {
+    parapet: { t: 0.06, h: 0.045 },
+    boxes: [],
+  },
+  office: {
+    parapet: { t: 0.035, h: 0.035 },
+    boxes: [
+      [0.05, 0.10, 0.30, 0.38, 0.055, 'concrete'], // stepped roof slab NW
+      [0.52, 0.10, 0.84, 0.50, 0.065, 'concrete'], // stepped roof penthouse NE
+      [0.14, 0.50, 0.44, 0.82, 0.05, 'concrete'], // stepped roof block SW
+    ],
+  },
+};
+
+/**
+ * Build a unit (-0.5..+0.5) flat-roof building BufferGeometry with extruded 3D parapet walls
+ * and UV-matched 3D rooftop equipment (HVAC units, vents, ducts, pipes).
+ * Material groups: [0:right, 1:left, 2:roof, 3:bottom, 4:front, 5:back, 6:rooftopMetal, 7:rooftopConcrete].
+ */
+export function buildFlatRoofGeometry(T, detailCfg) {
+  const pos = [];
+  const norm = [];
+  const uv = [];
+  const groups = [];
+
+  function addGroup(matIndex, fn) {
+    const start = pos.length / 3;
+    fn();
+    const count = pos.length / 3 - start;
+    if (count > 0) groups.push({ start, count, materialIndex: matIndex });
+  }
+
+  function pushTri(a, b, c, n, ua, ub, uc) {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    norm.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
+    uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
+  }
+
+  function pushQuad(bl, br, tr, tl, n, ubl, ubr, utr, utl) {
+    pushTri(bl, br, tr, n, ubl, ubr, utr);
+    pushTri(bl, tr, tl, n, ubl, utr, utl);
+  }
+
+  // Base 5 visible faces of the building box
+  // 0: right (+x)
+  addGroup(0, () => pushQuad([0.5, -0.5, 0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5], [1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]));
+  // 1: left (-x)
+  addGroup(1, () => pushQuad([-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5], [-1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]));
+  // 4: front (+z)
+  addGroup(4, () => pushQuad([-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5], [0, 0, 1], [0, 0], [1, 0], [1, 1], [0, 1]));
+  // 5: back (-z)
+  addGroup(5, () => pushQuad([0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5], [0, 0, -1], [0, 0], [1, 0], [1, 1], [0, 1]));
+
+  // Collect all raised rooftop volumes (parapet edges + rooftop boxes)
+  const extras = [];
+  if (detailCfg?.parapet) {
+    const { t, h } = detailCfg.parapet;
+    extras.push([0, 0, 1, t, h, 'concrete']);         // north parapet
+    extras.push([0, 1 - t, 1, 1, h, 'concrete']);     // south parapet
+    extras.push([0, t, t, 1 - t, h, 'concrete']);     // west parapet
+    extras.push([1 - t, t, 1, 1 - t, h, 'concrete']); // east parapet
+  }
+  for (const b of detailCfg?.boxes || []) extras.push(b);
+
+  // 2: main roof deck + UV-matched top caps of every extruded parapet & rooftop unit
+  addGroup(2, () => {
+    // Base flat roof surface (y = 0.5)
+    pushQuad([-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
+    // Raised top faces using exact roof.png UVs so pixel-art louvers/fans/parapet tops align 1:1
+    for (const [u0, v0, u1, v1, dh] of extras) {
+      const x0 = u0 - 0.5, x1 = u1 - 0.5, z0 = v0 - 0.5, z1 = v1 - 0.5, y = 0.5 + dh;
+      pushQuad(
+        [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0],
+        [0, 1, 0],
+        [u0, 1 - v1], [u1, 1 - v1], [u1, 1 - v0], [u0, 1 - v0]
+      );
+    }
+  });
+
+  // 6 & 7: extruded vertical sides for rooftop metal units (6) and concrete parapets (7)
+  function pushBoxSides(matIdx, kind) {
+    addGroup(matIdx, () => {
+      for (const [u0, v0, u1, v1, dh, k] of extras) {
+        if (k !== kind) continue;
+        const x0 = u0 - 0.5, x1 = u1 - 0.5, z0 = v0 - 0.5, z1 = v1 - 0.5;
+        const y0 = 0.5, y1 = 0.5 + dh;
+        // +z side
+        pushQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], [0, 0], [1, 0], [1, 1], [0, 1]);
+        // -z side
+        pushQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], [0, 0], [1, 0], [1, 1], [0, 1]);
+        // +x side
+        pushQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
+        // -x side
+        pushQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
+      }
+    });
+  }
+  pushBoxSides(6, 'metal');
+  pushBoxSides(7, 'concrete');
+
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  for (const g of groups) geo.addGroup(g.start, g.count, g.materialIndex);
+  return geo;
+}
+
 /**
  * Load all 6 city building turnaround face sets (30 PNGs) and build shared 6-face
  * MeshLambertMaterial arrays (1 material set per building type, NearestFilter pixel crispness).
@@ -210,6 +348,8 @@ export async function loadModularArchitecture(T, baseUrl) {
   const cityTypes = ['apartment', 'shop', 'office', 'warehouse', 'ruin', 'fuel'];
   const matsByType = {};
   const bottomMat = new T.MeshLambertMaterial({ color: 0x101318, fog: true });
+  const rooftopMetalMat = new T.MeshLambertMaterial({ color: 0x454950, fog: true });
+  const rooftopConcreteMat = new T.MeshLambertMaterial({ color: 0x525156, fog: true });
 
   await Promise.all(cityTypes.map(async typeId => {
     const faceMats = {};
@@ -230,7 +370,7 @@ export async function loadModularArchitecture(T, baseUrl) {
         fog: true,
       });
     }));
-    // Three.js BoxGeometry material order: [+x (right), -x (left), +y (roof), -y (bottom), +z (front), -z (back)]
+    // Material order: [0:+x(right), 1:-x(left), 2:+y(roof), 3:-y(bottom), 4:+z(front), 5:-z(back), 6:roofMetal, 7:roofConcrete]
     matsByType[typeId] = [
       faceMats.right,
       faceMats.left,
@@ -238,6 +378,8 @@ export async function loadModularArchitecture(T, baseUrl) {
       bottomMat,
       faceMats.front,
       faceMats.back,
+      rooftopMetalMat,
+      rooftopConcreteMat,
     ];
   }));
 
@@ -249,6 +391,8 @@ export async function loadModularArchitecture(T, baseUrl) {
       geomByType[typeId] = buildGableGeometry(T, { eaveRatio: cfg.eaveRatio, ridgeAxis: 'z' });
     } else if (cfg?.roof === 'gable-x') {
       geomByType[typeId] = buildGableGeometry(T, { eaveRatio: cfg.eaveRatio, ridgeAxis: 'x' });
+    } else if (ROOF_DETAILS[typeId]) {
+      geomByType[typeId] = buildFlatRoofGeometry(T, ROOF_DETAILS[typeId]);
     } else {
       geomByType[typeId] = unitBox;
     }
