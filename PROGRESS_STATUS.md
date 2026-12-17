@@ -2,6 +2,14 @@
 
 Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions and the **two-lane AI work split**. The initial integration merge ended at `18952c3` + wiring at `6f80060`. This is a review branch. Do not merge to `main`.
 
+## Environment 2.0 — start here
+
+- Read [the implementation log](ENVIRONMENT_2.0.md#implementation-log). E01 added the profile resolver, site sampler and registry-driven map IDs in `16e574e`. All 224 unit tests passed including five new tests. No gameplay or save changes.
+- E02 uses `node tools/env_benchmark.mjs --shots /tmp/env2-base` with a local game server on port 3000. Run browser jobs serially. The tool records seven shots for six scenes. Use the corrected runner, since the first draft reset wetness when clearing the Meadow storm.
+- E02 replay passed for seven captures at seed 314, 640×360. Rain stopped with 0.9987 global wetness in the Meadow. Observed software draw calls ranged from 48 in clearing to 713 in the city. Local evidence in /workspace/env2-final. Hardware cost is unmeasured.
+- E03 is next. Model local moisture history over existing WX wetness and test two sites under the same trace. Current site wetness reports global weather only. The sampler is consumed by the benchmark. Rendering and ecosystem integration are still pending.
+- Interior decision `2b2285b` supersedes the earlier lens notes below. Keep the subtler room lighting, with Drifter tint matching the room sprites.
+
 ## Lane A — Game-wide atmosphere (332814f, e57b7f5, cd25617, 574a4a3)
 
 - The reference-driven focus pass reuses the existing 25 colour and halo samples. Soft edges, warm highlights, blue night fill and a sharp play area apply to all game cameras. This approximates focus by screen height. It does not measure geometry depth. The final highlight curve preserves ratios to avoid clipping the sunset.

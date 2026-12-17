@@ -8,13 +8,34 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 
 [Start prompt](#start-prompt) · [First playable milestone](#first-playable-milestone) · [Architecture](#architecture) · [Parallel work board](#parallel-work-board) · [Art direction](#art-direction) · [Validation](#validation) · [Handoff](#handoff)
 
+## Implementation log
+
+**E01 · 16e574e** — [site.js](src/env/site.js) implements the profile resolver and point sampler. [Tests](tests/site.test.mjs) cover all maps, unknown IDs, zero overrides, malformed profiles, indoor sampling and overlapping zones. The shared hub remains unchanged. The current consumer is the benchmark. Gameplay integration and local moisture are still ahead.
+
+**E02 · benchmark** — [env_benchmark.mjs](tools/env_benchmark.mjs) captures a fixed route in a fresh browser, with two Meadow frames. Run from the repository root with a local game server on port 3000 and Playwright available. Use different output directories.
+
+```sh
+node tools/env_benchmark.mjs --shots /tmp/env2-base --seed 314
+node tools/env_benchmark.mjs --shots /tmp/env2-next --seed 314 --compare /tmp/env2-base/results.json
+```
+
+Compare checks scene identity, spawn, hour, weather, camera, tier, rain and mist. Compare images visually. Weather is staged for these shots. Clearing explicitly preserves storm wetness because loading a preset otherwise resets it. This only tests immediate recovery. Animation timing and performance counters can vary even with a fixed seed. Record the Git SHA with each run. The runner uses software rendering.
+
+### Runtime audit and integration contract
+
+- Clock and WX feed `updateEnv` in [env.js](src/env/env.js). Exposure samples the player before sky event callbacks. Cloud offsets advance at the end. Read the completed frame for other positions. Preserve the existing weather driver in `weather.js`, including global wetness and its 45 s uptake and 150 s drying time constants.
+- Call `resolveProfile(MAP_ENV[id])` once on load. The map entry stays immutable by convention. Profiles inherit numeric defaults. `climate` is reserved. Existing `forest` and proposed `temperate_forest` resolve alike. Use registered biome keys for production. Ground and acoustics are hints, not material collision data.
+- Call `sampleSite(profile, ENV, worldX, worldZ, reusableOut, indoor)` after ENV updates. Use a separate output for each retained sample. Pass indoor explicitly per emitter. Indoor samples suppress rain and wind. Wetness still reports global WX and must not be used as indoor floor wetness.
+- Existing roof and wind boxes from `exposure.js` are reused. Circular shelter overlays take the maximum, with linear feathering inward from their radius. They affect the site sample only. The storm renderer has its own wind fallback and packed shader zones. Check parity before authoring new production overlays. Never blindly multiply roof and player exposure twice.
+- E03 starts at the sample consumer. Add history in a separate testable module. Compare shaded and exposed sites with the same weather trace. Leave the existing global weather driver, player vitals and save schema alone. Validate 30/60 FPS, paused time, a dry interval and a return visit before using the data for rendering.
+
 ## Start prompt
 
 Copy this into a new session. Replace the assignment if you already have an owner for E01.
 
 ```text
 You are implementing Environment 2.0 for Siharu's A Different Sky.
-Assignment = E01 unless the user names another ticket. Work on one ticket.
+Assignment = E03 unless the user names another ticket. Work on one ticket.
 Read AGENTS.md, PROGRESS_STATUS.md and ENVIRONMENT_2.0.md on the latest
 feature/env-bundle. Check git status, recent commits, current owners and
 dependencies. Preserve local edits. Report your ticket, base SHA and write set.
@@ -137,7 +158,7 @@ This **illustrative extension** goes inside an otherwise valid registry entry. E
 
 ## Parallel work board
 
-All tickets below are **proposed and unclaimed** at this baseline. Existing features in the source table are starting points. Ticket IDs describe work, not permission to edit restricted files.
+Consult the implementation log for progress. Unstarted tickets are unclaimed. Existing features in the source table are starting points. Ticket IDs describe work, not permission to edit restricted files.
 
 | ID | Owner role and proposed write set | Needs | Deliverable and acceptance check |
 |---|---|---|---|
@@ -283,4 +304,4 @@ Known issues, dependencies and decisions for Siharu
 Next exact action, file and symbol
 ```
 
-**Recommended first assignment** — E01 and E02. Establish the baseline, then prove rain recovery in two biomes before multiplying species, weather types or rendering passes.
+**Recommended next assignment** — E03. Use the baseline to prove rain recovery in two biomes before multiplying species, weather types or rendering passes.

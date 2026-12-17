@@ -2,6 +2,10 @@
 
 Handoff for any AI agent working on this repo. Written 2026-12-09, handoff section updated 2026-12-16.
 
+## Environment 2.0
+
+Read [ENVIRONMENT_2.0.md](ENVIRONMENT_2.0.md) for the living world plan, worker assignments and runtime contract. Continue from the latest status in [PROGRESS_STATUS.md](PROGRESS_STATUS.md). Use [site.js](src/env/site.js) for local weather queries. Keep player exposure and the frozen ENV schema intact. Preserve the restored indoor look at `2b2285b`, including the room-specific focus, glow and Drifter tint.
+
 ## The project
 - **A Different Sky** (formerly Drifter's Tale): an atmospheric HD-2D exploration game at WNCORE Station 01.
 - Part of the **Cygnus Signal Series** (novel, games, ARG; 88.7 FM runs through all of them).
@@ -46,7 +50,7 @@ Siharu prefers the softer original overcast and mist. Reserve strong rays for br
 
 **Game-wide atmosphere** — New maps inherit `ATMOSPHERE_GLSL` through the existing game camera and post pass. Register map data in `MAP_ENV` and supply the usual camera, ground elevation and room state. Avoid map-ID branches for grading, darkening, near-ground mist or scattering. Tune shared response in `src/env/light.js` and source weather from ENV. Scene-specific geometry and true height-dependent effects stay local. Rooms retain authored lights and use the shared grade at reduced strength. The title bypasses it. The lightweight tier skips the extra noise and beam taps.
 
-**Art direction across the game** — Siharu supplied HD-2D lighting references. Keep sprites legible in a sharp band, foreground and distance soft, lamp highlights amber against cooler fill and low suns richly coloured. Tune the shared `FOCUS_GLSL` and `ATMOSPHERE_GLSL` in light.js. Focus is screen-space, so check player framing and bright foreground plants during traversal. Compare 18:30 cloudy Overlook, midnight station, misty Silvan and dusk cottage. Avoid clipping the entire sea white or adding a sharp band of fog across the Meadow.
+**Art direction across the game** — Siharu supplied HD-2D lighting references. Keep sprites legible in a sharp band, foreground and distance soft, lamp highlights amber against cooler fill and low suns richly coloured. Tune the shared `FOCUS_GLSL` and `ATMOSPHERE_GLSL` in light.js. The exterior focus effect is screen-space, so check player framing and bright foreground plants during traversal. Compare 18:30 cloudy Overlook, midnight station, misty Silvan and dusk cottage. Avoid clipping the entire sea white or adding a sharp band of fog across the Meadow.
 
 **Overlook review** — Siharu asked for a much stronger change after `424f1b1`. Keep the foreground cool and sheltered, with light catching the crowns and opening onto the city. Check that the drifting fog breaks around rooftops and leaves parts of the forest visible. The new `uBeam` pass samples bright openings in the rendered scene. It inherits the key light's weather envelope and turns off on the lowest tier. Check for streaks on camera movement, especially near bright leaves. Compare on a real GPU before increasing the sample count.
 
