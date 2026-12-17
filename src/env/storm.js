@@ -10,6 +10,7 @@
 import { getMapEnv, MAP_IDS } from './maps_env.js';
 import { sampleWindShelter as leeAt } from './exposure.js';
 import { cloudProjectUV } from './cloud_field.js';
+import { createLeafLitter } from './leaf_litter.js';
 import { windSway } from '../station/wind.js';
 
 export const MAX_DEBRIS_INSTANCES = 1200;
@@ -593,6 +594,7 @@ const TREE_KEY_RE = /tree|pine|banyan|sapling/;
  *  - tiny gust camera shake
  */
 export function createStormFx({ T, sc, FXK, weather = null }) {
+  const updateLeaves = createLeafLitter(T, sc, sampleGustWave, sampleWindShelter, weather);
   const fxEnabled = !FXK || FXK.ff > 0 || FXK.rn > 0 || FXK.mist > 0;
 
   // Pre-allocated scratch buffers (zero per-frame allocations)
@@ -908,6 +910,7 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
       _budgetOptions.density = densOpt;
       computeDebrisBudget(env, mapEnv, _budgetOptions, _budget);
 
+      const leaves = updateLeaves(dt, t, ctx, _budget, mapEnv, originX, originZ, gustTravel, effWind);
       if (_budget.visible) {
         gatherNearestTrees(mapId, cx, cz, ctx.spr, ctx.zone);
       }
@@ -915,7 +918,7 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
       if (weather && weather.stormHooks) {
         syncPayload.dt = dt;
         syncPayload.t = t;
-        syncPayload.activeCount = _budget.activeCount;
+        syncPayload.activeCount = _budget.activeCount - leaves;
         syncPayload.tierScale = _budget.tierScale;
         syncPayload.speedMul = _budget.speedMul;
         syncPayload.streak = _budget.streak;

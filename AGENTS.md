@@ -4,6 +4,8 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Environment 2.0
 
+Leaf litter — src/env/leaf_litter.js reads foliage sprites, shadow casters, wind cards and habitat.river. Keep the pool within the storm debris budget. Test with tests/leaf_litter.test.mjs.
+
 Cloud receivers — WebGL2 uses the resolved depth-stencil texture in light.js. Keep depth writes on for opaque and alpha-tested receivers. Check Silvan WNC-01B with broken clouds and verify both camera types with env_check. Leave stencil settings alone.
 
 Low sun reference — Compare Silvan WNC-01B at 06:30 and 18:30 clear. Check the path and lantern against shaded foliage. At cloudy noon advance ENV.cloud offsets with the camera fixed to review ground shadow travel. Keep the shared wind and sky field in sync.

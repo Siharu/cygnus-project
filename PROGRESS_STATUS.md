@@ -4,6 +4,8 @@ Continue from the tip of `feature/env-bundle`, not the historical snapshot branc
 
 ## Environment 2.0 — start here
 
+- Shared leaf litter implemented with one instanced pool, gust shedding, wet sticking, dry footsteps, obstacle catches and Silvan river drift. Canopy thinning is transient and visible only on sway sprites. Storm screenshots for seven maps in /workspace/shade/leaf*.png. Unit suite run, env_check in progress in /workspace/shade/env-leaf.log. Next verify long storms and hardware cost.
+
 - E04 cloud shadow receivers. The post pass reconstructs visible world positions from WebGL2 depth and projects along the current sun or moon direction. Clear depth and WebGL1 use the plane fallback. Transparent effects inherit the surface behind them. This change covers cloud shade only. Existing flat object shadows and stencil behavior are unchanged. Verified 238 unit tests, 336 environment checks and fixed-frame comparisons at Silvan WNC-01B. Check mobile GPU cost on hardware.
 
 - E04 follow-up on feature/env-bundle. Shared low sun shading reduces gold fill and bloom under shelter. Ground grain follows sun direction in wet.js. Passing clouds cool bright paths via the existing ground projection in light.js. This estimates shade on a plane and uses local exposure and biome canopy for shelter. Verified 237 unit tests and 336 environment checks across seven maps. Visual review at Silvan WNC-01B in /workspace/shade with staged cloud offsets. Next check open terrain and hardware frame time.

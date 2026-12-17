@@ -94,7 +94,20 @@ const bendOf = key => /tree|sapling/.test(key) ? .0115 : /bush|shrub|banana/.tes
 export function addSway(mat, key) {
   const bend = bendOf(key);
   if (!bend) return;
+  const sheds = /tree|banyan|sapling|bush|shrub|broadleaf|banana/.test(key);
+  if (sheds) mat.userData.leafLoss = { value: 0 };
   mat.onBeforeCompile = sh => {
+    if (sheds) {
+      // Stable clusters in texture space, limited to the crown. Leave trunks intact.
+      sh.uniforms.uLeafLoss = mat.userData.leafLoss;
+      sh.fragmentShader = 'uniform float uLeafLoss;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', `
+        #include <alphatest_fragment>
+        if (uLeafLoss > 0. && vUv.y > .48) {
+          vec2 cell = floor(vUv * 52.);
+          float patchId = fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+          if (patchId < uLeafLoss * .17 * smoothstep(.48,.8,vUv.y)) discard;
+        }`);
+    }
     sh.uniforms.uSwayT = time;
     sh.uniforms.uSwayW = wind;
     sh.uniforms.uWindDir = windDir;
@@ -126,7 +139,7 @@ export function addSway(mat, key) {
  }
  vec2 rotatedPosition;`);
   };
-  mat.customProgramCacheKey = () => 'sway3';
+  mat.customProgramCacheKey = () => sheds ? 'sway4-shed' : 'sway4';
 }
 
 export function windSway(t, strength, wdx = 0.82, wdz = -0.57, gust = 0.25, gPhase = null, storm = 0, originX = 0, originZ = 0) {
