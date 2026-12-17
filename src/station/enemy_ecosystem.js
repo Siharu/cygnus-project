@@ -3,6 +3,84 @@
 // Runs once per frame over the active map actors (<=12) and outputs lightweight per-actor
 // steering & state directives without mutating Three.js objects directly.
 
+// One-hop reactions to other creatures. Only direct perception can start
+// a pursuit. Search waypoints are snapshots of the disturbance.
+import { ENV } from '../env/env.js';
+import { ENEMY_PROFILES } from './enemy_roster.js';
+import { MAP_ENEMIES } from './enemy_spawns.js';
+import { buildSearchArc, hearR, inSafeZones, inSightCone, readEnv, sightRange } from './enemy_senses.js';
+
+const listeners = new Set(['skoth','jawie','disabled_blind','disabled_deaf','disabled_crippled']);
+export function createEcosystem() {
+  const history = new WeakMap();
+  let clock = 0;
+  return function update(actors, map, dt, environment, directives) {
+    if (!(dt > 0) || map !== 2) return;
+    clock += dt;
+    const zones = MAP_ENEMIES[map].safeZones;
+    let weather;
+    for (const source of actors) {
+      const profile = ENEMY_PROFILES[source.kind];
+      if ((source.mapId ?? map) !== map || source.mesh?.visible === false || !profile || profile.presenceOnly ||
+          profile.sightingOnly || source.kind === 'bloater') continue;
+      const state = history.get(source) || { ready:0, respond:0 };
+      history.set(source,state);
+      const struck = source.stun > 0;
+      const hunting = isHuntingState(source);
+      const impact = struck && !state.struck;
+      const signal = impact || (hunting && !state.hunting);
+      state.struck = struck;
+      state.hunting = hunting;
+      if (!signal || clock < state.ready || inSafeZones(source.x,source.z,zones)) continue;
+      state.ready = clock + 9;
+      weather ??= readEnv({env:environment});
+      if (weather.black > .3) continue;
+      let best, nearest = Infinity;
+      for (const other of actors) {
+        if (other === source || (other.mapId ?? map) !== map || other.mesh?.visible === false ||
+            !listeners.has(other.kind) || other.mem?.alert !== 'idle' ||
+            other.stun || other.atkT || other.retreat || history.get(other)?.respond > clock) continue;
+        const p = ENEMY_PROFILES[other.kind];
+        const mates = source.kind==='jawie' && other.kind==='jawie';
+        if (mates && source.pack !== other.pack) continue;
+        const distance = Math.hypot(source.x-other.x,source.z-other.z);
+        if (distance >= nearest || Math.hypot(source.x-(other.homeX??other.x),source.z-(other.homeZ??other.z)) > p.softLeash-5) continue;
+        const range = mates ? ECO_CFG.jawieRallyRadius :
+          other.kind==='disabled_blind' && isLoudCommotion(source) ? ECO_CFG.commotionRadius : Infinity;
+        if (distance>range) continue;
+        const audible = hearR(p.hear,{moving:true,run:true,rain:weather.rain,
+          wind:weather.windSpeed,thunder:weather.flash}) * (impact ? 1.65 : 1.25);
+        const visible = sightRange(p.sight,weather,{nightVision:p.nightVision});
+        if (distance > audible && !(visible > 0 && inSightCone(other.x,other.z,other.hx,other.hz,
+          source.x,source.z,visible,p.fovHalf).seen)) continue;
+        best = other;
+        nearest = distance;
+      }
+      if (!best) continue;
+      const receiver = history.get(best) || {ready:0};
+      receiver.respond = clock + 14;
+      history.set(best,receiver);
+      // One responder per disturbance. A wounded packmate draws a wider
+      // sweep on the far side of the noise, away from the direct approach.
+      const rally = !impact && source.kind==='jawie' && best.kind==='jawie' &&
+        source.mem?.hasLast!==false && Number.isFinite(source.mem?.lastX) && Number.isFinite(source.mem?.lastZ);
+      const x = rally ? source.mem.lastX : source.x, z = rally ? source.mem.lastZ : source.z;
+      if (inSafeZones(x,z,zones)) continue;
+      const dir = directives?.get(best);
+      if (dir) {
+        dir[rally ? 'rallyTarget' : 'distractPos']={x,z};
+        dir.ecoTag = rally ? 'pack_rally' : 'heard_commotion';
+      }
+      const sweeps = buildSearchArc(x,z,x-best.x,z-best.z,zones);
+      const flank = impact && best.pack && source.pack === best.pack;
+      Object.assign(best.mem,{alert:'search',warned:false,hasLast:true,lastX:x,lastZ:z,
+        searchT:impact ? 6 : 4,searchPhase:0,sweeps,sweepIdx:flank ? 1 : 0,lingerNoLosT:0});
+    }
+  };
+}
+
+const respond = createEcosystem();
+
 export const ECO_CFG = {
   // Pairwise soft separation so active creatures never stack into one unreadable sprite
   sepRadius: 1.85,
@@ -69,12 +147,12 @@ function isLoudCommotion(a) {
  */
 export function stepEcosystem(actors, dt = 0.016, ctx = {}) {
   const out = new Map();
-  if (!actors || actors.length === 0) return out;
+  if (!(dt>0) || !actors || actors.length === 0) return out;
 
   const active = [];
   for (let i = 0; i < actors.length; i++) {
     const a = actors[i];
-    if (!isActorActive(a)) continue;
+    if (!isActorActive(a) || ENEMY_PROFILES[a.kind]?.presenceOnly || ENEMY_PROFILES[a.kind]?.sightingOnly) continue;
     active.push(a);
     out.set(a, {
       pushX: 0,
@@ -99,12 +177,24 @@ export function stepEcosystem(actors, dt = 0.016, ctx = {}) {
     if (familyOf(a.kind) === 'jawie' && isHuntingState(a)) huntingJawies.push(a);
   }
   if (huntingJawies.length >= 2) {
+    // Distance ranking changes each frame. Keep flank sides stable by actor ID.
+    huntingJawies.sort((a,b)=>String(a.id).localeCompare(String(b.id)));
     for (let k = 0; k < huntingJawies.length; k++) {
       const dir = out.get(huntingJawies[k]);
       // Spread pack members symmetrically: -35deg, +35deg, 0deg...
       const slot = k % 3;
       dir.flankAngle = slot === 0 ? -ECO_CFG.jawieFlankRad : slot === 1 ? ECO_CFG.jawieFlankRad : 0;
       dir.ecoTag = 'pack_flank';
+      const a = huntingJawies[k];
+      if (a.mem?.hasLast && !playerInSafe) {
+        const dx=a.mem.lastX-a.x, dz=a.mem.lastZ-a.z;
+        const distance=Math.hypot(dx,dz);
+        const side=Math.sin(dir.flankAngle)*Math.min(1,Math.max(0,(distance-3)/4));
+        if (distance>3) {
+          dir.pushX -= dz/distance*side*2;
+          dir.pushZ += dx/distance*side*2;
+        }
+      }
     }
   }
 
@@ -176,31 +266,10 @@ export function stepEcosystem(actors, dt = 0.016, ctx = {}) {
       }
 
       // 4. Jawie pack rally: a hunting Jawie calls nearby idle/searching packmates
-      if (famA === 'jawie' && famB === 'jawie' && d < ECO_CFG.jawieRallyRadius) {
-        const huntA = isHuntingState(a);
-        const huntB = isHuntingState(b);
-        if (huntA && !huntB && (a.mem?.lastX != null || P)) {
-          dirB.rallyTarget = { x: a.mem?.lastX ?? P.x, z: a.mem?.lastZ ?? P.z };
-          dirB.ecoTag = 'pack_rally';
-        } else if (huntB && !huntA && (b.mem?.lastX != null || P)) {
-          dirA.rallyTarget = { x: b.mem?.lastX ?? P.x, z: b.mem?.lastZ ?? P.z };
-          dirA.ecoTag = 'pack_rally';
-        }
-      }
-
-      // 5. Sensory asymmetry: Blind Disabled is distracted by loud commotion from nearby hunters
-      if (a.kind === 'disabled_blind' && isLoudCommotion(b) && d < ECO_CFG.commotionRadius && !isHuntingState(a)) {
-        dirA.distractPos = { x: b.x, z: b.z };
-        dirA.ecoTag = 'heard_commotion';
-      } else if (b.kind === 'disabled_blind' && isLoudCommotion(a) && d < ECO_CFG.commotionRadius && !isHuntingState(b)) {
-        dirB.distractPos = { x: a.x, z: a.z };
-        dirB.ecoTag = 'heard_commotion';
-      }
     }
 
-    // 6. Menace Pacing Valve (anti-camping): if a hunter lingers within 12m of an unseen player for >=10s,
-    // force a temporary retreat patrol so tight alleys and doorways never soft-lock.
-    if (P && !playerInSafe && isHuntingState(a)) {
+    // Standard actors already use the sensory ladder's confirmation timer.
+    if (P && !playerInSafe && isHuntingState(a) && a.mem?.seenNow != null && !(a._retreatCd>0)) {
       const pd = Math.hypot(P.x - a.x, P.z - a.z);
       const hasLos = !!(a.mem?.seenNow || a.mem?.heardNow);
       if (pd <= ECO_CFG.lingerDist && !hasLos) {
@@ -223,5 +292,6 @@ export function stepEcosystem(actors, dt = 0.016, ctx = {}) {
     }
   }
 
+  if (!playerInSafe) respond(active,active[0]?.mapId ?? 2,dt,ctx.env ?? ENV,out);
   return out;
 }
