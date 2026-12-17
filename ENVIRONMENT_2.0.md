@@ -9,6 +9,11 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 [Start prompt](#start-prompt) · [First playable milestone](#first-playable-milestone) · [Architecture](#architecture) · [Parallel work board](#parallel-work-board) · [Art direction](#art-direction) · [Validation](#validation) · [Handoff](#handoff)
 
 ## Implementation log
+### Storm recovery after `4841c79`
+
+The session moisture clock stores intercepted rain and disturbance per biome. Drips draw from nearby foliage in one instanced batch, limited to 24 or 18% of the current particle allowance, whichever is smaller. They follow wind and gravity, stop at terrain height and require rain and sway effects. Existing wet-ground and low-fog responses continue as the canopy drains.
+
+Heavy rain delays wildlife returns. Squirrels become eligible first, followed by birds and moths. Distance, light and individual timers still apply. Firefly brightness fades back with recovery. Frog activity keeps its own rain response. No wildlife spawns, save fields or audio loops added. Next observe natural transitions at night and check the cost on hardware.
 
 ### Near-ground fog after `4f796c4`
 

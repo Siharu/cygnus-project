@@ -138,6 +138,8 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
       sh.scale.setScalar(shR); sh.renderOrder = 1; sh.frustumCulled = false; sh.visible = false; grp.add(sh);
     }
     const c = Object.assign({ kind, s: make(kind, opts), sh, t: Math.random() * 6, gone: 0, y: 0, fi: 0 }, o);
+    // Stable individual return times without drawing extra gameplay randomness.
+    c.returnAt = ({squirrel:.56,bird:.32,moth:.16}[kind] ?? 1) + .14*((list.length*.618)%1);
     list.push(c); return c;
   };
 
@@ -216,7 +218,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
     },
     bird(c, dt, e, d) {
       const th = nearestThreat(c, e, d);
-      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && e.rain < .35 && Math.hypot((c.gx ?? c.hx) - e.P.x, (c.gz ?? c.hz) - e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = c.hy || 0; c.state = c.home || 'peck'; } return false; }
+      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && !(e.disturbance > c.returnAt) && e.rain < .35 && Math.hypot((c.gx ?? c.hx) - e.P.x, (c.gz ?? c.hz) - e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = c.hy || 0; c.state = c.home || 'peck'; } return false; }
       if (c.state == 'ready') { c.next -= dt; frame(c, 3, c.left); if (c.next <= 0) c.state = 'fly'; return true; }
       if (c.state == 'fly') {
         const wPush = Math.max(0, (e.wind || 1) - .8) * .65;
@@ -272,7 +274,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
     },
     squirrel(c, dt, e, d) {
       const th = nearestThreat(c, e, d);
-      if (c.state == 'gone') { c.gone -= dt; const h = c.ends[c.at]; if (c.gone <= 0 && e.rain < .65 && Math.hypot(h[0] - e.P.x, h[1] - e.P.z) > 24) { c.x = h[0]; c.z = h[1]; c.state = 'sit'; c.next = rand(2, 8); } return false; }
+      if (c.state == 'gone') { c.gone -= dt; const h = c.ends[c.at]; if (c.gone <= 0 && !(e.disturbance > c.returnAt) && e.rain < .65 && Math.hypot(h[0] - e.P.x, h[1] - e.P.z) > 24) { c.x = h[0]; c.z = h[1]; c.state = 'sit'; c.next = rand(2, 8); } return false; }
       const run = (to, flee) => { c.state = 'run'; c.at = to; c.flee = flee; c.alertT = 0; c.left = faces(c.ends[to][0] - c.x, c.ends[to][1] - c.z); };
       if ((th.d < 5.2 || e.rain > .7) && !(c.state == 'run' && c.flee)) {
         const far = Math.hypot(c.ends[0][0] - th.x, c.ends[0][1] - th.z) > Math.hypot(c.ends[1][0] - th.x, c.ends[1][1] - th.z) ? 0 : 1;
@@ -300,7 +302,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
       return true;
     },
     moth(c, dt, e) {
-      if (e.rain > .48 || (e.lampFactor !== undefined && e.lampFactor < .22)) return false;
+      if (e.disturbance > c.returnAt || e.rain > .48 || (e.lampFactor !== undefined && e.lampFactor < .22)) return false;
       if ((e.flash || 0) > .35) c.scatter = .8;
       c.scatter = Math.max(0, c.scatter - dt);
       c.a += dt * c.sp * (1 + c.scatter * 1.4);

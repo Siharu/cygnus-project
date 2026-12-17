@@ -73,3 +73,23 @@ test('one reused GPU shelter mask follows world offsets and clears on travel', a
   updateGroundAir(T,0,dry,1);
   assert.ok(Math.abs(at(1094,0)-.65)<.005);
 });
+
+test('canopy runoff and wildlife disturbance fade before deep moisture',()=>{
+  const m=createMoisture();
+  m.step(60,storm);
+  const forest=m.state(1);
+  assert.ok(forest.canopyWater>.99 && forest.disturbance>.99);
+  m.step(15,dry);
+  assert.ok(forest.disturbance<.56 && forest.disturbance>.46);
+  assert.ok(forest.canopyWater>.3);
+  m.step(100,dry);
+  assert.ok(forest.canopyWater<.06 && forest.disturbance<.01);
+  assert.ok(forest.open[1]>.15);
+});
+
+test('drizzle wets foliage without triggering storm recovery',()=>{
+  const m=createMoisture();
+  m.step(15,weather(.25));
+  assert.ok(m.state(0).canopyWater>0);
+  assert.equal(m.state(0).disturbance,0);
+});

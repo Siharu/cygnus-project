@@ -1,3 +1,4 @@
+import { createCanopyDrips } from './canopy_drips.js';
 // Local, transient litter. One draw, no physics bodies or save state.
 import { moisture } from './moisture.js';
 
@@ -114,6 +115,7 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   sc.add(mesh);
   weather?.fxMeshes?.push(mesh);
+  const drip=createCanopyDrips(T,sc,weather);
   const site={};
   const pose=new T.Object3D(), color=new T.Color();
   const pool=Array.from({length:MAX},()=>({life:0}));
@@ -126,6 +128,7 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
     mesh.visible=false;
     if(map===undefined && (!budget.visible || !P)) return 0;
     if(map!==ctx.map || !budget.visible || !P){
+      drip(0,ctx,near,0,0);
       for(const s of all) if(s.loss) s.loss.value=0;
       for(const p of pool) p.life=0;
       all=[]; near=[]; map=undefined; credit=refresh=0;
@@ -145,7 +148,8 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
       near=all.filter(s=>(s.x-P.x)**2+(s.z-P.z)**2<radius**2 && Math.abs(s.y-y)<14);
       for(const s of near) s.shelter=shelterAt(s.x,s.z,biome);
     }
-    if(!near.length && !mesh.count) return 0;
+    const runoff=drip(dt,ctx,near,moisture.state(map)?.canopyWater||0,Math.min(24,Math.floor(budget.activeCount*.18)));
+    if(!near.length && !mesh.count) return runoff;
     credit=Math.min(4,credit+dt*(.42+storm*15+speed*.45)*budget.tierScale);
     // When saturated, fade older loose litter ahead of the next gust.
     // Protect airborne and floating leaves. Prefer loose litter over catches.
@@ -198,6 +202,6 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
     if(n){
       mesh.visible=true; mesh.instanceMatrix.needsUpdate=true; mesh.instanceColor.needsUpdate=true;
     }
-    return n;
+    return n+runoff;
   };
 }

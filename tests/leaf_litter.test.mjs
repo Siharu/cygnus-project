@@ -149,3 +149,22 @@ test('local film controls footing even when regional wetness differs',()=>{
   moveLeaf(p,.02,0,ctx,1,true);
   assert.equal(p.state,'air');
 });
+
+test('canopy drops require wet crowns, respect the cap and clear when disabled',async()=>{
+  const {createCanopyDrips}=await import('../src/env/canopy_drips.js');
+  const sc=new T.Scene(),ctx=context(),run=createCanopyDrips(T,sc);
+  ctx.env.wind.speed=1;
+  const trees=[{x:3,y:0,z:4,h:8,w:4,shelter:0}];
+  const advance=(water,cap=6)=>run(.05,ctx,trees,water,cap);
+  for(let i=0;i<40;i++) assert.equal(advance(0),0);
+  ctx.env.wx.rain=1;
+  for(let i=0;i<40;i++) assert.equal(advance(1),0);
+  ctx.env.wx.rain=0;
+  let peak=0;
+  for(let i=0;i<60;i++) peak=Math.max(peak,advance(1));
+  assert.ok(peak>0 && peak<=6);
+  assert.ok(sc.children[0].instanceMatrix.array.slice(0,16).every(Number.isFinite));
+  ctx.rain=false;
+  assert.equal(advance(1),0);
+  assert.equal(sc.children[0].visible,false);
+});
