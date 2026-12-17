@@ -8,7 +8,7 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Relay interior art
 
-The radio desk, both swivel chairs and transmitter cabinet use src/station/relay_models.js. Keep the fixed isometric projection, original PNGs, authored collisions and room tint. These meshes use projected UVs for the gameplay view only. Test both chair orientations and equipment glows before expanding the set.
+All three control desks, both swivel chairs, the transmitter cabinet and the open, closed and battery racks use src/station/relay_models.js. Keep the fixed isometric projection, original PNGs, authored collisions and room tint. These meshes use projected UVs for the gameplay view only. Test both chair orientations and equipment glows before expanding the set.
 
 ## Environment 2.0
 

@@ -2,12 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {LAYOUT} from '../src/station/interior_layout.js';
+import {fitDefs} from '../src/station/iso_fit.js';
 import {relayGeometry} from '../src/station/relay_models.js';
 const T=createRequire(import.meta.url)('../lib/three.min.js');
 
-for(const name of ['desk_radio','office_chair','transmitter_cabinet']){
+const defs={...LAYOUT.DEFS};
+fitDefs(defs);
+for(const name of ['desk_radio','office_chair','transmitter_cabinet','desk_corner','desk_monitors','rack_open','rack_closed','battery_rack']){
   test(name+' preserves source pixels through the relay camera',()=>{
-    const def=LAYOUT.DEFS[name];
+    const def=defs[name];
     for(const flip of [false,true]){
       const g=relayGeometry(T,name,def,flip);
       const {position:p,uv,normal}=g.attributes;
@@ -27,5 +30,5 @@ for(const name of ['desk_radio','office_chair','transmitter_cabinet']){
   });
 }
 test('unconverted assets retain the sprite path',()=>{
-  assert.equal(relayGeometry(T,'desk_corner',LAYOUT.DEFS.desk_corner),null);
+  assert.equal(relayGeometry(T,'stairs_up',defs.stairs_up),null);
 });

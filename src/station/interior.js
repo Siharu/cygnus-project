@@ -92,10 +92,8 @@ export function createInterior(T, sc, IX, IZ, sol) {
     const [kind, x, z, y, size, c, op] = g;
     const m = new T.SpriteMaterial({ map: glowTex, color: new T.Color(c[0], c[1], c[2]), blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false });
     const s = new T.Sprite(m); s.scale.set(size, size, 1); s.position.set(x, y, z); s.frustumCulled = false; R.add(s);
-    // Lift only the two equipment glows along the isometric sightline.
-    // Their former billboard anchors now lie inside solid cases.
-    if ((R===rooms[0] && kind==='mon' && x===-.4) ||
-        (R===rooms[1] && kind==='led' && x===.1)) s.position.addScalar(1.15);
+    // Move the painted equipment glows forward along the fixed sightline.
+    if ((R===rooms[0] && kind==='mon') || (R===rooms[1] && kind==='led')) s.position.addScalar(1.15);
     return { s, m, kind, op, ph: Math.random() * 9 };
   };
   // ---------- supply props (one-use pickups) ----------

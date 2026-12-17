@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- After `1f4212d` — Corner console, three-monitor desk, open and closed equipment racks and battery rack now use the relay mesh system. All 279 unit tests passed. Eight targeted captures covered both rooms at noon and midnight in clear and storm conditions. Compare /workspace/shade/console-comparison.png and console-night.png. Keep the affine fit for desk_monitors.
+
 - Relay pilot after `2584223` — Radio desk, both office chairs and transmitter cabinet use fixed-view projected meshes. Original art and collision layout preserved. 274 unit tests and eight targeted room captures passed. See /workspace/shade/relay-final-compare.png and relay-night.png. Review before extending to corner console and racks.
 
 - Lane A after `fb0fdb5` — Low mist, debris and spray respect roof height and authored shelter. Modular wind shadows soften visible streaks and spray. 270 unit tests, 336 environment checks and 8 air-cover probes per WebGL version passed. Local captures /workspace/shade/sheltered{storm,black}.png and /workspace/shade/check-cover.mjs. Next profile mobile frame cost and review close camera views near doorways.
