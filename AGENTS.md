@@ -4,7 +4,7 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Environment 2.0
 
-Read [ENVIRONMENT_2.0.md](ENVIRONMENT_2.0.md) for the living world plan, worker assignments and runtime contract. Continue from the latest status in [PROGRESS_STATUS.md](PROGRESS_STATUS.md). Use [site.js](src/env/site.js) for local weather queries. Keep player exposure and the frozen ENV schema intact. Preserve the restored indoor look at `2b2285b`, including the room-specific focus, glow and Drifter tint.
+Read [ENVIRONMENT_2.0.md](ENVIRONMENT_2.0.md) for the living world plan, worker assignments and runtime contract. Continue from the latest status in [PROGRESS_STATUS.md](PROGRESS_STATUS.md). Use [site.js](src/env/site.js) for raw site conditions and `moisture.sample` in [moisture.js](src/env/moisture.js) for local ground water. The main loop already advances moisture, so rendering and audio consumers must only read it. Keep player exposure and the frozen ENV schema intact. Preserve the restored indoor look at `2b2285b`, including the room-specific focus, glow and Drifter tint.
 
 ## The project
 - **A Different Sky** (formerly Drifter's Tale): an atmospheric HD-2D exploration game at WNCORE Station 01.
