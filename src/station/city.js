@@ -18,6 +18,7 @@ import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_ex
 import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 import { loadImage } from './safe_img.js';
+import { loadModularArchitecture, resolveModularType } from './city_modular.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -44,7 +45,10 @@ export async function buildCity(ctx, progress = () => {}) {
   files.p33 = 'city/sign_unknown.png';
   for (const [id] of L.SUPPLIES) files[id] = 'game/props/' + id + '.png';
   const img = {}; let done = 0; const keys = Object.keys(files);
-  await Promise.all(keys.map(async k => { img[k] = await load(url(files[k]), k); progress(.05 + .55 * ++done / keys.length, 'Reading the streets…'); }));
+  const [MOD] = await Promise.all([
+    loadModularArchitecture(T, url),
+    ...keys.map(async k => { img[k] = await load(url(files[k]), k); progress(.05 + .55 * ++done / keys.length, 'Reading the streets…'); }),
+  ]);
   // everything that can fail has loaded: only now is anything added to the world
   for (const k in CAT) { img[k] = straighten(retouch(img[k], k), k); if (++done % 12 === 0) await frame(); }
   progress(.64, 'Drawing the shadows in…');
@@ -106,18 +110,24 @@ export async function buildCity(ctx, progress = () => {}) {
     // lot lines (see city_layout.js): push that side of the footprint against the line
     if (typeof x === 'string') x = +x.slice(1) + (x[0] === 'e' ? -a / 2 : a / 2);
     if (typeof z === 'string') z = +z.slice(1) + (z[0] === 's' ? -b / 2 : b / 2);
-    const c = (a + b) / 2 * .4082 / h + m.gap;
-    const s = sprite(k, x, z, h, w, flip ? 1 - m.ax : m.ax, c, Math.abs(a - b) / 2, flip);
-    fadeable(s);
+    const modType = resolveModularType(k);
+    if (modType) {
+      const mesh = MOD.createBuilding(modType, { wx: OX + x, wz: OZ + z, a, b, h, flip });
+      if (mesh) grp.add(mesh);
+    } else {
+      const c = (a + b) / 2 * .4082 / h + m.gap;
+      const s = sprite(k, x, z, h, w, flip ? 1 - m.ax : m.ax, c, Math.abs(a - b) / 2, flip);
+      fadeable(s);
+      for (const [u0, v0] of lit || []) {           // somebody left these windows on
+        const [u, v] = warped(k, u0, v0);
+        const p = viewPt(new T.Vector3(OX + x, 0, OZ + z), ((flip ? 1 - u : u) - s.center.x) * w, (1 - v - c) * h, 12);
+        windows.push({ glow: flare(p, 2.4, 0xffb060, .4), base: .4, ph: R() * 9 });
+      }
+      glare(s, k, c, flip);
+    }
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
     if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b });
-    for (const [u0, v0] of lit || []) {           // somebody left these windows on
-      const [u, v] = warped(k, u0, v0);
-      const p = viewPt(new T.Vector3(OX + x, 0, OZ + z), ((flip ? 1 - u : u) - s.center.x) * w, (1 - v - c) * h, 12);
-      windows.push({ glow: flare(p, 2.4, 0xffb060, .4), base: .4, ph: R() * 9 });
-    }
-    glare(s, k, c, flip);
     if (lit) { const fx = x + a * .5 + 1, fz = z + b * .5 + 1; lightAt(fx, fz, 0xffb060, .8, 10); pool(fx, fz, 9, 0xffa050, .16); }
   }
   for (const [k, x, z, f, lit] of L.BUILDINGS) building(k, x, z, !!f, lit);
