@@ -1,5 +1,8 @@
 # CLEANUP PLAN — do this FIRST (written 2026-12-16)
 
+> **Status note — 2026-12-17, source `0a17c45`:** C0/C1-prep/C2 were completed and integrated: 868 unused files quarantined, not deleted (historical crawl). C1/C4 and retention decisions remain on hold pending Siharu's approval. The newer city creature roster is integrated; keep enemy art, GLBs and Blender sources. Re-run manifest before any further asset change.
+
+
 Branch: `integration/wave2-merge`. Nothing here is deleted without Siharu's yes. Nothing here touches `main`. GLB companions (`assets/companion/final/shu.glb`, `Bimo.glb`) and their code are KEPT (opt-in `?glb`).
 
 Goal: find folders and files that sit around doing nothing or duplicate other files, so the repo is smaller and the atmosphere work starts on a clean base.

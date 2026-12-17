@@ -3,7 +3,16 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
-## Unreleased — feature/env-bundle
+## Unreleased — feature/env-bundle (through `0a17c45`, 2026-12-17)
+- Environment 2.0: map profile/site resolver, seeded scene benchmark, session-local surface film and saturation with shelter and recovery.
+- Shared sky and atmosphere across camera types; improved high/low sun contrast, moving cloud shade and WebGL2 depth-writing cloud receivers (ground-plane fallback preserved); subtler restored indoor grading.
+- Shared instanced leaf litter (`2b60d61`): gust shedding, wet sticking, footsteps, obstacle catches, Silvan river drift and transient canopy thinning.
+- Silvan off-trail micro-landmarks and procedural micro-life audio; furniture placement/visibility polish.
+- Enemy gates: no enemies on maps 0–1; non-city threat eligibility requires visiting map 2. Expanded city roster, memory/senses and progression intel; combat contact feedback with hit-stop, shake and recoil.
+- HUD: compact translucent status card, weather/status display and menu, viewport-responsive sizing (`e1ec989`). UI iteration ongoing.
+- Logbook: live Polaroid/graphite filter pipeline (`4ea5bd0`), optional eye-level render path (`9cb4a66`), curated PNG priority and automatic capture limited to perspective maps 3–6 (`0a17c45`). Curated mapping currently empty; procedural fallback remains. 216×135 JPEG, 24-entry cap; end-to-end persistence and sketch triggering not yet verified.
+- Added `tools/pixelize_asset.py`; retained cleanup quarantine and protected source assets. Added environment, enemy, progression and photo tests/tools. Save version remains 4.
+- Documentation sync only: no new test runs or claim of final visual approval; see `PROGRESS_STATUS.md` for recorded evidence and open checks.
 - Connected lighting, moving storm fronts, room weather, sound, the field chart and creature senses to the same environment state. Added atmosphere quality in Display settings.
 - Added wetness, warmth, shelter and recovery. Save format 4 migrates older saves.
 - Added creature memory, patrols outside the safe station boundary, and a non-attacking seafront sighting.

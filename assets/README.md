@@ -1,5 +1,8 @@
 # `assets/` Inventory
 
+> **Inventory reconciliation (2026-12-17, `0a17c45`):** Existing per-folder counts and crawl results below are the C2 snapshot, not a new runtime crawl. The current Git tree contains 1,218 files under `assets/` (including this README), 95,310,002 bytes. Preserve GLBs, Blender sources, enemy art and quarantine until Siharu approves retention decisions.
+
+
 Maintained per `CLEANUP_PLAN.md` (Section 1d). Runtime verification: `tools/unused_assets.py` + `tools/asset_manifest.txt`. Byte-identical duplicate audit: `docs/DEDUPE_LIST.md`.
 
 ## Rules
@@ -17,7 +20,7 @@ Maintained per `CLEANUP_PLAN.md` (Section 1d). Runtime verification: `tools/unus
 | `assets/game/interior/` | **used** | 38 | 6.60 MB | 3 relay tower interiors (rooms 0–2; `interior.js`) + kit `README.md` |
 | `assets/game/furniture/` | **used** | 79 | 1.71 MB | Blender prop sprites across all 10 interiors + hub exteriors (`furniture.js`, `main.js`) + `manifest.json` |
 | `assets/game/props/` | **used** | 17 | 0.31 MB | Collectible supplies & Field Bag icons (`story/items.js`, `story/icons.js`, `interior*.js`, `city.js`) |
-| `assets/game/journal/` | **used** | 3 | 0.14 MB | Logbook paper spreads & page flip (`story/paper.js`; `story/art.js` optional slot) |
+| `assets/game/journal/` | **used** | 3 | 0.14 MB | Logbook paper spreads & page flip (`story/paper.js`; `story/art.js` curated PNG mapping supported, currently empty; live captures stored in story state, not asset files) |
 | `assets/game/critters/` | **used** | 5 | <0.01 MB | Ambient wildlife sprite strips (`critters.js`) |
 | `assets/city/` | **used** | 1 | 0.02 MB | `sign_unknown.png` (`city.js`, `main.js`) |
 | `assets/companion/` (`*.js`) | **used** | 8 | 0.09 MB | Shu & Bimo runtime, nav, brain, and 3D/sprite loaders |
@@ -27,7 +30,7 @@ Maintained per `CLEANUP_PLAN.md` (Section 1d). Runtime verification: `tools/unus
 | `assets/DRIFTER_POI_Asset_Library_v2/Individual_PNGs/` | **used** | 78 | 2.64 MB | City, cliff overlook, fence, and street lamp extracts (`city.js`, `cliff.js`, `fences.js`, `main.js`). Optional C1 move to `assets/game/poi/`. |
 | `assets/HUB/03_Checkpoint_Gate/` | **used** | 2 | 3.89 MB | Raised & lowered checkpoint gate (`checkpoint.js`). Optional C1 move to `assets/game/`. |
 | `assets/drifter_player_complete_animations_8d/` | **used (1 file)** | 1 | 0.30 MB | `drifter_player_roll_8d.png` (`assets.js:90`). Optional C1 move to `assets/game/player_roll.png`. |
-| `assets/enemies/spritesheets/` | **used + planned** | 72 | 7.97 MB | 4 sets active on map 2 (`skoth`, `glowbub`, `noire`, `bloater`); remaining 18 sets **planned (Agent 9 / `ENEMY_PLAN.md`, maps 0–6 & future Oldbones map)** |
+| `assets/enemies/spritesheets/` | **used + planned** | 72 | 7.97 MB | City roster expanded since the C2 crawl; see `enemy_roster.js` and `enemy_spawns.js` for actual usage. Maps 0–1 remain enemy-free; Oldbones is deferred. Refresh runtime manifest before changing assets. |
 | `assets/enemies/manifests/` | **planned** | 1 | 0.04 MB | `creatures_manifest.json` — enemy spec source for Agent 9 (`ENEMY_PLAN.md`) |
 | `assets/enemies/models_glb/` | **source only** | 19 | 10.02 MB | Creature GLB models for re-rendering / inspection. **Keep forever.** |
 | `assets/enemies/blender_source/` | **source only** | 19 | 30.08 MB | Creature `.blend` source files. **Keep forever.** |

@@ -1,5 +1,8 @@
 # HUD notes (branch feature/hud-redesign)
 
+> **Status note — 2026-12-17, source `0a17c45`:** Historical text-only wave-2 HUD notes. Current hud.css has a translucent compact weather/status card, exposure indicators and a responsive collapsible menu; the no-panel description below no longer reflects the active branch. Gemini Antigravity is actively iterating the HUD; final visual approval and fresh viewport checks remain pending.
+
+
 Files: `src/station/story/hud.css` (all HUD styling, tokens at the top), HUD parts of `story/ui.js` (`hudUpdate`, `#h-*`),
 one-line hooks in `main.js` (toast key label, signal class) and `compass.js` (overlap list).
 

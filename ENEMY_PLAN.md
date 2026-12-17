@@ -1,5 +1,8 @@
 # ENEMY PLAN — use all the creature art, more threats, enemies that don't give up (2026-12-16)
 
+> **Historical plan; superseded placement rules (2026-12-17, `0a17c45`):** Maps 0 and 1 are permanently enemy-free, including after visiting the city. Non-city threats require the city visit flag; maps 3–6 currently have empty spawn lists. City roster, memory/senses, Oldbones deferred, Ghuul presence and Aquatic seafront sighting remain as implemented. Gating assertions exist in tests/enemies.test.mjs. Combat contact timing, hit-stop, camera shake, recoil and hit feedback are implemented; playtest and audio review remain. Do not follow older map-0 outskirts or Silvan spawn proposals below. Use `AGENTS.md` and `PROGRESS_STATUS.md` for current assignments. Original design context is retained, not a request to restart the old branch.
+
+
 Agent 9. Branch `feature/env-enemies` from `integration/wave2-merge`. Siharu's feedback: map 0 has too few enemies, they give up too fast, and extra enemy sprites should be used, not left sitting in the repo.
 Design source of truth: `A_DIFFERENT_SKY_STORY_v0.3.md` section 17 (enemy table, senses, fairness, memory) and `assets/enemies/manifests/creatures_manifest.json`. Do not invent lore (the Ghuul "first one" truth stays undefined).
 

@@ -10,6 +10,14 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 
 ## Implementation log
 
+**Checkpoint 2026-12-17 · source `0a17c45`** — Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+
+E01 profile/site sampling and E02 reproducible benchmarks implemented. E03 session-local film/saturation and shelter mask implemented (no save persistence). E04 high/low sun readability and moving cloud shade: `6de75e2`, `1c08cf0`, `5d0e838`; depth-writing receivers in WebGL2 for both cameras, ground-plane fallback for clear depth/WebGL1. Transparent effects inherit the underlying surface. E05 partial: `2b60d61` shared instanced leaf litter, gust shedding, wet sticking, dry foot disturbance, obstacle catches and river drift. E06 partial: four Silvan micro-landmarks and procedural micro-life audio (`32805f5`). E07–E12 remain subject to ticket-by-ticket reconciliation. Preserve the interior look at `2b2285b` and stencil invariant.
+
+Verification: prior handoff reports 238 unit tests and 336 environment checks at the cloud-receiver revision; leaf-litter run had no final recorded matrix result. Current source tree contains 32 test files, not 32 test cases. No new execution was performed by this documentation pass. Rerun each test file, env_check, smoke, HUD check, enemy probe and audio review as relevant; real GPU/mobile performance, long storms, current indoor matrix and headphones remain open. Workspace screenshots/logs may not be available to another agent.
+
+The E04/E05 changes above are implemented in part, not a declaration that their full acceptance criteria have passed.
+
 **E01 · 16e574e** — [site.js](src/env/site.js) implements the profile resolver and point sampler. [Tests](tests/site.test.mjs) cover all maps, unknown IDs, zero overrides, malformed profiles, indoor sampling and overlapping zones. The shared hub remains unchanged. E03 now also consumes these profiles during play. Player exposure remains separate.
 
 **E02 · benchmark** — [env_benchmark.mjs](tools/env_benchmark.mjs) captures a fixed route in a fresh browser, with two Meadow frames. Run from the repository root with a local game server on port 3000 and Playwright available. Use different output directories.
@@ -39,7 +47,7 @@ Copy this into a new session. Replace the assignment if you already have an owne
 
 ```text
 You are implementing Environment 2.0 for Siharu's A Different Sky.
-Assignment = E04 unless the user names another ticket. Work on one ticket.
+Assignment = the remaining E04/E05 validation unless the user names another ticket. Work on one ticket; do not restart implemented work.
 Read AGENTS.md, PROGRESS_STATUS.md and ENVIRONMENT_2.0.md on the latest
 feature/env-bundle. Check git status, recent commits, current owners and
 dependencies. Preserve local edits. Report your ticket, base SHA and write set.
@@ -308,4 +316,4 @@ Known issues, dependencies and decisions for Siharu
 Next exact action, file and symbol
 ```
 
-**Recommended next assignment** — E04. Review key projection and occlusion in motion across camera types, then compare the six scenes. E05 and E06 can proceed independently with agreed file ownership.
+**Recommended next assignment (when Codex quota returns)** — resume E04/E05 validation: cloud receivers across camera types, long storms/leaf pool and hardware cost; continue only remaining acceptance items. E06 is partially implemented and should be reconciled with its owner. Do not restart E01–E03.

@@ -1,5 +1,8 @@
 # Environmental Storytelling and Landmark Specification — A Different Sky
 
+> **Status note — 2026-12-17, source `0a17c45`:** Implementation note: four Silvan off-trail micro-landmarks and procedural micro-life audio were integrated at 32805f5. Preserve the enemy-free Silvan rule. Remaining proposals and visual/audio checks are not presumed complete.
+
+
 > Saved 2026-12-16 from Gemini Neon world-design research.
 > **Canon note (important):** The player is the anonymous **Logbook Drifter**. **Shu** is a **black female tuxedo cat** (companion, early warning) and **Bimo** is a **dark brown jolly German Shepherd** (companion, area scout). Where the raw notes below say "Shu raises a hand / steps / cups a hand", read **the Drifter** (player); Shu reacts as a cat (ears back, low crouch, tail bristle, watching the treeline).
 

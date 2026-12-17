@@ -18,7 +18,6 @@
 
 <br>
 
-<img src="assets/drifter_player_complete_animations_8d/dodge_roll_preview.gif" alt="Drifter character dodge-roll animation preview" width="320">
 
 <sub>CHARACTER MOTION STUDY · SPRITE ANIMATION PREVIEW</sub>
 
@@ -29,6 +28,8 @@
 > **WNCORE CONTINUITY — 88.7 FM**
 >
 > *The signal reaches those who are still listening.*
+
+> **Development preview:** This README describes `feature/env-bundle` at source baseline `0a17c45` (2026-12-17). The public live deployment may still reflect an older branch. See [current development status](PROGRESS_STATUS.md).
 
 ## ▸ THE FIELD
 
@@ -68,7 +69,7 @@ The world runs on a real-time day cycle (it starts at dusk, 18:21, and a full da
 - **Cloud shadows** drift across the ground on the isometric maps.
 - **Weather** (clear, cloudy, mist, drizzle, rain, storm, black rain) changes light, fog, wind, wet ground and sound together.
 
-Details and known limits: [`docs/LIGHTING_AUDIT.md`](docs/LIGHTING_AUDIT.md). Next: dappled light through leaves and one shared lighting module for every map ([`NEXT_PLAN.md`](NEXT_PLAN.md)).
+Current architecture: shared `ENV` / `MAP_ENV`, local site and moisture sampling, shared sky and lighting, cloud shade on both camera types (depth receivers in WebGL2), and pooled leaf litter. See [`ENVIRONMENT_2.0.md`](ENVIRONMENT_2.0.md) and [`PROGRESS_STATUS.md`](PROGRESS_STATUS.md). Hardware review remains pending.
 
 ## ▸ VISUAL ARCHIVE
 
@@ -76,38 +77,28 @@ A look at the characters, environments, and sprite libraries behind the field bu
 
 ### Character animation
 
-<div align="center">
-  <img src="assets/drifter_player_complete_animations_8d/idle_preview.png" alt="Drifter idle animation preview" width="190">
-  &nbsp;&nbsp;
-  <img src="assets/drifter_player_complete_animations_8d/walk/drifter_player_walk_8d_preview.png" alt="Drifter eight-direction walk animation preview" width="280">
-  &nbsp;&nbsp;
-  <img src="assets/drifter_player_complete_animations_8d/swing_preview.png" alt="Drifter swing animation preview" width="190">
-</div>
-
-<div align="center">
-  <sub>IDLE</sub> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <sub>8-DIRECTION WALK</sub> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <sub>SWING</sub>
-</div>
+Runtime directional player atlases remain under `assets/game/`. The older standalone character preview images are no longer present at their former paths.
 
 ### Environment and world assets
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/DRIFTER_Foliage_Asset_Library_Wind_Animated_v2/Foliage_Asset_Contact_Sheet.jpg" alt="Drifter foliage contact sheet" width="100%">
+      <img src="_to_delete/assets/DRIFTER_Foliage_Asset_Library_Wind_Animated_v2/Foliage_Asset_Contact_Sheet.jpg" alt="Drifter foliage contact sheet" width="100%">
       <br><sub>FOLIAGE LIBRARY</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/DRIFTER_Terrain_Asset_Library_Animated_Grass_v2/Animated_Grass_Atlas_Preview.png" alt="Animated grass atlas preview" width="100%">
+      <img src="_to_delete/assets/DRIFTER_Terrain_Asset_Library_Animated_Grass_v2/Animated_Grass_Atlas_Preview.png" alt="Animated grass atlas preview" width="100%">
       <br><sub>WIND-ANIMATED GRASS</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/DRIFTER_Rock_Stone_Asset_Library/DRIFTER_Rock_Stone_Atlas_Preview.png" alt="Rock and stone asset atlas preview" width="100%">
+      <img src="_to_delete/assets/DRIFTER_Rock_Stone_Asset_Library/DRIFTER_Rock_Stone_Atlas_Preview.png" alt="Rock and stone asset atlas preview" width="100%">
       <br><sub>ROCK & STONE LIBRARY</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/DRIFTER_Building_Asset_Library/source_building_atlas.png" alt="Building asset atlas" width="100%">
+      <img src="_to_delete/assets/DRIFTER_Building_Asset_Library/source_building_atlas.png" alt="Building asset atlas" width="100%">
       <br><sub>BUILDING SPRITE LIBRARY</sub>
     </td>
   </tr>
@@ -117,17 +108,17 @@ A look at the characters, environments, and sprite libraries behind the field bu
   <summary><b>More location and interior assets</b></summary>
   <br>
   <div align="center">
-    <img src="assets/HUB/02_Standalone_Location_Packs/Collapsed_Building/Assets/DRIFTER_Collapsed_Building_Shell_Atlas_4x2_preview.jpg" alt="Collapsed building shell asset preview" width="48%">
-    <img src="assets/HUB/02_Standalone_Location_Packs/Collapsed_Building/Assets/DRIFTER_Collapsed_Building_Props_Atlas_3x2_preview.jpg" alt="Collapsed building prop asset preview" width="48%">
+    <img src="_to_delete/assets/HUB/02_Standalone_Location_Packs/Collapsed_Building/Assets/DRIFTER_Collapsed_Building_Shell_Atlas_4x2_preview.jpg" alt="Collapsed building shell asset preview" width="48%">
+    <img src="_to_delete/assets/HUB/02_Standalone_Location_Packs/Collapsed_Building/Assets/DRIFTER_Collapsed_Building_Props_Atlas_3x2_preview.jpg" alt="Collapsed building prop asset preview" width="48%">
     <br><sub>COLLAPSED BUILDING · SHELL AND PROPS</sub>
   </div>
 </details>
 
-> **Gameplay footage:** The live build is playable at [drifter-tale.vercel.app](https://drifter-tale.vercel.app). A recorded in-game GIF or screenshot has not yet been added to the repository; the animated image above is a character-sprite preview, not a gameplay capture.
+> **Gameplay footage:** Screenshots above show an earlier captured game build; the visual archive below/above contains source-art previews rather than live footage. The live site is [drifter-tale.vercel.app](https://drifter-tale.vercel.app).
 
 ## ▸ WHERE THE STORY STANDS
 
-The current build is **Act One, Part 1**. Part 2 will follow once a new area in Silvan is built.
+The development build is **Act One, Part 1**. Silvan now includes additional off-trail micro-landmarks; Part 2 remains future story work.
 
 ## ▸ WHAT YOU CAN EXPLORE
 
@@ -136,7 +127,7 @@ The current build is **Act One, Part 1**. Part 2 will follow once a new area in 
 | **WNCORE Station 01** | An isometric station grounds, relay mast, scattered buildings, roadblocks, and places worth investigating. |
 | **Relay Tower** | Three cutaway rooms: Control, Equipment, and Briefing. Each has its own layout, lighting, props, and points of interest. |
 | **Station Buildings** | Walk-in interiors for the utility shed, maintenance depot, water tower, watchtower, checkpoint booth, and collapsed building. |
-| **Silvan** | A separate forest region with a winding river, three bridges, a trail, eight examinable landmarks, lanterns, sun shafts, and river ambience. |
+| **Silvan** | A separate forest region with a winding river, three bridges, a trail, examinable landmarks, off-trail micro-landmarks, lanterns, sun shafts, and river/micro-life ambience. |
 | **???** (section 03) | A city with its name scraped off, reached by rope from the overlook at the end of the unmarked road. An overgrown walk leads into a shop street, fuel stop and market, supermarket, clinic, homes, an industrial yard and a square. Exteriors only. |
 | **The Grassland** | A meadow south of the station road, with four animated grass types and loose vegetation across the open ground. |
 
@@ -144,16 +135,17 @@ The current build is **Act One, Part 1**. Part 2 will follow once a new area in 
 
 - **Isometric world:** A sprite-based world rendered with Three.js r128 and a shared isometric camera.
 - **Environmental animation:** Grass cycles through sprite frames and responds to layered wind sway. Vegetation is flattened around the player to keep movement readable.
-- **Weather:** One weather state (clear to storm) carries across every map, with rain, wet ground, wind and sound that suit the surroundings (`src/station/weather.js`).
+- **Weather and environment:** shared weather, cloud field, key lighting, local moisture, shelter, storm effects, wind, pooled leaf litter and sound across maps (`src/env/`).
 - **Walk-in interiors:** Room layouts use camera-facing sprites, dedicated collision, lighting, and interaction points.
 - **Checkpoint gate:** A layered checkpoint scene separates the ground, booth, posts, and barrier arm; the gate has raised and lowered states.
-- **Live 3D companions:** Shu and Bimo are rigged 3D models (six clips each) drawn into the sprite world, with a sprite fallback.
-- **HUD:** words-only status, a folding objective, a vitals strip that only appears when food or water run low, a compass with waypoint markers. No panels or boxes.
+- **Companions:** Shu and Bimo use SpriteV2 by default. Rigged GLBs remain available via `?glb` / `?model3d`; sprite modes remain supported.
+- **HUD:** compact translucent weather/status card, responsive menu, contextual objectives, vitals and compass. The HUD is under active iteration.
 - **WNCORE terminal:** field reports, a Husk report, a forum that fills over time, factions, and messages that arrive on your next visit.
 - **Radio and discoveries:** Tune into WNCORE broadcasts, examine objects, and collect discoveries in the logbook.
 - **Supplies and vitals:** Ten one-use supplies are placed in the relay tower and six in the ??? city. FOOD and WATER meters drain over time and warn when low.
 
-<sub>Field note: low FOOD / WATER slows stamina recovery and dims the edges of the screen. Nothing more yet.</sub>
+- **Exposure and encounters:** wetness/warmth and shelter recovery, food/water penalties, city creature encounters and defensive hit feedback. Station and Silvan remain enemy-free.
+- **Logbook artwork:** automatic Polaroids on perspective map arrivals (3–6), curated PNG support and procedural fallback; graphite filter infrastructure and persistence verification are in progress.
 
 ## ▸ CONTROLS
 
@@ -164,6 +156,8 @@ The current build is **Act One, Part 1**. Part 2 will follow once a new area in 
 | `W A S D` | Walk |
 | `SHIFT` | Run |
 | `SPACE` | Swing |
+| `V` | Roll on open ground |
+| `T` | Note what I see |
 | `R` | Rest / stop |
 | `E` | Examine / interact, eat, or drink |
 | `TAB` | Open the logbook |
@@ -173,6 +167,8 @@ The current build is **Act One, Part 1**. Part 2 will follow once a new area in 
 | `N` | Open the field compass and set a waypoint |
 | `ESC` | Close the current panel |
 | `M` | Mute / unmute audio |
+| `H` | Help / controls |
+| Click companion | Companion interaction |
 
 ### Touch
 
@@ -185,7 +181,7 @@ The current build is **Act One, Part 1**. Part 2 will follow once a new area in 
 | Double-tap the left side | Rest |
 | Tap the top-right corner | Open the logbook |
 
-On `feat/story-act1`, the compass, Logbook, bag, chart, sneak and scout controls stay locked until the story reaches them.
+In story mode, the compass, Logbook, bag, chart, sneak and scout controls stay locked until the story reaches them.
 
 Portrait mobile screens automatically zoom the camera in so the player stays visible.
 
@@ -194,7 +190,7 @@ Portrait mobile screens automatically zoom the camera in so the player stays vis
 There is no build step. The game uses JavaScript modules, so serve the repository through a local web server rather than opening the HTML file directly.
 
 ```bash
-git clone https://github.com/Siharu/cygnus-project.git
+git clone --branch feature/env-bundle https://github.com/Siharu/cygnus-project.git
 cd cygnus-project
 npx serve .
 ```
@@ -208,8 +204,12 @@ cygnus-project/
 ├── index.html                  # Game entry point
 ├── vercel.json                 # Static deployment and routing
 ├── src/
+│   ├── env/                     # Shared environment, lighting, moisture, storm, leaf litter
 │   └── station/
-│       ├── main.js             # Game loop, player, overworld, HUD, audio
+│       ├── main.js             # Game loop, player, travel and shared integration
+│       ├── story/               # Story, HUD, Logbook, controls and field photos
+│       ├── enemies.js           # Creature runtime and contact feedback
+│       ├── enemy_spawns.js      # Encounter placement and story gating
 │       ├── assets.js           # Runtime asset map
 │       ├── meta.js              # Sprite metadata and world text
 │       ├── style.css            # Overlay and interface styling
@@ -233,6 +233,10 @@ cygnus-project/
 ├── scripts/
 │   └── city_catalog.py          # Measures city art and angle corrections, paints the ??? sign
 ├── city_sizes.json              # Real-world size reference for city assets
+├── tools/                       # Browser checks, benchmarks and asset tooling
+├── tests/                       # Node unit tests
+├── AGENTS.md                    # Worker rules
+├── PROGRESS_STATUS.md           # Live development handoff
 ├── CHANGELOG.md
 └── LICENSE
 ```
@@ -241,10 +245,10 @@ cygnus-project/
 
 The world is still being built. Current development targets include:
 
-- One shared lighting module for every map, with dappled light through leaves and cloud shadows everywhere (see [`NEXT_PLAN.md`](NEXT_PLAN.md)).
-- Deeper survival consequences for low FOOD / WATER.
-- Add usable medical items, a battery, flashlight, handheld radio, and extinguisher.
-- Place supplies and survival interactions in Silvan.
+- Review shared lighting, cloud receivers, leaf litter and material response on real hardware; continue the living-world tickets in [`ENVIRONMENT_2.0.md`](ENVIRONMENT_2.0.md).
+- Verify existing survival/exposure balance and recovery.
+- Expand survival-tool interactions where still missing; existing field lamp and inventory systems should be preserved.
+- Expand Silvan exploration and optional supplies without adding enemies.
 - Add walk-in interiors to the ??? city.
 - Expand environmental storytelling and the places available to explore.
 
@@ -254,7 +258,7 @@ The live field build is hosted as a static site on Vercel. The game is served fr
 
 **[drifter-tale.vercel.app →](https://drifter-tale.vercel.app)**
 
-Preview deployments are made for every pushed branch. The Vercel ignore file excludes Git metadata, legacy deployment material, and ZIP archives from the deployment upload. The source asset collections remain in the repository.
+Pushed branches can have preview deployments; this document does not establish the current production deployment. The Vercel ignore file excludes Git metadata, legacy deployment material, and ZIP archives from the deployment upload. The source asset collections remain in the repository.
 
 ## ▸ LICENSE
 

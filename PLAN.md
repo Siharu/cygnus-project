@@ -1,5 +1,8 @@
 # A DIFFERENT SKY — Foundation Plan
 
+> **Status note — 2026-12-17, source `0a17c45`:** Historical foundation plan. Tasks 1–2 were implemented; companion navigation and remaining performance issues need regression checks. City/overlook missing-image fallback exists in safe_img.js; automated smoke and environment checks exist. Do not merge to main without approval; use AGENTS.md and PROGRESS_STATUS.md for current work.
+
+
 > **For agentic workers:** work through this task by task (`superpowers:executing-plans` or `superpowers:subagent-driven-development`). Tick each box when it is done.
 
 **Goal:** make the existing maps stay fast and reliable before any new content.

@@ -1,5 +1,8 @@
 # Lighting audit (agent C takeover)
 
+> **Status note — 2026-12-17, source `0a17c45`:** Historical wave-2 audit; retain the original findings and stencil invariant. Current lighting is described in ENVIRONMENT_2.0.md and PROGRESS_STATUS.md; later shared cloud receivers and atmospheric changes supersede earlier limits.
+
+
 ## Root cause: no shadows on any map
 three.js only resets the stencil write mask when a material writes stencil. Several shadow materials (lighting.js shMat, main.js companion/player shadows) set `stencilWriteMask=0`. If one was last drawn in a frame, the next `clear()` did not wipe the stencil buffer, it filled with 1s, and every sprite shadow (`NotEqual ref 1`) was rejected. Fix: `fixStencilMask()` at loop start and before the reflection clear. This also explains C's "stencil issue" and the vanished player shadow.
 

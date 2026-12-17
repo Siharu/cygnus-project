@@ -1,5 +1,19 @@
 # Current handoff — feature/env-bundle
 
+## Live checkpoint — 2026-12-17
+
+Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+
+- Lane A: E01 profile/site sampling and E02 reproducible benchmarks implemented. E03 session-local film/saturation and shelter mask implemented (no save persistence). E04 high/low sun readability and moving cloud shade: `6de75e2`, `1c08cf0`, `5d0e838`; depth-writing receivers in WebGL2 for both cameras, ground-plane fallback for clear depth/WebGL1. Transparent effects inherit the underlying surface. E05 partial: `2b60d61` shared instanced leaf litter, gust shedding, wet sticking, dry foot disturbance, obstacle catches and river drift. E06 partial: four Silvan micro-landmarks and procedural micro-life audio (`32805f5`). E07–E12 remain subject to ticket-by-ticket reconciliation. Preserve the interior look at `2b2285b` and stencil invariant.
+- Lane B: Maps 0 and 1 are permanently enemy-free, including after visiting the city. Non-city threats require the city visit flag; maps 3–6 currently have empty spawn lists. City roster, memory/senses, Oldbones deferred, Ghuul presence and Aquatic seafront sighting remain as implemented. Gating assertions exist in tests/enemies.test.mjs. Combat contact timing, hit-stop, camera shake, recoil and hit feedback are implemented; playtest and audio review remain.
+- Active HUD: translucent weather/status card with responsive clamp sizing and collapsible menu; continue Gemini's ongoing review rather than treating appearance as final.
+- Logbook: `4ea5bd0` added live 216×135 JPEG field photos, Polaroid/graphite filters, a 24-image cap and record/location lookup; `9cb4a66` added an optional eye-level render path; `0a17c45` limits automatic Polaroids to arrivals on perspective maps 3–6 and prioritizes curated PNGs in `story/art.js`. The curated FILES mapping is empty at this baseline; procedural artwork remains fallback. Graphite trigger, save/load round-trip, capture timing and browser performance still need verification. Save format remains 4.
+- Verification: prior handoff reports 238 unit tests and 336 environment checks at the cloud-receiver revision; leaf-litter run had no final recorded matrix result. Current source tree contains 32 test files, not 32 test cases. No new execution was performed by this documentation pass. Rerun each test file, env_check, smoke, HUD check, enemy probe and audio review as relevant; real GPU/mobile performance, long storms, current indoor matrix and headphones remain open. Workspace screenshots/logs may not be available to another agent.
+- Cleanup: C0/C1-prep/C2 done; retention decisions remain open. Do not delete assets. Prior checkpoint/snapshot sections below are historical.
+
+**Next:** Gemini continues HUD/Logbook. Codex resumes from the environmental checkpoint after quota refresh. Both fetch the branch first and preserve the other lane's work.
+
+
 Continue from the tip of `feature/env-bundle`, not the historical snapshot branches. `AGENTS.md` has fetch instructions and the **two-lane AI work split**. The initial integration merge ended at `18952c3` + wiring at `6f80060`. This is a review branch. Do not merge to `main`.
 
 ## Environment 2.0 — start here
@@ -17,7 +31,7 @@ Continue from the tip of `feature/env-bundle`, not the historical snapshot branc
 - E02 replay passed for seven captures at seed 314, 640×360. Rain stopped with 0.9987 global wetness in the Meadow. Observed software draw calls ranged from 48 in clearing to 713 in the city. Local evidence in /workspace/env2-final. Hardware cost is unmeasured.
 - E03 · `b7e2f1d` tracks local surface film and saturation during a session. Read the Environment 2.0 implementation log before extending it. The new shared mask is built on travel from the registry. Keep `sampleSite` as the raw weather query and `moisture.sample` for local water. The 234 unit tests include 30/60 FPS equivalence, full and partial shelter, revisit, pause, drainage and texture reuse.
 - E03 verification passed 336 environment checks and the seven-capture route. A separate staged Meadow walk at 08:00 showed film 0.955 and saturation 0.842 after clearing, then 0.011 and 0.288 after advancing moisture another 450 s. Movement confirmed. See /workspace/rain/recovery.jpg and /workspace/rain/route/results.json. Software Chromium only.
-- E04 next. Check moving shadows, wet grass highlights and fog near object silhouettes on hardware. Remaining work includes depth-aware occlusion, per-material water response, actual runoff and long-term persistence. Keep existing indoor grading.
+- E04 follow-up: depth-aware cloud receivers now exist; other geometry-aware effects, material-specific water response, runoff and long-term persistence remain open. Check moving shadows, wet grass highlights and fog on hardware. Preserve indoor grading.
 - Interior decision `2b2285b` supersedes the earlier lens notes below. Keep the subtler room lighting, with Drifter tint matching the room sprites.
 
 ## Lane A — Game-wide atmosphere (332814f, e57b7f5, cd25617, 574a4a3)
@@ -55,15 +69,15 @@ Continue from the tip of `feature/env-bundle`, not the historical snapshot branc
 - For a visual comparison use Overlook at 15:00 overcast and 17:00 cloudy, then Meadow at 17:00 mist. Use a fresh browser profile with the same viewport and spawn. At 452cf51 the baseline needs the live vitals reference from 8913e28 for the frame to reach the shaft pass. Captures are in the task workspace under `/workspace/lane`, outside Git.
 - Next for Lane A is Siharu's on-device visual and frame-time review. Headless software rendering cannot establish the GPU budget. Leave Lane B work with its owner.
 
-## Lane B feedback and work list from the prior handoff
-2. **Lane B — Antigravity (Gemini / Claude): Enemies, Attack Feel & SFX, Audio, Exposure, Chart, Cleanup**
-   - **Enemy gating fix:** Remove all enemies from map 0 (relay station / first area) AND map 1 (Silvan). No enemies may appear outside the city until the player has visited/checked out the city (map 2).
-   - **Attack animation hit-feel & SFX:** Swinging currently doesn't feel like hitting anything. Add weighty swing + layered impact SFX (crowbar vs bare hand, pitch variance), brief hit-stop / micro-shake, contact spark/dust cue, and stronger recoil/flash synced to the swing impact frame.
-   - Update `tests/enemies.test.mjs`, run `enemy_probe.mjs`, `audio_levels.mjs`, and `smoke.mjs`.
+## Lane B — prior feedback reconciled
+
+Maps 0 and 1 are permanently enemy-free, including after visiting the city. Non-city threats require the city visit flag; maps 3–6 currently have empty spawn lists. City roster, memory/senses, Oldbones deferred, Ghuul presence and Aquatic seafront sighting remain as implemented. Gating assertions exist in tests/enemies.test.mjs. Combat contact timing, hit-stop, camera shake, recoil and hit feedback are implemented; playtest and audio review remain.
+
+Gemini's active HUD and Logbook work remains in progress. Run browser and audio checks before calling the combined build verified.
 
 Commands to re-run as needed (one Chromium job at a time):
 
-    node --test tests/*.test.mjs
+    for f in tests/*.test.mjs; do node --test "$f" || exit 1; done
     node tools/audio_levels.mjs
     node tools/env_check.mjs
     node tools/smoke.mjs

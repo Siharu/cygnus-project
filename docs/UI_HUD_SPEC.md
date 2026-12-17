@@ -1,5 +1,8 @@
 # UI and HUD Art-Direction and CSS Implementation Plan — A Different Sky
 
+> **Status note — 2026-12-17, source `0a17c45`:** Design reference, not a claim of implementation. Gemini Antigravity owns the active HUD iteration; current status and remaining checks are in AGENTS.md and PROGRESS_STATUS.md.
+
+
 > Saved 2026-12-16 from Gemini Neon UI/UX research. Reference spec for Lane B HUD & UI makeover (`src/station/story/hud.css`, `story.css`, `ui.js`).
 
 ## Dual-Surface Material System

@@ -1,7 +1,12 @@
 # A DIFFERENT SKY — Improvements Roadmap
 
+> **Current reconciliation (2026-12-17, `0a17c45`):** Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+>
+> Implemented: shared environmental foundation/lighting, local moisture, cloud receivers, partial leaf/ecology work, enemy gates/memory and contact feedback, smoke tooling. Active: HUD/Logbook. Remaining: hardware/visual/audio verification, unimplemented environment tickets, city interiors and story expansion. See `PROGRESS_STATUS.md` for live status.
+
+
 Living backlog of gameplay, world, visual, and technical improvements for **A Different Sky** (WNCORE Station 01).  
-Updated: 2026-12-15.
+Updated: 2026-12-17 (original wave notes retained).
 
 ---
 
@@ -31,7 +36,7 @@ Updated: 2026-12-15.
 
 ## Wave 2 — World & Scenic Depth (in progress on `feature/improvements-wave2`)
 
-- [ ] **New Scenic Landmark / Silvan Pocket**: Add a distinct area with its own identity (e.g. abandoned rail crossing or flooded ranger post in Silvan) before expanding Act One Part 2 story.
+- [ ] **New Scenic Landmark / Silvan Pocket**: Four smaller off-trail landmarks now exist; a larger distinct scenic area remains a separate proposal.
 - [ ] **Enterable City Interior**: Add 1–2 ruined city interiors (e.g., shuttered corner pharmacy / transit kiosk) with crowbar-pryable doors/lockers and field supplies.
 - [x] **Surface-Aware Footsteps & Zone Ambience**: Differentiate footstep audio across asphalt, puddles, wood floors, gravel, and forest earth.
   - Done: per-surface table in `main.js` (`STEP`, `ROOM_FLOOR`, `surface()`); wood/board rooms get a low thump and an occasional creak, hard rooms an echo; embankment is gravel, overlook rock, the city cliff trail earth. Indoor room tone plus leak drips in concrete rooms after rain. Untested by ear (headless).
@@ -45,10 +50,10 @@ Updated: 2026-12-15.
 ## Wave 2b — Agents (done, in `integration/wave2-merge`, 2026-12-15)
 
 - [x] **WNCORE steps 3-6** (agent A): Husk report, forum, factions, reporting flags. See CHANGELOG 2026-12-14.
-- [x] **HUD redesign** (agent B): words-only status, folding objective, vitals strip. See `docs/HUD_NOTES.md`.
+- [x] **HUD redesign** (historical wave 2): original text-only design was implemented, then superseded by a translucent status card and responsive menu. Gemini continues HUD work.
 - [x] **Sky lighting** (agent C + takeover): stencil shadow fix, sun arc, shadows on maps 3/6, sun-side falloff, shafts, dusk tail. See `docs/LIGHTING_AUDIT.md`.
 - [ ] Agent D (horizontal lines) skipped.
-- Next: see `NEXT_PLAN.md` (shared environment/shadow module, dappled canopy light, cloud shadows on all maps).
+- Next: use `ENVIRONMENT_2.0.md` and `PROGRESS_STATUS.md`; the shared environment and cloud shadows are already integrated.
 
 ---
 
@@ -60,7 +65,7 @@ Updated: 2026-12-15.
 - [x] **Resilient Map Asset Loading**: Missing non-critical images fall back cleanly without blocking a map load.
   - Done: `src/station/safe_img.js` (retry once, then a transparent canvas of the catalogued size, listed in `window.__missing`), used by `city.js` and `cliff.js`. Core assets in `main.js` already fell back; checkpoint and fences were already guarded. Verified with `node tools/smoke.mjs --block 'SRC-01*'` (20 files blocked, 18/18 stops clean; before the fix maps 2 and 3 failed). A blanked building is invisible but still solid.
 - [ ] **Modularize `src/station/main.js`**: Split world transitions, player controller, and atmospheric FX into focused ES modules.
-  - Started: sound effects (SFX table, footsteps by surface, breath, drips) moved to `src/station/sfx.js` with `pickSurface()` unit tests. Still to split: world transitions (`go`, `goB`, `travel`), player controller, atmospheric FX.
+  - Started: sound effects (SFX table, footsteps by surface, breath, drips) moved to `src/station/sfx.js` with `pickSurface()` unit tests. Atmospheric FX, touch, vitals and shared environment pieces were subsequently extracted. World transitions and player controller remain candidates.
 - [x] **Automated Multi-Map Smoke Test**: Headless Playwright script verifying maps `0`–`6` and all 10 interiors load with 0 console/page/WebGL errors.
   - Done: `node tools/smoke.mjs` (serves the repo itself; `--shots dir`, `--url`, `--block glob`). Also fails on 404s and failed local requests. Needs Playwright installed globally; not a game dependency.
 

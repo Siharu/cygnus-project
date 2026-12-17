@@ -1,4 +1,7 @@
 # A DIFFERENT SKY — MASTER BUNDLE (everything in one file)
+
+> **Status note — 2026-12-17, source `0a17c45`:** Historical 2026-12-16 consolidated specification; do not restart integration/wave2-merge or its original nine-agent assignments. Foundation, shared sky/light, chart, exposure, storm, enemy and cleanup work have since been integrated in feature/env-bundle. Current two-lane assignments and actual status: AGENTS.md and PROGRESS_STATUS.md. Map 0 and 1 are entirely enemy-free; non-city threats require a city visit. Preserve older acceptance criteria only where consistent with newer decisions.
+
 Written 2026-12-16 for Siharu / Haru Nexis Studio. Repo `Siharu/cygnus-project`, branch `integration/wave2-merge` (never `main` without his approval). Three.js r128, plain ES modules, no build step, no new dependencies.
 
 This file holds EVERYTHING decided and planned: how to run it, all decisions, cleanup, the atmosphere/lighting/weather/audio/interior/survival system, the map chart rework, enemies, and the paste-ready prompts for each parallel agent. The individual files still exist (`CLEANUP_PLAN.md`, `ATMOSPHERE_PLAN.md`, `ENEMY_PLAN.md`, `AGENT_PROMPTS_ATMOSPHERE.md`); this bundle is their concatenation plus the front sections below.

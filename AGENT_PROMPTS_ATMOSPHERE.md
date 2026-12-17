@@ -1,5 +1,8 @@
 # Agent prompts — atmosphere system (paste one per agent)
 
+> **Status note — 2026-12-17, source `0a17c45`:** Archived initial worker prompts. Do not paste these as current assignments. Follow AGENTS.md and PROGRESS_STATUS.md on feature/env-bundle; the original worker branches and snapshots are integrated. Codex is quota-paused; Gemini Antigravity is active on HUD and related work.
+
+
 Master plan: `ATMOSPHERE_PLAN.md` (read sections 3, 4, 5 first). Agent 0 lands first; 1-9 run in parallel. Each agent works on its own branch from `integration/wave2-merge`:
 
 | # | Branch |

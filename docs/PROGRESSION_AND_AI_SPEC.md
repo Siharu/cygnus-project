@@ -1,5 +1,8 @@
 # A Different Sky: Non-RPG Progression and Creature AI Design Specification
 
+> **Status note — 2026-12-17, source `0a17c45`:** Implementation note: city creature roster, memory/senses, city-visit gating, defensive contact feedback and field intel have code/tests; maps 0–1 remain enemy-free, maps 3–6 currently empty of enemy spawns. Full design acceptance, balancing and playtest remain open. See PROGRESS_STATUS.md.
+
+
 > Saved 2026-12-16 from Gemini Neon design research. Reference architecture for Lane B (Progression, Enemy AI, Combat Feel, Companion Trust, Logbook & Chart Hooks).
 
 This design specification defines a non-RPG progression architecture and a deterministic creature AI and counterplay framework for *A Different Sky*, structured for a solo developer working in vanilla JavaScript and Three.js r128 without a build step. Because the Drifter is a quiet observer rather than a combatant, progression replaces XP bars and weapon scaling with four interlocking axes—field knowledge, survival tooling, milestone-gated world escalation, and companion trust—so observation and preparation directly widen escape margins. Every active threat among the 18 sprited creature types (16 roaming or ambush variants plus Ghuul Specimen B and Aquatic as scripted/sighting-only presences) enforces a readable `≥1.5 s` pre-harm telegraph and supports non-violent avoidance, while crowbar strikes serve strictly to interrupt wind-ups and buy space to flee.

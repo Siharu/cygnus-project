@@ -1,5 +1,8 @@
 # Blender prop brief: A Different Sky
 
+> **Status note — 2026-12-17, source `0a17c45`:** Historical art work order, not a current instruction to branch from main. Furniture is placed in ten rooms; overlap/visibility polish landed at 7354466. Preserve existing art and verify remaining room issues before modeling replacements.
+
+
 A work order for a Claude session that has Blender. It makes the interior props this game is missing.
 Read all of Part 1 before modelling anything. Then run the prompts in Part 3 one at a time.
 

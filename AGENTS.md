@@ -1,5 +1,9 @@
 # AGENTS.md — start here
 
+> **Current handoff (2026-12-17):** Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+> [PROGRESS_STATUS.md](PROGRESS_STATUS.md) is the live implementation status. Older plans are historical acceptance/reference material, not instructions to restart their branches.
+
+
 Handoff for any AI agent working on this repo. Written 2026-12-09, handoff section updated 2026-12-16.
 
 ## Environment 2.0
@@ -52,6 +56,8 @@ To avoid file collisions and use each model's strengths while quotas refresh, wo
 
 #### Lane A — Codex (Astra 6.3): Atmosphere, Sky, Lighting, Storm FX, Interior Mood
 **Owns:** `src/station/cliff.js` (Overlook visuals), `tools/sky_proto.html`, `src/env/cloud_field.js`, `src/env/light.js`, `src/env/storm.js`, `src/env/interior_mood.js`, `src/station/city_sea.js` (sky shader), `src/station/atmos_fx.js`, `src/station/lighting.js`, `src/station/moon_shadow.js`, `src/station/wind.js`, `src/station/weather.js` (visual/particle sections ONLY), `src/station/interior.js`, `src/station/interiors_hub.js`, `tools/env_check.mjs`, `tools/interior_matrix.mjs`.
+
+**Quota pause:** Lane A is reserved for Codex's return. Preserve `src/env/leaf_litter.js`, `src/env/site.js`, `src/env/moisture.js` and `src/env/ground_air.js` integration; resume from the live progress summary rather than the old snapshots.
 **Lane A handoff** — The approved sky is wired into play. The prototype imports the same `SKY_FRAG` from `city_sea.js`. Change it there to keep the two views together. `bindGameSky(TOD)` attaches the cloud sampler on game start. The title runs before the first ENV update. Keep cloud drift in `ENV.cloud.offsetX/Z` and apply map yaw only once. Shaft brightness is limited across overlapping rays in `light.js`.
 
 Siharu prefers the softer original overcast and mist. Reserve strong rays for broken clouds. Dense mist should obscure the solar disc and soften distant trees. Keep clear skies free of rays, preserve detail at night and avoid moon rings. The universal atmosphere pass lives in `src/env/light.js`. The Overlook in `cliff.js` samples valley fog along view rays. Keep the walking strip level for player, shadow and rope alignment. Compare map 3 overcast at 15:00, cloudy at 17:00, and map 4 mist at 17:00 before changing contrast.
@@ -66,15 +72,11 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 
 #### Lane B — Antigravity (Gemini / Claude): Enemies, Combat Feel & SFX, Exposure, Audio, Map Chart, Cleanup
 **Owns:** `src/station/enemies.js`, `src/station/enemy_roster.js`, `src/station/enemy_senses.js`, `src/station/enemy_spawns.js`, `src/station/sfx.js`, `src/env/ambience.js`, `src/station/weather.js` (audio sections ONLY), `src/env/exposure.js`, `src/station/vitals.js`, `src/env/chart_env.js`, `src/station/story/*`, `tools/enemy_probe.mjs`, `tools/audio_levels.mjs`, cleanup/quarantine.
-**Current priorities from Siharu:**
-1. **Enemy placement & story-gating fix (NEW HARD RULE):**
-   - **No enemies inside the relay station / map 0 first area at all, AND no enemies in Silvan (map 1) either.** Remove the map 0 and map 1 spawns from `enemy_spawns.js`.
-   - **No enemies appear outside the city until the player has visited/checked out the city (map 2).** Gate any non-city enemy presence behind the city-visited story/map flag.
-   - Keep city (map 2) enemies, safe-zone protection, Oldbones deferred, Ghuul sighting-only, and Aquatic seafront sighting-only.
-2. **Attack animation hit-feel & SFX (NEW):**
-   - Currently swinging/attacking doesn't feel like you are actually hitting anything.
-   - Add weighty contact feedback: layered swing whoosh + meaty impact/clang SFX (distinct crowbar vs bare hand, slight pitch variation), short hit-stop / micro screen-shake on contact, hit-spark / dust puff, stronger enemy recoil/flash on strike, and synced timing with the swing animation's impact frame.
-3. **Verify gameplay & systems:** Update `tests/enemies.test.mjs` for the new map 0 / map 1 / city-visit rules, run `tools/enemy_probe.mjs`, `tools/audio_levels.mjs`, and `tools/smoke.mjs`. Hold C1/C4 cleanup until Siharu answers the 3 asset questions.
+**Current priorities from Siharu (2026-12-17):**
+- Gemini Antigravity is actively working on HUD and related systems, including the Logbook; do not edit its source files during docs work.
+- Maps 0 and 1 are permanently enemy-free, including after visiting the city. Non-city threats require the city visit flag; maps 3–6 currently have empty spawn lists. City roster, memory/senses, Oldbones deferred, Ghuul presence and Aquatic seafront sighting remain as implemented. Gating assertions exist in tests/enemies.test.mjs. Combat contact timing, hit-stop, camera shake, recoil and hit feedback are implemented; playtest and audio review remain.
+- Logbook: `4ea5bd0` added live 216×135 JPEG field photos, Polaroid/graphite filters, a 24-image cap and record/location lookup; `9cb4a66` added an optional eye-level render path; `0a17c45` limits automatic Polaroids to arrivals on perspective maps 3–6 and prioritizes curated PNGs in `story/art.js`. The curated FILES mapping is empty at this baseline; procedural artwork remains fallback. Graphite trigger, save/load round-trip, capture timing and browser performance still need verification. Save format remains 4.
+- Hold C1/C4 cleanup until Siharu resolves the three retention questions.
 
 ### Task board
 
@@ -85,11 +87,14 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 | Light + Shafts | Lane A (Codex) | Broad rays through gaps, subdued mist, Overlook valley scattering | Profile on hardware and review with Siharu |
 | Storm FX | Lane A (Codex) | Captured and reviewed on maps 0, 1, 3, 4, 5, 6 | Check frame time on hardware |
 | Interiors | Lane A (Codex) | 90/90 combinations captured, ten room sheets reviewed | Repeat matrix after changes to room lighting |
-| Enemies | Lane B (Antigravity) | Integrated, **needs gating fix** | Remove map 0 & map 1 spawns; gate outside enemies behind visiting city (map 2); run `enemy_probe.mjs` |
-| Attack Feel & SFX | Lane B (Antigravity) | **New** | Weighty swing/impact SFX, hit-stop, micro-shake, contact spark/recoil |
+| Enemies | Lane B (Antigravity) | Gating and roster integrated | Re-run enemy probe; review actual play |
+| Attack Feel & SFX | Lane B (Antigravity) | Contact feedback implemented | Playtest and check audio mix |
 | Audio | Lane B (Antigravity) | Integrated | Check `audio_levels.mjs` + combat SFX mix |
 | Exposure | Lane B (Antigravity) | Integrated (save v4) | Verify warning, shelter recovery, v3→v4 migration |
 | Cleanup | Lane B (Antigravity) | C0/C1-prep/C2 done | Hold C1/C4 until Siharu answers the 3 asset questions |
+| E01–E03 | Lane A / integrator | Profiles, benchmark, local moisture integrated | Preserve contract; verify current branch |
+| E04–E05 | Lane A (Codex, quota paused) | Cloud receivers and leaf litter integrated in part | Long storms, visual review, GPU budget |
+| HUD / Logbook | Lane B (Gemini, active) | Compact status card; photo pipeline in progress | Continue design and verification; curated artwork pending |
 
 The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`.
 
@@ -119,7 +124,7 @@ Install Playwright if missing: `npm i -g playwright && npx playwright install ch
 - `integration/wave2-merge` holds wave 2: WNCORE steps 3-6, HUD, lighting. Tested at the time (125 unit, smoke 18/18). Older art work on `feature/drifter-sprites` (drifter sprites, furniture in all ten interiors, embankment road, Silvan lamps, Bimo scout, fading HUD labels, `main`'s relay lighting which Siharu prefers; keep it).
 - Lighting: read `docs/LIGHTING_AUDIT.md` and `docs/LIGHTING_HANDOVER.md`. HUD: `docs/HUD_NOTES.md`.
 - Gotcha: any material with `stencilWriteMask=0` must be followed by `fixStencilMask()` logic (see `main.js` loop) or all sprite shadows vanish.
-- Cloud shadows: older notes say only iso maps 0-2 have them (post shader `pu.ck`). `main.js` also has a perspective path (`pu.uPer`), so this may be stale; the light piece should verify on maps 3-6.
+- Cloud shadows: shared light.js covers both outdoor camera types; WebGL2 depth receivers added at `5d0e838` (plane fallback retained).
 - The "separate Claude environmental module" Siharu mentioned is now this `src/env/` system. Do not start a competing lighting refactor.
 
 ## Maps
@@ -145,7 +150,7 @@ On maps 0-2 the drifter uses material `pmat`; on 3-6, `cmat`.
 
 ## Run and check
     npx serve .
-    node --test tests/*.test.mjs   # see PROGRESS_STATUS.md
+    for f in tests/*.test.mjs; do node --test "$f" || exit 1; done
     node tools/smoke.mjs           # every map + interior in headless Chromium (needs Playwright)
 
 Also load the game and check for page errors; tests do not cover visuals.
@@ -157,7 +162,7 @@ Detailed pixel art, dark outline, muted worn colours. Isometric camera: pitch 35
 Act One, Part 1 is the current release. See "Story plan" in `PLAN.md`. Do not raise, answer or invent the held mysteries.
 
 ## Next
-First: the task board in "PICK UP HERE" above. Then `NEXT_PLAN.md` (partly superseded by `MASTER_BUNDLE.md`) for the plan after wave 2 (environment module, dappled canopy light, review and merge). Older list:
+First: live `PROGRESS_STATUS.md` and the task board above. Use `ENVIRONMENT_2.0.md` for the living-world plan. Older backlog items below are historical or need revalidation:
 1. Furniture polish: booth drawer crowds the exit door; some pump-room wall pieces barely show; drifter too bright near lamps in pump room, shed, depot.
 2. Buildify city test: make a small sample block in this art style and see if it works in-game. File on Siharu's PC: `D:\buildify_1.0.blend`. Not started.
 3. More maps and scenic places before more story (Siharu's direction). Rail-crossing scene is an idea.
@@ -179,15 +184,15 @@ Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.
 - City is exteriors only, and a richer one needs more assets.
 
 **Gameplay**
-- Low food and water only warn; no consequences.
+- Low food/water has stamina and vignette penalties; exposure adds wetness and warmth. Review balance.
 - No complete gameplay sequence beyond the Act One story yet.
 
 **Technical** (details in `PLAN.md`)
-- Being pushed out of a collider can add speed (Task 2).
+- Collider speed fix implemented in Foundation Plan Task 2; regression-test when changing movement.
 - Shu and Bimo get stuck and can overlap (Task 3).
-- A missing map image stops that map loading.
+- City/overlook missing-art fallback exists in safe_img.js; other loader coverage remains a regression concern.
 - `main.js` is large; split it one system at a time.
-- No visual or page-load tests.
+- Browser checks exist: smoke, HUD, env_check, interior matrix and benchmarks; fresh visual/hardware validation remains.
 
 ## Older docs
-`NEXT_PLAN.md` is the current plan after wave 2 (read it first). `IMPROVEMENTS.md` is the backlog. `docs/LIGHTING_HANDOVER.md` is the handover for lighting and shadow work; `docs/LIGHTING_AUDIT.md` and `docs/HUD_NOTES.md` cover the wave-2 lighting and HUD work. `README.md` is the public overview. `PLAN.md` holds open technical tasks; its map list is older than the table above.
+`NEXT_PLAN.md`, `MASTER_BUNDLE.md` and the earlier atmosphere prompts are historical plans. `IMPROVEMENTS.md` is the backlog; `ENVIRONMENT_2.0.md` is the current living-world plan. `docs/LIGHTING_HANDOVER.md`, `docs/LIGHTING_AUDIT.md` and `docs/HUD_NOTES.md` retain historical context. `README.md` is the public overview; `PLAN.md` is the original foundation plan.

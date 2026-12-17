@@ -1,5 +1,8 @@
 # NEXT PLAN — after wave 2 (written 2026-12-15)
 
+> **Status note — 2026-12-17, source `0a17c45`:** Historical post-wave-2 plan. Shared environment and cloud shadows on both outdoor camera types are implemented, including WebGL2 depth receivers. Use ENVIRONMENT_2.0.md and PROGRESS_STATUS.md for remaining work; do not repeat completed tasks.
+
+
 > 2026-12-16: superseded by `CLEANUP_PLAN.md`, `ATMOSPHERE_PLAN.md` and `AGENT_PROMPTS_ATMOSPHERE.md`. Kept for the open-items list in sections 4+.
 
 Wave 2 (agents A WNCORE 3-6, B HUD, C lighting) is in `integration/wave2-merge`, tested, awaiting Siharu's review before `main`. Agent D skipped.

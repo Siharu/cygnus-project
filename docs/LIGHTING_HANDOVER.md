@@ -1,5 +1,8 @@
 # Lighting, shadows and sky: handover for the next Claude
 
+> **Status note — 2026-12-17, source `0a17c45`:** Historical wave-2 handoff, superseded for current implementation by src/env/light.js, ENVIRONMENT_2.0.md and PROGRESS_STATUS.md. Both camera types now receive shared cloud shadows, including WebGL2 depth-writing receivers and plane fallback. Keep the stencil fix; real GPU review still pending.
+
+
 Written 2026-12-15. Read this, then `docs/LIGHTING_AUDIT.md`, `NEXT_PLAN.md`, `AGENTS.md`. Branch: `integration/wave2-merge` (not on `main`; Siharu approves merges). Three.js r128, plain ES modules, no build step. Siharu is terse and wants action, honest limits, screenshots for visual work.
 
 ## 1. What exists now
