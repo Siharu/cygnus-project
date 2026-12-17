@@ -10,6 +10,8 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 Leaf litter — src/env/leaf_litter.js reads foliage sprites, shadow casters, wind cards and habitat.river. Keep the pool within the storm debris budget. At 85% capacity older settled leaves make room for new gusts. Read local film through moisture.sample. The soft sprite trail in wind.js clears on travel and reduced motion. Test with tests/leaf_litter.test.mjs.
 
+Object shadows — For wrapped sprites and rigid models see [the registration example](ENVIRONMENT_2.0.md#object-shadows). Depth-writing surfaces receive automatically on WebGL2. Register the caster once, release it on unload, and avoid duplicate sprite and proxy casters. Keep the stencil ground path intact.
+
 Cloud receivers — WebGL2 uses the resolved depth-stencil texture in light.js. Keep depth writes on for opaque and alpha-tested receivers. Check Silvan WNC-01B with broken clouds and verify both camera types with env_check. Leave stencil settings alone.
 
 Low sun reference — Compare Silvan WNC-01B at 06:30 and 18:30 clear. Check the path and lantern against shaded foliage. At cloudy noon advance ENV.cloud offsets with the camera fixed to review ground shadow travel. Keep the shared wind and sky field in sync.
@@ -94,7 +96,7 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 | Exposure | Lane B (Antigravity) | Integrated (save v4) | Verify warning, shelter recovery, v3→v4 migration |
 | Cleanup | Lane B (Antigravity) | C0/C1-prep/C2 done | Hold C1/C4 until Siharu answers the 3 asset questions |
 | E01–E03 | Lane A / integrator | Profiles, benchmark, local moisture integrated | Preserve contract; verify current branch |
-| E04–E05 | Lane A (Codex) | Cloud receivers and leaf litter integrated in part | Review low plant recovery and GPU cost on hardware |
+| E04–E05 | Lane A (Codex) | Local object shade, cloud receivers and leaf litter integrated in part | Review low plant recovery and GPU cost on hardware |
 | HUD / Logbook | Lane B (Gemini, active) | Compact status card; photo pipeline in progress; five curated PNGs rendered | Verify journal UI after wiring at `33fd693` |
 
 The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`.

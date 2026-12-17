@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {createObjectShadows,registerShadowCaster} from '../src/env/object_shadows.js';
+
+const T=createRequire(import.meta.url)('../lib/three.min.js');
+function setup(){
+  const pass=createObjectShadows(T), cam=new T.OrthographicCamera();
+  const P={x:0,z:0}, light={dir:new T.Vector3(.6,.8,0),castStr:.8};
+  const calls=[], initial={};
+  const renderer={
+    capabilities:{isWebGL2:true},target:initial,
+    getRenderTarget(){return this.target;},
+    setRenderTarget(rt){this.target=rt;},
+    render(scene){
+      scene.updateMatrixWorld();
+      calls.push(scene.children.filter(m=>m.visible).map(m=>({
+        matrix:m.matrixWorld.clone(), map:m.material.map
+      })));
+    }
+  };
+  const sprites=[];
+  function frame(map=1,on=true){
+    calls.length=0;
+    pass.update(renderer,cam,P,0,map,sprites,null,light,on);
+    assert.equal(renderer.target,initial);
+    return calls;
+  }
+  return {pass,cam,P,light,renderer,sprites,frame};
+}
+
+test('billboard depth retains the art anchor, cutout and cache invalidation',()=>{
+  const {cam,P,light,sprites,frame}=setup();
+  const map=new T.Texture(), s=new T.Sprite(new T.SpriteMaterial({map}));
+  s.userData={key:'fol_tree',h:6}; s.scale.set(4,6,1); s.center.set(.25,0);
+  sprites.push(s);
+  const [card]=frame()[0];
+  assert.equal(card.map,map);
+  assert.deepEqual(card.matrix.elements.slice(12,15),[1,3,0]);
+  assert.equal(frame().length,1);
+  P.x=6;
+  assert.equal(frame().length,2);
+  cam.rotateY(.3);
+  assert.equal(frame().length,2);
+  light.dir.x*=-1;
+  assert.equal(frame().length,2);
+  assert.equal(frame(2).length,2);
+  assert.equal(s.material.stencilWrite,false);
+});
+
+test('perspective caster descriptors with two-component scale produce finite matrices',()=>{
+  const {sprites,frame}=setup();
+  sprites.push({visible:true,position:{x:2,y:0,z:3},scale:{x:3,y:6},
+    material:{map:new T.Texture()},userData:{key:'tree',h:6}});
+  assert.ok(frame()[0][0].matrix.elements.every(Number.isFinite));
+});
+
+test('wrapped meshes can cast through a detached local proxy and release on unload',()=>{
+  const {frame}=setup(), root=new T.Group(), owner=new T.Group(), proxy=new T.Mesh(new T.BoxGeometry());
+  root.add(owner); root.position.x=10; owner.position.y=2; proxy.position.z=3;
+  const release=registerShadowCaster(owner,{proxy});
+  try {
+    assert.deepEqual(frame().at(-1)[0].matrix.elements.slice(12,15),[10,2,3]);
+    owner.position.y=4;
+    assert.equal(frame().at(-1)[0].matrix.elements[13],4);
+    root.visible=false;
+    assert.equal(frame().at(-1).length,0);
+    assert.equal(proxy.parent,null);
+  } finally { release(); }
+  assert.equal(frame().at(-1).length,0);
+});
+
+test('disabled settings, unsupported renderers and key handover skip both passes',()=>{
+  const {pass,renderer,light,frame}=setup();
+  frame();
+  assert.ok(pass.uniforms.uObjectShade.value>0);
+  assert.equal(frame(1,false).length,0);
+  assert.equal(pass.uniforms.uObjectShade.value,0);
+  renderer.capabilities.isWebGL2=false;
+  assert.equal(frame().length,0);
+  renderer.capabilities.isWebGL2=true;
+  light.castStr=0;
+  assert.equal(frame().length,0);
+});
+
+test('static geometry reads its shader cutout, invalidates on removal and skips hidden maps',()=>{
+  const {frame}=setup();
+  const map=new T.Texture(), group=new T.Group();
+  const card=new T.Mesh(new T.PlaneGeometry(),new T.ShaderMaterial({uniforms:{map:{value:map}}}));
+  group.add(card);
+  const release=registerShadowCaster(card,{dynamic:false});
+  try {
+    assert.equal(frame()[0][0].map,map);
+    assert.equal(frame().length,1);
+    group.visible=false;
+    assert.equal(frame(4)[0].length,0);
+    group.visible=true;
+    assert.equal(frame(5)[0].length,1);
+  } finally { release(); }
+  assert.equal(frame(5)[0].length,0);
+});
+
+test('an offscreen sprite may shade the scene but hidden artwork cannot',()=>{
+  const {sprites,frame}=setup();
+  const tree=new T.Sprite(new T.SpriteMaterial({map:new T.Texture()}));
+  tree.userData={key:'fol_tree',h:10};
+  tree.visible=false;
+  sprites.push(tree);
+  assert.equal(frame()[0].length,1);
+  tree.userData.hide=true;
+  assert.equal(frame(2)[0].length,0);
+});

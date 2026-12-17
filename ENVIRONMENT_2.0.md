@@ -10,6 +10,23 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 
 ## Implementation log
 
+### Object shadows
+
+Lane A added local sun and moon shadows after `929e2d5`. The post pass uses scene depth from both camera types. Wrapped artwork should write depth on opaque pixels and use alpha testing for cutouts. A transparent overlay sees the depth behind it. Ground-level coverage fades below 0.38 world units above the player's ground elevation so the original stencil pass retains contact shadows.
+
+```js
+import { registerShadowCaster } from '../env/object_shadows.js';
+
+// Once during setup. lowPolyProxy is detached, in wrappedRoot's local space.
+const release = registerShadowCaster(wrappedRoot, { proxy: lowPolyProxy });
+// Call release() when unloading the object.
+```
+
+- Omit `proxy` for a rigid mesh or group of rigid meshes with one material per mesh. For skinned, instanced or multi-material models supply a rigid proxy. Owner and parent visibility apply. Registering the original sprite as owner replaces its automatic silhouette. Avoid leaving a second legacy sprite at the same position.
+- Moving casters use a 512² light view centered on the player with a 14-unit span. The Drifter participates by default. Use `{ dynamic: false }` only for fixed scenery. Register again after a static transform or visibility change and release stale registrations.
+- Static depth uses a cached 1024² view spanning 46 units. Up to 96 nearby art cards are prioritized by height and distance. The Meadow and Rain Road share authored batches. Cache invalidation tracks travel, player distance, camera rotation, light direction and registration. Cached silhouettes approximate the resting canopy. Wind deformation and leaf loss can differ from its edges.
+- Quality tier zero, WebGL1, disabled shadows, interiors and climbing skip the pass. Local lamps keep their existing lighting. This feature does not add lamp shadow maps. Test with `node --test tests/object_shadows.test.mjs` and `node tools/env_check.mjs`. Review on target hardware with a real wrapped model once available.
+
 **Checkpoint 2026-12-17 · source `0a17c45`** — Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Codex resumed Lane A from `33fd693`. Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
 
 E01 profile/site sampling and E02 reproducible benchmarks implemented. E03 session-local film/saturation and shelter mask implemented (no save persistence). E04 high/low sun readability and moving cloud shade: `6de75e2`, `1c08cf0`, `5d0e838`; depth-writing receivers in WebGL2 for both cameras, ground-plane fallback for clear depth/WebGL1. Transparent effects inherit the underlying surface. E05 partial: `2b60d61` shared instanced leaf litter, gust shedding, wet sticking, dry foot disturbance, obstacle catches and river drift. E06 partial: four Silvan micro-landmarks and procedural micro-life audio (`32805f5`). E07–E12 remain subject to ticket-by-ticket reconciliation. Preserve the interior look at `2b2285b` and stencil invariant.

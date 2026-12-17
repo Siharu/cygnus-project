@@ -1,0 +1,165 @@
+// Light-space depth for raised receivers. Existing stencil shadows own flat ground.
+// A detached proxy lives in the owner's local space. Register a static mesh or a
+// group of rigid meshes. Use a rigid proxy for skinned or instanced geometry.
+const casters = new Map();
+let revision = 0;
+export function registerShadowCaster(owner, { proxy = owner, dynamic = true } = {}) {
+  const entry = { proxy, dynamic };
+  casters.set(owner, entry);
+  revision++;
+  return () => {
+    if (casters.get(owner) === entry) {
+      casters.delete(owner);
+      revision++;
+    }
+  };
+}
+
+export const OBJECT_SHADOW_GLSL = `
+uniform sampler2D uFixedDepth, uMovingDepth;
+uniform mat4 uFixedVP, uMovingVP;
+uniform float uObjectShade;
+float blocker(sampler2D tex, mat4 vp, vec3 world, float texel, float bias) {
+  vec3 q=(vp*vec4(world,1.)).xyz*.5+.5;
+  float edge=max(abs(q.x-.5),abs(q.y-.5));
+  if(edge>=.5 || q.z<=0. || q.z>=1.) return 0.;
+  float shade=0.;
+  for(int i=0;i<4;i++){
+    vec2 d=vec2(mod(float(i),2.),floor(float(i)*.5))-.5;
+    float gap=q.z-texture2D(tex,q.xy+d*texel).r;
+    shade+=smoothstep(bias,bias*2.,gap);
+  }
+  return shade*.25*(1.-smoothstep(.39,.5,edge));
+}
+float objectShade(vec2 screen,float warm,float lum){
+  if(uObjectShade<=0. || uAir.x!=2.) return 0.;
+  float z=texture2D(uReceiverDepth,screen).r;
+  if(z>=1.) return 0.;
+  vec4 hit=uIV*vec4(screen*2.-1.,z*2.-1.,1.);
+  vec3 world=hit.xyz/hit.w;
+  float raised=smoothstep(.05,.38,world.y-uGndY);
+  if(raised<=0.) return 0.;
+  float fixedShade=blocker(uFixedDepth,uFixedVP,world,1./1024.,.0019);
+  float movingShade=blocker(uMovingDepth,uMovingVP,world,1./512.,.0012);
+  float lamp=warm*smoothstep(.24,.71,lum);
+  return uObjectShade*raised*max(fixedShade,movingShade)*(1.-lamp);
+}
+`;
+
+function layer(T,size,extent) {
+  const target=new T.WebGLRenderTarget(size,size);
+  target.depthTexture=new T.DepthTexture(size,size,T.UnsignedIntType);
+  const scene=new T.Scene(), vp=new T.Matrix4();
+  const eye=new T.OrthographicCamera(-extent,extent,extent,-extent,.1,100);
+  const quad=new T.PlaneGeometry(), center=new T.Vector3(), shift=new T.Vector3();
+  const slots=[];
+  let count=0;
+
+  function slot(geometry,material) {
+    let m=slots[count];
+    if (!m) {
+      m=new T.Mesh(geometry,new T.MeshBasicMaterial({side:T.DoubleSide,alphaTest:.4}));
+      m.matrixAutoUpdate=false;
+      scene.add(m);
+      slots.push(m);
+    }
+    count++;
+    m.visible=true;
+    m.geometry=geometry;
+    const texture=material.map || material.uniforms?.map?.value || null;
+    if (!!texture!==!!m.material.map) m.material.needsUpdate=true;
+    m.material.map=texture;
+    return m;
+  }
+
+  function model(owner,proxy) {
+    for(let o=owner;o;o=o.parent) if(!o.visible) return;
+    if (proxy!==owner) owner.updateWorldMatrix(true,false);
+    proxy.updateWorldMatrix(true,true);
+    proxy.traverseVisible(o=>{
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
+      const m=slot(o.geometry,o.material);
+      if(proxy===owner) m.matrix.copy(o.matrixWorld);
+      else m.matrix.multiplyMatrices(owner.matrixWorld,o.matrixWorld);
+    });
+  }
+
+  function sprite(s,cam) {
+    const m=slot(quad,s.material);
+    // Preserve the visible billboard plane in the light camera. Perspective
+    // shadowCasters describe upright, world-aligned cards rather than sprites.
+    const a=s.center?.x ?? s.userData.ax ?? .5, b=s.center?.y ?? s.userData.c ?? .03;
+    shift.set((.5-a)*s.scale.x,(.5-b)*s.scale.y,0);
+    if(s.isSprite) m.quaternion.copy(cam.quaternion);
+    else m.quaternion.identity();
+    m.position.copy(s.position).add(shift.applyQuaternion(m.quaternion));
+    m.scale.set(s.scale.x,s.scale.y,1);
+    m.updateMatrix();
+  }
+
+  function bake(renderer,P,y,dir) {
+    for(let i=count;i<slots.length;i++) {
+      slots[i].visible=false;
+      slots[i].material.map=null;
+      slots[i].geometry=quad;
+    }
+    center.set(P.x,y+2,P.z);
+    eye.position.copy(center).addScaledVector(dir,50);
+    eye.lookAt(center);
+    eye.updateMatrixWorld();
+    vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+    const prev=renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(target);
+      renderer.render(scene,eye);
+    } finally {
+      renderer.setRenderTarget(prev);
+      count=0;
+    }
+  }
+  return {target,vp,sprite,model,bake};
+}
+
+export function createObjectShadows(T) {
+  const fixed=layer(T,1024,23), moving=layer(T,512,7);
+  const uniforms={
+    uFixedDepth:{value:null}, uMovingDepth:{value:null},
+    uFixedVP:{value:fixed.vp}, uMovingVP:{value:moving.vp}, uObjectShade:{value:0}
+  };
+  const lastDir=new T.Vector3(), anchor=new T.Vector3(), rotation=new T.Quaternion();
+  let lastMap, lastRevision=-1;
+  function update(renderer,cam,P,y,map,sprites,player,light,enabled) {
+    const dir=light.dir;
+    uniforms.uObjectShade.value=0;
+    if(!enabled || !renderer.capabilities.isWebGL2 || light.castStr<.025 || dir.y<=0) {
+      lastMap=undefined;
+      return;
+    }
+    if(map!==lastMap || revision!==lastRevision || lastDir.dot(dir)<.99996 ||
+       Math.abs(rotation.dot(cam.quaternion))<.99999 ||
+       (anchor.x-P.x)**2+(anchor.z-P.z)**2+(anchor.y-y)**2>16) {
+      const nearby=[];
+      for(const s of sprites || []) {
+        const u=s.userData;
+        if ((!s.visible && !s.isSprite) || !s.material?.map || !u?.key || u.hide || u.h<1 ||
+            /grass|flower|rug|fallen|creeping/.test(u.key) || casters.has(s)) continue;
+        const d=(s.position.x-P.x)**2+(s.position.z-P.z)**2;
+        if(d<38**2) nearby.push({s,score:d/Math.min(10,u.h)});
+      }
+      nearby.sort((a,b)=>a.score-b.score);
+      for(const {s} of nearby.slice(0,96)) fixed.sprite(s,cam);
+      for(const [owner,c] of casters) if(!c.dynamic) fixed.model(owner,c.proxy);
+      fixed.bake(renderer,P,y,dir);
+      lastMap=map; lastRevision=revision;
+      lastDir.copy(dir); rotation.copy(cam.quaternion); anchor.set(P.x,y,P.z);
+    }
+    if(player && !casters.has(player)) moving.model(player,player);
+    for(const [owner,c] of casters) if(c.dynamic) moving.model(owner,c.proxy);
+    moving.bake(renderer,P,y,dir);
+    // Bind only after the targets have been initialized by WebGL2.
+    uniforms.uFixedDepth.value=fixed.target.depthTexture;
+    uniforms.uMovingDepth.value=moving.target.depthTexture;
+    uniforms.uObjectShade.value=.32*light.castStr;
+  }
+  return {uniforms,update};
+}

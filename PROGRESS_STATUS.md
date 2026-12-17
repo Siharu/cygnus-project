@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- Lane A after `929e2d5` added [object shadows](ENVIRONMENT_2.0.md#object-shadows). Drifter and scenery cast into separate light views. WebGL2 depth-writing props and characters receive nearby sun and moon shadows. Silvan screenshots used a fixed frame with shade toggled. 257 unit tests and 336 environment checks passed across seven maps. A detached test box verified the proxy API at the marker. No production 5D wrapper was present. Next verify a wrapped model, static card alignment in strong wind and hardware frame time. Preserve existing stencil and interior paths.
+
 Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Codex resumed Lane A from `33fd693`. Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 completed the documentation sync and standalone journal artwork renderer. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
 
 - Lane A: E01 profile/site sampling and E02 reproducible benchmarks implemented. E03 session-local film/saturation and shelter mask implemented (no save persistence). E04 high/low sun readability and moving cloud shade: `6de75e2`, `1c08cf0`, `5d0e838`; depth-writing receivers in WebGL2 for both cameras, ground-plane fallback for clear depth/WebGL1. Transparent effects inherit the underlying surface. E05 partial: `2b60d61` shared instanced leaf litter, gust shedding, wet sticking, dry foot disturbance, obstacle catches and river drift. E06 partial: four Silvan micro-landmarks and procedural micro-life audio (`32805f5`). E07–E12 remain subject to ticket-by-ticket reconciliation. Preserve the interior look at `2b2285b` and stencil invariant.

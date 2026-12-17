@@ -1,5 +1,6 @@
 // ===== dynamic directional shadow map for low-camera maps (Meadow, Rain Road) =====
 // Caches the depth scene once and re-bakes when ENV.key direction moves >= ~3 deg (or immediately on sun/moon handover).
+import { registerShadowCaster } from '../env/object_shadows.js';
 import { ENV } from '../env/env.js';
 
 export const MOON_GLSL = `uniform sampler2D uSM;uniform mat4 uSMat;uniform float uMoon;uniform vec3 uShDir;
@@ -30,7 +31,10 @@ export function createMoonShadow(T, dirTo) {
   const workDir = new T.Vector3();
   const clearCol = new T.Color();
 
+  const release=[];
   function buildScene(casters, offset, mid, half, camDist = 190) {
+    for (const remove of release) remove();
+    release.length=0;
     if (ms) {
       const seen = new Set();
       ms.children.forEach(c => { if (c.material && !seen.has(c.material)) { seen.add(c.material); c.material.dispose(); } });
@@ -55,6 +59,8 @@ export function createMoonShadow(T, dirTo) {
       return m;
     };
     for (const [m, map] of casters) {
+      // Share the authored tree cards with nearby actors and wrapped props.
+      if (map) release.push(registerShadowCaster(m,{dynamic:false}));
       const c = new T.Mesh(m.geometry, depthMat(map));
       c.position.copy(m.position).add(offset);
       c.frustumCulled = false;
