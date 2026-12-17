@@ -102,11 +102,16 @@ export function storeFieldPhoto(storyState, key, entry) {
   return true;
 }
 
+let fpCam = null, fpRT = null, fpBuf = null;
+
 /**
  * Call right after ren.render(pS, pC) in main.js loop().
  * Zero cost unless a capture is pending and its settle delay has elapsed.
+ * On perspective maps (view > 0), captures the live low-angle vista directly.
+ * On isometric maps (view === 0), renders a true eye-level first-person PerspectiveCamera
+ * from the Drifter's position into a 216x135 render target (zero screen flicker).
  */
-export function flushFieldPhoto(glCanvas, storyState, nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now())) {
+export function flushFieldPhoto(glCanvas, storyState, nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()), fpCtx = null) {
   if (!pending || !glCanvas || !storyState) return false;
   if (nowMs < pending.atMs) return false;
   const req = pending;
@@ -121,20 +126,57 @@ export function flushFieldPhoto(glCanvas, storyState, nowMs = (typeof performanc
       offG = offCv.getContext('2d', { willReadFrequently: true });
     }
     if (!offG) return false;
-    // Center-crop the WebGL viewport to 16:10 (216x135) so framing matches Polaroid aspect
-    const sw = glCanvas.width || 1280, sh = glCanvas.height || 720;
-    const targetAsp = PHOTO_W / PHOTO_H, srcAsp = sw / sh;
-    let sx = 0, sy = 0, cw = sw, ch = sh;
-    if (srcAsp > targetAsp) { cw = sh * targetAsp; sx = (sw - cw) * 0.5; }
-    else { ch = sw / targetAsp; sy = (sh - ch) * 0.5; }
 
-    offG.drawImage(glCanvas, sx, sy, cw, ch, 0, 0, PHOTO_W, PHOTO_H);
-    const imgData = offG.getImageData(0, 0, PHOTO_W, PHOTO_H);
+    const useFirstPerson = fpCtx && fpCtx.ren && fpCtx.sc && fpCtx.P && !fpCtx.view && typeof THREE !== 'undefined';
+    let imgData;
+
+    if (useFirstPerson) {
+      const { ren, sc, P, hideMesh } = fpCtx;
+      if (!fpCam) fpCam = new THREE.PerspectiveCamera(54, PHOTO_W / PHOTO_H, 0.25, 220);
+      if (!fpRT) fpRT = new THREE.WebGLRenderTarget(PHOTO_W, PHOTO_H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+      if (!fpBuf) fpBuf = new Uint8Array(PHOTO_W * PHOTO_H * 4);
+
+      // Place camera at Drifter's eye height, looking along the (-1, -1) sprite-facing diagonal
+      // so all HD-2D billboard trees, fences, and buildings face the lens squarely.
+      const ex = P.x + 1.8, ey = 1.75, ez = P.z + 1.8;
+      fpCam.position.set(ex, ey, ez);
+      fpCam.lookAt(P.x - 12, 2.35, P.z - 12);
+      fpCam.updateMatrixWorld();
+
+      const prevVis = hideMesh ? hideMesh.visible : null;
+      if (hideMesh) hideMesh.visible = false;
+      const prevRT = ren.getRenderTarget();
+      ren.setRenderTarget(fpRT);
+      ren.clear();
+      ren.render(sc, fpCam);
+      ren.readRenderTargetPixels(fpRT, 0, 0, PHOTO_W, PHOTO_H, fpBuf);
+      ren.setRenderTarget(prevRT);
+      if (hideMesh && prevVis !== null) hideMesh.visible = prevVis;
+
+      imgData = offG.createImageData(PHOTO_W, PHOTO_H);
+      const dst = imgData.data;
+      // Flip Y from WebGL bottom-up pixels to 2D canvas top-down
+      for (let y = 0; y < PHOTO_H; y++) {
+        const srcRow = (PHOTO_H - 1 - y) * PHOTO_W * 4;
+        const dstRow = y * PHOTO_W * 4;
+        dst.set(fpBuf.subarray(srcRow, srcRow + PHOTO_W * 4), dstRow);
+      }
+    } else {
+      // Perspective maps (Overlook, Meadow, Wet Road, Embankment): center-crop live vista to 16:10
+      const sw = glCanvas.width || 1280, sh = glCanvas.height || 720;
+      const targetAsp = PHOTO_W / PHOTO_H, srcAsp = sw / sh;
+      let sx = 0, sy = 0, cw = sw, ch = sh;
+      if (srcAsp > targetAsp) { cw = sh * targetAsp; sx = (sw - cw) * 0.5; }
+      else { ch = sw / targetAsp; sy = (sh - ch) * 0.5; }
+      offG.drawImage(glCanvas, sx, sy, cw, ch, 0, 0, PHOTO_W, PHOTO_H);
+      imgData = offG.getImageData(0, 0, PHOTO_W, PHOTO_H);
+    }
+
     if (req.style === 'sketch') applySketchFilter(imgData.data, PHOTO_W, PHOTO_H);
     else applyPolaroidFilter(imgData.data, PHOTO_W, PHOTO_H, req.key.length * 97 + 13);
     offG.putImageData(imgData, 0, 0);
 
-    const url = offCv.toDataURL('image/jpeg', 0.72);
+    const url = offCv.toDataURL('image/jpeg', 0.74);
     return storeFieldPhoto(storyState, req.key, {
       url,
       style: req.style,
