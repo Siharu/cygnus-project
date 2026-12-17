@@ -21,7 +21,8 @@ jobs:
           if command -v google-chrome >/dev/null; then export CHROMIUM_PATH="$(command -v google-chrome)"; fi
           node --check tools/journal_scenes.js
           node --check tools/render_journal_scenes.mjs
-          JOURNAL_OUT="$PWD/review/journal" JOURNAL_REFS="$PWD/review/references" node tools/render_journal_scenes.mjs
+          JOURNAL_OUT="$PWD/review/journal" node tools/render_journal_scenes.mjs sighting city relay
+          node tools/journal_live_reference.mjs --shots review/live-city
       - uses: actions/upload-artifact@v4
         if: always()
         with:
