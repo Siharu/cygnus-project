@@ -73,22 +73,28 @@ page.on('response', r => { if (r.status() >= 400 && !OPTIONAL_HOST.test(r.url())
 
 if(!SHOTS)throw Error('Supply --shots directory');
 await page.addInitScript(()=>{
-  // Capture synchronously after the actual game frame, before WebGL clears
-  // its non-preserved drawing buffer. No game code or state changes.
-  const raf=window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame=cb=>raf(t=>{
-    cb(t);
-    if(window.__referenceCapture){
-      const cv=[...document.querySelectorAll('canvas')].filter(c=>c.clientWidth>100&&c.clientHeight>100).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
-      if(cv){const done=window.__referenceCapture;window.__referenceCapture=null;done(cv.toDataURL('image/png'));}
-    }
-  });
+  const get=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(type,opts,...rest){
+    const isGL=/^(webgl2?|experimental-webgl)$/.test(type);
+    const ctx=get.call(this,type,isGL?{...opts,preserveDrawingBuffer:true}:opts,...rest);
+    if(isGL&&ctx){window.__referenceGL=this;}
+    return ctx;
+  };
 });
 await page.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.abort());
 async function snap(name){
-  const data=await page.evaluate(()=>new Promise(resolve=>{window.__referenceCapture=resolve;}));
+  const data=await page.evaluate(()=>{
+    const cv=window.__referenceGL;if(!cv)throw Error('No WebGL canvas tracked');
+    return cv.toDataURL('image/png');
+  });
   const bytes=Buffer.from(data.split(',')[1],'base64');
-  if(bytes.length<15000)throw Error('Blank capture '+name+': '+bytes.length);
+  if(bytes.length<15000){
+    console.log('Canvas too small; using compositor screenshot for '+name);
+    const cdp=await page.context().newCDPSession(page);
+    const shot=await cdp.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    fs.writeFileSync(path.join(SHOTS,name+'.png'),Buffer.from(shot.data,'base64'));
+    await cdp.detach();return;
+  }
   fs.writeFileSync(path.join(SHOTS,name+'.png'),bytes);
   console.log('Captured '+name+' '+bytes.length+' bytes');
 }
