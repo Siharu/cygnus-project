@@ -278,3 +278,153 @@ export async function loadModularArchitecture(T, baseUrl) {
 
   return { types: cityTypes, createBuilding };
 }
+
+/**
+ * Build a single merged 3D mesh of sagging catenary power lines connecting utility poles (p61),
+ * plus short service drops to nearby buildings and a few snapped/dangling post-collapse ends.
+ * Uses thin 4-sided tubes (1 draw call total) so lines stay crisp at any resolution and fog depth.
+ */
+export function buildUtilityWires(T, poles, { ox = 0, oz = 0, buildings = [] } = {}) {
+  if (!poles || poles.length === 0) return null;
+
+  const pos = [];
+  const norm = [];
+  const indices = [];
+  let vOff = 0;
+
+  function addCatenaryTube(p0, p1, sag, radius = 0.042, segs = 14) {
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const x = p0.x + (p1.x - p0.x) * t;
+      const z = p0.z + (p1.z - p0.z) * t;
+      const y = p0.y + (p1.y - p0.y) * t - 4 * sag * t * (1 - t);
+      pts.push(new T.Vector3(x, y, z));
+    }
+    addPolylineTube(pts, radius);
+  }
+
+  function addSnappedWire(p0, dirX, dirZ, dropLen = 3.8, radius = 0.036, segs = 8) {
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const sway = Math.sin(t * Math.PI * 0.85) * 0.45;
+      const x = p0.x + dirX * (t * 0.9 + sway * 0.35);
+      const z = p0.z + dirZ * (t * 0.9 + sway * 0.35);
+      const y = p0.y - dropLen * (t * t * 0.65 + t * 0.35);
+      pts.push(new T.Vector3(x, y, z));
+    }
+    addPolylineTube(pts, radius);
+  }
+
+  function addPolylineTube(pts, radius) {
+    const sides = 4;
+    const up = new T.Vector3(0, 1, 0);
+    const alt = new T.Vector3(1, 0, 0);
+    const tangent = new T.Vector3();
+    const sideA = new T.Vector3();
+    const sideB = new T.Vector3();
+
+    for (let i = 0; i < pts.length; i++) {
+      if (i === 0) tangent.subVectors(pts[1], pts[0]);
+      else if (i === pts.length - 1) tangent.subVectors(pts[i], pts[i - 1]);
+      else tangent.subVectors(pts[i + 1], pts[i - 1]);
+      tangent.normalize();
+
+      const ref = Math.abs(tangent.y) > 0.92 ? alt : up;
+      sideA.crossVectors(tangent, ref).normalize();
+      sideB.crossVectors(tangent, sideA).normalize();
+
+      for (let s = 0; s < sides; s++) {
+        const ang = (s / sides) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const nx = sideA.x * ca + sideB.x * sa;
+        const ny = sideA.y * ca + sideB.y * sa;
+        const nz = sideA.z * ca + sideB.z * sa;
+        pos.push(pts[i].x + nx * radius, pts[i].y + ny * radius, pts[i].z + nz * radius);
+        norm.push(nx, ny, nz);
+      }
+    }
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a0 = vOff + i * sides;
+      const b0 = vOff + (i + 1) * sides;
+      for (let s = 0; s < sides; s++) {
+        const sn = (s + 1) % sides;
+        indices.push(a0 + s, b0 + s, b0 + sn);
+        indices.push(a0 + s, b0 + sn, a0 + sn);
+      }
+    }
+    vOff += pts.length * sides;
+  }
+
+  // Insulator anchor helper matching p61 sprite crossarms (upper ~8.3m, lower ~6.9m)
+  // Crossarm in p61 art extends roughly along (+0.55, -0.35) / (-0.45, +0.25) in world XZ
+  function armPoint(pole, tier, side) {
+    const y = tier === 0 ? 8.35 : 6.95;
+    const off = side === 0 ? [-0.42, 0.24] : side === 1 ? [0.18, -0.10] : [0.72, -0.42];
+    return new T.Vector3(ox + pole.x + off[0], y, oz + pole.z + off[1]);
+  }
+
+  // Connect poles in chain order by X so cross-street poles link cleanly without crossing back
+  const sorted = [...poles].sort((a, b) => a.x - b.x || a.z - b.z);
+  const connected = new Set();
+
+  for (let i = 0; i < sorted.length; i++) {
+    const a = sorted[i];
+    // Connect to next pole along the street if within 42m
+    if (i + 1 < sorted.length) {
+      const b = sorted[i + 1];
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      if (dist > 2 && dist <= 42) {
+        const sagBase = Math.min(2.6, Math.max(0.85, dist * 0.062));
+        // Upper crossarm: 2 parallel lines
+        addCatenaryTube(armPoint(a, 0, 0), armPoint(b, 0, 0), sagBase, 0.044);
+        addCatenaryTube(armPoint(a, 0, 2), armPoint(b, 0, 2), sagBase * 1.06, 0.044);
+        // Lower crossarm: 1 sagging line (slightly looser)
+        addCatenaryTube(armPoint(a, 1, 1), armPoint(b, 1, 1), sagBase * 1.28, 0.038);
+        connected.add(i);
+        connected.add(i + 1);
+      }
+    }
+
+    // Service drop to nearest nearby building within 18m (connects poles into the streetscape)
+    let bestB = null, bestD = 18;
+    for (const bld of buildings) {
+      const d = Math.hypot(bld.x - a.x, bld.z - a.z);
+      if (d > 4 && d < bestD) { bestD = d; bestB = bld; }
+    }
+    if (bestB) {
+      const dx = bestB.x - a.x, dz = bestB.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const edgeX = bestB.x - (dx / len) * Math.min(bestB.a * 0.45, len * 0.4);
+      const edgeZ = bestB.z - (dz / len) * Math.min(bestB.b * 0.45, len * 0.4);
+      const roofY = Math.min(7.2, Math.max(4.4, (bestB.h || 6) * 0.72));
+      addCatenaryTube(
+        armPoint(a, 1, 2),
+        new T.Vector3(ox + edgeX, roofY, oz + edgeZ),
+        Math.min(1.4, bestD * 0.055),
+        0.032,
+        10
+      );
+    }
+
+    // One snapped/dangling wire on alternate poles for lived-in post-collapse wear
+    if (i % 2 === 1) {
+      addSnappedWire(armPoint(a, 1, 0), -0.7, 0.55, 4.1, 0.034);
+    }
+  }
+
+  if (pos.length === 0) return null;
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+  geo.setIndex(indices);
+  const mat = new T.MeshLambertMaterial({ color: 0x1b2028, fog: true });
+  const mesh = new T.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.userData = { utilityWires: true };
+  return mesh;
+}

@@ -19,7 +19,7 @@ import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 import { loadImage } from './safe_img.js';
 import { bakeRoofs, showRoofs } from '../env/roof_height.js';
-import { loadModularArchitecture, resolveModularType } from './city_modular.js';
+import { loadModularArchitecture, resolveModularType, buildUtilityWires } from './city_modular.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -128,7 +128,7 @@ export async function buildCity(ctx, progress = () => {}) {
     }
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
-    if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b });
+    if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b, h });
     if (lit) { const fx = x + a * .5 + 1, fz = z + b * .5 + 1; lightAt(fx, fz, 0xffb060, .8, 10); pool(fx, fz, 9, 0xffa050, .16); }
   }
   for (const [k, x, z, f, lit] of L.BUILDINGS) building(k, x, z, !!f, lit);
@@ -168,13 +168,17 @@ export async function buildCity(ctx, progress = () => {}) {
     const len = length('p33'); for (const o of [-len * .36, len * .36]) circ.push({ x: OX + L.SIGN.x + o, z: OZ + L.SIGN.z, r: .45 }); }
 
   // ---------- street furniture ----------
+  const utilityPoles = [];
   for (const [k, x, z] of [...L.PROPS, ...E.props]) {
     const { w, h } = dims(k), r = (L.SOLID[k] || 0) * w;
     const c = Math.min(.2, w * .16 / h), s = sprite(k, x, z, h, w, .5, c, 0, false);
     if (h >= 3.5) fadeable(s);
     glare(s, k, c, false);
     if (r) { circ.push({ x: OX + x, z: OZ + z, r }); shadows.push({ x, z, rx: r * 1.2, rz: r, ht: h }); }
+    if (k === 'p61') utilityPoles.push({ x, z, h });
   }
+  const wiresMesh = buildUtilityWires(T, utilityPoles, { ox: OX, oz: OZ, buildings: lots });
+  if (wiresMesh) grp.add(wiresMesh);
   // greenery and rubble from the station's libraries
   const green = (k, x, z, h) => {
     const s = spr(k, OX + x, OZ + z, h, { flip: R() < .5 });
