@@ -1,5 +1,5 @@
 import { ENV, setCloudDensityFn } from '../env/env.js';
-import { CLOUD_FIELD_GLSL, cloudDensity, octavesForTier } from '../env/cloud_field.js';
+import { CLOUD_PARAMS, CLOUD_FIELD_GLSL, cloudDensity, octavesForTier } from '../env/cloud_field.js';
 import { rotateDomeDir } from './day_night.js';
 
 let gameClock;
@@ -220,14 +220,40 @@ void main() {
   vec2 uv = skyUV(v);
   float dRaw = cfCloudDensity(uv, uT, uCov, uWindDir, uWindSpeed, uOctaves);
   float clHoriz = smoothstep(0.002, mix(0.105, 0.035, uStormAir), v.y);
-  // Thin high clouds travel with the same wind even on clear nights.
-  float nightAir = (1.-smoothstep(-.16,-.03,se))*(1.-smoothstep(.32,.73,uCov));
-  float veil = 0.;
-  if(nightAir>.001){
-    float warp=cfFbm(uv*2.3,2.);
-    veil=.31*nightAir*smoothstep(.47,.72,cfFbm(uv*vec2(2.2,4.3)+warp*1.45,3.));
+  // Night banks use a shallower shell so their vertical profile survives
+  // foreshortening. Both scales advect with the map's world-space wind.
+  float banks = nightK * smoothstep(.0,.055,v.y);
+  float opening=0., mass = 0., crest = 0., relief = 0.;
+  float dEff = dRaw * clHoriz;
+  if(banks>.001){
+    float cy=cos(uYaw), sy=sin(uYaw);
+    vec2 radial=mat2(cy,-sy,sy,cy)*v.xz;
+    vec2 plane=radial*(3.25/(.49+v.y));
+    // The standalone dome supplies speed. The game integrates offset and sets speed to zero.
+    vec2 drift=uCloudOffset+uWindDir*(uT*uWindSpeed*${CLOUD_PARAMS.DRIFT_RATE});
+    vec2 p=plane-drift*2.1;
+    float oct=clamp(uOctaves+1.,2.,4.);
+    vec2 warp=vec2(cfFbm(p*1.46+3.5,3.),cfFbm(p*1.62-9.2,3.))-.5;
+    vec2 q=p+warp*.18;
+    float base=cfFbm(q,oct);
+    float cells=cfFbm(q*3.6+warp*.21,oct);
+    float detail=cfFbm(q*15.7+warp*.7,clamp(uOctaves,2.,4.));
+    float billow=1.-abs(2.*cells-1.);
+    float shape=base*.72+.10*billow+.12*cells+.06*detail+.055*(dRaw-.5);
+    float threshold=.625-.205*uCov-.045*smoothstep(.67,.98,uCov);
+    opening=1.-smoothstep(.32,.59,shape);
+    mass=smoothstep(threshold-.052,threshold+.086,shape);
+    mass=mix(mass,.76+.24*mass,smoothstep(.78,.96,uCov));
+    relief=clamp(.53+1.2*(detail-.5)+.65*(billow-.74),0.,1.);
+    // Only moon-facing slopes catch silver light. Sample across the
+    // contour at two scales to avoid a uniformly outlined silhouette.
+    vec2 moonPlane=mat2(cy,-sy,sy,cy)*mDir.xz*(3.25/(.49+max(0.,mDir.y)));
+    vec2 lightDir=normalize(moonPlane-plane-radial*.86+vec2(.0001));
+    float ledge=base-cfFbm(q+lightDir*.14,3.);
+    float lip=cells-cfFbm(q*3.6+warp*.21+lightDir*.13,2.);
+    crest=clamp(.29+4.8*ledge+2.3*lip,0.,1.)*(.60+.40*relief);
+    dEff=mix(dEff,mass,banks);
   }
-  float dEff = max(dRaw,veil) * clHoriz;
 
   vec3 c = skyBase(v, sDir, uCov);
   c = mix(c, mix(uHorizon, uZenith, smoothstep(0.0, 0.7, v.y)), uEvent * 0.6);
@@ -237,6 +263,8 @@ void main() {
   float mIllum = 0.5 * (1.0 - cos(uMoonPhase * 6.2831853));
   float mHoriz = smoothstep(-0.018, 0.025, mDir.y) * smoothstep(-0.006, 0.012, v.y);
 
+  // Broad atmospheric gradient behind the banks. No radial sprite or bloom.
+  c+=vec3(.028,.064,.108)*nightK*mIllum*mHoriz*exp(-mDist*2.8)*(1.-uStormAir);
   float starCloudTrans = exp(-dEff * 5.2);
   float starBase = (1.0 - smoothstep(-0.14, -0.015, se)) * starCloudTrans;
   if (starBase > 0.004 && v.y > 0.012) {
@@ -322,102 +350,81 @@ void main() {
     c = mix(c, sCoreCol * mix(vec3(1.0), uSunTint, uEvent), sCore * sHoriz * sunDiscTrans * (1.0 - uMistAir));
   }
 
-  // ---- 5. Smeared Gassy Cloud Layer (Orange Sunset Undersides + Moon Behind Cloud) ----
+  // ---- 5. Cloud lighting ----
   if (dEff > 0.003) {
-    float lOct = max(1.0, uOctaves - 1.0);
-
-    // Sample toward the sun along the cloud shell for sunset underside & crest lighting
-    vec2 sunUV = skyUV(normalize(vec3(sDir.x, max(sDir.y, 0.04), sDir.z)));
-    vec2 toSun = sunUV - uv;
-    float toSunLen = length(toSun);
-    vec2 sunStep = (toSun / max(toSunLen, 0.35)) * 0.24;
-    float dSun = cfCloudDensity(uv + sunStep, uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
-
-    // Sample slightly lower elevation to separate glowing undersides from shadowed cloud tops
-    vec3 vLow = normalize(vec3(v.x, max(v.y - 0.032, 0.005), v.z));
-    float dUnder = cfCloudDensity(skyUV(vLow), uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
-
-    // Sunlit rim & underside weight
-    float sunEdge = clamp(0.45 + (dEff - dSun) * 2.5, 0.0, 1.0);
-    float undersideMask = clamp((dEff - dUnder) * 3.0 + (1.0 - dEff) * 0.28 + (dEff - dSun) * 1.5, 0.0, 1.0);
-    float sAng = acos(clamp(dot(v, sDir), -1.0, 1.0));
-    float sunFwd = exp(-sAng * 3.2) * smoothstep(-0.08, 0.08, se);
-
-    // Night cloud colours
-    vec3 nBelly = mix(vec3(0.018, 0.026, 0.048), vec3(0.030, 0.042, 0.070), uMoonLight);
-    vec3 nEdge  = mix(vec3(0.045, 0.064, 0.104), vec3(0.092, 0.122, 0.182), uMoonLight);
-
-    // Sunset cloud colours: dark dusky slate-teal tops vs fiery ORANGE undersides
-    vec3 tBelly = mix(vec3(0.08, 0.15, 0.21), vec3(0.16, 0.16, 0.23), sunSide * 0.65);
-    vec3 tUnder = mix(vec3(0.68, 0.28, 0.19), vec3(0.98, 0.43, 0.14), pow(sunSide, 0.85));
-    vec3 tRim   = mix(tUnder, vec3(1.0, 0.70, 0.32), clamp(sunFwd * 0.85 + (1.0 - dEff) * 0.35, 0.0, 1.0));
-    vec3 tCloud = mix(tBelly, tUnder, clamp(undersideMask * 0.82 + sunEdge * 0.28, 0.0, 1.0));
-    tCloud = mix(tCloud, tRim, clamp(sunFwd * (1.0 - dEff * 0.55) * 0.78 + max(0.0, dEff - dSun) * 1.5, 0.0, 1.0));
-
-    // Golden hour cloud colours
-    vec3 gBelly = vec3(0.26, 0.34, 0.43);
-    vec3 gRim   = mix(vec3(0.86, 0.58, 0.36), vec3(0.98, 0.76, 0.48), sunFwd);
-    vec3 gCloud = mix(gBelly, gRim, clamp(sunEdge * 0.75 + sunFwd * 0.45, 0.0, 1.0));
-
-    // Day & overcast cloud colours (brooding belly-to-seam contrast when overcast)
+    vec3 clCol=vec3(0.);
     float ovC = smoothstep(0.45, 1.0, uCov);
-    vec3 dBelly = mix(vec3(0.45, 0.53, 0.61), vec3(0.095, 0.138, 0.202), ovC);
-    vec3 dRim   = mix(vec3(0.88, 0.90, 0.92), vec3(0.56, 0.63, 0.70), ovC * 0.78);
-    float ovBillow = clamp((1.0 - dEff) * 1.35 + (dEff - dSun) * 1.8, 0.0, 1.0);
-    float dLitW = mix(clamp(sunEdge * 0.82 + sunFwd * 0.30, 0.0, 1.0), clamp(ovBillow * 0.75 + sunEdge * 0.35, 0.0, 1.0), ovC);
-    // Densest cover saturates optical depth. Keep relief in the lower deck
-    // from a broader wind-driven octave, with lit folds at the seams.
-    float folds = cfFbm(uv * vec2(1.8, 3.2) + vec2(4.1, 2.5), uOctaves);
-    dLitW = mix(dLitW, smoothstep(0.22, 0.79, folds + (dEff - dSun) * 0.9) * 0.76, ovC * 0.79);
-    vec3 dCloud = mix(dBelly, dRim, dLitW);
-    // High stratus scatters daylight back into its own shadows.
-    float stratus = smoothstep(0.67, 0.96, uCov) * (1.0 - uStormAir);
-    vec3 slate = mix(vec3(0.32, 0.385, 0.47), vec3(0.61, 0.69, 0.75), dLitW);
-    dCloud = mix(dCloud, slate, stratus * 0.94);
+    float sAng = acos(clamp(dot(v, sDir), -1.0, 1.0));
+    if (banks < 1.) {
+      float lOct = max(1.0, uOctaves - 1.0);
 
-    vec3 nCloud = mix(nBelly,nEdge*1.45,clamp(.32+folds*.7-dEff*.72,0.,1.));
+      // Sample toward the sun along the cloud shell for sunset underside & crest lighting
+      vec2 sunUV = skyUV(normalize(vec3(sDir.x, max(sDir.y, 0.04), sDir.z)));
+      vec2 toSun = sunUV - uv;
+      float toSunLen = length(toSun);
+      vec2 sunStep = (toSun / max(toSunLen, 0.35)) * 0.24;
+      float dSun = cfCloudDensity(uv + sunStep, uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
 
-    vec3 clCol = mix(nCloud, dCloud, dayK);
-    clCol = mix(clCol, gCloud, goldK * 0.68);
-    clCol = mix(clCol, tCloud, lowK * 0.94);
+      // Sample slightly lower elevation to separate glowing undersides from shadowed cloud tops
+      vec3 vLow = normalize(vec3(v.x, max(v.y - 0.032, 0.005), v.z));
+      float dUnder = cfCloudDensity(skyUV(vLow), uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
 
-    // ---- Moon-behind-cloud optical scattering (cloud-shaped smear + silver-blue rim, NO rings) ----
-    float mActive = mHoriz * mIllum * (1.0 - dayK * 0.85);
-    vec3 moonScatter = vec3(0.0);
-    if (mActive > 0.005) {
-      vec2 moonUV = skyUV(normalize(vec3(mDir.x, max(mDir.y, 0.04), mDir.z)));
-      vec2 toMoon = moonUV - uv;
-      float toMoonLen = length(toMoon);
-      vec2 moonStep = (toMoon / max(toMoonLen, 0.28)) * 0.22;
-      float dMoonStep = cfCloudDensity(uv + moonStep, uT, uCov, uWindDir, uWindSpeed, lOct) * clHoriz;
+      // Sunlit rim & underside weight
+      float sunEdge = clamp(0.45 + (dEff - dSun) * 2.5, 0.0, 1.0);
+      float undersideMask = clamp((dEff - dUnder) * 3.0 + (1.0 - dEff) * 0.28 + (dEff - dSun) * 1.5, 0.0, 1.0);
+      float sunFwd = exp(-sAng * 3.2) * smoothstep(-0.08, 0.08, se);
 
-      float mAng = acos(clamp(dot(v, mDir), -1.0, 1.0));
-      // Warp angular falloff by local cloud density & gradient so glow is CLOUD-SHAPED, never a circular ring
-      float mAngCloud = max(0.0, mAng + (dEff - dMoonStep) * 0.12 + (0.48 - dEff) * 0.08);
+      // Night cloud colours
+      vec3 nBelly = mix(vec3(0.018, 0.026, 0.048), vec3(0.030, 0.042, 0.070), uMoonLight);
+      vec3 nEdge  = mix(vec3(0.045, 0.064, 0.104), vec3(0.092, 0.122, 0.182), uMoonLight);
 
-      // 1) Medium-cloud luminous smear (peaks in dEff ~ 0.25..0.62, vanishes at dEff = 0)
-      float medBell = smoothstep(0.04, 0.36, dEff) * exp(-max(0.0, dEff - 0.36) * 2.4);
-      float smearFwd = exp(-mAngCloud * 7.6) * 0.82 + exp(-mAngCloud * 3.3) * 0.38;
-      vec3 smearCol = vec3(0.76, 0.85, 0.97);
+      // Sunset cloud colours: dark dusky slate-teal tops vs fiery ORANGE undersides
+      vec3 tBelly = mix(vec3(0.08, 0.15, 0.21), vec3(0.16, 0.16, 0.23), sunSide * 0.65);
+      vec3 tUnder = mix(vec3(0.68, 0.28, 0.19), vec3(0.98, 0.43, 0.14), pow(sunSide, 0.85));
+      vec3 tRim   = mix(tUnder, vec3(1.0, 0.70, 0.32), clamp(sunFwd * 0.85 + (1.0 - dEff) * 0.35, 0.0, 1.0));
+      vec3 tCloud = mix(tBelly, tUnder, clamp(undersideMask * 0.82 + sunEdge * 0.28, 0.0, 1.0));
+      tCloud = mix(tCloud, tRim, clamp(sunFwd * (1.0 - dEff * 0.55) * 0.78 + max(0.0, dEff - dSun) * 1.5, 0.0, 1.0));
 
-      // 2) Silver-blue backlit cloud rim (thin edges & edges facing the moon)
-      float edgeFacing = clamp((dEff - dMoonStep) * 3.3, 0.0, 1.0);
-      float thinWisp = smoothstep(0.03, 0.20, dEff) * (1.0 - smoothstep(0.28, 0.60, dEff));
-      float rimMask = clamp(edgeFacing * 0.72 + thinWisp * 0.65, 0.0, 1.0);
-      float rimSpread = exp(-mAng * 2.7);
-      vec3 rimCol = vec3(0.50, 0.68, 0.92);
+      // Golden hour cloud colours
+      vec3 gBelly = vec3(0.26, 0.34, 0.43);
+      vec3 gRim   = mix(vec3(0.86, 0.58, 0.36), vec3(0.98, 0.76, 0.48), sunFwd);
+      vec3 gCloud = mix(gBelly, gRim, clamp(sunEdge * 0.75 + sunFwd * 0.45, 0.0, 1.0));
 
-      // 3) Thick-cloud diffused glow (only glow visible when dEff >= 0.70; leaks brighter through thinner seams)
-      float thickSeam = smoothstep(0.38, 0.72, dEff) * clamp(1.18 - 0.68 * dEff, 0.25, 1.0);
-      float broadGlow = exp(-mAngCloud * 3.4) * 0.44 + exp(-mAngCloud * 1.55) * 0.16;
-      vec3 thickCol = vec3(0.34, 0.48, 0.68);
+      // Day & overcast cloud colours (brooding belly-to-seam contrast when overcast)
+      vec3 dBelly = mix(vec3(0.45, 0.53, 0.61), vec3(0.095, 0.138, 0.202), ovC);
+      vec3 dRim   = mix(vec3(0.88, 0.90, 0.92), vec3(0.56, 0.63, 0.70), ovC * 0.78);
+      float ovBillow = clamp((1.0 - dEff) * 1.35 + (dEff - dSun) * 1.8, 0.0, 1.0);
+      float dLitW = mix(clamp(sunEdge * 0.82 + sunFwd * 0.30, 0.0, 1.0), clamp(ovBillow * 0.75 + sunEdge * 0.35, 0.0, 1.0), ovC);
+      // Densest cover saturates optical depth. Keep relief in the lower deck
+      // from a broader wind-driven octave, with lit folds at the seams.
+      float folds = cfFbm(uv * vec2(1.8, 3.2) + vec2(4.1, 2.5), uOctaves);
+      dLitW = mix(dLitW, smoothstep(0.22, 0.79, folds + (dEff - dSun) * 0.9) * 0.76, ovC * 0.79);
+      vec3 dCloud = mix(dBelly, dRim, dLitW);
+      // High stratus scatters daylight back into its own shadows.
+      float stratus = smoothstep(0.67, 0.96, uCov) * (1.0 - uStormAir);
+      vec3 slate = mix(vec3(0.32, 0.385, 0.47), vec3(0.61, 0.69, 0.75), dLitW);
+      dCloud = mix(dCloud, slate, stratus * 0.94);
 
-      moonScatter = (
-        smearCol * medBell * smearFwd * 0.95 +
-        rimCol   * rimMask * rimSpread * 0.56 +
-        thickCol * thickSeam * broadGlow * 0.78
-      ) * .34 * mActive * mix(vec3(1.0), uMoonTint, uEvent);
+      vec3 nCloud = mix(nBelly,nEdge*1.45,clamp(.32+folds*.7-dEff*.72,0.,1.));
+
+      clCol = mix(nCloud, dCloud, dayK);
+      clCol = mix(clCol, gCloud, goldK * 0.68);
+      clCol = mix(clCol, tCloud, lowK * 0.94);
     }
+    // Thick banks absorb light. Thin folds facing the moon transmit it.
+    float moonKey=mHoriz*mIllum*(1.-dayK);
+    float backlight=moonKey*exp(-mDist*2.5);
+    float broken=1.-smoothstep(.69,.96,uCov);
+    float silver=crest*(1.-smoothstep(.27,.98,mass))*(.25*moonKey+backlight);
+    vec3 under=mix(vec3(.012,.024,.048),vec3(.046,.076,.123),relief*(.3+.7*moonKey));
+    vec3 edge=vec3(.46,.62,.80)*silver;
+    vec3 bank=under+edge+vec3(.05,.08,.13)*backlight*relief;
+    // Rain closes the gaps. Diffuse light collects in thinner parts of
+    // the deck while the dense cores remain dark.
+    vec3 deckHue=mix(vec3(.48,.60,.74),vec3(.24,.59,.64),uStormAir);
+    float seam=opening*(.32+.68*relief)*(.35+.65*crest);
+    vec3 deckLight=under+deckHue*(.18+backlight*.85)*seam;
+    clCol=mix(clCol,mix(deckLight,bank,broken)*mix(vec3(1.),uMoonTint,uEvent),banks);
 
     // ---- Sun-behind-cloud silver/orange forward lining ----
     vec3 sunScatter = vec3(0.0);
@@ -435,7 +442,7 @@ void main() {
     float onMoonDisc = (1.0 - smoothstep(0.75, 1.05, r2m)) * mHoriz;
     float effAlpha = clAlpha * mix(1.0, 1.0 - moonDiscTrans * 0.75, onMoonDisc);
 
-    c = mix(c, clCol, effAlpha) + moonScatter + sunScatter;
+    c = mix(c, clCol, effAlpha) + sunScatter;
   }
 
   // ---- 6. Atmospheric horizon haze & optional distant ridge silhouette ----
@@ -450,7 +457,7 @@ void main() {
   air = mix(air, horFog, 0.23 + 0.25 * lowK);
   c = mix(c, air, deck * (0.14 + 0.48 * lowAir));
   float diffusion = exp(-distance(v,sDir) * 3.5) * dayK;
-  c = mix(c, air + diffusion * vec3(0.12,0.087,0.044), uMistAir * (0.73 + 0.21 * lowAir));
+  c = mix(c, air + diffusion * vec3(0.12,0.087,0.044), uMistAir * (0.73 + 0.21 * lowAir) * (1.-.68*nightK*uStormAir));
 
   if (uShowHorizon > 0.5) {
     float az = atan(v.x, v.z);

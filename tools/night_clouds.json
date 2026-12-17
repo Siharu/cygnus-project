@@ -1,0 +1,26 @@
+[
+    {
+        "id": "cloudy",
+        "map": 6,
+        "hour": 0.5,
+        "weather": "cloudy"
+    },
+    {
+        "id": "clear",
+        "map": 6,
+        "hour": 0.5,
+        "weather": "clear"
+    },
+    {
+        "id": "storm",
+        "map": 6,
+        "hour": 0.5,
+        "weather": "storm"
+    },
+    {
+        "id": "mist",
+        "map": 6,
+        "hour": 0.5,
+        "weather": "mist"
+    }
+]
