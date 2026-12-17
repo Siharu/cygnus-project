@@ -67,7 +67,7 @@ const CFG={
  silvan:{seed:392,hour:16.1,cloud:.58,mist:1.55,rain:0,fog:1.12,eye:[-2.9,1.68,-8],look:[.6,2.2,19],fov:61},
  city:{seed:528,hour:17.45,cloud:.94,mist:1.83,rain:.1,fog:1.35,eye:[.9,1.68,-15],look:[-.3,3.8,28],fov:59},
  relay:{seed:649,hour:19.2,cloud:.95,mist:1,rain:0,fog:.4,eye:[.15,1.68,-7.2],look:[.1,1.85,5],fov:63,indoor:true},
- sighting:{seed:720,hour:17.4,cloud:.62,mist:1.55,rain:0,fog:.45,eye:[2004,1.68,2005.4],look:[2010,-28,1778],fov:61}
+ sighting:{seed:720,hour:17.4,cloud:.62,mist:1.55,rain:0,fog:.45,eye:[2004,1.68,2002.85],look:[2010,-28,1778],fov:61}
 };
 function standard(color,extra={}){return new T.MeshPhongMaterial({color,shininess:6,specular:0x252a28,...extra});}
 function basic(color,extra={}){return new T.MeshBasicMaterial({color,...extra});}
@@ -225,7 +225,7 @@ function silvan(s,c,r,water){
   // Exposed banks follow the water's curve, not a straight grey road.
   for(const side of [-1,1]){
     const p=new T.Shape(),a=[],b=[];for(let z=-20;z<=85;z+=.6){a.push([center(z)+side*(width(z)-.10),z]);b.push([center(z)+side*(width(z)+.8+.18*Math.cos(z)),z]);}
-    a.concat(b.reverse()).forEach(([x,z],i)=>i?p.lineTo(x,-z):p.moveTo(x,-z));p.closePath();const o=mesh(s,new T.ShapeGeometry(p),standard(0x344e38),0,-.022,0);o.rotation.x=-Math.PI/2;
+    a.concat(b.reverse()).forEach(([x,z],i)=>i?p.lineTo(x,-z):p.moveTo(x,-z));p.closePath();const o=mesh(s,new T.ShapeGeometry(p),textured('soil',0x637d5c,1,1),0,-.022,0);o.rotation.x=-Math.PI/2;
   }
   for(let i=0;i<100;i++){const z=rand(r,-3,77),x=center(z)+(i%2?1:-1)*rand(r,width(z)+2.2,24);pine(s,r,x,z,rand(r,9,17));}
   for(let i=0;i<50;i++)pine(s,r,rand(r,-38,38),rand(r,66,96),rand(r,10,18));
@@ -331,7 +331,7 @@ async function sighting(s,c,r,water,tod){
   const white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1,T.RGBAFormat);white.needsUpdate=true;
   for(const o of town){
     const p=o.geometry.attributes.position,sh=o.geometry.attributes.shade;
-    const mat=o.material.clone();mat.uniforms=o.material.uniforms;mat.uniforms={...mat.uniforms,map:{value:white},tint:{value:new T.Color(.26,.34,.40)}};
+    const mat=new T.ShaderMaterial({vertexShader:o.material.vertexShader,fragmentShader:o.material.fragmentShader,side:T.DoubleSide,uniforms:{...o.material.uniforms,map:{value:white},tint:{value:new T.Color(.26,.34,.40)}}});
     for(let i=0;i<p.count;i+=4){
       const w=p.getX(i+1)-p.getX(i),h=p.getY(i+2)-p.getY(i),x=(p.getX(i)+p.getX(i+1))/2,z=p.getZ(i),y=p.getY(i)+h/2;
       const geo=new T.BoxGeometry(w*.76,h*.90,w*.62);const shade=new Float32Array(geo.attributes.position.count).fill(sh.getX(i)*.80);geo.setAttribute('shade',new T.BufferAttribute(shade,1));

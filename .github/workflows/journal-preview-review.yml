@@ -23,6 +23,7 @@ jobs:
           node --check tools/render_journal_scenes.mjs
           JOURNAL_OUT="$PWD/review/journal" JOURNAL_REFS="$PWD/review/references" node tools/render_journal_scenes.mjs
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: journal-perspective-review
           path: review/
