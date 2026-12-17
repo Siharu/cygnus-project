@@ -1,4 +1,5 @@
 import { GUST_GLSL, windUniforms } from './wind.js';
+import { AIR_COVER_GLSL, groundUniforms } from '../env/ground_air.js';
 import { roofUniforms, ROOF_HEIGHT_GLSL } from '../env/roof_height.js';
 import { MAX_DEBRIS_INSTANCES as MAX_DEBRIS, MAX_TREE_SWIRLS as NTREE_SWIRL, MAX_SHELTER_ZONES as NSHELTER } from '../env/storm.js';
 // ===== DRIFTER — WEATHER =====
@@ -206,6 +207,7 @@ void main(){
 // Biome kinds: 0=leaf, 1=grass, 2=petal, 3=paper, 4=twig, 5=spore, 6=dust, 7=puddle spray.
 // Driven by ENV.wind traveling gust fronts, tree canopy swirl vortices, puddle spray, and windShelter lee zones.
 const DEB_V = `
+${AIR_COVER_GLSL}
 attribute vec4 aSeed;
 uniform float uT,uStormTime,uWindS,uRain,uWet,uStreak,uSprayFrac,uPersp,uBase;
 uniform vec2 uWindDir,uDrift,uC,uW;
@@ -306,6 +308,21 @@ void main(){
   float ySpray=uBase+.05+sin(spPh*3.14159265)*(.28+.58*uStorm)*(1.-shelter*.7);
   float y=mix(yAir,ySpray,isSpray);
 
+  // Sample after swirl displacement. Keep airborne debris over the roof,
+  // suppress floor spray under it and soften streaks in its wind shadow.
+  vec3 center=vec3(xz.x,y,xz.y);
+  float cover=airCover(center,uBase);
+  float lee=0.;
+  if(uRoofRegion.z>0. && cover<1.){
+    for(int j=1;j<=3;j++){
+      float d=float(j)*.85;
+      float h=roofHeight(xz-uWindDir*d);
+      lee+=smoothstep(.0,1.8,h-y-d*.32)/3.;
+    }
+  }
+  localWind*=1.-.65*lee;
+  shelter=max(shelter,lee*.8);
+
   // Tumbling spin + 3D-like flip foreshortening + wind streaking along projected velocity
   vRot=(uT*(1.4+3.6*fract(aSeed.w*19.1))+uStormTime*4.2)*mix(1.,.35,isSpore)+aSeed.x*6.283;
   vTumble=cos(uT*(2.6+4.8*fract(aSeed.w*31.7))+uStormTime*4.8+aSeed.z*12.5);
@@ -343,6 +360,7 @@ void main(){
   float edgeFade=1.-smoothstep(.76,1.,edgeD);
   float camFade=uPersp>.5?smoothstep(2.4,5.8,length(p-cameraPosition))*(1.-smoothstep(24.,42.,length(p-cameraPosition))):1.;
   vA=(.52+.44*min(1.,uStorm*.75+localWind*.22))*sporeFade*windVis*sprayVis*edgeFade*camFade*(1.-shelter*.45);
+  vA*=(1.-cover)*(1.-lee*mix(.42,.88,isSpray));
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 
@@ -562,7 +580,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       uAmb: { value: new T.Vector3(1, 1, 1) },
       uFlash: { value: 0 },
     };
-    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, vertexShader: DEB_V, fragmentShader: DEB_F, transparent: true, depthWrite: false, side: T.DoubleSide }));
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms,uSiteBounds:groundUniforms.uSiteBounds,uRoofMask:groundUniforms.uRoofMask}, vertexShader: DEB_V, fragmentShader: DEB_F, transparent: true, depthWrite: false, side: T.DoubleSide }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 8; sc.add(m);
     return { m, g, u, maxN: n };
   })() : null;

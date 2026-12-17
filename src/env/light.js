@@ -148,6 +148,8 @@ if (uAir.x > .5) {
     for(int j=0;j<3;j++){
       vec3 pos=foot+segment*((float(j)+.5)/3.);
       float low=1.-smoothstep(.35,3.2+uAir.y*1.6,pos.y-uGndY);
+      // Let outdoor mist drift past the opening without filling the recess.
+      if(low>.01 && local>0.) low*=1.-.78*airCover(pos,uGndY);
       density+=low;
       if(uObjectShade>.001 && low>.01){
         vec3 q=(uFixedVP*vec4(pos,1.)).xyz*.5+.5;
@@ -167,7 +169,7 @@ if (uAir.x > .5) {
     float strands=cfNoise(world*vec2(.075,.18)-uCldOff*1.42);
     float lifting=recovery*(.48+.52*strands)*(.6+.4*uDay);
     float wet=.035+.30*uAir.y+.14*uAir.w+.08*uAir.z;
-    path*=mix(.48,1.,water.z);
+    path*=mix(mix(.48,1.,water.z),1.,local);
     float veil=path*wet*smoothstep(.18,.82,bank)*(1.-keep);
     vec3 air=mix(vec3(.11,.15,.24),vec3(.60,.73,.79),uDay);
     air=mix(air,vec3(.85,.53,.36),.56*uTwil);

@@ -48,19 +48,34 @@ export function updateGroundAir(T, dt, env, map) {
   water[3] = (1-env.wx.rain) * (.55 + .45*state.profile.humidity);
 }
 
-export const GROUND_AIR_GLSL = `
+export const AIR_COVER_GLSL = `
 ${ROOF_HEIGHT_GLSL}
 uniform sampler2D uRoofMask;
+uniform vec4 uSiteBounds;
+float siteCover(vec2 xz){
+  vec2 uv=(xz-uSiteBounds.xy)*uSiteBounds.zw;
+  if(uSiteBounds.z<=0. || any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) return 0.;
+  return texture2D(uRoofMask,uv).r;
+}
+// Authored zones have no ceiling data. Fade their shelter above head height.
+// Modular roofs use world Y, leaving the air over a ridge exposed.
+float airCover(vec3 p,float ground){
+  float h=roofHeight(p.xz);
+  if(h>0.) return 1.-smoothstep(h-.22,h+.08,p.y);
+  return siteCover(p.xz)*(1.-smoothstep(1.6,3.2,p.y-ground));
+}
+`;
+
+export const GROUND_AIR_GLSL = `
+${AIR_COVER_GLSL}
 uniform float uPond;
-uniform vec4 uSiteBounds, uWaterState, uTerrainSun;
+uniform vec4 uWaterState, uTerrainSun;
 float lowSun(){
   return smoothstep(-.16,.025,uTerrainSun.z)*(1.-smoothstep(.06,.45,uTerrainSun.z));
 }
 // Surface film, soil saturation and rain exposure.
 vec3 groundWater(vec2 worldXZ){
-  vec2 uv=(worldXZ-uSiteBounds.xy)*uSiteBounds.zw;
-  float cover=texture2D(uRoofMask,uv).r;
-  if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) cover=0.;
+  float cover=siteCover(worldXZ);
   if(roofHeight(worldXZ)>0.) cover=1.;
   return vec3(mix(uWaterState.x,uWaterState.y,cover),uWaterState.z,1.)*(1.-cover);
 }

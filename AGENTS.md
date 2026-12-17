@@ -12,6 +12,8 @@ E06 fireflies — Station and Silvan use src/env/fireflies.js. Keep the existing
 
 Modular city handoff — Integrated Antigravity gables from c09a7c8. Keep userData.modularType on static meshes and material group 2 on roof triangles. The shared shadow pass reads the mesh and bakeRoofs uses that group for visual rain cover. Keep the one-byte height texture compatible with both WebGL versions. See E07 in ENVIRONMENT_2.0.md before changing geometry or streamed pavement.
 
+Sheltered air — Use airCover in src/env/ground_air.js for low fog and storm particles. Modular roofs use world height. Authored masks fade with height above ground. Keep this visual response separate from gameplay exposure.
+
 Storm recovery — The existing moisture clock also advances canopy water and wildlife disturbance. Keep it once per frame. Drips share nearby foliage and the storm particle allowance. See the recovery notes in ENVIRONMENT_2.0.md.
 
 Leaf litter — src/env/leaf_litter.js reads foliage sprites, shadow casters, wind cards and habitat.river. Keep the pool within the storm debris budget. At 85% capacity older settled leaves make room for new gusts. Read local film through moisture.sample. The soft sprite trail in wind.js clears on travel and reduced motion. Test with tests/leaf_litter.test.mjs.
