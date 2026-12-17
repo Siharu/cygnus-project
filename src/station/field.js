@@ -206,9 +206,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
           float pale=smoothstep(.085,.32,gl_FragColor.g);
           gl_FragColor.rgb+=uDew*vBead*tip*pale;
           #include <fog_fragment>`);
-      sh.uniforms.uT = gTime; sh.uniforms.uWd = gWind; sh.uniforms.uP = walker; sh.uniforms.uC = camL; sh.uniforms.uH = { value: h };
+      sh.uniforms.uWalker=windUniforms.uWalker; sh.uniforms.uT = gTime; sh.uniforms.uWd = gWind; sh.uniforms.uP = walker; sh.uniforms.uC = camL; sh.uniforms.uH = { value: h };
       sh.uniforms.uWindDir = windUniforms.uWindDir; sh.uniforms.uGustOrigin = windUniforms.uGustOrigin; sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
-      sh.vertexShader = 'varying float vBead;\nattribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uC,uWindDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
+      sh.vertexShader = 'varying float vBead;\nattribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec4 uWalker; uniform vec2 uP,uC,uWindDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
         `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
  vec2 wp = instanceMatrix[3].xz;
@@ -221,7 +221,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
  float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
  transformed.x += lean * 0.28 * uH * bend * aFlip;
  transformed.y *= (1.0 - min(0.38, abs(lean) * 0.09 * uStorm) * bend);
- vec2 dp = wp - uP; if (dp.y > 0.0) dp.y *= 0.38;   // reach further on the camera side, so tufts in front do not bury the drifter
+ vec2 tail=uWalker.zw-uWalker.xy;
+ float trail=clamp(dot(wp+vec2(${OX}.0,${OZ}.0)-uWalker.xy,tail)/max(.001,dot(tail,tail)),0.,1.);
+ vec2 dp = wp - uP - tail*trail; if (dp.y > 0.0) dp.y *= 0.38;   // reach further on the camera side, so tufts in front do not bury the drifter
  transformed.y *= mix(0.28, 1.0, smoothstep(1.3, 4.2, length(dp)));
  transformed.y *= smoothstep(3.0, 9.0, distance(wp, uC));`);   // grass flattens round the drifter and melts away right at the camera
     };

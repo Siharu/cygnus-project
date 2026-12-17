@@ -873,7 +873,7 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
       // Drive wind.js (foliage sprites, grassland, field, embankment share windUniforms)
       const b = mapEnv.bounds;
       const originX = (b.x0 + b.x1) * 0.5, originZ = (b.z0 + b.z1) * 0.5;
-      updateWalker(dt, out && swayOn && !ctx.persp ? ctx.P : null, mapId);
+      updateWalker(dt, out && swayOn ? ctx.P : null, mapId);
       windSway(t, effWind, wdx, wdz, gustEnv, gustTravel, storm, originX, originZ);
 
       // 3. Camera basis & center anchor

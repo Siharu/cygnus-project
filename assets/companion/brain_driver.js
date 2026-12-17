@@ -1,4 +1,5 @@
 // ===== COMPANION BRAIN DRIVER — bridges brain.js + nav.js into companion.js and bimo.js behind ?brain.
+import { nearbyCover } from '../../src/env/companion_site.js';
 import { createBrain } from './brain.js';
 import { findPath, lineClear, separate, isOffScreen, arrivalSpeed } from './nav.js';
 
@@ -25,11 +26,12 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
     brain.hear({ kind: 'pet', dist: 1 }, simClock + nowDelta);
   }
 
+  let cover=null, checkAt=0;
   function stepNav({ pos, heading, dt, ctx }) {
     simClock += dt;
     const b = ensure(ctx.savedBond);
     if (ctx.zone !== lastZone) {
-      lastZone = ctx.zone;
+      lastZone = ctx.zone; cover=null; checkAt=0;
       path = null;
       replanT = 0;
       stuckT = 0;
@@ -41,7 +43,15 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
     if (ctx.thunder && !lastThunder) events.push({ kind: 'thunder', pos: { x: pos.x, z: pos.z } });
     lastThunder = !!ctx.thunder;
 
+    const alarm=ctx.habitat?.climate.alarm || 0;
+    if(!ctx.habitat || ctx.indoors || ctx.mv>.45 || ctx.swing || ctx.resting || alarm<.4){
+      cover=null; checkAt=0;
+    }else if(simClock>=checkAt){
+      cover=nearbyCover(ctx.habitat.profile,ctx.environment,ctx.P,ctx.col,ctx.clamp,radius);
+      checkAt=simClock+2.5;
+    }
     const intent = b.tick({
+      cover, alarm,
       self: pos,
       heading,
       player: ctx.P,

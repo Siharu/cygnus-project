@@ -515,7 +515,7 @@ export function createLightSystem() {
       const per = (view > 0 || cam.isPerspectiveCamera === true) && !hang;
       if (pu.uHighSun) pu.uHighSun.value = outd && !hang ? daylightAdaptation(env) : 0;
       if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
-        env.wx.mist, env.wx.storm, env.wx.fog);
+        Math.min(1,env.wx.mist+(moisture.state(map)?.climate.haze || 0)), env.wx.storm, env.wx.fog);
       if (pu.uBeam) pu.uBeam.value.set(0,0,0,0);
       const on = outd && !hang && (per || cam.isOrthographicCamera);
       pu.ck.value = on ? state.cloudShadowStrength : 0;

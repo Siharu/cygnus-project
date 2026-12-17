@@ -305,19 +305,20 @@ export function createBrain({ kind = 'shu', rnd = Math.random, clock = () => 0, 
       add('avoid_bimo', awayBimo ? 1.35 : 0, awayBimo);
       add('scent_husk', huskScent ? 1.38 : 0);
       add('startle', swingSound && swingSound.dist < 4.6 && (now - swingSound.at) < 1.2 ? 1.45 - bond * 0.25 : 0);
-      add('shelter', !ctx.indoors && rain > 0.35 ? 0.55 + (1 - needs.comfort) * 0.45 : 0, lamp ? { x: lamp.x, z: lamp.z } : { x: player.x, z: player.z });
+      add('shelter', ctx.cover ? .94 : !ctx.indoors && rain > 0.35 ? 0.55 + (1 - needs.comfort) * 0.45 : 0, ctx.cover || (lamp ? { x: lamp.x, z: lamp.z } : { x: player.x, z: player.z }));
       add('sleep', (ctx.playerResting ? 0.55 : 0) + (1 - needs.energy) * 0.72 + (ctx.indoors ? 0.12 : 0) - (ctx.playerMoving ? 0.8 : 0));
       add('stalk_pounce', critter && critter.dist < 8 && !ctx.playerMoving ? 0.45 + needs.curiosity * 0.45 - needs.wariness * 0.3 : 0, critter ? { x: critter.x, z: critter.z } : null);
       add('investigate', poi && poi.dist < 8 && !ctx.playerMoving ? 0.32 + needs.curiosity * 0.38 : 0, poi ? { x: poi.x, z: poi.z } : null);
       add('groom', !ctx.playerMoving ? 0.26 + needs.comfort * 0.25 + (rain > 0.2 && ctx.indoors ? 0.15 : 0) : 0);
       add('stretch', !ctx.playerMoving ? 0.22 + needs.energy * 0.18 : 0);
-      add('look', !ctx.playerMoving ? 0.28 + needs.wariness * 0.3 + (thunder ? 0.25 : 0) : 0, critter || poi || player);
+      add('look', !ctx.playerMoving ? 0.28 + needs.wariness * 0.3 + (thunder ? 0.25 : .38*(ctx.alarm||0)) : 0, critter || poi || player);
       add('approach_pet', !ctx.playerMoving && pDist > 1.2 && pDist < 5.5 && bond > 0.35 && !memory.has('recent_pet') ? 0.3 + bond * 0.35 - needs.wariness * 0.3 : 0, { x: player.x, z: player.z });
       add('sit', !ctx.playerMoving ? 0.36 + (1 - needs.curiosity) * 0.15 : 0.08);
     } else {
       // Bimo: loyal, forward-scouting, ground-sniffing, protective
       const scoutGap = P.baseFollowGap + bond * 0.8;
       const moveScore = ctx.playerMoving || pDist > scoutGap + 1.0 ? Math.min(1.15, 0.5 + (pDist - 1.2) * 0.12 + (ctx.playerMoving ? 0.3 : 0)) : 0.05;
+      if(ctx.cover) add('shelter',.91,ctx.cover);
       add('scout_follow', moveScore, { x: player.x, z: player.z });
       add('alert', (swingSound && swingSound.dist < 5.2 && (now - swingSound.at) < 1.2) || (thunder && (now - thunder.at) < 1.8) ? 1.25 : needs.alertness > 0.8 ? 0.65 : 0);
       add('bark', (critter && critter.dist < 6 && needs.alertness > 0.6) ? 0.55 + needs.alertness * 0.25 : 0, critter);

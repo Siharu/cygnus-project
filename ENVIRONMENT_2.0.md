@@ -9,6 +9,33 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 [Start prompt](#start-prompt) · [First playable milestone](#first-playable-milestone) · [Architecture](#architecture) · [Parallel work board](#parallel-work-board) · [Art direction](#art-direction) · [Validation](#validation) · [Handoff](#handoff)
 
 ## Implementation log
+
+### Living world pass after `67e9b08`
+
+- E05 uses one movement trail for orthographic plants, perspective foliage cards and Meadow grass. Check movement with sway disabled and on map changes. The existing grass clearance around the Drifter remains.
+- E06 adds daytime butterflies to up to eight flock anchors per wildlife habitat. Low quality hides them, medium allows one per anchor and high allows two. Sun, wind, storm disturbance and separate disappearance and return thresholds control flight. Bird flocks and crow calls respond to the same weather alarm.
+- E08 uses existing ambient buses. Roof geometry softens rain and rustle, crickets settle during disturbance, and drops persist as the canopy drains. Leave music disconnected until tracks arrive. The room mix, broadcast ducking and sound settings remain in place.
+- E09 lets recruited Shu and Bimo consider nearby shelter during bad weather. The driver checks cover every 2.5 simulation seconds while the Drifter is stationary. It rejects blocked destinations before normal navigation and skips scouting, rooms and travel. Test the actions in a recruited party as well as in the brain fixtures.
+- E10 adds per-profile pressure trend, relative humidity, visibility and dawn haze to `moisture.state(id).climate`. Pressure estimates cloud loading. It never schedules events. The black weather override suppresses activity and holds the pressure model. Film, soil and canopy water still use the live rain input. Nothing is serialized.
+
+### World Studio and verification (E11 and E12)
+
+Run one browser job at a time with a local game server on port 3000, Playwright Chromium and ImageMagick montage with DejaVu Sans. The tools use a separate browser context and write outside the game.
+
+```sh
+node tools/env_benchmark.mjs --studio tools/world_studio.json --shots /tmp/weather --seed 314
+node tools/env_benchmark.mjs --studio /tmp/weather/route.json --shots /tmp/review --seed 314 --compare /tmp/weather/results.json
+node tools/ambient_check.mjs
+node tools/audio_levels.mjs
+```
+
+Copy the JSON array to author a route. Use unique lowercase scene IDs, a registered numeric map, hour in [0,24), and a weather name. Optional fields include room ID, tier (0–2), calm, mute, x and z for the follow camera, seconds of staged climate history and retainWet for global weather transitions. Use the same route order and seed for comparisons. Travel carries history. Staging advances moisture and climate only. Game animation and individual sound timings still depend on frame delivery.
+
+Inspect `comparison.jpg`, individual PNGs, `route.json` and `results.json`. The latter includes the wind vector, wetness, shelter, habitat counts, nearby wildlife, debris instances, started audio sources, active ambience beds, draw calls and frame timings. Started sources include silent pooled nodes. Active beds count continuous mix targets above the gain threshold and exclude one-shots. The isolated sound check switches the real Web Audio graph between the cottage and outdoors ten times and checks mute, inactive state and resumption. Hardware listening and GPU checks remain separate.
+
+The 30/60 Hz test caught haze sampling the previous frame of surface film. Keep `stepClimate` after both water updates. See `PROGRESS_STATUS.md` for measured results.
+
+
 ### E06 insect patches and modular compatibility
 
 Station and forest profiles use stable world cells with independent firefly flashes. Local wind, shelter, soil moisture and storm history modulate brightness. The Drifter scatters nearby groups. No extra particle mesh is needed. Meadow retains its own effect.
@@ -96,7 +123,7 @@ Copy this into a new session. Replace the assignment if you already have an owne
 
 ```text
 You are implementing Environment 2.0 for Siharu's A Different Sky.
-Assignment = the remaining E04/E05 validation unless the user names another ticket. Work on one ticket; do not restart implemented work.
+Assignment = consult the latest implementation log and PROGRESS_STATUS.md for remaining hardware and gameplay validation. Preserve completed work.
 Read AGENTS.md, PROGRESS_STATUS.md and ENVIRONMENT_2.0.md on the latest
 feature/env-bundle. Check git status, recent commits, current owners and
 dependencies. Preserve local edits. Report your ticket, base SHA and write set.
@@ -365,4 +392,4 @@ Known issues, dependencies and decisions for Siharu
 Next exact action, file and symbol
 ```
 
-**Recommended next assignment** — continue E04/E05 validation of cloud receivers, low vegetation recovery across camera types and hardware cost; continue only remaining acceptance items. E06 is partially implemented and should be reconciled with its owner. Do not restart E01–E03.
+**Recommended next assignment** — Review the World Studio route on a physical GPU and a low-end device, listen across actual doors, and observe a recruited party around shelter in the modular city. Compare footage against the acceptance criteria before adjusting the grade. Keep music pending until Siharu supplies tracks.

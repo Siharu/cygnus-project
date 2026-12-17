@@ -1,3 +1,8 @@
+import { moisture } from './moisture.js';
+import { overhead } from './companion_site.js';
+export const ambienceStats = { activeBeds: 0 };
+const beds = ['rainHiss','rainBody','rainLow','windBody','windRustle','windMoan','roomTone','river','city','mastHum'].map(k=>k+'Gain');
+
 // ===== A DIFFERENT SKY — ENVIRONMENT AUDIO & ACOUSTIC MODEL =====
 // Per-room indoor acoustic model (MAP_ENV.interiors[].roofKind, door/window proximity,
 // ENV.interior.openness smooth ~0.8 s crossfade), distance-delayed wall-filtered thunder,
@@ -1072,6 +1077,14 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     mixParamsScratch.duck = ctx.duck;
 
     computeAudioMix(mixParamsScratch, mixState);
+    const history = moisture.state(mapId);
+    if (!indoors && history) {
+      const cover = ctx.player ? overhead(ctx.player.x, ctx.player.z) * (1-mixState.roofed) : 0;
+      mixState.rainHissGain *= 1-.55*cover;
+      mixState.rainBodyGain *= (1+.08*history.open[0])*(1-.22*cover);
+      mixState.windRustleGain *= 1-.4*cover;
+      mixState.cricketRate *= 1-history.disturbance;
+    }
     if (exitingRoom) {
       mixState.indoors = false;
       mixState.dripRate = 0;
@@ -1089,6 +1102,9 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     smoothDuckLP = stepDucking(smoothDuckLP, mixState.duckLP, dt, DUCK_ATTACK_SEC, DUCK_RELEASE_SEC);
 
     const effActive = active && !muted;
+    ambienceStats.activeBeds = 0;
+    if (effActive && AC.state === 'running')
+      for (const key of beds) if (mixState[key] > .0001) ambienceStats.activeBeds++;
     const tau = 0.08;
     const filterTau = 0.14;
 
@@ -1150,7 +1166,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
         nextCricketAt = now + 0.8 + Math.random() * 1.4;
       }
     }
-    microlife.update(dt, now, { map: ctx.map ?? 0, indoors: mixState.indoors, env, active: effActive });
+    microlife.update(dt, now, { map: ctx.map ?? 0, indoors: mixState.indoors, env, history, active: effActive });
 
     return mixState;
   }

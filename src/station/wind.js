@@ -18,7 +18,9 @@ const gustEnv = { value: 0.25 };
 const stormLevel = { value: 0 };
 
 // Shared live wind uniforms (read by wind.js, grassland.js, field.js, embankment.js)
+const walker = { value: { x:1e5, y:1e5, z:1e5, w:1e5, isVector4:true } };
 export const windUniforms = {
+  uWalker: walker,
   uSwayT: time,
   uSwayW: wind,
   uWindDir: windDir,
@@ -56,6 +58,7 @@ float gustWaveAt(vec2 wp, vec2 wDir, float gPhase, float gEnv) {
 // their roots and sample the same moving front as the sprite and rain shaders.
 // The crest flattens the smaller plants and bows the canopy of larger ones.
 export const CARD_WIND_GLSL = GUST_GLSL + `
+uniform vec4 uWalker;
 uniform float uSwayW, uSwayT, sway;
 uniform vec2 uWindDir;
 vec4 windCard() {
@@ -69,6 +72,15 @@ vec4 windCard() {
   float force = (lean + wave * (.55 + .65 * gw) * (1. + uStorm * .55)) * uSwayW;
   float maxBend = mix(3.5, 10., smoothstep(.04, .18, sway));
   float dx = clamp(force, -maxBend, maxBend) * sway * uv.y * uv.y;
+  // Only low-sway ground cover yields to footsteps. Tall trees stay rooted.
+  if(sway<=.115){
+    vec2 tail=uWalker.zw-uWalker.xy;
+    float k=clamp(dot(p.xz-uWalker.xy,tail)/max(.001,dot(tail,tail)),0.,1.);
+    vec2 offset=p.xz-uWalker.xy-k*tail;
+    float press=(1.-smoothstep(.12,1.15,length(offset)))*(1.-.55*k)*uv.y*uv.y;
+    p.xz+=clamp(offset*2.,-1.,1.)*press*.23;
+    p.y-=press*.27;
+  }
   p.x += dx;
   p.y -= abs(dx) * (.16 + .12 * uStorm);
   return p;
@@ -92,7 +104,7 @@ vec2 washBend(vec2 p, float t, float ph){
 const bendOf = key => /tree|sapling/.test(key) ? .0115 : /bush|shrub|banana/.test(key) ? .020 : /creeping|fallen/.test(key) ? 0 : .036;
 
 // Short world-space trail for soft plants. Snap on travel and disable in rooms.
-const walker = { value: { x:0, y:0, z:0, w:0, isVector4:true } };
+
 let walkedMap;
 export function updateWalker(dt, player, map) {
   const v=walker.value;

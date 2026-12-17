@@ -1,5 +1,6 @@
 // Session-only response to the existing weather clock. Two exposure endpoints
 // per registered biome instance keep history independent of camera and map visits.
+import { createClimate, stepClimate } from './climate.js';
 import { MAP_ENV } from './maps_env.js';
 import { resolveProfile, sampleSite } from './site.js';
 
@@ -9,7 +10,7 @@ const relax = (x, target, seconds, dt) =>
 
 export function createMoisture(registry = MAP_ENV) {
   const states = Object.values(registry).map(map => ({
-    profile: resolveProfile(map), pond: 0, canopyWater: 0, disturbance: 0, open: new Float64Array(2), shade: new Float64Array(2)
+    profile: resolveProfile(map), climate:createClimate(), pond: 0, canopyWater: 0, disturbance: 0, open: new Float64Array(2), shade: new Float64Array(2)
   }));
   const byMap = new Map(states.map(s => [s.profile.map.id, s]));
   let initialized = false;
@@ -47,6 +48,7 @@ export function createMoisture(registry = MAP_ENV) {
       s.disturbance = relax(s.disturbance, alarm, alarm>s.disturbance ? 4 : 24, dt);
       advance(s.open, s.profile, 0, dt, rain, sun, env.wind.speed);
       advance(s.shade, s.profile, 1, dt, rain, sun, env.wind.speed);
+      stepClimate(s.climate,s.profile,env,dt,s.open[0],s.open[1]);
     }
     initialized = true;
   }

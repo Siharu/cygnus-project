@@ -170,3 +170,16 @@ test('Bimo solo expedition scavenges supplies and updates chart as unverified sc
   st.completeBimoExpedition(seeded(8));
   assert.equal(st.placeState('meadow'), 'verified');
 });
+
+for (const kind of ['shu','bimo']) test(kind+' seeks nearby cover during a storm',()=>{
+  let now=0;
+  const b=brain.createBrain({kind,rnd:seeded(34),clock:()=>now});
+  const ctx={self:{x:0,z:0},player:{x:1,z:0},heading:{x:1,z:0},
+    cover:{x:2,z:1},alarm:1,rain:1,playerMoving:false};
+  const actions=[];
+  for(let i=0;i<20;i++){
+    now+=.25;
+    actions.push(b.tick(ctx).action);
+  }
+  assert.ok(actions.includes('shelter'));
+});

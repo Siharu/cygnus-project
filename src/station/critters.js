@@ -4,11 +4,17 @@
 // Grounded critters cast soft contact shadows that shrink/fade when leaping or flying, and
 // react naturally to rain, wind gusts, lightning flashes, the Drifter, and nearby companions.
 
+import { butterflyActivity } from '../env/climate.js';
 const PAL = {
   k: '#0a0a18', g: '#6f9a4a', G: '#466b34', y: '#c9c27a', w: '#f1ead2', b: '#8a6a48', B: '#5b4430',
   c: '#d8c3a0', o: '#d9903f', r: '#a9633a', R: '#74412a', m: '#d9d3bd', M: '#9c9782', s: '#a9c0bc', S: '#5f7c7e', e: '#ffd980',
 };
 const ART = {
+  butterfly: [
+    ['ko...ok','keokoek','rokykor','.yk.ky.'],
+    ['.ok.ko.','.yekey.','..oko..','..rkr..'],
+    ['..oko..','..eke..','...k...','..rkr..']
+  ],
   frog: [
     ['............', '......kk.kk.', '.....kwgkwg.', '...kkgggggk.', '..kgggGggggk', '.kgGggggyyk.', 'kGGgGgyyyk..', 'kGkkGkkkGk..'],
     ['............', '......kk.kk.', '.....kwgkwg.', '...kkgggggk.', '..kgggGgyyyk', '.kgGggyyyyyk', 'kGGgGgyyyyk.', 'kGkkGkkkGk..'],
@@ -38,7 +44,7 @@ const ART = {
   ],
   eyes: [['ee.....ee', 'ee.....ee']],
 };
-const PX = { frog: .08, bird: .085, squirrel: .09, moth: .064, fish: .1, eyes: .066 };
+const PX = { butterfly:.062, frog: .08, bird: .085, squirrel: .09, moth: .064, fish: .1, eyes: .066 };
 // World size [w, h] for Blender HD-2D sprite sheets (faithful to real animal proportions in world units)
 const HD_SPEC = {
   frog:     { n: 4, cw: 56, ch: 48, w: .92,  h: .78, sh: .58 },
@@ -137,7 +143,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
       sh = new T.Mesh(cshGeo, new T.MeshBasicMaterial({ map: cshTex, transparent: true, opacity: .7, depthWrite: false, fog: true }));
       sh.scale.setScalar(shR); sh.renderOrder = 1; sh.frustumCulled = false; sh.visible = false; grp.add(sh);
     }
-    const c = Object.assign({ kind, s: make(kind, opts), sh, t: Math.random() * 6, gone: 0, y: 0, fi: 0 }, o);
+    const c = Object.assign({ kind, s: make(kind, opts), sh, t: kind==='butterfly' ? o.a : Math.random() * 6, gone: 0, y: 0, fi: 0 }, o);
     // Stable individual return times without drawing extra gameplay randomness.
     c.returnAt = ({squirrel:.56,bird:.32,moth:.16}[kind] ?? 1) + .14*((list.length*.618)%1);
     list.push(c); return c;
@@ -147,6 +153,10 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
   (H.birds || []).forEach((b, flock) => { for (let i = 0; i < b.n; i++) { const x = b.x + rand(-1.8, 1.8), z = b.z + rand(-1.2, 1.2); add('bird', { x, z, hx: x, hz: z, flock, state: 'peck', left: Math.random() < .5, next: rand(.4, 2), hopT: 0, hx0: x, hz0: z, tx: x, tz: z, k: 0 }); } });
   (H.perches || []).forEach((p, i) => add('bird', { x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, hy: p.y, gx: p.gx, gz: p.gz, sr: p.sr, abs: true, home: 'perch', flock: 'r' + (p.g || i), state: 'perch', left: Math.random() < .5, next: rand(.6, 4), k: 0 }));
   for (const q of H.squirrels || []) add('squirrel', { x: q.ax, z: q.az, ends: [[q.ax, q.az], [q.bx, q.bz]], at: 0, state: 'sit', left: false, next: rand(2, 9), alertT: 0, k: 0 });
+  // Use existing habitat points and stable phases. No per-frame spawning.
+  for(const [i,b] of (H.birds||[]).slice(0,8).entries()){
+    for(let j=0;j<2;j++)add('butterfly',{x:b.x,z:b.z,hx:b.x,hz:b.z,a:i*2.41+j*3.14,scatter:0,gate:.09+.18*j});
+  }
   for (const l of H.moths || []) for (let i = 0; i < 3; i++) add('moth', { x: l.x, z: l.z, lamp: l, a: Math.random() * 9, sp: rand(1.3, 2.6), r: rand(.5, 1.5), scatter: 0 }, { fog: false });
   for (const e of H.eyes || []) add('eyes', { x: e.x, z: e.z, y: e.y, next: rand(0, 6), open: false }, { fog: false, depthTest: false, transparent: true });
   for (const c of list) if (c.kind == 'eyes') c.s.renderOrder = 5;
@@ -216,9 +226,25 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
       frame(c, c.landT > 0 ? 3 : (c.croak > 0 && Math.sin(c.croak * 18) > -.2 ? 1 : 0), c.left);
       return true;
     },
+    butterfly(c,dt,e,d){
+      const activity=e.climate ? butterflyActivity(e.climate,e.disturbance||0,e.wind||0) : 0;
+      if(!e.tier || (e.tier===1 && c.gate>.2) || activity<c.gate*(c.flying?.55:1)){
+        c.flying=false;
+        return false;
+      }
+      c.flying=true;
+      c.scatter=d<2.3 ? 1 : Math.max(0,c.scatter-dt*.45);
+      c.a+=dt*(1.1+c.scatter);
+      const r=1.6+c.scatter*1.4;
+      c.x=c.hx+r*Math.cos(c.a)+.3*Math.sin(c.a*3.2);
+      c.z=c.hz+r*Math.sin(c.a*1.6);
+      c.y=.8+.3*Math.sin(c.a*3)+c.scatter*.95;
+      frame(c,Math.floor(c.a*12)%3,Math.sin(c.a)>0);
+      return true;
+    },
     bird(c, dt, e, d) {
       const th = nearestThreat(c, e, d);
-      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && !(e.disturbance > c.returnAt) && e.rain < .35 && Math.hypot((c.gx ?? c.hx) - e.P.x, (c.gz ?? c.hz) - e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = c.hy || 0; c.state = c.home || 'peck'; } return false; }
+      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && !(e.disturbance > c.returnAt) && !(e.climate?.alarm>.45) && e.rain < .35 && Math.hypot((c.gx ?? c.hx) - e.P.x, (c.gz ?? c.hz) - e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = c.hy || 0; c.state = c.home || 'peck'; } return false; }
       if (c.state == 'ready') { c.next -= dt; frame(c, 3, c.left); if (c.next <= 0) c.state = 'fly'; return true; }
       if (c.state == 'fly') {
         const wPush = Math.max(0, (e.wind || 1) - .8) * .65;
@@ -227,7 +253,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
         if (c.k > 3) { c.state = 'gone'; c.gone = rand(22, 45); }
         return true;
       }
-      if (th.d < (c.sr || 5.6) || e.rain > .42) {
+      if (th.d < (c.sr || 5.6) || e.rain > .42 || e.climate?.alarm>.62) {
         for (const o of list) if (o.kind == 'bird' && o.flock == c.flock && (o.state == 'peck' || o.state == 'perch')) {
           const a = Math.atan2((o.gz ?? o.z) - th.z, (o.gx ?? o.x) - th.x) + rand(-.7, .7), v = rand(3.6, 6.2);
           o.state = 'ready'; o.next = rand(.04, .28); o.k = 0; o.vx = Math.cos(a) * v; o.vz = Math.sin(a) * v; o.left = faces(o.vx, o.vz);

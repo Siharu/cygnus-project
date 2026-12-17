@@ -171,11 +171,11 @@ export function createMicrolifeAudio(AC, dest) {
     }
   }
 
-  function update(dt, now, { map = 0, indoors = false, env = null, active = false } = {}) {
+  function update(dt, now, { map = 0, indoors = false, env = null, history = null, active = false } = {}) {
     const windSpeed = env?.wind?.speed ?? 0;
     const gust = env?.wind?.gust ?? 0;
     const rain = env?.wx?.rain ?? 0;
-    const wet = env?.wx?.wet ?? 0;
+    const wet = history ? (map === 1 ? history.canopyWater : history.open[0]) : (env?.wx?.wet ?? 0);
     const storm = env?.wx?.storm ?? 0;
     const daylight = env?.sun?.up ? Math.max(0.2, env?.sun?.intensity ?? 0.5) : 0.05;
 
@@ -192,7 +192,7 @@ export function createMicrolifeAudio(AC, dest) {
       triggerTrainBell(now, windSpeed * 0.45);
       nextBellAt = now + 38 + Math.random() * 36;
     }
-    if (shouldTriggerCrow({ map, indoors, storm, daylight }) && now >= nextCrowAt) {
+    if ((!history || Math.max(history.disturbance, history.climate.alarm) < .45) && shouldTriggerCrow({ map, indoors, storm, daylight }) && now >= nextCrowAt) {
       triggerWetCrow(now, rain);
       nextCrowAt = now + 28 + Math.random() * 34;
     }

@@ -1,0 +1,14 @@
+[
+  {"id":"forest-clear","map":1,"hour":8,"weather":"clear","tier":2},
+  {"id":"forest-cloud","map":1,"hour":8,"weather":"cloudy","tier":2},
+  {"id":"forest-mist","map":1,"hour":8,"weather":"mist","tier":2},
+  {"id":"forest-storm","map":1,"hour":8,"weather":"storm","tier":2},
+  {"id":"forest-dripping","map":1,"hour":8,"weather":"clear","tier":2,"retainWet":true,"seconds":4},
+  {"id":"forest-recovered","map":1,"hour":8,"weather":"clear","tier":2,"seconds":420},
+  {"id":"meadow-low","map":4,"hour":8,"weather":"clear","tier":0,"calm":true},
+  {"id":"meadow-high","map":4,"hour":8,"weather":"clear","tier":2},
+  {"id":"meadow-storm","map":4,"hour":8,"weather":"storm","tier":2},
+  {"id":"meadow-dripping","map":4,"hour":8,"weather":"clear","tier":2,"retainWet":true,"seconds":4},
+  {"id":"meadow-recovered","map":4,"hour":8,"weather":"clear","tier":2,"seconds":420},
+  {"id":"return-to-forest","map":1,"hour":8,"weather":"clear","tier":2,"seconds":0}
+]
