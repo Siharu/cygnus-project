@@ -1,12 +1,13 @@
 // ===== DRIFTER — RELAY TOWER INTERIOR (isometric sprite kit) =====
 // Three cutaway rooms dressed with the DRIFTER_COMPLETE_ASSET_PACK sprites
 // (assets/game/interior/*.png). Replaces the old PSX-style 3D placeholder rooms.
-// All sprites are camera-facing billboards on the same true-isometric camera as the overworld,
+// Projected furniture meshes and billboards share the same anchors on the same true-isometric camera as the overworld,
 // so floor/wall/prop art lines up exactly. Layout lives in interior_layout.js (data only).
 //
 // API (unchanged):  const INT = createInterior(T, sc, IX, IZ, sol)
 //   INT.show(i)  INT.hide()  INT.update(t)      i = 0 control room, 1 equipment room, 2 briefing office
 
+import { relayGeometry, relayMaterial } from './relay_models.js';
 import { LAYOUT } from './interior_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { PROPS, PROP_SIZE } from './props.js';
@@ -58,8 +59,19 @@ export function createInterior(T, sc, IX, IZ, sol) {
   key.position.set(IX, 4.6, IZ); acc.position.set(IX, 2, IZ); sc.add(key, acc);
   let cur = -1;
 
+  const keyPower = new T.Color(), accentPower = new T.Color();
   const mkSprite = (R, it, tint, mats) => {
     const d = DEFS[it.k], W = d.W, H = W * d.h / d.w, flip = !!it.flip;
+    const geometry = relayGeometry(T, it.k, d, flip);
+    if (geometry) {
+      const material = relayMaterial(T,tex(it.k,flip),tint,key.position,keyPower,acc.position,accentPower);
+      const mesh = new T.Mesh(geometry,material);
+      mesh.name=it.k;
+      mesh.position.set(it.x,it.y || 0,it.z); mesh.visible=false;
+      tex(it.k,flip,()=>{ mesh.visible=true; });
+      mats.push(material);
+      contactShadow(T,R,it,d); R.add(mesh); return mesh;
+    }
     const m = new T.SpriteMaterial({ map: tex(it.k, flip), alphaTest: .4, transparent: false, fog: false, color: tint });
     if (mats) mats.push(m);
     const s = new T.Sprite(m);
@@ -80,6 +92,10 @@ export function createInterior(T, sc, IX, IZ, sol) {
     const [kind, x, z, y, size, c, op] = g;
     const m = new T.SpriteMaterial({ map: glowTex, color: new T.Color(c[0], c[1], c[2]), blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false });
     const s = new T.Sprite(m); s.scale.set(size, size, 1); s.position.set(x, y, z); s.frustumCulled = false; R.add(s);
+    // Lift only the two equipment glows along the isometric sightline.
+    // Their former billboard anchors now lie inside solid cases.
+    if ((R===rooms[0] && kind==='mon' && x===-.4) ||
+        (R===rooms[1] && kind==='led' && x===.1)) s.position.addScalar(1.15);
     return { s, m, kind, op, ph: Math.random() * 9 };
   };
   // ---------- supply props (one-use pickups) ----------
@@ -151,6 +167,8 @@ export function createInterior(T, sc, IX, IZ, sol) {
       }
       if (cur == 1) acc.intensity = (1.2 + .2 * Math.sin(t * 17) * Math.sin(t * 3.1)) * (mood ? mood.keyLightMul : 1);
       if (cur == 2) acc.intensity = (.4 + (Math.sin(t * 23) > .96 ? -.2 : 0)) * (mood ? mood.keyLightMul : 1);
+      keyPower.copy(key.color).multiplyScalar(key.intensity);
+      accentPower.copy(acc.color).multiplyScalar(acc.intensity);
     },
   };
 }

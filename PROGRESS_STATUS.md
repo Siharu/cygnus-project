@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- Relay pilot after `2584223` — Radio desk, both office chairs and transmitter cabinet use fixed-view projected meshes. Original art and collision layout preserved. 274 unit tests and eight targeted room captures passed. See /workspace/shade/relay-final-compare.png and relay-night.png. Review before extending to corner console and racks.
+
 - Lane A after `fb0fdb5` — Low mist, debris and spray respect roof height and authored shelter. Modular wind shadows soften visible streaks and spray. 270 unit tests, 336 environment checks and 8 air-cover probes per WebGL version passed. Local captures /workspace/shade/sheltered{storm,black}.png and /workspace/shade/check-cover.mjs. Next profile mobile frame cost and review close camera views near doorways.
 
 - Lane A after `faf837a` — Wind-aware roof cover for rain, black rain and impact splashes. Roof payload reduced from 12 to 3 MiB. 270 unit tests, 336 environment checks and 6 synthetic roof cases on each WebGL version passed. City captures and shader probe in /workspace/shade/eaves*.png and /workspace/shade/check-rain.mjs. Next profile actual mobile frame cost. Gameplay exposure unchanged.
