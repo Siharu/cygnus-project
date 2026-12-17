@@ -3,8 +3,6 @@
 // shelter zones, water, and sky compass yaw (ATMOSPHERE_PLAN.md §3.2).
 // Pure ES module (no Three.js dependency). Adding a new map = adding one entry here.
 
-export const MAP_IDS = [0, 1, 2, 3, 4, 5, 6];
-
 export const VALID_CAMERAS = ['iso', 'persp'];
 export const VALID_BIOMES = ['meadow', 'forest', 'city', 'coast', 'road', 'station', 'cliff'];
 export const VALID_ROOF_KINDS = ['tin', 'wood', 'concrete', 'glass'];
@@ -391,6 +389,8 @@ export const MAP_ENV = {
     ambienceBed: 'road',
   },
 };
+
+export const MAP_IDS = Object.values(MAP_ENV).map(entry => entry.id);
 
 export function getMapEnv(mapId) {
   return MAP_ENV[mapId] || MAP_ENV[0];
