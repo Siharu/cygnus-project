@@ -1,6 +1,6 @@
 # AGENTS.md — start here
 
-> **Current handoff (2026-12-17):** Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+> **Current handoff (2026-12-17):** Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 completed Markdown synchronization and the standalone journal artwork renderer. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
 > [PROGRESS_STATUS.md](PROGRESS_STATUS.md) is the live implementation status. Older plans are historical acceptance/reference material, not instructions to restart their branches.
 
 
@@ -75,6 +75,7 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 **Current priorities from Siharu (2026-12-17):**
 - Gemini Antigravity is actively working on HUD and related systems, including the Logbook; do not edit its source files during docs work.
 - Maps 0 and 1 are permanently enemy-free, including after visiting the city. Non-city threats require the city visit flag; maps 3–6 currently have empty spawn lists. City roster, memory/senses, Oldbones deferred, Ghuul presence and Aquatic seafront sighting remain as implemented. Gating assertions exist in tests/enemies.test.mjs. Combat contact timing, hit-stop, camera shake, recoil and hit feedback are implemented; playtest and audio review remain.
+- Curated journal artwork: Five curated first-person journal PNGs are now rendered at 432×270 in `assets/game/journal/`: station, silvan, city, relay, sighting. Reproduce with `node tools/render_journal_scenes.mjs`; uses vendored r128, real game textures, shared sky/day-night/atmosphere shaders, and dedicated 3D geometry. GitHub Actions render run `49968623949` passed; all five images were visually inspected. These are art-directed vignettes, not exact runtime map captures. `src/station/story/art.js` is untouched; Lane B still owns FILES wiring and in-game UI checks.
 - Logbook: `4ea5bd0` added live 216×135 JPEG field photos, Polaroid/graphite filters, a 24-image cap and record/location lookup; `9cb4a66` added an optional eye-level render path; `0a17c45` limits automatic Polaroids to arrivals on perspective maps 3–6 and prioritizes curated PNGs in `story/art.js`. The curated FILES mapping is empty at this baseline; procedural artwork remains fallback. Graphite trigger, save/load round-trip, capture timing and browser performance still need verification. Save format remains 4.
 - Hold C1/C4 cleanup until Siharu resolves the three retention questions.
 
@@ -94,7 +95,7 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 | Cleanup | Lane B (Antigravity) | C0/C1-prep/C2 done | Hold C1/C4 until Siharu answers the 3 asset questions |
 | E01–E03 | Lane A / integrator | Profiles, benchmark, local moisture integrated | Preserve contract; verify current branch |
 | E04–E05 | Lane A (Codex, quota paused) | Cloud receivers and leaf litter integrated in part | Long storms, visual review, GPU budget |
-| HUD / Logbook | Lane B (Gemini, active) | Compact status card; photo pipeline in progress | Continue design and verification; curated artwork pending |
+| HUD / Logbook | Lane B (Gemini, active) | Compact status card; photo pipeline in progress; five curated PNGs rendered | Wire FILES in art.js and verify journal UI |
 
 The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`.
 
