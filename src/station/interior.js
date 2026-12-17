@@ -77,7 +77,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
       return clock.mesh;
     }
     const equipment=R===rooms[1];
-    const geometry = relayGeometry(T, it.k, flip, equipment);
+    const geometry = equipment ? relayGeometry(T, it.k, flip, true) : null;
     if (geometry) {
       const material = relayMaterial(T,atlas,tint,key.position,keyPower,acc.position,accentPower,equipment);
       const mesh = new T.Mesh(geometry,material);
@@ -108,7 +108,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     const m = new T.SpriteMaterial({ map: glowTex, color: new T.Color(c[0], c[1], c[2]), blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: op, fog: false });
     const s = new T.Sprite(m); s.scale.set(size, size, 1); s.position.set(x, y, z); s.frustumCulled = false; R.add(s);
     // Move the painted equipment glows forward along the fixed sightline.
-    if ((R===rooms[0] && kind==='mon') || (R===rooms[1] && kind==='led')) s.position.addScalar(1.15);
+    if (R===rooms[1] && kind==='led') s.position.addScalar(1.15);
     return { s, m, kind, op, ph: Math.random() * 9 };
   };
   // ---------- supply props (one-use pickups) ----------
@@ -132,7 +132,15 @@ export function createInterior(T, sc, IX, IZ, sol) {
   };
 
   // preload every interior image shortly after start so the first entry never pops in
-  setTimeout(() => { for (const r of ROOMS) for (const it of r.items) if (!hasRelayModel(it.k) && it.k!=="wall_clock") tex(it.k, !!it.flip); }, 4000);
+  setTimeout(() => {
+    ROOMS.forEach((room, i) => {
+      for (const it of room.items) {
+        if (i===1 && hasRelayModel(it.k)) continue;
+        if (i===0 && it.k==='wall_clock') continue;
+        tex(it.k, !!it.flip);
+      }
+    });
+  }, 4000);
 
   const lightFor = i => {
     const r = ROOMS[i];

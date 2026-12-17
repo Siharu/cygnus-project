@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- After `0244ea0` — Restored original painted desks, chairs and monitor glow positions on relay0 per user correction. Keep the working clock and relay1 modular upgrades. 281 tests and six room captures passed.
+
 - After `7396a89` — Preserved all 21 control-room furniture tiles and the previous shading. Added working wall clock and relay1-only wear. 281 tests passed. Checked both floors at noon, dusk and midnight. Local comparisons /workspace/shade/eq-final.png and dial-preview.png.
 
 - Relay art replacement after `21a0f51` — Eight modular assets now use original face textures and solid parts. This supersedes the projected sprite pilot below. Rebuild with node tools/relay_art.mjs. All 280 tests and eight targeted room captures passed. Local previews in /workspace/shade/relay-gallery.png and relay-art-comparison.png. Review new silhouettes and palette before expanding the kit.
