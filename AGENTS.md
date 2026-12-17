@@ -10,6 +10,8 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 Keep the original painted furniture sprites on relay0, including all desks and both chair orientations. The wall clock follows ENV.time.hour. Only relay1 uses the modular equipment, worn tiles and ink shader. The modular desk and chair models remain available but unused.
 
+Relay pickups use visual offsets in interior.js to match the painted surfaces. Keep interaction coordinates accessible. The original milk_carton.png shows a sandwich. Use relay_milk.svg for the carton.
+
 ## Environment 2.0
 
 E06 fireflies — Station and Silvan use src/env/fireflies.js. Keep the existing Meadow effect separate. Use tests/fireflies.test.mjs for world anchoring, disturbance and shelter.

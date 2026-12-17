@@ -113,14 +113,42 @@ export function createInterior(T, sc, IX, IZ, sol) {
   };
   // ---------- supply props (one-use pickups) ----------
   const gone = new Set(), PS = [[], [], []];
+  // Offsets along the isometric camera's right/up axes, in world units.
+  // The painted tabletops do not follow the collision rectangles. Keep
+  // interaction points on the accessible edge, and seat the art separately.
+  const supplyArt = {
+    water_bottle: [-.18, 1.39, .83],
+    sandwich:     [1.13, .20, .76],
+    juice_carton: [ .61, 2.03, .82],
+    milk_carton:  [-1.3,   0, .80],
+    chips_packet: [   0,    0, .80]
+  };
   const mkProp = (R, p) => {
-    const t = loader.load(purl(p.id)); t.magFilter = T.NearestFilter; t.minFilter = T.LinearFilter; t.generateMipmaps = false;
+    const art=supplyArt[p.id];
+    const [dx,dy,size]=art || [0,0,PROP_SIZE];
+    const group=new T.Group();
+    group.position.set(p.x+dx*Math.SQRT1_2,p.y+dy*Math.sqrt(1.5),p.z-dx*Math.SQRT1_2);
+    if(art && p.y>0) group.position.addScalar(.75);
+    group.visible=!gone.has(p.id);
+    R.add(group);
+    if(art){
+      const shade=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:0x110d17,transparent:true,opacity:.87,depthWrite:false,fog:false}));
+      shade.scale.set(size*.94,size*.32,1);
+      shade.position.y=.025;
+      group.add(shade);
+    }
+    // The original milk_carton.png depicts a triangle sandwich.
+    const image=p.id==='milk_carton' ? new URL('../../assets/game/interior/relay_milk.svg',import.meta.url).href
+      : purl(p.id==='sandwich' ? 'milk_carton' : p.id);
+    const t = loader.load(image); t.magFilter = T.NearestFilter; t.minFilter = T.LinearFilter; t.generateMipmaps = false;
     const m = new T.SpriteMaterial({ map: t, alphaTest: .4, transparent: false, fog: false });
-    const s = new T.Sprite(m); s.scale.set(PROP_SIZE, PROP_SIZE, 1); s.center.set(.5, .045);
-    s.position.set(p.x, p.y, p.z); s.frustumCulled = false; R.add(s);
+    const s = new T.Sprite(m); s.scale.set(size, size, 1); s.center.set(.5, .045);
+    s.frustumCulled = false; group.add(s);
+    if(art) MATS[rooms.indexOf(R)].push(m);
     const gm = new T.SpriteMaterial({ map: glowTex, color: 0xfff0b0, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: .5, fog: false });
-    const g = new T.Sprite(gm); g.scale.set(1.1, 1.1, 1); g.position.set(p.x, p.y + .45, p.z); g.frustumCulled = false; R.add(g);
-    return { p, s, g, gm, ph: Math.random() * 9 };
+    const g = new T.Sprite(gm); const span=art ? size*.9 : 1.1;
+    g.scale.set(span,span,1); g.position.y=art ? size*.4 : .45; group.add(g);
+    return { p, group, gm, glow:art ? .38 : 1, ph: Math.random() * 9 };
   };
   const build = i => {
     for (const p of PROPS[i]) PS[i].push(mkProp(rooms[i], p));
@@ -153,7 +181,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
   };
 
   return {
-    take(id) { gone.add(id); for (const e of PS.flat()) if (e.p.id == id) e.s.visible = e.g.visible = false; },
+    take(id) { gone.add(id); for (const e of PS.flat()) if (e.p.id == id) e.group.visible = false; },
     left(i) { return PROPS[i].filter(p => !gone.has(p.id)); },
     show(i) { cur = i; if (!built[i]) build(i); rooms.forEach((g, k) => g.visible = k == i); lightFor(i); setSolids(i); },
     hide() { cur = -1; rooms.forEach(g => g.visible = false); key.intensity = acc.intensity = 0; setSolids(-1); },
@@ -169,7 +197,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
       const env = imood && imood.env;
       if(cur===0 && clock) clock.setHour(env?.time?.hour);
       const mood = imood && imood.mood;
-      for (const e of PS[cur]) if (!gone.has(e.p.id)) e.gm.opacity = .35 + .25 * Math.sin(t * 3 + e.ph);
+      for (const e of PS[cur]) if (!gone.has(e.p.id)) e.gm.opacity = e.glow*(.35 + .25 * Math.sin(t * 3 + e.ph));
       for (const f of FX[cur]) {
         const k = f.kind;
         if (env) {
