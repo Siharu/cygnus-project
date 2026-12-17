@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- Lane A after `faf837a` — Wind-aware roof cover for rain, black rain and impact splashes. Roof payload reduced from 12 to 3 MiB. 270 unit tests, 336 environment checks and 6 synthetic roof cases on each WebGL version passed. City captures and shader probe in /workspace/shade/eaves*.png and /workspace/shade/check-rain.mjs. Next profile actual mobile frame cost. Gameplay exposure unchanged.
+
 - Lane A after `c09a7c8` — Pitched modular buildings cast on objects and streamed streets. Roof triangles mask visible rain, splashes and pavement wetness. Gameplay shelter unchanged. 270 unit tests and 336 environment checks passed. City clear/storm comparison in /workspace/shade/roofs.png. Next review wind-driven rain at narrow overhangs and mobile performance.
 
 - E06 after `9c2862e` — Station and Silvan night insects now stay in world patches and react to nearby movement and local weather. The wildlife pass passed 336 environment checks. The modular shell shadow adapter was added afterward and checked separately in the city. 268 unit tests. City files unchanged. Next review new building shadows at low sun and roof coverage for wet materials.

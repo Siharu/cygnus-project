@@ -10,7 +10,7 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 E06 fireflies — Station and Silvan use src/env/fireflies.js. Keep the existing Meadow effect separate. Use tests/fireflies.test.mjs for world anchoring, disturbance and shelter.
 
-Modular city handoff — Integrated Antigravity gables from c09a7c8. Keep userData.modularType on static meshes and material group 2 on roof triangles. The shared shadow pass reads the mesh and bakeRoofs uses that group for visual rain cover. See E07 in ENVIRONMENT_2.0.md before changing geometry or streamed pavement.
+Modular city handoff — Integrated Antigravity gables from c09a7c8. Keep userData.modularType on static meshes and material group 2 on roof triangles. The shared shadow pass reads the mesh and bakeRoofs uses that group for visual rain cover. Keep the one-byte height texture compatible with both WebGL versions. See E07 in ENVIRONMENT_2.0.md before changing geometry or streamed pavement.
 
 Storm recovery — The existing moisture clock also advances canopy water and wildlife disturbance. Keep it once per frame. Drips share nearby foliage and the storm particle allowance. See the recovery notes in ENVIRONMENT_2.0.md.
 

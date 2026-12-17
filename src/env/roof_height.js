@@ -13,8 +13,8 @@ float roofHeight(vec2 xz){
 }
 `;
 
-export function bakeRoofs(T,root,bounds,width=1536,height=2048) {
-  const data=new Uint8Array(width*height*4);
+export function bakeRoofs(T,root,bounds,width=1536,height=2048,format=T.RedFormat) {
+  const data=new Uint8Array(width*height);
   const {x0,x1,z0,z1}=bounds;
   const sx=width/(x1-x0), sz=height/(z1-z0);
   const region=new Float32Array([x0,z0,sx/width,sz/height]);
@@ -45,13 +45,14 @@ export function bakeRoofs(T,root,bounds,width=1536,height=2048) {
           const v=((z-a.z)*bx-(x-a.x)*bz)/det;
           if(u<-.00001 || v<-.00001 || u+v>1.00001) continue;
           const y=a.y+u*(b.y-a.y)+v*(c.y-a.y);
-          const k=4*(z*width+x);
+          const k=z*width+x;
           data[k]=Math.max(data[k],Math.min(255,Math.round(y*4)));
         }
       }
     }
   });
-  const texture=new T.DataTexture(data,width,height,T.RGBAFormat);
+  const texture=new T.DataTexture(data,width,height,format);
+  texture.unpackAlignment=1;
   texture.needsUpdate=true;
   return {texture,region};
 }

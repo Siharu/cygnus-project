@@ -18,7 +18,9 @@ test('rotated roof shelters the eaves, preserves the ridge and clears on exit',(
   box.userData.modularType='shop';
   root.add(box);
   const atlas=bakeRoofs(T,root,{x0:-10,x1:10,z0:-10,z1:10},200,200);
-  const height=(x,z)=>atlas.texture.image.data[4*((100+Math.floor(z*10))*200+100+Math.floor(x*10))]/4;
+  assert.equal(atlas.texture.image.data.byteLength,200*200);
+  assert.equal(atlas.texture.format,T.RedFormat);
+  const height=(x,z)=>atlas.texture.image.data[(100+Math.floor(z*10))*200+100+Math.floor(x*10)]/4;
   assert.equal(height(0,0),8);
   assert.ok(height(0,5.15)>5);
   assert.equal(height(0,5.6),0);

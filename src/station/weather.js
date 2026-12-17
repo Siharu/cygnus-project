@@ -42,8 +42,23 @@ function weighted(tab) { let r = Math.random() * Object.values(tab).reduce((a, b
 const NLAMP = 10;
 
 // Instanced physical raindrop ribbon quad: 3 depth layers (far curtain, mid droplets, near gusts) + lamp illumination + gust waves
-const DROP_V = `
+// Trace toward the incoming rain. Short first steps catch eaves, longer
+// steps keep a drop from reappearing beyond the lee wall of a tall house.
+const RAIN_COVER_GLSL = `
 ${ROOF_HEIGHT_GLSL}
+bool rainBlocked(vec3 p,vec2 slope){
+  if(uRoofRegion.z<=0.) return false;
+  if(roofHeight(p.xz)>p.y) return true;
+  for(int i=1;i<=4;i++){
+    float dy=.5*float(i*(i+1));
+    if(roofHeight(p.xz+slope*dy)>p.y+dy) return true;
+  }
+  return false;
+}
+`;
+
+const DROP_V = `
+${RAIN_COVER_GLSL}
 attribute vec4 aSeed;
 uniform float uT,uFall,uLen,uH,uDens,uPersp,uBase;
 uniform vec2 uWind,uWindDir,uC,uW;
@@ -82,7 +97,7 @@ void main(){
   }
   vLit=min(vec3(1.4),lit);
   vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.88,1.,ph))*mix(.38,.95,tier)*(0.86+0.26*gw*uStorm);
-  if(baseP.y<roofHeight(xz)) vA=0.;
+  if(rainBlocked(baseP,gustJit)) vA=0.;
   if(uPersp>.5){float d=length(p-cameraPosition);vA*=smoothstep(3.5,10.,d)*mix(1.,.32,smoothstep(16.,40.,d));}
   if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);vA=0.;return;}
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -108,6 +123,7 @@ void main(){
 }`;
 
 const BLK_V = `
+${RAIN_COVER_GLSL}
 attribute vec4 aSeed;
 uniform float uT,uH,uDens,uPersp,uBase,uPPU;
 uniform vec2 uWind,uC,uW;
@@ -121,6 +137,7 @@ void main(){
   vec2 xz=(uPersp>.5?v:vec2((v.x/.7071-v.y/.4082)*.5,(-v.x/.7071-v.y/.4082)*.5))+uWind*y;
   xz.x+=sin(uT*1.7+aSeed.w*40.)*.09;
   vNear=near; vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.9,1.,ph));
+  if(rainBlocked(vec3(xz.x,uBase+y,xz.y),uWind)) vA=0.;
   gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,uBase+y,xz.y,1.);
   float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
   gl_PointSize=min(48.,(.28+.48*near*near)*ppu);
@@ -140,10 +157,10 @@ void main(){
 }`;
 
 const SPL_V = `
-${ROOF_HEIGHT_GLSL}
+${RAIN_COVER_GLSL}
 attribute vec4 aSeed;
 uniform float uT,uPPU,uDens,uAlpha,uSize,uPersp,uBase;
-uniform vec2 uC,uW;
+uniform vec2 uC,uW,uWind;
 uniform vec4 uClip;
 uniform vec3 uLamp[${NLAMP}],uLCol[${NLAMP}];
 varying float vPh,vA;
@@ -163,7 +180,7 @@ void main(){
   for(int i=0;i<${NLAMP};i++){vec3 dl=wp-uLamp[i];lit+=uLCol[i]/(1.+dot(dl,dl)*.14);}
   vLit=min(vec3(1.3),lit);
   vPh=ph; vA=uAlpha*(1.-ph)*(1.-ph*.65);
-  if(roofHeight(wp.xz)>wp.y||aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+  if(rainBlocked(wp,uWind)||aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
   float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
   gl_PointSize=min(72.,uSize*ppu*(.22+.78*ph));
@@ -488,7 +505,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
     const u = { uT: { value: 0 }, uH: { value: H * UPH }, uDens: { value: 0 }, uAlpha: { value: 1 }, uPersp: { value: 0 }, uBase: { value: 0 },
       uPPU: { value: 40 }, uWind: { value: new T.Vector2() }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) } };
-    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: u, vertexShader: BLK_V, fragmentShader: BLK_F, transparent: true, depthWrite: false }));
+    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms}, vertexShader: BLK_V, fragmentShader: BLK_F, transparent: true, depthWrite: false }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 11; sc.add(m);
     return { m, u };
   })() : null;
@@ -500,7 +517,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     g.setAttribute('position', new T.BufferAttribute(pos, 3));
     g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
     const u = { uT: { value: 0 }, uPPU: { value: 40 }, uDens: { value: 0 }, uAlpha: { value: .58 }, uSize: { value: 1.38 },
-      uPersp: { value: 0 }, uBase: { value: 0 }, uSquash: { value: .577 }, uBlack: { value: 0 }, uClip: { value: new T.Vector4() },
+      uPersp: { value: 0 }, uBase: { value: 0 }, uWind: {value:new T.Vector2()}, uSquash: { value: .577 }, uBlack: { value: 0 }, uClip: { value: new T.Vector4() },
       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 40) }, uColor: { value: new T.Color(0xc0d6e8) },
       uLamp: { value: lampPos }, uLCol: { value: lampCol } };
     const m = new T.Points(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms}, vertexShader: SPL_V, fragmentShader: SPL_F, transparent: true, depthWrite: false }));
@@ -577,8 +594,10 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
         blk.u.uWind.value.set(-p.windDirX * slant, -p.windDirZ * slant);
         if (p.tierScale <= 0.35) blk.u.uDens.value *= p.tierScale;
       }
-      if (splash && splash.m.visible && p.tierScale <= 0.35) {
-        splash.u.uDens.value *= p.tierScale;
+      if (splash && splash.m.visible) {
+        const slant = .055 + .095 * p.windSpeed + (splash.u.uBlack.value ? 0 : .065 * p.storm);
+        splash.u.uWind.value.set(-p.windDirX * slant, -p.windDirZ * slant);
+        if (p.tierScale <= 0.35) splash.u.uDens.value *= p.tierScale;
       }
       // Sync extended windborne debris pool (zero per-frame allocations)
       if (debris) {
