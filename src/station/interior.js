@@ -1,13 +1,13 @@
 // ===== DRIFTER — RELAY TOWER INTERIOR (isometric sprite kit) =====
 // Three cutaway rooms dressed with the DRIFTER_COMPLETE_ASSET_PACK sprites
 // (assets/game/interior/*.png). Replaces the old PSX-style 3D placeholder rooms.
-// Projected furniture meshes and billboards share the same anchors on the same true-isometric camera as the overworld,
+// Modular furniture meshes and billboards share the same anchors on the same true-isometric camera as the overworld,
 // so floor/wall/prop art lines up exactly. Layout lives in interior_layout.js (data only).
 //
 // API (unchanged):  const INT = createInterior(T, sc, IX, IZ, sol)
 //   INT.show(i)  INT.hide()  INT.update(t)      i = 0 control room, 1 equipment room, 2 briefing office
 
-import { relayGeometry, relayMaterial } from './relay_models.js';
+import { hasRelayModel, relayGeometry, relayMaterial } from './relay_models.js';
 import { LAYOUT } from './interior_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { PROPS, PROP_SIZE } from './props.js';
@@ -25,6 +25,15 @@ export function createInterior(T, sc, IX, IZ, sol) {
   Object.assign(DEFS, FURN_DEFS);
   ROOMS.forEach((r, i) => { if (!r.furnished) { r.furnished = true; r.items.push(...FURN[i]); (r.glows = r.glows || []).push(...FURN_GLOWS(i)); } });
   const loader = new T.TextureLoader();
+  const waiting=[];
+  let atlasReady=false;
+  const atlas=loader.load(url("relay_atlas"),()=>{
+    atlasReady=true;
+    for (const mesh of waiting) mesh.visible=true;
+    waiting.length=0;
+  });
+  atlas.magFilter=T.NearestFilter;
+  atlas.minFilter=T.NearestMipmapLinearFilter;
 
   // ---------- textures (lazy; sprites stay hidden until their image has loaded) ----------
   const TX = {};
@@ -62,13 +71,13 @@ export function createInterior(T, sc, IX, IZ, sol) {
   const keyPower = new T.Color(), accentPower = new T.Color();
   const mkSprite = (R, it, tint, mats) => {
     const d = DEFS[it.k], W = d.W, H = W * d.h / d.w, flip = !!it.flip;
-    const geometry = relayGeometry(T, it.k, d, flip);
+    const geometry = relayGeometry(T, it.k, flip);
     if (geometry) {
-      const material = relayMaterial(T,tex(it.k,flip),tint,key.position,keyPower,acc.position,accentPower);
+      const material = relayMaterial(T,atlas,tint,key.position,keyPower,acc.position,accentPower);
       const mesh = new T.Mesh(geometry,material);
       mesh.name=it.k;
-      mesh.position.set(it.x,it.y || 0,it.z); mesh.visible=false;
-      tex(it.k,flip,()=>{ mesh.visible=true; });
+      mesh.position.set(it.x,it.y || 0,it.z); mesh.visible=atlasReady;
+      if (!atlasReady) waiting.push(mesh);
       mats.push(material);
       contactShadow(T,R,it,d); R.add(mesh); return mesh;
     }
@@ -117,7 +126,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
   };
 
   // preload every interior image shortly after start so the first entry never pops in
-  setTimeout(() => { for (const r of ROOMS) for (const it of r.items) tex(it.k, !!it.flip); }, 4000);
+  setTimeout(() => { for (const r of ROOMS) for (const it of r.items) if (!hasRelayModel(it.k)) tex(it.k, !!it.flip); }, 4000);
 
   const lightFor = i => {
     const r = ROOMS[i];

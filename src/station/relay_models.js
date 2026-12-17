@@ -1,155 +1,134 @@
-// The relay art was painted for the fixed isometric camera. Project its pixels
-// onto individual solids, so a dial or seam stays exactly where it was drawn.
-// Dimensions below are in half-resolution source pixels. Each part specifies
-// its top centre, projected half-spans along X and Z, drop and world elevation
-// expressed in vertical screen pixels. Overlap the edges under painted outlines.
-// Both server cabinets have the same folded shell and raised end caps.
-function rack(cx,halfWidth){
-  const shell=[cx,24,27,halfWidth-25];
-  return [
-    [...shell,175,183,.46,.39],
-    [...shell,9,191,.46,.39],
-    [cx,199,27,halfWidth-27,11,11,.46,.39]
-  ];
-}
+// Face order matches the modular city boxes. Batch each prop into one indexed mesh.
+const names=['desk_radio','desk_monitors','desk_corner','office_chair','rack_open','rack_closed','battery_rack','transmitter_cabinet'];
+export const hasRelayModel=name=>names.includes(name);
+const steel=[2,22,20,15,22,3], oak=[1,1,0,1,1,1], leather=[14,14,14,15,14,15];
+const casing=(front,top=22)=>[2,23,top,15,front,3];
 
-const parts = {
-  desk_corner: [
-    // Two wings meet under the monitor bezels.
-    [59,68,24,40,16,65,.74,.29],[125,71,33,24,15,65,.5,.38],
-    ...[[14,76],[44,103],[99,73],[132,110],[169,95]].map(([x,y])=>[x,y,7,6,63,63]),
-    [56,95,11,34,45,46,.6,.29],[132,107,21,14,35,45,.5,.42],
-    [62,7,5,34,54,119,.52,.21],[128,11,28,5,52,117,.39,.52],
-    [43,67,7,12,15,80],[26,44,6,5,24,89],[116,77,10,9,5,70],[157,68,7,6,20,85]
-  ],
-  desk_monitors: [
-    [149,80,26,127,15,73,.76,.25],
-    ...[[15,113],[49,137],[281,77]].map(([x,y])=>[x,y,8,7,67,67]),
-    [31,146,20,7,19,20,.7,.25],
-    [151,100,17,119,39,57,.7,.25],
-    ...[[72,41],[142,23],[213,6]].flatMap(([x,y])=>[
-      [x,y,5,33,51,130,.6,.25],[x,y+47,7,18,15,86,.7,.25]
-    ]),
-    [34,77,6,7,24,99],[47,97,9,19,16,89,.7,.25],[44,109,8,7,20,93],
-    [152,93,9,27,6,79,.72,.25],[259,40,7,6,19,92]
-  ],
-  rack_open: [
-    ...rack(56,60),
-    // Hinged door, latch and extended trays
-    [138,43,26,4,160,171,.37,.42],[162,122,4,3,21,94],
-    ...[46,62,78,103,142,192].map(y=>[80,y,9,23,15,213-y,.44,.38]),
-    [109,126,15,4,14,85,.44,.4]
-  ],
-  rack_closed: [
-    ...rack(60,63),
-    ...Array.from({length:10},(_,i)=>[86,44+i*16,4,27,14,171-i*16,.45,.37]),
-    [119,115,3,3,24,94]
-  ],
-  battery_rack: [
-    // Shelves and uprights surround two banks of cells.
-    ...[44,105,160].map(y=>[83,y,21,62,11,171-y,.51,.32]),
-    [11,42,5,4,132,132],[41,65,5,4,131,131],[155,20,5,4,139,139],
-    ...[0,1].flatMap(row=>[0,1,2].map(i=>
-      [59+i*34,89+row*53-i*11,10,15,34,71-row*35,.55,.32])),
-    [123,13,19,21,39,169,.56,.31],[72,28,16,39,21,148,.48,.31],
-    [18,49,10,14,116,133],[30,76,7,6,89,100],[145,45,6,6,31,130]
-  ],
-  desk_radio: [
-    // Plank, apron and open frame
-    [100,65,75,30,13,72,.39,.64],
-    [99,76,68,21,9,61,.39,.64],
-    ...[[12,64],[43,47],[145,113],[184,92]].flatMap(([x,y])=>[
-      [x,y,6,5,55,55],[x,y+50,8,7,10,10]
-    ]),
-    [29,82,6,17,23,28],[164,116,6,19,30,35],
-    // Under-desk power unit, cable loom
-    [116,112,17,13,38,42,.4,.55],[78,93,17,9,33,49],
-    // Receiver, valve caps, tuning controls, log and mug
-    [68,23,28,17,32,104,.34,.58],
-    [64,4,5,4,13,117],[74,8,5,4,12,116],
-    [55,38,24,5,13,91,.34,.58],
-    [121,82,15,9,3,75,.39,.64],[167,75,8,6,18,90],
-    // Microphone base, neck and head
-    [157,63,8,7,8,80],[155,30,4,3,34,114],
-    [148,16,7,5,13,127]
-  ],
-  office_chair: [
-    // Upholstered back, seat and swivel stem
-    [101,16,38,13,118,188,.45,.6],
-    [66,124,44,32,28,79,.47,.55],
-    [68,155,12,11,46,55],
-    ...[[25,81],[108,112]].flatMap(([x,y])=>[
-      [x,y,10,23,13,105,.5,.55],[x,y+8,5,5,38,97]
-    ]),
-    // Five spokes and casters
-    ...[[16,184],[40,224],[103,224],[120,181],[77,178]].flatMap(([x,y])=>[
-      [(x+68)/2,(y+174)/2,Math.abs(x-68)/2+7,12,23,25,
-        (y-174)/(x-68),.5],
-      [x,y-5,9,9,25,25]
-    ])
-  ],
-  transmitter_cabinet: [
-    [62,34,33,36,104,107,.5,.49],
-    [62,132,32,36,14,14,.5,.49],
-    // Fan housing, rack ears and proud instrument panels
-    [62,19,24,22,15,122,.5,.5],
-    [57,62,4,3,102,104],[118,34,3,3,101,104],
-    ...[0,1,2,3,4].map(i=>[87,52+i*17,3,25,14,98-i*17,.5,.48])
-  ]
-};
-
-export function relayGeometry(T, name, def, flip=false) {
-  const boxes=parts[name];
-  if(!boxes) return null;
+export function relayGeometry(T,name,flip=false){
+  if(!hasRelayModel(name)) return null;
   const positions=[], colors=[], uvs=[], indices=[];
-  const scale=2*def.W/def.w, anchor=def.h*(1-def.c)/2;
-  const sign=flip ? -1 : 1;
-  function vertex(x,y,h,shade){
-    // Apply the same affine correction as fitTexture (notably desk_monitors).
-    if(def.fit){
-      const [sx,shear,,sy,,offset]=def.fit;
-      y=shear*x+sy*y+offset/2;
-      x*=sx;
-      h*=sy;
+  const cube=new T.BoxGeometry();
+  const {position,uv}=cube.attributes;
+  let yaw=0, ox=0, oz=0;
+  // Dimensions use room units. Front faces local +Z, Y measures from the floor.
+  function box(x,y,z,w,h,d,skin,angle=0){
+    const start=positions.length/3;
+    const c=Math.cos(yaw+angle),s=Math.sin(yaw+angle);
+    const cx=ox+x*Math.cos(yaw)+z*Math.sin(yaw);
+    const cz=oz+z*Math.cos(yaw)-x*Math.sin(yaw);
+    for(let i=0;i<24;i++){
+      const face=i>>2, tile=typeof skin==='number'?skin:skin[face];
+      const dx=w*position.getX(i),dz=d*position.getZ(i);
+      positions.push(cx+dx*c+dz*s,y+h*position.getY(i),cz+dz*c-dx*s);
+      // Half-pixel inset plus a guard pixel for the mip filter.
+      uvs.push(((tile%8)*64+1.5+61*uv.getX(i))/512,1-((tile>>3)*64+1.5+61*(1-uv.getY(i)))/256);
+      const shade=[.69,.72,1.04,.52,.94,.67][face];
+      colors.push(shade,shade,shade);
     }
-    const right=(x-def.w/4)*sign/Math.SQRT2;
-    const along=(y-anchor+h)*Math.sqrt(1.5);
-    positions.push((along+right)*scale,h*scale*Math.sqrt(1.5),(along-right)*scale);
-    uvs.push(flip ? 1-2*x/def.w : 2*x/def.w,1-2*y/def.h);
-    colors.push(shade,shade,shade);
+    for(const id of cube.index.array) indices.push(start+id);
   }
-  for(const [x,y,a,b,drop,height,sx=.577,sz=.577] of boxes){
-    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>
-      [x+i*a-j*b,y+i*a*sx+j*b*sz]);
-    function face(ids,shade){
-      const start=positions.length/3;
-      for(const id of ids){
-        const [u,v]=corners[id%4], down=id>=4 ? drop : 0;
-        vertex(u,v+down,height-down,shade);
+  const half=Math.PI/2;
+  function desk(w,d){
+    box(0,1.48,0,w,.19,d,oak);
+    if(w>3.6)box(0,1.3,0,w-.16,.18,d-.18,1);
+    for(const side of [-1,1]){
+      const x=side*(w/2-.2);
+      for(const z of [d/2-.2,.2-d/2]){
+        box(x,.68,z,.18,1.36,.18,25);
+        if(name==='desk_radio')box(x,.1,z,.23,.2,.23,15);
       }
-      if ((sx+sz)*sign<0) indices.push(start,start+2,start+1,start,start+3,start+2);
-      else indices.push(start,start+1,start+2,start,start+2,start+3);
+      box(x,.33,0,.12,.14,d-.28,15);
     }
-    face([0,3,2,1],1.015);
-    face([4,5,6,7],.76);
-    for(let j=0;j<4;j++){
-      const next=(j+1)%4;
-      face([j,next,next+4,j+4],j===1 ? .89 : .93);
+    box(0,.99,.25-d/2,w-.4,.46,.18,24);
+  }
+  function screen(x,z,w,art,angle=0){
+    box(x,1.62,z,w*.52,.09,.44,15,angle);
+    box(x,1.85,z,.17,.48,.14,22,angle);
+    box(x,2.28,z,w,.91,.2,casing(art,2),angle);
+  }
+  function keys(x,z){box(x,1.62,z,1.08,.09,.43,[15,15,8,15,15,15])}
+  function log(x,z){box(x,1.6,z,.55,.05,.6,[9,9,9,9,9,9],-.18)}
+  if(name==='desk_radio'){
+    desk(3.85,1.62);
+    box(-.76,2,-.14,1.64,.84,.87,casing(7,2));
+    for(const x of [-1.23,-.41])box(x,1.88,.33,.22,.22,.1,17);
+    box(-.76,2.47,-.14,.93,.12,.18,15);
+    for(const x of [-1.17,-.35])box(x,2.46,-.14,.11,.19,.18,15);
+    box(1.33,1.64,-.21,.46,.13,.44,15);
+    box(1.33,2.14,-.21,.068,1,.068,17);
+    box(1.33,2.66,-.21,.26,.38,.26,2);
+    log(.63,.27);
+    box(.95,.93,-.3,.91,.72,.8,casing(11));
+  }else if(name==='desk_monitors'){
+    yaw=half;
+    desk(5.18,1.62);
+    for(const i of [-1,0,1])screen(i*1.54,-.33,1.48,5+i,-i*.12);
+    keys(0,.39);log(-1.6,.37);
+    box(1.6,1.7,.37,.64,.24,.54,casing(10,8));
+  }else if(name==='desk_corner'){
+    // Perpendicular runs share the corner, with a clear knee space.
+    for(let i=0;i<2;i++){
+      yaw=i*half;ox=i?-.89:0;oz=i?.9:-.9;
+      desk(i?1.78:3.56,1.78);
+      screen(i?.25:-.05,-.38,1.48,4+i);
+      if(i)keys(0,.3);else log(.84,.39);
+    }
+  }else if(name==='office_chair'){
+    yaw=flip?-.19:half+.19;
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*.4,x=Math.sin(a)*.61,z=Math.cos(a)*.61;
+      box(x/2,.25,z/2,.105,.105,.66,22,a);
+      box(x,.105,z,.16,.21,.19,15,a);
+    }
+    box(0,.57,0,.23,.75,.23,steel);
+    box(0,1,0,1.22,.25,1.17,leather);
+    box(0,1.76,-.52,1.14,1.55,.24,[14,14,14,15,14,27]);
+    box(0,2.31,-.38,.96,.38,.16,14);
+    for(const x of [-.64,.64]){
+      box(x,1.2,0,.085,.56,.13,22);
+      box(x,1.5,.03,.17,.13,.91,14);
+      box(x,1.49,.48,.18,.14,.08,17);
+    }
+  }else if(name==='battery_rack'){
+    yaw=half;
+    for(const x of [-1.16,1.16])for(const z of [-.57,.57])box(x,1.37,z,.11,2.74,.11,22);
+    for(const y of [.18,1.36,2.55])box(0,y,0,2.39,.13,1.22,steel);
+    for(const x of [-.75,0,.75])for(const y of [.7,1.88]){
+      box(x,y,0,.68,.86,.98,casing(16,15));
+      box(x,y+.49,.18,.58,.12,.16,26);
+    }
+    box(.68,2.93,0,.83,.64,.88,casing(19));
+    box(-.51,2.71,0,1.26,.19,.7,24);
+  }else{
+    const open=name==='rack_open', tx=name==='transmitter_cabinet';
+    const h=tx?2.83:4.15,w=tx?1.99:1.8;
+    box(0,h/2,-.1,w,h,1.39,casing(open?24:15,tx?13:20));
+    for(const x of [-1,1])box(x*(w/2-.07),h/2,.68,.14,h,.2,22);
+    for(const y of [.11,h-.11])box(0,y,0,w+.09,.22,1.66,casing(22,tx?13:28));
+    const n=tx?3:5,step=(h-.5)/n;
+    for(let i=0;i<n;i++){
+      if(open && i===2)continue;
+      const depth=open && i===1?.77:.21;
+      box(0,.25+(i+.5)*step,.58+depth/2,w-.31,step-.055,depth,casing(tx&&i===2?7:10+i%3,24));
+    }
+    if(open){
+      const a=1.22;
+      box(-.86-.8*Math.cos(a),h/2,.79+.8*Math.sin(a),1.6,h-.28,.11,casing(2),a);
     }
   }
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
+  cube.dispose();
+  const g=new T.BufferGeometry();
+  for(const [key,data,size] of [['position',positions,3],['color',colors,3],['uv',uvs,2]])
+    g.setAttribute(key,new T.Float32BufferAttribute(data,size));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
 }
 
 // Preserve the painted ambient shading. Add only a small directional response
 // from the room lights, evaluated at the vertices of the rigid, unscaled mesh.
 export function relayMaterial(T,map,color,keyPos,keyPower,accentPos,accentPower){
-  const mat=new T.MeshBasicMaterial({map,color,vertexColors:true,alphaTest:.4,fog:false,side:T.DoubleSide});
+  const mat=new T.MeshBasicMaterial({map,color,vertexColors:true,alphaTest:.4,fog:false});
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
       relayKey:{value:keyPos}, relayKeyPower:{value:keyPower},
