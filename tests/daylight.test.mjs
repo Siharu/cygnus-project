@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { daylightAdaptation, computeKeyLightState } from '../src/env/light.js';
+import { createLightSystem, daylightAdaptation, computeKeyLightState } from '../src/env/light.js';
 
 const scene = (elevation, coverage = .1, mist = 0) => ({
   sun: { dir: { y: elevation } }, cloud: { coverage }, wx: { mist },
@@ -34,4 +34,28 @@ test('moving cloud shadows peak in broken cloud and soften in mist', () => {
   assert.equal(strength(.62,0,false),0);
   assert.ok(strength(.62) > strength(.62,.8));
   assert.ok(strength(.62) > strength(.85));
+});
+
+test('cloud receivers get current camera transforms in both outdoor views', () => {
+  const system = createLightSystem();
+  const env = scene(.7,.62);
+  system.state.cloudShadowStrength = .4;
+  for (const perspective of [false,true]) {
+    const cam = { isPerspectiveCamera: perspective, isOrthographicCamera: !perspective,
+      updateMatrixWorld() { this.matrixWorld = {}; }, projectionMatrixInverse: {} };
+    const pu = { ck: {}, uPer: {}, uHasDepth: { value: true },
+      uIV: { value: { multiplyMatrices(world, inverse) {
+        assert.ok(world);
+        assert.equal(world, cam.matrixWorld);
+        assert.equal(inverse, cam.projectionMatrixInverse);
+        this.updated = true;
+      } } },
+      uCP: { value: { setFromMatrixPosition(world) { this.world = world; } } } };
+    system.updatePostCloud({env, cam, pu, outd:true});
+    assert.equal(pu.uIV.value.updated,true);
+    assert.equal(pu.uCP.value.world,cam.matrixWorld);
+    assert.equal(pu.ck.value,.4);
+    system.updatePostCloud({env, cam, pu, outd:false});
+    assert.equal(pu.ck.value,0);
+  }
 });

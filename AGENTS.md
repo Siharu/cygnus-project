@@ -4,6 +4,8 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Environment 2.0
 
+Cloud receivers — WebGL2 uses the resolved depth-stencil texture in light.js. Keep depth writes on for opaque and alpha-tested receivers. Check Silvan WNC-01B with broken clouds and verify both camera types with env_check. Leave stencil settings alone.
+
 Low sun reference — Compare Silvan WNC-01B at 06:30 and 18:30 clear. Check the path and lantern against shaded foliage. At cloudy noon advance ENV.cloud offsets with the camera fixed to review ground shadow travel. Keep the shared wind and sky field in sync.
 
 High sun reference — Check the Silvan WNC-01B clearing near world (924, -28) at 14:00 clear before tuning bloom. Preserve readable concrete and player silhouettes. The outdoor response in light.js eases off in low sun, thick mist and full overcast. Use biome canopy density instead of map IDs.

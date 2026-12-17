@@ -203,13 +203,30 @@ ${CLOUD_FIELD_GLSL}
 uniform float uCldOct, uHighSun;
 uniform vec4 uBeam, uAir;
 ${GROUND_AIR_GLSL}
-vec3 cloudTransmission(vec2 ground, float lit, float warmPixel) {
+uniform sampler2D uReceiverDepth;
+uniform bool uHasDepth;
+vec3 cloudTransmission(vec2 ground, float lit, float warmPixel, vec2 screen, float fade) {
+  // Alpha-tested sprites and opaque meshes write depth. Terrain decals and
+  // clear depth retain the plane intersection and sky rejection from main.
+  if (uHasDepth) {
+    float depth=texture2D(uReceiverDepth,screen).r;
+    if (depth<1.) {
+      vec4 hit=uIV*vec4(screen*2.-1.,depth*2.-1.,1.);
+      vec3 world=hit.xyz/hit.w;
+      float height=world.y-uGndY;
+      // Back-project along the key to the equivalent point on the ground.
+      ground=world.xz-uCldKey*(height/${CLOUD_ALT}.0);
+      fade=1.-smoothstep(55.,185.,distance(world,uCP));
+      fade*=1.-smoothstep(.85,1.,height/${CLOUD_ALT}.0);
+    }
+  }
+  if (fade<=0.) return vec3(0.);
   vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE} - uCldOff;
   float cloud=cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);
   // Bright dirt and grass still receive shadows. Protect warm lamps at night.
   float litMask=mix(lit*.8, .22*warmPixel, uDay);
   float occlusion=mix(cloud,smoothstep(.07,.79,cloud),uDay);
-  return (1.-litMask)*occlusion*vec3(1.,.91,.76);
+  return fade*(1.-litMask)*occlusion*vec3(1.,.91,.76);
 }
 `;
 
@@ -473,9 +490,11 @@ export function createLightSystem() {
       if (pu.uGndY) pu.uGndY.value = Number.isFinite(el) ? el : 0;
       if (!on) return;
       cam.updateMatrixWorld();
-      if (per) {
+      if (per || pu.uHasDepth?.value) {
         pu.uIV.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
         pu.uCP.value.setFromMatrixPosition(cam.matrixWorld);
+      }
+      if (per) {
         if (pu.uBeam) {
           const beam = pu.uBeam.value, dir = state.dir;
           beam.set(dir.x,dir.y,dir.z,0).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
