@@ -1,6 +1,8 @@
 # AGENTS.md — start here
 
-> **Latest handoff after 78f1399 on feature/env-bundle.** Read the first section of PROGRESS_STATUS.md. The integrated enemy ecosystem lives in src/station/enemy_ecosystem.js. Keep one update path, the full warning before harm and the safe map gates. Preserve the reduced lamp bloom from 9b27f6e and the sky depth mask from 27aa828. Music remains pending.
+> **Latest handoff after 02eb01a on feature/env-bundle.** Review shared night clouds with tools/night_clouds.json. Keep the sky depth mask and avoid additive moon sprites. See PROGRESS_STATUS.md for the capture command.
+
+> **Previous handoff after 78f1399.** Read the first section of PROGRESS_STATUS.md. The integrated enemy ecosystem lives in src/station/enemy_ecosystem.js. Keep one update path, the full warning before harm and the safe map gates. Preserve the reduced lamp bloom from 9b27f6e and the sky depth mask from 27aa828. Music remains pending.
 
 > **Previous checkpoint after 9fbe4aa on feature/env-bundle.** Environment 2.0 living world pass pushed after the relay chair work. Fetch and fast-forward this branch only. Keep main untouched. Music is pending Siharu's tracks. Preserve ambient sound and the restored relay0 furniture. Read the top of PROGRESS_STATUS.md and the World Studio section in ENVIRONMENT_2.0.md before continuing. Next work is validation on hardware, live companion shelter navigation and the expanded route. Run one Chromium job at a time.
 

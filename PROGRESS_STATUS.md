@@ -1,5 +1,11 @@
 # Current handoff — feature/env-bundle
 
+## Night clouds after 02eb01a
+
+The shared dome in `src/station/city_sea.js` blends in a second projection at night. Broad cloud banks, smaller folds and moon-facing slopes replace the bright horizontal smear. Heavy cover closes the sky and diffuses light through thinner folds. The daytime cloud field, simulation, save data and map layouts are unchanged. Night detail follows ENV wind and coverage but the extra silhouette detail is visual only. It does not change ground shadow sampling.
+
+With the local server running, use `node tools/env_benchmark.mjs --studio tools/night_clouds.json --shots /tmp/night-clouds --seed 314`. Compare cloudy, clear, storm and mist on Embankment Road at 00:30. Wind and lightning can vary between runs. Verify low-end performance on hardware before adding more noise samples. 303 unit tests passed.
+
 ## Night sky, tuning and city ecosystem
 
 - Integrated branch tip `9b27f6e` including the other worker's inter-species behavior, lamp and firefly fixes. `27aa828` keeps the night dome sharp, excludes it from lamp halation, adds wind-driven wisps and varies star density, hue and twinkle. The phase shader now shades lunar terrain. The coil connects to the cliff post and hanging line. The tuning illustration and radio dial disappear with #ovs and support reduced motion.
