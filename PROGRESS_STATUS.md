@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- E06 after `9c2862e` — Station and Silvan night insects now stay in world patches and react to nearby movement and local weather. The wildlife pass passed 336 environment checks. The modular shell shadow adapter was added afterward and checked separately in the city. 268 unit tests. City files unchanged. Next review new building shadows at low sun and roof coverage for wet materials.
+
 - E07 after `b5f427a` — Persistent session puddle basins and Silvan rain rings plus shoreline drying. 262 unit tests and 336 environment checks passed. Staged river captures in /workspace/shade/shore.png. Antigravity owns the modular city. See ENVIRONMENT_2.0.md for integration and verify under new roofs once available.
 
 - Storm recovery on top of `b90edbe` — canopy drips and staggered wildlife return share moisture history. 260 unit tests, 336 environment checks and seven benchmark captures passed. Meadow wetness was .96 four simulated seconds after clearing. See /workspace/shade/afterstorm. Next review natural wildlife returns and mobile cost.

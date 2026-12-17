@@ -120,7 +120,7 @@ const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
 if(ren.capabilities.isWebGL2){rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;}
-const objectShadows=createObjectShadows(T);
+const objectShadows=createObjectShadows(T,sc);
 const pu={...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
@@ -470,7 +470,7 @@ const SURF=(()=>{const n=392,c=document.createElement('canvas');c.width=c.height
  g.putImageData(d,0,0);const t=new T.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=T.LinearFilter;return t})();
 const PUD=createWet(T);PUD.puddles(ground.material,LT.filter(l=>!l.dyn),SURF,GN*GC,reflRT.texture); // wet ground and live reflective puddles on the station
 // ---------- 6. FX (fireflies, volumetric multi-lobe FBM mist & light shafts) ----------
-const{FFN,ffG,ffP,ffS,ff,MIST,shaftTex,SHAFT}=createAtmosFx({T,sc,FXK,fbm,mulberry});const NATM=SHAFT.length; // the shafts made here; the forest adds its own later
+const{updateFireflies,ff,MIST,shaftTex,SHAFT}=createAtmosFx({T,sc,FXK,fbm,mulberry});const NATM=SHAFT.length; // the shafts made here; the forest adds its own later
 // grassland + loose animated tufts (src/station/grassland.js); built here because it bakes in the static lights
 const GRASS=createGrass({T,sc,IM,LT,AMB,OFF,rnd:mulberry(0x6A55),noise:fbm,clear:(x,z)=>{const w=zoneW(x,z,0);return w[0]+w[1]+w[2]<=.12&&free(x,z,.4,.2)}});
 // audio (procedural, starts on first click) — master gain with Ambience / Radio / Effects sub-buses
@@ -1091,14 +1091,7 @@ function anim(dt,t){
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
  objectShadows.update(ren,cam,P,EL,MAP,Zw?.shadowCasters??SPR,ps,LS,outd&&!hang&&setCfg.qShadows&&ENV.quality.tier>0);
  LIGHT.updateShafts(dt,t,{env:ENV,outd,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir});
- // fireflies (fade out in daytime, hush in rain/high wind) & volumetric light-tinted mist
- const ffWind=Math.max(0,1-Math.max(0,WX.windNow-1.6)*.45)*(1-Math.min(1,WX.rain*1.6));
- const ffFade=Math.max(0,1-TOD.daylight*1.6)*(1-(moisture.state(MAP)?.disturbance||0))**2;
- ff.material.color.copy(TOD.moteC);ff.visible=outd&&MAP<2&&ffFade>.02;ff.material.opacity=ffWind*ffFade*(.78+.22*Math.sin(t*2.1));
- ff.userData.dx=(ff.userData.dx||0)+WX.wdx*WX.windNow*.18*dt;ff.userData.dz=(ff.userData.dz||0)+WX.wdz*WX.windNow*.18*dt;
- const wxOff=ff.userData.dx,wzOff=ff.userData.dz;
- for(let i=0;i<FFN;i++){const s=ffS[i];ffP[i*3]=cp.x+(((s[3]+t*.22*s[2]+wxOff)%52+52)%52)-26+Math.sin(t*s[2]*.52+s[0])*1.35;ffP[i*3+1]=.75+Math.abs(Math.sin(t*s[2]*.72+s[1]))*1.45+(i%5)*.24;ffP[i*3+2]=cp.z+(((s[4]-t*.18*s[2]+wzOff)%52+52)%52)-26+Math.cos(t*s[2]*.52+s[1])*1.35}
- ffG.attributes.position.needsUpdate=true;
+ updateFireflies(t,dt,MAP,ENV,TOD,P,outd&&!calm&&setCfg.qWeather>0);
  for(const m of MIST){m.s.visible=outd&&!view&&setCfg.qWeather>.25;
   if(!m.s.visible)continue;
   const wScale=.45+.55*Math.min(2.4,WX.windNow);

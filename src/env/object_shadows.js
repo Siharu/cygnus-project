@@ -72,13 +72,13 @@ function layer(T,size,extent) {
     return m;
   }
 
-  function model(owner,proxy) {
+  function model(owner,proxy,solid=false) {
     for(let o=owner;o;o=o.parent) if(!o.visible) return;
     if (proxy!==owner) owner.updateWorldMatrix(true,false);
     proxy.updateWorldMatrix(true,true);
     proxy.traverseVisible(o=>{
-      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
-      const m=slot(o.geometry,o.material);
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || (!solid && Array.isArray(o.material))) return;
+      const m=slot(o.geometry,solid ? {} : o.material);
       if(proxy===owner) m.matrix.copy(o.matrixWorld);
       else m.matrix.multiplyMatrices(owner.matrixWorld,o.matrixWorld);
     });
@@ -120,7 +120,8 @@ function layer(T,size,extent) {
   return {target,vp,sprite,model,bake};
 }
 
-export function createObjectShadows(T) {
+export function createObjectShadows(T,world) {
+  const buildings=[];
   const fixed=layer(T,1024,23), moving=layer(T,512,7);
   const uniforms={
     uFixedDepth:{value:null}, uMovingDepth:{value:null},
@@ -138,6 +139,20 @@ export function createObjectShadows(T) {
     if(map!==lastMap || revision!==lastRevision || lastDir.dot(dir)<.99996 ||
        Math.abs(rotation.dot(cam.quaternion))<.99999 ||
        (anchor.x-P.x)**2+(anchor.z-P.z)**2+(anchor.y-y)**2>16) {
+      // Discover fixed modular shells once per map. Their five painted
+      // faces share one solid silhouette and one depth draw per building.
+      if(map!==lastMap){
+        buildings.length=0;
+        world?.traverseVisible(o=>{
+          if(o.isMesh && o.userData.modularType && o.geometry.type==='BoxGeometry') buildings.push(o);
+        });
+      }
+      for(const shell of buildings) {
+        const {wx,wz,a,b}=shell.userData;
+        if(Number.isFinite(wx) && Number.isFinite(wz) &&
+           (wx-P.x)**2+(wz-P.z)**2>(48+Math.max(a||0,b||0))**2) continue;
+        if(!casters.has(shell)) fixed.model(shell,shell,true);
+      }
       const nearby=[];
       for(const s of sprites || []) {
         const u=s.userData;

@@ -8,7 +8,9 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Environment 2.0
 
-Modular city handoff — See the E07 notes in ENVIRONMENT_2.0.md for wet materials. Keep roof coverage in sync with new footprints. No new city modules were wired by Lane A.
+E06 fireflies — Station and Silvan use src/env/fireflies.js. Keep the existing Meadow effect separate. Use tests/fireflies.test.mjs for world anchoring, disturbance and shelter.
+
+Modular city handoff — See the E07 notes in ENVIRONMENT_2.0.md for wet materials. Keep roof coverage in sync with new footprints. The shared shadow pass recognizes modularType box shells from 9c2862e. City wet materials still need review.
 
 Storm recovery — The existing moisture clock also advances canopy water and wildlife disturbance. Keep it once per frame. Drips share nearby foliage and the storm particle allowance. See the recovery notes in ENVIRONMENT_2.0.md.
 

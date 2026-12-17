@@ -9,6 +9,11 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 [Start prompt](#start-prompt) · [First playable milestone](#first-playable-milestone) · [Architecture](#architecture) · [Parallel work board](#parallel-work-board) · [Art direction](#art-direction) · [Validation](#validation) · [Handoff](#handoff)
 
 ## Implementation log
+### E06 insect patches and modular compatibility
+
+Station and forest profiles use stable world cells with independent firefly flashes. Local wind, shelter, soil moisture and storm history modulate brightness. The Drifter scatters nearby groups. No extra particle mesh is needed. Meadow retains its own effect.
+
+Since city integration `9c2862e`, visible BoxGeometry shells tagged with userData.modularType at map entry cast as solid proxies in the cached scenery layer. Face cutouts are approximated. Register other mesh types explicitly.
 ### E07 standing water and river banks
 
 The shared moisture clock advances a session-only reservoir for low spots. Use `moisture.sample(map, ENV, x, z, out, indoor).standingWater` for sheltered readings. The wet shader combines retained water and surface film only in puddle basins. Silvan uses that reservoir for the wet shoreline and live rain for impact rings. Collision and river boundaries are unchanged.

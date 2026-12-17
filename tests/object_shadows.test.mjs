@@ -4,8 +4,8 @@ import {createRequire} from 'node:module';
 import {createObjectShadows,registerShadowCaster} from '../src/env/object_shadows.js';
 
 const T=createRequire(import.meta.url)('../lib/three.min.js');
-function setup(){
-  const pass=createObjectShadows(T), cam=new T.OrthographicCamera();
+function setup(world){
+  const pass=createObjectShadows(T,world), cam=new T.OrthographicCamera();
   const P={x:0,z:0}, light={dir:new T.Vector3(.6,.8,0),castStr:.8};
   const calls=[], initial={};
   const renderer={
@@ -109,4 +109,24 @@ test('an offscreen sprite may shade the scene but hidden artwork cannot',()=>{
   assert.equal(frame()[0].length,1);
   tree.userData.hide=true;
   assert.equal(frame(2)[0].length,0);
+});
+
+test('modular architecture casts as a solid box without modifying painted faces',()=>{
+  const scene=new T.Scene();
+  const faces=Array.from({length:6},()=>new T.MeshLambertMaterial());
+  const box=new T.Mesh(new T.BoxGeometry(),faces);
+  box.userData.modularType='warehouse';
+  box.scale.set(6,8,5);
+  scene.add(box);
+  const distant=box.clone();
+  distant.userData={modularType:"warehouse",wx:200,wz:30,a:6,b:5};
+  distant.position.set(200,4,30);
+  scene.add(distant);
+  const {frame}=setup(scene);
+  const depth=frame(2)[0];
+  assert.equal(depth.length,1);
+  assert.equal(depth[0].matrix.elements[5],8);
+  assert.equal(box.material,faces);
+  box.visible=false;
+  assert.equal(frame(1)[0].length,0);
 });
