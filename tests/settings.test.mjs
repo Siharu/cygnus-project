@@ -129,3 +129,17 @@ test('atmosphere detail migrates to automatic and persists independently of weat
   sui.applySettingAction(settings, 'reset', { confirmReset: true });
   assert.equal(settings.envTier, -1);
 });
+
+test('cinematic bars default off, survive a settings round trip and toggle independently',ctx=>{
+  globalThis.document={documentElement:{}};
+  ctx.after(()=>{delete globalThis.document;});
+  const t=core.cloneSettings({mood:false});
+  assert.equal(t.cinematicBars,false);
+  assert.match(sui.renderDisplaySection(t),/Cinematic black bars: off/);
+  sui.applySettingAction(t,'toggle:cinematicBars');
+  const restored=core.cloneSettings(JSON.parse(JSON.stringify(t)));
+  assert.match(sui.renderDisplaySection(restored),/Cinematic black bars: on/);
+  assert.equal(restored.mood,false);
+  sui.applySettingAction(restored,'toggle:cinematicBars');
+  assert.equal(restored.cinematicBars,false);
+});

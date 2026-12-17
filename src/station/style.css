@@ -129,3 +129,10 @@ body textarea,body input[type=text],body.pen-cursor-on textarea,body.pen-cursor-
 @keyframes carrierPulse{from{opacity:.14}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#ovs .needle,#ovs .carrier{animation:none}}
 @media(max-height:520px){#ovs svg{width:min(90vw,165vh);bottom:12vh}}
+
+/* The game canvas is prepended before this layer. HUD and controls stay above it. */
+#cinema-bars{display:none}
+body.cinematic-bars:not(.titling) #cinema-bars{
+  display:block;position:fixed;inset:0;pointer-events:none;
+  border-block:clamp(4vh,calc(50vh - 20.92vw),10vh) solid #000;
+}

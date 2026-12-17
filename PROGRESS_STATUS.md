@@ -1,5 +1,6 @@
 # Current handoff — feature/env-bundle
 
+Cinematic black bars are an optional display setting (cinematicBars, default off). The CSS mask sits between the game canvas and HUD. Keep the title unobscured.
 ## Night clouds after 02eb01a
 
 The shared dome in `src/station/city_sea.js` blends in a second projection at night. Broad cloud banks, smaller folds and moon-facing slopes replace the bright horizontal smear. Heavy cover closes the sky and diffuses light through thinner folds. The daytime cloud field, simulation, save data and map layouts are unchanged. Night detail follows ENV wind and coverage but the extra silhouette detail is visual only. It does not change ground shadow sampling.

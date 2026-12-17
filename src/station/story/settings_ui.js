@@ -47,6 +47,7 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
     `<h4>Time of day</h4><p class="row">${todBtn('cycle', 'Cycle')}${todBtn('dawn', 'Dawn')}${todBtn('day', 'Day')}${todBtn('dusk', 'Dusk')}${todBtn('night', 'Night')}</p>` +
     `<p class="row">${toggleBtn('mood', 'Moody atmosphere', t.mood !== false)}</p>` +
+    `<p class="row">${toggleBtn('cinematicBars', 'Cinematic black bars', !!t.cinematicBars)}</p>` +
     `<h4>Render sharpness</h4><p class="row">${gfxBtn(1, 'Light 1×')}${gfxBtn(1.5, 'Standard 1.5×')}${gfxBtn(2, 'Sharp 2×')}</p>` +
     `<h4>Quality</h4><p class="row"><span class="dim">Atmosphere </span>${atmosphere}</p>` +
     `<p class="row"><span class="dim">Weather density </span></span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +

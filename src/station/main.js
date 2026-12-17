@@ -1128,6 +1128,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   setCfg.qWeather=t.qWeather??1;setCfg.qShadows=t.qShadows!==false;
   setCfg.qHalos=t.qHalos!==false;setCfg.outline=t.outline!==false;
   setCfg.pauseBlur=t.pauseBlur!==false;
+  document.body.classList.toggle('cinematic-bars',!!t.cinematicBars);
   TOD.moody=t.mood!==false;TOD.setMode(t.tod||'cycle');
   ren.domElement.style.filter=Math.abs(setCfg.bright-1)>.005?`brightness(${setCfg.bright})`:'';
   WX.setOpts({rain:setCfg.fxRain&&!calm,density:setCfg.qWeather,flashes:setCfg.fxFlash&&!calm,sway:setCfg.fxSway&&!calm});
