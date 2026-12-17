@@ -15,7 +15,7 @@ export function createAtmosFx({ T, sc, FXK, fbm, mulberry }) {
    ffG.attributes.position.needsUpdate=ffG.attributes.color.needsUpdate=true;
  }
  ffG.setAttribute('position',new T.BufferAttribute(ffP,3));
- const ff=new T.Points(ffG,new T.PointsMaterial({vertexColors:true,color:0xd8ff90,size:3,sizeAttenuation:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}));ff.frustumCulled=false;sc.add(ff);
+ const ff=new T.Points(ffG,new T.PointsMaterial({vertexColors:true,color:0xd8ff90,size:1.5,sizeAttenuation:false,transparent:true,opacity:.72,blending:T.AdditiveBlending,depthWrite:false,fog:false}));ff.frustumCulled=false;sc.add(ff);
  const mistTexList=[0,1,2].map(v=>{const W=256,H=128,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),im=g.createImageData(W,H),d=im.data;
   const ox=3.7+v*17.3,oy=1.9+v*11.1;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
