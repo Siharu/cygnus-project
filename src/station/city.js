@@ -105,8 +105,8 @@ export async function buildCity(ctx, progress = () => {}) {
 
   // ---------- buildings ----------
   const lots = [];
-  function building(k, x, z, flip, lit) {
-    const modType = resolveModularType(k);
+  function building(k, x, z, flip, lit, forceSprite = false) {
+    const modType = forceSprite ? null : resolveModularType(k);
     const { m, w, h: spriteH } = dims(k);
     let a = m.a * w, b = m.b * w, h = spriteH;
     if (modType) {
@@ -127,18 +127,18 @@ export async function buildCity(ctx, progress = () => {}) {
       for (const [u0, v0] of lit || []) {           // somebody left these windows on
         const [u, v] = warped(k, u0, v0);
         const p = viewPt(new T.Vector3(OX + x, 0, OZ + z), ((flip ? 1 - u : u) - s.center.x) * w, (1 - v - c) * h, 12);
-        windows.push({ glow: flare(p, 2.4, 0xffb060, .4), base: .4, ph: R() * 9 });
+        windows.push({ glow: flare(p, 2.0, 0xffb060, .26), base: .26, ph: R() * 9 });
       }
       glare(s, k, c, flip);
     }
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
     if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b, h });
-    if (lit) { const fx = x + a * .5 + 1, fz = z + b * .5 + 1; lightAt(fx, fz, 0xffb060, .8, 10); pool(fx, fz, 9, 0xffa050, .16); }
+    if (lit) { const fx = x + a * .5 + 1, fz = z + b * .5 + 1; lightAt(fx, fz, 0xffb060, .65, 9); pool(fx, fz, 8, 0xffa050, .11); }
   }
   for (const [k, x, z, f, lit] of L.BUILDINGS) building(k, x, z, !!f, lit);
   for (const [k, x, z, f, lit] of E.buildings) building(k, x, z, !!f, lit);
-  for (const [k, x, z, f] of E.backdrop) { if (CAT[k].axis) plane(k, x, z); else building(k, x, z, !!f); }
+  for (const [k, x, z, f] of E.backdrop) { if (CAT[k].axis) plane(k, x, z); else building(k, x, z, !!f, null, true); }
   progress(.68, 'Counting windows…'); await frame();
 
   // ---------- fences, walls, the sign: upright planes in the world, so they sort correctly along their length ----------
@@ -173,8 +173,10 @@ export async function buildCity(ctx, progress = () => {}) {
     const len = length('p33'); for (const o of [-len * .36, len * .36]) circ.push({ x: OX + L.SIGN.x + o, z: OZ + L.SIGN.z, r: .45 }); }
 
   // ---------- street furniture ----------
+  const insideBuilding = (x, z, pad = 0.35) => lots.some(b => Math.abs(x - b.x) < b.a * 0.48 + pad && Math.abs(z - b.z) < b.b * 0.48 + pad);
   const utilityPoles = [];
   for (const [k, x, z] of [...L.PROPS, ...E.props]) {
+    if (k !== 'p61' && insideBuilding(x, z, 0.25)) continue;
     const { w, h } = dims(k), r = (L.SOLID[k] || 0) * w;
     const c = Math.min(.2, w * .16 / h), s = sprite(k, x, z, h, w, .5, c, 0, false);
     if (h >= 3.5) fadeable(s);
@@ -229,16 +231,17 @@ export async function buildCity(ctx, progress = () => {}) {
   }
   const lamps = [];
   for (const [x, z, dead] of [...L.LAMPS, ...E.lamps]) {
+    if (insideBuilding(x, z, 0.35)) continue;
     const [dx, dz] = roadDir(x, z), hd = lampPost(x, z, dx, dz);
     circ.push({ x: OX + x, z: OZ + z, r: .32 });
     if (dead) continue;
     const head = viewPt(new T.Vector3(OX + hd.x, hd.y, OZ + hd.z), 0, 0, 1.2);
-    lamps.push({ x: OX + x, z: OZ + z, head, glow: flare(head, 2.6, 0xffc27a, .6), pool: pool(hd.x, hd.z, 11, 0xffae60, .2), light: lightAt(hd.x, hd.z, 0xffbd78, .95, 12), k: 1, ph: R() * 9 });
+    lamps.push({ x: OX + x, z: OZ + z, head, glow: flare(head, 1.85, 0xffc27a, .32), pool: pool(hd.x, hd.z, 9.5, 0xffae60, .13), light: lightAt(hd.x, hd.z, 0xffbd78, .75, 11), k: 1, ph: R() * 9 });
   }
   // the one lit machine, and the mast's beacon
-  const vendGlow = flare(viewPt(new T.Vector3(OX, 0, OZ - 29), 0, 1.7, 1.2), 3.4, 0xff8a70, .45);
-  pool(0, -27.8, 7, 0xff7a60, .22); lightAt(0, -28.4, 0xff8a70, .9, 8);
-  const mast = flare(viewPt(new T.Vector3(OX, 0, OZ - 43), 0, L.HEIGHT.p23 * .8, 12), 3.2, 0xff2a1a, 0);
+  const vendGlow = flare(viewPt(new T.Vector3(OX, 0, OZ - 29), 0, 1.7, 1.2), 2.3, 0xff8a70, .25);
+  pool(0, -27.8, 6.2, 0xff7a60, .13); lightAt(0, -28.4, 0xff8a70, .7, 7.5);
+  const mast = flare(viewPt(new T.Vector3(OX, 0, OZ - 43), 0, L.HEIGHT.p23 * .8, 12), 2.6, 0xff2a1a, 0);
   const mastLight = lightAt(0, -38, 0xff2a20, 0, 20);
 
   // ---------- examine points and supplies ----------
