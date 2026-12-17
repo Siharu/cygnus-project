@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {relayGeometry,relayMaterial} from '../src/station/relay_models.js';
+import {briefingChair,relayGeometry,relayMaterial} from '../src/station/relay_models.js';
 const T=createRequire(import.meta.url)('../lib/three.min.js');
 
 test('relay atlas has eight columns and four rows of 64px tiles',()=>{
@@ -10,7 +10,7 @@ test('relay atlas has eight columns and four rows of 64px tiles',()=>{
   assert.equal(png.readUInt32BE(16),512);
   assert.equal(png.readUInt32BE(20),256);
 });
-for(const name of ['desk_radio','office_chair','transmitter_cabinet','desk_corner','desk_monitors','rack_open','rack_closed','battery_rack']){
+for(const name of ['chair_reader','chair_slat','chair_ladder','desk_radio','office_chair','transmitter_cabinet','desk_corner','desk_monitors','rack_open','rack_closed','battery_rack']){
   test(name+' has solid floor contact and separate UVs on each face',()=>{
     for(const flip of [false,true]){
       const g=relayGeometry(T,name,flip);
@@ -50,4 +50,13 @@ test('equipment wear leaves control room materials and face textures separate',(
     material.onBeforeCompile(shader);
     assert.equal(shader.fragmentShader.includes('float grain='),i===1);
   }
+});
+
+test('briefing room seats use three different back heights',async()=>{
+  const {LAYOUT}=await import('../src/station/interior_layout.js');
+  const chairs=LAYOUT.ROOMS[2].items.map(briefingChair).filter(Boolean);
+  assert.deepEqual(chairs.sort(),['chair_ladder','chair_reader','chair_slat']);
+  const meshes=chairs.map(name=>relayGeometry(T,name,false,true));
+  const heights=meshes.map(g=>{g.computeBoundingBox();return g.boundingBox.max.y});
+  assert.ok(heights[0]>heights[1] && heights[1]>heights[2]);
 });

@@ -7,7 +7,7 @@
 // API (unchanged):  const INT = createInterior(T, sc, IX, IZ, sol)
 //   INT.show(i)  INT.hide()  INT.update(t)      i = 0 control room, 1 equipment room, 2 briefing office
 
-import { hasRelayModel, relayGeometry, relayMaterial } from './relay_models.js';
+import { briefingChair, hasRelayModel, relayGeometry, relayMaterial } from './relay_models.js';
 import { LAYOUT } from './interior_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { PROPS, PROP_SIZE } from './props.js';
@@ -77,11 +77,12 @@ export function createInterior(T, sc, IX, IZ, sol) {
       return clock.mesh;
     }
     const equipment=R===rooms[1];
-    const geometry = equipment ? relayGeometry(T, it.k, flip, true) : null;
+    const model=equipment ? it.k : R===rooms[2] && briefingChair(it);
+    const geometry=model && relayGeometry(T,model,flip,true);
     if (geometry) {
-      const material = relayMaterial(T,atlas,tint,key.position,keyPower,acc.position,accentPower,equipment);
+      const material = relayMaterial(T,atlas,tint,key.position,keyPower,acc.position,accentPower,true);
       const mesh = new T.Mesh(geometry,material);
-      mesh.name=it.k;
+      mesh.name=model;
       mesh.position.set(it.x,it.y || 0,it.z); mesh.visible=atlasReady;
       if (!atlasReady) waiting.push(mesh);
       mats.push(material);
@@ -164,6 +165,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     ROOMS.forEach((room, i) => {
       for (const it of room.items) {
         if (i===1 && hasRelayModel(it.k)) continue;
+        if (i===2 && briefingChair(it)) continue;
         if (i===0 && it.k==='wall_clock') continue;
         tex(it.k, !!it.flip);
       }

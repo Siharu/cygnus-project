@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- After `6df8800` — Replaced the three repeated briefing room chair sprites with a leather armchair, oak ladder-back and steel sled chair. Original positions, pickups, map table and other floors remain unchanged. See tests/relay_models.test.mjs and relay2 noon and midnight views.
+
 - After `a095f58` — Seated the control-room bottle on the desk and adjusted four briefing-room supplies. New milk carton sprite, matching sandwich art and grouped pickup shadows. Kept gameplay coordinates and furniture. Checked collection, saved pickup visibility and room re-entry.
 
 - After `0244ea0` — Restored original painted desks, chairs and monitor glow positions on relay0 per user correction. Keep the working clock and relay1 modular upgrades. 281 tests and six room captures passed.

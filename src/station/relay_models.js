@@ -1,8 +1,15 @@
 // Face order matches the modular city boxes. Batch each prop into one indexed mesh.
-const names=['desk_radio','desk_monitors','desk_corner','office_chair','rack_open','rack_closed','battery_rack','transmitter_cabinet'];
+const names=['chair_ladder','chair_reader','chair_slat','desk_radio','desk_monitors','desk_corner','office_chair','rack_open','rack_closed','battery_rack','transmitter_cabinet'];
 export const hasRelayModel=name=>names.includes(name);
 const steel=[2,22,20,15,22,3], oak=[1,1,0,1,1,1], leather=[14,14,14,15,14,15];
 const casing=(front,top=22)=>[2,23,top,15,front,3];
+
+// Select by table side so reordering the room data cannot reshuffle chairs.
+export function briefingChair(it){
+  if(it.k!=='folding_chair') return null;
+  if(it.z>-2) return 'chair_reader';
+  return it.x<0 ? 'chair_ladder' : 'chair_slat';
+}
 
 const wornTiles={2:21,22:29,23:30,3:31,15:18};
 export function relayGeometry(T,name,flip=false,equipment=false){
@@ -78,6 +85,43 @@ export function relayGeometry(T,name,flip=false,equipment=false){
       screen(i?.25:-.05,-.38,1.48,4+i);
       if(i)keys(0,.3);else log(.84,.39);
     }
+  }else if(name==='chair_ladder'){
+    // Tall, narrow oak ladder back with a low foot rail.
+    yaw=.24;
+    for(const x of [-.49,.49]){
+      box(x,1.26,-.46,.115,2.52,.12,25);
+      box(x,.46,.45,.13,.92,.13,25);
+      box(x,.38,0,.085,.085,.98,1);
+    }
+    for(const y of [1.48,1.89,2.3])box(0,y,-.46,.94,.21,.095,1);
+    box(0,.96,0,1.21,.16,1.13,oak);
+    box(0,.3,.45,.94,.08,.08,25);
+  }else if(name==='chair_reader'){
+    // Low leather armchair at the head of the table.
+    yaw=half+.12;
+    for(const x of [-.52,.52]){
+      for(const z of [-.43,.43])box(x,.4,z,.15,.8,.15,25);
+      box(x,1.13,.35,.115,.54,.115,25);
+      box(x,1.41,0,.18,.105,1.14,1);
+      box(x,1.4,.54,.19,.12,.08,17);
+    }
+    box(0,.79,0,1.22,.18,1.16,1);
+    box(0,.95,.04,1.14,.2,1.06,leather);
+    box(0,1.48,-.51,1.2,1.4,.18,25);
+    box(0,1.62,-.4,1.07,.99,.15,leather);
+    box(0,2.19,-.51,1.26,.12,.22,1);
+  }else if(name==='chair_slat'){
+    // Tubular steel sled frame, split back and separate timber seat slats.
+    yaw=-.08;
+    for(const x of [-.47,.47]){
+      box(x,.05,0,.09,.1,1.04,22);
+      box(x,.5,.47,.09,.96,.09,22);
+      box(x,1.08,-.47,.09,2.08,.09,22);
+      box(x,.89,0,.1,.1,1.04,22);
+    }
+    for(const z of [-.39,-.13,.13,.39])box(0,.99,z,1.12,.105,.224,1);
+    for(const y of [1.64,1.97])box(0,y,-.45,1.09,.24,.12,1);
+    box(.23,1.97,-.38,.23,.09,.025,17);
   }else if(name==='office_chair'){
     yaw=flip?-.19:half+.19;
     for(let i=0;i<5;i++){

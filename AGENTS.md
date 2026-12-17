@@ -8,7 +8,7 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Relay interior art
 
-Keep the original painted furniture sprites on relay0, including all desks and both chair orientations. The wall clock follows ENV.time.hour. Only relay1 uses the modular equipment, worn tiles and ink shader. The modular desk and chair models remain available but unused.
+Keep the original painted furniture sprites on relay0, including all desks and both chair orientations. The wall clock follows ENV.time.hour. Relay1 uses modular equipment. Relay2 uses three custom chairs with the same worn finish. The original folding_chair layout entries remain the placement anchors. Select each model by table side in briefingChair(). The modular desk and chair models remain available but unused.
 
 Relay pickups use visual offsets in interior.js to match the painted surfaces. Keep interaction coordinates accessible. The original milk_carton.png shows a sandwich. Use relay_milk.svg for the carton.
 
