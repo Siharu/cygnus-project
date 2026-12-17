@@ -1,5 +1,7 @@
 # Current handoff — feature/env-bundle
 
+Title mountains in src/station/title.js now use three generated terrain meshes with slope lighting and low haze. Checked at sunset and 00:30 in Chromium. All 304 unit tests passed. Gameplay vistas are separate and unchanged.
+
 Cinematic black bars are an optional display setting (cinematicBars, default off). The CSS mask sits between the game canvas and HUD. Keep the title unobscured.
 ## Night clouds after 02eb01a
 

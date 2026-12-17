@@ -66,19 +66,36 @@ void main(){vec2 p=w.xz;float a=vn(p*.08),b=vn(p*.5);
 
   // ---------- far ridges ----------
   const range = (z, H, body, seed) => {
-    const pos = [], ix = []; let i = 0;
-    for (let x = -1400; x <= 1400; x += 7, i++) {
-      const y = FLOOR + H * (.3 + noise(x * .006 + seed, 1) * .6 + noise(x * .028, seed) * .2 + noise(x * .19, seed) * .03) * (.55 + .45 * smooth(40, 300, Math.abs(x - 40)));
-      pos.push(x, FLOOR - 2, z, x, y, z); if (i) { const b = i * 2; ix.push(b - 2, b, b - 1, b - 1, b, b + 1); } }
-    const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...u, body: { value: new T.Color().fromArray(body) } }, vertexShader: vs,
-      fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,body;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${NOISE}void main(){float up=clamp((w.y-(${FLOOR}.))/${H}.,0.,1.);
+    // Receding spurs follow a winding watershed. Bake relief once at menu creation.
+    const g = new T.PlaneGeometry(2800, H * 1.55, 800, 30).rotateX(-Math.PI / 2);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), t = pos.getZ(i) / H + .775;
+      const crest = .31 + .34 * (noise(x * .012, seed) - .5);
+      const slope = Math.max(0, 1 - Math.abs(t - crest) / (t < crest ? crest : 1 - crest));
+      const u = x + H * t * .24 + 14 * noise(x * .019 + seed, t * 3);
+      const valley = .55 + .45 * smooth(40, 300, Math.abs(x - 40));
+      const peak = .31 + .58 * noise(u * .006 + seed, 1) + .20 * noise(u * .028, seed);
+      const ribs = Math.abs(noise(u * .053, seed + t * 2) - .5) * .26
+        + .057 * noise(u * .125, seed + t * 6) + .026 * noise(x * .31, t * 13);
+      pos.setXYZ(i, x, FLOOR - 3 + H * valley * (peak + ribs) * slope, z + H * (t - .31));
+    }
+    g.computeVertexNormals();
+    mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...u, body: { value: new T.Color().fromArray(body) } },
+      vertexShader: 'varying vec3 ridgeN,w;void main(){ridgeN=normal;w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);} ',
+      fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,body;varying vec3 ridgeN;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${NOISE}void main(){float up=clamp((w.y-(${FLOOR}.))/${H}.,0.,1.);
  vec3 vd=normalize(w-cameraPosition);
  vec3 mistC=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
  vec3 nB=body*mix(.75,1.08,uMoonLight);
  vec3 dBody=body*vec3(1.6,1.9,1.9)+vec3(.14,.22,.30),tBody=mix(body*vec3(1.5,1.15,1.25),mistC*.65,.45);
  vec3 b=mix(nB,dBody,uDay);b=mix(b,tBody,uTwil*.75);
- vec3 c=b*(.86+.28*vn(w.xy*.06));
+ vec3 n=normalize(ridgeN);
+ float light=max(0.,dot(n,normalize(vec3(.85,.48,-.18))));
+ float stone=vn(w.xy*.23+w.z*.12)-.5;
+ vec3 c=b*vec3(.84,.97,1.)*(.59+.36*n.y+.15*stone);
+ c+=mix(vec3(.19,.25,.32)*(.4+.6*uMoonLight),vec3(.37,.34,.29),uDay)
+    *light*smoothstep(.22,.88,up)*(1.-.75*uRain);
+ c=mix(c,mistC,.09+.32*uRain);
  c=mix(mistC,c,smoothstep(.05,.78,up+(vn(w.xy*.012+3.)-.5)*.35));gl_FragColor=vec4(c+uFlash*.1,1.);}` }));
   };
   range(-860, 150, [.19, .17, .31], 3.1); range(-700, 98, [.12, .13, .25], 11.7); range(-585, 58, [.075, .095, .19], 23.9);
