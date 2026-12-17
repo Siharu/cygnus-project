@@ -1,0 +1,28 @@
+name: Journal perspective review
+on:
+  push:
+    branches: [work/journal-perspective-review-2026-12-17]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install -g playwright@1.56.1
+          if ! command -v google-chrome >/dev/null; then npx playwright install --with-deps chromium; fi
+      - name: Render previews and live references
+        run: |
+          if command -v google-chrome >/dev/null; then export CHROMIUM_PATH="$(command -v google-chrome)"; fi
+          node --check tools/journal_scenes.js
+          node --check tools/render_journal_scenes.mjs
+          JOURNAL_OUT="$PWD/review/journal" JOURNAL_REFS="$PWD/review/references" node tools/render_journal_scenes.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: journal-perspective-review
+          path: review/
