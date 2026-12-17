@@ -47,8 +47,7 @@ try {
     const result = await page.evaluate(async ({ id, map, hour, weather }) => {
       const w = window.__W;
       const { ENV } = await import('/src/env/env.js');
-      const { MAP_ENV } = await import('/src/env/maps_env.js');
-      const { resolveProfile, sampleSite } = await import('/src/env/site.js');
+      const { moisture } = await import('/src/env/moisture.js');
       const frame = () => new Promise(requestAnimationFrame);
       async function ready() {
         for (let i=0; i<300; i++) { await frame(); if (!w.busy) return; }
@@ -65,6 +64,10 @@ try {
       if (!w.WX.load({ name: weather, timer: 300, wet })) throw Error('Forced weather');
       w.WX.set(weather,true);
       w.TOD.setHour(hour);
+      await frame();
+      // Stage the water history only. No wall-clock wait or production hook.
+      const moistureSeconds = id === 'clearing' ? 4 : 180;
+      moisture.step(moistureSeconds, ENV);
       for (let i=0;i<4;i++) await frame();
       if (w.MAP !== map || ENV.time.hour !== hour || ENV.wx.name !== weather ||
           (indoor ? ENV.interior?.id !== id : w.IN >= 0) || (map === 3 && w.CLIFF.climb))
@@ -72,10 +75,14 @@ try {
       if (id === 'clearing' && !(ENV.wx.wet > .9 && ENV.wx.rain === 0))
         throw Error('Meadow did not retain storm wetness');
       const { x, z } = w.P;
-      const profile = resolveProfile(MAP_ENV[map]);
+      const profile = moisture.state(map).profile;
+      const sample = moisture.sample(map, ENV, x, z, {}, indoor);
+      if (indoor && (sample.wetness || sample.saturation)) throw Error('Indoor water leak');
+      if (id === 'clearing' && !(sample.wetness > .8 && sample.saturation > .5))
+        throw Error('Local moisture lost during clearing');
       return { id, map, hour, weather, x, z, camera: profile.map.camera,
         tier: ENV.quality.tier, rain: ENV.wx.rain, mist: ENV.wx.mist,
-        sample: sampleSite(profile, ENV, x, z, {}, indoor), memory: w.mem(), perf: w.perf() };
+        sample, moistureSeconds, globalWet: ENV.wx.wet, memory: w.mem(), perf: w.perf() };
     }, { id, map, hour, weather });
     await page.screenshot({ path: join(shots,id+'.png') });
     if (errors.length) throw Error(errors.join('\n'));

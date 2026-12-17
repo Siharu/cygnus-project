@@ -4,6 +4,8 @@
 // planar reflections of nearby buildings, lit windows, trees, fences, the Drifter, and companions,
 // distorted dynamically by wind capillary waves and concentric raindrop impact ripples.
 
+import { groundUniforms, GROUND_AIR_GLSL } from '../env/ground_air.js';
+
 const CORE = `
 float wh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
@@ -22,30 +24,37 @@ vec2 rippleVec(vec2 p){
  float w=sin((d-ph*.38)*42.)*smoothstep(.11,0.,abs(d-ph*.38))*(1.-ph)*step(wh(c+floor(t)),uPour);
  return (dv/d)*w;
 }
-vec3 wet(vec3 c,vec2 p,float pooling,float dist){
- c*=1.-.19*uWet;
- float lum=dot(c,vec3(.3,.59,.11));c=mix(vec3(lum),c,1.+.32*uWet);
+vec3 wet(vec3 c,vec2 p,float pooling,float dist,vec2 worldXZ){
+ vec3 water=groundWater(worldXZ);
+ float film=water.x;
+ // Diffuse damp soil outlasts specular surface water.
+ c*=1.-.14*water.y*(1.-pooling*.5);
+ c*=1.-.19*film;
+ float lum=dot(c,vec3(.3,.59,.11));c=mix(vec3(lum),c,1.+.32*film);
  float low=wn(p*.52)*.65+wn(p*1.65+9.)*.35;
- float edge=mix(.74,.55,smoothstep(.25,1.,uWet));
- float soakRim=smoothstep(edge-.08,edge+.02,low)*(1.-smoothstep(edge,edge+.05,low))*pooling*smoothstep(.15,.5,uWet);
+ float edge=mix(.74,.55,smoothstep(.25,1.,film));
+ float soakRim=smoothstep(edge-.08,edge+.02,low)*(1.-smoothstep(edge,edge+.05,low))*pooling*smoothstep(.15,.5,film);
  c*=1.-.28*soakRim;
- float pud=smoothstep(edge,edge+.055,low)*pooling*smoothstep(.25,.58,uWet);
+ float pud=smoothstep(edge,edge+.055,low)*pooling*smoothstep(.25,.58,film);
  vec2 wob=vec2(wn(p*2.6+uClock*.65),wn(p*2.4-uClock*.5+4.))-.5;
  float rip=(ripple(p*2.2)+.6*ripple(p*3.6+5.1))*(1.-smoothstep(18.,42.,dist));
  vec3 sky=mix(vec3(.028,.045,.088),vec3(.18,.25,.39),smoothstep(.2,.85,wn((p+wob*.25)*vec2(.24,.52)+uClock*.018)));
+ // Still water catches more sky as the storm breaks.
+ float clearing=uWaterState.w*film*uDay;
+ sky+=vec3(.32,.34,.32)*clearing*smoothstep(.34,.73,wn(p*.24+wob*.08));
  c=mix(c,sky,pud*.68);
  float men=smoothstep(edge+.005,edge+.03,low)*(1.-smoothstep(edge+.03,edge+.075,low))*pud;
  c+=vec3(.07,.095,.145)*men;
- c+=vec3(.36,.44,.62)*rip*pud;
+ c+=vec3(.36,.44,.62)*rip*pud*water.z;
  return c;
 }
 `;
-export const WET_GLSL = `uniform float uWet,uPour,uClock;` + CORE;
+export const WET_GLSL = `uniform float uWet,uPour,uClock;` + GROUND_AIR_GLSL + CORE;
 
 export function createWet(T) {
   const emptyC = document.createElement('canvas'); emptyC.width = emptyC.height = 1;
   const emptyTex = new T.CanvasTexture(emptyC);
-  const uniforms = {
+  const uniforms = { ...groundUniforms,
     uWet: { value: 0 }, uPour: { value: 0 }, uClock: { value: 0 },
     uAmb: { value: new T.Color(1, 1, 1) }, uHaze: { value: 1 },
     uFlash: { value: 0 }, uBlack: { value: 0 },
@@ -58,12 +67,12 @@ export function createWet(T) {
     setReflection(tex) { uniforms.uRefl.value = tex || emptyTex; },
     patch(mat, [ox, oz]) {
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
+        Object.assign(sh.uniforms, groundUniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
         sh.fragmentShader = 'varying vec3 vWetW;uniform vec3 uAmb;uniform float uDay,uTwil;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
           `{vec3 b0=gl_FragColor.rgb;float warm=smoothstep(.0,.06,b0.r-b0.b)*uWet;
  vec3 lit=b0*mix(uAmb,vec3(1.+uDay*.45),warm*.55)*(1.+.28*warm);
- gl_FragColor.rgb=wet(lit,vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),.88,length(vWetW-cameraPosition));}\n#include <fog_fragment>`);
+ gl_FragColor.rgb=wet(lit,vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),.88,length(vWetW-cameraPosition),vWetW.xz);}\n#include <fog_fragment>`);
       };
       mat.customProgramCacheKey = () => 'wet3_' + ox + ',' + oz;
     },
@@ -72,7 +81,7 @@ export function createWet(T) {
       const n = Math.min(14, lights.length), L = lights.slice(0, n);
       const own = { uLamp: { value: L.map(l => new T.Vector2(l.x, l.z)) }, uTint: { value: L.map(l => new T.Color(l.c)) }, uSurf: { value: surf } };
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, {
+        Object.assign(sh.uniforms, groundUniforms, {
           uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock,
           uFlash: uniforms.uFlash, uBlack: uniforms.uBlack,
           uDay: uniforms.uDay, uTwil: uniforms.uTwil, uLampK: uniforms.uLampK,
@@ -81,8 +90,10 @@ export function createWet(T) {
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
         sh.fragmentShader = `varying vec3 vWetW;uniform vec2 uLamp[${n}];uniform vec3 uTint[${n}];uniform sampler2D uSurf,uRefl;uniform vec2 uRes,uWindV;uniform float uFlash,uBlack,uDay,uTwil,uLampK,uReflOn;\n` + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>', `{
  vec2 p=vWetW.xz;
+ vec3 siteWater=groundWater(p);
+ float siteWet=siteWater.x;
  vec3 su=texture2D(uSurf,p/${span.toFixed(1)}+.5).rgb;
- float hard=clamp(su.g+su.b*.78,0.,1.),soil=su.r,soak=smoothstep(.04,.68,uWet);
+ float hard=clamp(su.g+su.b*.78,0.,1.),soil=su.r,soak=smoothstep(.04,.68,max(siteWet,.58*siteWater.y*soil));
  // Wind-driven capillary ripples + concentric raindrop impact rings
  vec2 drift=uWindV*uClock*.65;
  vec2 wob=vec2(wn(p*2.6+drift),wn(p*2.4-drift*.8+5.))-.5;
@@ -93,10 +104,10 @@ export function createWet(T) {
  vec2 surfNorm=wob+rVec*.38;
  // Organic puddle basins: broad & interconnected on worn asphalt, smaller pockets on soil/verges
  float low=mix(wn(p*.32)*.66+wn(p*1.15+9.)*.24+wn(p*2.9+2.)*.10, wn(p*.85+3.)*.62+wn(p*2.35)*.38, soil);
- float edge=mix(.78,.57,smoothstep(.22,1.,uWet))+soil*.055-(hard*.035);
+ float edge=mix(.78,.57,smoothstep(.22,1.,siteWet))+soil*.055-(hard*.035);
  // Dark soaked meniscus rim around every puddle basin
  float wetMargin=smoothstep(edge-.075,edge+.01,low)*(1.-smoothstep(edge+.005,edge+.045,low))*soak;
- float pud=smoothstep(edge,edge+.032,low)*smoothstep(.18,.52,uWet);
+ float pud=smoothstep(edge,edge+.032,low)*smoothstep(.18,.52,siteWet);
  float depth=smoothstep(edge,edge+.18,low)*pud;
  // Anamorphic vertical lamp reflections + warm circular wet sheen around every lamp
  vec3 smear=vec3(0.),sharp=vec3(0.),glowPool=vec3(0.);

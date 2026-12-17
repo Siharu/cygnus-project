@@ -90,7 +90,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float tr=smoothstep(wide,wide*.35,abs(p.x-tx))*mix(.22,1.,smoothstep(-5.,-105.,p.y))*(.65+.35*n(p*.9));
  vec3 pathCol=mix(vec3(.19,.15,.11),vec3(.36,.28,.20),uDay)*(.75+.5*n(p*2.6));
  c=mix(c,pathCol,tr*.85);
- c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d);   // water stands on the worn path, much less in the turf
+ c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d,w.xz);   // water stands on the worn path, much less in the turf
  float vis=mix(.65,moonVis(w),uMoon);
  vec3 nLit=mix(vec3(.42,.52,.68)*mix(.80,1.05,uMoonLight),vec3(1.15,1.35,1.78)*mix(.72,1.08,uMoonLight),vis);
  vec3 dLit=mix(vec3(.74,.80,.88),vec3(1.62,1.56,1.38),vis);
@@ -188,6 +188,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     const sp = tall > .6 && r < .8 ? 'reeds' : bloom > .64 && r < .65 ? 'flower' : r < .1 ? 'broad' : 'tuft';
     list[sp].push({ x, z, s: .85 + R() * .65 });
   }
+  const dew = { value: new T.Vector3() };
   const gTime = { value: 0 }, gWind = { value: 1 }, walker = { value: new T.Vector2(1e4, 1e4) }, camL = { value: new T.Vector2(1e4, 1e4) };
   const identity = new T.Quaternion();
   const meshes = Object.keys(list).map(sp => {
@@ -196,15 +197,27 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     const phase = new Float32Array(items.length), speed = new Float32Array(items.length), flipA = new Float32Array(items.length);
     const mat = new T.MeshBasicMaterial({ map: texOf(key), alphaTest: .45, side: T.DoubleSide, fog: true });
     mat.onBeforeCompile = sh => {
+      // A wet tuft catches the key briefly as it bends. Keep the glint
+      // attached to pale blade tips and fade it before the distant tree line.
+      sh.uniforms.uDew = dew;
+      sh.fragmentShader = 'varying float vBead; uniform vec3 uDew;\n' +
+        sh.fragmentShader.replace('#include <fog_fragment>', `
+          float tip=smoothstep(.36,.87,vUv.y);
+          float pale=smoothstep(.085,.32,gl_FragColor.g);
+          gl_FragColor.rgb+=uDew*vBead*tip*pale;
+          #include <fog_fragment>`);
       sh.uniforms.uT = gTime; sh.uniforms.uWd = gWind; sh.uniforms.uP = walker; sh.uniforms.uC = camL; sh.uniforms.uH = { value: h };
       sh.uniforms.uWindDir = windUniforms.uWindDir; sh.uniforms.uGustOrigin = windUniforms.uGustOrigin; sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
-      sh.vertexShader = 'attribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uC,uWindDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
+      sh.vertexShader = 'varying float vBead;\nattribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec2 uP,uC,uWindDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
         `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
  vec2 wp = instanceMatrix[3].xz;
  float gw = gustWaveAt(wp + vec2(${OX}.0, ${OZ}.0), uWindDir, uGustPhase, uGustEnv);
  float sway = sin(uT * 0.55 - dot(wp, uWindDir) * 0.16) * 0.5 + sin(uT * 1.45 - dot(wp, vec2(0.31, 0.2)) + aPhase * 1.57) * (0.14 + 0.30 * uStorm) * (0.4 + gw);
  float lean = ((0.35 + 0.90 * gw) * uWindDir.x * (1.0 + uStorm * 0.75) + sway * (0.6 + 0.75 * gw)) * uWd;
+ float facet=fract(aPhase*.7563)-.5;
+ float catchLight=1.-smoothstep(.018,.17,abs(facet+.19*lean));
+ vBead=(.055+.92*catchLight*catchLight)*(1.-smoothstep(16.,54.,distance(wp,uC)));
  float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
  transformed.x += lean * 0.28 * uH * bend * aFlip;
  transformed.y *= (1.0 - min(0.38, abs(lean) * 0.09 * uStorm) * bend);
@@ -278,6 +291,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.6, -0.54);
       if (ren) moonS.update(ren, _lightW, t);
       const wxSh = Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
+      const film = wx.uniforms.uWaterState.value[0];
+      const sheen = film * day * wxSh * (.34 + .66 * Math.max(0, -_lightW.z));
+      dew.value.set(.88*sheen,.97*sheen,sheen*(1-.5*twil));
       moonS.uniforms.uMoon.value = (tod ? tod.shadowStrength : 1) * wxSh;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);

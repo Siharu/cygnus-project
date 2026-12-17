@@ -5,6 +5,7 @@
 // Respects ENV.events automatically (reads mutated ENV fields; never hardcodes special cases).
 // Pure ES module with no Three.js import.
 
+import { GROUND_AIR_GLSL } from './ground_air.js';
 import { CLOUD_FIELD_GLSL, octavesForTier } from './cloud_field.js';
 import { getMapEnv } from './maps_env.js';
 import { shaftAim, shaftAimOrtho } from '../station/atmos_fx.js';
@@ -113,11 +114,22 @@ if (uAir.x > .5) {
     }
     vec2 drift=world*vec2(.049,.082)-uCldOff*.72;
     float bank=.68*cfNoise(drift)+.32*cfNoise(2.3*drift+uCldOff*.21);
+    // After the rain, streaks of humid air slip across low ground.
+    // Soil changes slowly while the wet surface supplies the initial lift.
+    vec3 water=groundWater(world);
+    float recovery=uWaterState.w*(.68*water.x+.32*water.y)*(1.-uAir.y);
+    float strands=cfNoise(world*vec2(.075,.18)-uCldOff*1.42);
+    float lifting=recovery*(.48+.52*strands)*(.6+.4*uDay);
     float wet=.035+.30*uAir.y+.14*uAir.w+.08*uAir.z;
     float veil=path*wet*smoothstep(.18,.82,bank)*(1.-keep);
     vec3 air=mix(vec3(.11,.15,.24),vec3(.60,.73,.79),uDay);
     air=mix(air,vec3(.85,.53,.36),.56*uTwil);
     c=mix(c,air*(1.-.39*uAir.z),veil);
+    float ribbon=smoothstep(.24,.74,.68*bank+.32*strands);
+    float glow=path*lifting*ribbon*(1.-keep);
+    vec3 vapor=mix(vec3(.18,.28,.39),vec3(.72,.84,.86),uDay);
+    vapor=mix(vapor,vec3(.99,.70,.42),uTwil*.76);
+    c=mix(c,vapor,.49*glow);
   }
   if(!room){
     // Frame the in-focus strip with cool corners and luminous midtones.
@@ -170,6 +182,7 @@ export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
 uniform float uCldOct;
 uniform vec4 uBeam, uAir;
+${GROUND_AIR_GLSL}
 float groundCloud(vec2 ground) {
   vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE} - uCldOff;
   return cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);

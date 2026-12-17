@@ -34,7 +34,7 @@ export function resolveProfile(map = {}) {
 }
 
 // World X/Z. Caller owns out. Shelter, rain and wetness are fractions.
-// Wetness is the global weather proxy until E03 supplies local history.
+// Wetness here is global. Use moisture.sample for local film and soil history.
 // Explicit indoor flag lets an exterior emitter keep sampling during room visits.
 export function sampleSite(profile, env, x, z, out, indoor = false) {
   sampleRoofZones(profile.map, x, z, out);

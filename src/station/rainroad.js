@@ -122,7 +122,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
    f=mat2(cos(an),-sin(an),sin(an),cos(an))*f;
    float leaf=step(h,.07+.3*smoothstep(.42,.7,fb(p*.5+31.)))*smoothstep(.42,.3,length(f*vec2(1.,2.1)))*(1.-smoothstep(30.,60.,d));
    c=mix(c,mix(vec3(.16,.105,.04),vec3(.1,.13,.05),fract(h*61.)),leaf*(road+curb)); }
- c=wet(c,p,.12+.88*road,d);
+ c=wet(c,p,.12+.88*road,d,w.xz);
  // the rain sheen: the road mirrors the live sky
  vec3 V=normalize(cameraPosition-w);float gr=pow(1.-clamp(V.y,0.,1.),2.2);
  float pch=.45+.55*fb(p*vec2(.35,.12)+vec2(1.7,uT*.01));
