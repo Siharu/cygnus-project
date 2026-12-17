@@ -35,10 +35,19 @@ const ART = {
   road: p => { const { r, line } = p; r(0, 0, W, 22, 3); trees(p, 24, 1); r(0, 22, W, 24, 2); for (let y = 22; y < 46; y++) { const k = (y - 20) * 1.1; r(38 - k, y, k * 2, 1, 1); } for (let y = 25; y < 46; y += 6) r(37, y, 2, 3, 4); line(60, 36, 60, 22, 4); r(55, 18, 12, 6, 4); },
   unknown: p => { const { r } = p; r(0, 0, W, 46, 1); const q = ['.####.', '##..##', '....##', '...##.', '..##..', '..##..', '......', '..##..']; q.forEach((row, y) => [...row].forEach((k, x) => { if (k === '#') r(26 + x * 4, 7 + y * 4, 4, 4, 4); })); },
 };
+import { resolveFieldPhoto } from './field_photo.js';
 // which picture goes with which record
 const PICK = { 'op-control': ['headset', 'headset, still plugged in'], 'op-equipment': ['tools', 'tool roll, untouched'], 'op-briefing': ['chairs', 'two chairs, two kits'], relay: ['racks', 'relay, still passing traffic'], oldmap: ['map', 'station sheet'], bimo: ['dog', 'Bimo'], shu: ['cat', 'Shu'], city: ['city', 'where the map shows forest'], sighting: ['city', 'lights below'], figure: ['figure', 'up the street'] };
-export function picture(n) {
+export function picture(n, photos = null) {
   const pick = PICK[n.id] || (/cottage/i.test(n.title) ? ['cups', 'two cups'] : /blockade|boulder/i.test(n.title) ? ['boulders', 'sealed road'] : /mast|station/i.test(n.title) ? ['tower', 'the station'] : /^radio-|broadcast/i.test(n.id + n.title) ? ['radio', '88.7'] : /^scout-/.test(n.id) ? ['dog', 'scout report'] : n.location === 'city' ? ['city', 'the ruins'] : n.cat === 'Places' ? ['road', 'sketched on the way'] : null);
+  const live = resolveFieldPhoto(n, photos);
+  if (live && live.url) {
+    const img = new Image();
+    img.src = live.url;
+    img.alt = live.caption || (pick ? pick[1] : n.title || 'field photograph');
+    img.className = live.style === 'sketch' ? 'field-sketch' : 'field-polaroid';
+    return { el: img, caption: live.caption || (pick ? pick[1] : n.title || 'field photograph') };
+  }
   if (!pick) return null;
   const [name, caption] = pick;
   if (FILES[n.id]) { const img = new Image(); img.alt = caption; img.src = 'assets/game/journal/' + FILES[n.id]; return { el: img, caption }; }

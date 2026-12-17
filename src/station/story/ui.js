@@ -207,7 +207,7 @@ export function createUI(game) {
       const S = story.S, have = SECTIONS.filter(s => entries(s).length || (s === 'Network' && 'OP-09' in S.done));
       const tab = have.includes(arg.tab) ? arg.tab : have.find(s => entries(s).some(fresh)) || have[0]; arg.tab = tab;
       const list = tab ? entries(tab) : [], sel = list.find(e => e.key === arg.sel) || list[0]; if (sel) { arg.sel = sel.key; S.read[sel.key] = true; }
-      arg.pic = !sel ? null : sel.q ? questionPicture() : sel.n ? picture(sel.n) : null;
+      arg.pic = !sel ? null : sel.q ? questionPicture() : sel.n ? picture(sel.n, story.S.photos) : null;
       const tabs = have.map(s => btn('tab:' + s, s + (s !== tab && entries(s).some(fresh) ? ' <i>●</i>' : ''), s === tab ? 'on' : '')).join('');
       const index = (tab === 'Network' && 'OP-09' in S.done ? btn('open:report', '+ Field report', 'new') : '') + list.map(e => btn('sel:' + e.key, esc(e.title) + (fresh(e) ? ' <i>new</i>' : e.n?.disposition === 'private' ? ' <i>private</i>' : ''), e === sel ? 'on' : '')).join('');
       const idx = list.indexOf(sel), at = idx * 2 + 2;
