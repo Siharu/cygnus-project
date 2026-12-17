@@ -120,3 +120,12 @@ body.pen-cursor-on,body.pen-cursor-on *{cursor:none!important}
 .devbox summary{list-style:none;width:20px;opacity:.45}.devbox summary::-webkit-details-marker{display:none}
 .devbox .pen{display:block;width:20px;height:20px;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA1ElEQVR4nO2VsQ3CMBQFHwgQS2QEUqOsgcQSlHSpER1bUCHRsAISUMMILIGgcKoHxIrBBJtvrFyb5Nt3thSgwTN5mqk8zZTpefuXm6mi5WuwyXp+3JXWjK/Aq/N+hiXiKXBYTUvmm9m+8r347oBursMSujkRL9Cp++E7c2IyJ+IFPr4DtubD8cJq9v8UcG1Owi/gy5yEV6Db6ysA2C4nVgPqmpNwCxBTiW/NiXgB47/gfFoDAJLBCMCjhCtzIl7gbsOzpzlhAXK7XiIvoOPaWEe8QEMBbedD47KRLlkAAAAASUVORK5CYII=) center/contain;image-rendering:pixelated}
 body textarea,body input[type=text],body.pen-cursor-on textarea,body.pen-cursor-on input[type=text]{cursor:text!important}
+
+/* Removed with #ovs as soon as the title menu is ready. */
+#ovs svg{display:block;position:absolute;width:min(90vw,210vh);bottom:14vh;left:50%;transform:translateX(-50%);pointer-events:none}
+#ovs .needle{transform:translateX(689px);animation:tuneDial 4.8s ease-in-out infinite alternate}
+#ovs .carrier{animation:carrierPulse 1.8s ease-in-out infinite alternate}
+@keyframes tuneDial{0%{transform:translateX(34px)}43%{transform:translateX(450px)}70%,84%{transform:translateX(689px)}100%{transform:translateX(910px)}}
+@keyframes carrierPulse{from{opacity:.14}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#ovs .needle,#ovs .carrier{animation:none}}
+@media(max-height:520px){#ovs svg{width:min(90vw,165vh);bottom:12vh}}

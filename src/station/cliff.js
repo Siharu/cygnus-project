@@ -543,17 +543,27 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
 
   // the rope, tied off to a post at the lip
   const rz = edgeZ(ROPE.x);
-  const hemp = new T.MeshBasicMaterial({ color: 0x5e5038, fog: false }), knot = new T.MeshBasicMaterial({ color: 0x463a28, fog: false }), wood = new T.MeshBasicMaterial({ color: 0x271d16 });
+  const hemp = new T.MeshBasicMaterial({ color: 0x473921, fog: false }), knot = new T.MeshBasicMaterial({ color: 0x463a28, fog: false }), wood = new T.MeshBasicMaterial({ color: 0x271d16 });
   const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); grp.add(b); return b; };
   front.push(box(.28, 1.3, .28, wood, ROPE.x + .7, .6, rz + .9), box(.42, .16, .42, hemp, ROPE.x + .7, .95, rz + .9));
-  for (let i = 0; i < 3; i++) { const c = new T.Mesh(new T.TorusGeometry(.34 - i * .05, .055, 4, 14).rotateX(Math.PI / 2), hemp); c.position.set(ROPE.x + .3, .07 + i * .07, rz + 1); grp.add(c); front.push(c); }
-  front.push(box(.09, .07, 1.1, hemp, ROPE.x, .06, rz + .5));
+  // A single continuous line from the post around the coil and over the lip.
+  const line = [[.7,.88,.9],[.5,.82,.9],[.47,.34,.93]];
+  for(let i=0;i<=54;i++){
+    const angle=i*Math.PI/9, r=.14+i*.004;
+    line.push([.26+r*Math.cos(angle),.06+(54-i)*.001,1+r*Math.sin(angle)]);
+  }
+  line.push([.44,.075,.68],[.06,.08,.46],[0,.09,0],[0,.2,-.62]);
+  const curve=new T.CatmullRomCurve3(line.map(([x,y,z])=>new T.Vector3(ROPE.x+x,y,rz+z)));
+  const lead=new T.Mesh(new T.TubeGeometry(curve,128,.045,6),hemp);
+  grp.add(lead);
+  for(const m of front.slice(-2)) m.userData.keep=true;
   // the rope hangs in short lengths so it can bend when it swings
   const TOP = .2, LONG = DEPTH + 14, strands = Array.from({ length: Math.ceil(LONG) }, () => box(.11, 1.06, .11, hemp, ROPE.x, 0, rz - .62));
   const knotted = []; for (let y = -1; y > -DEPTH - 12; y -= 1.4) knotted.push(box(.2, .22, .2, knot, ROPE.x, y, rz - .62));
   const knots = [...strands, ...knotted];
   const lantern = glow('255,180,90', ROPE.x + .7, 1.4, rz + .9, 1.7, 1.7, .65);
   front.push(lantern);
+  lantern.userData.keep=true;
 
   // swing: a pendulum from the lip, pumped by sliding and dying away afterwards
   const swing = { amp: 0, ph: 0 };

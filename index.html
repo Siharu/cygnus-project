@@ -11,7 +11,22 @@
 </button>
 <div class="ov" id="ov"><header><p class="series">Cygnus Signal Series</p><h1 id="gt" data-text="A Different Sky">A Different Sky</h1></header>
 <nav id="menu" aria-label="Main menu" hidden><button type="button" data-m="new">New Game</button><button type="button" data-m="continue" aria-disabled="true">Continue</button><button type="button" data-m="load">Load Game</button><button type="button" data-m="settings">Settings</button><button type="button" data-m="credits">Credits</button><button type="button" data-m="exit">Exit to Desktop</button></nav>
-<section id="tp" aria-live="polite" hidden></section><p id="ovs">Tuning…</p><p id="foot">Haru Nexis Studio</p></div>
+<section id="tp" aria-live="polite" hidden></section><div id="ovs" role="status">Tuning…
+<svg viewBox="0 0 960 240" aria-hidden="true">
+<defs>
+ <linearGradient id="air" x2="0" y2="1"><stop stop-color="#0b1926" stop-opacity="0"/><stop offset="1" stop-color="#436377"/></linearGradient>
+ <pattern id="ticks" width="48" height="18" patternUnits="userSpaceOnUse"><path stroke="#a1bcc3" d="M1 0v17M13 0v7M25 0v10M37 0v7"/></pattern>
+</defs>
+<path fill="url(#air)" d="M0 0h960v180H0z"/>
+<path fill="#1a3341" d="M0 152l100-56 39 22 54-16 28 8 96-47 82 59 54-17 76 34 63-42 80 25 96-45 41 19 74-38 77 48v74H0z"/>
+<path fill="#09131b" d="M0 114l78 38 61-12 62 16 64-9 76 18 120-12 65 6 93-24 92-10 55 13 87-26 107-29v97H0z"/>
+<g stroke="#060d14" stroke-width="4" fill="none"><path d="M677 138l14-98 14 98m-23-31 16-24h-14l18 24h-20l22 24m-28-62h30m-25-13h20m-10 0V23"/></g>
+<g fill="#c5dfeb"><path d="M93 55h2v2h-2zM237 73h3v3h-3zM387 38h2v2h-2zM500 92h2v2h-2zM824 33h3v3h-3z"/></g>
+<path fill="#ffbd69" d="M688 19h6v6h-6z"/>
+<path class="carrier" stroke="#e7ae62" fill="none" d="M675 10q-10 12 0 24m32-24q10 12 0 24M664 3q-17 19 0 38m54-38q17 19 0 38"/>
+<path fill="url(#ticks)" d="M0 180h960v18H0z"/>
+<path class="needle" fill="#ffbf69" d="M0 173h4v30l-2 6-2-6z"/>
+</svg></div><p id="foot">Haru Nexis Studio</p></div>
 <script src="/lib/three.min.js"></script>
 <script src="/lib/GLTFLoader.js"></script><!-- three r128 examples/js, for the 3D Shu and Bimo -->
 <script type="module" src="/src/station/main.js"></script>

@@ -220,7 +220,14 @@ void main() {
   vec2 uv = skyUV(v);
   float dRaw = cfCloudDensity(uv, uT, uCov, uWindDir, uWindSpeed, uOctaves);
   float clHoriz = smoothstep(0.002, mix(0.105, 0.035, uStormAir), v.y);
-  float dEff = dRaw * clHoriz;
+  // Thin high clouds travel with the same wind even on clear nights.
+  float nightAir = (1.-smoothstep(-.16,-.03,se))*(1.-smoothstep(.32,.73,uCov));
+  float veil = 0.;
+  if(nightAir>.001){
+    float warp=cfFbm(uv*2.3,2.);
+    veil=.31*nightAir*smoothstep(.47,.72,cfFbm(uv*vec2(2.2,4.3)+warp*1.45,3.));
+  }
+  float dEff = max(dRaw,veil) * clHoriz;
 
   vec3 c = skyBase(v, sDir, uCov);
   c = mix(c, mix(uHorizon, uZenith, smoothstep(0.0, 0.7, v.y)), uEvent * 0.6);
@@ -239,30 +246,25 @@ void main() {
     float sAz = atan(sv.x, sv.z);
     float sEl = asin(clamp(sv.y, -1.0, 1.0));
 
-    vec2 sp1 = vec2(sAz * 130.0, sEl * 160.0);
-    vec2 sp2 = vec2(sAz * 235.0, sEl * 280.0);
-    vec2 id1 = floor(sp1);
-    vec2 id2 = floor(sp2) + vec2(41.0, 19.0);
-    float r1 = starHash(id1);
-    float r2 = starHash(id2);
-
-    float sBright = step(0.9945, r1) * smoothstep(-0.02, -0.09, se);
-    float sFaint  = step(0.9935, r2) * smoothstep(-0.06, -0.15, se) * 0.56;
-
-    // Jitter each star organically inside its cell so no grid or diagonal lines appear
-    vec2 f1 = fract(sp1) - 0.5 - (starHash2(id1) - 0.5) * 0.52;
-    vec2 f2 = fract(sp2) - 0.5 - (starHash2(id2) - 0.5) * 0.52;
-    float p1 = sBright * smoothstep(0.28, 0.05, length(f1));
-    float p2 = sFaint  * smoothstep(0.26, 0.06, length(f2));
-
-    float tw1 = 0.70 + 0.30 * sin(uT * 1.4 + r1 * 80.0);
-    float tw2 = 0.72 + 0.28 * sin(uT * 2.1 + r2 * 110.0);
-    vec3 stTint = mix(vec3(0.78, 0.88, 1.0), vec3(1.0, 0.92, 0.80), fract(r1 * 29.0));
-
+    // Two independent magnitude populations. Position, hue and scintillation
+    // use different seeds so the brightest stars never pulse in unison.
+    vec2 angles=vec2(sAz,sEl);
+    vec2 sp1=angles*48.0648, sp2=angles*91.0366+vec2(3.1,7.4);
+    vec2 id1=floor(sp1), id2=floor(sp2)+41.;
+    vec2 a=starHash2(id1), b=starHash2(id2);
+    float r1=starHash(id1), r2=starHash(id2);
+    float d1=length(fract(sp1)-.2-.6*a);
+    float d2=length(fract(sp2)-.2-.6*b);
+    float p1=step(.925,r1)*(1.-smoothstep(.034,.14,d1))*(.58+.38*a.x);
+    float band=exp(-abs(sv.y+.25*sv.x)*6.);
+    float p2=step(.942-.075*band,r2)*(1.-smoothstep(.02,.17,d2))*(.23+.36*b.x);
+    float tw1=.96+.04*sin(uT*(.45+a.x)+a.y*51.);
+    float tw2=.94+.06*sin(uT*(.51+b.y)+b.x*73.);
+    vec3 stTint=mix(vec3(.58,.78,1.),vec3(1.,.81,.59),starHash(id1+93.));
     // Gently dim stars right next to a bright moon disc (not a ring, just natural glare mask)
     float mGlare = exp(-mDist * 11.0) * mIllum * mHoriz;
     float starMask = smoothstep(0.02, 0.16, v.y) * (1.0 - mGlare * 0.72);
-    c += stTint * (p1 * tw1 + p2 * tw2) * starMask * starBase * 0.95;
+    c += (stTint*p1*tw1+vec3(.72,.86,1.)*p2*tw2) * starMask * starBase * 0.95;
   }
 
   // ---- 3. Phased Moon Disc (16-day terminator + maria + earthshine, NO rings/halos) ----
@@ -290,7 +292,9 @@ void main() {
 
     float maria = 0.78 + 0.30 * cfFbm(mp * 3.1 + vec2(1.4, 2.8), 3.0)
                        - 0.16 * smoothstep(0.45, 0.75, cfFbm(mp * 1.5 - vec2(0.6, 1.1), 2.0));
-    float limb = 0.85 + 0.15 * nM.z;
+    float basins=cfFbm(mp*2.6+vec2(7.2,4.6),4.);
+    maria *= .96-.30*smoothstep(.42,.62,basins)+.13*(cfFbm(mp*14.,2.)-.5);
+    float limb = (.51+.49*nM.z)*(.68+.32*sqrt(max(0.,ndl)));
 
     vec3 litCol = mix(vec3(0.95, 0.84, 0.72), vec3(0.92, 0.94, 0.97), smoothstep(0.0, 0.18, mDir.y)) * maria * limb;
     vec3 earthshine = mix(vec3(0.045, 0.064, 0.112), vec3(0.105, 0.132, 0.192), maria) * limb * (1.0 - dayK * 0.90);
@@ -371,7 +375,7 @@ void main() {
     vec3 slate = mix(vec3(0.32, 0.385, 0.47), vec3(0.61, 0.69, 0.75), dLitW);
     dCloud = mix(dCloud, slate, stratus * 0.94);
 
-    vec3 nCloud = mix(nBelly, nEdge, clamp((1.0 - dEff) * 0.55 + 0.15, 0.0, 1.0));
+    vec3 nCloud = mix(nBelly,nEdge*1.45,clamp(.32+folds*.7-dEff*.72,0.,1.));
 
     vec3 clCol = mix(nCloud, dCloud, dayK);
     clCol = mix(clCol, gCloud, goldK * 0.68);
@@ -412,7 +416,7 @@ void main() {
         smearCol * medBell * smearFwd * 0.95 +
         rimCol   * rimMask * rimSpread * 0.56 +
         thickCol * thickSeam * broadGlow * 0.78
-      ) * mActive * mix(vec3(1.0), uMoonTint, uEvent);
+      ) * .34 * mActive * mix(vec3(1.0), uMoonTint, uEvent);
     }
 
     // ---- Sun-behind-cloud silver/orange forward lining ----

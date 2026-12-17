@@ -46,6 +46,10 @@ export const FOCUS_GLSL = `
 float noon=uAir.x==2.?uHighSun*.78:0.;
 float focalY=mix(.49,.35,uPer);
 float defocus=kt>0.?smoothstep(.115,.47,abs(u.y-focalY)):0.;
+// The sky dome leaves depth clear. Keep its fine detail out of the lens blur.
+float nightSky=(uAir.x==2. && uPer>.5 && (!uHasDepth || texture2D(uReceiverDepth,uv).r>=1.))
+  ? smoothstep(.54,.72,u.y)*(1.-smoothstep(.04,.4,uDay)):0.;
+defocus*=1.-nightSky;
 float radius=defocus*min(8.,kt*2.9)*(1.-.32*noon)*(u.y>focalY?.77:1.);
 vec3 c=vec3(0.),l=vec3(0.);
 // Rooms retain the original softer bloom and narrower blur radius.
@@ -72,7 +76,7 @@ for(int i=0;i<25;i++){
   l+=max(spark-(uAir.x>.5?.32+.31*noon:.40),0.);
 }
 c/=weights;
-l/=25.;
+l*=(1.-nightSky)/25.;
 }
 `;
 

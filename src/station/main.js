@@ -153,7 +153,7 @@ c+=vec3(.070,.034,-.012)*uSun.z*uSun.y*smoothstep(-.15,1.,sd);
 c*=mix(vec3(1.),vec3(.90,.95,1.08),uSun.y*smoothstep(0.,1.,-sd));
 // Apply optical lamp bloom & halation AFTER weather shading, with soft filmic highlight shoulder
 // Kept restrained because ATMOSPHERE_GLSL adds its own night/dusk lamp glow pass on top.
-c+=l*kb*.22*vec3(1.03,.96,.86)*(1.-uDay*.45)+wg/16.*kg*.18*vec3(1.04,.93,.80)*(1.-uDay*.5);
+wg*=1.-nightSky;c+=l*kb*.22*vec3(1.03,.96,.86)*(1.-uDay*.45)+wg/16.*kg*.18*vec3(1.04,.93,.80)*(1.-uDay*.5);
 vec3 hi=max(c-.72,0.);c=min(c,.72)+hi/(1.+hi*1.45);
 float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.95-wrong*.4);
 c+=vec3(-.008,.010,.020)*(1.-lu)*1.5*(1.-uDay*.75);
