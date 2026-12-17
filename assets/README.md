@@ -20,7 +20,7 @@ Maintained per `CLEANUP_PLAN.md` (Section 1d). Runtime verification: `tools/unus
 | `assets/game/interior/` | **used** | 38 | 6.60 MB | 3 relay tower interiors (rooms 0–2; `interior.js`) + kit `README.md` |
 | `assets/game/furniture/` | **used** | 79 | 1.71 MB | Blender prop sprites across all 10 interiors + hub exteriors (`furniture.js`, `main.js`) + `manifest.json` |
 | `assets/game/props/` | **used** | 17 | 0.31 MB | Collectible supplies & Field Bag icons (`story/items.js`, `story/icons.js`, `interior*.js`, `city.js`) |
-| `assets/game/journal/` | **used** | 3 | 0.14 MB | Logbook paper spreads & page flip (`story/paper.js`; `story/art.js` curated PNG mapping supported, currently empty; live captures stored in story state, not asset files) |
+| `assets/game/journal/` | **used + curated** | 8 | ~1.46 MB | Paper spreads and page flip (3 files) plus five asset-based 432×270 Polaroid vignettes (1,324,147 bytes); `story/art.js` mapping remains Lane B work. Live captures remain in story state. |
 | `assets/game/critters/` | **used** | 5 | <0.01 MB | Ambient wildlife sprite strips (`critters.js`) |
 | `assets/city/` | **used** | 1 | 0.02 MB | `sign_unknown.png` (`city.js`, `main.js`) |
 | `assets/companion/` (`*.js`) | **used** | 8 | 0.09 MB | Shu & Bimo runtime, nav, brain, and 3D/sprite loaders |

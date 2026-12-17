@@ -1,13 +1,7 @@
-# Standalone journal vignette renderer
+# Asset-first journal vignette renderer
 
-Run from the repository root (Node + Playwright Chromium, as for the existing smoke tools):
+Run `node tools/render_journal_scenes.mjs` from the repo root with Playwright/Chromium (same tooling as smoke tests). Optional scene names: station silvan city relay sighting. JOURNAL_OUT overrides output; CHROMIUM_PATH selects browser.
 
-    npm i -g playwright
-    npx playwright install chromium
-    node tools/render_journal_scenes.mjs
+Outputs five 432×270 perspective PNGs, with no HUD or text. Reuses Three.js r128 and actual game assets: fol_* trees/plants, rok_* rocks, bld_relay_station and station buildings, city POI sprites, interior rack/door/wall/floor/transmitter sprites and furniture. Trees and mast are original art billboards; the city building and rack faces are rectified directly from painted sprites onto perspective surfaces. Only basic support surfaces, fence, lamps and terrain geometry are procedural. Real shared sky/fog/lighting snippets and the production applyPolaroidFilter provide the photographic grade. No replacement low-poly trees, tower or rack art. These remain art-directed compositions, not exact map screenshots; the rendered border is left to the Logbook UI.
 
-Optional scene names: station silvan city relay sighting. JOURNAL_OUT overrides the destination for review; CHROMIUM_PATH selects an installed browser. The default output is assets/game/journal/*.png, 432 x 270 RGB(A) PNGs, with no border, HUD or text. The runner stages all selected captures in memory, rejects missing assets or browser errors, and only then writes them. The game is not loaded.
-
-The vignettes use the repository's r128 library, shared sky shader and uniforms, day/night ephemeris, atmosphere/focus/cloud shader fragments, existing mist/shaft art and game asphalt, soil, paving, grass and vegetation textures. Dedicated 3D geometry creates the mast, trees, buildings and server racks. This is an art-directed reconstruction, not a promise of one-to-one map geometry. Water reflections use a tool-only reflected camera; fog and grading use the shared palette and shaders. Camera height is 1.68 above local ground (including the overlook ledge). The final 432x270 PNG is downsampled from a 2x render.
-
-Lane B owns src/station/story/art.js and the curated FILES mapping. This tool does not modify it. No game source or schema changes.
+Lane B owns src/station/story/art.js; no gameplay source edits.

@@ -1,12 +1,12 @@
-// Dedicated eye-height vignettes, not screenshots of the isometric world.
+// Asset-first eye-height vignettes, not screenshots of the isometric world.
 // Shares the game's sky, day/night palette, cloud field, mist/shaft art and
-// post-process snippets. Uses real game tiles and foliage textures; buildings,
-// mast and racks are volumetric geometry. No production runtime or HUD imports.
+// post-process snippets. Uses real game tiles and foliage textures; buildings and racks use rectified faces from original game art; mast and trees use actual sprites. No production runtime or HUD imports.
 import { createSky, createSkyUniforms, syncSkyUniforms } from '../src/station/city_sea.js';
 import { sampleDayNight } from '../src/station/day_night.js';
 import { CLOUD_SHADOW_GLSL, FOCUS_GLSL, ATMOSPHERE_GLSL } from '../src/env/light.js';
 import { createAtmosFx } from '../src/station/atmos_fx.js';
 import { cfFbm } from '../src/env/cloud_field.js';
+import { applyPolaroidFilter } from '../src/station/story/field_photo.js';
 const T=window.THREE, W=432,H=270,S=2;
 if(!T||T.REVISION!=='128')throw Error('Expected vendored Three.js r128');
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -15,8 +15,16 @@ renderer.setClearColor(0x101821);document.body.appendChild(renderer.domElement);
 const output=document.createElement('canvas');output.width=W;output.height=H;
 const loader=new T.TextureLoader();
 const textures={};
+const poi=n=>'../DRIFTER_POI_Asset_Library_v2/Individual_PNGs/SRC-'+String(n).padStart(3,'0')+'_MasterSheetA_Extract.png';
 const ASSETS={asphalt:'tile_asphalt0.jpg',grass:'tile_grass0.jpg',soil:'tile_soil0.jpg',pave:'tile_pave0.jpg',
-  fern:'fol_fern_clump.png',reeds:'fol_marsh_reeds.png',bush:'fol_dense_bush.png',groundcover:'fol_creeping_groundcover.png',rock:'rok_08.png'};
+  fern:'fol_fern_clump.png',reeds:'fol_marsh_reeds.png',cattails:'fol_cattails.png',bush:'fol_dense_bush.png',groundcover:'fol_creeping_groundcover.png',
+  slim:'fol_slim_canopy_tree.png',round:'fol_round_canopy_tree.png',wide:'fol_wide_branching_tree.png',banyan:'fol_banyan_tree.png',young:'fol_young_tree.png',
+  branch:'fol_fallen_leafy_branch.png',flowers:'fol_white_wildflower_patch.png',rock:'rok_08.png',rock2:'rok_05.png',rock3:'rok_41.png',
+  mast:'bld_relay_station.png',booth:'bld_checkpoint_booth.png',depot:'bld_maintenance_depot.png',shed:'bld_utility_shed.png',ruin:'bld_ruined_building.png',
+  city1:poi(1),city7:poi(7),city19:poi(19),city12:poi(12),city3:poi(3),streetlamp:poi(59),rubble:poi(68),
+  rack:'interior/rack_closed.png',openrack:'interior/rack_open.png',battery:'interior/battery_rack.png',transmitter:'interior/transmitter_cabinet.png',
+  wall:'interior/wall_back.png',floor:'interior/floor_tile.png',door:'interior/door_back.png',cable:'interior/cable_bundle.png',lantern:'interior/lantern.png',
+  crate:'furniture/crate_wood_closed.png',barrel:'furniture/barrel_metal_rust.png',conduit:'furniture/conduit_straight_back.png'};
 async function loadAssets(){
   await Promise.all(Object.entries(ASSETS).map(async ([k,p])=>{
     const t=await loader.loadAsync('../assets/game/'+p);
@@ -24,16 +32,56 @@ async function loadAssets(){
     textures[k]=t;
   }));
 }
-const ready=loadAssets();
+// Rectify a real painted quadrilateral from the isometric source sprite into a
+// straight-on surface. No new facade/rack art is drawn. UV points are normalized
+// against the supplied source art's reference dimensions. Bilinear resampling
+// preserves every surface's weathering, windows, cables and LEDs.
+function rectify(key, refW,refH, quad,w,h){
+  const src=textures[key].image, c=document.createElement('canvas');
+  c.width=src.width;c.height=src.height;const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(src,0,0);
+  const px=cx.getImageData(0,0,c.width,c.height).data;
+  const dst=document.createElement('canvas');dst.width=w;dst.height=h;const dc=dst.getContext('2d'),im=dc.createImageData(w,h);
+  const q=quad.map(([x,y])=>[x/refW*c.width,y/refH*c.height]);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const u=(i+.5)/w,v=(j+.5)/h;
+    const a=(1-u)*(1-v),b=u*(1-v),d=(1-u)*v,e=u*v;
+    const x=Math.max(0,Math.min(c.width-1,q[0][0]*a+q[1][0]*b+q[2][0]*e+q[3][0]*d));
+    const y=Math.max(0,Math.min(c.height-1,q[0][1]*a+q[1][1]*b+q[2][1]*e+q[3][1]*d));
+    const z=(Math.floor(y)*c.width+Math.floor(x))*4,k=(j*w+i)*4;
+    im.data[k]=px[z];im.data[k+1]=px[z+1];im.data[k+2]=px[z+2];im.data[k+3]=255;
+  }
+  dc.putImageData(im,0,0);const t=new T.CanvasTexture(dst);t.magFilter=T.NearestFilter;t.minFilter=T.LinearMipmapLinearFilter;return t;
+}
+function crop(key,l,t,r,b){
+  const img=textures[key].image,c=document.createElement('canvas');c.width=Math.round((r-l)*img.width);c.height=Math.round((b-t)*img.height);
+  c.getContext('2d').drawImage(img,l*img.width,t*img.height,c.width,c.height,0,0,c.width,c.height);
+  const out=new T.CanvasTexture(c);out.magFilter=T.NearestFilter;out.minFilter=T.LinearMipmapLinearFilter;return out;
+}
+const ready=loadAssets().then(()=>{
+  // Source quadrilaterals are selected inside the visible painted faces.
+  textures.mast=crop('mast',0,0,.97,.927);
+  textures.city1a=rectify('city1',203,203,[[28,79],[94,116],[94,183],[28,145]],128,192);
+  textures.city1b=rectify('city1',203,203,[[97,115],[163,78],[163,148],[97,184]],128,192);
+  textures.city7a=rectify('city7',146,192,[[22,66],[76,98],[76,174],[22,140]],128,192);
+  textures.city7b=rectify('city7',146,192,[[80,98],[125,71],[125,143],[80,175]],128,192);
+  textures.city19a=rectify('city19',251,200,[[32,98],[124,148],[124,187],[32,137]],192,128);
+  textures.city19b=rectify('city19',251,200,[[130,147],[213,98],[213,137],[130,187]],192,128);
+  textures.cityRoof=rectify('city1',203,203,[[53,54],[100,28],[158,62],[105,91]],128,128);
+  textures.rackFace=rectify('rack',246,464,[[114,120],[221,72],[221,397],[114,444]],96,288);
+  textures.rackSide=rectify('rack',246,464,[[12,74],[105,119],[105,444],[12,382]],96,288);
+  textures.rackTop=rectify('rack',246,464,[[18,59],[115,11],[224,59],[113,104]],96,96);
+  textures.concrete=rectify('wall',233,404,[[13,22],[209,128],[209,366],[13,260]],256,256);
+  textures.floorFace=rectify('floor',388,230,[[194,12],[371,115],[194,212],[17,115]],256,256);
+});
 function rng(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const rand=(r,a,b)=>a+(b-a)*r();
 const CFG={
- station:{seed:197,hour:18.12,cloud:.89,mist:1.85,rain:.14,fog:1.6,eye:[0,1.68,-24],look:[.5,7,14],fov:52},
- silvan:{seed:392,hour:15.8,cloud:.50,mist:1.65,rain:0,fog:1.55,eye:[-1.25,1.68,-8],look:[.1,2.5,17],fov:60},
- city:{seed:528,hour:17.85,cloud:.96,mist:1.87,rain:.15,fog:1.75,eye:[.6,1.68,-17],look:[-.5,3.8,22],fov:58},
- relay:{seed:649,hour:19.2,cloud:.95,mist:1,rain:0,fog:.55,eye:[.15,1.68,-7.2],look:[.15,1.9,5],fov:63,indoor:true},
- sighting:{seed:720,hour:18.10,cloud:.88,mist:1.85,rain:0,fog:.51,eye:[-1,37.68,-.85],look:[2,13,105],fov:54}
+ station:{seed:197,hour:17.85,cloud:.87,mist:1.63,rain:.11,fog:1.25,eye:[0,1.68,-24],look:[0,7,14],fov:52},
+ silvan:{seed:392,hour:15.8,cloud:.53,mist:1.45,rain:0,fog:1.25,eye:[-1.4,1.68,-8],look:[.15,2.6,17],fov:60},
+ city:{seed:528,hour:17.6,cloud:.91,mist:1.68,rain:.10,fog:1.3,eye:[.6,1.68,-17],look:[-.5,3.4,22],fov:58},
+ relay:{seed:649,hour:19.2,cloud:.95,mist:1,rain:0,fog:.4,eye:[.15,1.68,-7.2],look:[.1,1.85,5],fov:63,indoor:true},
+ sighting:{seed:720,hour:17.9,cloud:.86,mist:1.66,rain:0,fog:.48,eye:[-1,37.68,-.85],look:[2,13,105],fov:54}
 };
 function standard(color,extra={}){return new T.MeshPhongMaterial({color,shininess:6,specular:0x252a28,...extra});}
 function basic(color,extra={}){return new T.MeshBasicMaterial({color,...extra});}
@@ -45,14 +93,18 @@ function mesh(s,g,m,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);s
 function box(s,x,y,z,w,h,d,m){return mesh(s,new T.BoxGeometry(w,h,d),m,x,y,z);}
 function plane(s,x,y,z,w,d,m){const o=mesh(s,new T.PlaneGeometry(w,d),m,x,y,z);o.rotation.x=-Math.PI/2;return o;}
 function rod(s,a,b,r,m,r2=r){const d=b.clone().sub(a),o=mesh(s,new T.CylinderGeometry(r2,r,d.length(),6),m);o.position.copy(a).add(b).multiplyScalar(.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return o;}
-function rock(s,r,x,y,z,size){
-  const o=mesh(s,new T.DodecahedronGeometry(size,0),textured('soil',0x677166,1,1),x,y+size*.30,z);
-  o.scale.set(rand(r,.8,1.8),rand(r,.45,.85),rand(r,.7,1.4));o.rotation.set(rand(r,0,1),rand(r,0,6),rand(r,0,.5));return o;
-}
-function foliage(s,camera,key,x,y,z,w,h,tint=0xaab2a0){
-  const m=new T.MeshLambertMaterial({map:textures[key],color:tint,alphaTest:.4,side:T.DoubleSide});
+function assetCard(s,camera,key,x,y,z,h,tint=0xd1d5ca,flip=false){
+  const map=textures[key],w=h*map.image.width/map.image.height;
+  const m=new T.MeshBasicMaterial({map,color:tint,alphaTest:.38,side:T.DoubleSide,fog:true});
   const o=mesh(s,new T.PlaneGeometry(w,h),m,x,y+h*.5,z);
-  o.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z);return o;
+  o.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z);if(flip)o.scale.x=-1;
+  return o;
+}
+function rock(s,r,x,y,z,size){
+  const key=['rock','rock2','rock3'][Math.floor(r()*3)];return assetCard(s,s.userData.camera,key,x,y,z,size*1.2,0xb9beb2,r()>.5);
+}
+function foliage(s,camera,key,x,y,z,w,h,tint=0xc8d0bd){
+  return assetCard(s,camera,key,x,y,z,h,tint,false);
 }
 function glowTexture(){
   const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');
@@ -114,21 +166,10 @@ function waterSystem(s,camera,level=.045){
   }
   return {add,puddle,render,target};
 }
-function hut(s,x,z,w,d,h,wall,roof){
-  box(s,x,h/2,z,w,h,d,wall);box(s,x,h+.12,z,w+.5,.24,d+.5,roof);
-  const trim=standard(0x333c3e),dark=standard(0x182229);
-  box(s,x,h*.36,z-d/2-.025,w*.19,h*.72,.05,dark);
-  for(const k of [-1,1]){box(s,x+k*w*.28,h*.66,z-d/2-.04,w*.19,h*.25,.08,trim);box(s,x+k*w*.28,h*.66,z-d/2-.09,w*.15,h*.19,.04,dark);}
-}
+// Trees and built silhouettes come ONLY from the original game art.
 function pine(s,r,x,z,h,baseY=0){
-  const bark=textured('soil',0x716b60,1,5),needles=[0x30483c,0x3b5745,0x45604c,0x536b50].map(c=>standard(c));
-  const drift=rand(r,-.25,.25);
-  rod(s,V(x,baseY,z),V(x+drift,baseY+h,z),h*.025,bark,h*.008);
-  for(let i=0;i<6;i++){
-    const at=.43+i*.1,rad=h*(.16-i*.017)*rand(r,.8,1.12);
-    const geo=new T.ConeGeometry(rad,h*.26,11,3);const pos=geo.attributes.position;for(let j=0;j<pos.count;j++){const xx=pos.getX(j),zz=pos.getZ(j),yy=pos.getY(j);const variation=1+.13*Math.sin(Math.atan2(zz,xx)*5+i*1.7+yy*.7);pos.setXYZ(j,xx*variation,yy+.11*Math.sin(Math.atan2(zz,xx)*7+i),zz*variation);}geo.computeVertexNormals();const o=mesh(s,geo,needles[i%4],x+drift*at,baseY+h*at,z);o.rotation.y=rand(r,0,Math.PI);
-    if(i<3){const a=rand(r,0,6.28);rod(s,V(x,baseY+h*at,z),V(x+Math.cos(a)*rad*.95,baseY+h*at-.3,z+Math.sin(a)*rad*.95),h*.009,bark,.015);}
-  }
+  const keys=['slim','round','wide','banyan','young'],key=keys[Math.floor(r()*keys.length)];
+  return assetCard(s,s.userData.camera,key,x,baseY,z,h,0xb4c3b1,r()>.5);
 }
 function fence(s,x,z1,z2){
   const steel=standard(0x454e4d),wire=standard(0x58605b);
@@ -137,106 +178,87 @@ function fence(s,x,z1,z2){
   for(let z=z1;z<z2-.65;z+=.65){rod(s,V(x,.23,z),V(x,1.9,Math.min(z+.8,z2)),.012,wire);rod(s,V(x,1.9,z),V(x,.23,Math.min(z+.8,z2)),.012,wire);}
 }
 function station(s,c,r,water){
-  const asphalt=textured('asphalt',0xa1a7a3,7,27,{shininess:38,specular:0x53666d});
-  plane(s,0,-.07,28,130,170,textured('grass',0x627561,29,39));
-  plane(s,0,0,22,9,110,asphalt);
-  const curb=textured('pave',0x87908d,1,4),stripe=standard(0x8d8a70);
+  plane(s,0,-.07,28,130,170,textured('grass',0x879282,29,39));
+  plane(s,0,0,22,9,110,textured('asphalt',0xb8c1bc,7,27,{shininess:34,specular:0x53666d}));
+  const curb=textured('pave',0x87908d,1,4);
   for(const x of [-4.7,4.7])box(s,x,.12,17,.35,.24,70,curb);
-  for(let z=-13;z<31;z+=6)box(s,0,.012,z,.085,.012,2.4,stripe);
+  for(let z=-13;z<31;z+=6)box(s,0,.012,z,.085,.012,2.4,standard(0x8d8a70));
   water.puddle(-1.7,-9,2.8,11,r);water.puddle(2.1,4,3.1,8,r);water.puddle(-.4,22,3.2,7,r);
-  const wall=textured('pave',0x777f7b,2,2),roof=standard(0x353f40);
-  hut(s,-10,15,8,11,4.4,wall,roof);hut(s,10.3,20,8,12,3.6,wall,roof);
-  hut(s,-13,37,12,13,5.3,wall,roof);fence(s,-6,-12,9);fence(s,6,-11,13);
-  lamp(s,-6,3.1,13,0xc7a56e,1.4,.75,8);
-  const mx=1.3,mz=15,height=22,metal=standard(0x525b5a),paint=standard(0x75514b),base=standard(0x606765);
-  box(s,mx,.32,mz,4,.64,4,base);
-  const corners=(y)=>{const half=1.5-1.14*y/height;return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>V(mx+x*half,y,mz+z*half));};
-  for(let i=0;i<9;i++){
-    const a=corners(.64+i*(height-.64)/9),b=corners(.64+(i+1)*(height-.64)/9);
-    for(let j=0;j<4;j++){const k=(j+1)%4;rod(s,a[j],b[j],.07,i%3===2?paint:metal);rod(s,a[j],a[k],.044,metal);rod(s,a[j],b[k],.035,metal);rod(s,a[k],b[j],.035,metal);}
-  }
-  rod(s,V(mx,height,mz),V(mx,height+2.2,mz),.09,metal);
-  for(const y of [height-3,height-1])for(let j=0;j<3;j++){const a=j*2.094;rod(s,V(mx,y,mz),V(mx+Math.cos(a)*2.1,y,mz+Math.sin(a)*2.1),.04,metal);}
-  lamp(s,mx,height+.3,mz,0xff3e2f,2.3,.6,9);
-  for(let i=0;i<30;i++){const z=rand(r,-13,50),x=(i%2?1:-1)*rand(r,8,29);pine(s,r,x,z,rand(r,7,15));}
-  for(let i=0;i<30;i++){const x=(i%2?1:-1)*rand(r,5.1,8),z=rand(r,-18,28);foliage(s,c,i%3?'reeds':'bush',x,0,z,rand(r,.6,1.7),rand(r,.45,1.4));}
+  assetCard(s,c,'mast',.6,0,18,24,0xd1c7bd);
+  assetCard(s,c,'booth',-7.2,0,8,5.2,0xb5b8af);
+  assetCard(s,c,'depot',10,0,22,8.5,0xb8beb9,true);
+  assetCard(s,c,'shed',-13,0,32,6,0xb9c0b7);
+  fence(s,-6,-12,6);fence(s,6,-11,13);
+  assetCard(s,c,'streetlamp',-5.7,0,13,5.1,0xa7b2ae);lamp(s,-5.7,4.25,13,0xc7a56e,.9,0);
+  // The tower's beacon is painted into bld_relay_station.png. A restrained
+  // halo reinforces it, without drawing a replacement mast.
+  lamp(s,.6,20.85,18,0xff3e2f,1.15,0);
+  for(let i=0;i<27;i++){const z=rand(r,-9,63),x=(i%2?1:-1)*rand(r,9,32);pine(s,r,x,z,rand(r,9,16));}
+  for(let i=0;i<36;i++){const x=(i%2?1:-1)*rand(r,5.1,8),z=rand(r,-18,28);foliage(s,c,i%3?'reeds':'bush',x,0,z,1,rand(r,.45,1.4));}
+  assetCard(s,c,'barrel',7,0,7,1.1,0xbfc4bc);assetCard(s,c,'crate',-6.7,0,5,1.1,0xc8c8bf);
 }
 function silvan(s,c,r,water){
-  plane(s,0,-.05,28,100,160,textured('grass',0x819478,25,35));
+  plane(s,0,-.05,28,100,160,textured('grass',0x9ba88e,25,35));
   const center=z=>Math.sin(z*.075)*2.6;
   const left=[],right=[];
   for(let z=-15;z<93;z+=2.5){const x=center(z),width=2.05+.45*Math.sin(z*.15);left.push([x-width,z]);right.push([x+width,z]);}
   const shape=new T.Shape();left.concat(right.reverse()).forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();water.add(shape,0x344d48,.72);
-  for(let i=0;i<85;i++){const z=rand(r,-6,65),x=center(z)+(i%2?1:-1)*rand(r,2.3,16);if(i<55)pine(s,r,x,z,rand(r,9,20));else rock(s,r,x,0,z,rand(r,.35,1.2));}
+  for(let i=0;i<85;i++){const z=rand(r,-6,65),x=center(z)+(i%2?1:-1)*rand(r,2.3,16);if(i<55)pine(s,r,x,z,rand(r,8,15));else rock(s,r,x,0,z,rand(r,.35,1.2));}
   for(let i=0;i<66;i++){const z=rand(r,-5,57),x=center(z)+(i%2?1:-1)*rand(r,2.1,7.2);foliage(s,c,['fern','reeds','groundcover','bush'][i%4],x,0,z,rand(r,.75,2),rand(r,.35,1.15),0x9eaf90);}
   for(let i=0;i<20;i++){const z=rand(r,0,45);rock(s,r,center(z)+rand(r,-1.85,1.85),-.12,z,rand(r,.22,.58));}
-  rod(s,V(-5,.5,8),V(-1,.8,11),.32,standard(0x3f4940),.21);
+  assetCard(s,c,'branch',-3.8,0,8,1.1,0xc3c8b8);
   // Near trunks make the camera's human scale evident.
-  pine(s,r,-5,1.5,16);pine(s,r,3.6,2.8,18);pine(s,r,-4.7,10,15);
+  pine(s,r,-6.5,1.5,12);pine(s,r,5.5,3.8,13);pine(s,r,-6.7,12,11);
+}
+function painted(key,tint=0xc4c4bd,extra={}){
+  return new T.MeshBasicMaterial({map:textures[key],color:tint,fog:true,...extra});
 }
 function block(s,r,x,z,w,d,h,side=0,far=false){
-  const palette=[0x596369,0x667174,0x4c5a61,0x707a79];
-  const m=textured('pave',palette[Math.floor(r()*palette.length)],2,3),edge=standard(0x414d51),dark=standard(0x18252d);
-  box(s,x,h*.5,z,w,h,d,m);
-  box(s,x,h+.10,z,w+.32,.2,d+.32,edge);
-  const n=Math.max(1,Math.floor(h/2.5)),columns=Math.max(2,Math.floor(d/2.0));
-  for(let j=0;j<n;j++){
-    const y=1.35+j*2.5;
-    if(y>=h-.7)continue;
-    if(far){if(r()<.52)continue;box(s,x,y,z-d*.5-.05,w*.77,.17,.08,dark);}
-    else{
-      const xx=x-side*(w/2+.045);
-      box(s,xx,y+.8,z,.11,.13,d+.08,edge);
-      for(let k=0;k<columns;k++){const zz=z-d*.5+(k+.5)*d/columns;if(r()<.18)continue;
-        box(s,xx,y,zz,.09,1.05,1.03,dark);if(r()<.20)box(s,xx-side*.055,y-.15,zz,.035,.72,.045,edge);
-      }
-    }
+  if(far){
+    const key=['city1','city7','city19','city12','city3'][Math.floor(r()*5)];
+    return assetCard(s,s.userData.camera,key,x,0,z,h,0xb3b8ba,r()>.5);
   }
-  if(!far){box(s,x-side*(w/2+.35),.19,z,.75,.38,d,edge);if(r()<.6)box(s,x-side*(w/2+.3),h*.63,z,.7,.18,d*.7,edge);}
+  // The real city sprite faces are flattened onto simple planes/boxes so
+  // street-level perspective reveals actual painted facades, not invented blocks.
+  const key=['city1','city7','city19'][Math.floor(r()*3)],a=painted(key+'a',0xaeb5b9),b=painted(key+'b',0xb5bdc1),roof=painted('cityRoof',0x9ba6a9);
+  box(s,x,h*.5,z,w,h,d,[a,a,roof,roof,b,b]);
 }
 function city(s,c,r,water){
-  plane(s,0,-.08,38,100,160,textured('asphalt',0x717c7f,26,38));
-  plane(s,0,0,30,10,120,textured('asphalt',0x8c9695,6,40,{shininess:45,specular:0x70828a}));
+  plane(s,0,-.08,38,100,160,textured('asphalt',0xa4afb0,26,38));
+  plane(s,0,0,30,10,120,textured('asphalt',0xaeb9b9,6,40,{shininess:35,specular:0x70828a}));
   for(const side of [-1,1]){
-    box(s,side*6,.11,28,2,.22,100,textured('pave',0x697675,1,22));
-    for(let i=0;i<7;i++){const z=7+i*12+rand(r,-1.2,1.2),w=rand(r,7,11),d=rand(r,8.5,11.7),x=side*(7+w*.5+rand(r,0,.75));block(s,r,x,z,w,d,rand(r,10,26),side);}
+    box(s,side*6,.11,28,2,.22,100,textured('pave',0x87928f,1,22));
+    for(let i=0;i<7;i++){const z=7+i*12+rand(r,-1.2,1.2),w=rand(r,7,11),d=rand(r,8.5,11.7),x=side*(7+w*.5+rand(r,0,.75));block(s,r,x,z,w,d,rand(r,9,16),side);}
   }
-  const flood=new T.Shape();[[-3,-9],[3,-8],[4,5],[3.7,33],[2,65],[-2.7,68],[-4.4,35],[-3.8,12]].forEach(([x,z],i)=>i?flood.lineTo(x,-z):flood.moveTo(x,-z));flood.closePath();water.add(flood,0x3d4f58,.82);
-  const metal=standard(0x4e5556);
-  for(const [x,z] of [[-5,3],[5,19],[-5,32],[5,48]]){rod(s,V(x,0,z),V(x,5,z),.08,metal);rod(s,V(x,5,z),V(x*.74,5,z),.05,metal);box(s,x*.74,4.98,z,.55,.13,.2,metal);}
-  for(let i=0;i<28;i++){const x=(i%2?1:-1)*rand(r,4.1,7.3),z=rand(r,-9,55);rock(s,r,x,.04,z,rand(r,.2,.7));if(i%3===0)foliage(s,c,'reeds',x,0,z,.95,.8,0x899284);}
-  // Distant mass closes the avenue; fog keeps the silhouette quiet.
+  const flood=new T.Shape();[[-1.8,-13],[2.7,-12],[3.8,5],[3.7,33],[2,65],[-2.7,68],[-4.4,35],[-3.8,12]].forEach(([x,z],i)=>i?flood.lineTo(x,-z):flood.moveTo(x,-z));flood.closePath();water.add(flood,0x43545a,.72);
+  for(const [x,z] of [[-5,3],[5,19],[-5,32],[5,48]])assetCard(s,c,'streetlamp',x,0,z,5.6,0xb4bdb8,x>0);
+  for(let i=0;i<25;i++){const x=(i%2?1:-1)*rand(r,4.5,7.3),z=rand(r,-9,55);
+    assetCard(s,c,i%3===0?'rubble':i%3===1?'reeds':'rock',x,.05,z,rand(r,.45,1.3),0xb7bcb5,r()>.5);}
+  assetCard(s,c,'ruin',-12,0,70,10,0x9daaaa);
   block(s,r,-3,105,17,11,20,0,true);block(s,r,10,112,13,11,27,0,true);
 }
 function relay(s,c,r){
-  const wall=textured('pave',0x545e60,3,2),floor=textured('pave',0x646e6e,3,8,{shininess:15}),roof=standard(0x343d40);
+  const wall=textured('concrete',0xc2c3bd,3,2),floor=textured('floorFace',0xbfc5c2,3,8,{shininess:9});
   plane(s,0,0,0,9,22,floor);box(s,0,2.2,10.5,9,4.4,.35,wall);
   for(const x of [-4.5,4.5])box(s,x,2.2,0,.35,4.4,22,wall);
-  box(s,0,4.4,0,9,.35,22,roof);
-  const steel=standard(0x333d41),edge=standard(0x515e62),black=standard(0x141f23),panel=standard(0x2e3b40);
-  for(const side of [-1,1]){
-    for(let i=0;i<6;i++){
-      const x=side*2.55,z=-5.6+i*2.45;
-      box(s,x,1.45,z,1.45,2.9,1.8,steel);
-      const face=x-side*.75;
-      box(s,face,1.45,z,.08,2.70,1.6,black);
-      for(const dz of [-.77,.77])box(s,face-side*.08,1.45,z+dz,.12,2.82,.08,edge);
-      for(let j=0;j<9;j++){
-        const y=.35+j*.27;box(s,face-side*.07,y,z,.1,.21,1.43,panel);
-        for(let k=0;k<7;k++)box(s,face-side*.135,y,z-.53+k*.12,.024,.03,.075,black);
-        box(s,face-side*.145,y,z+.55,.025,.038,.041,basic(r()>.19?0x66bc83:0xc99e50));
-        if(r()>.55)box(s,face-side*.145,y,z+.43,.026,.036,.039,basic(0xe4af52));
-      }
-      if(i%2===0){const light=new T.PointLight(0x709e82,.26,3,2);light.position.set(face-side*.3,1.3,z);s.add(light);}
-      box(s,x,3.01,z,1.53,.1,1.88,edge);
-    }
-    rod(s,V(side*2,3.83,-9),V(side*2,3.83,10),.08,edge);
-    rod(s,V(side*2.3,3.72,-9),V(side*2.3,3.72,10),.055,steel);
+  box(s,0,4.4,0,9,.35,22,wall);
+  // Actual original closed-rack sprite's painted front, side and top. Keep the
+  // LEDs, labels, rust and vent detail rather than generating new rack faces.
+  const front=painted('rackFace',0xc4cbc4),sideMat=painted('rackSide',0x9ba5a1),top=painted('rackTop',0x8e9892);
+  for(const side of [-1,1])for(let i=0;i<5;i++){
+    const x=side*2.30,z=-4.4+i*2.85;
+    const mats=side===1?[sideMat,front,top,sideMat,sideMat,sideMat]:[front,sideMat,top,sideMat,sideMat,sideMat];
+    box(s,x,1.37,z,1.15,2.74,1.33,mats);
   }
-  const door=standard(0x3e4b50);box(s,0,1.23,10.24,1.65,2.46,.15,door);box(s,.57,1.18,10.13,.06,.16,.06,edge);
-  for(const z of [-3.4,4.8]){box(s,0,4.17,z,1.45,.10,.28,edge);box(s,0,4.10,z,1.25,.055,.17,basic(0x91a79d));const l=new T.PointLight(0x99b9b6,.65,9,2);l.position.set(0,3.94,z);s.add(l);}
-  lamp(s,0,2.6,10.1,0xd8a25a,.9,.55,5);
-  for(let i=0;i<7;i++)rod(s,V(-1.8,3.6,-5+i*2),V(1.8,3.6,-5+i*2),.035,steel);
+  assetCard(s,c,'openrack',-2.4,0,5.7,2.8,0xc1c6bb);
+  assetCard(s,c,'transmitter',2.5,0,8.6,2.6,0xbbc2bd);
+  assetCard(s,c,'battery',-2.55,0,9,1.5,0xaeb9b2);
+  assetCard(s,c,'door',.2,0,10.1,2.65,0xb6bcb5);
+  assetCard(s,c,'cable',-.9,.015,4.8,.38,0xc1c1b6);
+  assetCard(s,c,'crate',3.3,0,4.6,.7,0xb0b7b0);
+  assetCard(s,c,'lantern',.3,1.1,8.6,.35,0xb8bdb1);
+  lamp(s,.3,1.4,8.6,0xe6b36c,.60,.5,4);
+  for(const z of [-3.4,4.8]){box(s,0,4.15,z,1.2,.065,.16,basic(0x82968e));const l=new T.PointLight(0x9fbcb4,.80,8,2);l.position.set(0,3.9,z);s.add(l);}
 }
 function sighting(s,c,r){
   plane(s,0,-.08,120,250,280,textured('grass',0x4e625c,45,55));
@@ -249,7 +271,7 @@ function sighting(s,c,r){
   for(let i=0;i<26;i++){
     const x=rand(r,-45,45),z=rand(r,72,148),h=rand(r,7,22),w=rand(r,4,10),d=rand(r,5,11);
     block(s,r,x,z,w,d,h,0,true);
-    for(let j=0;j<2;j++)if(r()<.57){const xx=x+rand(r,-w*.3,w*.3),y=rand(r,3,h-.6);box(s,xx,y,z-d*.5-.075,.45,.35,.12,basic(0xc6a26d,{fog:false}));lamp(s,xx,y,z-d*.5-.2,0xd3a264,rand(r,.55,1.05),0);}
+    for(let j=0;j<2;j++)if(r()<.42){const xx=x+rand(r,-w*.18,w*.18),y=rand(r,h*.3,h*.6);lamp(s,xx,y,z-d*.5-.2,0xb89b72,rand(r,.32,.65),0);}
   }
   // Far hills, irregular silhouettes built from actual volume.
   const hill=standard(0x52636d);
@@ -286,7 +308,7 @@ function dispose(s){const materials=new Set(),geometries=new Set(),maps=new Set(
 window.renderJournalScene=async function(name){
   await ready;const cfg=CFG[name];if(!cfg)throw Error('Unknown vignette '+name);
   const r=rng(cfg.seed),s=new T.Scene(),camera=new T.PerspectiveCamera(cfg.fov,W/H,.07,600);
-  camera.position.set(...cfg.eye);camera.lookAt(...cfg.look);camera.updateMatrixWorld(true);
+  camera.position.set(...cfg.eye);camera.lookAt(...cfg.look);camera.updateMatrixWorld(true);s.userData.camera=camera;
   const tod=sampleDayNight(cfg.hour,{day:5});
   const fog=new T.Color(tod.fogHex).lerp(new T.Color(cfg.indoor?0x202b30:0x81909c),cfg.indoor?.1:.44);
   s.background=fog;s.fog=new T.FogExp2(fog,tod.fogD*cfg.fog);
@@ -307,7 +329,7 @@ window.renderJournalScene=async function(name){
   if(renderer.capabilities.isWebGL2){target.depthTexture=new T.DepthTexture(W*S,H*S,T.UnsignedIntType);}
   renderer.setRenderTarget(target);renderer.render(s,camera);post(s,camera,target,cfg,tod);
   const ctx=output.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(renderer.domElement,0,0,W,H);
-  const pixels=ctx.getImageData(0,0,W,H).data;let lo=255,hi=0;for(let i=0;i<pixels.length;i+=4){const v=(pixels[i]+pixels[i+1]+pixels[i+2])/3;lo=Math.min(lo,v);hi=Math.max(hi,v);}
+  const frame=ctx.getImageData(0,0,W,H);applyPolaroidFilter(frame.data,W,H,cfg.seed);ctx.putImageData(frame,0,0);const pixels=frame.data;let lo=255,hi=0;for(let i=0;i<pixels.length;i+=4){const v=(pixels[i]+pixels[i+1]+pixels[i+2])/3;lo=Math.min(lo,v);hi=Math.max(hi,v);}
   if(hi-lo<20)throw Error('Blank or low-contrast capture: '+name);
   const png=output.toDataURL('image/png');dispose(s);target.dispose();water.target.dispose();return png;
 };

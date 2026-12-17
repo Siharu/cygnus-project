@@ -12,7 +12,7 @@ Notable changes to the **A Different Sky** field build, newest first.
 - HUD: compact translucent status card, weather/status display and menu, viewport-responsive sizing (`e1ec989`). UI iteration ongoing.
 - Logbook: live Polaroid/graphite filter pipeline (`4ea5bd0`), optional eye-level render path (`9cb4a66`), curated PNG priority and automatic capture limited to perspective maps 3–6 (`0a17c45`). Curated mapping currently empty; procedural fallback remains. 216×135 JPEG, 24-entry cap; end-to-end persistence and sketch triggering not yet verified.
 - Added `tools/pixelize_asset.py`; retained cleanup quarantine and protected source assets. Added environment, enemy, progression and photo tests/tools. Save version remains 4.
-- Added the standalone r128 eye-level journal scene renderer and five 432×270 curated PNGs (station, silvan, city, relay, sighting); browser render checks passed in Actions run `49968623949`. Uses game assets and shared atmospheric shaders. Curated FILES wiring remains with Lane B.
+- Rebuilt the five curated 432×270 journal PNGs after visual feedback: actual game sprites, rectified painted city/rack faces, shared atmosphere and the game Polaroid filter replace the low-poly stand-ins. Standalone renderer retained; browser validation passed (Actions `49969852781`). FILES wiring remains with Lane B.
 - Documentation sync did not rerun gameplay tests; see `PROGRESS_STATUS.md` for recorded evidence and open checks.
 - Connected lighting, moving storm fronts, room weather, sound, the field chart and creature senses to the same environment state. Added atmosphere quality in Display settings.
 - Added wetness, warmth, shelter and recovery. Save format 4 migrates older saves.
