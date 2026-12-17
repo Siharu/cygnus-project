@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {buildGableGeometry} from '../src/station/city_modular.js';
+import {bakeRoofs,showRoofs,roofUniforms} from '../src/env/roof_height.js';
+
+const T=createRequire(import.meta.url)('../lib/three.min.js');
+test('rotated roof shelters the eaves, preserves the ridge and clears on exit',()=>{
+  const root=new T.Group();
+  root.rotation.y=Math.PI/2;
+  const roof=new T.Mesh(buildGableGeometry(T));
+  roof.userData.modularType='warehouse';
+  roof.scale.set(10,8,4);
+  roof.position.y=4;
+  root.add(roof);
+  const box=new T.Mesh(new T.BoxGeometry(3,4,3));
+  box.position.set(0,2,6);
+  box.userData.modularType='shop';
+  root.add(box);
+  const atlas=bakeRoofs(T,root,{x0:-10,x1:10,z0:-10,z1:10},200,200);
+  const height=(x,z)=>atlas.texture.image.data[4*((100+Math.floor(z*10))*200+100+Math.floor(x*10))]/4;
+  assert.equal(height(0,0),8);
+  assert.ok(height(0,5.15)>5);
+  assert.equal(height(0,5.6),0);
+  assert.equal(height(6,0),4);
+  showRoofs(atlas,true);
+  assert.equal(roofUniforms.uRoofHeight.value,atlas.texture);
+  showRoofs(atlas,false);
+  assert.equal(roofUniforms.uRoofHeight.value,null);
+  assert.equal(roofUniforms.uRoofRegion.value[2],0);
+});

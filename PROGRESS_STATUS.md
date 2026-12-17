@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- Lane A after `c09a7c8` — Pitched modular buildings cast on objects and streamed streets. Roof triangles mask visible rain, splashes and pavement wetness. Gameplay shelter unchanged. 270 unit tests and 336 environment checks passed. City clear/storm comparison in /workspace/shade/roofs.png. Next review wind-driven rain at narrow overhangs and mobile performance.
+
 - E06 after `9c2862e` — Station and Silvan night insects now stay in world patches and react to nearby movement and local weather. The wildlife pass passed 336 environment checks. The modular shell shadow adapter was added afterward and checked separately in the city. 268 unit tests. City files unchanged. Next review new building shadows at low sun and roof coverage for wet materials.
 
 - E07 after `b5f427a` — Persistent session puddle basins and Silvan rain rings plus shoreline drying. 262 unit tests and 336 environment checks passed. Staged river captures in /workspace/shade/shore.png. Antigravity owns the modular city. See ENVIRONMENT_2.0.md for integration and verify under new roofs once available.

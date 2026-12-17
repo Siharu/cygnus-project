@@ -18,6 +18,7 @@ import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_ex
 import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 import { loadImage } from './safe_img.js';
+import { bakeRoofs, showRoofs } from '../env/roof_height.js';
 import { loadModularArchitecture, resolveModularType } from './city_modular.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
@@ -362,6 +363,7 @@ export async function buildCity(ctx, progress = () => {}) {
     } else blot(s.x + Math.min(3, s.ht * .12), s.z, Math.max(.7, s.rx * 1.9), 'rgba(2,4,8,.6)');
   }
 
+  const roofs=bakeRoofs(T,grp,{x0:OX+GX0,x1:OX+GX1,z0:OZ+GZ0,z1:OZ+GZ1});
   const chunks = new Map(), chunkGeo = new T.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2);
   const aniso = Math.min(8, ren.capabilities.getMaxAnisotropy());
   function makeChunk(i, j) {
@@ -372,6 +374,7 @@ export async function buildCity(ctx, progress = () => {}) {
     for (const fn of ops.get(i + ',' + j) || []) fn(g, x0, z0);
     const t = new T.CanvasTexture(cv); t.anisotropy = aniso; t.minFilter = T.LinearMipmapLinearFilter;
     const m = new T.Mesh(chunkGeo, new T.MeshBasicMaterial({ map: t, alphaTest: .5, depthWrite: false, depthTest: false, fog: true }));
+    ctx.PUD?.patch(m.material,[OX,OZ],true);
     m.position.set(OX + x0 + CHUNK / 2, 0, OZ + z0 + CHUNK / 2); m.renderOrder = -100; m.frustumCulled = true; grp.add(m);
     chunks.set(i + ',' + j, { m, i, j, x: x0 + CHUNK / 2, z: z0 + CHUNK / 2 });
   }
@@ -425,7 +428,7 @@ export async function buildCity(ctx, progress = () => {}) {
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
     amb: [.66, .64, .8], fog: 0x1d1d2e, fogD: .0128,
     air: { shelter: 1, hiss: 1.3, patter: .75, roar: 1, wind: .9 },     // hard streets: a brighter hiss
-    setVisible(v) { grp.visible = v; },
+    setVisible(v) { grp.visible = v; showRoofs(roofs,v); },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
       // air, haze and sound change with the ground: close green forest -> hard open streets

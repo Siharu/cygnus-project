@@ -80,16 +80,16 @@ export function createWet(T) {
   return {
     uniforms,
     setReflection(tex) { uniforms.uRefl.value = tex || emptyTex; },
-    patch(mat, [ox, oz]) {
+    patch(mat, [ox, oz], prelit=false) {
       mat.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, groundUniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
         sh.fragmentShader = 'varying vec3 vWetW;uniform vec3 uAmb;uniform float uDay,uTwil;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
           `{vec3 b0=gl_FragColor.rgb;float warm=smoothstep(.0,.06,b0.r-b0.b)*uWet;
  vec3 lit=b0*mix(uAmb,vec3(1.+uDay*.45),warm*.55)*(1.+.28*warm);
- gl_FragColor.rgb=wet(lit,vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),.88,length(vWetW-cameraPosition),vWetW.xz);}\n#include <fog_fragment>`);
+ gl_FragColor.rgb=wet(${prelit?"b0":"lit"},vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),${prelit?".58":".88"},length(vWetW-cameraPosition),vWetW.xz);}\n#include <fog_fragment>`);
       };
-      mat.customProgramCacheKey = () => 'wet3_' + ox + ',' + oz;
+      mat.customProgramCacheKey = () => 'wet4_' + prelit + ox + ',' + oz;
     },
     puddles(mat, lights, surf, span, reflTex) {
       if (reflTex) uniforms.uRefl.value = reflTex;

@@ -841,7 +841,7 @@ async function travel(to){
  try{
   if(to!=from){swapWorld(from,to);swapped=true}
   if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren,PUD},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
-  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
+  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren},(p,m)=>LD.set(p,m))}

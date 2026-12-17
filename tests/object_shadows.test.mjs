@@ -1,3 +1,4 @@
+import {buildGableGeometry} from '../src/station/city_modular.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -111,10 +112,10 @@ test('an offscreen sprite may shade the scene but hidden artwork cannot',()=>{
   assert.equal(frame(2)[0].length,0);
 });
 
-test('modular architecture casts as a solid box without modifying painted faces',()=>{
+for(const geometry of [new T.BoxGeometry(),buildGableGeometry(T)]) test('modular caster preserves painted faces for '+geometry.type,()=>{
   const scene=new T.Scene();
   const faces=Array.from({length:6},()=>new T.MeshLambertMaterial());
-  const box=new T.Mesh(new T.BoxGeometry(),faces);
+  const box=new T.Mesh(geometry,faces);
   box.userData.modularType='warehouse';
   box.scale.set(6,8,5);
   scene.add(box);

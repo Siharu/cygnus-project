@@ -34,7 +34,13 @@ float blocker(sampler2D tex, mat4 vp, vec3 world, float texel, float bias) {
 float objectShade(vec2 screen,float warm,float lum){
   if(uObjectShade<=0. || uAir.x!=2.) return 0.;
   float z=texture2D(uReceiverDepth,screen).r;
-  if(z>=1.) return 0.;
+  if(z>=1.){
+    // Streamed streets do not write depth. Keep a little of the painted
+    // contact shade and project the live skyline across the pavement.
+    if(uRoofRegion.z<=0. || uPer>.5) return 0.;
+    vec2 street=g0+gx*screen.x+gy*screen.y;
+    return .72*uObjectShade*(1.-warm)*blocker(uFixedDepth,uFixedVP,vec3(street.x,uGndY,street.y),1./1024.,.0019);
+  }
   vec4 hit=uIV*vec4(screen*2.-1.,z*2.-1.,1.);
   vec3 world=hit.xyz/hit.w;
   float raised=smoothstep(.05,.38,world.y-uGndY);
@@ -144,7 +150,7 @@ export function createObjectShadows(T,world) {
       if(map!==lastMap){
         buildings.length=0;
         world?.traverseVisible(o=>{
-          if(o.isMesh && o.userData.modularType && o.geometry.type==='BoxGeometry') buildings.push(o);
+          if(o.isMesh && o.userData.modularType && o.geometry?.attributes.position) buildings.push(o);
         });
       }
       for(const shell of buildings) {

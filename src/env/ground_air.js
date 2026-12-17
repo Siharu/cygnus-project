@@ -1,5 +1,6 @@
 // All wet materials and the lens share one active-map mask. Bake on travel,
 // never per frame. Sampling stays in world coordinates in both camera modes.
+import { roofUniforms, ROOF_HEIGHT_GLSL } from './roof_height.js';
 import { moisture } from './moisture.js';
 import { sampleSite } from './site.js';
 
@@ -10,6 +11,7 @@ const sun = new Float32Array(4);
 const water = new Float32Array(4);
 let current;
 export const groundUniforms = {
+  ...roofUniforms,
   uPond: { value: 0 },
   uTerrainSun: { value: sun },
   uRoofMask: { value: null },
@@ -47,6 +49,7 @@ export function updateGroundAir(T, dt, env, map) {
 }
 
 export const GROUND_AIR_GLSL = `
+${ROOF_HEIGHT_GLSL}
 uniform sampler2D uRoofMask;
 uniform float uPond;
 uniform vec4 uSiteBounds, uWaterState, uTerrainSun;
@@ -58,6 +61,7 @@ vec3 groundWater(vec2 worldXZ){
   vec2 uv=(worldXZ-uSiteBounds.xy)*uSiteBounds.zw;
   float cover=texture2D(uRoofMask,uv).r;
   if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) cover=0.;
+  if(roofHeight(worldXZ)>0.) cover=1.;
   return vec3(mix(uWaterState.x,uWaterState.y,cover),uWaterState.z,1.)*(1.-cover);
 }
 `;

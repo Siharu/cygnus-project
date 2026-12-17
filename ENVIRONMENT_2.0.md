@@ -13,12 +13,14 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 
 Station and forest profiles use stable world cells with independent firefly flashes. Local wind, shelter, soil moisture and storm history modulate brightness. The Drifter scatters nearby groups. No extra particle mesh is needed. Meadow retains its own effect.
 
-Since city integration `9c2862e`, visible BoxGeometry shells tagged with userData.modularType at map entry cast as solid proxies in the cached scenery layer. Face cutouts are approximated. Register other mesh types explicitly.
+The static shadow cache picks up visible modularType meshes with position attributes at map entry, including boxes and pitched roofs. Painted face cutouts are approximated as solid. Depthless city streets receive directional shadows through orthographic ground reconstruction.
 ### E07 standing water and river banks
 
 The shared moisture clock advances a session-only reservoir for low spots. Use `moisture.sample(map, ENV, x, z, out, indoor).standingWater` for sheltered readings. The wet shader combines retained water and surface film only in puddle basins. Silvan uses that reservoir for the wet shoreline and live rain for impact rings. Collision and river boundaries are unchanged.
 
-For modular city integration, pass the existing updated wet controller into the city builder. Use `PUD.patch(material, [originX, originZ])` once on dedicated non-instanced, horizontal ground materials without existing compile hooks. It replaces onBeforeCompile and the material program key. For custom roads reuse WET_GLSL and the shared wet uniforms with world XZ. Keep walls, roofs and interiors separate. Register roof coverage in the map shelter data before the ground mask is baked. Check new streets and covered walkways in rain and after clearing.
+After c09a7c8, buildCity uses PUD.patch(material, [OX,OZ], true) once per streamed pavement material. The third argument preserves prelit color. This replaces onBeforeCompile and the program key. Keep walls, roofs and interiors separate.
+
+City roof contract — After placing static buildings, bakeRoofs rasterizes indexed or unindexed roof group 2 in world space. The highest roof wins at each texel. Heights use quarter units. City visibility toggles the shared texture for rain streaks, splash points and ground wetness. Rebuild the atlas if buildings move. Gameplay exposure and sound remain separate. Next check narrow eaves during angled rain and profile atlas memory on mobile.
 ### Storm recovery after `4841c79`
 
 The session moisture clock stores intercepted rain and disturbance per biome. Drips draw from nearby foliage in one instanced batch, limited to 24 or 18% of the current particle allowance, whichever is smaller. They follow wind and gravity, stop at terrain height and require rain and sway effects. Existing wet-ground and low-fog responses continue as the canopy drains.

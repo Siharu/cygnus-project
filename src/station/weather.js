@@ -1,4 +1,5 @@
 import { GUST_GLSL, windUniforms } from './wind.js';
+import { roofUniforms, ROOF_HEIGHT_GLSL } from '../env/roof_height.js';
 import { MAX_DEBRIS_INSTANCES as MAX_DEBRIS, MAX_TREE_SWIRLS as NTREE_SWIRL, MAX_SHELTER_ZONES as NSHELTER } from '../env/storm.js';
 // ===== DRIFTER — WEATHER =====
 // Dynamic weather for the station and Silvan: clear -> overcast -> mist -> drizzle -> rain -> storm.
@@ -42,6 +43,7 @@ const NLAMP = 10;
 
 // Instanced physical raindrop ribbon quad: 3 depth layers (far curtain, mid droplets, near gusts) + lamp illumination + gust waves
 const DROP_V = `
+${ROOF_HEIGHT_GLSL}
 attribute vec4 aSeed;
 uniform float uT,uFall,uLen,uH,uDens,uPersp,uBase;
 uniform vec2 uWind,uWindDir,uC,uW;
@@ -80,6 +82,7 @@ void main(){
   }
   vLit=min(vec3(1.4),lit);
   vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.88,1.,ph))*mix(.38,.95,tier)*(0.86+0.26*gw*uStorm);
+  if(baseP.y<roofHeight(xz)) vA=0.;
   if(uPersp>.5){float d=length(p-cameraPosition);vA*=smoothstep(3.5,10.,d)*mix(1.,.32,smoothstep(16.,40.,d));}
   if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);vA=0.;return;}
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -137,6 +140,7 @@ void main(){
 }`;
 
 const SPL_V = `
+${ROOF_HEIGHT_GLSL}
 attribute vec4 aSeed;
 uniform float uT,uPPU,uDens,uAlpha,uSize,uPersp,uBase;
 uniform vec2 uC,uW;
@@ -159,7 +163,7 @@ void main(){
   for(int i=0;i<${NLAMP};i++){vec3 dl=wp-uLamp[i];lit+=uLCol[i]/(1.+dot(dl,dl)*.14);}
   vLit=min(vec3(1.3),lit);
   vPh=ph; vA=uAlpha*(1.-ph)*(1.-ph*.65);
-  if(aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+  if(roofHeight(wp.xz)>wp.y||aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
   float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
   gl_PointSize=min(72.,uSize*ppu*(.22+.78*ph));
@@ -471,7 +475,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) },
       uColor: { value: new T.Color(0xb4cae0) }, uLamp: { value: lampPos }, uLCol: { value: lampCol }
     };
-    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: u, vertexShader: DROP_V, fragmentShader: DROP_F, transparent: true, depthWrite: false, side: T.DoubleSide }));
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms}, vertexShader: DROP_V, fragmentShader: DROP_F, transparent: true, depthWrite: false, side: T.DoubleSide }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 10; sc.add(m);
     return { m, g, u, maxN: n };
   })() : null;
@@ -499,7 +503,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       uPersp: { value: 0 }, uBase: { value: 0 }, uSquash: { value: .577 }, uBlack: { value: 0 }, uClip: { value: new T.Vector4() },
       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 40) }, uColor: { value: new T.Color(0xc0d6e8) },
       uLamp: { value: lampPos }, uLCol: { value: lampCol } };
-    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: u, vertexShader: SPL_V, fragmentShader: SPL_F, transparent: true, depthWrite: false }));
+    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms}, vertexShader: SPL_V, fragmentShader: SPL_F, transparent: true, depthWrite: false }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 9; sc.add(m);
     return { m, u };
   })() : null;
