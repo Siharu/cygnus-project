@@ -1,6 +1,17 @@
-// ===== JOURNAL PICTURES — small pixel sketches drawn in code, standing in until painted art exists.
+// ===== JOURNAL PICTURES — curated first-person Polaroids + live captures + fallback sketches.
 // To replace one: put a PNG in assets/game/journal/ and add  'record-id': 'file.png'  to FILES.
-const FILES = {};
+const FILES = {
+  station: 'station.png',
+  silvan: 'silvan.png',
+  city: 'city.png',
+  relay: 'relay.png',
+  sighting: 'sighting.png',
+};
+const PICK_FILES = {
+  tower: 'station.png',
+  racks: 'relay.png',
+  city: 'city.png',
+};
 
 const W = 76, H = 46;
 const INK = ['#241d13', '#4a3d29', '#6e5c3e', '#98825a', '#c3ad7e', '#e6d6ac'];
@@ -41,9 +52,10 @@ const PICK = { 'op-control': ['headset', 'headset, still plugged in'], 'op-equip
 export function picture(n, photos = null) {
   const pick = PICK[n.id] || (/cottage/i.test(n.title) ? ['cups', 'two cups'] : /blockade|boulder/i.test(n.title) ? ['boulders', 'sealed road'] : /mast|station/i.test(n.title) ? ['tower', 'the station'] : /^radio-|broadcast/i.test(n.id + n.title) ? ['radio', '88.7'] : /^scout-/.test(n.id) ? ['dog', 'scout report'] : n.location === 'city' ? ['city', 'the ruins'] : n.cat === 'Places' ? ['road', 'sketched on the way'] : null);
   const caption = pick ? pick[1] : (n.title || 'field photograph');
-  if (FILES[n.id]) {
+  const file = FILES[n.id] || (n.cat === 'Places' && n.location ? FILES[n.location] : null) || (pick ? PICK_FILES[pick[0]] : null);
+  if (file) {
     const img = new Image(); img.alt = caption; img.className = 'field-polaroid';
-    img.src = 'assets/game/journal/' + FILES[n.id];
+    img.src = 'assets/game/journal/' + file;
     return { el: img, caption };
   }
   const live = resolveFieldPhoto(n, photos);
