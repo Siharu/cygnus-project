@@ -22,6 +22,7 @@ import { ENEMY_SHEETS, ENEMY_PROFILES, resolveClip } from './enemy_roster.js';
 import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible, isMapEnemiesUnlocked } from './enemy_spawns.js';
 import { MELEE_CFG, recordHeavyStagger } from './combat_melee.js';
 import { LAMP_CFG } from './lamp_mode.js';
+import { stepEcosystem } from './enemy_ecosystem.js';
 
 // Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
 export const COMBAT_FEEL = {
@@ -584,8 +585,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     }
 
     const activeCount = Math.min(_elig.length, maxActive);
+    const activeActors = [];
+    for (let i = 0; i < activeCount; i++) activeActors.push(_elig[i].a);
+    const ecoMap = stepEcosystem(activeActors, dt, { player: P, playerInSafe });
+
     for (let idx = 0; idx < activeCount; idx++) {
       const a = _elig[idx].a;
+      const eco = ecoMap.get(a);
       const prof = ENEMY_PROFILES[a.kind];
       const pack = loaded[a.kind];
       if (!pack || !pack.ready) {
@@ -598,6 +604,43 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       // Breaking the perimeter during a wind-up must stop that hit,
       // even if the player is still in range on the far side of the fence.
       if (playerInSafe || (a.kind === 'noire' && pLit)) a.atkT = 0;
+
+      // Apply inter-species ecosystem directives (pack rally, light recoil, commotion distraction, anti-camping retreat, separation)
+      if (eco && !prof.presenceOnly && !prof.sightingOnly) {
+        if (eco.recoilFromLight && a.kind === 'noire' && a.state !== 'lose') {
+          a.state = 'lose';
+          a.inv = null;
+          a.atkT = 0;
+        }
+        if (eco.rallyTarget && !a.inv && a.mem.alert !== 'chase') {
+          a.inv = { x: eco.rallyTarget.x, z: eco.rallyTarget.z };
+          a.mem.lastX = eco.rallyTarget.x;
+          a.mem.lastZ = eco.rallyTarget.z;
+          a.mem.alert = 'search';
+        }
+        if (eco.distractPos && a.mem.alert !== 'chase') {
+          a.inv = { x: eco.distractPos.x, z: eco.distractPos.z };
+          a.mem.alert = 'search';
+        }
+        if (eco.retreatPatrol) {
+          a.retreat = Math.max(a.retreat || 0, 6.0);
+          a.inv = null;
+          a.atkT = 0;
+          a.mem.alert = 'return';
+        }
+        if ((eco.pushX || eco.pushZ) && a.stun <= 0 && a.atkT <= 0) {
+          const pm = Math.hypot(eco.pushX, eco.pushZ);
+          if (pm > 0.01) {
+            const cap = Math.min(pm, 2.8) * dt;
+            const nx = a.x + (eco.pushX / pm) * cap;
+            const nz = a.z + (eco.pushZ / pm) * cap;
+            if (!safeZones.length || !inSafeZones(nx, nz, safeZones)) {
+              a.x = nx;
+              a.z = nz;
+            }
+          }
+        }
+      }
 
       // Hard safe-zone invariant: if an actor ever ended up inside a safe zone, push it out immediately
       if (safeZones.length && inSafeZones(a.x, a.z, safeZones)) {
