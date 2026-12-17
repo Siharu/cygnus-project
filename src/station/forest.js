@@ -1,3 +1,4 @@
+import { groundUniforms } from '../env/ground_air.js';
 // ===== DRIFTER — SILVAN (forest section) =====
 // A separate map, built lazily behind the loading screen the first time the player enters it.
 // Everything is made from the existing game assets: foliage / rock sprites (assets/game/fol_*, rok_*)
@@ -311,10 +312,12 @@ export async function buildForest(ctx, progress) {
     } }
   const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.BufferAttribute(pos, 3)); wg.setAttribute('uv', new T.BufferAttribute(uvs, 2)); wg.setIndex(idx);
   const wu = T.UniformsUtils.merge([T.UniformsLib.fog, { time: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 } }]);
+  wu.uPond = groundUniforms.uPond;
+  wu.uPour = ctx.PUD?.uniforms.uPour ?? { value: 0 };
   const water = new T.Mesh(wg, new T.ShaderMaterial({
     uniforms: wu, transparent: true, depthTest: true, depthWrite: false, fog: true, side: T.DoubleSide,   // transparent pass runs after opaque: depth test keeps bridges/sprites/player above the water
     vertexShader: `varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){vUv=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `uniform float time,uDay,uTwil;varying vec2 vUv;\n#include <fog_pars_fragment>
+    fragmentShader: `uniform float time,uDay,uTwil,uPond,uPour;varying vec2 vUv;\n#include <fog_pars_fragment>
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.55+vn(p*2.07+3.1)*.3+vn(p*4.3+7.7)*.15;}
@@ -333,7 +336,21 @@ void main(){
  col+=smoothstep(.72,.95,n3)*mix(vec3(.14,.2,.22),vec3(.34,.42,.46),uDay)*(.5+.5*depth);
  float foam=smoothstep(.7,.9,a+(n2-.5)*.22)*(1.-smoothstep(.9,1.,a));
  col=mix(col,mix(vec3(.62,.72,.7),vec3(.88,.93,.94),uDay),foam*.5*(.45+n1));
- float alpha=(1.-smoothstep(.86,1.,a+(n1-.5)*.12))*.94;
+ // Dark wet stones and a broken foam line linger as the bank drains.
+ float shore=a+(n1-.5)*.12;
+ float wash=uPond*smoothstep(.69,.91,shore);
+ col=mix(col,col*vec3(.65,.72,.68),wash);
+ float lip=1.-smoothstep(.004,.035,abs(shore-(.82+.075*uPond)));
+ col+=spec*lip*smoothstep(.39,.73,n3)*(.18+.32*uPond);
+ if(uPour>.01){
+   vec2 cell=vec2(u,vUv.y*3.5)*1.9;
+   float seed=h21(floor(cell));
+   float age=fract(time*1.24+seed*7.);
+   float radius=length(fract(cell)-.5+(seed-.5)*.18);
+   float ring=1.-smoothstep(.012,.068,abs(radius-age*.39));
+   col+=spec*ring*(1.-age)*step(seed,uPour)*.45;
+ }
+ float alpha=(1.-smoothstep(.86+.04*uPond,1.,shore))*.94;
  gl_FragColor=vec4(col,alpha);
 #include <fog_fragment>
 }`

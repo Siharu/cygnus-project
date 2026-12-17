@@ -9,6 +9,11 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 [Start prompt](#start-prompt) · [First playable milestone](#first-playable-milestone) · [Architecture](#architecture) · [Parallel work board](#parallel-work-board) · [Art direction](#art-direction) · [Validation](#validation) · [Handoff](#handoff)
 
 ## Implementation log
+### E07 standing water and river banks
+
+The shared moisture clock advances a session-only reservoir for low spots. Use `moisture.sample(map, ENV, x, z, out, indoor).standingWater` for sheltered readings. The wet shader combines retained water and surface film only in puddle basins. Silvan uses that reservoir for the wet shoreline and live rain for impact rings. Collision and river boundaries are unchanged.
+
+For modular city integration, pass the existing updated wet controller into the city builder. Use `PUD.patch(material, [originX, originZ])` once on dedicated non-instanced, horizontal ground materials without existing compile hooks. It replaces onBeforeCompile and the material program key. For custom roads reuse WET_GLSL and the shared wet uniforms with world XZ. Keep walls, roofs and interiors separate. Register roof coverage in the map shelter data before the ground mask is baked. Check new streets and covered walkways in rain and after clearing.
 ### Storm recovery after `4841c79`
 
 The session moisture clock stores intercepted rain and disturbance per biome. Drips draw from nearby foliage in one instanced batch, limited to 24 or 18% of the current particle allowance, whichever is smaller. They follow wind and gravity, stop at terrain height and require rain and sway effects. Existing wet-ground and low-fog responses continue as the canopy drains.

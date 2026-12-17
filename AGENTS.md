@@ -8,6 +8,8 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Environment 2.0
 
+Modular city handoff — See the E07 notes in ENVIRONMENT_2.0.md for wet materials. Keep roof coverage in sync with new footprints. No new city modules were wired by Lane A.
+
 Storm recovery — The existing moisture clock also advances canopy water and wildlife disturbance. Keep it once per frame. Drips share nearby foliage and the storm particle allowance. See the recovery notes in ENVIRONMENT_2.0.md.
 
 Leaf litter — src/env/leaf_litter.js reads foliage sprites, shadow casters, wind cards and habitat.river. Keep the pool within the storm debris budget. At 85% capacity older settled leaves make room for new gusts. Read local film through moisture.sample. The soft sprite trail in wind.js clears on travel and reduced motion. Test with tests/leaf_litter.test.mjs.

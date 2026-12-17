@@ -46,15 +46,16 @@ vec3 wet(vec3 c,vec2 p,float pooling,float dist,vec2 worldXZ){
  float lum=dot(c,vec3(.3,.59,.11));c=mix(vec3(lum),c,1.+.32*film);
  float low=wn(p*.52)*.65+wn(p*1.65+9.)*.35;
  c=groundRelief(c,p,low,water,dist);
- float edge=mix(.74,.55,smoothstep(.25,1.,film));
+ float basinWater=max(film,uPond*water.z);
+ float edge=mix(.74,.55,smoothstep(.25,1.,basinWater));
  float soakRim=smoothstep(edge-.08,edge+.02,low)*(1.-smoothstep(edge,edge+.05,low))*pooling*smoothstep(.15,.5,film);
  c*=1.-.28*soakRim;
- float pud=smoothstep(edge,edge+.055,low)*pooling*smoothstep(.25,.58,film);
+ float pud=smoothstep(edge,edge+.055,low)*pooling*smoothstep(.25,.58,basinWater);
  vec2 wob=vec2(wn(p*2.6+uClock*.65),wn(p*2.4-uClock*.5+4.))-.5;
  float rip=(ripple(p*2.2)+.6*ripple(p*3.6+5.1))*(1.-smoothstep(18.,42.,dist));
  vec3 sky=mix(vec3(.028,.045,.088),vec3(.18,.25,.39),smoothstep(.2,.85,wn((p+wob*.25)*vec2(.24,.52)+uClock*.018)));
  // Still water catches more sky as the storm breaks.
- float clearing=uWaterState.w*film*uDay;
+ float clearing=uWaterState.w*basinWater*uDay;
  sky+=vec3(.32,.34,.32)*clearing*smoothstep(.34,.73,wn(p*.24+wob*.08));
  c=mix(c,sky,pud*.68);
  float men=smoothstep(edge+.005,edge+.03,low)*(1.-smoothstep(edge+.03,edge+.075,low))*pud;
@@ -118,10 +119,11 @@ export function createWet(T) {
  vec2 surfNorm=wob+rVec*.38;
  // Organic puddle basins: broad & interconnected on worn asphalt, smaller pockets on soil/verges
  float low=mix(wn(p*.32)*.66+wn(p*1.15+9.)*.24+wn(p*2.9+2.)*.10, wn(p*.85+3.)*.62+wn(p*2.35)*.38, soil);
- float edge=mix(.78,.57,smoothstep(.22,1.,siteWet))+soil*.055-(hard*.035);
+ float basinWater=max(siteWet,uPond*siteWater.z);
+ float edge=mix(.78,.57,smoothstep(.22,1.,basinWater))+soil*.055-(hard*.035);
  // Dark soaked meniscus rim around every puddle basin
  float wetMargin=smoothstep(edge-.075,edge+.01,low)*(1.-smoothstep(edge+.005,edge+.045,low))*soak;
- float pud=smoothstep(edge,edge+.032,low)*smoothstep(.18,.52,siteWet);
+ float pud=smoothstep(edge,edge+.032,low)*smoothstep(.18,.52,basinWater);
  float depth=smoothstep(edge,edge+.18,low)*pud;
  // Anamorphic vertical lamp reflections + warm circular wet sheen around every lamp
  vec3 smear=vec3(0.),sharp=vec3(0.),glowPool=vec3(0.);

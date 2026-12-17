@@ -10,6 +10,7 @@ const sun = new Float32Array(4);
 const water = new Float32Array(4);
 let current;
 export const groundUniforms = {
+  uPond: { value: 0 },
   uTerrainSun: { value: sun },
   uRoofMask: { value: null },
   uSiteBounds: { value: bounds },
@@ -19,6 +20,7 @@ export const groundUniforms = {
 export function updateGroundAir(T, dt, env, map) {
   moisture.step(dt, env);
   const state = moisture.state(map);
+  groundUniforms.uPond.value = state?.pond ?? 0;
   if (!state) { water.fill(0); return; }
   if (current !== state) {
     current = state;
@@ -46,6 +48,7 @@ export function updateGroundAir(T, dt, env, map) {
 
 export const GROUND_AIR_GLSL = `
 uniform sampler2D uRoofMask;
+uniform float uPond;
 uniform vec4 uSiteBounds, uWaterState, uTerrainSun;
 float lowSun(){
   return smoothstep(-.16,.025,uTerrainSun.z)*(1.-smoothstep(.06,.45,uTerrainSun.z));

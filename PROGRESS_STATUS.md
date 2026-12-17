@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- E07 after `b5f427a` — Persistent session puddle basins and Silvan rain rings plus shoreline drying. 262 unit tests and 336 environment checks passed. Staged river captures in /workspace/shade/shore.png. Antigravity owns the modular city. See ENVIRONMENT_2.0.md for integration and verify under new roofs once available.
+
 - Storm recovery on top of `b90edbe` — canopy drips and staggered wildlife return share moisture history. 260 unit tests, 336 environment checks and seven benchmark captures passed. Meadow wetness was .96 four simulated seconds after clearing. See /workspace/shade/afterstorm. Next review natural wildlife returns and mobile cost.
 
 - Lane A after `4f796c4` added depth-aware low fog and canopy attenuation of light shafts, with gentler daytime highlights. Reviewed Silvan and Overlook comparisons in /workspace/shade/air.jpg. 257 unit tests and 336 environment checks passed. Verify slope transitions and hardware cost next.

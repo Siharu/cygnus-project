@@ -9,7 +9,7 @@ const relax = (x, target, seconds, dt) =>
 
 export function createMoisture(registry = MAP_ENV) {
   const states = Object.values(registry).map(map => ({
-    profile: resolveProfile(map), canopyWater: 0, disturbance: 0, open: new Float64Array(2), shade: new Float64Array(2)
+    profile: resolveProfile(map), pond: 0, canopyWater: 0, disturbance: 0, open: new Float64Array(2), shade: new Float64Array(2)
   }));
   const byMap = new Map(states.map(s => [s.profile.map.id, s]));
   let initialized = false;
@@ -30,9 +30,14 @@ export function createMoisture(registry = MAP_ENV) {
     const rain = unit(env.wx.rain), sun = unit(env.sun.dir.y) * (1-env.cloud.coverage);
     for (const s of states) {
       if (!initialized) {
+        s.pond = unit(env.wx.wet) ** 2;
         s.open[0] = s.shade[0] = unit(env.wx.wet);
         s.open[1] = s.shade[1] = unit(env.wx.wet) * .5;
       }
+      // Depressions fill during sustained rain and outlast the thin surface film.
+      const inflow = unit((rain-.17)*1.4);
+      const drainage = 185 / ((.55+s.profile.drainage)*(.8+.4*sun+.1*env.wind.speed));
+      s.pond = relax(s.pond, inflow, inflow>s.pond ? 28 : drainage, dt);
       // Intercepted rain drains before soil dries. A brief shower stores
       // less water and causes less disruption than sustained heavy rain.
       const load = unit(rain * 1.4);
@@ -52,6 +57,7 @@ export function createMoisture(registry = MAP_ENV) {
     sampleSite(s.profile, env, x, z, out, indoor);
     const cover = out.shelter;
     out.wetness = (1-cover) * (s.open[0] + (s.shade[0]-s.open[0])*cover);
+    out.standingWater = (1-cover)*s.pond;
     out.saturation = (1-cover) * s.open[1];
     return out;
   }

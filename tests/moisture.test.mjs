@@ -93,3 +93,24 @@ test('drizzle wets foliage without triggering storm recovery',()=>{
   assert.ok(m.state(0).canopyWater>0);
   assert.equal(m.state(0).disturbance,0);
 });
+
+test('standing water persists in exposed depressions and drains independently of film',()=>{
+  const m=createMoisture();
+  m.step(180,storm);
+  m.step(90,dry);
+  const open=site(m);
+  assert.ok(open.standingWater>open.wetness);
+  assert.ok(site(m,1094).standingWater<open.standingWater);
+  assert.equal(m.sample(1,dry,990,0,{},true).standingWater,0);
+  m.step(900,dry);
+  assert.ok(site(m).standingWater<.01);
+});
+
+test('light drizzle does not fill the deep reservoir and timing is frame independent',()=>{
+  const a=createMoisture(), b=createMoisture();
+  a.step(90,weather(.1));
+  assert.equal(site(a).standingWater,0);
+  a.step(30,storm);
+  for(let i=0;i<1800;i++) b.step(1/60,storm);
+  assert.ok(Math.abs(site(a).standingWater-site(b).standingWater)<1e-10);
+});
