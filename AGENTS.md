@@ -1,6 +1,6 @@
 # AGENTS.md — start here
 
-> **Current handoff (2026-12-17):** Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 completed Markdown synchronization and the standalone journal artwork renderer. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+> **Current handoff (2026-12-17):** Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Codex resumed Lane A from `33fd693`. Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 completed Markdown synchronization and the standalone journal artwork renderer. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
 > [PROGRESS_STATUS.md](PROGRESS_STATUS.md) is the live implementation status. Older plans are historical acceptance/reference material, not instructions to restart their branches.
 
 
@@ -8,7 +8,7 @@ Handoff for any AI agent working on this repo. Written 2026-12-09, handoff secti
 
 ## Environment 2.0
 
-Leaf litter — src/env/leaf_litter.js reads foliage sprites, shadow casters, wind cards and habitat.river. Keep the pool within the storm debris budget. Test with tests/leaf_litter.test.mjs.
+Leaf litter — src/env/leaf_litter.js reads foliage sprites, shadow casters, wind cards and habitat.river. Keep the pool within the storm debris budget. At 85% capacity older settled leaves make room for new gusts. Read local film through moisture.sample. The soft sprite trail in wind.js clears on travel and reduced motion. Test with tests/leaf_litter.test.mjs.
 
 Cloud receivers — WebGL2 uses the resolved depth-stencil texture in light.js. Keep depth writes on for opaque and alpha-tested receivers. Check Silvan WNC-01B with broken clouds and verify both camera types with env_check. Leave stencil settings alone.
 
@@ -57,7 +57,7 @@ To avoid file collisions and use each model's strengths while quotas refresh, wo
 #### Lane A — Codex (Astra 6.3): Atmosphere, Sky, Lighting, Storm FX, Interior Mood
 **Owns:** `src/station/cliff.js` (Overlook visuals), `tools/sky_proto.html`, `src/env/cloud_field.js`, `src/env/light.js`, `src/env/storm.js`, `src/env/interior_mood.js`, `src/station/city_sea.js` (sky shader), `src/station/atmos_fx.js`, `src/station/lighting.js`, `src/station/moon_shadow.js`, `src/station/wind.js`, `src/station/weather.js` (visual/particle sections ONLY), `src/station/interior.js`, `src/station/interiors_hub.js`, `tools/env_check.mjs`, `tools/interior_matrix.mjs`.
 
-**Quota pause:** Lane A is reserved for Codex's return. Preserve `src/env/leaf_litter.js`, `src/env/site.js`, `src/env/moisture.js` and `src/env/ground_air.js` integration; resume from the live progress summary rather than the old snapshots.
+**Lane A resumed.** Preserve `src/env/leaf_litter.js`, `src/env/site.js`, `src/env/moisture.js` and `src/env/ground_air.js` integration; resume from the live progress summary rather than the old snapshots.
 **Lane A handoff** — The approved sky is wired into play. The prototype imports the same `SKY_FRAG` from `city_sea.js`. Change it there to keep the two views together. `bindGameSky(TOD)` attaches the cloud sampler on game start. The title runs before the first ENV update. Keep cloud drift in `ENV.cloud.offsetX/Z` and apply map yaw only once. Shaft brightness is limited across overlapping rays in `light.js`.
 
 Siharu prefers the softer original overcast and mist. Reserve strong rays for broken clouds. Dense mist should obscure the solar disc and soften distant trees. Keep clear skies free of rays, preserve detail at night and avoid moon rings. The universal atmosphere pass lives in `src/env/light.js`. The Overlook in `cliff.js` samples valley fog along view rays. Keep the walking strip level for player, shadow and rope alignment. Compare map 3 overcast at 15:00, cloudy at 17:00, and map 4 mist at 17:00 before changing contrast.
@@ -75,8 +75,8 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 **Current priorities from Siharu (2026-12-17):**
 - Gemini Antigravity is actively working on HUD and related systems, including the Logbook; do not edit its source files during docs work.
 - Maps 0 and 1 are permanently enemy-free, including after visiting the city. Non-city threats require the city visit flag; maps 3–6 currently have empty spawn lists. City roster, memory/senses, Oldbones deferred, Ghuul presence and Aquatic seafront sighting remain as implemented. Gating assertions exist in tests/enemies.test.mjs. Combat contact timing, hit-stop, camera shake, recoil and hit feedback are implemented; playtest and audio review remain.
-- Curated journal artwork: Five asset-first first-person journal PNGs (station, silvan, city, relay, sighting) replace the rejected low-poly renders at 432×270 in `assets/game/journal/`. Reproduce with `node tools/render_journal_scenes.mjs`. Uses the actual foliage, rocks, station mast/buildings, city POI and interior rack art; city/rack painted faces are rectified onto perspective geometry, with shared atmosphere and the production `applyPolaroidFilter`. Actions run `49969852781` passed and all five images were visually inspected. These are reconstructed perspectives, not exact gameplay screenshots. `src/station/story/art.js` is untouched; Lane B owns FILES wiring and UI checks.
-- Logbook: `4ea5bd0` added live 216×135 JPEG field photos, Polaroid/graphite filters, a 24-image cap and record/location lookup; `9cb4a66` added an optional eye-level render path; `0a17c45` limits automatic Polaroids to arrivals on perspective maps 3–6 and prioritizes curated PNGs in `story/art.js`. The curated FILES mapping is empty at this baseline; procedural artwork remains fallback. Graphite trigger, save/load round-trip, capture timing and browser performance still need verification. Save format remains 4.
+- Curated journal artwork: Five asset-first first-person journal PNGs (station, silvan, city, relay, sighting) replace the rejected low-poly renders at 432×270 in `assets/game/journal/`. Reproduce with `node tools/render_journal_scenes.mjs`. Uses the actual foliage, rocks, station mast/buildings, city POI and interior rack art; city/rack painted faces are rectified onto perspective geometry, with shared atmosphere and the production `applyPolaroidFilter`. Actions run `49969852781` passed and all five images were visually inspected. These are reconstructed perspectives, not exact gameplay screenshots. Lane B wired FILES at `33fd693` and owns UI checks.
+- Logbook: `4ea5bd0` added live 216×135 JPEG field photos, Polaroid/graphite filters, a 24-image cap and record/location lookup; `9cb4a66` added an optional eye-level render path; `0a17c45` limits automatic Polaroids to arrivals on perspective maps 3–6 and prioritizes curated PNGs in `story/art.js`. The curated FILES mapping landed in `33fd693`; procedural artwork remains fallback. Graphite trigger, save/load round-trip, capture timing and browser performance still need verification. Save format remains 4.
 - Hold C1/C4 cleanup until Siharu resolves the three retention questions.
 
 ### Task board
@@ -94,8 +94,8 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 | Exposure | Lane B (Antigravity) | Integrated (save v4) | Verify warning, shelter recovery, v3→v4 migration |
 | Cleanup | Lane B (Antigravity) | C0/C1-prep/C2 done | Hold C1/C4 until Siharu answers the 3 asset questions |
 | E01–E03 | Lane A / integrator | Profiles, benchmark, local moisture integrated | Preserve contract; verify current branch |
-| E04–E05 | Lane A (Codex, quota paused) | Cloud receivers and leaf litter integrated in part | Long storms, visual review, GPU budget |
-| HUD / Logbook | Lane B (Gemini, active) | Compact status card; photo pipeline in progress; five curated PNGs rendered | Wire FILES in art.js and verify journal UI |
+| E04–E05 | Lane A (Codex) | Cloud receivers and leaf litter integrated in part | Review low plant recovery and GPU cost on hardware |
+| HUD / Logbook | Lane B (Gemini, active) | Compact status card; photo pipeline in progress; five curated PNGs rendered | Verify journal UI after wiring at `33fd693` |
 
 The shared system is `ENV` in `src/env/env.js` with `MAP_ENV` per map. See `docs/ENV_CONTRACT.md` and `docs/NEW_MAP.md`.
 

@@ -91,9 +91,28 @@ vec2 washBend(vec2 p, float t, float ph){
 // how far the top travels, as a share of sprite height: canopies least, soft plants most
 const bendOf = key => /tree|sapling/.test(key) ? .0115 : /bush|shrub|banana/.test(key) ? .020 : /creeping|fallen/.test(key) ? 0 : .036;
 
+// Short world-space trail for soft plants. Snap on travel and disable in rooms.
+const walker = { value: { x:0, y:0, z:0, w:0, isVector4:true } };
+let walkedMap;
+export function updateWalker(dt, player, map) {
+  const v=walker.value;
+  if (!player) {
+    walkedMap=undefined;
+    v.x=v.y=v.z=v.w=1e5;
+    return v;
+  }
+  const snap=walkedMap!==map || (player.x-v.x)**2+(player.z-v.y)**2>16;
+  const k=snap ? 1 : 1-Math.exp(-dt*4);
+  v.x=player.x; v.y=player.z;
+  v.z+=(v.x-v.z)*k; v.w+=(v.y-v.w)*k;
+  walkedMap=map;
+  return v;
+}
+
 export function addSway(mat, key) {
   const bend = bendOf(key);
   if (!bend) return;
+  const softPlant = /grass|fern|flower_patch|broadleaf/.test(key);
   const sheds = /tree|banyan|sapling|bush|shrub|broadleaf|banana/.test(key);
   if (sheds) mat.userData.leafLoss = { value: 0 };
   mat.onBeforeCompile = sh => {
@@ -108,6 +127,7 @@ export function addSway(mat, key) {
           if (patchId < uLeafLoss * .17 * smoothstep(.48,.8,vUv.y)) discard;
         }`);
     }
+    sh.uniforms.uWalker = walker;
     sh.uniforms.uSwayT = time;
     sh.uniforms.uSwayW = wind;
     sh.uniforms.uWindDir = windDir;
@@ -117,7 +137,7 @@ export function addSway(mat, key) {
     sh.uniforms.uStorm = stormLevel;
     sh.uniforms.uSwayB = { value: bend };
     sh.uniforms.uWash = wash;
-    sh.vertexShader = 'uniform float uSwayT,uSwayW,uSwayB;uniform vec2 uWindDir;\n' + GUST_GLSL + WASH_GLSL + sh.vertexShader.replace('vec2 rotatedPosition;', `{
+    sh.vertexShader = 'uniform vec4 uWalker;uniform float uSwayT,uSwayW,uSwayB;uniform vec2 uWindDir;\n' + GUST_GLSL + WASH_GLSL + sh.vertexShader.replace('vec2 rotatedPosition;', `{
   vec2 o = modelMatrix[3].xz;
   float hAbs = abs(scale.y);
   // Spatial gust-front wave traveling downwind across the landscape
@@ -129,6 +149,13 @@ export function addSway(mat, key) {
             + .42 * sin(uSwayT * 2.95 + o.y * 2.1)
             + .45 * gw * clamp(uSwayW - .55, 0., 3.2) * sin(uSwayT * 7.8 + o.x * 3.7 + uv.x * 4.5);
   float swayX = (steadyLean + osc * (.48 + .72 * gw) * min(uSwayW, 4.5) * (1.0 + uStorm * 0.55)) * uSwayB * hAbs * uv.y * uv.y;
+  ${softPlant ? `
+  vec2 trail=uWalker.zw-uWalker.xy;
+  float along=clamp(dot(o-uWalker.xy,trail)/max(.001,dot(trail,trail)),0.,1.);
+  vec2 away=o-(uWalker.xy+trail*along);
+  float press=(1.-smoothstep(.18,1.05,length(away)))*(1.-.55*along)*uv.y*uv.y;
+  alignedPosition.x+=clamp(dot(away,vec2(.707,-.707))*2.,-1.,1.)*press*.19*hAbs;
+  alignedPosition.y-=press*.29*scale.y;` : ''}
   alignedPosition.x += swayX;
   // Canopy bows downward as strong gusts press it sideways (exact lockstep in puddle reflections)
   alignedPosition.y -= abs(swayX) * (.18 + .14 * uStorm) * sign(scale.y);
@@ -139,7 +166,7 @@ export function addSway(mat, key) {
  }
  vec2 rotatedPosition;`);
   };
-  mat.customProgramCacheKey = () => sheds ? 'sway4-shed' : 'sway4';
+  mat.customProgramCacheKey = () => 'sway5-' + Number(sheds) + Number(softPlant);
 }
 
 export function windSway(t, strength, wdx = 0.82, wdz = -0.57, gust = 0.25, gPhase = null, storm = 0, originX = 0, originZ = 0) {

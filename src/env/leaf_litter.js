@@ -1,4 +1,6 @@
 // Local, transient litter. One draw, no physics bodies or save state.
+import { moisture } from './moisture.js';
+
 const MAX = 144;
 const foliage = /tree|banyan|sapling|bush|shrub|broadleaf|banana/;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -6,6 +8,8 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export function riverAt(zone, x, z) {
   const r = zone?.habitat?.river;
   if (!r) return false;
+  // Map collision knows the true bank width on bends.
+  if (zone.riverDist) return zone.riverDist(x,z)<=0;
   const local = x - r.ox;
   return Math.abs(z - (r.oz || 0) - r.zc(local)) < r.hw(local);
 }
@@ -33,7 +37,7 @@ function catchEdge(p, ctx) {
 
 export function moveLeaf(p, dt, t, ctx, speed, walking) {
   const {zone, P, env:{wind,wx}}=ctx;
-  const wet=wx.wet;
+  const wet=p.wet ?? wx.wet;
   const wave=Math.sin(t*3.7+p.phase);
   p.life-=dt;
   if (p.state==='float') {
@@ -42,7 +46,10 @@ export function moveLeaf(p, dt, t, ctx, speed, walking) {
     p.z+=r.zc(x+dx)-r.zc(x)+dt*.08*wave;
     p.x+=dx;
     p.y=.065+.009*wave;
-    if (!riverAt(zone,p.x,p.z)) p.state='caught';
+    if (!riverAt(zone,p.x,p.z)) {
+      p.state='caught';
+      p.y=(zone.elev?.(p.x,p.z)||0)+.035;
+    }
     return;
   }
   if (p.state!=='air') {
@@ -107,6 +114,7 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   sc.add(mesh);
   weather?.fxMeshes?.push(mesh);
+  const site={};
   const pose=new T.Object3D(), color=new T.Color();
   const pool=Array.from({length:MAX},()=>({life:0}));
   let all=[],near=[],map,refresh=0,credit=0,lastX,lastZ;
@@ -129,7 +137,8 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
     const cap=Math.min(MAX,Math.ceil(budget.activeCount*.27));
     const storm=env.wx.storm;
     refresh=step>64?0:refresh-dt;
-    if(refresh<=0){
+    const sampleGround=refresh<=0;
+    if(sampleGround){
       refresh=.6;
       const y=ctx.zone?.elev?.(P.x,P.z)||0;
       const radius=ctx.persp?32:18;
@@ -138,7 +147,12 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
     }
     if(!near.length && !mesh.count) return 0;
     credit=Math.min(4,credit+dt*(.42+storm*15+speed*.45)*budget.tierScale);
-    let n=0;
+    // When saturated, fade older loose litter ahead of the next gust.
+    // Protect airborne and floating leaves. Prefer loose litter over catches.
+    let n=0, retiring=0, oldest=null;
+    const pressure=mesh.count>=cap*.85 && near.length>0;
+    const film=sampleGround && moisture.state(map);
+
     for(const p of pool){
       if(n>=cap || (p.life>0 && (p.x-P.x)**2+(p.z-P.z)**2>42**2)) p.life=0;
       if(p.life<=0){
@@ -155,20 +169,31 @@ export function createLeafLitter(T,sc,gustAt,shelterAt,weather) {
         p.y=s.y+s.h*(.54+.29*rnd());
         p.vx=env.wind.dirx*speed; p.vz=env.wind.dirz*speed;
         p.vy=gust*.8; p.state='air'; p.phase=rnd()*6.28;
-        p.size=.095+.12*rnd(); p.life=24+rnd()*22;
+        p.size=.095+.12*rnd(); p.born=t; p.life=24+rnd()*22;
         p.tint=[0x899345,0xab9849,0x57753d,0x936537][Math.floor(rnd()*4)];
         s.stock=Math.max(.25,s.stock-storm*gust*.16);
         if(s.loss) s.loss.value=1-s.stock;
       }
+      const settled=p.state==='rest' || p.state==='caught';
+      if (!settled) p.wet=undefined;
+      else if (film) p.wet=moisture.sample(map,env,p.x,p.z,site).wetness;
       moveLeaf(p,dt,t,ctx,speed*.81,step>.000001 && step<1);
+      if (pressure) {
+        if (p.life<=1) retiring++;
+        else if (p.state==='rest' || p.state==='caught') {
+          if (!oldest || (p.state==='rest' && oldest.state==='caught') ||
+              (p.state===oldest.state && p.born<oldest.born)) oldest=p;
+        }
+      }
       const air=p.state==='air';
       pose.position.set(p.x,p.y,p.z);
       pose.rotation.set(air?Math.sin(t*4+p.phase):0,p.phase+(air?t*2:0),air?.75*Math.sin(t*6+p.phase):0);
       pose.scale.setScalar(p.size*clamp(p.life,0,1));
       pose.updateMatrix();
       mesh.setMatrixAt(n,pose.matrix);
-      mesh.setColorAt(n++,color.setHex(p.tint).multiplyScalar(1-.36*env.wx.wet));
+      mesh.setColorAt(n++,color.setHex(p.tint).multiplyScalar(1-.36*(p.wet ?? env.wx.wet)));
     }
+    if (oldest && retiring<Math.ceil(cap*.05)) oldest.life=1;
     mesh.count=n;
     if(n){
       mesh.visible=true; mesh.instanceMatrix.needsUpdate=true; mesh.instanceColor.needsUpdate=true;

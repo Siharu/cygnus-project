@@ -11,7 +11,7 @@ import { getMapEnv, MAP_IDS } from './maps_env.js';
 import { sampleWindShelter as leeAt } from './exposure.js';
 import { cloudProjectUV } from './cloud_field.js';
 import { createLeafLitter } from './leaf_litter.js';
-import { windSway } from '../station/wind.js';
+import { windSway, updateWalker } from '../station/wind.js';
 
 export const MAX_DEBRIS_INSTANCES = 1200;
 export const MAX_MIST_SHEETS = 28;
@@ -873,6 +873,7 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
       // Drive wind.js (foliage sprites, grassland, field, embankment share windUniforms)
       const b = mapEnv.bounds;
       const originX = (b.x0 + b.x1) * 0.5, originZ = (b.z0 + b.z1) * 0.5;
+      updateWalker(dt, out && swayOn && !ctx.persp ? ctx.P : null, mapId);
       windSway(t, effWind, wdx, wdz, gustEnv, gustTravel, storm, originX, originZ);
 
       // 3. Camera basis & center anchor

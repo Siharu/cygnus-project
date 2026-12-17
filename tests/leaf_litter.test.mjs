@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { moveLeaf, createLeafLitter } from '../src/env/leaf_litter.js';
-import { addSway } from '../src/station/wind.js';
+import { addSway, updateWalker } from '../src/station/wind.js';
 
 const T = createRequire(import.meta.url)('../lib/three.min.js');
 const context = () => ({
@@ -85,4 +85,67 @@ test('wind cards emit in world coordinates and indoor mode clears the pool',()=>
   budget.visible=false;
   assert.equal(frame(),0);
   assert.equal(mesh.visible,false);
+});
+
+test('three minutes of sustained gusts keep leaves falling within the shared cap',()=>{
+  const sc=new T.Scene(), ctx=context();
+  ctx.env.wx.wet=ctx.env.wx.rain=1;
+  ctx.env.wind.speed=3;
+  ctx.spr=Array.from({length:100},(_,i)=>({
+    userData:{key:'tree',h:5}, scale:{x:4},
+    position:{x:i%10-5,y:0,z:Math.floor(i/10)-5}
+  }));
+  const run=createLeafLitter(T,sc,()=>.85,()=>0);
+  const budget={visible:true,activeCount:900,tierScale:1};
+  const mesh=sc.getObjectByName('Windborne leaves');
+  let peak=0;
+  for(let i=0;i<3600;i++){
+    const n=run(.05,i*.05,ctx,budget,{},0,0,i,3);
+    peak=Math.max(peak,n);
+    if(i<=200) continue;
+    let air=0;
+    for(let k=0;k<n;k++) if(mesh.instanceMatrix.array[k*16+13]>.08) air++;
+    assert.ok(air>0, 'no airborne leaves at '+i*.05);
+  }
+  assert.ok(peak>=120 && peak<=144);
+});
+
+test('a river bend uses the map bank and stranded leaves come to rest on land',()=>{
+  const ctx=context(), p=leaf();
+  ctx.zone={habitat:{river:{ox:0,zc:()=>0,hw:()=>1}},
+    riverDist:(x,z)=>Math.max(0,Math.abs(z)-(x<.5?2:1))};
+  p.z=1.5;
+  moveLeaf(p,.02,0,ctx,1,false);
+  assert.equal(p.state,'float');
+  moveLeaf(p,.6,0,ctx,1,false);
+  assert.equal(p.state,'caught');
+  assert.equal(p.y,.035);
+});
+
+test('soft plants recover after passage and the trail resets on travel or reduced motion',()=>{
+  updateWalker(.05,null,1);
+  const p={x:100,z:20};
+  const v=updateWalker(.05,p,1);
+  assert.equal(v.z,p.x);
+  p.x++;
+  updateWalker(.05,p,1);
+  assert.ok(v.z>100 && v.z<101);
+  for(let i=0;i<30;i++) updateWalker(.05,p,1);
+  assert.ok(101-v.z<.003);
+  updateWalker(.05,{x:102,z:21},2);
+  assert.equal(v.z,102);
+  updateWalker(.05,null,2);
+  assert.ok(v.x>1e4);
+});
+
+test('local film controls footing even when regional wetness differs',()=>{
+  const ctx=context(), p=leaf();
+  p.state='rest';
+  p.wet=.85;
+  moveLeaf(p,.02,0,ctx,1,true);
+  assert.equal(p.state,'rest');
+  ctx.env.wx.wet=.95;
+  p.wet=.05;
+  moveLeaf(p,.02,0,ctx,1,true);
+  assert.equal(p.state,'air');
 });

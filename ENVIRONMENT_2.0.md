@@ -10,11 +10,12 @@ Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before 
 
 ## Implementation log
 
-**Checkpoint 2026-12-17 · source `0a17c45`** — Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Siharu confirmed Codex (Astra 6.3) is paused on quota and will resume Lane A later; Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+**Checkpoint 2026-12-17 · source `0a17c45`** — Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Codex resumed Lane A from `33fd693`. Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 is synchronizing Markdown only. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
 
 E01 profile/site sampling and E02 reproducible benchmarks implemented. E03 session-local film/saturation and shelter mask implemented (no save persistence). E04 high/low sun readability and moving cloud shade: `6de75e2`, `1c08cf0`, `5d0e838`; depth-writing receivers in WebGL2 for both cameras, ground-plane fallback for clear depth/WebGL1. Transparent effects inherit the underlying surface. E05 partial: `2b60d61` shared instanced leaf litter, gust shedding, wet sticking, dry foot disturbance, obstacle catches and river drift. E06 partial: four Silvan micro-landmarks and procedural micro-life audio (`32805f5`). E07–E12 remain subject to ticket-by-ticket reconciliation. Preserve the interior look at `2b2285b` and stencil invariant.
 
-Verification: prior handoff reports 238 unit tests and 336 environment checks at the cloud-receiver revision; leaf-litter run had no final recorded matrix result. Current source tree contains 32 test files, not 32 test cases. No new execution was performed by this documentation pass. Rerun each test file, env_check, smoke, HUD check, enemy probe and audio review as relevant; real GPU/mobile performance, long storms, current indoor matrix and headphones remain open. Workspace screenshots/logs may not be available to another agent.
+- E05 after `33fd693` — Older settled litter yields to new gusts, local film controls sticking, and leaves use the mapped river bank. Soft grass, fern, flower and broadleaf sprites bend along a short movement trail in orthographic views. Perspective card foliage still uses its own wind response.
+- Verification — 251 unit tests and 336 environment checks across seven maps passed. The 180-second dense canopy regression reduced intervals without airborne leaves from 12.45 seconds total to zero after warmup, capped at 144 leaves. A separate accelerated 90-second Silvan simulation used real vegetation and river data with proxy trunk colliders. Check hardware cost, indoor matrix, HUD and audio separately.
 
 The E04/E05 changes above are implemented in part, not a declaration that their full acceptance criteria have passed.
 
@@ -316,4 +317,4 @@ Known issues, dependencies and decisions for Siharu
 Next exact action, file and symbol
 ```
 
-**Recommended next assignment (when Codex quota returns)** — resume E04/E05 validation: cloud receivers across camera types, long storms/leaf pool and hardware cost; continue only remaining acceptance items. E06 is partially implemented and should be reconciled with its owner. Do not restart E01–E03.
+**Recommended next assignment** — continue E04/E05 validation of cloud receivers, low vegetation recovery across camera types and hardware cost; continue only remaining acceptance items. E06 is partially implemented and should be reconciled with its owner. Do not restart E01–E03.
