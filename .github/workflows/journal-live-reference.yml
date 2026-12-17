@@ -1,0 +1,27 @@
+name: Live game journal references
+on:
+  push:
+    branches: [work/journal-live-reference-2026-12-17]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install -g playwright@1.56.1
+          if ! command -v google-chrome >/dev/null; then npx playwright install --with-deps chromium; fi
+      - name: Capture actual gameplay
+        run: |
+          if command -v google-chrome >/dev/null; then export CHROMIUM_PATH="$(command -v google-chrome)"; fi
+          node tools/journal_live_reference.mjs --shots review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journal-live-reference
+          path: review/
