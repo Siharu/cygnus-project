@@ -1,0 +1,7 @@
+[
+  {"id":"sunset","map":6,"hour":18.25,"weather":"cloudy","tier":2},
+  {"id":"day","map":6,"hour":13,"weather":"cloudy","tier":2},
+  {"id":"clear","map":6,"hour":13,"weather":"clear","tier":1},
+  {"id":"overcast","map":6,"hour":13,"weather":"overcast","tier":2},
+  {"id":"night","map":6,"hour":0.5,"weather":"cloudy","tier":2}
+]

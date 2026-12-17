@@ -1,5 +1,7 @@
 # AGENTS.md — start here
 
+> **Day clouds on feature/env-bundle.** Review tools/day_clouds.json and PROGRESS_STATUS.md. Title and gameplay use the same sky dome. Keep the weather and shadow sampler separate from fine visual detail.
+
 > **Outdoor nights on feature/env-bundle.** See PROGRESS_STATUS.md and tools/night_light.json for the review route. Keep the shared night treatment in src/env/light.js and the station puddle pass separate from city reflections.
 
 > **Previous handoff after 02eb01a on feature/env-bundle.** Review shared night clouds with tools/night_clouds.json. Keep the sky depth mask and avoid additive moon sprites. See PROGRESS_STATUS.md for the capture command.

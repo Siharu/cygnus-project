@@ -1,5 +1,11 @@
 # Current handoff — feature/env-bundle
 
+## Daytime sky
+
+The shared dome in src/station/city_sea.js now uses the same curved projection across the day-night transition. Wind moves the banks. Directional shading, fine edges and optical thickness separate cool cloud interiors from lit contours. Gameplay defocus is reduced on distant sky in src/env/light.js. The ground shadow field still uses the underlying shared cloud sampler. Small visual folds do not cast individual shadows. This supersedes the night-only projection note below.
+
+Run `node tools/env_benchmark.mjs --studio tools/day_clouds.json --shots /tmp/sky-review --seed 314` against localhost port 3000. For the title compare cloudy at 13:00 and 18:15 plus clear at 18:15. 306 unit tests passed. GPU performance on low-end devices still needs review.
+
 ## Outdoor night lighting
 
 The shared outdoor pass in src/env/light.js reduces the blue center fill, uses ENV.moon.intensity for unlit surfaces and retains bright fixtures. Station streetlight pools are narrower. City pavement uses up to six nearby fixture positions and colors with depth and ground moisture, a visual approximation on higher tiers. No extra render target. The station keeps its existing puddle shader.
