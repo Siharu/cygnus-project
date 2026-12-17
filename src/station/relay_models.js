@@ -4,7 +4,8 @@ export const hasRelayModel=name=>names.includes(name);
 const steel=[2,22,20,15,22,3], oak=[1,1,0,1,1,1], leather=[14,14,14,15,14,15];
 const casing=(front,top=22)=>[2,23,top,15,front,3];
 
-export function relayGeometry(T,name,flip=false){
+const wornTiles={2:21,22:29,23:30,3:31,15:18};
+export function relayGeometry(T,name,flip=false,equipment=false){
   if(!hasRelayModel(name)) return null;
   const positions=[], colors=[], uvs=[], indices=[];
   const cube=new T.BoxGeometry();
@@ -17,12 +18,16 @@ export function relayGeometry(T,name,flip=false){
     const cx=ox+x*Math.cos(yaw)+z*Math.sin(yaw);
     const cz=oz+z*Math.cos(yaw)-x*Math.sin(yaw);
     for(let i=0;i<24;i++){
-      const face=i>>2, tile=typeof skin==='number'?skin:skin[face];
+      const face=i>>2, source=typeof skin==='number'?skin:skin[face];
+      const tile=equipment ? (wornTiles[source] ?? source) : source;
       const dx=w*position.getX(i),dz=d*position.getZ(i);
       positions.push(cx+dx*c+dz*s,y+h*position.getY(i),cz+dz*c-dx*s);
       // Half-pixel inset plus a guard pixel for the mip filter.
       uvs.push(((tile%8)*64+1.5+61*uv.getX(i))/512,1-((tile>>3)*64+1.5+61*(1-uv.getY(i)))/256);
-      const shade=[.69,.72,1.04,.52,.94,.67][face];
+      // Cooler recessed edges and dark feet. Keep glass and status lights bright.
+      const floorFade=Math.min(1,Math.max(0,positions[positions.length-2]/.65));
+      const shade=equipment ? [.67,.7,1.03,.52,.94,.67][face]*(.67+.33*floorFade)
+                            : [.69,.72,1.04,.52,.94,.67][face];
       colors.push(shade,shade,shade);
     }
     for(const id of cube.index.array) indices.push(start+id);
@@ -127,9 +132,31 @@ export function relayGeometry(T,name,flip=false){
 
 // Preserve the painted ambient shading. Add only a small directional response
 // from the room lights, evaluated at the vertices of the rigid, unscaled mesh.
-export function relayMaterial(T,map,color,keyPos,keyPower,accentPos,accentPower){
+export function relayMaterial(T,map,color,keyPos,keyPower,accentPos,accentPower,equipment=false){
   const mat=new T.MeshBasicMaterial({map,color,vertexColors:true,alphaTest:.4,fog:false});
+  if(equipment) mat.extensions={derivatives:true};
+  mat.customProgramCacheKey=()=>equipment?'relay-equipment':'relay-control';
   mat.onBeforeCompile=shader=>{
+    if(equipment) shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      // Inset ink line and a chipped lit lip, measured in render pixels.
+      // Thin legs and small controls should not collapse to solid black.
+      vec2 tileUV=vUv*vec2(8.,4.);
+      vec2 size=1./max(fwidth(tileUV),vec2(.0001));
+      vec2 margin=(.5-abs(fract(tileUV)-.5)-1.5/64.)*size;
+      float edge=min(margin.x,margin.y);
+      float strength=smoothstep(2.,7.,min(size.x,size.y));
+      vec2 cell=floor(tileUV*48.);
+      float grain=fract(52.982*fract(dot(cell,vec2(.06711,.00584))));
+      float ink=1.-smoothstep(.38,1.08,edge);
+      float lip=step(1.,edge)*(1.-step(1.7,edge))*step(.49,grain);
+      vec3 paint=diffuseColor.rgb;
+      float body=1.-smoothstep(.31,.62,max(paint.r,max(paint.g,paint.b)));
+      paint*=1.-strength*ink*.53;
+      paint+=strength*lip*vec3(.11,.082,.049);
+      vec3 stepped=floor(paint*32.+grain)/32.;
+      diffuseColor.rgb=mix(paint,stepped,.78*body);
+    `);
     Object.assign(shader.uniforms,{
       relayKey:{value:keyPos}, relayKeyPower:{value:keyPower},
       relayAccent:{value:accentPos}, relayAccentPower:{value:accentPower}

@@ -69,11 +69,17 @@ export function createInterior(T, sc, IX, IZ, sol) {
   let cur = -1;
 
   const keyPower = new T.Color(), accentPower = new T.Color();
+  let clock;
   const mkSprite = (R, it, tint, mats) => {
     const d = DEFS[it.k], W = d.W, H = W * d.h / d.w, flip = !!it.flip;
-    const geometry = relayGeometry(T, it.k, flip);
+    if(R===rooms[0] && it.k==='wall_clock'){
+      clock=mountClock(T,R,it,tint,mats);
+      return clock.mesh;
+    }
+    const equipment=R===rooms[1];
+    const geometry = relayGeometry(T, it.k, flip, equipment);
     if (geometry) {
-      const material = relayMaterial(T,atlas,tint,key.position,keyPower,acc.position,accentPower);
+      const material = relayMaterial(T,atlas,tint,key.position,keyPower,acc.position,accentPower,equipment);
       const mesh = new T.Mesh(geometry,material);
       mesh.name=it.k;
       mesh.position.set(it.x,it.y || 0,it.z); mesh.visible=atlasReady;
@@ -126,7 +132,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
   };
 
   // preload every interior image shortly after start so the first entry never pops in
-  setTimeout(() => { for (const r of ROOMS) for (const it of r.items) if (!hasRelayModel(it.k)) tex(it.k, !!it.flip); }, 4000);
+  setTimeout(() => { for (const r of ROOMS) for (const it of r.items) if (!hasRelayModel(it.k) && it.k!=="wall_clock") tex(it.k, !!it.flip); }, 4000);
 
   const lightFor = i => {
     const r = ROOMS[i];
@@ -153,6 +159,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     update(t, imood) {
       if (cur < 0) return;
       const env = imood && imood.env;
+      if(cur===0 && clock) clock.setHour(env?.time?.hour);
       const mood = imood && imood.mood;
       for (const e of PS[cur]) if (!gone.has(e.p.id)) e.gm.opacity = .35 + .25 * Math.sin(t * 3 + e.ph);
       for (const f of FX[cur]) {
@@ -178,4 +185,42 @@ export function createInterior(T, sc, IX, IZ, sol) {
       accentPower.copy(acc.color).multiplyScalar(acc.intensity);
     },
   };
+}
+
+// The left wall faces +X. Draw an unmirrored dial on the wall plane and
+// refresh it only when the simulation advances to a different minute.
+function mountClock(T,room,it,tint,mats){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=96;
+  const g=canvas.getContext('2d'), map=new T.CanvasTexture(canvas);
+  const mat=new T.MeshBasicMaterial({map,color:tint,alphaTest:.45,fog:false,depthWrite:false});
+  mats.push(mat);
+  const mesh=new T.Mesh(new T.PlaneGeometry(1.48,1.48),mat);
+  mesh.rotation.y=Math.PI/2;
+  mesh.position.set(it.x+.08,it.y+.48,it.z);
+  mesh.renderOrder=-6;
+  room.add(mesh);
+  let minute=-1;
+  function setHour(hour){
+    if(!Number.isFinite(hour))return;
+    const next=Math.floor(hour*60)%720;
+    if(next===minute)return;
+    minute=next;
+    g.clearRect(0,0,96,96);
+    function disk(radius,color){
+      g.fillStyle=color;g.beginPath();g.arc(48,48,radius,0,Math.PI*2);g.fill();
+    }
+    disk(47,'#19161b');disk(44,'#967353');disk(41,'#403238');disk(38,'#ac926f');
+    function bar(angle,start,length,width,color){
+      g.save();g.translate(48,48);g.rotate(angle);g.fillStyle=color;
+      g.fillRect(-width/2,-start-length,width,length);g.restore();
+    }
+    for(let i=0;i<12;i++)bar(i*Math.PI/6,29,7,i%3?3:5,'#493329');
+    bar(minute*Math.PI/360,-3,23,6,'#251e21');
+    bar(minute*Math.PI/30,-4,32,4,'#342126');
+    disk(4,'#92502e');
+    map.needsUpdate=true;
+  }
+  setHour(0);
+  return {mesh,setHour};
 }

@@ -2,6 +2,8 @@
 
 ## Live checkpoint — 2026-12-17
 
+- After `7396a89` — Preserved all 21 control-room furniture tiles and the previous shading. Added working wall clock and relay1-only wear. 281 tests passed. Checked both floors at noon, dusk and midnight. Local comparisons /workspace/shade/eq-final.png and dial-preview.png.
+
 - Relay art replacement after `21a0f51` — Eight modular assets now use original face textures and solid parts. This supersedes the projected sprite pilot below. Rebuild with node tools/relay_art.mjs. All 280 tests and eight targeted room captures passed. Local previews in /workspace/shade/relay-gallery.png and relay-art-comparison.png. Review new silhouettes and palette before expanding the kit.
 
 - After `1f4212d` — Corner console, three-monitor desk, open and closed equipment racks and battery rack now use the relay mesh system. All 279 unit tests passed. Eight targeted captures covered both rooms at noon and midnight in clear and storm conditions. Compare /workspace/shade/console-comparison.png and console-night.png. Keep the affine fit for desk_monitors.

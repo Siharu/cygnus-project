@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {relayGeometry} from '../src/station/relay_models.js';
+import {relayGeometry,relayMaterial} from '../src/station/relay_models.js';
 const T=createRequire(import.meta.url)('../lib/three.min.js');
 
 test('relay atlas has eight columns and four rows of 64px tiles',()=>{
@@ -34,4 +34,20 @@ for(const name of ['desk_radio','office_chair','transmitter_cabinet','desk_corne
 }
 test('unconverted assets retain the sprite path',()=>{
   assert.equal(relayGeometry(T,'stairs_up'),null);
+});
+
+test('equipment wear leaves control room materials and face textures separate',()=>{
+  const control=new Set();
+  for(const name of ['desk_radio','desk_corner','desk_monitors','office_chair']){
+    const {uv}=relayGeometry(T,name).attributes;
+    for(let i=0;i<uv.count;i++)control.add(Math.floor(uv.getX(i)*8)+8*Math.floor((1-uv.getY(i))*4));
+  }
+  for(const tile of [21,29,30,31,18,13,16,28])assert.ok(!control.has(tile));
+  const materials=[false,true].map(worn=>relayMaterial(T,null,0xffffff,null,null,null,null,worn));
+  assert.notEqual(materials[0].customProgramCacheKey(),materials[1].customProgramCacheKey());
+  for(const [i,material] of materials.entries()){
+    const shader={...T.ShaderLib.basic,uniforms:{}};
+    material.onBeforeCompile(shader);
+    assert.equal(shader.fragmentShader.includes('float grain='),i===1);
+  }
 });

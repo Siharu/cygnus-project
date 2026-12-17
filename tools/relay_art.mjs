@@ -121,4 +121,32 @@ for(;tile<32;tile++){
     for(let k=0;k<3;k++)pixels[p+k]=Math.max(0,Math.min(255,pixels[p+k]+d));
   }
 }
+// Spare tiles duplicate shared materials so wear never reaches the desks.
+for(const [source,target] of [[2,21],[22,29],[23,30],[3,31],[15,18]]){
+  for(let y=0;y<64;y++){
+    const row=id=>3*((id>>3)*32768+y*512+(id%8)*64);
+    pixels.copy(pixels,row(target),row(source),row(source)+192);
+  }
+}
+for(tile of [21,29,30,31,18,13,16,28]){
+  for(let i=0;i<28;i++){
+    const x=rand(58)+2,y=i<12?(i%2?3:58):rand(56)+4;
+    const width=rand(6)+2;
+    for(let j=0;j<width;j++){
+      const v=y+rand(3);
+      rect(x+j,v,1,1+rand(3),0x27232b);
+      if(!rand(3))rect(x+j,v+2,1,1,0xa88367);
+    }
+  }
+  for(const x of [4,55])for(const y of [4,55]){
+    rect(x-1,y-1,6,6,ink);rect(x,y,4,3,0xb8a38a);rect(x+1,y+1,3,1,iron);
+  }
+  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+    const p=3*((tile>>3)*32768+y*512+(tile%8)*64+x);
+    const edge=Math.min(x,y,63-x,63-y);
+    const mottling=Math.sin(x*.32+y*.17)+Math.sin(x*.12-y*.42)+Math.cos(x*.59+y*.33);
+    const d=Math.round(mottling*.85)*7+(edge<3?-21:edge===3?22:0);
+    for(let k=0;k<3;k++)pixels[p+k]=Math.max(0,Math.min(255,pixels[p+k]+d));
+  }
+}
 execFileSync('convert',['-size','512x256','-depth','8','rgb:-','-strip','assets/game/interior/relay_atlas.png'],{input:pixels});
