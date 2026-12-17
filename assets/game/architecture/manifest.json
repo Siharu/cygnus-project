@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "dimensions": "pixels [width,height], not world footprint",
+  "buildings": [
+    {
+      "building_id": "apartment",
+      "district": "H",
+      "faces": {
+        "front": [
+          139,
+          204
+        ],
+        "back": [
+          131,
+          204
+        ],
+        "left": [
+          78,
+          204
+        ],
+        "right": [
+          79,
+          204
+        ],
+        "roof": [
+          134,
+          118
+        ]
+      }
+    },
+    {
+      "building_id": "shop",
+      "district": "S",
+      "faces": {
+        "front": [
+          176,
+          144
+        ],
+        "back": [
+          156,
+          144
+        ],
+        "left": [
+          88,
+          144
+        ],
+        "right": [
+          92,
+          144
+        ],
+        "roof": [
+          156,
+          110
+        ]
+      }
+    },
+    {
+      "building_id": "office",
+      "district": "T",
+      "faces": {
+        "front": [
+          216,
+          163
+        ],
+        "back": [
+          216,
+          163
+        ],
+        "left": [
+          133,
+          163
+        ],
+        "right": [
+          133,
+          163
+        ],
+        "roof": [
+          216,
+          133
+        ]
+      }
+    },
+    {
+      "building_id": "warehouse",
+      "district": "I",
+      "faces": {
+        "front": [
+          213,
+          92
+        ],
+        "back": [
+          213,
+          92
+        ],
+        "left": [
+          150,
+          70
+        ],
+        "right": [
+          150,
+          70
+        ],
+        "roof": [
+          213,
+          150
+        ]
+      }
+    },
+    {
+      "building_id": "ruin",
+      "district": "R",
+      "faces": {
+        "front": [
+          184,
+          86
+        ],
+        "back": [
+          184,
+          86
+        ],
+        "left": [
+          109,
+          86
+        ],
+        "right": [
+          109,
+          86
+        ],
+        "roof": [
+          184,
+          109
+        ]
+      }
+    },
+    {
+      "building_id": "fuel",
+      "district": "M",
+      "faces": {
+        "front": [
+          218,
+          50
+        ],
+        "back": [
+          218,
+          50
+        ],
+        "left": [
+          131,
+          50
+        ],
+        "right": [
+          131,
+          50
+        ],
+        "roof": [
+          218,
+          131
+        ]
+      }
+    },
+    {
+      "building_id": "cottage",
+      "district": "station",
+      "faces": {
+        "front": [
+          168,
+          45
+        ],
+        "back": [
+          168,
+          45
+        ],
+        "left": [
+          94,
+          69
+        ],
+        "right": [
+          94,
+          69
+        ],
+        "roof": [
+          168,
+          94
+        ]
+      }
+    }
+  ]
+}
