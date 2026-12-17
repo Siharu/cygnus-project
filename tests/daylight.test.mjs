@@ -59,3 +59,33 @@ test('cloud receivers get current camera transforms in both outdoor views', () =
     assert.equal(pu.ck.value,0);
   }
 });
+
+test('outdoor night exposure follows the attenuated moon and clamps event boosts', () => {
+  const system = createLightSystem();
+  const cam = { isOrthographicCamera: true, updateMatrixWorld() {} };
+  const pu = { ck: {}, uPer: {}, uMoonReach: {} };
+  const env = scene(-.7);
+  for (const [intensity, expected] of [[.58, 1], [.29, .5], [0, 0], [1.1, 1]]) {
+    env.moon = { intensity };
+    system.updatePostCloud({ env, cam, pu, outd: true });
+    assert.equal(pu.uMoonReach.value, expected);
+  }
+});
+
+test('street reflections use six nearest active fixtures and clear on travel', () => {
+  const system = createLightSystem();
+  const slots = new Float32Array(36);
+  const frame = {
+    cam: { isOrthographicCamera: true, updateMatrixWorld() {} },
+    env: scene(-.7), outd: true, player: { x: 0, z: 1000 },
+    pu: { ck: {}, uPer: {}, uRoadLights: { value: slots } },
+    lights: [9, 7, 5, 4, 2, 6, 3, 1, 0].map(x => ({
+      x, z: 1000, cc: [1, .5, 0], I: x === 0 ? 0 : 1, dyn: x === 1
+    }))
+  };
+  system.updatePostCloud({ ...frame, map: 2 });
+  assert.deepEqual(Array.from(slots.filter((_, i) => i%6 === 0)), [2,3,4,5,6,7]);
+  assert.deepEqual(Array.from(slots.slice(0,6)), [2,1000,1,1,.5,0]);
+  system.updatePostCloud({ ...frame, map: 0 });
+  assert.ok(slots.every(v => v === 0));
+});

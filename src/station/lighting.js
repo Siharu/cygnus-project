@@ -180,12 +180,13 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
       q.halo.material.opacity = Math.min(.20, (.085 + .075 * sc2 + .02 * cld) * sq * f) * lampK;
       q.halo.scale.setScalar(q.size * (1 + .16 * sc2 + .04 * cld));
       if (q.cone) {
-        const baseOp = q.isStreet ? .042 : .018;
+        const baseOp = q.isStreet ? .064 : .018;
         q.cone.material.opacity = Math.min(.095, baseOp * (.65 + .95 * sc2 + .15 * cld) * f) * lampK;
       }
-      const pMul = 1 + .10 * W.wet + .06 * sc2;
+      // Keep a dark interval between street lights, even in heavy rain.
+      const pMul = (q.isStreet ? .82 : 1) + .06 * W.wet + .04 * sc2;
       q.pool.scale.set(q.ps * pMul, 1, q.ps * pMul);
-      q.pool.material.opacity = Math.min(.15, (.075 + .035 * W.wet + .025 * sc2 + .015 * cld) * sq * f) * lampK;
+      q.pool.material.opacity = Math.min(.19, ((q.isStreet ? .115 : .075) + .035 * W.wet + .025 * sc2 + .015 * cld) * sq * f) * lampK;
     }
     bHalo.material.opacity = (e.bOn ? .14 : .014) * (.50 + .85 * sc2) * (.42 + .58 * lampK);
     bHalo.scale.setScalar(11.5 * (1 + .22 * sc2) * (e.bOn ? 1 : .6));

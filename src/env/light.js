@@ -169,13 +169,32 @@ if (uAir.x > .5) {
     // After the rain, streaks of humid air slip across low ground.
     // Soil changes slowly while the wet surface supplies the initial lift.
     vec3 water=groundWater(world);
+    // Broken specular streaks on exposed pavement, stretching toward the eye.
+    // Reject walls, props and sky using the same depth hit as ground mist.
+    if(uRoadLights[0].z>0. && abs(foot.y-uGndY)<.14 && uHasDepth && uDay<.5){
+      float wetRoad=smoothstep(.1,.9,groundWater(foot.xz).x);
+      vec2 axis=towardEye.xz/max(.001,length(towardEye.xz));
+      float grit=cfNoise(foot.xz*12.);
+      float ripple=cfNoise(foot.xz*3.);
+      vec3 sheen=vec3(0.);
+      for(int j=0;j<6;j++){
+        vec3 lamp=uRoadLights[j*2];
+        vec2 delta=foot.xz-lamp.xy;
+        float along=dot(delta,axis);
+        float side=dot(delta,vec2(-axis.y,axis.x))+.35*(ripple-.5);
+        float streak=exp(-side*side*2.6)*smoothstep(-.8,1.,along)*(1.-smoothstep(1.,7.,along));
+        float spread=exp(-.14*dot(delta,delta));
+        sheen+=uRoadLights[j*2+1]*lamp.z*(.17*spread+.48*streak);
+      }
+      c+=sheen*wetRoad*(.28+1.3*grit*ripple)*(1.-smoothstep(0.,.5,uDay));
+    }
     float recovery=uWaterState.w*(.68*water.x+.32*water.y)*(1.-uAir.y);
     float strands=cfNoise(world*vec2(.075,.18)-uCldOff*1.42);
     float lifting=recovery*(.48+.52*strands)*(.6+.4*uDay);
     float wet=.035+.30*uAir.y+.14*uAir.w+.08*uAir.z;
     path*=mix(mix(.48,1.,water.z),1.,local);
     float veil=path*wet*smoothstep(.18,.82,bank)*(1.-keep);
-    vec3 air=mix(vec3(.11,.15,.24),vec3(.60,.73,.79),uDay);
+    vec3 air=mix(mix(vec3(.105,.145,.155),vec3(.11,.15,.24),smoothstep(0.,.5,uTwil)),vec3(.60,.73,.79),uDay);
     air=mix(air,vec3(.85,.53,.36),.56*uTwil);
     c=mix(c,air*(1.-.39*uAir.z)*mix(.68,1.,airLight),veil);
     float ribbon=smoothstep(.24,.74,.68*bank+.32*strands);
@@ -196,17 +215,26 @@ if (uAir.x > .5) {
     float twilightShade=lowSun()*land*(1.-smoothstep(.47,.85,y));
     float dusk=uTwil*(1.-.67*uAir.z);
     float night=(1.-uDay)*(1.-dusk);
-    vec3 moonFill=vec3(.025,.16,.28)*night;
+    // Leave the dome and twilight alone. Unlit terrain loses chroma first.
+    // Keep enough diffuse light to read silhouettes on moonless roads.
+    float darkHours=(1.-smoothstep(.0,.42,uDay))*(1.-smoothstep(.0,.52,uTwil));
+    float terrainNight=darkHours*(1.-nightSky);
+    float source=max(keep,smoothstep(.34,.72,y));
+    float unlit=terrainNight*(1.-source);
+    float value=dot(c,vec3(.24,.67,.09));
+    vec3 neutral=mix(c,vec3(value),.43)*vec3(.93,1.04,.97);
+    c=mix(c,neutral*mix(.66,.88,uMoonReach),unlit);
+    vec3 moonFill=vec3(.025,.16,.28)*night*(1.-terrainNight);
     vec3 honey=vec3(.52,.14,-.19)*dusk;
     vec3 wash=moonFill+honey*(1.-.85*twilightShade);
     vec3 stage=c*(1.+wash);
     stage*=1.-twilightShade*vec3(.29,.21,.13);
-    stage*=1.+pool*(1.-twilightShade)*(.24*(1.-noon)+.17*night)-edgeFall*.37;
-    stage+=vec3(.018,.045,.071)*night*pool*smoothstep(.018,.20,y);
+    stage*=1.+pool*(1.-twilightShade)*(.24*(1.-noon)+.17*night)*(1.-.92*terrainNight)-edgeFall*.37;
+    stage+=vec3(.018,.045,.071)*night*(1.-terrainNight)*pool*smoothstep(.018,.20,y);
     float gold=smoothstep(.045,.24,c.r-c.b)*smoothstep(.16,.53,y);
     stage+=vec3(.32,.17,.045)*gold*(1.-noon)*(1.-.92*twilightShade);
     vec3 glow=l*vec3(1.,.80,.55)+wg/16.*vec3(1.,.65,.31);
-    stage+=glow*(1.-.76*twilightShade)*(1.-.93*noon)*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-smoothstep(.52,.94,y));
+    stage+=glow*(1.-.76*twilightShade)*(1.-.93*noon)*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-.32*terrainNight)*(1.-smoothstep(.52,.94,y));
     // Ease saturated light back into display range as a single RGB ratio.
     // Channel-wise clipping would turn the entire sunset into a white strip.
     float peak=max(stage.r,max(stage.g,stage.b));
@@ -241,7 +269,8 @@ if (uAir.x > .5) {
 // Match the sky and CPU gap samples, including integrated wind drift.
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
-uniform float uCldOct, uHighSun;
+uniform vec3 uRoadLights[12];
+uniform float uCldOct, uHighSun, uMoonReach;
 uniform vec4 uBeam, uAir;
 ${GROUND_AIR_GLSL}
 uniform sampler2D uReceiverDepth;
@@ -514,9 +543,30 @@ export function createLightSystem() {
      * Updates post-shader ground cloud shadow uniforms for BOTH ortho (maps 0-2) and persp (maps 3-6).
      * Call AFTER aim() so camera matrices are current-frame.
      */
-    updatePostCloud({ env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt }) {
+    updatePostCloud({ lights, player, env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt }) {
       if (!pu || !cam) return;
       const per = (view > 0 || cam.isPerspectiveCamera === true) && !hang;
+      if (pu.uRoadLights) {
+        const slots = pu.uRoadLights.value;
+        slots.fill(0);
+        // Station puddles already have their own reflection pass.
+        if (outd && !hang && map != null && getMapEnv(map)?.biome === 'city' && lights && player) {
+          for (const l of lights) {
+            if (!l.cc || l.dyn || !(l.I > 0)) continue;
+            const dist = (l.x-player.x)**2 + (l.z-player.z)**2;
+            if (dist >= 32*32) continue;
+            let i = 0;
+            while (i < slots.length && slots[i+2] > 0 &&
+              (slots[i]-player.x)**2 + (slots[i+1]-player.z)**2 <= dist) i += 6;
+            if (i === slots.length) continue;
+            slots.copyWithin(i+6, i, slots.length-6);
+            slots[i] = l.x; slots[i+1] = l.z; slots[i+2] = l.I;
+            slots.set(l.cc, i+3);
+          }
+        }
+      }
+      // ENV already accounts for phase, altitude and weather attenuation.
+      if (pu.uMoonReach) pu.uMoonReach.value = clamp01((env?.moon?.intensity ?? 0) / .58);
       if (pu.uHighSun) pu.uHighSun.value = outd && !hang ? daylightAdaptation(env) : 0;
       if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
         Math.min(1,env.wx.mist+(moisture.state(map)?.climate.haze || 0)), env.wx.storm, env.wx.fog);

@@ -1,0 +1,6 @@
+[
+  {"id":"station","map":0,"weather":"clear","hour":0.5,"tier":2},
+  {"id":"city","map":2,"x":0,"z":1030,"weather":"rain","hour":0.5,"tier":2},
+  {"id":"forest","map":1,"weather":"cloudy","hour":0.5,"tier":2},
+  {"id":"road","map":6,"weather":"clear","hour":0.5,"tier":2}
+]

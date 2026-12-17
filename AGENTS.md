@@ -1,6 +1,8 @@
 # AGENTS.md — start here
 
-> **Latest handoff after 02eb01a on feature/env-bundle.** Review shared night clouds with tools/night_clouds.json. Keep the sky depth mask and avoid additive moon sprites. See PROGRESS_STATUS.md for the capture command.
+> **Outdoor nights on feature/env-bundle.** See PROGRESS_STATUS.md and tools/night_light.json for the review route. Keep the shared night treatment in src/env/light.js and the station puddle pass separate from city reflections.
+
+> **Previous handoff after 02eb01a on feature/env-bundle.** Review shared night clouds with tools/night_clouds.json. Keep the sky depth mask and avoid additive moon sprites. See PROGRESS_STATUS.md for the capture command.
 
 > **Previous handoff after 78f1399.** Read the first section of PROGRESS_STATUS.md. The integrated enemy ecosystem lives in src/station/enemy_ecosystem.js. Keep one update path, the full warning before harm and the safe map gates. Preserve the reduced lamp bloom from 9b27f6e and the sky depth mask from 27aa828. Music remains pending.
 

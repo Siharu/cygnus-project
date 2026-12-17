@@ -1,5 +1,11 @@
 # Current handoff — feature/env-bundle
 
+## Outdoor night lighting
+
+The shared outdoor pass in src/env/light.js reduces the blue center fill, uses ENV.moon.intensity for unlit surfaces and retains bright fixtures. Station streetlight pools are narrower. City pavement uses up to six nearby fixture positions and colors with depth and ground moisture, a visual approximation on higher tiers. No extra render target. The station keeps its existing puddle shader.
+
+Run `node tools/env_benchmark.mjs --studio tools/night_light.json --shots /tmp/night-review --seed 314` against localhost port 3000. Check the gate, wet city street, cloudy Silvan and clear embankment at 00:30. 306 unit tests passed. Next review on device for dark-display readability and performance. Keep indoor grading separate.
+
 Title mountains in src/station/title.js now use three generated terrain meshes with slope lighting and low haze. Checked at sunset and 00:30 in Chromium. All 304 unit tests passed. Gameplay vistas are separate and unchanged.
 
 Cinematic black bars are an optional display setting (cinematicBars, default off). The CSS mask sits between the game canvas and HUD. Keep the title unobscured.
