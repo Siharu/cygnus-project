@@ -1,6 +1,7 @@
 # AGENTS.md — start here
 
-> **Current handoff (2026-12-17):** Documentation sync: 2026-12-17, source baseline `0a17c45` on `feature/env-bundle`. Codex resumed Lane A from `33fd693`. Gemini Antigravity is actively working on HUD/Logbook and related Lane B systems. GPT-6.2 completed Markdown synchronization and the standalone journal artwork renderer. Fetch the latest branch before resuming; do not overwrite another worker's changes or merge to main.
+> **Pick up after 9fbe4aa on feature/env-bundle.** Environment 2.0 living world pass pushed after the relay chair work. Fetch and fast-forward this branch only. Keep main untouched. Music is pending Siharu's tracks. Preserve ambient sound and the restored relay0 furniture. Read the top of PROGRESS_STATUS.md and the World Studio section in ENVIRONMENT_2.0.md before continuing. Next work is validation on hardware, live companion shelter navigation and the expanded route. Run one Chromium job at a time.
+
 > [PROGRESS_STATUS.md](PROGRESS_STATUS.md) is the live implementation status. Older plans are historical acceptance/reference material, not instructions to restart their branches.
 
 

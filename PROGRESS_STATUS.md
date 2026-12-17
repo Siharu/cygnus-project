@@ -1,5 +1,11 @@
 # Current handoff — feature/env-bundle
 
+## Environment 2.0 checkpoint after 9fbe4aa
+
+- Pushed to feature/env-bundle from 67e9b08. E05 perspective footstep response, E06 butterflies and bird alarm, E08 ambient rain, canopy drips and wildlife sound, E09 Shu and Bimo cover choices, E10 session climate and dawn haze, E11 World Studio CLI and E12 checks. No music, save migration or relay furniture changes. Keep existing story and lane boundaries.
+- Passed 292 unit tests across 40 files, 336/336 env_check cases across seven maps, audio_levels, ambient_check (13 looping sources before and after ten simulated transitions, mute and resume passed), seven-scene default benchmark and initial eight-scene studio run. Silvan ground wetness measured 0.72 in storm, 0.70 after four simulated seconds and 0.05 after 420 more. Fixed a one-frame haze lag caught by the 30/60 Hz test. Software Chromium only.
+- Next run `node tools/env_benchmark.mjs --studio tools/world_studio.json --shots /tmp/world-review --seed 314` against localhost port 3000. The final expanded twelve-scene preset adds Meadow recovery, return travel and extra source/debris metrics after the initial captures. Inspect results.json and comparison.jpg. Recheck relay floor transitions and run `node tools/interior_matrix.mjs --shots /tmp/room-review` separately. Test recruited companions around city awnings, listen on hardware, and profile physical desktop/mobile GPUs. Leave music for the supplied tracks. See ENVIRONMENT_2.0.md for details.
+
 ## Live checkpoint — 2026-12-17
 
 - After `6df8800` — Replaced the three repeated briefing room chair sprites with a leather armchair, oak ladder-back and steel sled chair. Original positions, pickups, map table and other floors remain unchanged. See tests/relay_models.test.mjs and relay2 noon and midnight views.
