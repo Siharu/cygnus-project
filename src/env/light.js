@@ -7,12 +7,21 @@
 
 import { GROUND_AIR_GLSL } from './ground_air.js';
 import { CLOUD_FIELD_GLSL, octavesForTier } from './cloud_field.js';
+import { moisture } from './moisture.js';
 import { getMapEnv } from './maps_env.js';
 import { shaftAim, shaftAimOrtho } from '../station/atmos_fx.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const smoothstep = (e0, e1, x) => smooth((x - e0) / (e1 - e0));
+
+// The camera adapts to high sunlight. Keep the golden hours and storm
+// palette intact. Forest crowns intercept more direct light than skylight.
+export function daylightAdaptation(env) {
+  return smoothstep(.22, .69, env?.sun?.dir?.y ?? 0) *
+    (1 - smoothstep(.48, .94, env?.cloud?.coverage ?? 0)) *
+    (1 - (env?.wx?.mist ?? 0));
+}
 
 // Project each beam foot and ground pixel onto the same advected layer.
 export const CLOUD_ALT = 18;
@@ -34,9 +43,10 @@ export function outdoorDarkness(env, daylight) {
 export const FOCUS_GLSL = `
 // Reuse the 25 colour and bloom fetches. A golden-angle disk avoids
 // square highlights. The sharp band follows the camera's framing.
+float noon=uAir.x==2.?uHighSun*.78:0.;
 float focalY=mix(.49,.35,uPer);
 float defocus=kt>0.?smoothstep(.115,.47,abs(u.y-focalY)):0.;
-float radius=defocus*min(8.,kt*2.9)*(u.y>focalY?.77:1.);
+float radius=defocus*min(8.,kt*2.9)*(1.-.32*noon)*(u.y>focalY?.77:1.);
 vec3 c=vec3(0.),l=vec3(0.);
 // Rooms retain the original softer bloom and narrower blur radius.
 if(uAir.x==1.){
@@ -54,12 +64,12 @@ for(int i=0;i<25;i++){
   float fi=float(i);
   vec2 disk=vec2(cos(fi*2.399963),sin(fi*2.399963))*sqrt(fi/24.);
   vec3 sampleColor=texture2D(t,uv+disk*px*radius).rgb;
-  float weight=1.+defocus*3.*smoothstep(.48,.98,max(sampleColor.r,sampleColor.g));
+  float weight=1.+defocus*(3.-2.6*noon)*smoothstep(.48,.98,max(sampleColor.r,sampleColor.g));
   c+=sampleColor*weight;
   weights+=weight;
   vec2 halo=uAir.x>.5?disk*10.:vec2(mod(fi,5.)-2.,floor(fi/5.)-2.)*4.;
   vec3 spark=texture2D(t,uv+halo*px).rgb;
-  l+=max(spark-(uAir.x>.5?.32:.40),0.);
+  l+=max(spark-(uAir.x>.5?.32+.31*noon:.40),0.);
 }
 c/=weights;
 l/=25.;
@@ -72,7 +82,11 @@ if (uAir.x > .5) {
   float shade = 1.0 - smoothstep(.13,.70, y);
   float leaf = smoothstep(.015,.21,c.g - max(c.r,c.b));
   float keep = smoothstep(.06,.28,c.r-c.b) * smoothstep(.24,.68,y);
-  vec3 film = mix(vec3(y), c, .88 - .19 * leaf);
+  // Yellow-green leaf tips used to receive the same highlight treatment
+  // as amber lamps. Keep the warm accent on reds and neutralize sunlit lime.
+  float foliage=smoothstep(.01,.15,c.g-c.b)*smoothstep(-.15,.02,c.g-c.r);
+  keep*=1.-noon;
+  vec3 film = mix(vec3(y), c, .88 - .19 * leaf - noon*(.11+.17*foliage));
   film *= mix(vec3(.94,.96,.98), vec3(.74,.80,.85), shade * (.56+.44*uDay));
   film += vec3(.004,.008,.012) * shade;
   film *= 1.0 - .13 * smoothstep(.34,.72,length(u-.5));
@@ -89,7 +103,8 @@ if (uAir.x > .5) {
   // Keep authored interior pools warm. Darken the unlit periphery and
   // allow a little warm spill around lamps using the existing bloom samples.
   float strength = room ? .38 : (uPer>.5 ? 1. : .73);
-  c = mix(c,film,strength*(1.-keep*.92));
+  film*=mix(vec3(1.),vec3(.88,.94,.99),noon*smoothstep(.16,.7,y));
+  c = mix(c,film,mix(strength,1.,noon)*(1.-keep*.92));
   if(room){
     float edge=smoothstep(.18,.69,length(u-.5));
     c*=1.-edge*(.13+.09*uAir.z)*(1.-keep);
@@ -143,12 +158,12 @@ if (uAir.x > .5) {
     vec3 honey=vec3(.52,.14,-.19)*dusk;
     vec3 wash=moonFill+honey;
     vec3 stage=c*(1.+wash);
-    stage*=1.+pool*(.24+.17*night)-edgeFall*.37;
+    stage*=1.+pool*(.24*(1.-noon)+.17*night)-edgeFall*.37;
     stage+=vec3(.018,.045,.071)*night*pool*smoothstep(.018,.20,y);
     float gold=smoothstep(.045,.24,c.r-c.b)*smoothstep(.16,.53,y);
-    stage+=vec3(.32,.17,.045)*gold;
+    stage+=vec3(.32,.17,.045)*gold*(1.-noon);
     vec3 glow=l*vec3(1.,.80,.55)+wg/16.*vec3(1.,.65,.31);
-    stage+=glow*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-smoothstep(.52,.94,y));
+    stage+=glow*(1.-.93*noon)*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-smoothstep(.52,.94,y));
     // Ease saturated light back into display range as a single RGB ratio.
     // Channel-wise clipping would turn the entire sunset into a white strip.
     float peak=max(stage.r,max(stage.g,stage.b));
@@ -180,7 +195,7 @@ if (uAir.x > .5) {
 // Match the sky and CPU gap samples, including integrated wind drift.
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
-uniform float uCldOct;
+uniform float uCldOct, uHighSun;
 uniform vec4 uBeam, uAir;
 ${GROUND_AIR_GLSL}
 float groundCloud(vec2 ground) {
@@ -315,8 +330,9 @@ export function computeKeyLightState(env, opts = null, out = null) {
     const station = profile.biome === 'station';
     const hemiScale = station ? 0.96 : 1.12;
     const dlScale = station ? 1.0 : profile.camera === 'iso' ? 1.26 : 0.96;
-    o.hemiIntensity = hemiScale * todHemiI * wxHemi + flash * 1.2;
-    o.dlIntensity = dlScale * keyI + flash * 1.6;
+    const shade = daylightAdaptation(env) * (moisture.state(mapId)?.profile.canopy ?? 0);
+    o.hemiIntensity = hemiScale * todHemiI * wxHemi * (1-.10*shade) + flash * 1.2;
+    o.dlIntensity = dlScale * keyI * (1-.31*shade) + flash * 1.6;
   } else {
     o.hemiIntensity = 0.5;
     o.dlIntensity = 0.4;
@@ -434,6 +450,7 @@ export function createLightSystem() {
     updatePostCloud({ env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt }) {
       if (!pu || !cam) return;
       const per = (view > 0 || cam.isPerspectiveCamera === true) && !hang;
+      if (pu.uHighSun) pu.uHighSun.value = outd && !hang ? daylightAdaptation(env) : 0;
       if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
         env.wx.mist, env.wx.storm, env.wx.fog);
       if (pu.uBeam) pu.uBeam.value.set(0,0,0,0);
