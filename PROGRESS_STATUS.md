@@ -1,5 +1,11 @@
 # Current handoff — feature/env-bundle
 
+## Night sky, tuning and city ecosystem
+
+- Integrated branch tip `9b27f6e` including the other worker's inter-species behavior, lamp and firefly fixes. `27aa828` keeps the night dome sharp, excludes it from lamp halation, adds wind-driven wisps and varies star density, hue and twinkle. The phase shader now shades lunar terrain. The coil connects to the cliff post and hanging line. The tuning illustration and radio dial disappear with #ovs and support reduced motion.
+- `78f1399` extends stepEcosystem. A new chase or impact can send the closest eligible idle listener to search. Hearing respects rain, wind and thunder. Sight uses the cone result's seen flag. A test caught a watcher reacting behind its back. Jawies steer to stable flank sides, easing off near melee. Existing Bloater calls and pack warnings remain separate. Search alone cannot skip a warning. No new spawns, lore or saves.
+- 303 tests passed. Earlier pre-merge enemy_probe completed 5/5 gameplay checks but exited with one resource certificate error. Separate merged smoke used Chromium SwiftShader with remote font loading stubbed. The Overlook at 00:30 clear, rope grab and travel to the city completed without browser errors. Check the tracking and combat balance manually on hardware, especially narrow streets, crowding around doorways and response cooldowns. Re-run the full enemy probe on the merged tip before treating encounter tuning as approved.
+
 ## Environment 2.0 checkpoint after 9fbe4aa
 
 - Pushed to feature/env-bundle from 67e9b08. E05 perspective footstep response, E06 butterflies and bird alarm, E08 ambient rain, canopy drips and wildlife sound, E09 Shu and Bimo cover choices, E10 session climate and dawn haze, E11 World Studio CLI and E12 checks. No music, save migration or relay furniture changes. Keep existing story and lane boundaries.
