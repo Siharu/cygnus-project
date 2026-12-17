@@ -40,17 +40,22 @@ import { resolveFieldPhoto } from './field_photo.js';
 const PICK = { 'op-control': ['headset', 'headset, still plugged in'], 'op-equipment': ['tools', 'tool roll, untouched'], 'op-briefing': ['chairs', 'two chairs, two kits'], relay: ['racks', 'relay, still passing traffic'], oldmap: ['map', 'station sheet'], bimo: ['dog', 'Bimo'], shu: ['cat', 'Shu'], city: ['city', 'where the map shows forest'], sighting: ['city', 'lights below'], figure: ['figure', 'up the street'] };
 export function picture(n, photos = null) {
   const pick = PICK[n.id] || (/cottage/i.test(n.title) ? ['cups', 'two cups'] : /blockade|boulder/i.test(n.title) ? ['boulders', 'sealed road'] : /mast|station/i.test(n.title) ? ['tower', 'the station'] : /^radio-|broadcast/i.test(n.id + n.title) ? ['radio', '88.7'] : /^scout-/.test(n.id) ? ['dog', 'scout report'] : n.location === 'city' ? ['city', 'the ruins'] : n.cat === 'Places' ? ['road', 'sketched on the way'] : null);
+  const caption = pick ? pick[1] : (n.title || 'field photograph');
+  if (FILES[n.id]) {
+    const img = new Image(); img.alt = caption; img.className = 'field-polaroid';
+    img.src = 'assets/game/journal/' + FILES[n.id];
+    return { el: img, caption };
+  }
   const live = resolveFieldPhoto(n, photos);
   if (live && live.url) {
     const img = new Image();
     img.src = live.url;
-    img.alt = live.caption || (pick ? pick[1] : n.title || 'field photograph');
+    img.alt = live.caption || caption;
     img.className = live.style === 'sketch' ? 'field-sketch' : 'field-polaroid';
-    return { el: img, caption: live.caption || (pick ? pick[1] : n.title || 'field photograph') };
+    return { el: img, caption: live.caption || caption };
   }
   if (!pick) return null;
-  const [name, caption] = pick;
-  if (FILES[n.id]) { const img = new Image(); img.alt = caption; img.src = 'assets/game/journal/' + FILES[n.id]; return { el: img, caption }; }
+  const [name] = pick;
   return { el: sketch([...name].reduce((a, k) => a * 31 + k.charCodeAt(0) | 0, 7) >>> 1 || 7, ART[name]), caption };
 }
 export const questionPicture = () => ({ el: sketch(11, ART.unknown), caption: 'not yet known' });

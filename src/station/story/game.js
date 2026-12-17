@@ -171,7 +171,7 @@ export function createGame(api) {
       return true;
     },
     arrived(from, to) {
-      const photoKey = MAP_PHOTO_KEY[to];
+      const photoKey = to >= 3 ? MAP_PHOTO_KEY[to] : null;
       if (photoKey && !S().photos?.[photoKey]) queueFieldPhoto(photoKey, { style: 'polaroid', delayMs: 1200 });
       if (S().settings.dev) return;   // dev jumps leave story progress alone
       if (to === 6 || from === 6) { dirty = true; return; }   // not an expedition
