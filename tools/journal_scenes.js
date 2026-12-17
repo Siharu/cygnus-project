@@ -82,7 +82,7 @@ function weatherTexture(key,seed,kind){
   const c=document.createElement('canvas');c.width=c.height=128;
   const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(textures[key].image,0,0,128,128);
   const r=rng(seed),im=g.getImageData(0,0,128,128),d=im.data;
-  const palette=kind==='steel'?[48,51,49]:kind==='town'?[39,47,49]:kind==='glass'?[24,37,43]:[82,91,91];
+  const palette=kind==='steel'?[48,51,49]:kind==='town'?[39,47,49]:kind==='glass'?[24,37,43]:[109,115,114];
   for(let y=0;y<128;y++)for(let x=0;x<128;x++){
     const i=(y*128+x)*4,l=(d[i]+d[i+1]+d[i+2])/3,noise=(r()-.5)*20,run=Math.sin(x*.27+Math.sin(y*.05)*.7)*6;
     for(let k=0;k<3;k++)d[i+k]=Math.max(9,Math.min(170,palette[k]+(l-110)*.38+noise+run));
@@ -112,7 +112,7 @@ const CFG={
  station:{seed:197,hour:17.55,cloud:.85,mist:1.62,rain:.13,fog:1.24,eye:[.45,1.68,-23],look:[0,7.8,18],fov:55},
  silvan:{seed:392,hour:16.1,cloud:.58,mist:1.55,rain:0,fog:1.12,eye:[-2.9,1.68,-8],look:[.6,2.2,19],fov:61},
  city:{seed:528,hour:17.45,cloud:.94,mist:1.83,rain:.1,fog:1.35,eye:[.9,1.68,-15],look:[-.3,3.8,28],fov:59},
- relay:{seed:649,hour:19.2,cloud:.95,mist:1,rain:0,fog:.28,eye:[-3.6,1.68,-5.8],look:[.7,1.65,3.8],fov:69,indoor:true},
+ relay:{seed:649,hour:19.2,cloud:.95,mist:1,rain:0,fog:.28,eye:[-3.35,1.68,-2.95],look:[2.15,1.78,4.3],fov:68,indoor:true},
  sighting:{seed:720,hour:17.4,cloud:.62,mist:1.55,rain:0,fog:.45,eye:[2004,1.68,2002.85],look:[2010,-28,1778],fov:61}
 };
 function standard(color,extra={}){return new T.MeshPhongMaterial({color,shininess:6,specular:0x252a28,...extra});}
@@ -287,7 +287,7 @@ function silvan(s,c,r,water){
 }
 function painted(key,tint=0xc4c4bd,extra={}){return new T.MeshBasicMaterial({map:textures[key],color:tint,fog:true,...extra});}
 function block(s,r,x,z,w,d,h,side=0,far=false){
-  const shade=far?0x8a999b: [0xa3aeab,0x869694,0xabb1a7,0x929b9e][Math.floor(r()*4)];
+  const shade=far?0x8a999b: [0xb0b5b1,0xa2adac,0xb7b8b0,0x9eaaae][Math.floor(r()*4)];
   const wall=textured('cityWeather',shade,Math.max(1,w/4),Math.max(1,h/4));
   const edge=textured('cityWeather',0x79867e,2,1),dark=standard(0x18272b),rust=textured('rustSteel',0xb3a69a,2,1);
   const glass=painted('panes',0x91a4a8),lit=basic(0x9d7847),moss=standard(0x3a5340);
@@ -349,7 +349,11 @@ function city(s,c,r,water){
   for(let i=0;i<11;i++)block(s,r,rand(r,-34,34),rand(r,95,135),rand(r,8,17),rand(r,8,14),rand(r,14,27),0,true);
   const flood=new T.Shape();[[-2.8,-13],[2.6,-14],[3.5,-5],[3.1,4],[4.0,17],[3.2,37],[2.7,68],[-2.9,71],[-4.1,40],[-3.3,18],[-4.4,3],[-3.6,-5]].forEach(([x,z],i)=>i?flood.lineTo(x,-z):flood.moveTo(x,-z));flood.closePath();water.add(flood,0x344950,.88);
   water.puddle(-4.3,-8,1.6,4,r);water.puddle(4.4,11,1.9,8,r);
-  for(const [x,z] of [[-5.8,3],[5.8,16],[-5.8,30],[5.8,45]])postlamp(s,x,z,Math.sign(-x),z===16||z===30);
+  for(const [x,z] of [[-5.8,3],[5.8,16],[-5.8,30],[5.8,45]])postlamp(s,x,z,Math.sign(-x),z===3||z===16);
+  // Worn intersection paint echoes the actual city avenue, partially lost to puddles.
+  const stripe=standard(0x657276,{shininess:6});
+  for(const z of [6,38])for(let i=-4;i<=4;i++)if(i!==1||z===38)box(s,i*.79,.012,z,.32,.018,1.45,stripe);
+  for(let z=-11;z<70;z+=7)box(s,0,.013,z,.085,.018,2.15,stripe);
   const wire=standard(0x293738);
   for(const z of [7,27,49])for(let j=0;j<3;j++){
     const points=[];for(let k=0;k<=12;k++){const x=-7.1+k*14.2/12;points.push(V(x,7.6+j*.23-1.25*Math.sin(Math.PI*k/12),z+j*.4));}
@@ -384,17 +388,17 @@ function relay(s,c,r){
   // Low intensity real practicals: do not wash away the painted LEDs.
   for(const [x,y,z,col] of [[4.7,2.4,4.43,0x73af7b],[2.55,2.6,4.59,0x84b896],[.48,1.65,4.66,0x64b9cf]]){const p=new T.PointLight(col,.44,3.2,2);p.position.set(x,y,z);s.add(p);}
   // left side of the room: battery rack + toolbox shelf, rotated to face the bench.
-  const g=new T.Group();g.position.set(5.85,0,.25);g.rotation.y=-Math.PI/2;s.add(g);
+  const g=new T.Group();g.position.set(5.85,0,1.8);g.rotation.y=-Math.PI/2;s.add(g);
   box(g,0,1.12,0,2.0,2.24,1.05,[painted('batterySide'),painted('batterySide'),steel,steel,steel,painted('batteryFace')]);
-  const shelf=new T.Group();shelf.position.set(5.9,0,-2.9);shelf.rotation.y=-Math.PI/2;s.add(shelf);
+  const shelf=new T.Group();shelf.position.set(5.9,0,-.9);shelf.rotation.y=-Math.PI/2;s.add(shelf);
   box(shelf,0,1.38,0,1.45,2.76,.78,[painted('shelfSide'),painted('shelfSide'),steel,steel,steel,painted('shelfFace')]);
   // A real wooden workbench with the painted kit's tool-covered horizontal
   // surface and upright pegboard. Solid legs leave the cable runs visible.
-  const bx=.65,bz=-.60,bw=4.3,bd=1.55;
+  const bx=-1.85,bz=.15,bw=3.95,bd=1.55;
   box(s,bx,1.13,bz,bw,.15,bd,[wood,wood,painted('benchTop',0xc9c0aa),wood,wood,painted('benchFront',0xc3b8a5)]);
   for(const x of [bx-bw*.44,bx+bw*.44])for(const z of [bz-bd*.39,bz+bd*.39])box(s,x,.54,z,.18,1.08,.18,wood);
   box(s,bx+.90,.79,bz-.12,1.4,.40,.92,wood);box(s,bx+.9,.79,bz-.60,1.38,.38,.07,painted('benchFront'));
-  box(s,bx,1.61,bz+bd*.45,bw*.85,.85,.08,[wood,wood,wood,wood,wood,painted('pegboard',0xc1b9ac)]);
+  box(s,bx,1.48,bz+bd*.45,bw*.85,.59,.08,[wood,wood,wood,wood,wood,painted('pegboard',0xc1b9ac)]);
   // Small pieces of clutter add physical height over the original painted tools.
   const caseMat=textured('rustSteel',0xbfc4c0);
   box(s,bx-.48,1.35,bz+.12,.68,.30,.48,caseMat);box(s,bx-.48,1.51,bz+.10,.51,.025,.34,dark);
@@ -402,7 +406,7 @@ function relay(s,c,r){
   for(let k=0;k<4;k++){const o=box(s,bx+1.35+k*.018,1.22+k*.023,bz-.13,.46,.027,.34,standard(k%2?0xb0a995:0x7f8074));o.rotation.y=(k-2)*.09;}
   rod(s,V(bx+1.7,1.23,bz+.43),V(bx+1.62,1.78,bz+.43),.035,steel);rod(s,V(bx+1.62,1.78,bz+.43),V(bx+1.12,2.04,bz+.23),.036,steel);
   const shade=mesh(s,new T.ConeGeometry(.21,.27,16,1,true),steel,bx+1.12,1.99,bz+.23);shade.rotation.z=Math.PI;
-  lamp(s,bx+1.12,1.86,bz+.23,0xe6b67a,.46,1.25,5);
+  lamp(s,bx+1.12,1.86,bz+.23,0xe6b67a,.58,2.0,5);
   // Lower stairs remain a background cue, not the subject.
   for(let i=0;i<9;i++)box(s,-5.2,.14+i*.19,4.65+i*.19,1.65,.28+i*.38,.32,wall);
   rod(s,V(-4.25,.9,4.4),V(-4.25,2.65,6.4),.045,steel);
@@ -411,8 +415,8 @@ function relay(s,c,r){
     const x=1.6+k*.16,pts=[V(x,.045,4.5),V(x+rand(r,-.5,.5),.05,3.6),V(.55+k*.10,.045,2.6),V(1.1+k*.1,.05,1.45),V(.8+k*.13,.04,.32),V(.9+k*.12,.045,-1.1)];
     mesh(s,new T.TubeGeometry(new T.CatmullRomCurve3(pts),36,.025+(k%3)*.008,6,false),standard(k===3?0x614034:0x1a2327));
   }
-  const fill=new T.PointLight(0x9eb8c9,.72,12,2);fill.position.set(-2,3.75,-2);s.add(fill);
-  const ceiling=basic(0x857c63);box(s,0,4.04,1.2,1.2,.075,.18,ceiling);const warm=new T.PointLight(0xd0ab7c,.64,10,2);warm.position.set(0,3.75,1.2);s.add(warm);
+  const fill=new T.PointLight(0x9eb8c9,1.15,12,2);fill.position.set(-2,3.2,-1.5);s.add(fill);
+  const ceiling=basic(0x857c63);box(s,0,4.04,1.2,1.2,.075,.18,ceiling);const warm=new T.PointLight(0xd0ab7c,.91,10,2);warm.position.set(0,3.75,1.2);s.add(warm);
 }
 async function sighting(s,c,r,water,tod){
   // Instantiate the actual Map 3 geometry and its authored valley fog,
@@ -444,7 +448,15 @@ async function sighting(s,c,r,water,tod){
     }o.visible=false;
   }
   cliff.update(24,c.position,s.fog.color,wx,clock);
-  for(const o of group.children){if(o.isPoints&&o.material?.color){o.material.opacity*=.48;o.material.size*=.72;}}
+  for(const o of group.children){
+    if(o.isPoints&&o.material?.color){o.material.opacity*=.58;o.material.size*=.80;}
+    // The authored rope anchor (not the new guardrail) stands right beside the eye.
+    // Reuse the same dark weathered steel surface in this tool-only composition.
+    if(o.isMesh&&o.geometry?.type==='BoxGeometry'&&Math.abs(o.position.x-5.2)<.02&&o.position.z>-.8&&o.position.z<2&&o.position.y>.4&&o.position.y<1.2){
+      o.material=painted('rustSteel',o.position.y>.8?0x9da09a:0x717d7b);
+    }
+    if(o.isSprite&&Math.abs(o.position.x+3)<.01&&Math.abs(o.position.z+239)<.01){o.material.opacity=.44;o.scale.set(3.4,3.4,1);}
+  }
   // Add the requested rusted rail at the actual ledge lip. Keep its
   // center low enough that the valley remains the subject.
   const rust=painted('rustSteel',0x9da39e),steel=painted('rustSteel',0x899b9e);
@@ -495,9 +507,9 @@ window.renderJournalScene=async function(name){
     u.uWindSpeed.value=.2;u.uCloudOffset.value.set(.11,.08);
     const sky=createSky(T,u);sky.position.copy(camera.position);s.add(sky);
   }
-  s.add(new T.HemisphereLight(cfg.indoor?0x91a6b2:tod.skyHex,cfg.indoor?0x34434a:tod.gndHex,cfg.indoor?.66:tod.hemiI*(cfg===CFG.city?1.52:1.22)));
+  s.add(new T.HemisphereLight(cfg.indoor?0x91a6b2:tod.skyHex,cfg.indoor?0x34434a:tod.gndHex,cfg.indoor?.66:tod.hemiI*(cfg===CFG.city?2.18:1.22)));
   if(!cfg.indoor){
-    const key=new T.DirectionalLight(tod.sunHex,tod.sunI*(1-cfg.cloud*.57));key.position.copy(V(...tod.lightDir).multiplyScalar(60));s.add(key);const fill=new T.DirectionalLight(0xa4c4db,cfg===CFG.city?.52:.28);fill.position.set(-9,12,-18);s.add(fill);
+    const key=new T.DirectionalLight(tod.sunHex,tod.sunI*(1-cfg.cloud*.57));key.position.copy(V(...tod.lightDir).multiplyScalar(60));s.add(key);const fill=new T.DirectionalLight(0xa4c4db,cfg===CFG.city?.87:.28);fill.position.set(-9,12,-18);s.add(fill);
   }
   const water=waterSystem(s,camera);await setups[name](s,camera,r,water,tod);atmosphere(s,camera,cfg,r,tod);
   s.updateMatrixWorld(true);water.render();
@@ -507,7 +519,7 @@ window.renderJournalScene=async function(name){
   const ctx=output.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(renderer.domElement,0,0,W,H);
   const frame=ctx.getImageData(0,0,W,H);const base=new Uint8ClampedArray(frame.data);applyPolaroidFilter(frame.data,W,H,cfg.seed);
   // Retain the production film character, but blend only 23% of its heavy vignette/grain.
-  for(let k=0;k<base.length;k+=4){frame.data[k]=base[k]*.77+frame.data[k]*.23;frame.data[k+1]=base[k+1]*.77+frame.data[k+1]*.23;frame.data[k+2]=base[k+2]*.77+frame.data[k+2]*.23;}
+  for(let k=0;k<base.length;k+=4){const gain=cfg===CFG.city?1.13:cfg===CFG.relay?1.07:1;frame.data[k]=(base[k]*.77+frame.data[k]*.23)*gain;frame.data[k+1]=(base[k+1]*.77+frame.data[k+1]*.23)*gain;frame.data[k+2]=(base[k+2]*.77+frame.data[k+2]*.23)*gain;}
   ctx.putImageData(frame,0,0);const pixels=frame.data;let lo=255,hi=0;for(let i=0;i<pixels.length;i+=4){const v=(pixels[i]+pixels[i+1]+pixels[i+2])/3;lo=Math.min(lo,v);hi=Math.max(hi,v);}
   if(hi-lo<20)throw Error('Blank or low-contrast capture: '+name);
   const png=output.toDataURL('image/png');dispose(s);target.dispose();water.target.dispose();return png;

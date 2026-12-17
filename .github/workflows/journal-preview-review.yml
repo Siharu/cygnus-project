@@ -2,8 +2,12 @@ name: Journal perspective review
 on:
   push:
     branches: [work/journal-perspective-review-2026-12-17]
+    paths:
+      - 'tools/journal_scenes.js'
+      - '.github/workflows/journal-preview-review.yml'
 permissions:
-  contents: read
+  contents: write
+  actions: read
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -22,7 +26,21 @@ jobs:
           node --check tools/journal_scenes.js
           node --check tools/render_journal_scenes.mjs
           JOURNAL_OUT="$PWD/review/journal" node tools/render_journal_scenes.mjs sighting city relay
-          node tools/journal_live_reference.mjs --shots review/live-city
+      - uses: actions/download-artifact@v4
+        with:
+          name: journal-perspective-review
+          run-id: 49973084809
+          github-token: ${{ github.token }}
+          path: previous-review
+      - name: Stage exact preview PNGs on isolated branch
+        run: |
+          cp previous-review/journal/{station,silvan}.png assets/game/journal/
+          cp review/journal/{sighting,city,relay}.png assets/game/journal/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/game/journal/{station,silvan,sighting,city,relay}.png
+          git commit -m "art: stage reviewed journal preview images"
+          git push origin HEAD:work/journal-perspective-review-2026-12-17
       - uses: actions/upload-artifact@v4
         if: always()
         with:
