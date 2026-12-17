@@ -18,6 +18,8 @@ import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_ex
 import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 import { loadImage } from './safe_img.js';
+import { loadArchitecture, createModularBuilding, selectArchitecture, fitArchitecture } from './city_modular.js';
+import { registerShadowCaster } from '../env/object_shadows.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -48,6 +50,7 @@ export async function buildCity(ctx, progress = () => {}) {
   // everything that can fail has loaded: only now is anything added to the world
   for (const k in CAT) { img[k] = straighten(retouch(img[k], k), k); if (++done % 12 === 0) await frame(); }
   progress(.64, 'Drawing the shadows in…');
+  const architecture = await loadArchitecture(T);
   const TX = {};
   const tex = (k, flip) => {
     const id = k + (flip ? '~' : ''); if (TX[id]) return TX[id];
@@ -99,13 +102,33 @@ export async function buildCity(ctx, progress = () => {}) {
   }
 
   // ---------- buildings ----------
-  const lots = [];
-  function building(k, x, z, flip, lit) {
+  const lots = [], modularMeshes = [];
+  let modularReleases = [];
+  function building(k, x, z, flip, lit, allowModular = true) {
     const { m, w, h } = dims(k);
     let a = m.a * w, b = m.b * w; if (flip) [a, b] = [b, a];
     // lot lines (see city_layout.js): push that side of the footprint against the line
     if (typeof x === 'string') x = +x.slice(1) + (x[0] === 'e' ? -a / 2 : a / 2);
     if (typeof z === 'string') z = +z.slice(1) + (z[0] === 's' ? -b / 2 : b / 2);
+    // Keep the seeded street plan, collider and story positions exactly where they were.
+    // Outer districts are classified by their original block; the named POIs and
+    // authored luminous windows remain the original sprites.
+    const district = E.blocks.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)?.kind;
+    const id = allowModular ? selectArchitecture(k, district, lit, GLARE[k]) : null;
+    const mesh = id && architecture.has(id) ? createModularBuilding(T, architecture, id, fitArchitecture(id, a, b, flip, h)) : null;
+    if (mesh) {
+      const height = mesh.userData.meshHeight, screenH = height * .8165 + (a + b) * .4082;
+      mesh.position.set(OX + x, 0, OZ + z);
+      // SPR supplies the existing map visibility, lighting and dither fade.
+      // An empty legacy key skips the billboard-shadow proxy: this is a real
+      // mesh registered once with the object-shadow system instead.
+      Object.assign(mesh.userData, { x: OX + x, z: OZ + z, w: (a + b) * .7071, h: screenH, c: (a + b) * .2041 / screenH, ax: .5, mat: mesh.material, key: '', city: true });
+      sc.add(mesh); SPR.push(mesh); modularMeshes.push(mesh); fadeable(mesh);
+      sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
+      shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: height, rect: 1 });
+      if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b });
+      return;
+    }
     const c = (a + b) / 2 * .4082 / h + m.gap;
     const s = sprite(k, x, z, h, w, flip ? 1 - m.ax : m.ax, c, Math.abs(a - b) / 2, flip);
     fadeable(s);
@@ -122,7 +145,7 @@ export async function buildCity(ctx, progress = () => {}) {
   }
   for (const [k, x, z, f, lit] of L.BUILDINGS) building(k, x, z, !!f, lit);
   for (const [k, x, z, f, lit] of E.buildings) building(k, x, z, !!f, lit);
-  for (const [k, x, z, f] of E.backdrop) { if (CAT[k].axis) plane(k, x, z); else building(k, x, z, !!f); }
+  for (const [k, x, z, f] of E.backdrop) { if (CAT[k].axis) plane(k, x, z); else building(k, x, z, !!f, null, false); }
   progress(.68, 'Counting windows…'); await frame();
 
   // ---------- fences, walls, the sign: upright planes in the world, so they sort correctly along their length ----------
@@ -415,7 +438,15 @@ export async function buildCity(ctx, progress = () => {}) {
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
     amb: [.66, .64, .8], fog: 0x1d1d2e, fogD: .0128,
     air: { shelter: 1, hiss: 1.3, patter: .75, roar: 1, wind: .9 },     // hard streets: a brighter hiss
-    setVisible(v) { grp.visible = v; },
+    setVisible(v) {
+      grp.visible = v;
+      if (v && !modularReleases.length) modularReleases = modularMeshes.map(mesh => registerShadowCaster(mesh, { dynamic: false }));
+      if (!v) {
+        for (const release of modularReleases) release();
+        modularReleases = [];
+        for (const mesh of modularMeshes) mesh.visible = false;
+      }
+    },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
       // air, haze and sound change with the ground: close green forest -> hard open streets
