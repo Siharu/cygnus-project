@@ -1,5 +1,9 @@
 # Current handoff — feature/env-bundle
 
+## Loading and cloud motion
+
+CLOUD_TEMPO in src/env/cloud_field.js scales title and gameplay drift to 80%. Perspective cameras suppress moon shaft sprites because the ground gap sampler cannot resolve visible sky edges. Keep moon scattering in the sky shader. The startup still is a capture of the relay title scene with a closer camera. The CSS shutter exits when the menu is ready and skips motion under prefers-reduced-motion. Checked desktop boot, portrait reduced motion, cloudy map 6 at 00:30 and 307 unit tests.
+
 ## Daytime sky
 
 The shared dome in src/station/city_sea.js now uses the same curved projection across the day-night transition. Wind moves the banks. Directional shading, fine edges and optical thickness separate cool cloud interiors from lit contours. Gameplay defocus is reduced on distant sky in src/env/light.js. The ground shadow field still uses the underlying shared cloud sampler. Small visual folds do not cast individual shadows. This supersedes the night-only projection note below.

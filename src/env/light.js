@@ -626,7 +626,9 @@ export function createLightSystem() {
      */
     updateShafts(dt, t, { env, outd, view, map, cam, pv, P, zn, SHAFT, NATM, cdir }) {
       if (!SHAFT || !SHAFT.length) return;
-      const base = state.shaftBase;
+      // Ground gaps cannot tell whether the visible moon has a cloud edge.
+      // In sky views let the dome alone scatter moonlight through its banks.
+      const base = view > 0 && env.key?.body === "moon" ? 0 : state.shaftBase;
       const lx = state.dir.x, ly = state.dir.y, lz = state.dir.z;
       const sr = state.shaftColor[0], sg = state.shaftColor[1], sb = state.shaftColor[2];
       const ce = cam.matrixWorld.elements;

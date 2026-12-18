@@ -150,3 +150,15 @@ test('map 5 at midnight: the beam axis intersects the visible moon within one pi
     assert.ok(Math.abs(error * px) < 1);
   }
 });
+
+test('a moon in a perspective sky clears stale shaft sprites even with a ground gap', () => {
+  const light = createLightSystem();
+  light.state.shaftBase = .8;
+  const s = { visible: true, material: { opacity: .12 } };
+  light.updateShafts(.016, 0, {
+    env: { key: { body: 'moon' } }, view: 1, outd: true, map: 6,
+    cam: { matrixWorld: { elements: cam() } }, SHAFT: [{ s }], NATM: 1
+  });
+  assert.equal(s.visible, false);
+  assert.equal(s.material.opacity, 0);
+});

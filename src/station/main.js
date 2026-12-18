@@ -679,7 +679,7 @@ async function openTitle(){
   if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.amb||aud.mg);aud.env?.setActive(false)}
   const t=await mod.buildTitle({T,IM,META});if(st){t.dispose();return}TITLE=t;document.body.classList.add('titling')
  }catch(e){console.warn('title scene',e)}
- try{const m=await import('./title_menu.js');if(st)return;$('ov').classList.add('live');$('ovs').remove();$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH})}
+ try{const m=await import('./title_menu.js');if(st)return;$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH});m.revealTitle()}
  catch(e){console.warn('menu',e);$('ovs').textContent='Click to begin';$('ov').addEventListener('click',start)}}
 function titleFrame(dt,t){WX.update(dt,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(0,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
  pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.uAir.value.x=0;pu.ck.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;

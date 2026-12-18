@@ -4,7 +4,7 @@
 // Contract frozen in docs/ENV_CONTRACT.md (ATMOSPHERE_PLAN.md §3.1 & §10).
 // Pure ES module: works in browser and Node.js without Three.js; zero per-frame allocations.
 
-import { cfFbm, octavesForTier } from './cloud_field.js';
+import { CLOUD_TEMPO, cfFbm, octavesForTier } from './cloud_field.js';
 import { rotateDomeDir } from '../station/day_night.js';
 import { getMapEnv, getInteriorEnv, resolveInteriorId } from './maps_env.js';
 import { updateExposure } from './exposure.js';
@@ -122,7 +122,7 @@ export const ENV = {
   cloud: {
     coverage: 0.1,
     density(u, v, t = cloudTime) { return _cloudDensityImpl(u, v, t); },
-    speed: 0.022,
+    speed: 0.022 * CLOUD_TEMPO,
     offsetX: 0, offsetZ: 0,
     dirx: 1,
     dirz: 0,
@@ -355,7 +355,7 @@ export function updateEnv(dt, t, ctx = null) {
 
   // ---- Cloud ----
   ENV.cloud.coverage = cloudCov;
-  ENV.cloud.speed = 0.008 + 0.014 * Math.min(4, windSpeed);
+  ENV.cloud.speed = CLOUD_TEMPO * (0.008 + 0.014 * Math.min(4, windSpeed));
   ENV.cloud.dirx = wdx;
   ENV.cloud.dirz = wdz;
   mixRgb(_nUnder, _dUnder, dayK, ENV.cloud.underlit);

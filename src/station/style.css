@@ -108,7 +108,7 @@ canvas{display:block;position:fixed;inset:0}
 #tp button.on{background:#5c431b;color:#fff}#tp button.warn{background:#6b2a1c;color:#fff}
 #tp .keygrid{display:flex;flex-direction:column;gap:4px;margin:4px 0 8px}#tp .keyrow{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px dotted #5d584855;padding:2px 0}#tp .keyrow button{margin:0;min-height:26px;padding:2px 8px;font-size:14px}#tp .rebind-msg{color:#e0865a}
 #tp dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}#tp dt{color:#e8dfc8}#tp dd{margin:0}
-#ovs{margin-top:4vh;color:#a9b4b8}
+
 #foot{position:absolute;left:max(5vw,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));margin:0;font:11px TSilk,monospace;color:#7e888c;text-shadow:0 1px 0 #000}
 .ov:has(#tp:not([hidden])) #foot{display:none}
 @media(max-height:520px){.ov{padding-top:12px}#menu{margin-top:8px}#menu button{min-height:34px;font-size:19px}#foot{left:auto;right:84px}#tp h2{font-size:13px}}
@@ -121,15 +121,52 @@ body.pen-cursor-on,body.pen-cursor-on *{cursor:none!important}
 .devbox .pen{display:block;width:20px;height:20px;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA1ElEQVR4nO2VsQ3CMBQFHwgQS2QEUqOsgcQSlHSpER1bUCHRsAISUMMILIGgcKoHxIrBBJtvrFyb5Nt3thSgwTN5mqk8zZTpefuXm6mi5WuwyXp+3JXWjK/Aq/N+hiXiKXBYTUvmm9m+8r347oBursMSujkRL9Cp++E7c2IyJ+IFPr4DtubD8cJq9v8UcG1Owi/gy5yEV6Db6ysA2C4nVgPqmpNwCxBTiW/NiXgB47/gfFoDAJLBCMCjhCtzIl7gbsOzpzlhAXK7XiIvoOPaWEe8QEMBbedD47KRLlkAAAAASUVORK5CYII=) center/contain;image-rendering:pixelated}
 body textarea,body input[type=text],body.pen-cursor-on textarea,body.pen-cursor-on input[type=text]{cursor:text!important}
 
-/* Removed with #ovs as soon as the title menu is ready. */
-#ovs svg{display:block;position:absolute;width:min(90vw,210vh);bottom:14vh;left:50%;transform:translateX(-50%);pointer-events:none}
-#ovs .needle{transform:translateX(689px);animation:tuneDial 4.8s ease-in-out infinite alternate}
-#ovs .carrier{animation:carrierPulse 1.8s ease-in-out infinite alternate}
-@keyframes tuneDial{0%{transform:translateX(34px)}43%{transform:translateX(450px)}70%,84%{transform:translateX(689px)}100%{transform:translateX(910px)}}
-@keyframes carrierPulse{from{opacity:.14}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){#ovs .needle,#ovs .carrier{animation:none}}
-@media(max-height:520px){#ovs svg{width:min(90vw,165vh);bottom:12vh}}
-
+/* First frame is a close camera on the game's relay valley at midnight. */
+.ov:not(.live) > header,.ov:not(.live) #foot{visibility:hidden}
+#ovs{
+  position:fixed;inset:0;z-index:4;isolation:isolate;overflow:hidden;
+  display:grid;align-items:center;padding:8vw;color:#f2e9cf;
+  background:#050912;font:18px TPix,monospace;overflow-wrap:anywhere
+}
+.relay-view{
+  position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,#030710e6,transparent 67%),
+    linear-gradient(0deg,#020610e6,transparent 37%,transparent 78%,#03081670),
+    url(/assets/relay-night.webp) 72% 40% / cover;
+  animation:relayApproach 28s ease-in-out infinite alternate
+}
+.relay-copy{margin-top:-4vh;text-shadow:0 3px 12px #03060c}
+.relay-series,.relay-status{
+  display:flex;gap:1.2em;align-items:center;color:#adc6cd;
+  font:clamp(10px,1.05vw,16px) TSilk,monospace;letter-spacing:.2em
+}
+.relay-series svg{width:5em;color:#ffd295;filter:drop-shadow(0 0 6px #ff985b66)}
+.relay-name{
+  margin-top:3vh;font:700 min(7.2vw,13vh)/.87 TPix,monospace;
+  text-transform:uppercase;letter-spacing:-.035em;text-shadow:0 .055em #101622,0 4px 30px #0009
+}
+.relay-status{position:absolute;bottom:max(8vh,env(safe-area-inset-bottom));left:8vw;letter-spacing:.14em}
+.relay-status svg{width:clamp(92px,11vw,175px);color:#ffc37b}
+.relay-status path{opacity:.32}
+.relay-status use{stroke-dasharray:62 295;animation:relayScan 2.6s linear infinite}
+.ov.live #ovs{pointer-events:none;animation:relayExit .85s cubic-bezier(.65,0,.3,1) forwards}
+.ov.live .relay-copy,.ov.live .relay-status{animation:relayFade .32s ease-in forwards}
+@keyframes relayApproach{to{transform:scale(1.07)}}
+@keyframes relayScan{from{stroke-dashoffset:62}to{stroke-dashoffset:-295}}
+@keyframes relayFade{to{opacity:0;transform:translateY(-8px)}}
+@keyframes relayExit{
+  0%,22%{clip-path:inset(0);opacity:1}
+  78%{clip-path:inset(49.7% 0);opacity:.94}
+  100%{clip-path:inset(50% 0);opacity:0}
+}
+@media(max-aspect-ratio:1/1){
+  .relay-copy{align-self:start;margin-top:4vh}
+  .relay-name{font-size:12vw}
+  .relay-view{background-position:center,center,80% 50%}
+}
+@media(prefers-reduced-motion:reduce){
+  #ovs *, .ov.live #ovs{animation:none!important}
+}
 /* The game canvas is prepended before this layer. HUD and controls stay above it. */
 #cinema-bars{display:none}
 body.cinematic-bars:not(.titling) #cinema-bars{

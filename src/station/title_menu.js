@@ -6,6 +6,13 @@ import { renderAllSettingsSections, applySettingAction, handleRebindKeydown, fsE
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// Let the live scene render beneath the departing still. Never hold up input.
+export function revealTitle() {
+  const loading = document.getElementById('ovs');
+  document.getElementById('ov').classList.add('live');
+  Promise.allSettled(loading.getAnimations().map(a => a.finished)).then(() => loading.remove());
+}
+
 export function createTitleMenu({ game, start, touch }) {
   const ov = document.getElementById('ov'), nav = document.getElementById('menu'), panel = document.getElementById('tp'), title = document.getElementById('gt');
   let view = null, from = null, over = false, timer = 0;
