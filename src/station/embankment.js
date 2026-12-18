@@ -44,6 +44,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
 
   // shared atmospheric sky dome (level horizon, facing -Z)
   const u = createSkyUniforms(T, {
+    uRoadWet: { value: 0 },
     uDull: { value: 0 },
     uSky: { value: new T.Matrix3() },
     uLightW: { value: new T.Vector3(0.45, 0.35, -0.82) },
@@ -72,17 +73,34 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
     'attribute float road,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz;void main(){rd=road;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
  vec3 g=mix(vec3(.2,.43,.05),vec3(.52,.7,.09),fb(p*.07));g=mix(g,vec3(.66,.68,.16),smoothstep(.52,.75,fb(p*.19+4.))*.55);
  g*=1.+(n(p*vec2(11.,5.))-.5)*.55*fade+(n(p*2.3)-.5)*.22;
  g=mix(g,vec3(.17,.34,.06),smoothstep(.58,.72,fb(p*vec2(.028,.07)+13.))*smoothstep(14.,30.,a)*.75);
- float peb=n(p*9.),pe2=n(p*23.);
- vec3 gr=mix(vec3(.44,.34,.24),vec3(.62,.51,.37),fb(p*.8));gr*=1.+((peb-.5)*.6+(pe2-.5)*.45)*fade;
- gr+=vec3(.25,.22,.17)*step(.78,pe2)*fade;gr*=1.-.2*smoothstep(.55,.15,abs(a-1.25));
- float edge=(fb(p*1.7)-.5)*1.1,onr=1.-smoothstep(${RW}-.35,${RW}+.25,a+edge);
- float crown=smoothstep(.5,.1,a)*smoothstep(.5,.65,fb(p*1.1+2.));
- vec3 c=mix(g,gr,onr);c=mix(c,g*.8,crown*.6*onr);
+ // Long patches of straw and dark tussocks follow the bank.
+ float swath=n(p*vec2(.28,.62)+n(p*.16)*2.);
+ float straw=smoothstep(.55,.81,swath+.18*(n(p*4.)-.5));
+ g=mix(g,vec3(.54,.51,.23),straw*.39);
+ g*=.85+.25*swath+.13*fade*(n(p*vec2(16.,6.))-.5);
+
+ // Compacted wheel paths hold moisture. Loose stones collect between them.
+ float wander=.19*sin(p.y*.36)+.23*(n(vec2(p.y*.36,4.))-.5);
+ float track=abs(abs(rd+wander)-1.14);
+ float grit=n(p*9.);
+ float rut=1.-smoothstep(.09,.47,track+.16*(grit-.5));
+ float fines=n(p*vec2(12.,3.));
+ float micro=1.-smoothstep(11.,30.,d);
+ vec3 gr=mix(vec3(.38,.31,.25),vec3(.60,.51,.40),fb(p*.8));
+ gr*=1.+(grit-.5)*.46*fade+(fines-.5)*.24*fade;
+ float stone=smoothstep(.63,.85,n(p*17.));
+ float shade=smoothstep(.63,.85,n(p*17.+vec2(.31,.48)));
+ gr+=vec3(.12,.11,.10)*(stone-shade)*micro*(1.-.72*rut);
+ gr*=1.-(.10+.18*uRoadWet)*rut*fade-.09*uRoadWet;
+ float edge=(fb(p*1.7)-.5)*1.35+.25*(grit-.5);
+ float onr=1.-smoothstep(${RW}-.45,${RW}+.26,a+edge);
+ float crown=(1.-smoothstep(.06,.65,abs(rd+wander)))*smoothstep(.45,.7,fines*.32+.68*swath);
+ vec3 c=mix(g,gr,onr);c=mix(c,g*.81,crown*.68*onr);
  // Slope shading follows the live light direction
  vec3 N=normalize(vec3(-sx,1.,-sz));
  float slopeLit=clamp(dot(N,normalize(uLightW)),0.,1.);
@@ -120,6 +138,14 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
   for (let i = 0; i < 2600; i++) { const z = Z_START + 8 - Math.pow(R(), 1.6) * 130, side = R() < .5 ? -1 : 1, off = RW + .15 + Math.pow(R(), 1.8) * 9;
     tufts.push([roadX(z) + side * off, z, rr(.16, .42)]); }
   for (let i = 0; i < 140; i++) { const z = rr(-90, 30), side = R() < .5 ? -1 : 1; edge.push([roadX(z) + side * rr(RW + 3, 22), z, rr(.4, .9)]); }
+  // Separate seed keeps the original tree and flower placements stable.
+  const verge = mulberry(613);
+  for (let i = 0; i < 165; i++) {
+    const z = Z_START - verge() * 125, side = verge() < .5 ? -1 : 1;
+    const x = roadX(z) + side * (RW + .12 + verge() ** 2 * 12);
+    for (let j = 0; j < 6; j++)
+      tufts.push([x + verge() - .5, z + verge() * 2 - 1, .24 + verge() * .43]);
+  }
   cards('fol_tall_wild_grass', tufts.sort((a, b) => a[1] - b[1]), [1.5, 1.7, .6], .05);
   cards('fol_white_wildflower_patch', edge.filter((_, i) => i % 4 === 0), [1.25, 1.35, .9], .03);
   cards('fol_low_wide_bush', edge.filter((_, i) => i % 4), [1.2, 1.45, .6], .03, true);
@@ -140,6 +166,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
     skyYaw: SKY_YAW,
     shadowCasters: shCast,
     reset() {},
+    surfaceAt(x, z) {
+      const d = Math.abs(x - OX - roadX(z - OZ));
+      return d < RW - .24 ? 'gravel' : d < RW + .26 ? 'earth' : 'grass';
+    },
     elev(x, z) { return groundY(x - OX, z - OZ); },
     col(o) { const c = OX + roadX(o.z - OZ); o.x = Math.max(c - WALK, Math.min(c + WALK, o.x)); },
     pose(P, pos, tgt) {
@@ -149,6 +179,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
     },
     update(t, cam, W, tod = null, fog = null) {
       syncSkyUniforms(u, tod, W, t, fog);
+      u.uRoadWet.value = W.wet ?? W.rain;
       u.uDull.value = Math.min(1, Math.max(0, (W.cloud - .55) * 1.8, W.rain));
       if (tod) {
         tod.dirForYaw(tod.lightDir, SKY_YAW, u.uLightW.value);

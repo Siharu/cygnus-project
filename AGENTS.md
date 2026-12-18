@@ -1,5 +1,6 @@
 # AGENTS.md — start here
 
+> Ground and footsteps are under local review. Wildlife is paused. See PROGRESS_STATUS.md for map coverage.
 > Review layered skies and outdoor emission with tools/sky_layers.json. Read PROGRESS_STATUS.md first. Hold the push for user review.
 
 > Startup uses assets/relay-night.webp and revealTitle in title_menu.js. Keep the loading still independent of WebGL boot. Read PROGRESS_STATUS.md for cloud tempo and moonlight changes.

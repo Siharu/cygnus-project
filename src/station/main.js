@@ -19,6 +19,7 @@ import { createCompass } from './compass.js';
 import { createWeather } from './weather.js';
 import { createLighting } from './lighting.js';
 import { moisture } from '../env/moisture.js';
+import { createFootfalls } from '../env/footfalls.js';
 import { groundUniforms, updateGroundAir } from '../env/ground_air.js';
 import { createWet } from './wet.js';
 import { createCompanion } from '../../assets/companion/companion.js';
@@ -486,8 +487,8 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
 // sound effects live in sfx.js; these route them through the Effects bus under master gain
 const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,live:()=>!muted&&st==1,quiet:()=>!muted});
 const{sfx,breathSfx}=SND;
-const surface=()=>pickSurface({room:IN,building:BQ,map:MAP,zone:MAP==0&&IN<0?zoneW(P.x,P.z,0):null,cityZ:CITY?P.z-CITY.origin.z:null});
-const footstep=(run,sneak)=>SND.footstep(run,sneak,{surface:surface(),indoor:IN>=0,wet:WX.wet>.45||MAP==5});
+const surface=()=>(IN<0&&zone(MAP)?.surfaceAt?.(P.x,P.z))||pickSurface({room:IN,building:BQ,map:MAP,zone:MAP==0&&IN<0?zoneW(P.x,P.z,0):null,cityZ:CITY?P.z-CITY.origin.z:null});
+const steps=createFootfalls(T,sc),footstep=(run,sneak)=>steps.contact(P,MAP,IN,zone(MAP),surface(),run,sneak,ENV,SND);
 const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  const open=(x,z)=>!sol.some(s=>Math.abs(x-s.x)<s.rx+.5&&Math.abs(z-s.z)<s.rz+.5)&&!circ.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.5);
  const H={frogs:[],birds:[],squirrels:[],eyes:[],moths:LT.filter(l=>!l.dyn).map(l=>({x:l.x,y:l.y||2.4,z:l.z}))};
@@ -932,6 +933,7 @@ function anim(dt,t){
  TOD.update(CINE?0:dt,WX);
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg});
  updateGroundAir(T,st===1&&G.ui.screen!=='map'?dt:0,ENV,MAP);
+ steps.update(st===1?dt:0,MAP,IN);
  IMOOD.compute(dt,t,ENV,P);
  const look=TOD.mapLook(MAP,WX,_look);
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);

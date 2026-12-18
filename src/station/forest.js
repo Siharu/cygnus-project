@@ -448,6 +448,9 @@ void main(){
       if (blockedAt(lx, lz)) { if (!blockedAt(lx, prev.z)) lz = prev.z; else if (!blockedAt(prev.x, lz)) lx = prev.x; else { lx = prev.x; lz = prev.z; } }
       o.x = OX + lx; o.z = OZ + lz; prev.x = lx; prev.z = lz;
     },
+    surfaceAt(x, z) {
+      return onDeck(x - OX, z - OZ) ? 'board' : 'earth';
+    },
     elev(x, z) { const b = onDeck(x - OX, z - OZ); if (!b) return 0; const [, v] = bridgeFrame(b, x - OX, z - OZ); return .3 * Math.min(1, Math.max(0, (b.half + 1.2 - Math.abs(v)) / 1.2)); },
     riverDist: (x, z) => Math.max(0, riverD(x - OX, z - OZ)),
     landmarkZones: microLandmarks.zones,

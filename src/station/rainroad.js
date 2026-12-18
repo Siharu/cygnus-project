@@ -278,6 +278,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     skyYaw: SKY_YAW,
     air: { shelter: .62, hiss: .55, patter: 1.9, roar: .6, wind: .6, splash: [OX - 16, OZ - 112, OX + 16, OZ + 32] },   // under the canopy: less falls, and it drums on the leaves
     reset() {},
+    surfaceAt(x, z) {
+      const d = Math.abs(x - OX - roadX(z - OZ));
+      return d < RW ? 'wet' : d < RW + .55 ? 'gravel' : 'grass';
+    },
     elev(x, z) { return groundY(x - OX, z - OZ); },
     col(o) { const c = OX + roadX(o.z - OZ); if (o.x > c + WALK) o.x = c + WALK; else if (o.x < c - WALK) o.x = c - WALK; },
     pose(P, pos, tgt) {   // behind the drifter and above the road, looking up the slope as it bends: the view leans toward the next stretch

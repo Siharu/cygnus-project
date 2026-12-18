@@ -1,5 +1,11 @@
 # Current handoff — feature/env-bundle
 
+## Ground and footsteps (local review)
+
+Map 6 has worn gravel, wet tracks and clustered verges. Maps 1, 4, 5 and 6 supply surfaceAt in world coordinates to the existing step sounds. Other maps retain pickSurface. Outdoor marks use src/env/footfalls.js and the existing gait beat. Skip bridges, interiors and climbing. Wildlife deferred.
+
+312 tests passed. Chromium map 6 at 18.25 cloudy and 15 rain with movement passed. Check print visibility away from the exit prompt and listen across surface boundaries on hardware. Hold push.
+
 ## Layered skies and outdoor emission
 
 Review locally before pushing. Run `node tools/env_benchmark.mjs --studio tools/sky_layers.json --shots /tmp/layers` against localhost port 3000. Compare the road in clear weather, sunset, afterglow and storm, then the station and city at night. Low tier skips ice and middle sheets. The sky uses wind-driven procedural shells, not physical cloud simulation. The lower cloud shadow sampler remains unchanged.

@@ -275,6 +275,11 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     objects,
     spawn: { x: OX + trailX(24), z: OZ + 24 },
     spawnEnd: { x: OX + trailX(-92), z: OZ - 92 },       // arriving back from the forest
+    surfaceAt(x, z) {
+      const localZ = z - OZ;
+      const width = 1.7 * (1 + smooth(-90, -125, localZ));
+      return Math.abs(x - OX - trailX(localZ)) < width * .72 ? 'earth' : 'grass';
+    },
     bounds: { x0: OX - X_HALF, x1: OX + X_HALF, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .0045,
     skyYaw: SKY_YAW,
