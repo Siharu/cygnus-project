@@ -1,5 +1,9 @@
 # Current handoff — feature/env-bundle
 
+## Outdoor bloom and foliage
+
+The short bloom, distant lamp samples and lens blur in src/env/light.js share bloomSource. Test source colors before scattering. The amber grade checks red against green so yellow-green leaves no longer bypass the film curve. Indoor bloom retains its previous response. Run node tools/env_benchmark.mjs --studio tools/bloom_review.json --shots /tmp/bloom-review with the server on port 3000. Compare road, Silvan, station and night lights. 307 unit tests passed.
+
 ## Solar halo
 
 The sky uses directional forward haze. Keep lampMask on both bloom kernels in src/env/light.js and src/station/main.js to avoid ghost discs around the sun. Review clear weather on Embankment Road at 17:30 and 18:15 using tier 2.

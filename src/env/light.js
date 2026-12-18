@@ -75,12 +75,12 @@ for(int i=0;i<25;i++){
   float fi=float(i);
   vec2 disk=vec2(cos(fi*2.399963),sin(fi*2.399963))*sqrt(fi/24.);
   vec3 sampleColor=texture2D(t,uv+disk*px*radius).rgb;
-  float weight=1.+defocus*(3.-2.6*noon)*smoothstep(.48,.98,max(sampleColor.r,sampleColor.g));
+  float weight=1.+defocus*(3.-2.6*noon)*smoothstep(.48,.98,max(sampleColor.r,sampleColor.g))*bloomSource(sampleColor);
   c+=sampleColor*weight;
   weights+=weight;
   vec2 halo=uAir.x>.5?disk*10.:vec2(mod(fi,5.)-2.,floor(fi/5.)-2.)*4.;
   vec3 spark=texture2D(t,uv+halo*px).rgb;
-  l+=max(spark-(uAir.x>.5?.32+.31*noon:.40),0.);
+  l+=bloomSource(spark)*max(spark-(uAir.x>.5?.32+.31*noon:.40),0.);
 }
 c/=weights;
 l*=lampMask/25.;
@@ -96,7 +96,9 @@ if (uAir.x > .5) {
   // Yellow-green leaf tips used to receive the same highlight treatment
   // as amber lamps. Keep the warm accent on reds and neutralize sunlit lime.
   float foliage=smoothstep(.01,.15,c.g-c.b)*smoothstep(-.15,.02,c.g-c.r);
-  keep*=1.-noon;
+  // Preserve warm windows, but let yellow foliage follow scene exposure.
+  float amber=uAir.x==1.?1.:smoothstep(.015,.15,c.r-c.g);
+  keep*=(1.-noon)*amber;
   vec3 film = mix(vec3(y), c, .88 - .19 * leaf - noon*(.11+.17*foliage));
   film *= mix(vec3(.94,.96,.98), vec3(.74,.80,.85), shade * (.56+.44*uDay));
   film += vec3(.004,.008,.012) * shade;
@@ -211,6 +213,8 @@ if (uAir.x > .5) {
     c=mix(c,vapor,.42*glow*airLight);
   }
   if(!room){
+    float leafLight=foliage*smoothstep(.24,.73,y)*uDay;
+    c=mix(c, mix(c,vec3(dot(c,vec3(.24,.67,.09))),.23)*vec3(.69,.76,.83),leafLight);
     // Frame the in-focus strip with cool corners and luminous midtones.
     // Preserve lamp colour as daylight gives way to moonlight.
     vec2 frame=(u-vec2(.5,focalY))*vec2(1.38,1.72);
@@ -232,14 +236,14 @@ if (uAir.x > .5) {
     vec3 neutral=mix(c,vec3(value),.43)*vec3(.93,1.04,.97);
     c=mix(c,neutral*mix(.66,.88,uMoonReach),unlit);
     vec3 moonFill=vec3(.025,.16,.28)*night*(1.-terrainNight);
-    vec3 honey=vec3(.52,.14,-.19)*dusk;
+    vec3 honey=vec3(.34,.11,-.09)*dusk*(1.-.8*foliage);
     vec3 wash=moonFill+honey*(1.-.85*twilightShade);
     vec3 stage=c*(1.+wash);
     stage*=1.-twilightShade*vec3(.29,.21,.13);
     stage*=1.+pool*(1.-twilightShade)*(.24*(1.-noon)+.17*night)*(1.-.92*terrainNight)-edgeFall*.37;
     stage+=vec3(.018,.045,.071)*night*(1.-terrainNight)*pool*smoothstep(.018,.20,y);
-    float gold=smoothstep(.045,.24,c.r-c.b)*smoothstep(.16,.53,y);
-    stage+=vec3(.32,.17,.045)*gold*(1.-noon)*(1.-.92*twilightShade);
+    float gold=amber*(1.-skyMask)*smoothstep(.045,.24,c.r-c.b)*smoothstep(.16,.53,y);
+    stage+=vec3(.32,.17,.045)*gold*(1.-.83*uDay)*(1.-noon)*(1.-.92*twilightShade);
     vec3 glow=l*vec3(1.,.80,.55)+wg/16.*vec3(1.,.65,.31);
     stage+=glow*(1.-.76*twilightShade)*(1.-.93*noon)*min(1.3,kb)*(.72+.60*night+.36*dusk)*(1.-.32*terrainNight)*(1.-smoothstep(.52,.94,y));
     // Ease saturated light back into display range as a single RGB ratio.
@@ -277,8 +281,21 @@ if (uAir.x > .5) {
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
 uniform vec3 uRoadLights[12];
-uniform float uCldOct, uHighSun, uMoonReach;
 uniform vec4 uBeam, uAir;
+// Test the source before blurring. A bright green channel alone used to
+// scatter light into adjacent shadows, even across the skyline.
+float bloomSource(vec3 rgb){
+  if(uAir.x==1.) return 1.;
+  float warm=smoothstep(.025,.16,rgb.r-rgb.g)*smoothstep(.38,.78,rgb.r);
+  float white=smoothstep(.52,.89,min(rgb.r,min(rgb.g,rgb.b)));
+  float intensity=max(warm,white);
+  return intensity*mix(1.,.36,uDay);
+}
+vec3 lampSample(vec3 rgb){
+  return max(rgb-.28,0.)*(.1+.9*smoothstep(-.02,.1,rgb.r-rgb.b))*bloomSource(rgb);
+}
+uniform float uCldOct, uHighSun, uMoonReach;
+
 ${GROUND_AIR_GLSL}
 uniform sampler2D uReceiverDepth;
 uniform bool uHasDepth;

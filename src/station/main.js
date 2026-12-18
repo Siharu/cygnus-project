@@ -129,7 +129,7 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
 ${FOCUS_GLSL}
-vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=max(s1-.28,0.)*(.1+.9*smoothstep(-.02,.1,s1.r-s1.b))+max(s2-.28,0.)*(.1+.9*smoothstep(-.02,.1,s2.r-s2.b));} // lamp halation: warm sources only; a cool bright moon would otherwise be copied 16 times into a ring of ghost discs
+vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=lampSample(s1)+lampSample(s2);}
 float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);if(defocus<.04){c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);}
 // Protect lit lamps, pools, windows & warm reflections from cloud/rain sky darkening
 float lu0=dot(c,vec3(.3,.59,.11));

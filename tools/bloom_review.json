@@ -1,0 +1,6 @@
+[
+  {"id":"road","map":6,"hour":17.5,"weather":"clear","tier":2},
+  {"id":"forest","map":1,"hour":17.5,"weather":"clear","tier":2},
+  {"id":"station","map":0,"hour":17.5,"weather":"clear","tier":2},
+  {"id":"lamps","map":0,"hour":0.5,"weather":"clear","tier":2}
+]
