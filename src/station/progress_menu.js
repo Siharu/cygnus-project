@@ -16,7 +16,7 @@ function skillRow(row,i) {
     <div>
       <div class="skill-caption">${row.name}<strong>${row.title}</strong></div>
       <div class="rank-track" role="meter" aria-label="${row.name}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${row.score*4}" aria-valuetext="${row.title}">${segments.join('')}</div>
-      <div class="skill-count">${labels[i]} <b>${row.value}</b><span>${row.next ? row.next-row.value+' to next rank' : 'Max rank'}</span></div>
+      <div class="skill-count">${labels[i]} <b>${row.value}</b>${row.next ? '' : '<span>Max rank</span>'}</div>
     </div>
   </div>`;
 }
