@@ -1,28 +1,16 @@
-#sui:has(.field-record) {
-  width:min(774px,96vw);
-  max-height:92vh;
-  background:#111922;
-  border:2px solid #988164;
-  box-shadow:0 0 0 3px #080e16,inset 0 0 0 3px #232b32,0 16px 40px #0009;
-}
-#sui:has(.field-record) header {background:#0c131b;border-bottom:1px solid #465055}
-#sui:has(.field-record) header b {color:#f5d89a;letter-spacing:.13em}
-#sui:has(.field-record) .tabs button {background:transparent;border:0;border-bottom:2px solid #424548;color:#bdbcae}
-#sui:has(.field-record) .tabs button:is(.on,:hover) {color:#ffdb93;background:#302b25;border-color:#e8b972}
 #sui .field-record {display:grid;grid-template-columns:264px 1fr;gap:22px;color:#f3e9d2;padding:4px 4px 6px}
 #sui .field-record canvas {position:static;inset:auto;pointer-events:none;display:block;image-rendering:pixelated}
-.field-art {position:relative;overflow:hidden;align-self:center;box-shadow:0 0 0 2px #070b13,0 0 0 3px #786349}
-#sui .field-art canvas {width:100%;height:auto}
+.field-art {position:relative;height:368px;background:#000;overflow:hidden;align-self:center;box-shadow:0 0 0 2px #070b13,0 0 0 3px #786349}
 .field-art::after {content:"";position:absolute;inset:5px;border:1px solid #f7c58255}
 .field-hero {
   position:absolute;inset:0;
-  background:url('../../assets/game/drifter-neutral.png') center 74px / 256px auto no-repeat;
+  background:url('../../assets/game/drifter-neutral.png') center 10px / 320px auto no-repeat;
   image-rendering:pixelated;
 }
 .field-name {position:absolute;bottom:0;padding:10px 0 16px;background:#090f19;border-top:1px solid #907453;width:100%;text-align:center;color:#ffdf9f;font:bold 21px Silk,monospace;letter-spacing:.07em}
 .field-name::before,.field-name::after {content:'';display:inline-block;background:#ca9358;width:6px;height:6px;transform:rotate(45deg);margin:0 13px 5px}
 .field-skills {display:flex;flex-direction:column;justify-content:space-between;min-width:0}
-.skill-row {display:grid;grid-template-columns:39px 1fr;align-items:center;gap:16px;padding:9px 0;border-bottom:1px dashed #414950}
+.skill-row {display:grid;grid-template-columns:39px 1fr;align-items:center;gap:16px;padding:9px 0;border-bottom:2px dotted #394150}
 #sui .skill-art {width:39px;height:36px;filter:drop-shadow(0 3px #050a10)}
 .skill-caption,.skill-count,.field-bonus div {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .skill-caption {font-weight:bold;font-size:1.13em}
@@ -38,11 +26,39 @@
 @media(max-width:740px){
   #sui .field-record {grid-template-columns:1fr;gap:6px}
   .field-art {height:114px;overflow:hidden}
-  #sui .field-art canvas {width:100%;height:100%;object-fit:cover;object-position:50% 48%}
   .field-hero {background-size:148px auto;background-position:0 0}
   .field-name {left:39%;width:61%;padding:0;border:0;background:none;bottom:24%;text-shadow:2px 2px #100f14;font-size:16px}
   .skill-row {grid-template-columns:26px 1fr;gap:10px;padding:5px 0}
   #sui .skill-art {width:26px;height:24px}
   .skill-caption {font-size:1em}
   .skill-caption strong {font-size:11px}
+}
+
+/* Nine-slice brass binding. The corner stones stay at native size. */
+#sui.s-menu:not(.s-log):not(.s-map){
+ box-sizing:border-box;width:min(798px,98vw);max-height:96vh;
+ border:20px solid transparent;border-image:url('./menu_frame.svg') 20 stretch;
+ background:#0d121b;box-shadow:0 8px 0 #050709aa;
+}
+#sui.s-menu header{background:#171e2a;padding:4px 8px 6px;border-bottom:2px solid #060a10}
+#sui.s-menu header b{display:flex;align-items:center;gap:14px;letter-spacing:3px;color:#ffe4ae}
+#sui.s-menu header b:before{content:'';width:6px;height:6px;background:#bbefd8;box-shadow:0 -6px #61a297,0 6px #427871,-6px 0 #61a297,6px 0 #427871,0 -10px #dda75b,0 10px #dda75b;margin-left:9px}
+#sui.s-menu header:after{content:'';order:1;flex:1;height:6px;background:repeating-linear-gradient(90deg,#455064 0 4px,transparent 4px 8px);margin:0 10px}
+#sui.s-menu header button{order:2}
+#sui.s-menu button:not(.warn){background:#202936;border:2px solid;border-color:#495364 #080c12 #080c12 #394453;box-shadow:inset 0 -3px #121821}
+#sui.s-menu nav.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 6px;background:#090d14}
+#sui.s-menu nav.tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 5px;clip-path:polygon(0 6px,3px 6px,3px 3px,6px 3px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% 100%,0 100%)}
+#sui.s-menu nav.tabs img.px{width:32px;height:32px;margin:0;image-rendering:pixelated}
+#sui.s-menu button:not(.warn):is(:hover,:focus-visible){border-color:#ffdf9c}
+#sui.s-menu button.on:not(.warn){background:#36403d;color:#ffdf99;border-color:#ffce78 #9a633d #9a633d #d49a58;box-shadow:inset 0 -4px #614332}
+#sui.s-menu nav.tabs button.on{background:#544033;position:relative}
+#sui.s-menu nav.tabs button.on:after{content:'';position:absolute;bottom:0;width:6px;height:3px;background:#ffe1a0;box-shadow:0 -3px #ffe1a0,3px 0 #ffe1a0,-3px 0 #ffe1a0}
+#sui.s-menu main{scrollbar-color:#ac8053 #080d13;scrollbar-width:thin}
+@media(max-width:740px),(max-height:560px){
+ #sui.s-menu:not(.s-log):not(.s-map){border-width:12px}
+ #sui.s-menu nav.tabs{gap:2px;padding:4px 0}
+ #sui.s-menu nav.tabs button{flex-direction:column;font-size:11px;gap:2px;padding:3px 0 6px}
+ #sui.s-menu nav.tabs img.px{width:22px;height:22px}
+ #sui.s-menu header b{font-size:12px;letter-spacing:1px}
+ #sui.s-menu main{padding:7px}
 }

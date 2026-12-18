@@ -1,6 +1,7 @@
+import { icon } from './story/icons.js';
 import { profile } from './progression.js';
 
-import { paintRidge, paintBadge } from './field_art.js';
+import { paintBadge } from './field_art.js';
 
 const inks = ['#ec9477','#f5be73','#85c9b1','#acafe3'];
 const labels = ['Hits landed','Seconds in rain','Places visited','Husk notes'];
@@ -24,7 +25,6 @@ function render(main,state) {
   const rows = profile(state);
   main.innerHTML = `<div class="field-record">
     <div class="field-art">
-      <canvas width="132" height="184" aria-hidden="true"></canvas>
       <div class="field-hero"></div>
       <div class="field-name">Drifter</div>
     </div>
@@ -36,7 +36,6 @@ function render(main,state) {
       </div>
     </div>
   </div>`;
-  paintRidge(main.querySelector('.field-art canvas'));
   main.querySelectorAll('.skill-art').forEach(paintBadge);
   main.scrollTop=0;
 }
@@ -55,7 +54,7 @@ export function installProgressMenu(game) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'field-tab';
-    button.textContent = 'Progress';
+    button.innerHTML = icon('progress') + 'Progress';
     button.onclick = () => {
       tabs.querySelector('.on')?.classList.remove('on');
       button.classList.add('on');
