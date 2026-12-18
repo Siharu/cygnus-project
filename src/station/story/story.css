@@ -89,10 +89,31 @@ kbd{font:8px Silk,monospace;color:#15110a;background:#e8dcb8;text-shadow:none;pa
 #sui .book .page{overflow-y:auto;flex:1;min-height:0;padding:0 6px 4px 0;touch-action:pan-y;overscroll-behavior:contain;font-size:18px;line-height:27px;color:#1e1a16}
 #sui .book h4{font:400 16px/1.3 Silk,monospace;color:#1e1a16;margin:4px 0 10px}#sui .book p{margin:0 0 10px}
 #sui .book h5{margin:10px 0 4px;font:8px Silk,monospace;color:#5e5548;text-transform:uppercase}#sui .book ul{padding:0;margin:0 0 10px}
-#sui .book figure{display:table;position:relative;margin:16px 0 14px 10px;padding:7px 7px 4px;background:#f0e8d6;border:1.5px solid #2b241c;box-shadow:3px 4px 0 rgba(20,16,12,.32);rotate:-1.5deg}
-#sui .book figure canvas,#sui .book figure img{position:static;display:block;width:216px;height:135px;object-fit:cover;image-rendering:pixelated;border:1px solid #3a3026}
-#sui .book figure:before{content:"";position:absolute;left:76px;top:-7px;width:64px;height:13px;background:rgba(214,190,142,.82);border:1px solid rgba(94,85,72,.55);rotate:2deg}
-#sui .book figcaption{font-size:13px;line-height:20px;margin-top:3px;text-align:center;color:#5e5548}
+/* Instant print. Tint the displayed photograph so old saves get the same stock. */
+#sui .book figure {
+  position:relative; isolation:isolate; margin:13px auto; width:min(96%,272px);
+  box-sizing:border-box; padding:9px 9px 0;
+  background:linear-gradient(115deg,#fff8e6,#f2ead5 72%,#e6dac1);
+  border:1px solid #97896f; box-shadow:1px 2px 0 #54422d80,3px 5px 6px #271d1638;
+}
+#sui .book figure img {
+  position:static; display:block; width:100%; height:auto; aspect-ratio:8/5;
+  object-fit:cover; image-rendering:pixelated; box-sizing:border-box; border:1px solid #342e29;
+  filter:contrast(1.13) saturate(1.16) brightness(1.06);
+}
+#sui .book figure::after {
+  content:""; position:absolute; inset:9px 9px auto; aspect-ratio:8/5; pointer-events:none;
+  background:radial-gradient(ellipse at 48% 46%, transparent 49%, #28142944 100%),
+    linear-gradient(115deg,#ffac6642,transparent 35%,#58969222);
+  box-shadow:inset 0 0 4px #31192080;
+}
+#sui .book figure::before {
+  content:""; position:absolute; inset:9px 9px auto; aspect-ratio:8/5; pointer-events:none;
+  z-index:1; background:#174647; mix-blend-mode:screen; opacity:.27;
+}
+#sui .book figcaption {
+  font:17px/20px Pix,monospace; padding:8px 3px 10px; text-align:center; color:#423d39;
+}
 #sui .book .intel{display:flex;flex-direction:column;gap:3px;margin:10px 0 12px;padding:7px 10px;background:#d6cbb3;border:1.5px solid #5e5548;border-left:4px solid #9e2424;font-size:14px;line-height:19px;color:#1e1a16}
 #sui .book .intel>b{font:700 10px Silk,monospace;letter-spacing:.14em;color:#9e2424;margin-bottom:2px}
 #sui .book .intel span b{color:#3a2b25}

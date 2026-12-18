@@ -442,6 +442,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
 
   return {
     update,
+    portraitFrame: rig ? null : frames.walk[3][0],
     mesh: rig ? rig.root : mesh,
     sh,
     castSh: rig ? rig.castG : castSh,

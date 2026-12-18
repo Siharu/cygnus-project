@@ -508,6 +508,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
 
   return {
     update,
+    portraitFrame: rig ? null : frames.walk[3][0],
     mesh: rig ? rig.root : mesh,
     sh: shadow,
     castSh: rig ? rig.castG : castSh,

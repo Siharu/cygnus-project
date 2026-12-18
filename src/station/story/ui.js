@@ -6,7 +6,7 @@ import { icon, itemIcon, onArt, loadArt } from './icons.js';
 import { kindOf, effects, kindsPresent, createFeed } from './items.js';
 import { keyLabel } from './controls.js';
 import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
-import { picture, questionPicture } from './art.js';
+import { picture } from './art.js';
 import { creatureFieldIntel } from '../creature_intel.js';
 import { createMiniWeather } from './hud_weather_mini.js';
 import { ENV } from '../../env/env.js';
@@ -244,7 +244,8 @@ export function createUI(game) {
         if (sel.m?.dir === 'in') sel.m.read = true;
         game.mark();
       }
-      arg.pic = sel?.q ? questionPicture() : sel?.n ? picture(sel.n, S.photos) : null;
+      const illustrated = sel?.q ? S.notes.find(n => n.threads.includes(sel.q.id) && S.photos?.[n.id]) : sel?.n;
+      arg.pic = illustrated ? picture(illustrated, S.photos) : null;
       const unread = S.msgs.filter(unreadMessage).length;
       const tabs = SECTIONS.map(s => btn('tab:' + s, s + (s === 'Radio' && unread ? ' <i>' + unread + '</i>' : ''), s === tab ? 'on' : '')).join('');
       const objective = game.objective();

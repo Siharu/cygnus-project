@@ -574,8 +574,63 @@ function palAt(mx,my){ // which companion is under this screen point (a box roun
   const x=(pa.x+1)*innerWidth/2,fy=(1-pa.y)*innerHeight/2,u=Math.abs(pb.y-pa.y)*innerHeight/2*k,hw=Math.max(24,p.w*u),top=fy-Math.max(40,p.h*u),bot=fy+Math.max(10,.3*u);
   if(Math.abs(mx-x)<hw&&my>top&&my<bot){const d=Math.hypot(mx-x,my-(top+bot)/2);if(d<bd){bd=d;best=p}}}
  return best}
+// Interior interaction markers sit in the aisle. Aim at the prop beyond them.
+const photoTargets = {
+ 'op-control': [-.2,1.45,-5.2],
+ 'op-equipment': [-.6,1.3,1.2],
+ 'op-briefing': [.4,1.3,-.9],
+ relay: [-2.4,2,-5.5],
+ oldmap: [-7,2.6,-3]
+};
+function photographRecord(key, caption, point) {
+ const state = G.story.S;
+ if (state.photos?.[key]) return;
+ const ground = psh.position.y;
+ const eyeY = ground + PH * .85 * (IN >= 0 ? 1.4 : 1);
+ let subject, height, target, fov;
+ if (key.startsWith('husk-') || key.startsWith('animal-')) {
+   const animal = key.startsWith('animal-');
+   const kind = key.split('-')[1].replace('_patrol', '');
+   const candidates = animal ? CRIT[MAP]?.list || [] : ENEMIES.actors;
+   const visible = candidates.filter(a => a.kind === kind && (a.s || a.mesh)?.visible);
+   const nearest = visible.sort((a,b) => dsq(a.x-P.x,a.z-P.z)-dsq(b.x-P.x,b.z-P.z))[0];
+   if (!nearest) return;
+   subject = nearest.s || nearest.mesh;
+   height = nearest.h || Math.max(.55,subject.scale.y);
+ } else if (photoTargets[key]) {
+   const [x,y,z] = photoTargets[key];
+   target = new T.Vector3(IX+x,y,IZ+z);
+   fov = 37;
+ } else if (point) {
+   const building = BLD[point.b];
+   const x = building?.x ?? point.x, z = building?.z ?? point.z;
+   if (!Number.isFinite(x+z)) return;
+   const y = building ? Math.min(4,building.h*.38) : IN >= 0 ? 1.35 : ground+1.3;
+   target = new T.Vector3(x,y,z);
+   fov = point.figure ? 24 : building ? 76 : 65;
+ } else return;
+ const portrait = {key, caption, style:'polaroid', atMs:0};
+ if (flushFieldPhoto(ren.domElement,state,performance.now(),{
+   ren,sc,P,glows:GL,hideMesh:ps,subject,height,target,fov,eyeY,portrait
+ })) G.mark();
+}
+function photographCompanion(p){
+ const state = G.story.S;
+ const key = p.n.toLowerCase();
+ if(state.photos?.[key] || (key === 'shu' && G.palPen('Bimo') === 'depot')) return;
+ const subject = p.get().mesh;
+ if(!subject.visible) return;
+ const scale = IN >= 0 ? 1.4 : 1;
+ const height = (key === 'bimo' ? 1.18 : .66) * scale;
+ const portrait = {key, caption:p.n, style:'polaroid', atMs:0};
+ const eyeY = psh.position.y + PH * .85 * scale;
+ if(flushFieldPhoto(ren.domElement, state, performance.now(), {
+   ren, sc, P, glows:GL, frame:p.get().portraitFrame, hideMesh:ps, subject, height, eyeY, portrait
+ })) G.mark();
+}
 function palMenu(p){
  if(st!=1||busy)return;const c=p.get().state;if(Math.hypot(c.x-P.x,c.z-P.z)>4.5){toast('Walk closer to '+p.n+'.');return}
+ photographCompanion(p);
  closeP();open='p';const el=$('pn');el.classList.remove('hide','log');const m=G.palMenu(p.n);
  el.innerHTML='<div class="hd"><span>'+(m.name||p.n.toUpperCase())+'</span><button id="wp-close" type="button">×</button></div><div class="wp-panel"><label>'+m.text+'</label><div class="wp-actions"><button id="pal-pet" type="button">Pet</button>'+m.actions.map((a,i)=>'<button type="button" data-pal="'+i+'">'+a[0]+'</button>').join('')+'</div></div>';
  $('wp-close').onclick=closeP;
@@ -645,7 +700,7 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
@@ -1139,6 +1194,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  },
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
+ photographRecord,
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=7;for(const a of c){if((a.kind!='bird'&&a.kind!='squirrel'&&a.kind!='frog')||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z);if(d<b){b=d;k=a.kind}}return k},boxes:sol,
  audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
   const now=AC?AC.currentTime:0;

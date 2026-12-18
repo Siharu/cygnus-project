@@ -75,6 +75,7 @@ export function createGame(api) {
       const a = A();
       if (!pending || S().play > pending.until || ui.screen || radio.isOpen || a.busy || a.open) return false;
       const id = pending.id; pending = null;
+      api.photographRecord(id, SUBJECTS[id].title);
       const n = story.noteSubject(id, { location: locOf(a) });
       if (n && id.startsWith('animal-')) ui.notify('Noted: ' + (n.title || 'an animal') + '.'); // ambient wildlife: write it down, no send prompt (still sendable from the book page)
       else if (n) ui.open('decide', { id: n.id });
@@ -148,11 +149,12 @@ export function createGame(api) {
       if (f.chapterOne && q.kind === 'relay' && !f.survey) return api.say(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
       if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
-      if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
+      if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
       if (q.kind === 'relay') {
         story.flag('relayChecked');
         if (f.chapterOne) q = { ...q, text:'I run the rack diagnostics. All servers online. Traffic normal. No local operator signed in.' };
       } else story.search(q.area);
+      api.photographRecord(q.id, q.n, q);
       story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); api.say(q.n, q.text);
       if ('OP-01' in S().done && q.kind === 'obs') beat('empty', 'All four posts are empty. Nobody is here.');
     },
@@ -161,6 +163,7 @@ export function createGame(api) {
       if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') { story.search('cottage'); if ('OP-01' in S().done) beat('empty', 'All four posts are empty. Nobody is here.'); }
       if (/blockade/i.test(q.n)) { story.flag('boulders'); story.place(loc, 'verified', { source: 'My own observation' }); }
       const ex = { id: 'ex-' + q.n, cat: loc === 'station' && /cottage/i.test(q.n) ? 'Evidence' : 'Places', title: q.n, text: q.note, location: loc, threads: /cottage/i.test(q.n) ? ['m1'] : loc === 'city' ? ['m2'] : [] };
+      api.photographRecord(ex.id, q.n, q);
       if (PLACES[loc] && !PLACES[loc].onOldMap) { // ground the station sheet does not show: the Drifter picks what they saw (spec 3.1)
         if (!S().notes.some(n => n.id === ex.id)) ui.open('decide', { mode: 'pick', q, opts: [
           { label: 'I saw it clearly.', write: ex },
@@ -304,7 +307,10 @@ export function createGame(api) {
         }
       }
       enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!origin, origin, boxes: api.boxes, P: api.P });
-      if (enc.active && enc.f.state !== 'gone' && !a.open && Math.hypot(a.x - enc.f.x, a.z - enc.f.z) < 22) game.sighted('sight-figure');
+      if (enc.active && enc.f.state !== 'gone' && !a.open && Math.hypot(a.x - enc.f.x, a.z - enc.f.z) < 22) {
+        game.sighted('sight-figure');
+        if (enc.f.state === 'asked') api.photographRecord('figure', 'The stranger', {x:enc.f.x,z:enc.f.z,figure:true});
+      }
       animalT -= dt; if (animalT <= 0) { animalT = .6; const k = a.room < 0 && !a.open ? api.animalNear?.() : null; if (k) game.sighted('animal-' + k); }
       // Shu: keen sense of smell warns of the Husk well beforehand. Observational only (no direction/lore).
       scentT -= dt;
