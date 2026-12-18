@@ -185,7 +185,7 @@ export function createStory(state = fresh(), on = () => {}) {
       for (const o of OPTIONAL) if (!(o.id in S.done) && o.done(S.flags)) { S.done[o.id] = S.play; emit('objective', o); }
     }
     // spec 10.2: the ground check arrives now; the general bulletin waits for the NEXT terminal visit, never with it
-    if ('OP-07' in S.done && !S.flags.sentRegion) { S.flags.sentRegion = 1; receive('hq_region'); hold('net_bulletin'); }
+    if (!S.flags.chapterOne && 'OP-07' in S.done && !S.flags.sentRegion) { S.flags.sentRegion = 1; receive('hq_region'); hold('net_bulletin'); }
     scheduleForum(); forumCheck();
   }
   // a message that arrives at the next terminal visit (one per visit, so two never arrive together)
@@ -214,7 +214,7 @@ export function createStory(state = fresh(), on = () => {}) {
   const syncThreads = () => { const r = reportingStyle(S); S.threads = r.threads; S.flags.reportingStyle = r.style; };
   function flag(k, v = true) {
     if (S.flags[k] === v) return; S.flags[k] = v;
-    if (k === 'relayChecked' && v && !S.flags.relayDone) { S.flags.relayDone = 1; after(6, 'relay'); }   // spec 10.1: Mara closes the thread after the relay check
+    if (!S.flags.chapterOne && k === 'relayChecked' && v && !S.flags.relayDone) { S.flags.relayDone = 1; after(6, 'relay'); }   // spec 10.1: Mara closes the thread after the relay check
     sync();
   }
   function search(area) { if (!S.flags.searched[area]) { S.flags.searched[area] = true; sync(); } }
@@ -408,13 +408,17 @@ export function createStory(state = fresh(), on = () => {}) {
     const busy = S.msgs.filter(o => o.dir === 'out' && o !== m && ['Queued', 'Transmitting'].includes(o.state)).length >= BUSY_QUEUE;   // spec 10.7
     const night = m.husk?.day === false || m.day === false, desk = night ? 'ilyas' : 'mara', lag = busy ? 8 : 0;
     if (busy) after(5, 'in', 'busy_' + desk + '#' + m.id);
-    if (m.type === 'station') { flag('stationReport'); after(4, 'in', 'hq_three'); after(3, 'ack', m.id); }
+    if (m.type === 'station') { flag('stationReport'); after(4, 'in', S.flags.chapterOne ? 'hq_missing' : 'hq_three'); after(3, 'ack', m.id); }
+    else if (S.flags.chapterOne && ['survey', 'cityCall'].includes(m.type)) {
+      flag(m.type + 'Sent');
+      after(2, 'ack', m.id);
+    }
     else if (m.wnKey) { after(6, 'ack', m.id); after(8 + lag, 'in', m.wnKey + '#' + m.id); }   // a single note sent on its own is not the city field report
     else if (m.husk) { after(6, 'ack', m.id); after(8 + lag, 'in', (night ? 'husk_night' : 'husk_q_' + m.husk.rule) + '#' + m.id); }   // exactly one follow-up
     else if (m.type !== 'reply' && (isCityReport(m) || isBareCity(m))) {
       // spec 10.3: Ilyas answers the observation line first, then files it (with a record) or will not (bare)
       const bare = !isCityReport(m);
-      if (!bare) flag('fieldReport');
+      if (!bare && !S.flags.chapterOne) flag('fieldReport');
       after(4, 'ack', m.id); after(6 + lag, 'in', 'wn_city_obs' + (m.obsKey >= 0 && m.obsKey <= 3 ? m.obsKey : 0) + '#' + m.id);
       after(14 + lag, 'in', (bare ? 'wn_city_bare#' : 'wn_city_with#') + m.id);
     }

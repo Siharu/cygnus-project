@@ -313,6 +313,30 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     for (const id of byMap.keys()) hideMap(id);
   }
 
+  // Use a separate pool so this one-time pursuit never replaces the regular city population.
+  const pursuitKey = -2;
+  function ensurePursuit(P, col) {
+    if (activeMap !== pursuitKey) {
+      hideAll();
+      activeMap = pursuitKey;
+      loadKind('skoth');
+      const prof = ENEMY_PROFILES.skoth;
+      const length = Math.hypot(P.hx, P.hz) || 1;
+      const dx = (P.hx || 0) / length, dz = (P.hz || (!dx ? 1 : 0)) / length;
+      const pack = Array.from({length:20}, (_, i) => {
+        const back = 8 + Math.floor(i / 4) * 2.6, side = (i % 4 - 1.5) * 1.7;
+        const actor = mkActor({ id:'pursuit-' + i, kind:'skoth', w:prof.w, h:prof.h,
+          x:P.x - back * dx + side * dz, z:P.z - back * dz - side * dx }, 2);
+        col?.(actor, .45);
+        actor.cool = 2;
+        return actor;
+      });
+      byMap.set(pursuitKey, pack);
+      list = pack;
+    }
+    return list;
+  }
+
   function ensureMap(mapId, origin) {
     if (activeMap !== mapId) {
       if (activeMap >= 0) hideMap(activeMap);
@@ -528,12 +552,12 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       return;
     }
     const origin = ctx.origin || { x: 0, z: 0 };
-    const actors = ensureMap(mapId, origin);
+    const actors = ctx.pursuit ? ensurePursuit(ctx.P, ctx.col) : ensureMap(mapId, origin);
     const P = ctx.P;
     const view = ctx.view || 0;
     const env = readEnv(ctx);
     const safeZones = desc.safeZones || [];
-    const maxActive = desc.maxActive ?? MAX_ACTIVE_PER_MAP;
+    const maxActive = ctx.pursuit ? actors.length : desc.maxActive ?? MAX_ACTIVE_PER_MAP;
     const tone = ctx.tone ?? Math.min(1.1, 0.52 + env.daylight * 0.58);
     const obsMood = ctx.obsedia?.mood || (env.black > 0.3 ? 'calm' : 'normal');
     const obsNotice = ctx.obsedia?.notice ?? 1;
@@ -1075,6 +1099,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             forceLost: false,
           });
 
+          if (ctx.pursuit) {
+            a.mem.alert = tr.alert = 'chase';
+            tr.targetX = P.x; tr.targetZ = P.z;
+          }
           if (tr.entered && tr.alert === 'notice') {
             doSight(a, prof, ctx);
             playTellSfx(prof, d);
@@ -1097,7 +1125,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               a.atkClip = pickAttack(a, prof);
               a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
             } else if (d > 1.65) {
-              let sp = prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
+              let sp = ctx.pursuit ? Math.min(9.2, 5.3 + d * .21) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
               // Jawie burst cadence: fast short bursts, brief pause to let player break sound
               if (prof.burstDur) {
                 if (a.burstRest > 0) {

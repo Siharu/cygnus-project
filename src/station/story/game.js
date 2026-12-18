@@ -13,6 +13,8 @@ import { createObsedia } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
+import { chapterDoor, chapterTerminal } from './chapter.js';
+
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
   for (const f of ['./radio.css', './forum.css', './intro.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
@@ -27,7 +29,7 @@ export function createGame(api) {
     if (!ui || loading) return;
     if (name === 'objective') { ui.completed(data.title); dirty = true; }
     if (name === 'note') { if (unlocks(S()).log) ui.notify('Logbook updated'); if (data.cat !== 'Transmissions') dirty = true; }
-    if (name === 'message') { ui.notify('WNCORE · incoming transmission'); dirty = true; if (AUTO_CALLS.includes(data) && !calls.includes(data)) { calls.push(data); callAt = performance.now() + 1800; radio.ping(); } }
+    if (name === 'message') { ui.notify('WNCORE · incoming transmission'); dirty = true; if ((AUTO_CALLS.includes(data) || data.startsWith('hq_missing')) && !calls.includes(data)) { calls.push(data); callAt = performance.now() + 1800; radio.ping(); } }
     if (name === 'outbox') radio.refresh();
     if (name === 'companion' || name === 'bag') dirty = true;
     if (name === 'outbox' && ui.screen && ['terminal', 'log'].includes(ui.screen)) ui.draw();
@@ -112,11 +114,42 @@ export function createGame(api) {
 
     // ---------- the world asks the story ----------
     roomPoints: i => ROOM_POINTS.filter(p => p.room === i),
+    enemiesAllowed() {
+      const f = S().flags;
+      return !f.chapterOne || f.cityCall || game.pursuit();
+    },
+    pursuit() {
+      const f = S().flags;
+      return !!(f.chapterOne && f.chase && !f.treeLine && !f.escaped && A().map === 2);
+    },
+    ropeTop() {
+      const f = S().flags;
+      if (f.chapterOne && f.encounter && !f.escaped) {
+        story.flag('escaped'); dirty = true;
+        api.say('Drifter', 'I’ve pulled up the rope. Holy hell. What are those things doing here? I need to report back.');
+      }
+    },
+    crowbarLine() {
+      api.say('Drifter', 'Oh, a crowbar. Nice. Best thing in human history. …What the hell am I supposed to do with those Husks running around? Damn monsters. I should check on Bimo and Shu.');
+    },
+    block(q) {
+      const f = S().flags;
+      if (!f.chapterOne || S().settings.dev) return;
+      if (q.t === 'b') return chapterDoor(f, q.b);
+      if (q.t === 'tool' && q.id === 'crowbar' && !f.cityCall) return 'It’s just a pry bar. I’ll leave it here for now.';
+      if (q.t === 'x' && A().map === 3 && f.escaped && !f.cityCall) return 'I pulled up the rope. I need to contact HQ.';
+    },
     interact(q) {
+      const f = S().flags;
+      if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark)) return;
+      if (f.chapterOne && q.kind === 'relay' && !f.survey) return api.say(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
       if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
       if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
-      if (q.kind === 'relay') story.flag('relayChecked'); else story.search(q.area);
+      if (q.kind === 'relay') {
+        story.flag('relayChecked');
+        if (f.chapterOne) q = { ...q, text:'I run the rack diagnostics. All servers online. Traffic normal. No local operator signed in.' };
+      } else story.search(q.area);
       story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); api.say(q.n, q.text);
       if ('OP-01' in S().done && q.kind === 'obs') beat('empty', 'All four posts are empty. Nobody is here.');
     },
@@ -137,9 +170,20 @@ export function createGame(api) {
     palVisible(n) { const d = S().done; if (n === 'Bimo' && S().bimoExp) return false; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
     palWith: n => S().companion === n,
     huskNear: () => (scentAlertT > 0 && enc.active) ? { dist: Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z) } : null,
-    palPen: n => shutIn(S(), n) ? PENS[n].b : null, // the building it is still shut in
+    palPen: n => n === 'Bimo' && S().flags.chapterOne && S().flags.bimoScoutDemo && !S().flags.bimoOutside ? 'depot' : shutIn(S(), n) ? PENS[n].b : null, // the building it is still shut in
     palMenu(n) { // returns what the companion panel should offer
-      const d = S().done, base = atBase();
+      const d = S().done, base = atBase(), f = S().flags;
+      if (f.chapterOne) {
+        if (S().taken.includes('tool:crowbar')) { story.flag('checked' + n); dirty = true; }
+        if (!f.bimoOut) return { name:'A DOG', text:'“Hey, buddy. You friendly?” He wags his tail and comes closer. “Oh, nice. What’s your name? Bimo, huh? Funny name.”', actions:[['Let Bimo out', () => { story.flag('bimoOut'); dirty = true; api.toast('A German shepherd. Looks trained.'); }]] };
+        if (!f.bimoScoutDemo) return { text:'Bimo is sniffing the ground.', actions:[] };
+        if (!f.bimoOutside) return { name:'Maintenance building', noPet:n === 'Shu', text:'“Oh, we’ve even got a cat.” Bimo stares at her. She won’t come near me while he’s here.', actions:[['Let Bimo outside', () => { story.flag('bimoOutside'); dirty = true; api.toast('Now that he’s gone… Come here. Pspspsps…'); }]] };
+        if (!f.shuMet && n === 'Shu') return { name:'A CAT', text:'She meows. Used to people, then. “What’s your name, girl?” The neckband reads SHU——. The rest is scratched off.', actions:[['Call her Shu', () => {
+          story.flag('shuMet');
+          story.record({ id:'shu', cat:'People', title:'Shu', text:'Found her in maintenance. Only SHU is legible on her collar.', location:'station' });
+          api.say('Drifter', 'Guess I’ll just call you Shu for now. …She doesn’t care. I should check the other buildings.');
+        }]] };
+      }
       if (n === 'Bimo' && shutIn(S(), n)) return { name: 'A DOG', text: 'A working dog, shut in. He stops barking when he sees me. The tag on his collar says BIMO.', actions: [['Let him out', () => { story.flag('bimoOut'); api.toast('He slips past me and out to the grounds.'); }]] };
       if (n === 'Bimo' && !('OP-04' in d)) return { text: 'A working dog, alert, watching the ground ahead.', actions: [['Follow his lead', () => { startScout(true); }]] };
       if (n === 'Shu' && !('OP-05' in d)) return { text: 'A cat. She watches me from a distance.', actions: [] };
@@ -165,6 +209,8 @@ export function createGame(api) {
     },
     canTravel(to) {
       if (S().settings.dev) return true;
+      if (!loading && S().flags.chapterOne && S().flags.escaped && !S().flags.cityCall && to !== 0) { api.toast('I need to send that report to HQ.'); return false; }
+      if (S().flags.chapterOne && atBase() && to !== 0 && !S().flags.relayChecked) { api.toast('I need to finish the station assignment first.'); return false; }
       if (!atBase() || to === 0 || to === 6) return true;   // 6: the embankment, a scenic walk open from the start
       const why = !('OP-07' in S().done) ? 'Not yet. The station needs me first.' : !S().companion ? 'Choose a companion before leaving.' : !('OP-08' in S().done) ? 'Check the station map before leaving. It is in the briefing office.' : null;
       if (why) { api.toast(why); return false; }
@@ -185,6 +231,7 @@ export function createGame(api) {
       }
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
+      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) api.say('Drifter', 'What the… a city? How? This was supposed to be a deserted island. The station’s only here because the military used it during the last Great War.');
       if (to === 3) { story.place('city', 'visited', { source: 'Seen from the overlook' }); story.flag('beyond'); story.record({ id: 'sighting', cat: 'Places', title: 'Lights below the overlook', text: 'From the cliff there are buildings and lights where the station map shows forest.', location: 'city', threads: ['m2'] }); }
       if (to === 2) { story.flag('beyond'); story.flag('cityVisited'); }
       if (to === 1 && 'OP-12' in S().done) api.say('Next chapter', 'The way on leads through these trees. That chapter has not been written into the game yet.');
@@ -204,6 +251,24 @@ export function createGame(api) {
       story.tick(dt);
       story.track({ map: a.map, room: a.room, x: a.x, z: a.z, connected: game.connected(), bars: game.signal().bars });   // silence: asked about at the next terminal visit
       blackRain(dt, a);
+      const f = S().flags;
+      if (f.chapterOne && !a.busy && !a.open && !ui.screen && !radio.isOpen && !introEnd) {
+        if (a.map === 0 && a.room < 0 && !f.barking && S().msgs.some(m => m.id.startsWith('hq_missing_') && m.read)) {
+          story.flag('barking'); dirty = true; callT = 0;
+          api.toast('Didn’t know they had a dog. Sounds like the shed. Wonder if it’s friendly.');
+        }
+        if (a.building === 'shed' && !f.shedKnown) { story.flag('shedKnown'); dirty = true; api.toast('Utility shed. Hey, buddy. You friendly?'); }
+        if (a.map === 0 && a.room < 0 && f.bimoOut && !f.bimoScoutDemo && !scouting) startScout(true);
+        if (a.building === 'depot' && !f.shuMet) beat('maintenance', 'A maintenance building. Oh, we’ve even got a cat.');
+        if (['wtower','wtch'].includes(a.building) && f.shuMet && !f[a.building]) {
+          story.flag(a.building); dirty = true;
+          api.toast(f.wtower && f.wtch ? 'Nobody here either. I should report back.' : 'Empty. One more tower to check.');
+        }
+        if (a.map === 0 && a.room === 0 && ((f.surveySent && !f.survey) || (f.cityCallSent && !f.cityCall))) {
+          const key = f.cityCallSent ? 'cityCallOpened' : 'surveyOpened';
+          if (!f[key]) { story.flag(key); chapterTerminal(story, api, game.mark); }
+        }
+      }
       calling(dt, a);
       if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
@@ -225,6 +290,16 @@ export function createGame(api) {
         }
       }
       const origin = api.cityOrigin();
+      if (!a.busy && f.chapterOne && f.encounter && a.map === 2 && origin && !f.escaped) {
+        if (!f.chase && S().play >= (f.chaseAt || 0)) {
+          api.sfx('scream', .95); story.flag('chase'); dirty = true;
+          api.toast('Oh hell no. A Husk? Here? I need to get back!');
+        }
+        if (!f.treeLine && a.z - origin.z < -220) {
+          story.flag('treeLine'); dirty = true;
+          api.toast('They stopped at the trees. Get to the rope.');
+        }
+      }
       enc.update(a.open ? 0 : dt, { here: a.map === 2 && a.room < 0 && !!origin, origin, boxes: api.boxes, P: api.P });
       if (enc.active && enc.f.state !== 'gone' && !a.open && Math.hypot(a.x - enc.f.x, a.z - enc.f.z) < 22) game.sighted('sight-figure');
       animalT -= dt; if (animalT <= 0) { animalT = .6; const k = a.room < 0 && !a.open ? api.animalNear?.() : null; if (k) game.sighted('animal-' + k); }
@@ -266,7 +341,7 @@ export function createGame(api) {
     if (callT > 0 || a.open || a.map !== 0) return;
     callT = 4 + Math.random() * 3;
     const n = 'OP-04' in S().done ? 'Shu' : 'Bimo', pen = PENS[n], au = api.audioCtx('sfx');
-    if (!au || !shutIn(S(), n) || !(n === 'Bimo' ? 'OP-03' in S().done : 'OP-05' in S().done)) return;
+    if (!au || !shutIn(S(), n) || !(n === 'Bimo' ? (S().flags.chapterOne ? S().flags.barking : 'OP-03' in S().done) : 'OP-05' in S().done)) return;
     const near = a.building === pen.b ? 1 : a.room < 0 ? Math.max(0, 1 - Math.hypot(a.x - pen.door[0], a.z - pen.door[1]) / 45) : 0;
     if (!near) return;
     const { ac, out } = au, bark = pen.noise === 'bark';
@@ -283,17 +358,22 @@ export function createGame(api) {
   function arrive() { revealAt = performance.now() + 4500; setTimeout(() => api.toast('The helicopter lifts away. No one comes out to meet me.'), 600); }
   function startScout(intro) {
     const a = A(); scouting = { t: intro ? 7 : 10, intro, map: a.map };
-    api.sendDog(intro ? { x: -2, z: 9 } : { x: api.P.x + (api.P.hx || 0) * 14, z: api.P.z + (api.P.hz || 1) * 14 }, scouting.t);
-    api.toast(intro ? 'Bimo trots ahead, nose down. Wait for him.' : 'Bimo goes ahead.');
+    api.sendDog(intro ? (S().flags.chapterOne ? { x:-33, z:-3.2, lead:true } : { x: -2, z: 9 }) : { x: api.P.x + (api.P.hx || 0) * 14, z: api.P.z + (api.P.hz || 1) * 14 }, scouting.t);
+    api.toast(intro && S().flags.chapterOne ? 'Bimo, come here! …Hey, wait!' : intro ? 'Bimo trots ahead, nose down. Wait for him.' : 'Bimo goes ahead.');
   }
   function finishScout() {
     const k = scouting; scouting = null;
+    if (k.intro && S().flags.chapterOne) {
+      story.flag('bimoScoutDemo'); story.flag('logbookReviewed');
+      story.record({ id:'bimo', cat:'People', title:'Bimo', text:'A trained German shepherd. Picked up a scent and took off for maintenance.', location:'station' });
+      return api.toast('He went into that building.');
+    }
     if (k.intro) { story.flag('bimoScoutDemo'); story.record({ id: 'bimo', cat: 'People', title: 'Bimo', text: 'He went ahead, checked the ground toward the road, and came back. The ground he covered was clear when he covered it.', source: 'Companion scouting (Bimo)', status: 'reported', location: 'station' }); return api.say('Bimo', 'Back, and calm. A trained scout: send him ahead with F.'); }
     const next = { 0: 'overlook', 3: 'city', 4: 'silvan' }[A().map];
     const jitter = () => (Math.random() - .5) * 9;
     let text;
     if (A().map === 2) text = enc.active && Math.random() < .6 ? 'Bimo comes back stiff and keeps looking up the street. Someone or something is there. He cannot tell me what.' : 'Bimo found open street and rubble. Nothing he stopped for. That is not proof it is empty.';
-    else if (next && Math.random() < .85) { story.place(next, 'scouted', { source: 'Bimo (approximate)', dx: jitter(), dy: jitter() }); if (next === 'overlook') story.flag('beyond'); text = next === 'overlook' ? 'Bimo ranged down the unmarked road. The ground drops away somewhere past it. Approximate only.' : next === 'city' ? 'Bimo found a way down and came back dusty. Hard ground and structures below. Approximate only.' : 'Bimo found a trail into thicker trees. Approximate only.'; }
+    else if (next && Math.random() < .85) { story.place(next, 'scouted', { source: 'Bimo (approximate)', dx: jitter(), dy: jitter() }); if (next === 'overlook' && !S().flags.chapterOne) story.flag('beyond'); text = next === 'overlook' ? 'Bimo ranged down the unmarked road. The ground drops away somewhere past it. Approximate only.' : next === 'city' ? 'Bimo found a way down and came back dusty. Hard ground and structures below. Approximate only.' : 'Bimo found a trail into thicker trees. Approximate only.'; }
     else text = 'Bimo came back early. Report incomplete.';
     story.record({ id: 'scout-' + Math.floor(S().play), cat: 'Field notes', title: 'Scout report', text, source: 'Companion scouting (Bimo)', status: 'unverified', location: next || null, threads: next === 'city' ? ['m2'] : [] }); api.say('Scout report', text);
   }
@@ -331,7 +411,10 @@ export function createGame(api) {
       let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
       const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
       const prefs = readPrefs();
-      if (st) { loading = true; story.load(st); if (prefs) Object.assign(S().settings, cloneSettings(prefs)); loading = false; game.savePrefs(); game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); if (st.time) api.tod?.load?.(st.time); await api.restore(st); ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
+      if (!st) story.flag('chapterOne');
+      if (st) { loading = true; story.load(st);
+        for (const m of S().msgs) if (!m.read && m.id.startsWith('hq_missing')) calls.push(m.id);
+        if (prefs) Object.assign(S().settings, cloneSettings(prefs)); game.savePrefs(); game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); if (st.time) api.tod?.load?.(st.time); await api.restore(st); loading = false; ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
       else if (!/[?&]nointro/.test(location.search)) { try { introEnd = api.arrival(() => { introEnd = null; arrive(); }); } catch (err) { console.warn('arrival', err); document.body.classList.remove('cine'); introEnd = null; arrive(); } }
       else arrive();

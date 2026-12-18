@@ -579,6 +579,7 @@ function palMenu(p){
  closeP();open='p';const el=$('pn');el.classList.remove('hide','log');const m=G.palMenu(p.n);
  el.innerHTML='<div class="hd"><span>'+(m.name||p.n.toUpperCase())+'</span><button id="wp-close" type="button">×</button></div><div class="wp-panel"><label>'+m.text+'</label><div class="wp-actions"><button id="pal-pet" type="button">Pet</button>'+m.actions.map((a,i)=>'<button type="button" data-pal="'+i+'">'+a[0]+'</button>').join('')+'</div></div>';
  $('wp-close').onclick=closeP;
+ $('pal-pet').hidden=!!m.noPet;
  $('pal-pet').onclick=()=>{closeP();if(p.get().pet(P))toast(p.pet)};
  for(const b of el.querySelectorAll('[data-pal]'))b.onclick=()=>{closeP();m.actions[+b.dataset.pal][1]()}}
 function palClick(x,y){if(st!=1||busy||open||G.open)return false;const p=palAt(x,y);if(p)palMenu(p);return !!p}
@@ -604,6 +605,7 @@ function takeTool(q){
  const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;
  toast('Picked up '+q.n+'. Tap Space (quick repel) or hold Space (heavy stagger); E to pry nailed crates.');
  G.mark();
+ if(q.id==='crowbar'&&G.story.S.flags.chapterOne)G.crowbarLine();
 }
 function pryCrate(q){
  const fk='pry:'+q.pryId;
@@ -643,7 +645,7 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
@@ -860,6 +862,7 @@ async function travel(to){
   if(ropeUp){P.x=CLIFF.rope.x;P.z=CLIFF.rope.z;CLIFF.grabBottom()}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
   cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=to>=3?1:0;dip=0;veil.style.opacity=0;if(to>=3){P.hx=0;P.hz=to==4&&from==1?1:-1;P.dr=0}
+  if(to===3)CLIFF.haulUp(G.story.S.flags.escaped&&!G.story.S.flags.cityCall);
   G.arrived(from,to);
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
@@ -895,7 +898,7 @@ function perspective(){cam.userData.sea=true;pv.fov=MAP>=3&&IN<0?57:52;pv.aspect
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
 function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyDown('up')?1:0),fast=dir>0&&keyDown('run'),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
 
- if(end=='top'){P.x=CLIFF.rope.x;P.z=CLIFF.rope.z+.4;P.hx=0;P.hz=-1}
+ if(end=='top'){G.ropeTop();CLIFF.haulUp(G.story.S.flags.escaped&&!G.story.S.flags.cityCall);P.x=CLIFF.rope.x;P.z=CLIFF.rope.z+.4;P.hx=0;P.hz=-1}
  if(end=='bottom')travel(2)}
 const BIAS=1.6/.816;
 const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}},
@@ -919,7 +922,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(rope)near=null;
- setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
+ setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
  placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  const VIT=G.story.S.vit;
@@ -1016,7 +1019,7 @@ function anim(dt,t){
   m.rotation.y=Math.atan2(-dz,dx)-Math.PI/2;
   m.scale.z=Math.max(.75,Math.min(2.45,.78+(hit.d/ly)*.56));
  }
- scRing.visible=!!scoutRun&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
+ scRing.visible=!!scoutRun&&!scoutRun.lead&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
  {const pz=outd&&MAP>=3?zone(MAP):null,ex=pz&&!hang&&!(MAP==3&&CLIFF.climb)?pz.shadowCasters:null; // the low-camera maps hand over their own foliage and rocks
  SSH.update(dt,{on:setCfg.qShadows&&outd&&(MAP<=2&&!(view>0)||!!ex),SPR:MAP<=2?SPR:[],extra:ex,extraMax:14,P,strength:castStr,ang:mapShAng2,lenMul:TOD.shadowLenMul,shadowRGB:TOD.shadowRGB,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz})}
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
@@ -1055,7 +1058,7 @@ function anim(dt,t){
  const enemyDt=hitStopT>0?(hitStopT=Math.max(0,hitStopT-dt),0):(G.open||busy?0:dt);
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
  ENEMIES.update(enemyDt,{
-  map:MAP,view,here:outd&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:LAMP.mode,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
+  pursuit:G.pursuit(),map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:LAMP.mode,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   onPlayerHit:a=>{
@@ -1077,7 +1080,18 @@ function anim(dt,t){
   const run=p.with&&keyDown('run'),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
    :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
-  if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
+  // Keep the first scent trail within Bimo’s normal following distance, around the tower.
+  if(p.n==='Bimo' && BQ==='shed' && IN===9 && G.story.S.flags.chapterOne){
+   if(!p.with && Math.hypot(C.state.x-P.x,C.state.z-P.z)<8)ctx.P=P;
+  }
+  if(p.n==='Bimo' && scoutRun?.lead){
+   if(clock>=scoutRun.until||IN>=0)scoutRun=null;
+   else{
+    const t=clock-scoutRun.start,u=Math.max(0,Math.min(1,(t-1.2)/5.3));
+    ctx.P={x:3-36*u+Math.sin(t*4)*(1-u),z:-10+7*u+2*Math.sin(u*Math.PI),vx:0,vz:0};
+    ctx.pinned=true;
+   }
+  }else if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   if(outd && p.with && !scoutRun && !busy && st===1){ctx.habitat=moisture.state(MAP);ctx.environment=ENV}
@@ -1116,8 +1130,15 @@ function anim(dt,t){
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
  state:()=>({started:st==1,busy,map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
+ prompt(title,text,label,action){
+  this.say(title,text);
+  const row=document.createElement('div'),button=document.createElement('button');
+  row.className='wp-actions';button.type='button';button.textContent=label;
+  button.onclick=()=>{closeP();action()};
+  row.append(button);$('pn').append(row);
+ },
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
- sendDog:(to,secs)=>{scoutRun={x:to.x,z:to.z,map:MAP,until:clock+secs*.65}},
+ sendDog:(to,secs)=>{scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=7;for(const a of c){if((a.kind!='bird'&&a.kind!='squirrel'&&a.kind!='frog')||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z);if(d<b){b=d;k=a.kind}}return k},boxes:sol,
  audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
   const now=AC?AC.currentTime:0;

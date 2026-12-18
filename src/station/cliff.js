@@ -574,6 +574,12 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   ];
   const API = {
     objects, rope, climb: null,
+    haulUp(raised) {
+      // Retract only the loose end over the edge, leaving the coil tied to its post.
+      const count = lead.geometry.index.count;
+      lead.geometry.setDrawRange(0, raised ? Math.floor(count * .78 / 36) * 36 : count);
+      objects[0].n = raised ? 'Rope pulled up' : 'Climb down the cliff';
+    },
     spawn: { x: OX - 1, z: OZ + 8 },
     bounds: { x0: OX - 8.5, x1: OX + 8.5, z0: OZ + .7, z1: OZ + 14.8 },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .004,

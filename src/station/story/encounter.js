@@ -30,7 +30,11 @@ export function createEncounter({ T, sc, story, frames, say }) {
     story.record({ id: 'figure', cat: 'People', title: 'Unidentified man', source: 'My own observation', status: 'observed', location: 'city', threads: ['m3', 'm2'],
       text: 'I met a man in the city. I asked if he was the operator. He did not answer. He walked round a corner, and when he should have been there, nobody was.' });
     story.S.flags.encounterResult = 'vanished'; story.flag('encounter'); // set now, so no reload can replay it
-    lines = [[1.4, 'Where did he go?'], [4.6, 'There was nowhere to go. My hands will not stop shaking.'], [8.4, 'I need to report this. Now.']];
+    if (story.S.flags.chapterOne) {
+      story.flag('cityRecorded');
+      story.flag('chaseAt', story.S.play + 5);
+      lines = [[.4, 'What the hell? He just vanished.'], [3, 'What the hell is—']];
+    } else lines = [[1.4, 'Where did he go?'], [4.6, 'There was nowhere to go. My hands will not stop shaking.'], [8.4, 'I need to report this. Now.']];
     f.t = 0;
   }
 
@@ -49,7 +53,7 @@ export function createEncounter({ T, sc, story, frames, say }) {
       if (f.state === 'wait') {
         hx = -1; hz = 1;                                   // looking away until spoken to
         if (d < 24 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone is standing further up the street.'); }
-        if (d < 11) { f.state = 'asked'; f.t = 0; say('"Hey, wait... are you the operator?"'); }
+        if (d < 11) { f.state = 'asked'; f.t = 0; say('"Hey! You there! Are you one of the operators?"'); }
       } else if (f.state === 'asked') {                    // he turns his head to me, holds, and decides to go
         if (f.t > 2.2) { f.state = 'leave'; f.t = 0; say('He looks at me. Then he walks away.'); }
       } else if (f.state === 'leave') {

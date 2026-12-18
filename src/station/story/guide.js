@@ -5,7 +5,7 @@
 // { door } the station door · { pal } a companion · { tool } a dock icon · null
 const spot = (map, x, z, room = -1) => ({ map, x, z, room });
 // where each animal is shut in until you find it: the building, and the spot outside its door
-export const PENS = { Bimo: { b: 'shed', door: [0, -11.4], at: [3.6, 1.6], noise: 'bark' }, Shu: { b: 'depot', door: [-33, -3.2], at: [4.8, -2], noise: 'meow' } };
+export const PENS = { Bimo: { b: 'shed', door: [3, -11.8], at: [3.6, 1.6], noise: 'bark' }, Shu: { b: 'depot', door: [-33, -3.2], at: [4.8, -2], noise: 'meow' } };
 export const shutIn = (S, n) => n === 'Bimo' ? !('OP-04' in S.done) && !S.flags.bimoOut : !('OP-06' in S.done) && !S.flags.shuMet;
 // inside its building the marker sits on the animal, otherwise on the door
 const find = (n, where) => where.building === PENS[n].b ? { pal: n } : spot(0, ...PENS[n].door);
@@ -21,6 +21,36 @@ const step = (title, text, target = null, count = null) => ({ title, text, targe
 const PICK = typeof window !== 'undefined' && 'ontouchstart' in window ? 'Tap' : 'Click';
 export function guide(S, where) {
   const d = S.done, f = S.flags, msg = k => S.msgs.find(m => m.id === k);
+  if (f.chapterOne) {
+    if (!f.searched?.cottage) return step('Find the four operators', 'Check the cottage and all three tower floors. Report to WNCORE HQ.', AREAS[3].t);
+    if (!('OP-00' in d)) return step('Check the tower', 'Search every floor.', DOOR);
+    if (f.stationReport) {
+      const answer = S.msgs.find(m => m.id.startsWith('hq_missing_'));
+      if (!answer) return msg('hq_missing') && !msg('hq_missing').answered
+        ? step('Answer WNCORE', 'Use the control room terminal.', TERMINAL) : step('Wait for WNCORE', 'Stand by for a reply.');
+      if (!answer.read) return step('WNCORE · Incoming call', 'Read the reply at the terminal.', TERMINAL);
+      if (!f.barking) return step('Search the station grounds', 'Go outside and check the surrounding buildings.', DOOR);
+      if (!f.bimoOut) return step('Follow the barking', where.building === 'shed' ? 'Approach the dog and select him.' : 'Check the shed.', find('Bimo', where));
+      if (!f.bimoScoutDemo) return step('Follow Bimo', 'He’s picked up a scent.', spot(0, ...PENS.Shu.door));
+      if (!f.bimoOutside) return step('Check the maintenance building', where.building === 'depot' ? 'Let Bimo outside.' : 'Bimo went inside.', where.building === 'depot' ? { pal:'Bimo' } : find('Shu', where));
+      if (!f.shuMet) return step('Approach the cat', 'Select her to check her collar.', find('Shu', where));
+      if (!f.wtower) return step('Search the remaining structures', f.wtch ? 'Check the water tower.' : 'Check the water tower and ranger tower.', spot(0,11,-26.4));
+      if (!f.wtch) return step('Check the ranger tower', 'Climb the watchtower.', spot(0,-27,9.4));
+      if (f.cityCallSent && !f.cityCall || f.surveySent && !f.survey) return step('WNCORE · Call in progress', 'Resume at the control room terminal.', TERMINAL);
+      if (!f.survey) return step('Report back to WNCORE', 'Use the control room terminal.', TERMINAL);
+      if (!f.relayChecked) return step('Operate the server racks', 'Equipment room, second floor.', RACKS);
+      if (!S.companion && !f.beyond) return step('Choose a companion', 'Select Bimo or Shu outside.', { pal:'nearest' });
+      if (!f.mapSeen) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
+      if (!f.beyond) return step('Explore', 'Follow the unmarked road. Look after Bimo and Shu.', spot(0,32,33.5));
+      if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', {map:2,room:-1,figure:true}) : step('Check out the city', 'Descend the cliff rope.', {map:2,room:-1});
+      if (!f.chase && !f.escaped) return step('Where did he go?', 'He was right there.');
+      if (!f.escaped && where.map !== 0) return step('Survive', f.treeLine ? 'Climb the rope back to the overlook.' : 'Run to the tree line.', DOOR);
+      if (!f.cityCall) return step('Report back to WNCORE', 'Write the city report at the tower terminal.', TERMINAL);
+      if (!S.taken.includes('tool:crowbar')) return step('Find a weapon', 'Check the utility shed for a crowbar.', where.building === 'shed' ? null : spot(0,...PENS.Bimo.door));
+      const pal = !f.checkedBimo ? 'Bimo' : !f.checkedShu ? 'Shu' : null;
+      return pal ? step('Personal · Check on Bimo and Shu', 'Visit ' + pal + '.', { pal }) : step('Explore', 'Look after Bimo and Shu.');
+    }
+  }
   if (!('OP-00' in d)) return step('Check the relay station', 'Nobody has come out to meet the helicopter.', DOOR);
   if (!('OP-01' in d)) {
     const left = AREAS.filter(a => !f.searched?.[a.key]), n = AREAS.length - left.length;

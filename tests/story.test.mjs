@@ -154,3 +154,47 @@ test('bag: stacking, using, consuming and save/load agree', () => {
   assert.equal(s.itemDef({ id: 'mystery' }).n, 'mystery'); // an item with no definition never crashes the bag
   assert.equal(s.removeItem('fieldkit'), false); // issue equipment cannot be dropped
 });
+
+const chapter = await import(url(read('chapter.js')));
+test('first assignment gates the search and sends four distinct HQ answers', () => {
+  for (const [key, expected] of [['copy', /Good luck/], ['who', /44367/], ['when', /twelve minutes/], ['what', /month/]]) {
+    const s = core.createStory();
+    s.flag('chapterOne'); s.flag('arrived');
+    assert.match(chapter.chapterDoor(s.S.flags, 'shed'), /tower/);
+    s.search('cottage');
+    assert.match(chapter.chapterDoor(s.S.flags, 'depot'), /find them/);
+    for (const area of ['control','equipment','briefing']) s.search(area);
+    s.transmit(s.draft({type:'station'}).id, true);
+    run(s, 8);
+    assert.equal(s.S.msgs.find(m => m.id === 'hq_missing').replies.length, 4);
+    s.reply('hq_missing', key, true);
+    run(s, 14);
+    assert.match(s.S.msgs.find(m => m.id === 'hq_missing_' + key).body, expected);
+    s.flag('barking');
+    assert.equal(chapter.chapterDoor(s.S.flags, 'shed'), undefined);
+    assert.ok(chapter.chapterDoor(s.S.flags, 'depot'));
+    s.flag('bimoScoutDemo');
+    assert.equal(chapter.chapterDoor(s.S.flags, 'depot'), undefined);
+    assert.ok(chapter.chapterDoor(s.S.flags, 'wtch'));
+  }
+});
+
+test('station and city calls persist through interruption and close only on acknowledgement', () => {
+  const s = core.createStory();
+  let advance;
+  const open = () => chapter.chapterTerminal(s, {prompt:(_speaker,_text,_label,action) => {advance = action;}}, () => {});
+  for (const k of ['chapterOne','shuMet','wtower','wtch']) s.flag(k);
+  for (const key of ['survey','cityCall']) {
+    if (key === 'cityCall') s.flag('escaped');
+    assert.ok(open()); advance(); run(s, 4);
+    assert.ok(s.S.flags[key + 'Sent']);
+    assert.ok(open()); advance();
+    s.load(JSON.parse(JSON.stringify(s.S)));
+    assert.ok(!s.S.flags[key]);
+    assert.ok(open());
+    for (let i = 0; i < 10 && !s.S.flags[key]; i++) advance();
+    assert.ok(s.S.flags[key]);
+    assert.equal(s.S.msgs.filter(m => m.type === key).length, 1);
+  }
+  assert.ok(s.S.flags.fieldReport);
+});
