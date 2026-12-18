@@ -447,6 +447,12 @@ void main(){
   gl_FragColor=vec4(lit,min(1.,shape*vA));
 }`;
 
+// Horizontal travel per unit of fall. Light winds leave the drops upright.
+function rainSlant(speed, storm = 0) {
+  const response = Math.min(1, Math.max(0, (speed - .35) / .85));
+  return response * (.055 + .095 * speed + .065 * storm);
+}
+
 // ctx: { T, sc, FXK }
 export function createWeather({ T, sc, FXK, search = globalThis.location?.search || '' }) {
   const H = 22, UPH = .8165;
@@ -457,6 +463,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
   let name = S[forced] ? forced : (Math.random() < .6 ? 'clear' : 'cloudy');
   let hold = !!S[forced], timer = rand(HOLD[name]);
   const s0 = S[name];
+  const prevailing = Math.random() * Math.PI * 2;
   const W = {
     name, label: s0.label, fogT: s0.fogT.slice(), amb: s0.amb.slice(),
     wet: hold ? s0.wet : 0, windNow: s0.wind, wdx: 1, wdz: 0, scatter: 0, flash: 0, wa: 1,
@@ -595,7 +602,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       // Sync rain ribbons & splashes with ENV.wind, traveling gust front, and quality tier 0 (30% cap)
       if (drops && drops.m.visible) {
         const u = drops.u;
-        const slant = .055 + .095 * p.windSpeed + .065 * p.storm;
+        const slant = rainSlant(p.windSpeed, p.storm);
         u.uWind.value.set(-p.windDirX * slant, -p.windDirZ * slant);
         u.uWindDir.value.set(p.windDirX, p.windDirZ);
         u.uGustPhase.value = p.gustPhase;
@@ -608,12 +615,12 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
         }
       }
       if (blk && blk.m.visible) {
-        const slant = .055 + .095 * p.windSpeed;
+        const slant = rainSlant(p.windSpeed);
         blk.u.uWind.value.set(-p.windDirX * slant, -p.windDirZ * slant);
         if (p.tierScale <= 0.35) blk.u.uDens.value *= p.tierScale;
       }
       if (splash && splash.m.visible) {
-        const slant = .055 + .095 * p.windSpeed + (splash.u.uBlack.value ? 0 : .065 * p.storm);
+        const slant = rainSlant(p.windSpeed, splash.u.uBlack.value ? 0 : p.storm);
         splash.u.uWind.value.set(-p.windDirX * slant, -p.windDirZ * slant);
         if (p.tierScale <= 0.35) splash.u.uDens.value *= p.tierScale;
       }
@@ -715,7 +722,11 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     // wind: organic multi-harmonic gusts + slow directional veer
     const gust = .74 + .24 * Math.sin(t * .37) + .17 * Math.sin(t * .91 + 1.3) + .11 * Math.sin(t * 2.3) + .08 * Math.max(0, Math.sin(t * .19 + .7)) ** 3 * 2.2;
     W.windNow = Math.max(.15, W.wind * gust);
-    const wa = -.6 + .45 * Math.sin(t * .043) + .09 * Math.sin(t * .41); W.wdx = Math.cos(wa); W.wdz = Math.sin(wa);
+    // Broad shifts over minutes, with smaller variations between gusts.
+    const bearing = prevailing + 2.25 * Math.sin(t * .027)
+      + .39 * Math.sin(t * .071) + .07 * Math.sin(t * .41);
+    W.wdx = Math.cos(bearing);
+    W.wdz = Math.sin(bearing);
     W.wa = .55 + .45 * Math.min(2.2, W.windNow);
     W.scatter = Math.max(0, Math.min(1.25, (W.fogM - 1) * 1.35 + W.rain * .6));
 
@@ -755,7 +766,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     } else {
       camRight.set(Math.SQRT1_2, 0, -Math.SQRT1_2);
     }
-    const slant = .055 + .082 * W.windNow;
+    const slant = rainSlant(opts.sway ? W.windNow : 0);
     if (drops) {
       drops.m.visible = on;
       if (on) {

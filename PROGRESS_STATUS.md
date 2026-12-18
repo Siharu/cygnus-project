@@ -1,5 +1,9 @@
 # Current handoff — feature/env-bundle
 
+## Wind direction (local review)
+
+Weather now samples a prevailing bearing at startup and veers across it over several minutes. Rain and splashes lose their tilt in light wind. Verified map 6 at 15 in rain at three sampled weather times and 312 unit tests. Hold push.
+
 ## Storm spray and Drifter wind (local review)
 
 Puddle spray is shorter, dimmer and closer to the ground. The Drifter's hair tips and scarf use the existing directional gusts and shelter values. The effect uses whole-pixel offsets on the current idle, walk and run art and follows the wind motion setting. For the visual check, compare the Embankment Road in a storm with a sheltered area. The scarf is easiest to see facing the camera.
