@@ -96,22 +96,10 @@ const BITS = {
     '................',
     '................'],
   progress: [
-    '................',
-    '.......h........',
-    '......hah.......',
-    '......hah.......',
-    '...a.haaah.a....',
-    '....ahaaaha.....',
-    '..aaahhhhaaaa...',
-    '.hhhahpphahhhha.',
-    '..aaahffhaaaa...',
-    '....ahhhaha.....',
-    '...a.haaah.a....',
-    '......hal.......',
-    '......hal.......',
-    '.......a........',
-    '................',
-    '................'],
+    '................','......oooo......','.....ovwwvo.....','...oooovvoooo...',
+    '..ovvvooooovvo..','..owwwwwwwwwvo..','..owtttwwttwvo..','..owtttwwwwwvo..',
+    '..owwtwwwttwvo..','..owtttwwwwwvo..','..owwwwwwwwwvo..','..owrrrrrrwwvo..',
+    '..owwwwwwwwwvo..','..ovvvvvvvvvvo..','...oooooooooo...','................'],
 };
 const cache = {};
 export function iconUrl(name) {

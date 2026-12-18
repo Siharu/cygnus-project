@@ -3,7 +3,7 @@ import { profile } from './progression.js';
 
 import { paintBadge } from './field_art.js';
 
-const inks = ['#ec9477','#f5be73','#85c9b1','#acafe3'];
+const inks = ['#c48f76','#adaf88','#8fa6a1','#b6aaa0'];
 const labels = ['Hits landed','Seconds in rain','Places visited','Husk notes'];
 
 function skillRow(row,i) {
