@@ -1,7 +1,7 @@
 import { icon } from './story/icons.js';
 import { profile } from './progression.js';
 
-import { paintBadge } from './field_art.js';
+import { paintBadge, animateInk } from './field_art.js';
 
 const inks = ['#c48f76','#adaf88','#8fa6a1','#b6aaa0'];
 const labels = ['Hits landed','Seconds in rain','Places visited','Husk notes'];
@@ -25,13 +25,13 @@ function render(main,state) {
   const rows = profile(state);
   main.innerHTML = `<div class="field-record">
     <div class="field-art">
-      <div class="field-hero"></div>
+      <div class="field-hero"><canvas width="125" height="98" aria-hidden="true"></canvas></div>
       <div class="field-id">
         <div class="field-name">Drifter <span>314-010</span></div>
         <div class="field-rank">Rank · Field Specialist</div>
         <div class="field-date">Joined May 29, 2033</div>
         <div class="field-history">Affiliated: --------</div>
-        <div class="field-study">Pre-Event 0 · JABE · EES student</div>
+        <div class="field-study">JABE: EES student</div>
         <div class="field-code" aria-hidden="true"></div>
       </div>
     </div>
@@ -44,6 +44,7 @@ function render(main,state) {
     </div>
   </div>`;
   main.querySelectorAll('.skill-art').forEach(paintBadge);
+  animateInk(main.querySelector(".field-hero canvas"), state.settings?.calm);
   main.scrollTop=0;
 }
 
