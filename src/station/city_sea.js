@@ -355,8 +355,10 @@ void main() {
   if (sHoriz > 0.001) {
     float sRad = 0.028;
     float sCore = 1.0 - smoothstep(sRad * 0.78, sRad * 1.15, sDist);
-    // Broad natural forward haze (very gentle, never a sharp ring)
-    float sBroad = exp(-sDist * 5.2) * 0.16 * (1.0 - dEff * 0.85);
+    // Stretch forward haze along the horizon and let cloud folds break it up.
+    // A smooth centre avoids a bright lip where the disc meets the sky.
+    vec3 hazeDelta = (v - sDir) * vec3(4.8, 8.5, 4.8);
+    float sBroad = (.18 + .08 * lowK) / (1. + dot(hazeDelta, hazeDelta)) * (1. - .9 * dEff);
     vec3 sCoreCol = mix(vec3(1.0, 0.66, 0.36), vec3(1.0, 0.88, 0.68), smoothstep(0.02, 0.24, se));
     sCoreCol = mix(sCoreCol, vec3(1.0, 0.96, 0.88), smoothstep(0.24, 0.44, se));
     vec3 sHazeCol = mix(vec3(0.95, 0.44, 0.18), vec3(0.95, 0.74, 0.46), smoothstep(0.02, 0.24, se));

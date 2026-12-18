@@ -1,5 +1,9 @@
 # Current handoff — feature/env-bundle
 
+## Solar halo
+
+The sky uses directional forward haze. Keep lampMask on both bloom kernels in src/env/light.js and src/station/main.js to avoid ghost discs around the sun. Review clear weather on Embankment Road at 17:30 and 18:15 using tier 2.
+
 ## Loading and cloud motion
 
 CLOUD_TEMPO in src/env/cloud_field.js scales title and gameplay drift to 80%. Perspective cameras suppress moon shaft sprites because the ground gap sampler cannot resolve visible sky edges. Keep moon scattering in the sky shader. The startup still is a capture of the relay title scene with a closer camera. The CSS shutter exits when the menu is ready and skips motion under prefers-reduced-motion. Checked desktop boot, portrait reduced motion, cloudy map 6 at 00:30 and 307 unit tests.

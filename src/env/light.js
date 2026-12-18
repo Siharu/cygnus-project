@@ -49,6 +49,11 @@ float defocus=kt>0.?smoothstep(.115,.47,abs(u.y-focalY)):0.;
 // The sky dome leaves depth clear. Keep its fine detail out of the lens blur.
 float skyMask=(uAir.x==2. && uPer>.5 && (!uHasDepth || texture2D(uReceiverDepth,uv).r>=1.))
   ? smoothstep(.54,.72,u.y):0.;
+// The dome supplies its own scattering. Exclude it from both lamp kernels
+// at every hour, including the title camera (uAir.x == 0).
+float lampMask=1.-skyMask;
+if(uAir.x==0. && (!uHasDepth || texture2D(uReceiverDepth,uv).r>=1.))
+  lampMask=1.-smoothstep(.54,.72,u.y);
 float nightSky=skyMask*(1.-smoothstep(.04,.4,uDay));
 // Keep the fine sunlit edges visible through the tilt-shift pass.
 defocus*=1.-mix(nightSky,skyMask,.78);
@@ -78,7 +83,7 @@ for(int i=0;i<25;i++){
   l+=max(spark-(uAir.x>.5?.32+.31*noon:.40),0.);
 }
 c/=weights;
-l*=(1.-nightSky)/25.;
+l*=lampMask/25.;
 }
 `;
 
