@@ -61,6 +61,9 @@ export function createGame(api) {
     questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
     isDay: dayNow,
+    objective(a = A()) {
+      return guide(S(), { map: a.map, room: a.room, building: a.building, waiting: !!scouting?.intro });
+    },
     where() { const a = A(); return { location: locOf(a), map: a.map, x: a.x, z: a.z }; },   // for the Husk report: where the Drifter stands now
     sighted(id) { // the world says a creature, animal or person is in view. First time: the note key can write it. Seen again after a while: it writes itself.
       const sub = SUBJECTS[id]; if (!sub || !A().started || !unlocks(S()).log) return;
@@ -326,7 +329,7 @@ export function createGame(api) {
         if (t) { knownTools = { ...knownTools, [t]: true }; ui.announce(t); }
         else if (q && tools.log) { knownQs = [...knownQs, q]; ui.announce('question', MYSTERIES.find(m => m.id === q).title); }
       }
-      const g = hush ? null : guide(S(), { map: a.map, room: a.room, building: a.building, waiting: !!scouting?.intro });
+      const g = hush ? null : game.objective(a);
       const bimoNote = S().bimoExp ? 'Bimo · scavenging (' + Math.ceil(S().bimoExp.rem) + 's)' : '';
       const compHud = S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentAlertT > 0 ? '<br>Scent alert' : '') + (bimoNote ? '<br>' + bimoNote : '') : (scouting ? 'Bimo is scouting…' : bimoNote);
       ui.hudUpdate({ show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, noteable: pending && S().play <= pending.until ? SUBJECTS[pending.id].title : '', tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,

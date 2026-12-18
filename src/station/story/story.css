@@ -196,3 +196,17 @@ body.on-screen #help-btn,body.on-screen #pr,body.on-book #st,body.on-book #pr,bo
 }
 body.on-chart #h-unlock{visibility:hidden}
 #sui.s-map .m-focus:empty{display:none}
+
+/* Field journal — ruled entries and a red pencil margin */
+#sui .book .list > * { flex-shrink:0 }
+#sui .book .assignment { border-left:4px solid #91382b; padding:3px 12px; margin-bottom:10px }
+#sui .assignment small { color:#8c3026; font:11px Silk,monospace; letter-spacing:1px }
+#sui .book .assignment h2 { margin:7px 0; font-size:18px; border:0; padding:0 }
+#sui .book .assignment p { font:19px/1.15 Pix,monospace; margin:0 }
+#sui .book .trail { list-style:none; padding:0; margin:0; border-left:2px solid #9e242467 }
+#sui .trail li { position:relative; padding:6px 6px 8px 16px; border-bottom:1px dashed #583e3059; line-height:1.08 }
+#sui .trail li:before { content:""; position:absolute; left:-4px; top:9px; width:6px; height:6px; background:#704e39 }
+#sui .trail li:last-child:before { background:#9e2424 }
+#sui .trail small { display:block; font:9px Silk,monospace; margin-bottom:4px; color:#704e39 }
+#sui .book .page p { white-space:pre-line }
+#sui .book .tabs i { font:11px Silk,monospace; color:#761e15 }

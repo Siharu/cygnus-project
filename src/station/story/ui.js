@@ -21,7 +21,7 @@ const EXP_ICO = {
   cold: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2.8 5l10.4 6M13.2 5L2.8 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M6.6 3.2 8 4.4l1.4-1.2M6.6 12.8 8 11.6l1.4 1.2" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
 };
 const when = t => t == null ? 'unknown' : 'field time ' + Math.floor(t / 60) + 'm ' + String(Math.floor(t % 60)).padStart(2, '0') + 's';
-const SECTIONS = ['Notes', 'Places', 'People', 'Network', 'Questions'];
+const SECTIONS = ['Journal', 'Evidence', 'Radio'];
 const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
   map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Sneak', 'C', 'sneak', 'Move quietly. You are harder to notice.'],
   scout: ['Scout', 'F', 'scout', 'Send Bimo ahead.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
@@ -170,12 +170,40 @@ export function createUI(game) {
   // what each Logbook section holds right now; empty sections are not shown at all
   function entries(section) {
     const S = story.S, note = n => ({ key: 'n:' + n.id, at: n.received, title: n.title, n });
-    if (section === 'Questions') return openQuestions(S).map(id => { const m = MYSTERIES.find(m => m.id === id); return { key: 'q:' + id, at: 0, title: m.title, q: m }; });
-    if (section === 'Network') return [...S.msgs.map(m => ({ key: 'm:' + m.id, at: m.received ?? m.created, title: (m.dir === 'in' ? '← ' : '→ ') + m.title, m })), ...S.notes.filter(n => n.cat === 'Reports' && !n.id.startsWith('msg-')).map(note)].sort((a, b) => b.at - a.at);
-    const cats = { Notes: ['Field notes', 'Evidence'], Places: ['Places'], People: ['People'] }[section];
-    return S.notes.filter(n => cats.includes(n.cat)).map(note).sort((a, b) => b.n.pinned - a.n.pinned || b.at - a.at);
+    if (section === 'Journal') return openQuestions(S).map(id => { const m = MYSTERIES.find(m => m.id === id); return { key: 'q:' + id, at: 0, title: m.title, q: m }; });
+    if (section === 'Radio') return [...S.msgs.map(m => ({ key: 'm:' + m.id, at: m.received ?? m.created, title: (m.dir === 'in' ? '← ' : '→ ') + m.title, m })), ...S.notes.filter(n => n.cat === 'Reports' && !n.id.startsWith('msg-')).map(note)].sort((a, b) => b.at - a.at);
+    return S.notes.filter(n => !['Reports', 'Transmissions'].includes(n.cat)).map(note)
+      .sort((a, b) => b.n.pinned - a.n.pinned || b.at - a.at);
   }
-  const fresh = e => !e.q && !story.S.read[e.key];
+  const unreadMessage = m => m.dir === 'in' && !m.read && !story.S.read['m:' + m.id];
+  const fresh = e => e.m ? unreadMessage(e.m) : !e.q && !story.S.read[e.key];
+
+  function timeline(S) {
+    const labels = {
+      'ex-Operator’s cottage': 'Two mugs. Both still warm.',
+      "ex-Operator's cottage": 'Two mugs. Both still warm.',
+      'msg-hq_missing': 'HQ spoke to the crew three hours ago.',
+      'msg-hq_missing_who': 'Last contact was Erina, operator 44367.',
+      'msg-hq_missing_when': 'Last contact was three hours and twelve minutes ago.',
+      'msg-hq_missing_what': 'Servers normal. A month of supplies delivered.',
+      bimo: 'Bimo picked up a scent near maintenance.',
+      shu: 'Found Shu. The rest of her name is scratched off.',
+      sighting: 'City lights where the map shows forest.',
+      figure: 'The stranger disappeared around a corner.',
+      survey: 'HQ wants the servers running.',
+      cityCall: 'HQ can’t promise a combat team.'
+    };
+    const events = [];
+    if ('OP-01' in S.done) events.push({ at: S.done['OP-01'], text: 'All four operators are missing.' });
+    for (const n of S.notes) {
+      if (n.id.startsWith('msg-') && !S.msgs.find(m => m.id === n.id.slice(4))?.read && !S.read['m:' + n.id.slice(4)]) continue;
+      const text = labels[n.id] || (['Evidence', 'People', 'Places'].includes(n.cat) && n.title);
+      if (text) events.push({ at: n.received, text });
+    }
+    const recent = events.sort((a,b) => a.at - b.at).slice(-7);
+    return '<h4>Recent discoveries</h4><ol class="trail">' + recent.map(e =>
+      `<li><small>${when(e.at).replace('field time ', '')}</small>${esc(e.text)}</li>`).join('') + '</ol>';
+  }
   function page(e) {
     const S = story.S;
     if (e.q) {
@@ -186,7 +214,7 @@ export function createUI(game) {
     }
     if (e.m) {
       const m = e.m;
-      return m.dir === 'in' ? `<h4>${esc(m.title)}</h4><p>${esc(m.body)}</p><footer>${esc(m.from)} · ${esc(m.kind)}<br>Sent: time unknown · received at ${when(m.received).replace('field time ', '')}</footer>`
+      return m.dir === 'in' ? `<h4>${esc(m.title)}</h4><p>${esc(m.body)}</p><footer>${esc(m.from)} · ${esc(m.kind || 'Transmission')}<br>Received at ${when(m.received).replace('field time ', '')}</footer><div class="acts">${btn('radio:' + m.id, m.replies && !m.answered ? 'Reply' : 'Replay')}</div>`
         : `<h4>${esc(m.title)}</h4><p>${esc(m.observation)}</p><footer><b class="stamp">${m.state}</b> ${esc(m.type)} · marked ${esc(m.status)} · ${m.attach.length} attached</footer>`;
     }
     const n = e.n;
@@ -194,7 +222,7 @@ export function createUI(game) {
     const intelHtml = ci
       ? `<div class="intel"><b>FIELD INTEL</b><span><b>Sense:</b> ${esc(ci.sense)}</span><span><b>Light:</b> ${esc(ci.light)}</span><span><b>Crowbar:</b> ${esc(ci.crowbar)}</span></div>`
       : '';
-    return `<h4>${n.pinned ? '★ ' : ''}${esc(n.title)}</h4><p>${esc(n.text)}</p><figure></figure>${intelHtml}${n.memo ? '<p class="memo">' + esc(n.memo) + '</p>' : ''}<footer><b class="stamp">${esc(n.status)}</b> ${esc(n.source)}<br>${esc(place(n.location))} · written ${when(n.received).replace('field time ', '')}${n.disposition === 'private' ? ' · kept private' : n.disposition === 'later' ? ' · waiting' : ''}${n.cat === 'Reports' ? ' · event time ' + esc(n.event ?? 'unknown') : ''}</footer><div class="acts">${n.kind && !n.encoreOf && !['sent', 'private'].includes(n.disposition) ? btn('dec:send:' + n.id, '▶ Send') + btn('dec:private:' + n.id, 'Keep private') : ''}${btn('pin:' + n.id, n.pinned ? 'Unpin' : 'Pin')}${btn('memo:' + n.id, 'Add note')}</div>`;
+    return `<h4>${n.pinned ? '★ ' : ''}${esc(n.title)}</h4><p>${esc(n.text)}</p><figure></figure>${intelHtml}${n.memo ? '<p class="memo">' + esc(n.memo) + '</p>' : ''}<footer><b class="stamp">${esc(n.status)}</b> ${esc(n.source)}<br>${esc(place(n.location))} · written ${when(n.received).replace('field time ', '')}${n.disposition === 'private' ? ' · kept private' : n.disposition === 'later' ? ' · waiting' : ''}${n.cat === 'Reports' ? ' · event time ' + esc(n.event ?? 'unknown') : ''}</footer><div class="acts">${n.kind && !n.encoreOf && !['sent', 'private'].includes(n.disposition) ? btn('dec:send:' + n.id, '▶ Send') + btn('dec:private:' + n.id, 'Keep private') : ''}${btn('pin:' + n.id, n.pinned ? 'Unpin' : 'Pin')}${btn('memo:' + n.id, 'Add note')}${n.disposition !== 'private' && n.cat !== 'Reports' ? btn('attach:' + n.id, 'Attach to report') : ''}</div>`;
   }
 
   const SCREENS = {
@@ -204,12 +232,24 @@ export function createUI(game) {
       return frame('Noted', null, `<article><h4>${esc(n.title)}</h4><p>${esc(n.text)}</p></article><p class="dim">It is in the book. What do I do with it?</p><div class="acts col">${btn('dec:send:' + n.id, '▶ Send to WNCORE')}${btn('dec:private:' + n.id, 'Keep private')}${btn('dec:later:' + n.id, 'Decide later')}</div>`, 'decide');
     },
     log() {
-      const S = story.S, have = SECTIONS.filter(s => entries(s).length || (s === 'Network' && 'OP-09' in S.done));
-      const tab = have.includes(arg.tab) ? arg.tab : have.find(s => entries(s).some(fresh)) || have[0]; arg.tab = tab;
-      const list = tab ? entries(tab) : [], sel = list.find(e => e.key === arg.sel) || list[0]; if (sel) { arg.sel = sel.key; S.read[sel.key] = true; }
-      arg.pic = !sel ? null : sel.q ? questionPicture() : sel.n ? picture(sel.n, story.S.photos) : null;
-      const tabs = have.map(s => btn('tab:' + s, s + (s !== tab && entries(s).some(fresh) ? ' <i>●</i>' : ''), s === tab ? 'on' : '')).join('');
-      const index = (tab === 'Network' && 'OP-09' in S.done ? btn('open:report', '+ Field report', 'new') : '') + list.map(e => btn('sel:' + e.key, esc(e.title) + (fresh(e) ? ' <i>new</i>' : e.n?.disposition === 'private' ? ' <i>private</i>' : ''), e === sel ? 'on' : '')).join('');
+      const S = story.S;
+      const tab = SECTIONS.includes(arg.tab) ? arg.tab : 'Journal';
+      arg.tab = tab;
+      const journal = tab === 'Journal';
+      const list = entries(tab);
+      const sel = list.find(e => e.key === arg.sel) || (tab === 'Evidence' ? list[0] : null);
+      if (sel) {
+        arg.sel = sel.key;
+        S.read[sel.key] = true;
+        if (sel.m?.dir === 'in') sel.m.read = true;
+        game.mark();
+      }
+      arg.pic = sel?.q ? questionPicture() : sel?.n ? picture(sel.n, S.photos) : null;
+      const unread = S.msgs.filter(unreadMessage).length;
+      const tabs = SECTIONS.map(s => btn('tab:' + s, s + (s === 'Radio' && unread ? ' <i>' + unread + '</i>' : ''), s === tab ? 'on' : '')).join('');
+      const objective = game.objective();
+      const heading = journal ? `<div class="assignment"><small>Current objective</small><h2>${esc(objective.title)}</h2><p>${esc(objective.text)}</p></div>` : `<h2>${tab}</h2>`;
+      const index = (tab === 'Radio' && 'OP-09' in S.done ? btn('open:report', '+ Field report', 'new') : '') + list.map(e => btn('sel:' + e.key, esc(e.title) + (fresh(e) ? ' <i>new</i>' : e.n?.disposition === 'private' ? ' <i>private</i>' : ''), e === sel ? 'on' : '')).join('');
       const idx = list.indexOf(sel), at = idx * 2 + 2;
       const prevBtn = idx > 0 ? btn('pg:prev', '‹ Prev', 'pg-nav prev') : '';
       const nextBtn = idx >= 0 && idx < list.length - 1 ? btn('pg:next', 'Next ›', 'pg-nav next') : '';
@@ -218,7 +258,18 @@ export function createUI(game) {
         : (S.vit?.warmth ?? 1) < WARMTH_WARN_BELOW
           ? `<small class="pgs">${esc(COLD_WARNING_TEXT)}</small>`
           : '';
-      return `<div class="book ${narrow() ? 'single' : 'spread'}"><nav class="tabs">${tabs}</nav><section class="pg left"><h2>Field log</h2><small class="pgs">Pages used ${Math.ceil(story.book().used)} of ${story.book().notePages}</small>${game.map.moonLogbookHtml?.() || ''}${coldNote}<div class="list">${index || '<p>Blank pages.</p>'}</div>${sel ? '<div class="pg-foot">' + prevBtn + '<span class="num">' + at + '</span></div>' : ''}</section><section class="pg right"><div class="page">${sel ? page(sel) : ''}</div>${sel ? '<div class="pg-foot"><span class="num">' + (at + 1) + '</span>' + nextBtn + '</div>' : ''}</section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
+      const journalIndex = journal ? (game.map.moonLogbookHtml?.() || '') + coldNote +
+        (list.length ? '<h5>Open questions</h5>' : '') : '';
+      const detail = sel ? page(sel) : journal ? timeline(S) : tab === 'Radio' ? '<p>Select a transmission to read it.</p>' : '';
+      return `<div class="book ${narrow() ? 'single' : 'spread'}">
+        <nav class="tabs">${tabs}</nav>
+        <section class="pg left">
+          <div class="list">${heading}${journalIndex}${index || (journal ? '' : '<p>Blank pages.</p>')}</div>
+          <div class="pg-foot">${prevBtn}<span class="num">${journal ? 'Field log' : Math.ceil(story.book().used) + ' / ' + story.book().notePages}</span></div>
+        </section>
+        <section class="pg right"><div class="page">${detail}</div>
+          <div class="pg-foot">${sel?.q ? btn('timeline', 'Back to discoveries', 'pg-nav') : ''}<span class="num">${sel ? at + 1 : ''}</span>${nextBtn}</div>
+        </section>${btn('close', touch ? 'Close' : '<kbd>Esc</kbd> Close', 'x')}</div>`;
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -245,14 +296,14 @@ export function createUI(game) {
       body += q.map(m => `<article><small>${m.state}</small><h4>${esc(m.title)}</h4>${btn('send:' + m.id, '▶ Transmit')}</article>`).join('');
       body += S.msgs.filter(m => m.dir === 'in').reverse().map(m => btn('radio:' + m.id, '◉ ' + (m.read ? 'Replay' : 'Receive') + ': ' + esc(m.title), 'row')).join('');
       const sawHusk = S.husk?.last || S.notes.some(n => /^husk-/.test(n.id));
-      const bar = ('OP-09' in S.done ? btn('open:report', 'New report') : '') + (sawHusk ? btn('open:husk', 'Husk report') : '') + (unlocks(S).log ? btn('tabopen:Network', 'Messages') : '') + btn('open:menu', 'Save');
+      const bar = ('OP-09' in S.done ? btn('open:report', 'New report') : '') + (sawHusk ? btn('open:husk', 'Husk report') : '') + (unlocks(S).log ? btn('tabopen:Radio', 'Messages') : '') + btn('open:menu', 'Save');
       return frame('WNCORE TERMINAL', null, body + `<div class="acts">${bar}</div>`);
     },
     report() {
       const S = story.S, opts = (a, sel) => a.map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
       const places = Object.entries(PLACES).filter(([id]) => story.placeState(id) !== 'unknown');
       return frame('FIELD REPORT', null,
-        `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false"><label>Where<select id="r-loc"><option value="">Unknown</option>${places.map(([id, p]) => `<option value="${id}" ${id === 'city' ? 'selected' : ''}>${p.n}</option>`).join('')}</select></label><label>What I observed<select id="r-obs"><option>It is physically there. I saw it myself.</option><option>I saw something I cannot identify.</option><option>A route or hazard differs from the record.</option><option>I need to correct an earlier report.</option></select></label><fieldset><legend>Attach records</legend>${S.notes.filter(n => n.cat !== 'Transmissions').map(n => `<label class="check"><input type="checkbox" name="att" value="${esc(n.id)}" ${n.location === 'city' ? 'checked' : ''}> ${esc(n.title)}</label>`).join('') || '<i>No records.</i>'}</fieldset><details><summary>More details</summary><label>Title<input class="txt" id="r-title" maxlength="80" value="Field report"></label><label>Type<select id="r-type">${opts(TYPES)}</select></label><label>How sure<select id="r-status">${opts(STATUS, 'observed')}</select></label><label>Request<select id="r-req"><option value="">None</option><option>Please compare with network records.</option><option>Please advise.</option></select></label></details><div class="acts">${btn('file:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('file:draft', 'Save draft')}</div></form>`);
+        `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false"><label>Where<select id="r-loc"><option value="">Unknown</option>${places.map(([id, p]) => `<option value="${id}" ${id === (arg.attach ? S.notes.find(n => n.id === arg.attach)?.location : 'city') ? 'selected' : ''}>${p.n}</option>`).join('')}</select></label><label>What I observed<select id="r-obs"><option>It is physically there. I saw it myself.</option><option>I saw something I cannot identify.</option><option>A route or hazard differs from the record.</option><option>I need to correct an earlier report.</option></select></label><fieldset><legend>Attach records</legend>${S.notes.filter(n => n.cat !== 'Transmissions').map(n => `<label class="check"><input type="checkbox" name="att" value="${esc(n.id)}" ${(arg.attach ? n.id === arg.attach : n.location === 'city') ? 'checked' : ''}> ${esc(n.title)}</label>`).join('') || '<i>No records.</i>'}</fieldset><details><summary>More details</summary><label>Title<input class="txt" id="r-title" maxlength="80" value="Field report"></label><label>Type<select id="r-type">${opts(TYPES)}</select></label><label>How sure<select id="r-status">${opts(STATUS, 'observed')}</select></label><label>Request<select id="r-req"><option value="">None</option><option>Please compare with network records.</option><option>Please advise.</option></select></label></details><div class="acts">${btn('file:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('file:draft', 'Save draft')}</div></form>`);
     },
     // Husk report (spec 4.3): the same form pattern as the field report above, with structured choices only
     husk() {
@@ -343,11 +394,12 @@ export function createUI(game) {
   function draw() {
     if (!screen) return;
     stopFlip();
+    const previousTab = root.querySelector('.book .tabs .on')?.dataset.a;
     const keep = ['main', '.list', '.page'].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
     root.innerHTML = SCREENS[screen](); root.className = 's-' + screen;
     if (screen === 'log') bind();
     if (screen === 'map') root.prepend(game.map.el);
-    for (const [q, top] of keep) { const e = root.querySelector(q); if (e && (q !== '.page' || e.querySelector('h4')?.textContent === was)) e.scrollTop = top; }
+    for (const [q, top] of keep) { const e = root.querySelector(q); if (q === '.list' && previousTab !== 'tab:' + arg.tab) continue; if (e && (q !== '.page' || e.querySelector('h4')?.textContent === was)) e.scrollTop = top; }
   }
   function open(name, a = {}) {
     if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]])) return;
@@ -379,6 +431,8 @@ export function createUI(game) {
     if (k === 'open') return screen === v ? close() : open(v);
     if (k === 'sneak') return game.toggleSneak();
     if (k === 'scout') return game.scout();
+    if (k === 'attach') return open('report', { attach: a.slice(7) });
+    if (k === 'timeline') return open('log');
     if (k === 'tab') {
       if (v === arg.tab) return;
       const oldI = SECTIONS.indexOf(arg.tab), newI = SECTIONS.indexOf(v);
@@ -445,14 +499,14 @@ export function createUI(game) {
       const d = story.draft({ type: q('type'), title: q('title') || 'Field report', location: q('loc') || null, observation: q('obs') + (q('req') ? ' ' + q('req') : ''), status: q('status'), request: q('req'), attach, obsKey: root.querySelector('#r-obs').selectedIndex });
       if (v === 'send') story.transmit(d.id, game.connected());
       if (v === 'send' && d.state !== 'Queued' && game.transmission(d.id)) return;
-      notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Network' }) : close();
+      notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Radio' }) : close();
     }
     else if (k === 'husk') {
       const q = id => root.querySelector('#hk-' + id)?.value || '', w = game.where?.() || {}, where = q('where') || null, here = where && where === w.location;
       const d = story.huskReport({ count: q('count'), where, did: q('did'), sense: q('sense'), away: q('away'), status: q('status') || 'observed', x: here ? w.x : null, z: here ? w.z : null, map: here ? w.map : null },
         { connected: game.connected(), day: game.isDay(), send: v === 'send' });
       if (v === 'send' && d.state !== 'Queued' && game.transmission(d.id)) return;
-      notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Network' }) : close();
+      notify(v === 'send' ? (d.state === 'Queued' ? 'Queued. It sends from the station terminal.' : 'Transmitting.') : 'Draft saved.'); return unlocks(S).log ? open('log', { tab: 'Radio' }) : close();
     }
     else if (k === 'mon') { arg.tab = v; arg.id = null; arg.quote = null; }
     else if (k === 'quote') arg.quote = +v;
@@ -562,7 +616,7 @@ export function createUI(game) {
     $('h-obj').classList.toggle('hide', !s.show || !g); $('h-obj').classList.toggle('done', !!ticking);
     if (g) set('h-obj', ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>Objective</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`);
     const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && s.tools[k]);
-    const unread = SECTIONS.slice(0, 4).some(sec => entries(sec).some(fresh));
+    const unread = story.S.msgs.some(unreadMessage) || story.S.notes.some(n => !['Reports','Transmissions'].includes(n.cat) && !story.S.read['n:' + n.id]);
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
     const kb = story.S.settings.keys || {};
     const toolKey = k => keyLabel(kb[k] || TOOLS[k][1]);
