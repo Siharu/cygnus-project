@@ -223,7 +223,7 @@ varying vec3 vCol;
 void main(){
   vUv=uv;
   // Pick debris kind from biome uKinds (or 7 = puddle spray for instances inside spray band)
-  float isSpray=step(aSeed.w,uSprayFrac)*step(.005,uSprayFrac);
+  float isSpray=step(aSeed.w,uSprayFrac*.55)*step(.005,uSprayFrac);
   float kSel=floor(fract(aSeed.w*23.7)*4.);
   float bKind=uKinds.x;
   bKind=mix(bKind,uKinds.y,step(.5,kSel));
@@ -305,7 +305,7 @@ void main(){
   float ph=fract(aSeed.y-fall*(.65+.7*fract(aSeed.w*29.)));
   float yAir=uBase+.35+ph*(5.2+2.4*uStorm*(1.-shelter*.6))+sin(uT*1.1+uStormTime*1.6+aSeed.w*31.)*(.32+.45*gw)+swirlLift;
   float spPh=fract(aSeed.y+uT*1.15+.95*uStormTime);
-  float ySpray=uBase+.05+sin(spPh*3.14159265)*(.28+.58*uStorm)*(1.-shelter*.7);
+  float ySpray=uBase+.05+sin(spPh*3.14159265)*(.12+.23*uStorm)*(1.-shelter*.7);
   float y=mix(yAir,ySpray,isSpray);
 
   // Sample after swirl displacement. Keep airborne debris over the roof,
@@ -327,7 +327,7 @@ void main(){
   vRot=(uT*(1.4+3.6*fract(aSeed.w*19.1))+uStormTime*4.2)*mix(1.,.35,isSpore)+aSeed.x*6.283;
   vTumble=cos(uT*(2.6+4.8*fract(aSeed.w*31.7))+uStormTime*4.8+aSeed.z*12.5);
   float streak=clamp(uStreak*(.45+.85*gw)*(1.-shelter*.8),0.,1.);
-  vStreak=mix(streak,max(streak,.55),isSpray);
+  vStreak=mix(streak,streak*.42,isSpray);
 
   // Size by debris kind (world units)
   float sz=.42; // leaf
@@ -337,7 +337,7 @@ void main(){
   sz=mix(sz,.52,isTwig);                         // twig
   sz=mix(sz,.20,isSpore);                        // spore
   sz=mix(sz,.36,step(5.5,kind)*step(kind,6.5)); // dust
-  sz=mix(sz,.42,isSpray);                        // puddle spray
+  sz=mix(sz,.27,isSpray);                        // puddle spray
   sz*=(.76+.52*fract(aSeed.w*53.3))*(uPersp>.5?.78:1.);
 
   // Camera-facing quad stretched along screen-projected wind velocity for crisp storm streaking
@@ -355,7 +355,7 @@ void main(){
   // Alpha: fades smoothly at wrap edges, camera clip, and spore rain-hush
   float sporeFade=mix(1.,1.-uRain*.82,isSpore);
   float windVis=mix(smoothstep(.25,1.2,localWind+.25+uStorm*.8),1.,isSpore);
-  float sprayVis=mix(1.,sin(spPh*3.14159265)*smoothstep(.15,.55,uWet),isSpray);
+  float sprayVis=mix(1.,sin(spPh*3.14159265)*smoothstep(.23,.65,uWet)*.52,isSpray);
   float edgeD=max(abs(xz.x-centerW.x)/(span.x*.5),abs(xz.y-centerW.y)/(span.y*.5));
   float edgeFade=1.-smoothstep(.76,1.,edgeD);
   float camFade=uPersp>.5?smoothstep(2.4,5.8,length(p-cameraPosition))*(1.-smoothstep(24.,42.,length(p-cameraPosition))):1.;
@@ -433,11 +433,11 @@ void main(){
     col=mix(col,vec3(.58,.56,.52),.35);
   } else {
     // 7: Puddle spray — glistening wind-whipped water droplet/mist streak
-    float d=length(vec2(p.x*.48,p.y*2.1));
+    float d=length(vec2(p.x*.84,p.y*1.65));
     float core=1.-smoothstep(.12,.68,d);
     float mist=1.-smoothstep(.35,1.,d);
     shape=max(core,mist*.55);
-    col=vec3(.78,.88,.96)+vec3(.20,.22,.28)*uFlash;
+    col=vec3(.52,.62,.69)+vec3(.12,.14,.18)*uFlash;
   }
 
   if(shape<.02) discard;

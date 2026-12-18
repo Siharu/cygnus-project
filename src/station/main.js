@@ -969,7 +969,7 @@ function anim(dt,t){
  else if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8;P.lastStep=-1} // climb poses follow height: reversed going up, held when still
  else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.52:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
- const fa=FR[an][P.dr];const dtex=fa[fr%fa.length];if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
+ const fa=FR[an][P.dr];const dtex=PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t);if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  IMOOD.applyScene(dt,ENV,_imoodRefs);
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter

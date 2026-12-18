@@ -1,5 +1,9 @@
 # Current handoff — feature/env-bundle
 
+## Storm spray and Drifter wind (local review)
+
+Puddle spray is shorter, dimmer and closer to the ground. The Drifter's hair tips and scarf use the existing directional gusts and shelter values. The effect uses whole-pixel offsets on the current idle, walk and run art and follows the wind motion setting. For the visual check, compare the Embankment Road in a storm with a sheltered area. The scarf is easiest to see facing the camera.
+
 ## Ground and footsteps (local review)
 
 Map 6 has worn gravel, wet tracks and clustered verges. Maps 1, 4, 5 and 6 supply surfaceAt in world coordinates to the existing step sounds. Other maps retain pickSurface. Outdoor marks use src/env/footfalls.js and the existing gait beat. Skip bridges, interiors and climbing. Wildlife deferred.

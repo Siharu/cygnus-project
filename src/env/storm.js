@@ -8,7 +8,7 @@
 // Pure ES module: all math/state functions work in Node.js without Three.js; zero per-frame allocations.
 
 import { getMapEnv, MAP_IDS } from './maps_env.js';
-import { sampleWindShelter as leeAt } from './exposure.js';
+import { sampleRoofZones, sampleWindShelter as leeAt } from './exposure.js';
 import { cloudProjectUV } from './cloud_field.js';
 import { createLeafLitter } from './leaf_litter.js';
 import { windSway, updateWalker } from '../station/wind.js';
@@ -836,8 +836,11 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
     ambB: 1,
   };
 
+  const playerRoof = {};
+  let playerWind = 0;
   const api = {
     fxMeshes,
+    get playerWind() { return playerWind; },
     get gustPhase() { return gustTravel; },
     get shake() { return _shake; },
     get rainbow() { return _rainbow; },
@@ -901,6 +904,10 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
       // 4. Player gust wave & shelter -> tiny gust camera shake
       const gustAtPlayer = sampleGustWave(px - originX, pz - originZ, env.wind, gustTravel);
       const shelterAtPlayer = sampleWindShelter(px, pz, mapEnv);
+      const roof = sampleRoofZones(mapEnv, px, pz, playerRoof).factor;
+      playerWind = out && swayOn
+        ? effWind * (.65 + .7 * gustAtPlayer) * (1 - shelterAtPlayer) * (1 - roof)
+        : 0;
       computeGustShake(env, gustAtPlayer, shelterAtPlayer, t, !swayOn || !out || !fxEnabled, _shake);
 
       // 5. Storm debris budget, biome kinds, lee zones, tree swirl -> sync weather.js extended pool

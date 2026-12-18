@@ -1,6 +1,7 @@
 // ===== DRIFTER PLAYER SPRITES — per-animation cell sizes + optional 1 px dark outline pass =====
 // Splits sprite atlas baking out of main.js (T1/T5). Supports per-animation cell sizes and toggling
 // a crisp 1 px dark outline without shaders or extra dependencies.
+import { createDrifterWind } from './drifter_wind.js';
 
 const OUTLINE_RGBA = [11, 14, 19, 255]; // crisp dark outline matching the pixel-art brief
 
@@ -218,6 +219,7 @@ export function createPlayerSprites(T, IM, { outline = true } = {}) {
 
   return {
     FR,
+    windFrame: createDrifterWind(T),
     setOutline(on) { if (!!on !== curOutline) apply(on); },
     get outline() { return curOutline; },
     aspectOf(state) { return aspect[state] || (defaultFw / defaultFh); },
