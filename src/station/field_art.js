@@ -1,4 +1,4 @@
-// A small, fixed-palette view of the relay at dusk. Draw in sprite pixels.
+// A small, fixed-palette view of the ridge at dusk. Draw in sprite pixels.
 export function paintRidge(canvas) {
   const g = canvas.getContext('2d');
   const {width, height} = canvas;
@@ -34,21 +34,6 @@ export function paintRidge(canvas) {
       }
     }
   });
-  // Tapered tower with a lattice, aerial and warning light.
-  for(let y=0;y<49;y++) {
-    const r=1+Math.floor(y/9);
-    dot(23-r,61+y,'#211e32');
-    dot(23+r,61+y,'#211e32');
-    dot(23-r+2*r*Math.abs(y%16-8)/8,61+y,'#362337');
-    if(y%8===0) dot(22-r,61+y,'#211e32',3+2*r);
-  }
-  dot(23,51,'#221e30',1,12);
-  dot(21,56,'#221e30',5,1);
-  dot(22,50,'#ff6054',3,3);
-  dot(23,51,'#fff6c4');
-  dot(10,102,'#201e2b',19,8);
-  dot(9,101,'#201e2b',21,2);
-  for(let x=12;x<25;x+=4) dot(x,104,'#ffba6c',2,2);
   for(let x=0;x<width;x++) {
     const y=138+Math.abs(x-69)*.17+random()*3;
     dot(x,y,'#090f19',1,height);
