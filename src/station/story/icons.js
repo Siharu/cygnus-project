@@ -1,10 +1,22 @@
 import { hasArt, ART_OPTIONAL, KIND_ICON, kindOf } from './items.js';
-// ===== PIXEL ICONS — 12×12 bitmaps drawn to small canvases, scaled up with hard edges.
-const C = { o: '#05060a', w: '#f1e4bd', g: '#d9a441', d: '#8a6a34', b: '#6f9fb5', n: '#7fb86a', r: '#c8604f' };
+// ===== PIXEL ICONS — Variable-size bitmaps drawn to small canvases, scaled up with hard edges.
+const C = { h:'#fff2c8', a:'#e9b563', l:'#b57341', s:'#663d32', t:'#31505a', f:'#539589', p:'#bed491', v:'#a78966', m:'#a74237', o: '#05060a', w: '#f1e4bd', g: '#d9a441', d: '#8a6a34', b: '#6f9fb5', n: '#7fb86a', r: '#c8604f' };
 const BITS = {
-  log: ['............', '.oooooooooo.', '.oddddddddo.', '.odwwwwwwdo.', '.odwoooowdo.', '.odwwwwwwdo.', '.odwooowwdo.', '.odwwwwwwdo.', '.odddgddddo.', '.oooogooooo.', '.....g......', '............'],
-  bag: ['............', '....oooo....', '...od..do...', '..oooooooo..', '.oddddddddo.', '.odggggggdo.', '.oddddddddo.', '.oddowwoddo.', '.oddowwoddo.', '.oddddddddo.', '..oooooooo..', '............'],
-  map: ['............', '............', 'oooooooooooo', 'owwodwwdowwo', 'owwodwwdorwo', 'ownodwrdrwwo', 'owwndrwdrwwo', 'owwodnrdowwo', 'owwodrwdowbo', 'oooooooooooo', '............', '............'],
+  log: [
+    '................','....oooooooooo..','..oohhhhhhhhhvo.','.oafffffffffsto.',
+    '.ohftttttttttso.','.oafthhhhhhtaso.','.oafthvvvvhtaso.','.oafttttttttaso.',
+    '.oafffttttttaso.','.oafttttttttaso.','.oafttttttttaso.','.osooooooooooso.',
+    '.ovhhhhhrrhhvo..','..osssssrrsso...','...ooooommro....','........oo......'],
+  bag: [
+    '......oooo......','.....ohhavo.....','....oos..oo.....','...ohhaaaaaao...',
+    '..ohaalaaalalo..','..oaalsaaasllo..','..ollhslllhssl..','.oosohhooohhosoo',
+    'ohvoosssssssovao','oavohhaaaaaaoslo','olsoalssssslolso','olsoalaaaaloslso',
+    'ossollsaaaalssoo','.oosssllllssso..','...oooooooooo...','................'],
+  map: [
+    '................','.....oo......oo.','...oohvoo..oohvo','.oohhhvvvoohhhvo',
+    'ohhpphvvvnhhrrho','ohppnhvnvnhrrrvo','ohnnnhvnvthhrhvo','ohhhhbvvvtrhhhvo',
+    'ohrrhbvvtthhhpvo','ohhrhbvrrthppnvo','ohhhhbttvvhppnvo','ohhppoovvvhnnoo.',
+    'ohhoo..oovhoo...','.oo......oo.....','................','................'],
   sneak: ['............', '............', '....oooo....', '..oowwwwoo..', '.owwobbowwo.', 'owwobwobowwo', 'owwobbbbowwo', '.owwobbowwo.', '..oowwwwoo..', '....oooo....', '............', '............'],
   scout: ['............', '....gg.gg...', '....gg.gg...', '.gg.......gg', '.gg.......gg', '............', '....gggg....', '...gggggg...', '..gggggggg..', '..gggggggg..', '...gg..gg...', '............'],
   compass: ['....oooo....', '..oowwwwoo..', '.owwwrrwwwo.', '.owwwrrwwwo.', 'owwwwrrwwwwo', 'owwwwoowwwwo', 'owwwwbbwwwwo', 'owwwwbbwwwwo', '.owwwbbwwwo.', '.owwwwwwwwo.', '..oowwwwoo..', '....oooo....'],
@@ -23,7 +35,7 @@ const BITS = {
 const cache = {};
 export function iconUrl(name) {
   if (!cache[name]) {
-    const c = document.createElement('canvas'); c.width = c.height = 12; const g = c.getContext('2d');
+    const c = document.createElement('canvas'); c.width = c.height = BITS[name].length; const g = c.getContext('2d');
     BITS[name].forEach((row, y) => [...row].forEach((k, x) => { if (C[k]) { g.fillStyle = C[k]; g.fillRect(x, y, 1, 1); } }));
     cache[name] = c.toDataURL();
   }

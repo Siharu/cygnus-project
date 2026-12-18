@@ -1,3 +1,4 @@
+import { pine, crag, rose, cityBlock } from './survey_art.js';
 // ===== FIELD CHART — painted on its own 2D canvas, drawn only while the map is open.
 // Contoured ground lit by ENV.key, drifting cloud shadows, the game's own sprites,
 // a knowledge fog, live weather, time-of-day cartographic grade, and 16-day moon phase.
@@ -101,10 +102,15 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
   function loadArt() {
     IM = {};
     // Subtle neutral ink softening so day/dusk/night cartographic grades tint sprites cleanly without pre-baking night darkness
+    let tree=0;
     for (const k in SPRITE_W) {
+      if (k.endsWith('_tree')) { IM[k]=pine(tree++); continue; }
       IM[k] = tint(images[k], SPRITE_W[k], k.startsWith('bld') ? '34,36,42,.08' : k.startsWith('rok') ? '42,50,58,.18' : '28,44,44,.14');
     }
   }
+
+  const blocks = Array.from({length:6},(_,i)=>cityBlock(i));
+  const peaks = Array.from({length:6},(_,i)=>crag(i));
 
   // ---------- static world ----------
   function segDist(p, a, b) {
@@ -116,14 +122,16 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     return false;
   }
   function regionOf(x, y) { // ground character at a world point; unvisited areas only show once reached
+    // Broken forest margins across every biome, stable at every zoom.
+    const edge = (vn(x*.21,y*.21)-.5)*.27 + (vn(x*.49,y*.49)-.5)*.09;
     return {
-      sheet: 1 - sm(.9, 1.1, Math.max(Math.abs(x - SHEET.cx) / SHEET.hx, Math.abs(y - SHEET.cy) / SHEET.hy)),
-      meadow: 1 - sm(.7, 1, dist([x, y], REGION[4].at) / 11),
-      silvan: 1 - sm(.75, 1, dist([x, y], REGION[1].at) / 18),
-      wet: found.wet ? 1 - sm(.7, 1, dist([x, y], REGION[5].at) / 10) : 0,
-      emb: found.emb ? 1 - sm(.7, 1, dist([x, y], REGION[6].at) / 9) : 0,
-      over: found.over ? 1 - sm(.7, 1, dist([x, y], REGION[3].at) / 8) : 0,
-      city: found.city ? 1 - sm(.7, 1, dist([x, y], REGION[2].at) / 13) : 0,
+      sheet: 1 - sm(.57, 1.25, Math.hypot((x - SHEET.cx) / SHEET.hx, (y - SHEET.cy) / SHEET.hy) + edge),
+      meadow: 1 - sm(.48, 1.18, edge + dist([x, y], REGION[4].at) / 11),
+      silvan: 1 - sm(.48, 1.18, edge + dist([x, y], REGION[1].at) / 18),
+      wet: found.wet ? 1 - sm(.48, 1.18, edge + dist([x, y], REGION[5].at) / 10) : 0,
+      emb: found.emb ? 1 - sm(.48, 1.18, edge + dist([x, y], REGION[6].at) / 9) : 0,
+      over: found.over ? 1 - sm(.48, 1.18, edge + dist([x, y], REGION[3].at) / 8) : 0,
+      city: found.city ? 1 - sm(.48, 1.18, edge + dist([x, y], REGION[2].at) / 13) : 0,
     };
   }
   function sampleElev(x, y, rg) {
@@ -166,22 +174,22 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
       for (let px = 0; px < w; px++) {
         const i = py * w + px, x = X0 + px / GPPU, b = band[i], rg = rgCache[i];
         // Clean paper-earth base albedo (dynamic key hillshade is composited separately via reliefC)
-        let c = mix([74, 88, 68], [134, 138, 124], Math.min(1, Math.max(0, b / 13)));
-        const nz = (vn(x * .9, y * .9) - .5) * 10;
+        let c = mix([42, 94, 88], [145, 171, 133], Math.min(1, Math.max(0, b / 13)));
+        const nz = (h2(px,py) - .5) * 10;
         c = [c[0] + nz, c[1] + nz, c[2] + nz * .85];
-        c = mix(c, [148, 138, 108], rg.sheet * .85);
-        c = mix(c, [118, 138, 86], rg.meadow * .76);
-        c = mix(c, [54, 88, 74], rg.silvan * .62);
+        c = mix(c, [200, 170, 111], rg.sheet * .72);
+        c = mix(c, [177, 184, 102], rg.meadow * .76);
+        c = mix(c, [24, 94, 81], rg.silvan * .62);
         c = mix(c, [76, 98, 114], rg.wet * .72);
         c = mix(c, [148, 140, 106], rg.emb * .74);
         c = mix(c, [120, 126, 128], rg.over * .8);
         c = mix(c, [94, 90, 104], rg.city * .76);
         if (found.city) {
           const bay = sm(54, 60, y + Math.sin(x * .12) * 2.4) * sm(26, 34, x);
-          if (bay > .02) c = mix(c, [40, 68, 92], bay * .88);
+          if (bay > .02) c = mix(c, [27, 113, 143], bay * .88);
         }
         const e = (px < w - 1 && band[i + 1] !== b) || (py < h - 1 && band[i + w] !== b);
-        if (e) { const idx = b % 4 === 0; c = mix(c, idx ? [228, 232, 212] : [182, 194, 178], idx ? .38 : .16); }
+        if (e) { const idx = b % 4 === 0; c = mix(c, idx ? [228, 232, 212] : [182, 194, 178], idx ? .6 : .28); }
         d[i * 4] = Math.max(0, Math.min(255, c[0]));
         d[i * 4 + 1] = Math.max(0, Math.min(255, c[1]));
         d[i * 4 + 2] = Math.max(0, Math.min(255, c[2]));
@@ -276,12 +284,15 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
 
   function buildSprites() {
     const R = mul(0x51A7), pick = a => a[R() * a.length | 0]; sprites = [];
-    const add = (k, x, y, hh, o = {}) => { const im = IM[k]; sprites.push({ k, x, y, h: hh, w: hh * im.width / im.height, ...o }); };
+    const add = (k, x, y, hh, o = {}) => {
+      const im = o.ring ? pick(peaks) : o.city && k==='bld_ruined_building' ? pick(blocks) : IM[k];
+      sprites.push({ k, im, x, y, h: hh, w: hh * im.width / im.height, ...o });
+    };
     // mountain ring (the old sheet's wilderness wall)
     const rocks = ['rok_01', 'rok_02', 'rok_03', 'rok_05', 'rok_10', 'rok_08', 'rok_14'];
-    for (let i = 0; i < 120; i++) {
-      const a = i / 120 * 6.283 + (R() - .5) * .06, rr = 1 + (R() - .5) * .13;
-      add(pick(rocks), RING.c[0] + Math.cos(a) * RING.r[0] * rr, RING.c[1] + Math.sin(a) * RING.r[1] * rr, 5 + R() * 8, { ring: 1, sh: 1 });
+    for (let i = 0; i < 85; i++) {
+      const a = i / 85 * 6.283 + (R() - .5) * .06, rr = 1 + Math.sin(a*7)*.046 + (R() - .5) * .18;
+      add(pick(rocks), RING.c[0] + Math.cos(a) * RING.r[0] * rr, RING.c[1] + Math.sin(a) * RING.r[1] * rr, 6 + R() * 6, { ring: 1, sh: 1 });
     }
     for (let i = 0; i < 46; i++) {
       const a = R() * 6.283, rr = 1.12 + R() * .2;
@@ -296,7 +307,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
       const rg = regionOf(x, y); if (rg.sheet > .05 || rg.over > .05 || rg.city > .04 || rg.meadow > .35 || nearRoute([x, y], 2.6)) continue;
       if (r > .9 && r < 1.06 && R() < .7) continue;
       const sil = rg.silvan > .15;
-      add(sil && R() < .15 ? 'fol_banyan_tree' : pick(trees), x, y, sil ? 5.5 + R() * 3.4 : 4.6 + R() * 3, { tree: 1, sway: R() * 6.28, sil }); n++;
+      add(sil && R() < .15 ? 'fol_banyan_tree' : pick(trees), x, y, sil ? 5.5 + R() * 3.4 : 3.1 + R() * 2.2, { tree: 1, sway: R() * 6.28, sil }); n++;
       if (R() < .3) add(pick(['fol_dense_bush', 'fol_low_wide_bush', 'fol_fern_clump']), x + (R() - .5) * 3, y + (R() - .5) * 3, 1.2 + R() * .8, { small: 1 });
     }
     // meadow
@@ -305,7 +316,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
       if (nearRoute([x, y], 1.2)) continue;
       add(pick(['fol_tall_wild_grass', 'fol_white_wildflower_patch', 'fol_yellow_flower_patch']), x, y, 1 + R() * .8, { small: 1, meadow: 1 });
     }
-    for (let i = 0; i < 4; i++) add(pick(trees), REGION[4].at[0] + (R() - .5) * 20, REGION[4].at[1] + (R() - .5) * 20, 4.6 + R() * 2, { tree: 1, sway: R() * 6.28 });
+    for (let i = 0; i < 4; i++) add(pick(trees), REGION[4].at[0] + (R() - .5) * 20, REGION[4].at[1] + (R() - .5) * 20, 3.6 + R() * 2, { tree: 1, sway: R() * 6.28 });
     // overlook: broken ground + a few cliff rocks
     for (let i = 0; i < 9; i++) { const a = R() * 6.283, rr = 5 + R() * 3.5; add(pick(rocks), REGION[3].at[0] + Math.cos(a) * rr, REGION[3].at[1] + Math.sin(a) * rr, 2.4 + R() * 3.2, { sh: 1, over: 1 }); }
     // river reeds in Silvan
@@ -326,7 +337,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     const cp = REGION[2].at;
     for (let gx = -10; gx <= 10; gx += 5) for (let gy = -8; gy <= 8; gy += 4.6) {
       if (R() < .22) continue;
-      add(R() < .8 ? 'bld_ruined_building' : 'bld_utility_shed', cp[0] + gx + (R() - .5) * 2, cp[1] + gy + (R() - .5) * 1.4, 5.2 + R() * 3.6, { city: 1, tall: R() < .2 });
+      add(R() < .8 ? 'bld_ruined_building' : 'bld_utility_shed', cp[0] + gx + (R() - .5) * 2, cp[1] + gy + (R() - .5) * 1.4, 4.4 + R() * 5.8, { city: 1, tall: R() < .2 });
     }
     add('bld_water_tower', cp[0] + 8, cp[1] - 12, 11, { city: 1 });
     // unfound ground still reads as wilderness until discovered
@@ -335,7 +346,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
       for (let i = 0; i < count; i++) {
         const a = V() * 6.283, rr = Math.sqrt(V()) * rad, x = REGION[id].at[0] + Math.cos(a) * rr, y = REGION[id].at[1] + Math.sin(a) * rr;
         if (nearRoute([x, y], 1.4)) continue;
-        add(trees[V() * trees.length | 0], x, y, 4.6 + V() * 3, { tree: 1, sway: V() * 6.28, [key]: 1 });
+        add(trees[V() * trees.length | 0], x, y, 3.1 + V() * 2.2, { tree: 1, sway: V() * 6.28, [key]: 1 });
       }
     }
     sprites.sort((a, b) => a.y - b.y);
@@ -351,10 +362,10 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     if (found.emb) holes.push([REGION[6].at, 13]);
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
       const x = X0 + px / PPU, y = Y0 + py / PPU, r = ringR(x, y);
-      let a = .40 + .50 * sm(.92, 1.3, r), hole = 0;
+      let a = .20 + .65 * sm(.92, 1.3, r), hole = 0;
       for (const [p, rr] of holes) hole = Math.max(hole, 1 - sm(rr * .55, rr, Math.hypot(x - p[0], y - p[1])));
       a = a * (1 - hole * .92);
-      const i = (py * w + px) * 4; d[i] = 7; d[i + 1] = 12; d[i + 2] = 15; d[i + 3] = a * 255;
+      const i = (py * w + px) * 4; d[i] = 11; d[i + 1] = 33; d[i + 2] = 43; d[i + 3] = a * 255;
     }
     g.putImageData(img, 0, 0);
   }
@@ -415,16 +426,15 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
   }
 
   function drawGrid(E, hdrH) {
-    const dl = E.weights.daylight;
     ctx.save();
-    ctx.strokeStyle = dl > .5 ? 'rgba(62,50,32,.14)' : 'rgba(196,210,224,.08)';
+    ctx.strokeStyle = 'rgba(255,240,194,.32)';
     ctx.lineWidth = 1; ctx.setLineDash([3, 9]);
     for (let c = 0; c <= 7; c++) { const x = X0 + c * 30, sx = tf(x, Y0)[0]; if (sx < -20 || sx > W + 20) continue; ctx.beginPath(); ctx.moveTo(sx, hdrH); ctx.lineTo(sx, H); ctx.stroke(); }
     for (let r = 0; r <= 6; r++) { const y = Y0 + r * 28, sy = tf(X0, y)[1]; if (sy < hdrH || sy > H + 20) continue; ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke(); }
     ctx.setLineDash([]);
-    if (view.z >= 7) {
+    if (view.z >= 5) {
       ctx.font = '700 9px Silk,monospace';
-      ctx.fillStyle = dl > .5 ? 'rgba(54,44,28,.45)' : 'rgba(206,216,226,.32)';
+      ctx.fillStyle = '#ffebbe';
       ctx.textAlign = 'center';
       for (let c = 0; c < 7; c++) { const x = X0 + c * 30 + 15, sx = tf(x, 0)[0]; if (sx > 48 && sx < W - 48) ctx.fillText(String.fromCharCode(65 + c), sx, hdrH + 13); }
       ctx.textAlign = 'left';
@@ -447,7 +457,8 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
         ctx.strokeStyle = dl > .5 ? 'rgba(248,238,208,.55)' : 'rgba(224,214,182,.42)'; ctx.lineWidth = .32 * view.z; ctx.setLineDash([2.2 * view.z, 1.6 * view.z]); ctx.stroke(); ctx.setLineDash([]);
       } else {
         smooth(r.pts);
-        ctx.strokeStyle = r.kind === 'city' ? (known ? '#e3a84e' : '#8fb3c4') : '#cfc49e';
+        ctx.strokeStyle='#162c34'; ctx.lineWidth=Math.max(4,.66*view.z); ctx.stroke();
+        ctx.strokeStyle = r.kind === 'city' ? (known ? '#e3a84e' : '#8fb3c4') : '#ffce77';
         ctx.lineWidth = Math.max(1.5, .26 * view.z);
         if (!known || r.kind === 'dash') ctx.setLineDash([.9 * view.z, .7 * view.z]);
         if (r.kind === 'city' && known && E.quality.enableBloom) { ctx.shadowColor = '#e3a84e'; ctx.shadowBlur = 8; }
@@ -457,7 +468,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
   }
 
   function drawSprite(s, t, E) {
-    const im = IM[s.k], [sx, sy] = tf(s.x, s.y), hp = s.h * view.z, wp = s.w * view.z;
+    const im = s.im, [sx, sy] = tf(s.x, s.y), hp = s.h * view.z, wp = s.w * view.z;
     if (sx < -wp || sx > W + wp || sy < -20 || sy > H + hp + 20) return;
     let a = 1;
     if (s.city && CUR.city !== 'ruins') return;
@@ -594,6 +605,13 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     if (CUR.city === 'ruins') {
       const coastPts = [[25, 57], [33, 55], [41, 57.5], [51, 54.5], [62, 56.5]];
       smooth(coastPts); ctx.strokeStyle = 'rgba(148,192,216,.55)'; ctx.lineWidth = Math.max(1.5, .35 * view.z); ctx.stroke();
+      for(let row=0;row<7;row++){
+        for(let col=0;col<8;col++){
+          const [x,y]=tf(34+col*3+h2(row,col)*2,59+row*1.6+Math.sin(col));
+          ctx.fillStyle=row%2?'#aee4da99':'#aee4da55';
+          ctx.fillRect(x,y,(.3+h2(col,row))*view.z,Math.max(1,view.z*.16));
+        }
+      }
       const [px0, py0] = tf(41, 57), [px1, py1] = tf(46, 66);
       ctx.strokeStyle = '#9a825c'; ctx.lineWidth = Math.max(2, .5 * view.z); ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1); ctx.stroke();
       ctx.strokeStyle = '#241b12'; ctx.lineWidth = 1; ctx.stroke();
@@ -810,7 +828,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     const titleStr = info.name.toUpperCase();
     const tw = Math.ceil(ctx.measureText(titleStr).width);
     const w = Math.max(154, tw + 50), h = 42;
-    const x = W - w - 12, y = W < 700 ? H - 252 : H - 196;
+    const x = W - w - 12, y = H - 218;
     ctx.fillStyle = dl > 0.55 ? 'rgba(22,19,15,.74)' : 'rgba(8,13,20,.80)';
     ctx.strokeStyle = dl > 0.55 ? 'rgba(154,132,92,.62)' : 'rgba(130,156,184,.50)';
     ctx.lineWidth = 1.2;
@@ -858,7 +876,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     ctx.fillText(titleStr, x + 38, y + 9);
     ctx.font = '400 11px Pix,monospace';
     ctx.fillStyle = '#a4c0d8';
-    ctx.fillText(info.shortNextFull, x + 38, y + 22);
+    ctx.fillText(info.shortNextFull === info.name ? E.wx.label : info.shortNextFull, x + 38, y + 22);
     ctx.restore();
   }
 
@@ -870,6 +888,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     // 1. Time-of-day cartographic grade:
     //    Day = warm paper-and-ink, Dusk/Dawn = amber, Night = cold moonlit blue
     ctx.save();
+    ctx.globalAlpha = .38;
     if (dl > 0.05) {
       // Warm parchment paper-and-ink lift
       ctx.globalCompositeOperation = 'soft-light';
@@ -934,17 +953,8 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     }
 
     // 4. Cartographic corner instruments: moon dial + compass rose + scale bar
-    drawMoonWidget(E);
-    const cx = W - 48, cy = W < 700 ? H - 168 : H - 114;
-    ctx.save(); ctx.translate(cx, cy);
-    ctx.fillStyle = dl > 0.55 ? 'rgba(22,19,15,.48)' : 'rgba(6,10,16,.55)';
-    ctx.beginPath(); ctx.arc(0, 0, 26, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = 'rgba(233,223,194,.62)'; ctx.fillStyle = 'rgba(233,223,194,.62)'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, 0, 26, 0, 6.283); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(6, 0); ctx.lineTo(0, 25); ctx.lineTo(-6, 0); ctx.closePath(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(6, 0); ctx.lineTo(-6, 0); ctx.fillStyle = '#e0a642'; ctx.fill();
-    ctx.fillStyle = 'rgba(238,228,200,.88)'; ctx.font = '700 11px Silk,monospace'; ctx.textAlign = 'center'; ctx.fillText('N', 0, -34);
-    ctx.restore();
+    if (W>=700 && H>430) drawMoonWidget(E);
+    if (H > 430 && W >= 700) rose(ctx,W-68,H-116);
     if (W < 700) return;
     const u = Math.max(36, Math.min(140, 10 * view.z));
     const units = Math.round((u / view.z) * 2.4);
@@ -1003,7 +1013,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     if (wxEl) {
       const info = CENV.moon.info;
       const wxKey = `${CENV.time.clockStr}|${CENV.time.phaseName}|${CENV.wx.label}|${Math.round(info.phase * 32)}`;
-      if (wxKey !== wxCache) {
+      if (!wxEl.firstChild || wxKey !== wxCache) {
         wxCache = wxKey;
         const mSvg = moonPhaseSvg(info.phase, { size: 14, lit: '#ece1c4', dark: '#0c1320', rim: '#8fb3c4', cls: 'chart-moon-ico' });
         wxEl.innerHTML = `${mSvg}<span>${CENV.time.clockStr} ${CENV.time.phaseName} · ${CENV.wx.label}</span>`;
@@ -1021,7 +1031,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
 
     // Terrain base + dynamic ENV.key relief shading
     const a = tf(X0, Y0), b = tf(X1, Y1);
-    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(ground, a[0], a[1], b[0] - a[0], b[1] - a[1]);
     updateRelief(CENV);
     if (reliefC) {
@@ -1032,7 +1042,8 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
       ctx.restore();
     }
 
-    drawGrid(CENV, hdrH);
+
+    ctx.imageSmoothingEnabled = false;
     drawZones(t, CENV);
     drawRoutes(t, CENV);
     for (const s of sprites) {
@@ -1040,9 +1051,20 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
       drawSprite(s, t, CENV);
     }
 
+    ctx.imageSmoothingEnabled = true;
     // Knowledge fog (unchanged meaning; softens into atmospheric tint)
     ctx.globalAlpha = 1;
     ctx.drawImage(fogC, a[0], a[1], b[0] - a[0], b[1] - a[1]);
+
+    // Fade into the uncharted margin on wide screens and at minimum zoom.
+    for(const [x,y,dx,dy] of [[a[0],0,1,0],[b[0],0,-1,0],[0,a[1],0,1],[0,b[1],0,-1]]) {
+      const span=10*view.z;
+      const edge=ctx.createLinearGradient(x,y,x+dx*span,y+dy*span);
+      edge.addColorStop(0,`rgb(${bgR},${bgG},${bgB})`);
+      edge.addColorStop(1,`rgba(${bgR},${bgG},${bgB},0)`);
+      ctx.fillStyle=edge;
+      ctx.fillRect(x,y,dx*span || W,dy*span || H);
+    }
 
     // Drifting cloud shadows + mist + weather overlay
     drawCloudShadows(t, CENV);
@@ -1050,6 +1072,13 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
 
     // Post-processing grade, vignette, grain, moon dial & compass
     drawFrame(t, CENV);
+    drawGrid(CENV, hdrH);
+    // Registration ticks on the sheet, separate from the moving sector grid.
+    ctx.save();
+    ctx.fillStyle='#f8dc9b99';
+    for(let i=0;i<W;i+=12) ctx.fillRect(i,hdrH,1,i%60 ? 3 : 8);
+    for(let i=hdrH;i<H;i+=12) ctx.fillRect(0,i,(i-hdrH)%60 ? 3 : 8,1);
+    ctx.restore();
 
     // Cheap lamp & beacon bloom drawn after grade so night lights genuinely glow through the cold blue grade
     drawGlows(t, CENV);
@@ -1101,7 +1130,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null }) {
     view.z = Math.min(26, Math.max(3.2, view.z * f));
     view.x = bx - (px - w / 2) / view.z; view.y = by - (py - h / 2) / view.z;
   }
-  function reset() { Object.assign(view, { x: 0, y: 10, z: Math.min(9.2, Math.max(6.8, innerWidth / 120)) }); }
+  function reset() { Object.assign(view, { x: 0, y: 7, z: Math.max(3.2, Math.min(10, innerHeight / 87, innerWidth / 112)) }); }
   function centre() { reset(); const m = marks.find(m => m.id === 'me'); if (m && Math.hypot(m.x, m.y) > 20) { view.x = m.x; view.y = m.y; } }
   function centreOnMe() { const m = marks.find(m => m.id === 'me'); if (m) { view.x = m.x; view.y = m.y; } }
   function focus(id) {

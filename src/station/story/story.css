@@ -163,3 +163,36 @@ body.on-screen #help-btn,body.on-screen #pr,body.on-book #st,body.on-book #pr,bo
 #sui .decide article h4{margin:0 0 6px}#sui .decide .dim{opacity:.75;margin:6px 0 0}#sui .acts.col{flex-direction:column;align-items:stretch}#sui .acts.col button{min-height:44px;text-align:left}
 #sui .pgs{display:block;font:8px Silk,monospace;color:#583e30;margin:-4px 0 6px}
 #sui .pgs-moon{display:flex;align-items:center;gap:5px;margin:-2px 0 6px;color:#463226;font:8px/1.2 Silk,monospace}
+
+/* Survey sheet binding, index tabs and key. */
+#sui.s-map{background:#0b2029;cursor:default}
+#sui.s-map header{margin:0;padding:8px 14px;background:#101e25;border-bottom:2px solid #bb9560;box-shadow:0 4px #0c141aba;align-items:center;gap:12px}
+#sui.s-map header b{display:flex;align-items:center;gap:8px;color:#ffe5ad;letter-spacing:2px}
+#sui.s-map header b img{width:32px;height:32px}
+#sui.s-map header small{font:10px Silk,monospace;letter-spacing:1px;color:#9dbfb6}
+#sui.s-map header button{background:#1a3238;border:0;border-bottom:2px solid #466461;color:#d7e2d8;height:30px;padding:4px 10px;box-shadow:none}
+#sui.s-map header button:is(.on,:hover,:focus-visible){color:#14272b;background:#f3cf8e;border-color:#b98451;text-shadow:none}
+#sui.s-map .m-focus{max-width:32vw;overflow:auto;flex-shrink:1}
+#sui.s-map .m-jump{font:12px Pix,monospace}
+#map-legend,#map-info{background:#101e25f5;color:#f0e3c4;border:1px solid #bb9560;box-shadow:0 2px #0a171e}
+#map-legend{padding:8px 14px;gap:14px;font-size:13px}
+#map-info .m-info-toggle{padding:9px 12px;background:#14282e}
+#map-info .m-info-body{max-height:45vh;overflow:auto}
+@media(max-width:1100px){
+ #sui.s-map header{flex-wrap:wrap;gap:6px;padding:6px 9px}
+ #sui.s-map .m-focus{max-width:100%;order:5;border:0;padding:0;margin:0}
+ #sui.s-map .m-close{margin-left:auto}
+ #sui.s-map .m-grp{order:4}
+ #sui.s-map header button{height:26px;padding:3px 7px}
+ #map-legend{font-size:11px;gap:7px;padding:6px}
+}
+@media(max-width:700px){
+ #sui.s-map header b{font-size:11px}
+ #sui.s-map header small{display:none}
+ #chart-wx{font-size:8px;letter-spacing:0}
+ #map-legend{left:6px;bottom:46px;transform:none;font-size:10px;gap:5px;padding:4px}
+ #map-legend span{gap:2px}
+ #map-info:not(.collapsed){z-index:3}
+}
+body.on-chart #h-unlock{visibility:hidden}
+#sui.s-map .m-focus:empty{display:none}

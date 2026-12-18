@@ -266,10 +266,10 @@ export function createUI(game) {
     map() {
       const layer = (k, label) => btn('layer:' + k, label, 'm-btn' + (game.map.layers[k] ? ' on' : ''));
       const known = id => story.placeState(id) !== 'unknown';
-      const jumps = [['station', 'Station'], ['meadow', 'Meadow'], ['silvan', 'Silvan'], ['overlook', 'Overlook'], ['city', '???']]
+      const jumps = [['station', 'Station'], ['meadow', 'Meadow'], ['silvan', 'Silvan'], ['overlook', 'Overlook'], ['city', ['visited','verified'].includes(story.placeState('city')) ? 'City' : '???']]
         .filter(([id]) => id === 'station' || known(id))
         .map(([id, label]) => btn('mfocus:' + id, label, 'm-jump')).join('');
-      return `<header><b>CHART</b><span class="m-grp">${layer('old', 'Sheet')}${layer('field', 'Notes')}</span><span class="m-grp">${btn('zoom:1.25', '+', 'm-btn')}${btn('zoom:0.8', '−', 'm-btn')}${btn('reset', 'Reset', 'm-btn')}${btn('me', 'You', 'm-btn')}</span><span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x m-close')}</header><div id="map-legend" aria-label="Chart legend"><span><i class="lg-me">▲</i>You</span><span><i class="lg-pin">◆</i>Pin</span><span><i class="lg-x">✓</i>Verified</span><span><i class="lg-v">●</i>Visited</span><span><i class="lg-s">◌</i>Scouted</span><span><i class="lg-r">?</i>Reported</span></div><aside id="map-info" class="collapsed"><button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="false"><span>Chart guide</span><i>▴</i></button><div class="m-info-body">${MAP_HELP}</div></aside>`;
+      return `<header><b>${icon("map")} WNCORE <small>Survey 01</small></b><span class="m-grp">${layer('old', 'Sheet')}${layer('field', 'Notes')}</span><span class="m-grp">${btn('zoom:1.25', '+', 'm-btn')}${btn('zoom:0.8', '−', 'm-btn')}${btn('reset', 'Reset', 'm-btn')}${btn('me', 'Locate', 'm-btn')}</span><span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x m-close')}</header><div id="map-legend" aria-label="Chart legend"><span><i class="lg-me">▲</i>You</span><span><i class="lg-pin">◆</i>Pin</span><span><i class="lg-x">✓</i>Verified</span><span><i class="lg-v">●</i>Visited</span><span><i class="lg-s">◌</i>Scouted</span><span><i class="lg-r">?</i>Reported</span></div><aside id="map-info" class="collapsed"><button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="false"><span>Chart guide</span><i>▴</i></button><div class="m-info-body">${MAP_HELP}</div></aside>`;
     },
     menu() {
       const t = story.S.settings, tab = MENU_TABS.includes(arg.tab) ? arg.tab : 'Saves';
@@ -550,7 +550,7 @@ export function createUI(game) {
       const hr = ENV?.time?.hour ?? 12;
       const wxName = ENV?.wx?.name || 'clear';
       const indoors = !!(ENV?.interior?.id);
-      miniWx.render(now, { hour: hr, wx: wxName, moonPhase: ENV?.moon?.phase ?? 0.5, flash: ENV?.wx?.flash ?? 0 });
+      miniWx.render(now, { wind: ENV.wind.dirx * ENV.wind.speed, hour: hr, wx: wxName, moonPhase: ENV?.moon?.phase ?? 0.5, flash: ENV?.wx?.flash ?? 0 });
       const hh = Math.floor(((hr % 24) + 24) % 24), mm = Math.floor((hr - Math.floor(hr)) * 60);
       const tStr = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
       const cStr = indoors ? 'INDOORS' : wxName.toUpperCase();

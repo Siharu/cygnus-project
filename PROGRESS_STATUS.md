@@ -1,5 +1,9 @@
 # Current handoff — feature/env-bundle
 
+## WNCORE survey sheet and pocket weather display
+
+Local review only. The third-floor unlock and story coordinates are unchanged. Custom chart stamps live in story/survey_art.js. The dock and weather receiver use story/icons.js and story/hud_weather_mini.js. Graphics presets in story/settings_ui.js share the existing title and pause settings path. 317 tests passed. Chromium used simulated discovery states on desktop and mobile viewports and checked zoom, layer switching and the Low preset. The full third-floor route and physical touch controls still need a playthrough.
+
 ## Field review
 
 Local branch pending review. Foliage retains more colour in the outdoor grade. Sky banks drift 20% slower, with softer edges, less lunar contrast and star extinction during precipitation. The overlook uses the actual grove for framing and blends water into the dome. Keep depth writes off for the transparent far water or the post pass creates a hard night horizon. City modular fronts use signed lot edges and street proximity. Check outer districts in play. Start a separate headless route for the overlook because travel from city starts on the rope.

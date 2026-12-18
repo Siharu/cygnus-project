@@ -29,8 +29,17 @@ export function renderAudioSection(t) {
   );
 }
 
+// Presets touch rendering only. Preserve accessibility, time and brightness.
+export const graphicsPresets = {
+  Low: { gfx:1, envTier:0, qWeather:0.25, qShadows:false, qHalos:false },
+  Medium: { gfx:1.5, envTier:1, qWeather:0.6, qShadows:true, qHalos:false },
+  High: { gfx:2, envTier:2, qWeather:1, qShadows:true, qHalos:true }
+};
+
 export function renderDisplaySection(t, { confirmReset = false } = {}) {
   const pct = v => Math.round((v ?? 1) * 100);
+  const presets = Object.keys(graphicsPresets);
+  const active = presets.find(name => Object.entries(graphicsPresets[name]).every(([key,v]) => t[key] === v));
   const gfxBtn = (v, label) =>
     `<button type="button" data-set-act="val:gfx:${v}" class="${t.gfx === v ? 'on' : ''}" aria-pressed="${t.gfx === v}">${label}</button>`;
   const atmosphere = ['Auto', 'Low', 'Standard', 'Full'].map((label, i) => {
@@ -43,14 +52,16 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
   const todBtn = (v, label) =>
     `<button type="button" data-set-act="val:tod:${v}" class="${tod === v ? 'on' : ''}" aria-pressed="${tod === v}">${label}</button>`;
   return (
-    `<h3>Screen</h3><p class="row">${fsSupported() ? `<button type="button" data-set-act="fs">${fsOn() ? 'Leave fullscreen' : 'Fullscreen'}</button>` : '<span class="dim">Fullscreen is not available in this browser.</span>'}</p>` +
+    `<h3>Graphics</h3><h4>Quality preset${active ? '' : ' · Custom'}</h4>
+      <p class="row">${presets.map(name => `<button type="button" data-set-act="preset:${name}" class="${active === name ? 'on' : ''}" aria-pressed="${active === name}">${name}</button>`).join('')}</p>
+      <h4>Display mode</h4><p class="row">${fsSupported() ? `<button type="button" data-set-act="fs">${fsOn() ? 'Leave fullscreen' : 'Fullscreen'}</button>` : '<span class="dim">Fullscreen is not available in this browser.</span>'}</p>` +
     slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
     `<h4>Time of day</h4><p class="row">${todBtn('cycle', 'Cycle')}${todBtn('dawn', 'Dawn')}${todBtn('day', 'Day')}${todBtn('dusk', 'Dusk')}${todBtn('night', 'Night')}</p>` +
     `<p class="row">${toggleBtn('mood', 'Moody atmosphere', t.mood !== false)}</p>` +
     `<p class="row">${toggleBtn('cinematicBars', 'Cinematic black bars', !!t.cinematicBars)}</p>` +
-    `<h4>Render sharpness</h4><p class="row">${gfxBtn(1, 'Light 1×')}${gfxBtn(1.5, 'Standard 1.5×')}${gfxBtn(2, 'Sharp 2×')}</p>` +
+    `<h4>Render scale</h4><p class="row">${gfxBtn(1, 'Light 1×')}${gfxBtn(1.5, 'Standard 1.5×')}${gfxBtn(2, 'Sharp 2×')}</p>` +
     `<h4>Quality</h4><p class="row"><span class="dim">Atmosphere </span>${atmosphere}</p>` +
-    `<p class="row"><span class="dim">Weather density </span></span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +
+    `<p class="row"><span class="dim">Weather density </span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +
     `<p class="row">${toggleBtn('qShadows', 'Shadows', t.qShadows !== false)}${toggleBtn('qHalos', 'Light halos', t.qHalos !== false)}${toggleBtn('outline', 'Drifter outline', t.outline !== false)}</p>` +
     `<h3>Readability</h3>` +
     slider('text', 'Text size', 85, 130, 5, pct(t.text)) +
@@ -92,6 +103,10 @@ export function renderAllSettingsSections(t, opts = {}) {
 
 export function applySettingAction(settings, act, state = {}) {
   const [kind, key, val] = act.split(':');
+  if (kind === 'preset' && Object.hasOwn(graphicsPresets, key)) {
+    Object.assign(settings, graphicsPresets[key]);
+    return { changed: true, redraw: true };
+  }
   if (kind === 'toggle') {
     if (key === 'calm') {
       applyCalmPreset(settings, !settings.calm);

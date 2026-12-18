@@ -235,3 +235,20 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 /* critical food/water: the edges of the view lose their colour (centre stays clear) */
 #vit-vig{-webkit-backdrop-filter:saturate(.3) brightness(.92);backdrop-filter:saturate(.3) brightness(.92);-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 38%,#000 82%);mask-image:radial-gradient(circle at 50% 50%,transparent 38%,#000 82%)}
 
+
+/* Brass housing and enamel face of the pocket receiver. */
+#h-status{width:108px;box-sizing:content-box;padding:3px 3px 5px;background:#0f1821ed;border:1px solid #ad8c56;border-radius:0;box-shadow:0 0 0 2px #0c1017,inset 0 0 0 1px #34343a;gap:3px}
+#wx-mini{width:100%;height:auto;image-rendering:pixelated}
+#wx-meta{margin:0;flex-direction:row;justify-content:space-around}
+#wx-time{color:#ffe4aa;font-size:11px}
+#wx-cond{font-size:8px;letter-spacing:0;color:#d2dfdb}
+#h-status>#st{margin:0;padding:3px 0 0}
+#shud #h-dock button{width:38px;height:38px;border-radius:0!important;background:#101822ec!important;border:1px solid #907453!important;box-shadow:0 0 0 2px #090e15!important}
+#shud #h-dock img.px{width:24px;height:24px;image-rendering:pixelated}
+#shud #h-dock :is([data-a="open:bag"],[data-a="open:log"],[data-a="open:map"]) img.px{width:32px;height:32px}
+@media(max-height:500px),(max-width:600px){
+ #h-status{width:82px}
+ #wx-meta{flex-direction:column}
+ #shud #h-dock button{height:30px;width:32px}
+ #shud #h-dock button[data-a] img.px{width:26px;height:26px}
+}

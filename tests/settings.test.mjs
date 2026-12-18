@@ -143,3 +143,20 @@ test('cinematic bars default off, survive a settings round trip and toggle indep
   sui.applySettingAction(restored,'toggle:cinematicBars');
   assert.equal(restored.cinematicBars,false);
 });
+
+test('graphics presets round-trip without changing accessibility or time', ctx => {
+  globalThis.document={documentElement:{}};
+  ctx.after(()=>{delete globalThis.document;});
+  const t = core.cloneSettings({tod:'night',fxFlash:false,bright:1.1});
+  for(const name of ['Low','Medium','High']) {
+    assert.ok(sui.applySettingAction(t,'preset:'+name).changed);
+    const saved = core.cloneSettings(t);
+    for(const [key,value] of Object.entries(sui.graphicsPresets[name])) assert.equal(saved[key],value);
+    assert.equal(saved.tod,'night');
+    assert.equal(saved.fxFlash,false);
+    assert.equal(saved.bright,1.1);
+    assert.match(sui.renderDisplaySection(saved),new RegExp('preset:'+name+'" class="on"'));
+  }
+  sui.applySettingAction(t,'toggle:qShadows');
+  assert.match(sui.renderDisplaySection(t),/Quality preset · Custom/);
+});
