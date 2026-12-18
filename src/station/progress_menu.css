@@ -1,17 +1,51 @@
-#sui .field-record {color:#f1ead5;line-height:1.25}
-.field-profile {display:grid;grid-template-columns:48% 1fr;align-items:center;gap:3%;padding:0 3% 0 0;background:radial-gradient(circle at 22% 46%,#173638,#09131c 65%);border:1px solid #38585b}
-.field-profile canvas {position:static;inset:auto;pointer-events:none;display:block;width:100%;height:auto}
-.field-profile strong {display:block;font-size:1.55em;margin:2px 0 10px}
-.field-profile small:first-child {color:#ffc677;letter-spacing:.18em}
-.field-bonus {margin:6px 0;font-size:.9em}
-.field-record b,.field-record span {float:right;color:#ffc677;font-weight:normal}
-.field-record small {display:block;color:#a6c1c6;font-size:.83em}
-.field-row {margin-top:12px}
-.field-track {height:6px;margin:5px 0;background:#283946;position:relative}
-.field-track div {height:100%;background:#78cfba}
-.field-track::after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#07151a calc(25% - 2px) 25%)}
-@media(max-width:460px){
-  .field-profile {grid-template-columns:1fr;padding:8px;gap:0}
-  .field-profile canvas {width:185px;margin:auto}
-  .field-row small span {float:none;display:block}
+#sui:has(.field-record) {
+  width:min(774px,96vw);
+  max-height:92vh;
+  background:#111922;
+  border:2px solid #988164;
+  box-shadow:0 0 0 3px #080e16,inset 0 0 0 3px #232b32,0 16px 40px #0009;
+}
+#sui:has(.field-record) header {background:#0c131b;border-bottom:1px solid #465055}
+#sui:has(.field-record) header b {color:#f5d89a;letter-spacing:.13em}
+#sui:has(.field-record) .tabs button {background:transparent;border:0;border-bottom:2px solid #424548;color:#bdbcae}
+#sui:has(.field-record) .tabs button:is(.on,:hover) {color:#ffdb93;background:#302b25;border-color:#e8b972}
+#sui .field-record {display:grid;grid-template-columns:264px 1fr;gap:22px;color:#f3e9d2;padding:4px 4px 6px}
+#sui .field-record canvas {position:static;inset:auto;pointer-events:none;display:block;image-rendering:pixelated}
+.field-art {position:relative;align-self:center;box-shadow:0 0 0 2px #070b13,0 0 0 3px #786349}
+#sui .field-art canvas {width:100%;height:auto}
+.field-art::after {content:"";position:absolute;inset:5px;border:1px solid #f7c58255}
+.field-hero {
+  position:absolute;left:28%;bottom:21%;width:48.485%;aspect-ratio:2/3;
+  background:url('../../assets/game/player_idle.png') 0 71.42857% / 600% 800%;
+  image-rendering:pixelated;filter:drop-shadow(2px 2px #070913);
+  animation:field-idle 1.5s steps(6) infinite;
+}
+@keyframes field-idle {to{background-position-x:120%}}
+@media(prefers-reduced-motion:reduce){.field-hero{animation:none}}
+.field-name {position:absolute;bottom:4%;width:100%;text-align:center;color:#ffdf9f;font:bold 21px Silk,monospace;letter-spacing:.07em}
+.field-name::before,.field-name::after {content:'';display:inline-block;background:#ca9358;width:6px;height:6px;transform:rotate(45deg);margin:0 13px 5px}
+.field-skills {display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.skill-row {display:grid;grid-template-columns:39px 1fr;align-items:center;gap:16px;padding:9px 0;border-bottom:1px dashed #414950}
+#sui .skill-art {width:39px;height:36px;filter:drop-shadow(0 3px #050a10)}
+.skill-caption,.skill-count,.field-bonus div {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.skill-caption {font-weight:bold;font-size:1.13em}
+.skill-caption strong {margin-left:auto;color:var(--ink);font:13px Silk,monospace}
+.rank-track {display:flex;gap:6px;margin:7px 0}
+.rank-track span {flex:1;height:8px;background:repeating-linear-gradient(90deg,#37414a 0 5px,#242e37 5px 7px);box-shadow:0 0 0 1px #080d14}
+.rank-track i {display:block;height:100%;background:var(--ink);box-shadow:inset 0 2px #fff4,inset 0 -2px #0004}
+.skill-count {font-size:.93em;color:#a9b8be}
+.skill-count b {color:#f3e9d2}
+.skill-count span,.field-bonus b {margin-left:auto}
+.field-bonus {padding:9px 0 0;color:#c0cdd0}
+.field-bonus b {color:#ffd493}
+@media(max-width:740px){
+  #sui .field-record {grid-template-columns:1fr;gap:6px}
+  .field-art {height:114px;overflow:hidden}
+  #sui .field-art canvas {width:100%;height:100%;object-fit:cover;object-position:50% 48%}
+  .field-hero {height:112px;width:auto;left:12%;bottom:-9%}
+  .field-name {left:32%;width:68%;bottom:24%;text-shadow:2px 2px #100f14;font-size:16px}
+  .skill-row {grid-template-columns:26px 1fr;gap:10px;padding:5px 0}
+  #sui .skill-art {width:26px;height:24px}
+  .skill-caption {font-size:1em}
+  .skill-caption strong {font-size:11px}
 }

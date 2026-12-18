@@ -6,7 +6,7 @@ Local branch pending review. Foliage retains more colour in the outdoor grade. S
 
 316 unit tests passed. Headless Chromium covered the overlook in clear and rainy conditions, the city, pier and briefing office. Seat probes displaced the player by 0.82 units at each chair. Companion steering tests cover an obstacle and sprint for both animals. Live long-route companion behaviour needs playtesting.
 
-Progress menu is in the local commit d83db10. Existing saves supply places and Husk notes. New hits and rainy travel feed melee stamina and sprint recovery. Check balancing in play.
+The Progress tab now opens an illustrated Field Record. Each coloured section represents one rank gained. The rules from d83db10 are unchanged. Existing saves supply places and Husk notes. New hits and rainy travel feed melee stamina and sprint recovery. Check balancing in play.
 
 ## Wind direction (local review)
 
