@@ -1,5 +1,7 @@
 # AGENTS.md — start here
 
+> Review layered skies and outdoor emission with tools/sky_layers.json. Read PROGRESS_STATUS.md first. Hold the push for user review.
+
 > Startup uses assets/relay-night.webp and revealTitle in title_menu.js. Keep the loading still independent of WebGL boot. Read PROGRESS_STATUS.md for cloud tempo and moonlight changes.
 
 > **Day clouds on feature/env-bundle.** Review tools/day_clouds.json and PROGRESS_STATUS.md. Title and gameplay use the same sky dome. Keep the weather and shadow sampler separate from fine visual detail.

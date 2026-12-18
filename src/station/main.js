@@ -1,3 +1,4 @@
+import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
 import { A } from './assets.js';
 import { META } from './meta.js';
@@ -129,7 +130,7 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
 ${FOCUS_GLSL}
-vec3 wg=vec3(0.);for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=lampSample(s1)+lampSample(s2);}
+vec3 wg=vec3(0.);if(uAir.x==1.)for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=lampSample(s1)+lampSample(s2);}
 float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);if(defocus<.04){c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);}
 // Protect lit lamps, pools, windows & warm reflections from cloud/rain sky darkening
 float lu0=dot(c,vec3(.3,.59,.11));
@@ -152,8 +153,8 @@ c*=1.+uSun.y*.34*sd;
 c+=vec3(.070,.034,-.012)*uSun.z*uSun.y*smoothstep(-.15,1.,sd);
 c*=mix(vec3(1.),vec3(.90,.95,1.08),uSun.y*smoothstep(0.,1.,-sd));
 // Apply optical lamp bloom & halation AFTER weather shading, with soft filmic highlight shoulder
-// Kept restrained because ATMOSPHERE_GLSL adds its own night/dusk lamp glow pass on top.
-wg*=lampMask;c+=l*kb*.22*vec3(1.03,.96,.86)*(1.-uDay*.45)+wg/16.*kg*.18*vec3(1.04,.93,.80)*(1.-uDay*.5);
+// Only interiors use screen-space bloom. Outdoor emitters carry their own glow.
+c+=l*kb*.22*vec3(1.03,.96,.86)*(1.-uDay*.45)+wg/16.*kg*.18*vec3(1.04,.93,.80)*(1.-uDay*.5);
 vec3 hi=max(c-.72,0.);c=min(c,.72)+hi/(1.+hi*1.45);
 float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.95-wrong*.4);
 c+=vec3(-.008,.010,.020)*(1.-lu)*1.5*(1.-uDay*.75);
@@ -410,7 +411,7 @@ const gGeo=new T.PlaneGeometry(GN*GC,GN*GC);gGeo.rotateX(-Math.PI/2);
 const ground=new T.Mesh(gGeo,new T.MeshStandardMaterial({map:gtex,roughness:1,depthWrite:false,depthTest:false}));ground.renderOrder=-100;sc.add(ground);
 {const t=new T.Texture(IM.tile_grass0);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(60,60);t.anisotropy=4;t.needsUpdate=true;
  const o=new T.Mesh(new T.PlaneGeometry(420,420).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:t,roughness:1,color:0xf5f8f6,depthWrite:false,depthTest:false}));o.position.y=-.05;o.renderOrder=-101;sc.add(o);OUTER=o}
-const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)})();
+const glowTex=createEmissionMap(T);
 const GL=[];
 function glow(pos,size,color,I,ph){const m=new T.SpriteMaterial({map:glowTex,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:I,fog:false});const s=new T.Sprite(m);s.position.copy(pos);s.scale.set(size,size,1);s.frustumCulled=false;sc.add(s);GL.push({s,I,ph:ph||0,dv:pos._dv||0});return s}
 for(const id in BLD){if(!BLD[id].s)continue;const b=BLD[id],m=META['bld_'+b.k],s=b.s,u=s.userData,S=new T.Vector3(b.x,0,b.z),kx=u.w/m.w;

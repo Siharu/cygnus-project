@@ -225,13 +225,33 @@ void main() {
   float banks = smoothstep(.0,.055,v.y);
   float opening=0., mass = 0., crest = 0., relief = 0.;
   float dEff = dRaw * clHoriz;
+  float cirrus=0., sheet=0., lift=0.;
+  // High ice catches sunlight after the lower decks fall into shadow.
+  float afterglow=smoothstep(-.145,-.075,se)*(1.-smoothstep(-.025,.14,se));
   if(banks>.001){
     float cy=cos(uYaw), sy=sin(uYaw);
     vec2 radial=mat2(cy,-sy,sy,cy)*v.xz;
     vec2 plane=radial*(3.25/(.49+v.y));
     // The standalone dome supplies speed. The game integrates offset and sets speed to zero.
     vec2 drift=uCloudOffset+uWindDir*(uT*uWindSpeed*${CLOUD_PARAMS.DRIFT_RATE});
+    // Different shell heights and wind speeds separate the three decks.
     vec2 p=plane-drift*2.1;
+    if(nightK<1. && uOctaves>1.){
+      vec2 high=radial*(4.8/(.80+v.y))-drift*.74;
+      vec2 mid=radial*(4.1/(.63+v.y))-drift*1.31;
+      float belt=cfFbm(high*1.4+8.,3.);
+      vec2 strand=vec2(high.x+.34*high.y,high.y-.34*high.x);
+      strand.y+=.16*belt+.04*cfNoise(high*4.);
+      float ice=cfFbm(strand*vec2(2.1,22.),3.);
+      cirrus=smoothstep(.31,.76,ice)*smoothstep(.3,.69,belt)
+              *(1.-smoothstep(.48,.92,uCov))*smoothstep(0.,.1,uCov)*banks;
+      float middle=cfFbm(mid*vec2(1.6,4.7)+vec2(3.,belt),3.);
+      sheet=smoothstep(.69-.33*uCov,.82-.33*uCov,middle)*smoothstep(.05,.42,uCov)*banks;
+    }
+    // Local updrafts evolve more slowly than the passing cloud fragments.
+    float cell=cfNoise(p*.68+vec2(.004,-.002)*uT);
+    lift=smoothstep(.39,.76,cell)*smoothstep(.14,.58,uCov);
+    p+=radial*(.40*lift*(1.-nightK)*smoothstep(.02,.3,v.y));
     float oct=clamp(uOctaves+1.,2.,4.);
     vec2 warp=vec2(cfFbm(p*1.46+3.5,3.),cfFbm(p*1.62-9.2,3.))-.5;
     vec2 q=p+warp*.18;
@@ -252,6 +272,11 @@ void main() {
       float towers=base*.56+.20*cells+.10*billow+.11*detail+.03*erosion
                    +.10*(dRaw-.5);
       float cut=.566-.155*uCov;
+      float crown=smoothstep(.04,.29,v.y);
+      // Dry overcast spreads into sheets. Storm cells rise above a low shelf.
+      float layer=smoothstep(.62,.97,uCov)*(1.-uStormAir);
+      towers+=lift*(.055+.095*crown)-.035*crown*(1.-lift);
+      towers=mix(towers,.12+.72*base+.14*(cells-.5)+.09*(detail-.5),layer);
       float puff=smoothstep(cut-.022,cut+.081,towers);
       float deck=smoothstep(.69,.96,uCov);
       puff=mix(puff,.72+.28*puff,deck);
@@ -348,10 +373,22 @@ void main() {
     c = mix(c, behindSky, disc * mHoriz * moonDiscTrans * dayAlpha);
   }
 
+  // Render distant layers behind the lower banks. At dusk the horizon
+  // stays peach while the upper sky cools to violet.
+  float horizon=exp(-max(v.y,0.)*5.);
+  float sunset=afterglow*sunSide*(1.-.83*uStormAir);
+  vec3 evening=mix(vec3(.22,.24,.43),vec3(.99,.52,.31),horizon);
+  c=mix(c,evening,.64*sunset*(1.-.7*uCov));
+  float highLight=smoothstep(-.14,-.025,se);
+  vec3 iceTint=mix(vec3(.84,.91,1.),vec3(1.,.46,.43),max(afterglow,lowK*.67));
+  vec3 midTint=mix(vec3(.59,.68,.79),vec3(.53,.33,.45),max(afterglow,lowK));
+  c=mix(c,iceTint,.36*cirrus*highLight);
+  c=mix(c,midTint,.56*sheet*smoothstep(-.105,.05,se));
+
   // ---- 4. Sun Disc (also sits behind clouds, NO hard halo rings) ----
   float sDist = distance(v, sDir);
   float sHoriz = smoothstep(-0.022, 0.020, sDir.y) * smoothstep(-0.006, 0.010, v.y);
-  float sunDiscTrans = exp(-pow(dEff * 2.6, 2.0)) * (1.0 - smoothstep(0.54, 0.72, dEff));
+  float sunDiscTrans = (1.-.28*cirrus-.52*sheet)*exp(-pow(dEff * 2.6, 2.0)) * (1.0 - smoothstep(0.54, 0.72, dEff));
   if (sHoriz > 0.001) {
     float sRad = 0.028;
     float sCore = 1.0 - smoothstep(sRad * 0.78, sRad * 1.15, sDist);
@@ -384,8 +421,17 @@ void main() {
       vec3 rim=mix(vec3(1.,.98,.92),vec3(1.,.71,.36),warm);
       clCol+=rim*veil*(.14+.54*crest)*(.5+facing);
       vec3 slate=mix(vec3(.30,.37,.46),vec3(.66,.73,.8),.65*opening+.35*relief);
-      slate*=1.-.54*uStormAir;
+      // Backlit storm towers rise behind a dark rain shelf. Only the
+      // thinner seams transmit daylight through the turbulent lower deck.
+      float shelf=smoothstep(.15,.7,opening+.25*relief-.14*lift);
+      vec3 storm=mix(vec3(.075,.108,.15),vec3(.39,.46,.52),shelf);
+      storm+=vec3(.18,.21,.24)*crest*opening;
+      slate=mix(slate,storm,uStormAir);
       clCol=mix(clCol,slate,smoothstep(.7,.97,uCov));
+      float hotTop=lift*crest*smoothstep(.04,.25,v.y)*lowK*(1.-uStormAir);
+      clCol+=vec3(.46,.19,.04)*hotTop;
+      clCol=mix(clCol,vec3(.21,.17,.29)+vec3(.64,.18,.17)*crest*veil,
+                afterglow*.78);
       clCol*=mix(vec3(1.),uSunTint,uEvent);
     }
 
@@ -436,7 +482,7 @@ void main() {
   air = mix(air, horFog, 0.23 + 0.25 * lowK);
   c = mix(c, air, deck * (0.14 + 0.48 * lowAir));
   float diffusion = exp(-distance(v,sDir) * 3.5) * dayK;
-  c = mix(c, air + diffusion * vec3(0.12,0.087,0.044), uMistAir * (0.73 + 0.21 * lowAir) * (1.-.68*nightK*uStormAir));
+  c = mix(c, air + diffusion * vec3(0.12,0.087,0.044), uMistAir * (0.73 + 0.21 * lowAir) * (1.-mix(.46,.68,nightK)*uStormAir));
 
   if (uShowHorizon > 0.5) {
     float az = atan(v.x, v.z);

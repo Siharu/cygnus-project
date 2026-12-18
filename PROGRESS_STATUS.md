@@ -1,12 +1,12 @@
 # Current handoff — feature/env-bundle
 
-## Outdoor bloom and foliage
+## Layered skies and outdoor emission
 
-The short bloom, distant lamp samples and lens blur in src/env/light.js share bloomSource. Test source colors before scattering. The amber grade checks red against green so yellow-green leaves no longer bypass the film curve. Indoor bloom retains its previous response. Run node tools/env_benchmark.mjs --studio tools/bloom_review.json --shots /tmp/bloom-review with the server on port 3000. Compare road, Silvan, station and night lights. 307 unit tests passed.
+Review locally before pushing. Run `node tools/env_benchmark.mjs --studio tools/sky_layers.json --shots /tmp/layers` against localhost port 3000. Compare the road in clear weather, sunset, afterglow and storm, then the station and city at night. Low tier skips ice and middle sheets. The sky uses wind-driven procedural shells, not physical cloud simulation. The lower cloud shadow sampler remains unchanged.
 
-## Solar halo
+Outdoor and title bloom comes from authored additive lights. src/env/emission.js bakes a soft core and scatter profile for station and city emitters. Keep the brightness-based kernels confined to rooms. New outdoor lights need an explicit glow sprite. Review ground highlights with tools/bloom_review.json.
 
-The sky uses directional forward haze. Keep lampMask on both bloom kernels in src/env/light.js and src/station/main.js to avoid ghost discs around the sun. Review clear weather on Embankment Road at 17:30 and 18:15 using tier 2.
+Wildlife already has per-habitat behavior in src/station/critters.js, flock alarm, climate and disturbance responses, and river fish. The enemy ecosystem is separate. Next candidate is cross-species responses to shared threats. No wildlife changes in this pass.
 
 ## Loading and cloud motion
 

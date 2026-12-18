@@ -1,0 +1,8 @@
+[
+  {"id":"wisps","map":6,"hour":14,"weather":"clear","tier":2},
+  {"id":"towers","map":6,"hour":18.25,"weather":"cloudy","tier":2},
+  {"id":"afterglow","map":6,"hour":19.5,"weather":"cloudy","tier":2},
+  {"id":"storm","map":6,"hour":16,"weather":"storm","tier":2},
+  {"id":"lamps","map":0,"hour":0.5,"weather":"clear","tier":2},
+  {"id":"city","map":2,"x":0,"z":1030,"hour":0.5,"weather":"rain","tier":2}
+]
