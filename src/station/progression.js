@@ -1,4 +1,7 @@
-const ranks = ['Untrained', 'Familiar', 'Practiced', 'Skilled', 'Mastered'];
+const ranks = ['Basic', 'Familiar', 'Practiced', 'Skilled', 'Mastered'];
+// A little field experience within the first rank, never synthetic journal entries.
+const baseline = [.4, .6, .25, .35];
+const recoveryPct = (index,rank) => (rank || baseline[index]) * 2.5;
 const skills = [
   ['Weapon familiarity', 'hits landed', [0, 5, 18, 45, 90]],
   ['Survival', 'seconds travelling in rain', [0, 30, 120, 300, 600]],
@@ -18,8 +21,9 @@ export function profile(state) {
     const value = values[i];
     const rank = level(value, thresholds);
     const next = thresholds[rank + 1];
-    const fraction = next ? (value - thresholds[rank]) / (next - thresholds[rank]) : 0;
-    return {name, unit, value, rank, title:ranks[rank], next, fraction, score:(rank + fraction)/4};
+    const earned = next ? (value - thresholds[rank]) / (next - thresholds[rank]) : 0;
+    const fraction = rank ? earned : baseline[i] + earned * (1 - baseline[i]);
+    return {name, unit, value, rank, recovery: recoveryPct(i,rank), title:ranks[rank], next, fraction, score:(rank + fraction)/4};
   });
 }
 
@@ -57,7 +61,7 @@ export function createProgression(read, toast) {
     },
     recovery(index) {
       sync();
-      return 1 + levels[index] * .025;
+      return 1 + recoveryPct(index,levels[index]) / 100;
     }
   };
 }

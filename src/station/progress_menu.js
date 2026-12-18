@@ -27,19 +27,19 @@ function render(main,state) {
     <div class="field-art">
       <div class="field-hero"></div>
       <div class="field-id">
-        <div class="field-name">Drifter <span>No. 010</span></div>
-        <div class="field-rank">Field Specialist</div>
+        <div class="field-name">Drifter <span>314-010</span></div>
+        <div class="field-rank">Rank · Field Specialist</div>
         <div class="field-date">Joined May 29, 2033</div>
-        <div class="field-history">Pre-Event 0 affiliation <b>JABE</b></div>
-        <div class="field-study">JABE0 · EES student</div>
-        <div class="field-degree">Environmental Engineering and Science</div>
+        <div class="field-history">Affiliated: --------</div>
+        <div class="field-study">Pre-Event 0 · JABE · EES student</div>
+        <div class="field-code" aria-hidden="true"></div>
       </div>
     </div>
     <div class="field-skills">
       ${rows.map(skillRow).join('')}
       <div class="field-bonus">
-        <div>Melee stamina recovery <b>+${rows[0].rank*2.5}%</b></div>
-        <div>Sprint recovery <b>+${rows[1].rank*2.5}%</b></div>
+        <div>Melee stamina recovery <b>+${rows[0].recovery}%</b></div>
+        <div>Sprint recovery <b>+${rows[1].recovery}%</b></div>
       </div>
     </div>
   </div>`;
@@ -61,11 +61,11 @@ export function installProgressMenu(game) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'field-tab';
-    button.innerHTML = icon('progress') + 'Progress';
+    button.innerHTML = icon('progress') + 'ID';
     button.onclick = () => {
       tabs.querySelector('.on')?.classList.remove('on');
       button.classList.add('on');
-      root.querySelector('header b').textContent = 'FIELD RECORD';
+      root.querySelector('header b').textContent = 'FIELD ID';
       render(main, game.story.S);
     };
     tabs.append(button);

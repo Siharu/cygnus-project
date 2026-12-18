@@ -7,17 +7,31 @@
 }
 .field-hero {
   background:#000 url('../../assets/game/drifter-neutral.png') center top / 236px auto no-repeat;
-  height:206px;image-rendering:pixelated;position:relative;
+  height:196px;image-rendering:pixelated;position:relative;
+}
+/* Folded photo mounts, offset masking tape and a dark print edge. */
+.field-hero {
+  margin:5px;box-shadow:0 0 0 3px #e4d9bb,0 0 0 4px #776b57,2px 4px 0 3px #524938;
+}
+.field-hero:before,.field-hero:after {
+  content:"";position:absolute;inset:-6px;pointer-events:none;
 }
 .field-hero:before {
-  content:'WNCORE';position:absolute;top:8px;left:-7px;
-  background:#97492f;color:#fff0d0;padding:4px 7px;font:10px Silk,monospace;letter-spacing:1px;
+  background:linear-gradient(135deg,#463a2d 13px,#75624b 14px 18px,#251e19 19px 21px,transparent 22px) top left,
+    linear-gradient(-45deg,#463a2d 13px,#75624b 14px 18px,#251e19 19px 21px,transparent 22px) bottom right;
+  background-size:36px 36px;background-repeat:no-repeat;
 }
+.field-hero:after {
+  background:repeating-linear-gradient(90deg,#baa675ce 0 3px,#cfbd8ecc 3px 5px);
+  clip-path:polygon(0 0,85% 0,85% 9%,100% 9%,100% 94%,89% 94%,89% 100%,0 100%,0 82%,8% 82%,8% 15%,0 15%);
+  inset:5px -13px auto auto;width:58px;height:17px;transform:rotate(38deg);
+}
+.field-code {height:22px;background:url('./drifter_barcode.svg') center / 100% 100% no-repeat;margin-top:7px}
 .field-id {padding:8px 6px 5px;line-height:1.25}
 .field-name {display:flex;align-items:center;justify-content:space-between;font:18px Silk,monospace;letter-spacing:1px}
 .field-name span {color:#81341f;border:2px solid currentColor;padding:3px 5px;font:12px Silk,monospace;transform:rotate(-3deg)}
 .field-rank {font-weight:bold}
-.field-date,.field-history,.field-degree {font-size:.9em}
+.field-date,.field-history,.field-study {font-size:.9em}
 .field-history {border-top:2px dashed #837b65;margin-top:6px;padding-top:5px}
 .field-history b {color:#713821}
 .field-study {margin-top:3px;font-weight:bold}
