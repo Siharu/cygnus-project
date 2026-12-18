@@ -19,6 +19,8 @@ import { createCompass } from './compass.js';
 import { createWeather } from './weather.js';
 import { createLighting } from './lighting.js';
 import { moisture } from '../env/moisture.js';
+import { createProgression } from './progression.js';
+import { installProgressMenu } from './progress_menu.js';
 import { createFootfalls } from '../env/footfalls.js';
 import { groundUniforms, updateGroundAir } from '../env/ground_air.js';
 import { createWet } from './wet.js';
@@ -588,6 +590,7 @@ const swingArcTex=(()=>{const c=document.createElement('canvas');c.width=c.heigh
 const swingArc=new T.Mesh(new T.PlaneGeometry(2.5,2.5).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:swingArcTex,transparent:true,opacity:0,depthWrite:false,fog:false}));
 swingArc.renderOrder=3;swingArc.visible=false;sc.add(swingArc);
 let hitStopT=0,hitShakeT=0,hitShakeAmp=0;
+const proficiency=createProgression(()=>G.story.S,toast);
 const MELEE=createMeleeState(),LAMP=createLampState();
 function takeTool(q){
  const key='tool:'+q.id;
@@ -907,13 +910,14 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
  const wantRun=keyDown('run')&&!G.sneak&&il>0;
  const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
- if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul);   // hungry, thirsty or cold: breath comes back slower
+ if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul*proficiency.recovery(1));   // hungry, thirsty or cold: breath comes back slower
  const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul;
  const sp=rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
+ if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(rope)near=null;
  setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
  placePr();
@@ -1039,11 +1043,11 @@ function anim(dt,t){
   swingArc.rotation.y=ang-u*.9+.45;
   swingArc.material.opacity=Math.sin(u*Math.PI)*.85;
  }
- const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:G.story.S.vit.cold?.8:1});
+ const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)});
  if(mev.released)startReleasedSwing(mev.released);
  if(mev.enterActive&&IN<0){
   const res=ENEMIES.onPlayerSwing({P,hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
-  if(res&&res.hit){hitStopT=res.hitStop;hitShakeT=.18;hitShakeAmp=res.shake;}
+  if(res&&res.hit){proficiency.hit();hitStopT=res.hitStop;hitShakeT=.18;hitShakeAmp=res.shake;}
  }
  if(mev.bufferedRoll)tryRoll();
  const lev=stepLamp(LAMP,G.open||busy?0:dt,{indoors:IN>=0,atStation:MAP===0});
@@ -1145,6 +1149,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS}});
+installProgressMenu(G);
 // interaction prompt: sits at its usual spot unless that would cover the drifter; then it moves above his head, or below his feet
 const _pf=new T.Vector3(),_ph=new T.Vector3();let prMode=0;
 function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.scrollWidth;

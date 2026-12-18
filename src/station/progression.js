@@ -1,0 +1,63 @@
+const ranks = ['Untrained', 'Familiar', 'Practiced', 'Skilled', 'Mastered'];
+const skills = [
+  ['Weapon familiarity', 'hits landed', [0, 5, 18, 45, 90]],
+  ['Survival', 'seconds travelling in rain', [0, 30, 120, 300, 600]],
+  ['Exploration', 'places visited or verified', [0, 1, 3, 5, 7]],
+  ['Enemy knowledge', 'distinct Husk notes', [0, 1, 3, 5, 7]]
+];
+const count = n => Number.isFinite(n) && n > 0 ? n : 0;
+const level = (value, thresholds) => thresholds.filter(n => value >= n).length - 1;
+
+export function profile(state) {
+  const values = [
+    count(state.practice?.hits), Math.floor(count(state.practice?.rain)),
+    Object.values(state.places).filter(p => ['visited','verified'].includes(p?.state)).length,
+    new Set(state.notes.filter(n => /^husk-/.test(n.id)).map(n => n.id)).size
+  ];
+  return skills.map(([name, unit, thresholds], i) => {
+    const value = values[i];
+    const rank = level(value, thresholds);
+    const next = thresholds[rank + 1];
+    const fraction = next ? (value - thresholds[rank]) / (next - thresholds[rank]) : 0;
+    return {name, unit, value, rank, title:ranks[rank], next, fraction, score:(rank + fraction)/4};
+  });
+}
+
+export function createProgression(read, toast) {
+  let current, practice, levels, reviewIn = 0;
+  function sync() {
+    const state = read();
+    if (state !== current) {
+      current = state;
+      practice = state.practice = {hits:count(state.practice?.hits), rain:count(state.practice?.rain)};
+      levels = profile(state).map(row => row.rank);
+    }
+  }
+  function advance(index, value) {
+    const thresholds = skills[index][2];
+    if (value >= thresholds[levels[index]+1]) {
+      levels[index] = level(value, thresholds);
+      toast(skills[index][0] + ' · ' + ranks[levels[index]]);
+    }
+  }
+  return {
+    hit() {
+      sync();
+      advance(0, ++practice.hits);
+    },
+    travel(dt, exposed) {
+      sync();
+      if (exposed) advance(1, practice.rain += dt);
+      reviewIn -= dt;
+      if (reviewIn <= 0) {
+        reviewIn = 1;
+        const rows = profile(current);
+        for (const i of [2,3]) advance(i, rows[i].value);
+      }
+    },
+    recovery(index) {
+      sync();
+      return 1 + levels[index] * .025;
+    }
+  };
+}

@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fresh, exportSaveData, parseSaveImport } from '../src/station/story/core.js';
+import { profile, createProgression } from '../src/station/progression.js';
+
+test('practice follows save slots and counts only exposed travel', () => {
+  let state = fresh();
+  const notices = [];
+  const skills = createProgression(() => state, text => notices.push(text));
+  skills.travel(60,false);
+  assert.equal(profile(state)[1].value,0);
+  skills.travel(30,true);
+  for (let i=0;i<5;i++) skills.hit();
+  assert.equal(notices.length,2);
+  const saved = exportSaveData(state);
+  state = fresh();
+  assert.equal(skills.recovery(0),1);
+  state = parseSaveImport(saved).state;
+  assert.equal(skills.recovery(0),1.025);
+  assert.equal(skills.recovery(1),1.025);
+});
+
+test('earlier discoveries count once and mastery caps the chart', () => {
+  const state = fresh();
+  state.notes = [{id:'husk-skoth'},{id:'husk-skoth'},{id:'animal-bird'}];
+  state.places.station.state = 'verified';
+  state.practice = { hits:500 };
+  assert.deepEqual(profile(state).map(row => row.score),[1,0,.25,.25]);
+});

@@ -1,0 +1,17 @@
+#sui .field-record {color:#f1ead5;line-height:1.25}
+.field-profile {display:grid;grid-template-columns:48% 1fr;align-items:center;gap:3%;padding:0 3% 0 0;background:radial-gradient(circle at 22% 46%,#173638,#09131c 65%);border:1px solid #38585b}
+.field-profile canvas {position:static;inset:auto;pointer-events:none;display:block;width:100%;height:auto}
+.field-profile strong {display:block;font-size:1.55em;margin:2px 0 10px}
+.field-profile small:first-child {color:#ffc677;letter-spacing:.18em}
+.field-bonus {margin:6px 0;font-size:.9em}
+.field-record b,.field-record span {float:right;color:#ffc677;font-weight:normal}
+.field-record small {display:block;color:#a6c1c6;font-size:.83em}
+.field-row {margin-top:12px}
+.field-track {height:6px;margin:5px 0;background:#283946;position:relative}
+.field-track div {height:100%;background:#78cfba}
+.field-track::after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#07151a calc(25% - 2px) 25%)}
+@media(max-width:460px){
+  .field-profile {grid-template-columns:1fr;padding:8px;gap:0}
+  .field-profile canvas {width:185px;margin:auto}
+  .field-row small span {float:none;display:block}
+}
