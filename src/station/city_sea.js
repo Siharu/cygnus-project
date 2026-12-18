@@ -254,7 +254,8 @@ void main() {
     p+=radial*(.40*lift*(1.-nightK)*smoothstep(.02,.3,v.y));
     float oct=clamp(uOctaves+1.,2.,4.);
     vec2 warp=vec2(cfFbm(p*1.46+3.5,3.),cfFbm(p*1.62-9.2,3.))-.5;
-    vec2 q=p+warp*.18;
+    // Differential drift softens the advancing edge as the bank changes shape.
+    vec2 q=p+warp*.18+vec2(.035,-.012)*sin(p.y*3.+uT*.055);
     float base=cfFbm(q,oct);
     float cells=cfFbm(q*3.6+warp*.21,oct);
     float detail=cfFbm(q*15.7+warp*.7,clamp(uOctaves,2.,4.));
@@ -262,7 +263,7 @@ void main() {
     float shape=base*.72+.10*billow+.12*cells+.06*detail+.055*(dRaw-.5);
     float threshold=.625-.205*uCov-.045*smoothstep(.67,.98,uCov);
     opening=1.-smoothstep(.32,.59,shape);
-    mass=smoothstep(threshold-.052,threshold+.086,shape);
+    mass=smoothstep(threshold-.072,threshold+.106,shape);
     mass=mix(mass,.76+.24*mass,smoothstep(.78,.96,uCov));
     relief=clamp(.53+1.2*(detail-.5)+.65*(billow-.74),0.,1.);
     // Fine erosion cuts pockets into the sunlit banks. Keep the same
@@ -277,7 +278,7 @@ void main() {
       float layer=smoothstep(.62,.97,uCov)*(1.-uStormAir);
       towers+=lift*(.055+.095*crown)-.035*crown*(1.-lift);
       towers=mix(towers,.12+.72*base+.14*(cells-.5)+.09*(detail-.5),layer);
-      float puff=smoothstep(cut-.022,cut+.081,towers);
+      float puff=smoothstep(cut-.042,cut+.101,towers);
       float deck=smoothstep(.69,.96,uCov);
       puff=mix(puff,.72+.28*puff,deck);
       mass=mix(puff*smoothstep(0.,.09,uCov),mass,nightK);
@@ -304,7 +305,8 @@ void main() {
 
   // Broad atmospheric gradient behind the banks. No radial sprite or bloom.
   c+=vec3(.028,.064,.108)*nightK*mIllum*mHoriz*exp(-mDist*2.8)*(1.-uStormAir);
-  float starCloudTrans = exp(-dEff * 5.2);
+  float starCloudTrans = exp(-dEff * 8.) * (1.-smoothstep(.06,.32,dEff))
+      * (1.-smoothstep(.001,.075,uStormAir)) * (1.-smoothstep(.68,.91,uCov));
   float starBase = (1.0 - smoothstep(-0.14, -0.015, se)) * starCloudTrans;
   if (starBase > 0.004 && v.y > 0.012) {
     float ca = cos(uStarAngle), sa = sin(uStarAngle);
@@ -361,7 +363,8 @@ void main() {
                        - 0.16 * smoothstep(0.45, 0.75, cfFbm(mp * 1.5 - vec2(0.6, 1.1), 2.0));
     float basins=cfFbm(mp*2.6+vec2(7.2,4.6),4.);
     maria *= .96-.30*smoothstep(.42,.62,basins)+.13*(cfFbm(mp*14.,2.)-.5);
-    float limb = (.51+.49*nM.z)*(.68+.32*sqrt(max(0.,ndl)));
+    maria = mix(.98,maria,.50);
+    float limb = (.58+.42*nM.z)*(.68+.32*sqrt(max(0.,ndl)));
 
     vec3 litCol = mix(vec3(0.95, 0.84, 0.72), vec3(0.92, 0.94, 0.97), smoothstep(0.0, 0.18, mDir.y)) * maria * limb;
     vec3 earthshine = mix(vec3(0.045, 0.064, 0.112), vec3(0.105, 0.132, 0.192), maria) * limb * (1.0 - dayK * 0.90);
@@ -635,11 +638,11 @@ void main(){
  float dayK=smoothstep(-.04,.28,se);
  float lowK=smoothstep(-.15,.02,se)*(1.-smoothstep(.06,.32,se));
  float cv=clamp(max(uCloud,uRain)*1.25,0.,1.);
- vec3 deep=mix(vec3(.016,.034,.062)*mix(.72,1.1,uMoonLight),vec3(.04,.15,.25),dayK);
+ vec3 deep=mix(vec3(.012,.062,.115)*mix(.72,1.1,uMoonLight),vec3(.035,.235,.36),dayK);
  deep=mix(deep,vec3(.06,.08,.14),lowK*.55);
  deep=mix(deep,vec3(.015,.012,.025),uBlack*.8);
  float fr=.12+.88*pow(1.-clamp(-v.y,0.,1.),4.);
- vec3 c=mix(deep,skyCol(r,uFog,uRain,uT),fr);
+ vec3 c=mix(deep,skyCol(r,uFog,uRain,uT),fr*.75);
  c+=wave*mix(vec3(.045,.055,.085),vec3(.08,.11,.15),dayK);
  // Sun and Moon specular paths on water (both read canonical uSun / uMoonDir)
  float gl=smoothstep(.54,.92,n(p*vec2(.9,2.6)+vec2(uT*.6,-uT*1.3))*.6+a*.4);

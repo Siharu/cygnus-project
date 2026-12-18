@@ -154,7 +154,9 @@ export function createInterior(T, sc, IX, IZ, sol) {
   const build = i => {
     for (const p of PROPS[i]) PS[i].push(mkProp(rooms[i], p));
     built[i] = true; const r = ROOMS[i], R = rooms[i];
-    for (const it of r.items) { mkSprite(R, it, r.tint, MATS[i]); if (it.solid) solid(i, it.x, it.z, it.solid[0], it.solid[1]); }
+    for (const it of r.items) { mkSprite(R, it, r.tint, MATS[i]); if (it.solid) solid(i, it.x, it.z, it.solid[0], it.solid[1]);
+      else if (i === 2 && briefingChair(it)) solid(i, it.x, it.z, .42, .42);
+      else if (i === 2 && it.k === 'lantern') solid(i, it.x, it.z, .22, .22); }
     for (const g of r.glows || []) FX[i].push(mkGlow(R, g));
     const halfWidth = LAYOUT.T * 1.5; // Three tiles across.
     RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i), halfWidth, halfWidth);

@@ -1,5 +1,7 @@
 # AGENTS.md — start here
 
+> Start with the field review in PROGRESS_STATUS.md. Keep the changes local pending review. City to overlook starts on the rope, so capture the overlook from the hub.
+
 > Ground and footsteps are under local review. Wildlife is paused. See PROGRESS_STATUS.md for map coverage.
 > Review layered skies and outdoor emission with tools/sky_layers.json. Read PROGRESS_STATUS.md first. Hold the push for user review.
 

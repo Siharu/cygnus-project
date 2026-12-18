@@ -90,7 +90,7 @@ if (uAir.x > .5) {
   // Preserve warm windows, but let yellow foliage follow scene exposure.
   float amber=uAir.x==1.?1.:smoothstep(.015,.15,c.r-c.g);
   keep*=(1.-noon)*amber;
-  vec3 film = mix(vec3(y), c, .88 - .19 * leaf - noon*(.11+.17*foliage));
+  vec3 film = mix(vec3(y), c, .88 - .19 * leaf - noon*(.11+.17*foliage) + .18*foliage*(1.-smoothstep(.48,.78,y)));
   film *= mix(vec3(.94,.96,.98), vec3(.74,.80,.85), shade * (.56+.44*uDay));
   film += vec3(.004,.008,.012) * shade;
   film *= 1.0 - .13 * smoothstep(.34,.72,length(u-.5));
@@ -225,7 +225,7 @@ if (uAir.x > .5) {
     float source=max(keep,smoothstep(.34,.72,y));
     float unlit=terrainNight*(1.-source);
     float value=dot(c,vec3(.24,.67,.09));
-    vec3 neutral=mix(c,vec3(value),.43)*vec3(.93,1.04,.97);
+    vec3 neutral=mix(c,vec3(value),.43-.23*foliage)*vec3(.93,1.04,.97);
     c=mix(c,neutral*mix(.66,.88,uMoonReach),unlit);
     vec3 moonFill=vec3(.025,.16,.28)*night*(1.-terrainNight);
     vec3 honey=vec3(.34,.11,-.09)*dusk*(1.-.8*foliage);

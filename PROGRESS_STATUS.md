@@ -1,5 +1,13 @@
 # Current handoff — feature/env-bundle
 
+## Field review
+
+Local branch pending review. Foliage retains more colour in the outdoor grade. Sky banks drift 20% slower, with softer edges, less lunar contrast and star extinction during precipitation. The overlook uses the actual grove for framing and blends water into the dome. Keep depth writes off for the transparent far water or the post pass creates a hard night horizon. City modular fronts use signed lot edges and street proximity. Check outer districts in play. Start a separate headless route for the overlook because travel from city starts on the rope.
+
+316 unit tests passed. Headless Chromium covered the overlook in clear and rainy conditions, the city, pier and briefing office. Seat probes displaced the player by 0.82 units at each chair. Companion steering tests cover an obstacle and sprint for both animals. Live long-route companion behaviour needs playtesting.
+
+Progress menu is in the local commit d83db10. Existing saves supply places and Husk notes. New hits and rainy travel feed melee stamina and sprint recovery. Check balancing in play.
+
 ## Wind direction (local review)
 
 Weather now samples a prevailing bearing at startup and veers across it over several minutes. Rain and splashes lose their tilt in light wind. Verified map 6 at 15 in rain at three sampled weather times and 312 unit tests. Hold push.

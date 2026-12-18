@@ -114,12 +114,30 @@ export async function buildCity(ctx, progress = () => {}) {
       a = nat.w; b = nat.d; h = nat.h;
     }
     if (flip) [a, b] = [b, a];
+    const frontage = flip ? x : z;
     // lot lines (see city_layout.js): push that side of the footprint against the line
     if (typeof x === 'string') x = +x.slice(1) + (x[0] === 'e' ? -a / 2 : a / 2);
     if (typeof z === 'string') z = +z.slice(1) + (z[0] === 's' ? -b / 2 : b / 2);
+    let lightX = x + a * .5 + 1, lightZ = z + b * .5 + 1;
     if (modType) {
-      const mesh = MOD.createBuilding(modType, { wx: OX + x, wz: OZ + z, a, b, h, flip });
-      if (mesh) grp.add(mesh);
+      // Keep the occupied lot fixed. Hand-placed lots name their street edge.
+      // On generated blocks, turn near-square shops towards the closest street.
+      const nearest = (roads, pos) => roads.reduce((best, road) =>
+        Math.abs(road - pos) < Math.abs(best - pos) ? road : best) - pos;
+      const dx = nearest([0, ...ROADS_X], x);
+      const dz = nearest([9.5, ...ROADS_Z, SHORE.prom], z);
+      const authored = typeof frontage === 'string';
+      const alongX = !authored && Math.max(a,b) < 1.25 * Math.min(a,b)
+        ? Math.abs(dx) - a/2 < Math.abs(dz) - b/2 : flip;
+      const reverse = authored ? /^[wn]/.test(frontage) : (alongX ? dx : dz) < 0;
+      const mesh = MOD.createBuilding(modType, { wx: OX + x, wz: OZ + z, a, b, h, flip: alongX });
+      if (mesh) {
+        if (reverse) mesh.rotation.y += Math.PI;
+        grp.add(mesh);
+        const sign = reverse ? -1 : 1;
+        lightX = x + (alongX ? sign * (a/2 + 1) : 0);
+        lightZ = z + (alongX ? 0 : sign * (b/2 + 1));
+      }
     } else {
       const c = (a + b) / 2 * .4082 / h + m.gap;
       const s = sprite(k, x, z, h, w, flip ? 1 - m.ax : m.ax, c, Math.abs(a - b) / 2, flip);
@@ -134,7 +152,7 @@ export async function buildCity(ctx, progress = () => {}) {
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
     if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b, h });
-    if (lit) { const fx = x + a * .5 + 1, fz = z + b * .5 + 1; lightAt(fx, fz, 0xffb060, .65, 9); pool(fx, fz, 8, 0xffa050, .11); }
+    if (lit) { lightAt(lightX, lightZ, 0xffb060, .65, 9); pool(lightX, lightZ, 8, 0xffa050, .11); }
   }
   for (const [k, x, z, f, lit] of L.BUILDINGS) building(k, x, z, !!f, lit);
   for (const [k, x, z, f, lit] of E.buildings) building(k, x, z, !!f, lit);

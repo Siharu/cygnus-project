@@ -140,6 +140,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
 
   // the sea: the sky thrown back off moving water, with sun/moon road matching the sky dome
   const water = new T.Mesh(new T.PlaneGeometry(2600, 700).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
     uniforms: { ...u, uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
     fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
@@ -151,9 +152,9 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  float se=ws.y;
  float dayK=smoothstep(-.04,.28,se);
  float cv=clamp(max(uCloud,uRain)*1.25,0.,1.);
- vec3 deep=mix(vec3(.010,.024,.056)*mix(.72,1.12,uMoonLight),vec3(.04,.16,.28),dayK);
+ vec3 deep=mix(vec3(.012,.062,.115)*mix(.72,1.12,uMoonLight),vec3(.035,.235,.36),dayK);
  deep=mix(deep,vec3(.015,.012,.025),uBlack*.82);
- vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.76,.92,dayK),fr);
+ vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.76,.92,dayK),fr*.72);
  c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7)*mix(vec3(.06,.075,.12),vec3(.10,.16,.22),dayK);
  float wide=.05+.11*smoothstep(620.,280.,d);
  float gl=smoothstep(.47,.8,n(p*vec2(.22,.5)+vec2(uT*.7,-uT*1.1))*.55+a*.25+b*.25);
@@ -172,9 +173,12 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  float off=coast(p.x)-p.y;
  float foam=(smoothstep(5.,0.,off)+smoothstep(2.2,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
  c=mix(c,mix(vec3(.48,.52,.68),vec3(.86,.90,.94),dayK),clamp(foam,0.,1.)*.75);
- c=mix(c,skyCol(uSky*normalize(vec3(v.x,.012,v.z)),uFog,uRain,uT),smoothstep(640.,880.,d));
- gl_FragColor=vec4(haze(c,d,w),1.);}`,
+ // Fade into the actual dome before the camera clips the sea plane.
+ vec3 waterAir=haze(c,d,w);
+ vec3 sea=mix(waterAir,c,.40*(1.-.75*uStormAir));
+ gl_FragColor=vec4(sea,1.-smoothstep(565.,855.,d));}`,
   }));
+  water.renderOrder = -95;
   water.position.set(0, FLOOR - .6, -590); water.frustumCulled = false; grp.add(water);
 
   // mountains in four ranges, paler with distance, mist matched to sky horizon
@@ -489,18 +493,6 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   for (let i = 0; i < 160; i++) { const x = rr(-22, 22), z = rr(1.2, 9); if (Math.abs(x - ROPE.x) < 2.2 && z < 6) continue;
     bpush(pick(['fol_dense_bush', 'fol_fern_clump', 'fol_low_wide_bush', 'fol_young_tree', 'fol_tall_wild_grass']), x, -.3, Math.max(z, edgeZ(x) + .6), rr(1.2, 3), rr(.4, .75)); }
   const backdrop = Object.entries(back).map(([k, l]) => cards(l.sort((a, b) => b[2] - a[2]), img[k], [.24, .42, .50], .5, { rim: .9, sway: .1 }));
-  const bough = () => canvas(384, 256, g => { // grows from the top left corner
-    const leaf = (x, y, r) => { g.fillStyle = pick(['#06100f', '#0a1a17', '#0e231d', '#12291f']); g.beginPath(); g.ellipse(x, y, r, r * .46, rr(-.2, 1.3), 0, 7); g.fill();
-      if (R() < .12) { g.fillStyle = 'rgba(120,150,210,.30)'; g.fillRect(x - r * .5 | 0, y + r * .2 | 0, r | 0, 2); } };
-    for (const [ex, ey, w] of [[350, 40, 9], [270, 118, 8], [168, 176, 7], [70, 225, 6], [215, 20, 5]]) {
-      g.strokeStyle = '#080b0d'; g.lineWidth = w; g.beginPath(); g.moveTo(-10, -10); g.quadraticCurveTo(ex * .55, ey * .2, ex, ey); g.stroke();
-      for (let i = 0; i < 190; i++) { const t = .12 + R() * .9, x = 2 * (1 - t) * t * ex * .55 + t * t * ex, y = 2 * (1 - t) * t * ey * .2 + t * t * ey, sp = 28 * (1.15 - t * .7); leaf(x + rr(-sp, sp), y + rr(-sp * .4, sp), rr(5, 11)); } }
-    for (let i = 0; i < 650; i++) { const a = R() * R(); leaf(a * 300 + rr(-10, 30), R() * R() * 130 * (1 - a) + rr(-8, 10), rr(7, 14)); } });
-  // top-corner foliage: fixed in the world (two rows along the walk, 9 and 21 units ahead of the camera at the spawn), so it
-  // slides past, grows and blurs as you walk toward it instead of riding the screen corners
-  const BOUGH_Z = [OZ + 12, OZ], BOUGH_D = [9, 21];   // world z, and its distance from the camera at the spawn
-  const boughs = BOUGH_Z.flatMap((bz, row) => [-1, 1].map(side => { const t = tex(bough(), true), m = new T.Mesh(new T.PlaneGeometry(6, 4).translate(3, -2, 0), new T.MeshBasicMaterial({ map: t, alphaTest: .25, side: T.DoubleSide, fog: false }));
-    m.scale.x = -side; m.userData.side = side; m.userData.row = row; grp.add(m); front.push(m); return m; }));
   // growth clinging to the face and standing at its foot, for the climb
   for (let gx = -26; gx < 34; gx += 6) for (let gy = -3; gy > -30; gy -= 4.4) { // one jittered plant per patch of rock, so none line up
     const x = gx + rr(-2.8, 2.8), y = gy + rr(-2.1, 2.1); if (R() < .3 || Math.abs(x - ROPE.x) < 3.8) continue;
@@ -608,15 +600,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       wx.update(W, .25, 0, 0, false, tod);
       const dmR = 1 + day * .95 + twil * .55, dmG = 1 + day * .88 + twil * .35, dmB = 1 + day * .75 + twil * .38;
       for (const m of Object.values(mats)) { const b = m.userData.base || (m.userData.base = m.color.clone()); m.color.setRGB(b.r * W.amb[0] * dmR, b.g * W.amb[1] * dmG, b.b * W.amb[2] * dmB); }
-      for (const m of boughs) m.material.color.setRGB(W.amb[0] * dmR, W.amb[1] * dmG, W.amb[2] * dmB);
       wall.material.color.setRGB((.9 + .1 * dmR) * W.amb[0] * dmR * .85, (.9 + .1 * dmG) * W.amb[1] * dmG * .85, (.9 + .1 * dmB) * W.amb[2] * dmB * .85);
       for (const m of isles) m.material.color.setRGB((.067 + day * .18 + twil * .12) * W.amb[0], (.082 + day * .22 + twil * .11) * W.amb[1], (.173 + day * .27 + twil * .18) * W.amb[2]);
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       bend();
-      { const a = innerWidth / innerHeight, hw = 4.9 * a, k = Math.min(1, .45 + a * .35); // placed at the top corners of the spawn view, then left in the world
-        for (const m of boughs) { const s = m.userData.side, r = BOUGH_D[m.userData.row] / BOUGH_D[0];
-          m.position.set(s * (hw + .35) * r, 8.8 - (BOUGH_D[m.userData.row]) * .2 + 4.9 * r, BOUGH_Z[m.userData.row] - OZ);
-          m.scale.set(-s * k * r, k * r, 1); m.rotation.z = Math.sin(t * .7 + s * 2) * .018; } }
       syncSkyUniforms(u, tod, W, t, fog);
       u.uKeyDir.value.copy(ENV.key.dir);
       const cover = ENV.cloud.coverage;

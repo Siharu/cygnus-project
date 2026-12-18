@@ -77,8 +77,12 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
 
     // Steering & A* movement if intent wants to move
     let moveDir = null, wantSpeed = 0, teleport = false;
-    if (intent.moveTo) {
-      const target = intent.moveTo;
+    // A sustained sprint can outrun both normal gaits. Regroup along a
+    // navigable path to the player's feet, then resume individual behaviour.
+    const gap = Math.hypot(ctx.P.x-pos.x, ctx.P.z-pos.z);
+    const regroup = gap > 6 && !ctx.pinned && !ctx.huskNear;
+    if (regroup || intent.moveTo) {
+      const target = regroup ? ctx.P : intent.moveTo;
       const distToTarget = Math.hypot(target.x - pos.x, target.z - pos.z);
       const navOpts = { col: ctx.col, clamp: ctx.clamp, radius, cell: 0.5, range: 22, maxNodes: 2500, cache: ctx.navCache, zone: ctx.zone };
 
@@ -99,15 +103,17 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
       const dx = wp.x - pos.x, dz = wp.z - pos.z, wd = Math.hypot(dx, dz);
       if (wd > 0.08) {
         moveDir = { x: dx / wd, z: dz / wd };
-        wantSpeed = arrivalSpeed(distToTarget, Math.min(maxSpeed, intent.speed || maxSpeed), 2.4, 0.25);
+        const pace = regroup ? Math.min(11.4, maxSpeed + (gap-6)*1.25 + (ctx.mv || 0)*.28)
+          : Math.min(maxSpeed, intent.speed || maxSpeed);
+        wantSpeed = arrivalSpeed(distToTarget, pace, 2.4, 0.25);
       }
 
       // Track stuck only for last-resort off-screen teleport
-      if (distToTarget > 24 && isOffScreen(pos, ctx.viewRect)) {
+      if (distToTarget > 16 && isOffScreen(pos, ctx.viewRect)) {
         teleport = true;
       } else if (distToTarget > 6 && !path) {
         stuckT += dt;
-        if (stuckT > 3.5 && isOffScreen(pos, ctx.viewRect)) { teleport = true; stuckT = 0; }
+        if (stuckT > 1.6 && isOffScreen(pos, ctx.viewRect)) { teleport = true; stuckT = 0; }
       } else {
         stuckT = Math.max(0, stuckT - dt);
       }
