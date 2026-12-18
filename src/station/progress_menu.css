@@ -1,14 +1,26 @@
 #sui .field-record {display:grid;grid-template-columns:264px 1fr;gap:22px;color:#f3e9d2;padding:4px 4px 6px}
 #sui .field-record canvas {position:static;inset:auto;pointer-events:none;display:block;image-rendering:pixelated}
-.field-art {position:relative;height:368px;background:#000;overflow:hidden;align-self:center;box-shadow:0 0 0 2px #070b13,0 0 0 3px #535e60}
-.field-art::after {content:"";position:absolute;inset:5px;border:1px solid #a8afa644}
-.field-hero {
-  position:absolute;inset:0;
-  background:url('../../assets/game/drifter-neutral.png') center 10px / 320px auto no-repeat;
-  image-rendering:pixelated;
+.field-art {
+  background:#c7bda2;color:#252823;align-self:center;
+  padding:7px;box-shadow:2px 4px #070908,inset 0 0 0 2px #91876f;
+  text-shadow:none;
 }
-.field-name {position:absolute;bottom:0;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;padding:13px 16px;background:#bbb6a2;color:#202424;width:100%;font:17px Silk,monospace;letter-spacing:.12em}
-.field-name::after {content:'';width:64px;height:21px;background:repeating-linear-gradient(90deg,#252825 0 2px,transparent 2px 4px,#252825 4px 5px,transparent 5px 7px,#252825 7px 11px,transparent 11px 14px)}
+.field-hero {
+  background:#000 url('../../assets/game/drifter-neutral.png') center top / 236px auto no-repeat;
+  height:206px;image-rendering:pixelated;position:relative;
+}
+.field-hero:before {
+  content:'WNCORE';position:absolute;top:8px;left:-7px;
+  background:#97492f;color:#fff0d0;padding:4px 7px;font:10px Silk,monospace;letter-spacing:1px;
+}
+.field-id {padding:8px 6px 5px;line-height:1.25}
+.field-name {display:flex;align-items:center;justify-content:space-between;font:18px Silk,monospace;letter-spacing:1px}
+.field-name span {color:#81341f;border:2px solid currentColor;padding:3px 5px;font:12px Silk,monospace;transform:rotate(-3deg)}
+.field-rank {font-weight:bold}
+.field-date,.field-history,.field-degree {font-size:.9em}
+.field-history {border-top:2px dashed #837b65;margin-top:6px;padding-top:5px}
+.field-history b {color:#713821}
+.field-study {margin-top:3px;font-weight:bold}
 .field-skills {display:flex;flex-direction:column;justify-content:space-between;min-width:0}
 .skill-row {display:grid;grid-template-columns:39px 1fr;align-items:center;gap:16px;padding:9px 0;border-bottom:2px dotted #394150}
 #sui .skill-art {width:39px;height:36px;filter:drop-shadow(0 3px #050a10)}
@@ -25,25 +37,28 @@
 .field-bonus b {color:#d4c4a7}
 @media(max-width:740px){
   #sui .field-record {grid-template-columns:1fr;gap:6px}
-  .field-art {height:114px;overflow:hidden}
-  .field-hero {background-size:148px auto;background-position:0 0}
-  .field-name {left:39%;width:61%;padding:0;border:0;background:none;bottom:24%;color:#dedbcf;flex-direction:column;gap:8px;font-size:16px}
-  .skill-row {grid-template-columns:26px 1fr;gap:10px;padding:5px 0}
+  .field-art {display:grid;grid-template-columns:34% 1fr;align-items:stretch}
+  .field-hero {height:auto;background-size:144px auto;background-position:center bottom}
+  .field-hero:before {font-size:8px;top:auto;bottom:0}
+  .field-id {padding:3px 2px 3px 9px;font-size:.92em}
+  .field-name {font-size:14px;flex-wrap:wrap}
+  .field-name span {font-size:10px;padding:2px}
+  .skill-row {grid-template-columns:26px 1fr;gap:10px;padding:2px 0}
   #sui .skill-art {width:26px;height:24px}
   .skill-caption {font-size:1em}
   .skill-caption strong {font-size:11px}
 }
 
-/* Steel casing with recessed slotted screws. */
+/* Canvas binding with riveted leather corners. */
 #sui.s-menu:not(.s-log):not(.s-map){
  box-sizing:border-box;width:min(798px,98vw);max-height:96vh;
- border:20px solid transparent;border-image:url('./menu_frame.svg') 20 stretch;
- background:#111516;box-shadow:0 8px 0 #050709aa;
+ border:24px solid transparent;border-image:url('./menu_frame.svg') 32 round;
+ background:#191c19;box-shadow:0 8px 0 #050709aa;
 }
-#sui.s-menu header{background:#282e2e;padding:4px 8px 6px;border-bottom:2px solid #060a10}
+#sui.s-menu header{background:#34382d;padding:4px 8px 6px;border-bottom:2px solid #060a10}
 #sui.s-menu header b{display:flex;align-items:center;gap:14px;letter-spacing:3px;color:#d7d7c8}
 #sui.s-menu header b:before{content:'';width:27px;height:16px;background:repeating-linear-gradient(115deg,#bf6b45 0 5px,transparent 5px 9px)}
-#sui.s-menu header:after{content:'';order:1;flex:1;height:6px;background:repeating-linear-gradient(90deg,#59605e 0 4px,transparent 4px 8px);margin:0 10px}
+#sui.s-menu header:after{content:'';order:1;flex:1;height:2px;background:#797963;margin:0 10px}
 #sui.s-menu header button{order:2}
 #sui.s-menu button:not(.warn){background:#2a3031;border:2px solid;border-color:#495364 #080c12 #080c12 #394453;box-shadow:inset 0 -3px #121821}
 #sui.s-menu nav.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 6px;background:#101414}
@@ -56,7 +71,7 @@
 #sui.s-menu nav.tabs img.px{filter:grayscale(.72) brightness(.9)}
 #sui.s-menu main{scrollbar-color:#ac8053 #080d13;scrollbar-width:thin}
 @media(max-width:740px),(max-height:560px){
- #sui.s-menu:not(.s-log):not(.s-map){border-width:12px}
+ #sui.s-menu:not(.s-log):not(.s-map){border-width:16px}
  #sui.s-menu nav.tabs{gap:2px;padding:4px 0}
  #sui.s-menu nav.tabs button{flex-direction:column;font-size:11px;gap:2px;padding:3px 0 6px}
  #sui.s-menu nav.tabs img.px{width:22px;height:22px}

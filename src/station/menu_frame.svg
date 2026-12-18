@@ -1,14 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60" shape-rendering="crispEdges">
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" shape-rendering="crispEdges">
  <defs>
-  <g id="rail">
-   <path fill="#0a0d0f" d="M0 0H40V12H12V20H0Z"/>
-   <path fill="#343c3e" d="M2 2H40V10H18V14H14V18H10V20H2Z"/>
-   <path fill="#657073" d="M2 2H40V4H4V20H2Z"/>
-   <path fill="#202729" d="M16 6H40V8H16ZM6 16H8V20H6Z"/>
-   <path fill="#14181b" d="M6 6H14V14H6Z"/>
-   <path fill="#92938a" d="M7 7H13V9H7ZM7 11H13V13H7Z"/>
-   <path fill="#805540" d="M14 3H17V5H14ZM4 14H6V17H4Z"/>
+  <!-- Folded canvas binding, stitched through an overlapping leather guard. -->
+  <g id="binding">
+   <path fill="#090c0b" d="M0 0H64V20H20V32H0Z"/>
+   <path fill="#454939" d="M2 2H64V17H17V32H2Z"/>
+   <path fill="#73735a" d="M2 2H64V4H4V32H2Z"/>
+   <path fill="#25291f" d="M3 12H64V16H16V32H12V14H3Z"/>
+   <path fill="#b6a178" d="M33 7H38V9H33ZM41 7H46V9H41ZM49 7H54V9H49ZM57 7H62V9H57Z"/>
+   <path fill="#211b17" d="M0 0H31V12H26V16H21V21H16V26H12V31H0Z"/>
+   <path fill="#815036" d="M2 2H29V10H24V14H19V19H14V24H10V29H2Z"/>
+   <path fill="#b17d50" d="M2 2H29V4H5V14H3V21H2ZM7 23H10V25H7ZM18 8H22V10H18Z"/>
+   <path fill="#573826" d="M5 18H10V16H14V14H17V17H13V21H6ZM23 5H27V8H23Z"/>
+   <path fill="#181b16" d="M7 6H13V8H15V13H13V15H7V13H5V8H7Z"/>
+   <path fill="#b6a582" d="M8 7H12V9H14V12H7V9H8Z"/>
+   <path fill="#665d4b" d="M7 11H14V13H7Z"/>
   </g>
  </defs>
- <use href="#rail"/><use href="#rail" transform="rotate(90 30 30)"/><use href="#rail" transform="rotate(180 30 30)"/><use href="#rail" transform="rotate(270 30 30)"/>
+ <use href="#binding"/><use href="#binding" transform="rotate(90 48 48)"/><use href="#binding" transform="rotate(180 48 48)"/><use href="#binding" transform="rotate(270 48 48)"/>
 </svg>

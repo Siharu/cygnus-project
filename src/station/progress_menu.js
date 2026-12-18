@@ -26,7 +26,14 @@ function render(main,state) {
   main.innerHTML = `<div class="field-record">
     <div class="field-art">
       <div class="field-hero"></div>
-      <div class="field-name">Drifter</div>
+      <div class="field-id">
+        <div class="field-name">Drifter <span>No. 010</span></div>
+        <div class="field-rank">Field Specialist</div>
+        <div class="field-date">Joined May 29, 2033</div>
+        <div class="field-history">Pre-Event 0 affiliation <b>JABE</b></div>
+        <div class="field-study">JABE0 · EES student</div>
+        <div class="field-degree">Environmental Engineering and Science</div>
+      </div>
     </div>
     <div class="field-skills">
       ${rows.map(skillRow).join('')}
