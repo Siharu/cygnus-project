@@ -32,7 +32,8 @@ export function createNavCache() {
 }
 
 function cellBlocked(gx, gz, cell, opts, cacheMap) {
-  const key = gx + ',' + gz;
+  // Shu and Bimo share a zone cache but do not fit through the same gaps.
+  const key = (opts.radius ?? DEFAULTS.radius) + ':' + cell + ':' + gx + ',' + gz;
   if (cacheMap && cacheMap.has(key)) return cacheMap.get(key);
   const b = isBlocked((gx + 0.5) * cell, (gz + 0.5) * cell, opts);
   if (cacheMap) cacheMap.set(key, b);
@@ -171,6 +172,24 @@ export function findPath(from, to, opts = {}) {
     }
   }
   return null;
+}
+
+// Resolve at intervals smaller than a paw radius even at sprint speed on a
+// slow frame. Resolving only the endpoint can push an actor out the far side.
+export function moveAlong(pos, tmp, ux, uz, travel, radius, ctx) {
+  const n = Math.max(1, Math.ceil(travel / radius));
+  tmp.x = pos.x;
+  tmp.z = pos.z;
+  for (let i = 0; i < n; i++) {
+    tmp.x += ux * travel / n;
+    tmp.z += uz * travel / n;
+    ctx.col(tmp, radius);
+    ctx.clamp(tmp);
+  }
+  const progress = (tmp.x - pos.x) * ux + (tmp.z - pos.z) * uz;
+  pos.x = tmp.x;
+  pos.z = tmp.z;
+  return progress;
 }
 
 export function separate(self, others, min = 0.9, dt = 0.016) {

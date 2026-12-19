@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createStory, migrate } from '../src/station/story/core.js';
+import { OBJECTIVES } from '../src/station/story/content.js';
+import { guide, saveObjective } from '../src/station/story/guide.js';
+
+const outside = { map: 0, room: -1 };
+const reload = s => createStory(migrate(JSON.parse(JSON.stringify(s.S))));
+function report() {
+  const s = createStory();
+  s.flag('chapterOne');
+  s.flag('arrived');
+  for (const area of ['control', 'equipment', 'briefing', 'cottage']) s.search(area);
+  s.transmit(s.draft({ type: 'station' }).id, true);
+  s.tick(2);
+  s.tick(4);
+  return s;
+}
+
+test('searching the tower first guides the player through its floors before the cottage', () => {
+  const s = createStory();
+  s.flag('chapterOne');
+  s.flag('arrived');
+  assert.equal(guide(s.S, outside).target.room, -1);
+  const tower = { map: 0, room: 0 };
+  for (const [i, area] of ['control', 'equipment', 'briefing'].entries()) {
+    assert.equal(guide(s.S, tower).target.room, i);
+    s.search(area);
+  }
+  assert.match(guide(s.S, tower).title, /cottage/);
+});
+
+test('HQ reply outside the tower points back to the relay until transmitted, including after reload', () => {
+  let s = report();
+  s.reply('hq_missing', 'who', false);
+  s = reload(s);
+  assert.equal(s.S.msgs.find(m => m.id === 'hq_missing').read, true);
+  assert.equal(saveObjective(s.S, OBJECTIVES), 'Reply queued');
+  assert.equal(guide(s.S, outside).target.room, 0);
+  s.flushQueue(true);
+  assert.equal(guide(s.S, outside).title, 'Sending reply');
+  s.tick(2);
+  assert.equal(guide(s.S, outside).title, 'Wait for WNCORE');
+  s.tick(8);
+  assert.match(guide(s.S, outside).title, /Incoming/);
+});
+
+test('save labels reflect pet care and local radio progress even once numbered objectives are complete', () => {
+  let s = report();
+  s.reply('hq_missing', 'copy', true);
+  s.tick(2);
+  s.tick(8);
+  s.S.msgs.find(m => m.id === 'hq_missing_copy').read = true;
+  for (const k of ['barking', 'bimoOut', 'bimoScoutDemo', 'bimoOutside', 'logbookReviewed', 'shuMet',
+    'wtower', 'wtch', 'survey', 'relayChecked', 'mapSeen', 'beyond', 'cityRecorded', 'encounter',
+    'escaped', 'cityCall', 'fieldReport']) s.flag(k);
+  s.S.taken.push('tool:crowbar');
+  assert.ok(OBJECTIVES.every(o => o.id in s.S.done));
+  assert.ok(s.sendBimoExpedition('meadow', 15).ok);
+  assert.equal(guide(s.S, outside).target.pal, 'Shu');
+  s.flag('checkedShu');
+  s = reload(s);
+  assert.match(saveObjective(s.S, OBJECTIVES), /Bimo/);
+  assert.equal(guide(s.S, outside).target, null);
+  s.completeBimoExpedition();
+  assert.equal(guide(s.S, outside).target.pal, 'Bimo');
+  assert.ok(guide(s.S, { map: 2, room: -1 }).target.door);
+  s.flag('checkedBimo');
+  s.receive('erina');
+  assert.equal(guide(s.S, outside).target.tool, 'log');
+  s.reply('erina', 'where', true);
+  s.tick(2);
+  assert.equal(saveObjective(s.S, OBJECTIVES), 'Wait for Erina');
+  s.tick(8);
+  s = reload(s);
+  assert.equal(saveObjective(s.S, OBJECTIVES), 'Incoming reply');
+  s.S.msgs.find(m => m.id === 'erina_where').read = true;
+  assert.equal(saveObjective(s.S, OBJECTIVES), 'Locate the transmission source');
+  s.flag('chapterOne', false);
+  assert.equal(saveObjective(s.S, OBJECTIVES), 'Act one complete');
+});

@@ -3,7 +3,7 @@
 // Nothing here says who he is.
 
 // route, in the city's own coordinates: where he stands, the pavement, the corner of the shop row, then behind it
-export const ROUTE = [[-5, 25], [-8.3, 20.5], [-8.6, 16.4], [-14, 16], [-21, 15.6]];
+export const ROUTE = [[-5, 25], [-6.9, 20.5], [-7, 13.7], [-14, 13.7], [-21, 15.6]];
 const PACE = 2.5;
 
 // Does a building stand between a point and the isometric camera? The view ray climbs .707 for each unit it travels
@@ -13,20 +13,60 @@ export function hidden(x, z, boxes) {
     if (boxes.some(s => s.rx > 1.5 && s.rz > 1.5 && Math.abs(qx - s.x) < s.rx && Math.abs(qz - s.z) < s.rz)) return true; } return false; };
   return [-.55, 0, .55].every(side => [.1, 1.3, 2.6].every(y => covered(x + side * .7071, z - side * .7071, y)));
 }
+// Two short flashes and a long one on the coat as he turns to answer.
+export function radioBlink(t) {
+  return (t >= .25 && t < .41) || (t >= .55 && t < .71) || (t >= .85 && t < 1.42);
+}
+
 export function createEncounter({ T, sc, story, frames, say }) {
   const mat = new T.SpriteMaterial({ alphaTest: .5, transparent: false, fog: false });
   const s = new T.Sprite(mat); s.scale.set(1.5, 2.65, 1); s.center.set(.5, 0); s.visible = false; sc.add(s);
   const f = { x: 0, z: 0, state: 'idle', t: 0, watch: 0, hits: 0, hurt: 0, cool: 0, swung: false, warned: 0 };
-  const tex = new Map();
-  const frame = (an, dir, i) => { const cv = frames[an][dir][i % frames[an][dir].length].image; if (!tex.has(cv)) { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const q = c.getContext('2d');
-    q.drawImage(cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#030406'; q.fillRect(0, 0, c.width, c.height); const t = new T.CanvasTexture(c); t.magFilter = t.minFilter = T.NearestFilter; tex.set(cv, t); } return tex.get(cv); };
+  const ground = document.createElement('canvas');
+  ground.width = ground.height = 32;
+  const g = ground.getContext('2d');
+  const shade = g.createRadialGradient(16, 16, 2, 16, 16, 16);
+  shade.addColorStop(0, 'rgba(5,8,12,.75)');
+  shade.addColorStop(1, 'rgba(5,8,12,0)');
+  g.fillStyle = shade;
+  g.fillRect(0, 0, 32, 32);
+  const shadow = new T.Mesh(new T.PlaneGeometry(1.5, .85),
+    new T.MeshBasicMaterial({ map: new T.CanvasTexture(ground), transparent:true, depthWrite:false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.visible = false;
+  sc.add(shadow);
+
+  const dark = new Map(), lit = new Map();
+  const frame = (an, dir, i, blink) => {
+    const cv = frames[an][dir][i % frames[an][dir].length].image;
+    const tex = blink ? lit : dark;
+    if (!tex.has(cv)) {
+      const c = document.createElement('canvas');
+      c.width = cv.width; c.height = cv.height;
+      const q = c.getContext('2d');
+      q.drawImage(cv, 0, 0);
+      q.globalCompositeOperation = 'source-in';
+      q.fillStyle = '#030406'; q.fillRect(0, 0, c.width, c.height);
+      if (blink) {
+        const unit = Math.max(1, Math.round(cv.width / 30));
+        const x = Math.floor(cv.width * .57), y = Math.floor(cv.height * .4);
+        q.globalCompositeOperation = 'source-atop';
+        q.fillStyle = '#833c25'; q.fillRect(x-unit, y-unit, unit*4, unit*3);
+        q.fillStyle = '#ffd085'; q.fillRect(x, y, unit*2, unit);
+      }
+      const t = new T.CanvasTexture(c);
+      t.magFilter = t.minFilter = T.NearestFilter;
+      tex.set(cv, t);
+    }
+    return tex.get(cv);
+  };
 
   const done = () => !!story.S.flags.encounter;
   let lines = [];
-  const reset = () => { f.state = 'idle'; lines = []; s.visible = false; };
+  const reset = () => { f.state = 'idle'; lines = []; s.visible = shadow.visible = false; };
 
   function vanish() {
-    s.visible = false; f.state = 'gone';
+    s.visible = shadow.visible = false; f.state = 'gone';
     story.record({ id: 'figure', cat: 'People', title: 'Unidentified man', source: 'My own observation', status: 'observed', location: 'city', threads: ['m3', 'm2'],
       text: 'I met a man in the city. I asked if he was the operator. He did not answer. He walked round a corner, and when he should have been there, nobody was.' });
     story.S.flags.encounterResult = 'vanished'; story.flag('encounter'); // set now, so no reload can replay it
@@ -43,7 +83,7 @@ export function createEncounter({ T, sc, story, frames, say }) {
     // ctx: { here, origin (the city's offset), boxes (solid footprints), P, t }
     update(dt, ctx) {
       if (lines.length) { f.t += dt; if (f.t >= lines[0][0]) say(lines.shift()[1]); }
-      if (done() || !ctx.here || !('OP-09' in story.S.done)) { if (!done() && f.state !== 'idle') reset(); else s.visible = false; return; }
+      if (done() || !ctx.here || !('OP-09' in story.S.done)) { if (!done() && f.state !== 'idle') reset(); else s.visible = shadow.visible = false; return; }
       if (!dt) return;
       const o = ctx.origin, P = ctx.P;
       if (f.state === 'idle') { f.x = o.x + ROUTE[0][0]; f.z = o.z + ROUTE[0][1]; f.state = 'wait'; f.leg = 1; f.t = 0; }
@@ -52,10 +92,10 @@ export function createEncounter({ T, sc, story, frames, say }) {
       s.visible = true; f.t += dt;
       if (f.state === 'wait') {
         hx = -1; hz = 1;                                   // looking away until spoken to
-        if (d < 24 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone is standing further up the street.'); }
-        if (d < 11) { f.state = 'asked'; f.t = 0; say('"Hey! You there! Are you one of the operators?"'); }
+        if (d < 24 && d >= 11 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone is standing further up the street.'); }
+        if (d < 11) { story.flag('sighted'); f.state = 'asked'; f.t = 0; say('"Hey! You there! Are you one of the operators?"'); }
       } else if (f.state === 'asked') {                    // he turns his head to me, holds, and decides to go
-        if (f.t > 2.2) { f.state = 'leave'; f.t = 0; say('He looks at me. Then he walks away.'); }
+        if (f.t > 2.2) { f.state = 'leave'; f.t = 0; say('He turns away without a word.'); }
       } else if (f.state === 'leave') {
         const to = ROUTE[Math.min(f.leg, ROUTE.length - 1)], tx = o.x + to[0] - f.x, tz = o.z + to[1] - f.z, l = Math.hypot(tx, tz);
         hx = tx; hz = tz;
@@ -67,8 +107,10 @@ export function createEncounter({ T, sc, story, frames, say }) {
       if (!frames[an]) an = 'running';
       i = Math.floor(f.t * (an === 'idle' ? 3 : 7));
       const dir = (Math.round(Math.atan2(hx - hz, -(hx + hz) * .577) / (Math.PI / 4)) + 8) % 8;
-      const m = frame(an, dir, i); if (mat.map !== m) { mat.map = m; mat.needsUpdate = true; }
+      const m = frame(an, dir, i, story.S.flags.chapterOne && f.state === 'asked' && radioBlink(f.t)); if (mat.map !== m) { mat.map = m; mat.needsUpdate = true; }
       s.position.set(f.x, 0, f.z);
+      shadow.visible = true;
+      shadow.position.set(f.x, .03, f.z);
     },
   };
 }

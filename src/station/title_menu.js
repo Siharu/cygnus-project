@@ -2,6 +2,7 @@
 // Uses act one's own saves and settings (story/core.js through the game object) and the shared settings_ui.js renderer.
 import { SLOTS } from './story/core.js';
 import { OBJECTIVES } from './story/content.js';
+import { saveObjective } from './story/guide.js';
 import { renderAllSettingsSections, applySettingAction, handleRebindKeydown, fsEl } from './story/settings_ui.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,7 +42,7 @@ export function createTitleMenu({ game, start, touch }) {
   function load() {
     const rows = saves.list().filter(s => s.state || s.corrupt || SLOTS.includes(s.key)).map(s => {
       const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
-      const info = st ? esc(OBJECTIVES.find(o => !(o.id in st.done))?.title || 'Act one complete') + '<br>' + when(st) : s.corrupt ? 'Damaged. It cannot be loaded.' : 'Empty';
+      const info = st ? esc(saveObjective(st, OBJECTIVES)) + '<br>' + when(st) : s.corrupt ? 'Damaged. It cannot be loaded.' : 'Empty';
       return `<button type="button" class="slot" data-p="load" data-k="${s.key}"${st ? '' : ' disabled'}><b>${label}</b><span>${info}</span></button>`;
     }).join('');
     show('Load game', (hasAny() ? '' : '<p>No saved games yet.</p>') + rows);

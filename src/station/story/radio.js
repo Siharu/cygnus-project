@@ -15,7 +15,7 @@ export function describe(m, S) {
   const progress = m.state === 'Transmitting' ? Math.max(0, Math.min(.95, 1 - ((t ? t.at - S.play : 0) / 2))) : ['Sent', 'Acknowledged', 'Replied'].includes(m.state) ? 1 : 0;
   return { out: true, header: 'OUTGOING TRANSMISSION', operator: 'This station', type: m.type, title: m.title, text: m.observation, replies: [], stamp: clock(m.sentAt ?? m.created),
     state: m.state, progress, attach: (m.attach || []).map(id => S.notes.find(n => n.id === id)?.title).filter(Boolean),
-    confirm: ['Acknowledged', 'Replied'].includes(m.state) ? 'WNCORE records desk: receipt confirmed.' : m.state === 'Sent' ? 'Delivered. Waiting for the records desk.' : m.state === 'Queued' ? 'No link. Held until the station terminal.' : 'Preparing report.' };
+    confirm: m.replyTo === 'erina' ? (progress === 1 ? 'Delivered on the station network.' : 'Local channel') : ['Acknowledged', 'Replied'].includes(m.state) ? 'WNCORE records desk: receipt confirmed.' : m.state === 'Sent' ? 'Delivered. Waiting for the records desk.' : m.state === 'Queued' ? 'No link. Held until the station terminal.' : 'Preparing report.' };
 }
 
 // pure: link strength to the WNCORE network, 0-5, from where the receiver is (tested with node)
@@ -34,7 +34,7 @@ const LOOKS = [
   { hair: 'cap', hc: '#101417', skin: '#52483f', cloth: '#51411d', trim: '#c79a52', set: true },
 ];
 const CAST = { hq_three: 0, hq_ask: 1, hq_region: 2, net_bulletin: 4, hq_ack: 3, hq_city: 1 };
-export const lookFor = id => CAST[id] ?? [...String(id)].reduce((n, c) => n + c.charCodeAt(0), 0) % LOOKS.length;
+export const lookFor = id => /^hq_missing/.test(id) ? 4 : /^erina/.test(id) ? 1 : CAST[id] ?? [...String(id)].reduce((n, c) => n + c.charCodeAt(0), 0) % LOOKS.length;
 
 const W = 128, H = 96;
 function portrait(L) { // head and shoulders, drawn once per operator; the mouth is added each frame
@@ -180,6 +180,7 @@ export function createRadio({ story, audio, connected, signal = () => netSignal(
     const p = box.querySelector('.rx-text'), part = d.text.slice(0, shown);
     if (p.textContent !== part) { p.textContent = part; p.scrollTop = p.scrollHeight; }
     const done = shown >= d.text.length, acts = box.querySelector('.rx-acts'), key = done + ':' + d.replies.length;
+    if (done && id === 'erina_where' && !find().read) { find().read = true; onChange(); }
     if (acts.dataset.k === key) return;
     acts.dataset.k = key;
     acts.innerHTML = !done ? '<button type="button" data-r="all">Show full transcript</button>'
@@ -192,9 +193,10 @@ export function createRadio({ story, audio, connected, signal = () => netSignal(
 
   function render(m) {
     const d = describe(m, story.S);
+    const local = m.id.startsWith('erina') || m.replyTo === 'erina';
     box.className = d.out ? 'out' : 'in';
     box.innerHTML = `<div class="rx" role="dialog" aria-modal="true" aria-label="${d.header}">
-<header><b>WNCORE NETWORK</b><em>${d.header}</em><span>${connected() ? 'RELAY LINKED' : d.out ? 'NO RELAY' : 'RECEIVE ONLY'}</span><span class="rx-sig">NET <i></i><i></i><i></i><i></i><i></i> ${signal().label}</span><span>FIELD ${d.stamp}</span><button type="button" data-r="close" aria-label="Close">×</button></header>
+<header><b>${local ? 'STATION INTERNAL' : 'WNCORE NETWORK'}</b><em>${d.header}</em><span>${local ? 'LOCAL LINK' : connected() ? 'RELAY LINKED' : d.out ? 'NO RELAY' : 'RECEIVE ONLY'}</span><span class="rx-sig">NET <i></i><i></i><i></i><i></i><i></i> ${signal().label}</span><span>FIELD ${d.stamp}</span><button type="button" data-r="close" aria-label="Close">×</button></header>
 <div class="rx-main"><div class="rx-video"><canvas width="${W}" height="${H}"></canvas><span class="rx-q"></span></div>
 <div class="rx-info"><div class="rx-who"><b>${esc(d.operator)}</b><span>${esc(d.type)}</span><span class="rx-vu">${'<i></i>'.repeat(9)}</span></div><h4>${esc(d.title)}</h4>
 <p class="rx-text">${d.out ? esc(d.text) : ''}</p>${d.out ? `<div class="rx-att"><b>Attached observations (${d.attach.length})</b>${d.attach.map(a => '<span>▪ ' + esc(a) + '</span>').join('') || '<span>None</span>'}</div><div class="rx-bar"><i></i></div><div class="rx-state" aria-live="polite"></div>` : ''}
@@ -211,9 +213,9 @@ export function createRadio({ story, audio, connected, signal = () => netSignal(
       if (!b) { if (cur?.dir === 'in' && e.target.closest('.rx-text')) shown = cur.body.length; return; }
       if (b.dataset.r === 'close') return close();
       if (b.dataset.r === 'all') shown = cur.body.length;
-      if (b.dataset.r === 'reply') { const d = story.reply(id, b.dataset.k, connected()); if (d) { onChange(); open(d.id); } }
+      if (b.dataset.r === 'reply') { const d = story.reply(id, b.dataset.k, id === 'erina' || connected()); if (d) { onChange(); open(d.id); } }
     });
-    if (m.dir === 'in' && !m.read) { m.read = true; onChange(); }
+    if (m.dir === 'in' && id !== 'erina_where' && !m.read) { m.read = true; onChange(); }
     sound = startSound(); tone(740, 0, .09, .05); tone(988, .13, .14, .05);
     document.body.classList.add('radio-on');
     last = drawn = performance.now(); raf = requestAnimationFrame(frame);
@@ -224,5 +226,11 @@ export function createRadio({ story, audio, connected, signal = () => netSignal(
     cancelAnimationFrame(raf); sound?.stop(); sound = null; box.remove(); box = null; id = null;
     document.body.classList.remove('radio-on'); tone(520, 0, .08, .04); tone(330, .1, .14, .04);
   }
-  return { open, close, ping() { tone(880, 0, .12, .04); tone(880, .24, .12, .04); }, refresh() { if (box && !find()) close(); }, get isOpen() { return !!box; } };
+  return { open, close, ping(local) {
+    if (local) {
+      // The same two short flashes and long hold seen on the stranger's coat.
+      for (const [at,len] of [[.25,.16],[.55,.16],[.85,.57]]) tone(660,at,len,.045,'triangle');
+      return;
+    }
+    tone(880, 0, .12, .04); tone(880, .24, .12, .04); }, refresh() { if (box && !find()) close(); }, get isOpen() { return !!box; } };
 }

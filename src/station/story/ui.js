@@ -1,7 +1,7 @@
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
 import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
 import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport } from './core.js';
-import { unlocks, openQuestions } from './guide.js';
+import { unlocks, openQuestions, saveObjective } from './guide.js';
 import { icon, itemIcon, onArt, loadArt } from './icons.js';
 import { kindOf, effects, kindsPresent, createFeed } from './items.js';
 import { keyLabel } from './controls.js';
@@ -288,7 +288,11 @@ export function createUI(game) {
       return frame('FIELD BAG ' + S.bag.length + '/' + BAG_SLOTS, tabs, `<p>Food ${bars(S.vit.food)} &nbsp; Water ${bars(S.vit.water)} &nbsp; Warmth ${bars(S.vit.warmth ?? 1)}${cond}</p>${S.bag.length ? '' : '<p class="dim">The bag is empty.</p>'}<div class="slots">${slots}</div>${detail}`);
     },
     terminal() {
-      const S = story.S, st = S.flags.stationReport, open = S.msgs.find(m => m.dir === 'in' && m.replies && !m.answered), q = S.msgs.filter(m => m.dir === 'out' && ['Draft', 'Queued', 'Failed'].includes(m.state));
+      const S = story.S, st = S.flags.stationReport;
+      const waiting = S.msgs.filter(m => m.dir === 'in' && m.replies && !m.answered);
+      const assignment = S.flags.chapterOne && waiting.find(m => m.id === 'hq_missing' || m.id === 'erina');
+      const open = assignment || waiting[0];
+      const q = S.msgs.filter(m => m.dir === 'out' && ['Draft', 'Queued', 'Failed'].includes(m.state));
       let body = '';
       if (!st && !('OP-01' in S.done)) body = '<p>Relay link up.<br>Search the station before reporting.</p>';
       else if (!st) body = `<article><h4>Station status report</h4><p>Four operators assigned. I searched the station and found none of them. The relay is powered.</p>${S.msgs.some(m => m.type === 'station') ? '<p><i>Sending…</i></p>' : btn('station', '▶ Transmit to WNCORE')}</article>`;
@@ -332,7 +336,7 @@ export function createUI(game) {
       else if (tab === 'Controls') body = renderControlsSection(t, { touch, unlocked: game.unlocked(), listening: arg.listening, rebindMsg: arg.rebindMsg || '' });
       else {
         const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
-          const info = st ? `${OBJECTIVES.find(o => !(o.id in st.done))?.title || 'Act one complete'} · ${when(st.play)} · ${esc(new Date(st.savedAt).toLocaleString())}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
+          const info = st ? `${esc(saveObjective(st, OBJECTIVES))} · ${when(st.play)} · ${esc(new Date(st.savedAt).toLocaleString())}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
           return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
         body = (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal. Autosave runs after discoveries and area changes.</p>') +
           saves.list().map(row).join('') +
@@ -490,7 +494,7 @@ export function createUI(game) {
     else if (k === 'quick') { S.quick = v; game.mark(); }
     else if (k === 'drop') { if (arg.drop !== v) arg.drop = v; else { arg.drop = null; const it = S.bag.find(i => i.id === v), nm = it && story.itemDef(it).n; if (story.removeItem(v)) notify('Left behind: ' + nm); } }
     else if (k === 'station') { const d = story.draft({ type: 'station', title: 'Station status', location: 'station', observation: 'Four operators assigned. None found. The relay is powered.', attach: S.notes.filter(n => n.threads.includes('m1')).map(n => n.id) }); story.transmit(d.id, game.connected()); if (game.transmission(d.id)) return; }
-    else if (k === 'reply') { const d = story.reply(v, w, game.connected()); if (d) { notify(d.state === 'Queued' ? 'Reply queued for the relay.' : 'Transmitting reply.'); if (game.connected() && game.transmission(d.id)) return; } }
+    else if (k === 'reply') { const d = story.reply(v, w, game.connected()); if (d) { game.mark(); notify(d.state === 'Queued' ? 'Reply queued for the relay.' : 'Transmitting reply.'); if (game.connected() && game.transmission(d.id)) return; } }
     else if (k === 'send') { story.transmit(v, game.connected()); if (game.connected() && game.transmission(v)) return; }
     else if (k === 'radio') { if (game.transmission(v)) return; }
     else if (k === 'file') {

@@ -5,6 +5,7 @@
 // API:  const BI = createBuildingInterior(T, sc, IX, IZ, sol)
 //   BI.layout(id)  BI.preload(id)  BI.ready(id)  BI.show(id)  BI.hide()  BI.update(t)
 
+import { dressCottage, cabinWalls } from './interiors_hub_details.js';
 import { HUB } from './interiors_hub_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
@@ -13,7 +14,7 @@ import { getInteriorEnv } from '../env/maps_env.js';
 import { buildInteriorMoodRig, updateInteriorMoodRig, computeLampFlicker } from '../env/interior_mood.js';
 const url = (k, prop) => new URL('../../assets/game/' + (prop ? 'props/' : FURN_DEFS[k] ? 'furniture/' : 'interior_hub/') + k + '.png', import.meta.url).href;
 
-export function createBuildingInterior(T, sc, IX, IZ, sol) {
+export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
   const { DEFS, ROOMS } = HUB;
   fitDefs(DEFS);
   Object.assign(DEFS, FURN_DEFS);
@@ -46,7 +47,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
 
   // ---------- rooms (built on first entry) ----------
   const R = {};
-  const room = id => R[id] || (R[id] = { g: null, fx: [], sol: [], byId: {}, mats: [], baseRgb: [1, 1, 1], rig: null });
+  const room = id => R[id] || (R[id] = { g: null, fx: [], sol: [], byId: {}, changes: [], mats: [], baseRgb: [1, 1, 1], rig: null });
   const key = new T.PointLight(0xffc880, 0, 20, 1.2), acc = new T.PointLight(0x66ff99, 0, 9, 1.2);
   key.position.set(IX, 4.6, IZ); acc.position.set(IX, 2, IZ); sc.add(key, acc);
   let cur = null;
@@ -55,8 +56,10 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     const d = DEFS[it.k] || { w: 192, h: 192, ax: .5, c: .22, W: it.W || 1.0 };
     const W = it.W || d.W, H = W * d.h / d.w, flip = !!it.flip, prop = !!it.prop;
     const m = new T.SpriteMaterial({ map: tex(it.k, flip, null, prop), alphaTest: .4, transparent: false, fog: false, color: tint });
+    if (it.wash) m.userData.wash = new T.Color(it.wash);
     if (mats) mats.push(m);
     const s = new T.Sprite(m);
+    s.name = it.k;
     s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
     if (it.layer == 'floor') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -10; }
@@ -64,7 +67,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { if (!s.userData.hidden) s.visible = true; }, prop);
     if (it.top) { s.position.x += 1.6; s.position.y += 1.306; s.position.z += 1.6; }
-    contactShadow(T, g, it, d);
+    s.userData.shadow = contactShadow(T, g, it, d);
     if (it.id && byId) byId[it.id] = s;
     g.add(s); return s;
   };
@@ -80,13 +83,26 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     return pts.map(([x, y]) => [(x + (mx - x) * .034) / w, 1 - (y + (my - y) * .034) / h]);   // trimmed cleanly past outline notches
   };
   const mkFloor = (g, it, size, tint, mats) => {
-    const h = size / 2 + .04, geo = new T.BufferGeometry(), uv = new T.Float32BufferAttribute(new Float32Array(8), 2);
+    const boards = it.k === 'cottage_s_floor';
+    const h = size / 2 + (boards ? 0 : .04), geo = new T.BufferGeometry(), uv = new T.Float32BufferAttribute(new Float32Array(8), 2);
     geo.setAttribute('position', new T.Float32BufferAttribute([-h, 0, -h, h, 0, -h, h, 0, h, -h, 0, h], 3));
     geo.setAttribute('uv', uv); geo.setIndex([0, 2, 1, 0, 3, 2]);
     const m = new T.MeshBasicMaterial({ map: tex(it.k, false), color: tint, side: T.DoubleSide, fog: false, depthTest: false, depthWrite: false });
     if (mats) mats.push(m);
     const q = new T.Mesh(geo, m); q.position.set(it.x, 0, it.z); q.renderOrder = -10; q.frustumCulled = false; q.visible = false; g.add(q);
-    tex(it.k, false, () => { corners(m.map.image).forEach((p, i) => uv.setXY(i, p[0], p[1])); uv.needsUpdate = true; q.visible = true; });
+    tex(it.k, false, () => {
+      // The cottage sheet includes a painted slab edge and a light bevel.
+      // Sample only the inset plank surface. Mirror adjacent tiles at their
+      // shared edges so grain, gaps and lighting meet at the exact same texel.
+      if (boards) {
+        for (const [i,[x,z]] of [[-1,-1],[1,-1],[1,1],[-1,1]].entries()) {
+          const u = it.x === 0 ? -x : x, v = it.z > 0 ? -z : z;
+          uv.setXY(i, (153 + 67*(u-v))/307, 1-(82 + 35*(u+v))/176);
+        }
+      } else corners(m.map.image).forEach((p, i) => uv.setXY(i, p[0], p[1]));
+      uv.needsUpdate = true;
+      q.visible = true;
+    });
   };
   const mkGlow = (g, q) => {
     const [kind, x, z, y, size, c, op] = q;
@@ -109,12 +125,21 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
         e2.position.set(x, -.225, z); e2.rotation.y = ry; e2.renderOrder = -10; g.add(e2);
       }
     }
+    if(r.partitions) e.cutaway=cabinWalls(T,g,r.partitions,tex("cottage_s_right_wall"),e.mats);
+    for (const wall of r.partitions || []) {
+
+      e.sol.push({x:IX+wall.x,z:IZ+wall.z,rx:wall.solid[0],rz:wall.solid[1]});
+    }
     for (const it of r.items) {
-      if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint, e.mats); else mkSprite(g, it, r.tint, e.byId, e.mats);
+      if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint, e.mats); else {
+        const sprite = mkSprite(g, it, r.tint, e.byId, e.mats);
+        if (it.flag) e.changes.push({ sprite, flag: it.flag });
+        if (it.k === 'cottage_p_table') e.dress = dressCottage(T, g, sprite);
+      }
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
-    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(0, id), r.irx, r.irz);
+    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(0, id), r.irx, r.irz, yard);
   };
   const setSolids = id => {
     for (let k = sol.length - 1; k >= 0; k--) if (sol[k].interior) sol.splice(k, 1);
@@ -127,12 +152,17 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
     ready(id) { return ROOMS[id].items.every(it => { const e = TX[(it.prop ? 'p|' : '') + it.k + (it.flip ? '|f' : '')]; return e && e.ready; }); },
     hideProp(id, propId) {
       const s = room(id).byId[propId];
-      if (s) { s.userData.hidden = true; s.visible = false; }
+      if (s) {
+        s.userData.hidden = true; s.visible = false;
+        if (s.userData.shadow) s.userData.shadow.visible = false;
+      }
     },
     swapProp(id, propId, newKey) {
       const s = room(id).byId[propId];
       if (!s) return;
-      const t = tex(newKey, false, () => { s.material.map = t; s.material.needsUpdate = true; });
+      // A cached texture runs the callback synchronously on repeat entry.
+      s.material.map = tex(newKey, false);
+      s.material.needsUpdate = true;
     },
     show(id) {
       cur = id; if (!room(id).g) build(id);
@@ -153,9 +183,13 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
         { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
       ];
     },
-    update(t, imood) {
+    update(t, imood, flags, player) {
       if (!cur) return;
       const e = room(cur);
+      for (const { sprite, flag } of e.changes) {
+        sprite.visible = !!flags?.[flag] && !!sprite.material.map.image;
+        if (sprite.userData.shadow) sprite.userData.shadow.visible = sprite.visible;
+      }
       const env = imood && imood.env;
       const mood = imood && imood.mood;
       for (const f of e.fx) {
@@ -174,9 +208,14 @@ export function createBuildingInterior(T, sc, IX, IZ, sol) {
         acc.intensity = r.acc[1] * mood.keyLightMul;
         const b = e.baseRgb, m = mood.spriteTintMul, ms = e.mats;
         const rr = b[0] * m[0], gg = b[1] * m[1], bb = b[2] * m[2];
-        for (let i = 0; i < ms.length; i++) ms[i].color.setRGB(rr, gg, bb);
+        for (const mat of ms) {
+          mat.color.setRGB(rr, gg, bb);
+          if (mat.userData.wash) mat.color.multiply(mat.userData.wash);
+        }
         if (e.rig && env) updateInteriorMoodRig(e.rig, env, mood, t);
       }
+      if(player) e.cutaway?.(player.x-IX,player.z-IZ);
+      e.dress?.(t, flags, e.mats[0].color);
     },
   };
 }

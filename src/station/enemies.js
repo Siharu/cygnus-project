@@ -22,6 +22,7 @@ import { ENEMY_SHEETS, ENEMY_PROFILES, resolveClip } from './enemy_roster.js';
 import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible, isMapEnemiesUnlocked } from './enemy_spawns.js';
 import { MELEE_CFG, recordHeavyStagger } from './combat_melee.js';
 import { LAMP_CFG } from './lamp_mode.js';
+import { streetField, stopPoint, entrance } from './pursuit.js';
 import { stepEcosystem } from './enemy_ecosystem.js';
 
 // Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
@@ -315,31 +316,37 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   // Use a separate pool so this one-time pursuit never replaces the regular city population.
   const pursuitKey = -2;
-  function ensurePursuit(P, col) {
-    if (activeMap !== pursuitKey) {
-      hideAll();
-      activeMap = pursuitKey;
-      loadKind('skoth');
-      const prof = ENEMY_PROFILES.skoth;
-      const length = Math.hypot(P.hx, P.hz) || 1;
-      const dx = (P.hx || 0) / length, dz = (P.hz || (!dx ? 1 : 0)) / length;
-      const pack = Array.from({length:20}, (_, i) => {
-        const back = 8 + Math.floor(i / 4) * 2.6, side = (i % 4 - 1.5) * 1.7;
-        const actor = mkActor({ id:'pursuit-' + i, kind:'skoth', w:prof.w, h:prof.h,
-          x:P.x - back * dx + side * dz, z:P.z - back * dz - side * dx }, 2);
-        col?.(actor, .45);
-        actor.cool = 2;
-        return actor;
+  let streets;
+  function ensurePursuit(ctx, origin) {
+    if (activeMap === pursuitKey) return list;
+    hideAll();
+    activeMap = pursuitKey;
+    loadKind('skoth');
+    streets = streetField(origin, ctx.boxes, ctx.circles);
+    const prof = ENEMY_PROFILES.skoth;
+    const pack = byMap.get(pursuitKey) || [];
+    const slots = [];
+    for (let i = 0; i < 20; i++) {
+      const stop = stopPoint(origin, i);
+      const p = ctx.treeLine ? stop : entrance(i, origin, ctx.P, ctx.col, slots);
+      slots.push(p);
+      if (!pack[i]) pack.push(mkActor({ id:'pursuit-' + i, kind:'skoth', w:prof.w, h:prof.h, ...p }, 2));
+      // Reuse the pool across retries without carrying over combat state.
+      Object.assign(pack[i], p, {
+        homeX:p.x, homeZ:p.z, stop, mem:createMemory(p.x,p.z), hp:prof.hp, cool:2,
+        atkT:0, retreat:0, stun:0, flash:0, jolt:0, inv:null,
+        delay:ctx.treeLine || !i ? 0 : 1.6 + Math.floor(i / 2) * .42,
+        tell:ctx.treeLine ? 0 : i ? .42 : prof.tellSec,
       });
-      byMap.set(pursuitKey, pack);
-      list = pack;
     }
+    byMap.set(pursuitKey, pack);
+    list = pack;
     return list;
   }
 
   function ensureMap(mapId, origin) {
     if (activeMap !== mapId) {
-      if (activeMap >= 0) hideMap(activeMap);
+      hideMap(activeMap);
       activeMap = mapId;
     }
     let arr = byMap.get(mapId);
@@ -447,7 +454,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   // Called when player swings Space (Tap = Quick Repel, Hold = Heavy Stagger).
   // Works on any outdoor map with enemies; ignores scripted sightings (Ghuul / Aquatic).
-  function onPlayerSwing({ P, hasCrowbar, elev, tier = 'quick', spec = null, hitSet = null, nowSec = 0 }) {
+  function onPlayerSwing({ P, hasCrowbar, injured = false, elev, tier = 'quick', spec = null, hitSet = null, nowSec = 0 }) {
     let hitCount = 0;
     const isHeavy = hasCrowbar && tier === 'heavy';
     let heavyHit = isHeavy;
@@ -457,7 +464,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const reachSq = reach * reach;
     const push = hasCrowbar ? cfg.knockbackCrowbar : cfg.knockbackBare;
     const stunDur = hasCrowbar ? cfg.staggerCrowbar : cfg.staggerBare;
-    const dmg = hasCrowbar ? cfg.dmgCrowbar : cfg.dmgBare;
+    const dmg = (hasCrowbar ? cfg.dmgCrowbar : cfg.dmgBare) * (injured ? .7 : 1);
     const phl = Math.hypot(P.hx || 0, P.hz === undefined ? 1 : P.hz) || 1;
     const fx = (P.hx || 0) / phl, fz = (P.hz === undefined ? 1 : P.hz) / phl;
     for (const a of list) {
@@ -470,6 +477,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const nx = dx / d, nz = dz / d;
       // Forward-facing ±60° cone guard (dot >= 0.50) unless enemy is right on top of player (< 1.1 m)
       if (d > 1.1 && (nx * fx + nz * fz) < 0.50) continue;
+      if (activeMap === pursuitKey && !streets.clear(a, P)) continue;
       seen.add(a.id);
       a.vx = nx * push;
       a.vz = nz * push;
@@ -552,7 +560,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       return;
     }
     const origin = ctx.origin || { x: 0, z: 0 };
-    const actors = ctx.pursuit ? ensurePursuit(ctx.P, ctx.col) : ensureMap(mapId, origin);
+    const actors = ctx.pursuit ? ensurePursuit(ctx, origin) : ensureMap(mapId, origin);
     const P = ctx.P;
     const view = ctx.view || 0;
     const env = readEnv(ctx);
@@ -584,6 +592,11 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     // Rank eligible actors by distance to player and cap active count (~12 max per map)
     _elig.length = 0;
     for (const a of actors) {
+      if (ctx.pursuit && a.delay > 0) {
+        a.delay -= dt;
+        a.mesh.visible = a.sh.visible = false;
+        continue;
+      }
       if (!isSpawnEligible(a, env, view)) {
         if (a.kind === 'noire' && !env.night) {
           // Dawn cancels even a pending attack. Never resume yesterday's
@@ -630,7 +643,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       if (playerInSafe || (a.kind === 'noire' && pLit)) a.atkT = 0;
 
       // Apply inter-species ecosystem directives (pack rally, light recoil, commotion distraction, anti-camping retreat, separation)
-      if (eco && !prof.presenceOnly && !prof.sightingOnly) {
+      if (!ctx.treeLine && eco && !prof.presenceOnly && !prof.sightingOnly) {
         if (eco.recoilFromLight && a.kind === 'noire' && a.state !== 'lose') {
           a.state = 'lose';
           a.inv = null;
@@ -661,6 +674,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             if (!safeZones.length || !inSafeZones(nx, nz, safeZones)) {
               a.x = nx;
               a.z = nz;
+              if (ctx.col) ctx.col(a, .45);
             }
           }
         }
@@ -686,7 +700,20 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       let showShadow = true;
 
       // ---------- 1. Scripted Aquatic sighting (city seafront, view > 0 only; never attacks) ----------
-      if (a.kind === 'aquatic') {
+      if (ctx.pursuit && ctx.treeLine) {
+        a.hx = dx; a.hz = dz;
+        a.mem.alert = 'idle';
+        a.atkT = 0;
+        if (Math.hypot(a.stop.x - a.x, a.stop.z - a.z) > .18) {
+          const target = a.z > origin.z - 210 ? streets.steer(a, {x:origin.x, z:origin.z-216}) : a.stop;
+          step(a, target.x, target.z, 8, dt, ctx, stepOpts);
+          anim = 'walk';
+        }
+      } else if (ctx.pursuit && a.tell > 0 && !a.stun) {
+        // Hold the first silhouette in view for a full Skoth warning.
+        a.tell -= dt;
+        a.hx = dx; a.hz = dz;
+      } else if (a.kind === 'aquatic') {
         showShadow = false;
         if (a.aqState === 'waiting') {
           if (view > 0 && d < 58) {
@@ -1079,7 +1106,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           a.atkT = Math.max(0, a.atkT - dt);
           anim = a.atkClip;
           a.hx = dx; a.hz = dz;
-          if (a.atkT < 0.26 && a.cool <= 0 && d < prof.attackRange + 0.15) {
+          if (a.atkT < 0.26 && a.cool <= 0 && d < prof.attackRange + 0.15 && (!ctx.pursuit || streets.clear(a, P))) {
             a.cool = prof.attackCool;
             if (ctx.onPlayerHit) ctx.onPlayerHit(a);
           }
@@ -1101,7 +1128,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
           if (ctx.pursuit) {
             a.mem.alert = tr.alert = 'chase';
-            tr.targetX = P.x; tr.targetZ = P.z;
+            const aim = streets.steer(a, P);
+            tr.targetX = aim.x; tr.targetZ = aim.z;
           }
           if (tr.entered && tr.alert === 'notice') {
             doSight(a, prof, ctx);
@@ -1115,17 +1143,18 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           } else if (tr.alert === 'chase') {
             a.hx = dx; a.hz = dz;
             // Skoth: freezes when watched directly (±38° standard, ±52° High Beam)
-            const frozen = !!(prof.freezeWhenFaced && d > 2.4 && d < 14.5 && playerFacingActor(P.x, P.z, playerState.hx, playerState.hz, a.x, a.z, lampCfg.skothFreezeCos));
+            const exposed = !ctx.pursuit || streets.clear(a, P);
+            const frozen = exposed && !!(prof.freezeWhenFaced && d > 2.4 && d < 14.5 && playerFacingActor(P.x, P.z, playerState.hx, playerState.hz, a.x, a.z, lampCfg.skothFreezeCos));
             if (frozen) {
               anim = 'idle';
             } else if (heldByLight) {
               // White waits crouched at the light's edge
               anim = resolveClip(a.kind, 'special');
-            } else if (d < prof.attackRange && a.cool <= 0) {
+            } else if (exposed && d < prof.attackRange && a.cool <= 0) {
               a.atkClip = pickAttack(a, prof);
               a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
-            } else if (d > 1.65) {
-              let sp = ctx.pursuit ? Math.min(9.2, 5.3 + d * .21) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
+            } else if (d > 1.65 || !exposed) {
+              let sp = ctx.pursuit ? Math.min(10.5, 5.1 + d * .28) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
               // Jawie burst cadence: fast short bursts, brief pause to let player break sound
               if (prof.burstDur) {
                 if (a.burstRest > 0) {
@@ -1224,6 +1253,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   }
 
   function hitMsg(kind, hasCrowbar) {
+    if (activeMap === pursuitKey) return 'Keep moving. Head for the trees!';
     const p = ENEMY_PROFILES[kind];
     if (p && p.hitMsg && kind !== 'skoth') return p.hitMsg;
     return hasCrowbar

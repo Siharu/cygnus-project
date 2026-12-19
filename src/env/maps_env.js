@@ -54,8 +54,8 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.18,
         windows: [
-          { pos: [-4.67, 2.75, -7.0], size: [2.1, 1.85], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
-          { pos: [-7.0, 2.75, 0.0], size: [2.1, 1.85], facing: [-1, 0, 0], kind: 'boarded', hasGlass: true, card: false },
+          { pos: [-4.67, 3.78, -7.0], size: [2.18, 1.32], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
+          { pos: [-7.0, 3.78, 0.0], size: [2.18, 1.32], facing: [-1, 0, 0], kind: 'boarded', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [3.2, -4.5], rate: 0.15 }],
         door: { pos: [-7.0, 0, 4.67], facing: [-1, 0, 0], exterior: true, ajar: 0.72 },
@@ -66,7 +66,7 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.12,
         windows: [
-          { pos: [0.0, 2.75, -7.0], size: [2.1, 1.85], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
+          { pos: [0.0, 3.78, -7.0], size: [2.18, 1.32], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [-1.2, -4.8], rate: 0.25 }],
         door: { pos: [4.6, 0, 4.4], exterior: false },
@@ -77,7 +77,7 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.15,
         windows: [
-          { pos: [4.67, 2.75, -7.0], size: [2.1, 1.85], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
+          { pos: [4.67, 3.78, -7.0], size: [2.18, 1.32], facing: [0, 0, -1], kind: 'boarded', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [2.8, -5.2], rate: 0.1 }],
         door: { pos: [4.6, 0, 4.4], exterior: false },
@@ -90,7 +90,7 @@ export const MAP_ENV = {
         baseOpenness: 0.2,
         windows: [
           { pos: [0.0, 2.55, -5.55], size: [1.85, 1.45], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: true, cardStyle: 'wood', artNote: 'Cottage back wall art is solid wallpaper; replace wood-framed window light card with painted window.' },
-          { pos: [-5.55, 2.55, -2.55], size: [1.85, 1.45], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: true, cardStyle: 'wood', artNote: 'Cottage left wall art is solid wallpaper; replace wood-framed window light card with painted window.' },
+          { pos: [6.64, 2.55, -5.55], size: [1.85, 1.45], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: true, cardStyle: 'wood', artNote: 'East bunk window, clear of the wardrobe and stovepipe.' },
         ],
         leaks: [],
         door: { pos: [-5.55, 0, 2.77], facing: [-1, 0, 0], exterior: true, ajar: 0.78 },
@@ -102,8 +102,8 @@ export const MAP_ENV = {
         roofKind: 'concrete',
         baseOpenness: 0.35,
         windows: [
-          { pos: [-5.55, 2.55, -2.77], size: [3.1, 1.55], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: false },
-          { pos: [-5.55, 2.55, 2.77], size: [3.1, 1.55], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: false },
+          { pos: [-5.55, 2.88, -2.77], size: [4.05, 1.85], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: false },
+          { pos: [-5.55, 2.88, 2.77], size: [4.05, 1.85], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: false },
         ],
         leaks: [{ pos: [1.8, -4.4], rate: 0.12 }],
         door: { pos: [2.77, 0, -5.55], facing: [0, 0, -1], exterior: true, ajar: 0.82 },
@@ -161,10 +161,9 @@ export const MAP_ENV = {
         roofKind: 'wood',
         baseOpenness: 0.45,
         windows: [
-          { pos: [-2.74, 2.5, -5.49], size: [2.85, 1.55], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: false },
-          { pos: [2.74, 2.5, -5.49], size: [2.85, 1.55], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: false },
-          { pos: [-5.49, 2.7, -2.74], size: [2.3, 0.65], facing: [-1, 0, 0], kind: 'slit', hasGlass: true, card: false },
-          { pos: [-5.49, 2.7, 2.74], size: [2.3, 0.65], facing: [-1, 0, 0], kind: 'slit', hasGlass: true, card: false },
+          { pos: [2.98, 3.7, -5.49], size: [3.95, 2.15], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: false },
+          { pos: [-5.49, 3.4, -2.39], size: [3.2, 0.65], facing: [-1, 0, 0], kind: 'slit', hasGlass: true, card: false },
+          { pos: [-5.49, 3.4, 3.09], size: [3.2, 0.65], facing: [-1, 0, 0], kind: 'slit', hasGlass: true, card: false },
         ],
         leaks: [],
         door: { pos: [2.74, 0, -2.74], exterior: false },
@@ -179,7 +178,7 @@ export const MAP_ENV = {
         windows: [
           { pos: [-3.03, 2.35, -6.07], size: [2.5, 1.65], facing: [0, 0, -1], kind: 'opening', hasGlass: false, card: false },
           { pos: [-6.07, 2.7, -3.03], size: [2.9, 1.85], facing: [-1, 0, 0], kind: 'opening', hasGlass: false, card: false },
-          { pos: [-6.07, 2.3, 3.03], size: [2.3, 1.75], facing: [-1, 0, 0], kind: 'opening', hasGlass: false, card: false },
+          { pos: [-6.07, 3.1, 3.03], size: [2.65, 2.35], facing: [-1, 0, 0], kind: 'opening', hasGlass: false, card: false },
         ],
         leaks: [
           { pos: [-0.3, -1.2], rate: 0.85 },

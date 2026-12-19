@@ -122,7 +122,25 @@ function toPOTCanvas(src) {
   return c;
 }
 
-export async function createStationFences({ T, sc, ren, SPR, circ, SH, FP }) {
+// One solid strip per run. Overlap the ends so corners cannot open up to
+// small companions. Unlike a row of disks the flat edge lets them slide.
+export function fenceSolids(runs = RUNS) {
+  return runs.map(([x0,z0,x1,z1]) => ({
+    x: (x0+x1)/2, z: (z0+z1)/2,
+    rx: Math.abs(x1-x0)/2 + .32, rz: Math.abs(z1-z0)/2 + .32
+  }));
+}
+
+// Trunk colliders use the fitted base of the image, which can be offset
+// from the sprite origin. Remove exactly the objects registered at placement.
+export function clearScenery(sprite, circ, shadows) {
+  const { collider, shadow } = sprite.userData;
+  const i = circ.indexOf(collider), j = shadows.indexOf(shadow);
+  if (i >= 0) circ.splice(i, 1);
+  if (j >= 0) shadows.splice(j, 1);
+}
+
+export async function createStationFences({ T, sc, ren, SPR, sol, circ, SH, FP }) {
   const TX = {};
   const maxAniso = ren ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 8;
   await Promise.all(['p28', 'p30'].map(async k => {
@@ -147,10 +165,13 @@ export async function createStationFences({ T, sc, ren, SPR, circ, SH, FP }) {
     if (fenceDist(u.x, u.z) > clearance) continue;
     sc.remove(s);
     SPR.splice(i, 1);
-    for (const list of [circ, SH]) {
-      const j = list.findIndex(c => c.x === u.x && c.z === u.z);
-      if (j >= 0) list.splice(j, 1);
-    }
+    clearScenery(s, circ, SH);
+  }
+
+  for (const wall of fenceSolids()) {
+    sol.push(wall);
+    const { x, z, rx, rz } = wall;
+    FP.push({ x0:x-rx, z0:z-rz, x1:x+rx, z1:z+rz });
   }
 
   for (const { k, corners, a, b, w, h } of fencePieces()) {
@@ -183,14 +204,7 @@ export async function createStationFences({ T, sc, ren, SPR, circ, SH, FP }) {
     sc.add(mesh);
     SPR.push(mesh);
 
-    // Continuous collision and clear-ground strips along each piece.
     const dx = b[0] - a[0], dz = b[1] - a[1];
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .45));
-    for (let i = 0; i <= steps; i++) {
-      const cx = a[0] + dx * i / steps, cz = a[1] + dz * i / steps;
-      circ.push({ x: cx, z: cz, r: .32 });
-      FP.push({ x0: cx - .35, z0: cz - .35, x1: cx + .35, z1: cz + .35 });
-    }
     SH.push({
       x, z,
       rx: Math.abs(dx) / 2 + .15,

@@ -14,7 +14,7 @@
 
 import { loadBimoFrames } from './bimo_assets.js';
 import { createBrainDriver } from './brain_driver.js';
-import { separate } from './nav.js';
+import { separate, moveAlong } from './nav.js';
 import { USE_3D, loadGLB, stubFrames, createRig, yawOfDir } from './model3d.js';
 
 const MODEL_URL = new URL('./final/Bimo.glb', import.meta.url).href;
@@ -142,7 +142,11 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
       ctx.clamp(tmp);
       best = { x: tmp.x, z: tmp.z };
     }
-    if (ctx.pinned) best = { x: P.x, z: P.z }; // shut in a room: exactly on its spot
+    if (ctx.pinned) {
+      best = { x: P.x, z: P.z };
+      ctx.col(best, COLLISION_RADIUS);
+      ctx.clamp(best);
+    }
     c.x = best.x;
     c.z = best.z;
     speed = 0;
@@ -157,14 +161,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
   }
 
   function step(ctx, ux, uz, dt) {
-    tmp.x = c.x + ux * speed * dt;
-    tmp.z = c.z + uz * speed * dt;
-    ctx.col(tmp, COLLISION_RADIUS);
-    ctx.clamp(tmp);
-    const mx = tmp.x - c.x, mz = tmp.z - c.z;
-    c.x = tmp.x;
-    c.z = tmp.z;
-    return mx * ux + mz * uz;
+    return moveAlong(c, tmp, ux, uz, speed * dt, COLLISION_RADIUS, ctx);
   }
 
   function chooseDetour(ctx, ux, uz) {
@@ -212,8 +209,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
       zone = ctx.zone;
       place(ctx);
     }
-    // Optional utility AI brain mode (?brain) — old state machine stays intact when off
-    if (ctx.brain && !ctx.pinned) {
+    if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: headingX, z: headingZ }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
       if (res.sep.x || res.sep.z) { tmp.x = c.x + res.sep.x; tmp.z = c.z + res.sep.z; ctx.col(tmp, COLLISION_RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
@@ -223,6 +219,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
       if (res.moveDir && res.wantSpeed > 0.2) {
         mode = 'move';
         speed += (res.wantSpeed - speed) * Math.min(1, dt * 7);
+        if (res.path.length > 1) speed = Math.min(speed, res.wantSpeed);
         step(ctx, res.moveDir.x, res.moveDir.z, dt);
         headingX += (res.moveDir.x - headingX) * Math.min(1, dt * 9);
         headingZ += (res.moveDir.z - headingZ) * Math.min(1, dt * 9);
@@ -242,7 +239,8 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
         const lookAt = intent.lookAt || P;
         const ld = Math.hypot(lookAt.x - c.x, lookAt.z - c.z);
         if (ld > 0.25) dir = dirOf(lookAt.x - c.x, lookAt.z - c.z);
-        const sideMirror = dir === 5 || dir === 6 || dir === 7;
+        const facing = (dir + (ctx.turn || 0) + 16) % 8;
+        const sideMirror = facing >= 5;
         if (act === 'down') { const down = frames.row[8]; pick = { f: down[Math.floor(actT * 1.4) % down.length], mirror: sideMirror, unit: rowUnit }; breathe = 1 + 0.012 * Math.sin(actT * 2.1); }
         else if (act === 'sniff') { const R = frames.row[6]; pick = { f: R[Math.min(R.length - 1, Math.floor((actT % actDur) * 2.1))], mirror: sideMirror, unit: rowUnit }; }
         else if (act === 'sit') { const R = frames.row[7]; pick = { f: R[Math.floor(actT * 1.5) % R.length], mirror: sideMirror, unit: rowUnit }; }

@@ -5,41 +5,57 @@
 // { door } the station door · { pal } a companion · { tool } a dock icon · null
 const spot = (map, x, z, room = -1) => ({ map, x, z, room });
 // where each animal is shut in until you find it: the building, and the spot outside its door
-export const PENS = { Bimo: { b: 'shed', door: [3, -11.8], at: [3.6, 1.6], noise: 'bark' }, Shu: { b: 'depot', door: [-33, -3.2], at: [4.8, -2], noise: 'meow' } };
+export const PENS = { Bimo: { b: 'shed', door: [2.15, -11.95], at: [2.1, .9], noise: 'bark' }, Shu: { b: 'depot', door: [-33.5, -3.6], at: [4.3, -3.65], noise: 'meow' } };
 export const shutIn = (S, n) => n === 'Bimo' ? !('OP-04' in S.done) && !S.flags.bimoOut : !('OP-06' in S.done) && !S.flags.shuMet;
 // inside its building the marker sits on the animal, otherwise on the door
 const find = (n, where) => where.building === PENS[n].b ? { pal: n } : spot(0, ...PENS[n].door);
-const DOOR = { map: 0, room: -1, door: true }, TERMINAL = spot(0, -3.2, -3.6, 0), RACKS = spot(0, -2.8, -2.8, 1), WALLMAP = spot(0, -3, -3.4, 2);
+const DOOR = { map: 0, room: -1, door: true }, TERMINAL = spot(0, -2.25, -3.15, 0), RACKS = spot(0, -2.8, -2.8, 1), WALLMAP = spot(0, -5.45, -2.65, 2);
 export const AREAS = [
-  { key: 'control', t: spot(0, 4, -2.8, 0) }, { key: 'equipment', t: spot(0, 3, -3, 1) },
-  { key: 'briefing', t: spot(0, 3.2, -3.2, 2) }, { key: 'cottage', t: spot(0, 15, 2.6) },
+  { key: 'control', t: spot(0, .65, -3.45, 0) }, { key: 'equipment', t: spot(0, -.35, -3.35, 1) },
+  { key: 'briefing', t: spot(0, .1, 1.15, 2) }, { key: 'cottage', t: spot(0, 16.65, 1.85) },
 ];
 
 const step = (title, text, target = null, count = null) => ({ title, text, target, count });
+
+// Chapter one has steps beyond the original numbered objectives, including pet care.
+export function saveObjective(S, objectives) {
+  if (S.flags.chapterOne) return guide(S, S.player).title;
+  return objectives.find(o => !(o.id in S.done))?.title || 'Act one complete';
+}
+
+function replyProgress(S, id, name) {
+  const reply = S.msgs.find(m => m.replyTo === id);
+  if (reply?.state === 'Queued') return step('Reply queued', 'Return to the control room to send your reply to ' + name + '.', TERMINAL);
+  if (reply?.state === 'Transmitting') return step('Sending reply', 'Transmitting to ' + name + '…');
+  return step('Wait for ' + name, 'Stand by for a reply.');
+}
 
 // where: { map, room, waiting }
 const PICK = typeof window !== 'undefined' && 'ontouchstart' in window ? 'Tap' : 'Click';
 export function guide(S, where) {
   const d = S.done, f = S.flags, msg = k => S.msgs.find(m => m.id === k);
   if (f.chapterOne) {
-    if (!f.searched?.cottage) return step('Find the four operators', 'Check the cottage and all three tower floors. Report to WNCORE HQ.', AREAS[3].t);
+    if (!f.searched?.cottage && where.building === 'cottage') return step('Search the cottage','Inspect the kitchen table.');
+    const inTower = where.map === 0 && where.room >= 0 && where.room <= 2;
+    if (!f.searched?.cottage && !inTower) return step('Find the four operators', 'Check the cottage and all three tower floors. Report to WNCORE HQ.', AREAS[3].t);
     if (!('OP-00' in d)) return step('Check the tower', 'Search every floor.', DOOR);
     if (f.stationReport) {
       const answer = S.msgs.find(m => m.id.startsWith('hq_missing_'));
       if (!answer) return msg('hq_missing') && !msg('hq_missing').answered
-        ? step('Answer WNCORE', 'Use the control room terminal.', TERMINAL) : step('Wait for WNCORE', 'Stand by for a reply.');
+        ? step('Answer WNCORE', 'Use the control room terminal.', TERMINAL) : replyProgress(S, 'hq_missing', 'WNCORE');
       if (!answer.read) return step('WNCORE · Incoming call', 'Read the reply at the terminal.', TERMINAL);
       if (!f.barking) return step('Search the station grounds', 'Go outside and check the surrounding buildings.', DOOR);
       if (!f.bimoOut) return step('Follow the barking', where.building === 'shed' ? 'Approach the dog and select him.' : 'Check the shed.', find('Bimo', where));
       if (!f.bimoScoutDemo) return step('Follow Bimo', 'He’s picked up a scent.', spot(0, ...PENS.Shu.door));
       if (!f.bimoOutside) return step('Check the maintenance building', where.building === 'depot' ? 'Let Bimo outside.' : 'Bimo went inside.', where.building === 'depot' ? { pal:'Bimo' } : find('Shu', where));
       if (!f.shuMet) return step('Approach the cat', 'Select her to check her collar.', find('Shu', where));
+      if (where.building === 'wtower' && !f.wtower) return step('Inspect the ladder','Look at the bottom rung.');
+      if (where.building === 'wtch' && !f.wtch) return step('Check the binoculars','Where are they pointing?');
       if (!f.wtower) return step('Search the remaining structures', f.wtch ? 'Check the water tower.' : 'Check the water tower and ranger tower.', spot(0,11,-26.4));
       if (!f.wtch) return step('Check the ranger tower', 'Climb the watchtower.', spot(0,-27,9.4));
       if (f.cityCallSent && !f.cityCall || f.surveySent && !f.survey) return step('WNCORE · Call in progress', 'Resume at the control room terminal.', TERMINAL);
       if (!f.survey) return step('Report back to WNCORE', 'Use the control room terminal.', TERMINAL);
       if (!f.relayChecked) return step('Operate the server racks', 'Equipment room, second floor.', RACKS);
-      if (!S.companion && !f.beyond) return step('Choose a companion', 'Select Bimo or Shu outside.', { pal:'nearest' });
       if (!f.mapSeen) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
       if (!f.beyond) return step('Explore', 'Follow the unmarked road. Look after Bimo and Shu.', spot(0,32,33.5));
       if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', {map:2,room:-1,figure:true}) : step('Check out the city', 'Descend the cliff rope.', {map:2,room:-1});
@@ -47,8 +63,19 @@ export function guide(S, where) {
       if (!f.escaped && where.map !== 0) return step('Survive', f.treeLine ? 'Climb the rope back to the overlook.' : 'Run to the tree line.', DOOR);
       if (!f.cityCall) return step('Report back to WNCORE', 'Write the city report at the tower terminal.', TERMINAL);
       if (!S.taken.includes('tool:crowbar')) return step('Find a weapon', 'Check the utility shed for a crowbar.', where.building === 'shed' ? null : spot(0,...PENS.Bimo.door));
-      const pal = !f.checkedBimo ? 'Bimo' : !f.checkedShu ? 'Shu' : null;
-      return pal ? step('Personal · Check on Bimo and Shu', 'Visit ' + pal + '.', { pal }) : step('Explore', 'Look after Bimo and Shu.');
+      if (f.checkedBimo && f.checkedShu) {
+        const call = msg('erina'), answer = msg('erina_where');
+        if (answer?.read) return step('Locate the transmission source', 'The signal came from inside the station.', DOOR);
+        if (answer) return step('Incoming reply', 'Read Erina’s reply in the Logbook under Radio.', { tool: 'log' });
+        if (call?.answered) return replyProgress(S, 'erina', 'Erina');
+        if (!call) return step('Station network', 'A carrier comes through on the local channel.');
+        return step('Station network', 'Answer Erina in the Logbook under Radio.', { tool: 'log' });
+      }
+      const title = 'Personal · Check on Bimo and Shu';
+      if (where.map !== 0) return step(title, 'Return to the station grounds.', DOOR);
+      if (S.bimoExp && f.checkedShu) return step(title, 'Bimo is out scouting. Wait for him to return.');
+      const pal = !f.checkedBimo && !S.bimoExp ? 'Bimo' : 'Shu';
+      return step(title, ['Inspect ', 'Feed ', 'Comfort '][f['care'+pal] || 0] + pal + '.', { pal });
     }
   }
   if (!('OP-00' in d)) return step('Check the relay station', 'Nobody has come out to meet the helicopter.', DOOR);

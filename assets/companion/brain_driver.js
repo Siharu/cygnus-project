@@ -1,7 +1,32 @@
-// ===== COMPANION BRAIN DRIVER — bridges brain.js + nav.js into companion.js and bimo.js behind ?brain.
+// Shared steering for Shu and Bimo, including their first meeting at the station.
 import { nearbyCover } from '../../src/env/companion_site.js';
 import { createBrain } from './brain.js';
 import { findPath, lineClear, separate, isOffScreen, arrivalSpeed } from './nav.js';
+
+// Scene directions only change intent. The same pathfinding and collision
+// rules apply to a scripted approach as to following the Drifter in the field.
+function meeting(ctx, pos, elapsed) {
+  const player = ctx.drifter;
+  const proximity = Math.hypot(player.x - pos.x, player.z - pos.z);
+  const watch = (action, lookAt = player, moveTo = null, speed = 0) =>
+    ({ action, lookAt, face: lookAt, moveTo, speed });
+  switch (ctx.scene) {
+    case 'greet':
+      if (elapsed < .7) return watch('alert');
+      return proximity > 1.55 ? watch('approach_pet', player, player, 3.5) : watch('sit');
+    case 'trail':
+      if (ctx.waiting) return watch(elapsed < 1 ? 'alert' : 'check_back');
+      if (ctx.sniff) return watch('sniff_poi', ctx.destination);
+      return watch('scout_follow', ctx.destination, ctx.destination, 7.8);
+    case 'watch':
+      return watch('sit', ctx.others[0] || player);
+    case 'coax':
+      if (elapsed < 1) return watch('look');
+      return proximity > 1.65 ? watch('approach_pet', player, player, 2.2) : watch('sit');
+    case 'nap':
+      return watch('sleep', player, ctx.P, 2.2);
+  }
+}
 
 export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random }) {
   let simClock = 0;
@@ -13,6 +38,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
   let lastSwing = false;
   let lastThunder = false;
   let lastIntent = null;
+  let scene = null, sceneT = 0;
 
   function ensure(saved) {
     if (!brain) {
@@ -30,7 +56,10 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
   function stepNav({ pos, heading, dt, ctx }) {
     simClock += dt;
     const b = ensure(ctx.savedBond);
-    if (ctx.zone !== lastZone) {
+    const nextScene = ctx.waiting ? 'waiting' : ctx.scene;
+    if (ctx.zone !== lastZone || scene !== nextScene) {
+      scene = nextScene;
+      sceneT = 0;
       lastZone = ctx.zone; cover=null; checkAt=0;
       path = null;
       replanT = 0;
@@ -54,7 +83,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
       cover, alarm,
       self: pos,
       heading,
-      player: ctx.P,
+      player: ctx.scene ? ctx.drifter : ctx.P,
       playerMoving: ctx.mv > 0.45,
       playerRunning: !!ctx.playerRun,
       playerResting: !!ctx.resting,
@@ -70,6 +99,10 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
       huskNear: ctx.huskNear,
       events,
     });
+    if (ctx.scene) {
+      sceneT += dt;
+      Object.assign(intent, meeting(ctx, pos, sceneT));
+    }
     lastIntent = intent;
 
     // Sync bond & needs back to story save object if provided
@@ -80,36 +113,49 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
     // A sustained sprint can outrun both normal gaits. Regroup along a
     // navigable path to the player's feet, then resume individual behaviour.
     const gap = Math.hypot(ctx.P.x-pos.x, ctx.P.z-pos.z);
-    const regroup = gap > 6 && !ctx.pinned && !ctx.huskNear;
+    // A nearby Husk can make Shu freeze and sniff, but the player running
+    // out of reach must override that reaction even in a sustained chase.
+    const regroup = gap > 6 && !ctx.pinned;
     if (regroup || intent.moveTo) {
-      const target = regroup ? ctx.P : intent.moveTo;
+      // Move blocked targets (notably furniture anchors) to the near surface.
+      const goal = regroup ? ctx.P : intent.moveTo;
+      const target = {x:goal.x, z:goal.z};
+      ctx.col?.(target, radius);
+      ctx.clamp?.(target);
       const distToTarget = Math.hypot(target.x - pos.x, target.z - pos.z);
-      const navOpts = { col: ctx.col, clamp: ctx.clamp, radius, cell: 0.5, range: 22, maxNodes: 2500, cache: ctx.navCache, zone: ctx.zone };
+      const navOpts = { col: ctx.col, clamp: ctx.clamp, radius, cell: 0.5, range: ctx.scene === 'trail' ? 40 : 22, maxNodes: 2500, cache: ctx.navCache, zone: ctx.zone };
 
       replanT -= dt;
       const straight = lineClear(pos, target, navOpts);
       if (straight) {
         path = [{ x: target.x, z: target.z }];
-      } else if (replanT <= 0 || !path || !path.length) {
+        replanT = 0;
+      } else if (replanT <= 0) {
         replanT = 0.4;
         path = findPath(pos, target, navOpts);
       }
 
       // Advance along path waypoints
-      while (path && path.length > 1 && Math.hypot(path[0].x - pos.x, path[0].z - pos.z) < 0.55) {
+      while (path && path.length > 1 && Math.hypot(path[0].x - pos.x, path[0].z - pos.z) < 0.55 &&
+        lineClear(pos, path[1], navOpts)) {
         path.shift();
       }
       const wp = (path && path.length) ? path[0] : target;
       const dx = wp.x - pos.x, dz = wp.z - pos.z, wd = Math.hypot(dx, dz);
-      if (wd > 0.08) {
+      if (wd > 0.08 && path) {
         moveDir = { x: dx / wd, z: dz / wd };
         const pace = regroup ? Math.min(11.4, maxSpeed + (gap-6)*1.25 + (ctx.mv || 0)*.28)
           : Math.min(maxSpeed, intent.speed || maxSpeed);
-        wantSpeed = arrivalSpeed(distToTarget, pace, 2.4, 0.25);
+        // Never overshoot a corner at low frame rates, or slow to a stop
+        // inches from a target on the other side of a wall.
+        wantSpeed = path.length > 1 ? Math.min(pace, wd / dt)
+          : arrivalSpeed(distToTarget, pace, 2.4, 0.25);
       }
 
       // Track stuck only for last-resort off-screen teleport
-      if (distToTarget > 16 && isOffScreen(pos, ctx.viewRect)) {
+      if (ctx.scene) {
+        stuckT = 0;
+      } else if (distToTarget > 16 && isOffScreen(pos, ctx.viewRect)) {
         teleport = true;
       } else if (distToTarget > 6 && !path) {
         stuckT += dt;
@@ -119,11 +165,17 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
       }
     } else {
       path = null;
+      replanT = 0;
       stuckT = Math.max(0, stuckT - dt);
     }
 
     // Separation nudge from other visible companions (and never overlapping player)
     const sep = separate(pos, ctx.others, 0.95, dt);
+    if (ctx.drifter) {
+      const away = separate(pos, [ctx.drifter], radius + .55, dt);
+      sep.x += away.x;
+      sep.z += away.z;
+    }
 
     return {
       intent,

@@ -1,3 +1,4 @@
+import { inQuarters } from './interiors_hub_layout.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
 import { A } from './assets.js';
@@ -5,7 +6,8 @@ import { META } from './meta.js';
 import { createInterior } from './interior.js';
 import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
-import { createStationFences } from './fences.js';
+import { bakeStationApproaches, hidesCottageSteps } from './station_yard.js';
+import { createStationFences, clearScenery } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
 import { createAtmosFx } from './atmos_fx.js';
 import { installTouch } from './touch.js';
@@ -76,7 +78,7 @@ const BLD={ // k=sprite, x/z=footprint centre, rx/rz=footprint half size, h=worl
  wtower:{k:'water_tower',x:9,z:-30,rx:2.4,rz:2.4,h:15.5},
  wtch:{k:'watchtower',x:-27,z:6,rx:2.2,rz:2.2,h:13.5,L:[[2,2,0xffc070,.9]]},
  booth:{k:'checkpoint_booth',x:-11.5,z:9.9,rx:3,rz:3,h:8.2,L:[[3,3,0xffb868,1.6]]},
- cottage:{k:'residential_cottage',x:15,z:-3,rx:4,rz:3.6,h:9,L:[[0,5,0xffc070,1.6]]},
+ cottage:{k:'residential_cottage',x:15,z:-3,rx:4,rz:3.6,h:9,L:[[1.4,4.6,0xffc070,1.6]]},
  ruin:{k:'ruined_building',x:31,z:-14,rx:5,rz:4.5,h:10.5}
 };
 // ground zones, painter order. m: s soil, a asphalt, p pavement
@@ -168,7 +170,9 @@ ${ATMOSPHERE_GLSL}
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
-function rs(){const w=innerWidth,h=innerHeight,v=VH=((h<560||(w<h&&ZM==1))?11:15)*ZM,a=w/h;cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio(),bw=Math.max(2,Math.round(w*q)),bh=Math.max(2,Math.round(h*q));rt.setSize(bw,bh);reflRT.setSize(Math.max(2,bw>>1),Math.max(2,bh>>1));pu.px.value.set(1/bw,1/bh)}
+function rs(){const w=innerWidth,h=innerHeight,a=w/h;
+ // Interior cameras are fixed. Keep the entire floor visible even on short screens.
+ const v=VH=ZM===1?(h<560||w<h?11:15):Math.max(15*ZM,(IRX+IRZ+1)*.73/a);cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio(),bw=Math.max(2,Math.round(w*q)),bh=Math.max(2,Math.round(h*q));rt.setSize(bw,bh);reflRT.setSize(Math.max(2,bw>>1),Math.max(2,bh>>1));pu.px.value.set(1/bw,1/bh)}
 addEventListener('resize',rs);rs();
 const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
 const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
@@ -214,7 +218,7 @@ function applyWindowGlass(mat){
     float gMask=clamp(smoothstep(.19,.40,gWarm)*smoothstep(.44,.66,diffuseColor.r)*smoothstep(.24,.46,diffuseColor.g)+smoothstep(.12,.26,gWarm)*smoothstep(.66,.84,gLum),0.,1.);
     if(gMask>0.01){
       float glint=smoothstep(.52,.92,sin((vUv.x*1.5+vUv.y*.85)*28.))*.20;
-      vec3 glassCol=mix(vec3(.09,.14,.19),uGlassSky*.68,.46)+vec3(glint)*(.75+uGlassSky*.4);
+      vec3 glassCol=mix(vec3(.09,.14,.19),uGlassSky*.68,.46)+vec3(glint)*.10;
       diffuseColor.rgb=mix(diffuseColor.rgb,glassCol,gMask*uGlassDay*.94);
     }
   }`);
@@ -286,6 +290,7 @@ function bakeGround(){
  g.fillStyle='rgba(195,182,148,.42)';g.fillRect(px(-14.2),px(13.6),GPX*.32,GPX*6.0);
  for(let z=14.1;z<19.4;z+=1.15)g.fillRect(px(-12.6),px(z),GPX*1.6,GPX*.35);
  g.fillStyle='rgba(120,110,90,.3)';for(let x=-48;x<48;x+=2.6){g.fillRect(px(x),px(13.7),GPX*1.1,GPX*.07);g.fillRect(px(x+1),px(19.5),GPX*1.1,GPX*.07)}
+ bakeStationApproaches(g,px,GPX,mulberry(44367));
  g._px=px;return {cv,g,px}}
 function bakeShadows(G){const g=G.g,px=G.px;
  // cast shadows are drawn by src/station/lighting.js (own layer, follows the moon, fades with weather)
@@ -301,7 +306,17 @@ function free(x,z,r,pad){
  for(const f of FP)if(x>f.x0-r-pad&&x<f.x1+r+pad&&z>f.z0-r-pad&&z<f.z1+r+pad)return false;
  for(const p of PLACED)if(Math.hypot(x-p.x,z-p.z)<(r+p.r)*.9)return false;return true}
 function place(key,x,z,h,o={}){const s=spr(key,x,z,h,o);const w=s.userData.w;
- if(o.r){const a=o.fit?footCirc(IM,s,o.fit,o.band):null;circ.push(a?{x:a.x,z:a.z,r:Math.max(o.r,a.r)}:{x,z,r:o.r})}PLACED.push({x,z,r:o.sp||w*.2});if(o.sh)SH.push({x,z,rx:w*o.sh,rz:w*o.sh*.8,a:o.sa||.45,ht:h});return s}
+ if(o.r){
+  const a=o.fit?footCirc(IM,s,o.fit,o.band):null;
+  s.userData.collider=a?{x:a.x,z:a.z,r:Math.max(o.r,a.r)}:{x,z,r:o.r};
+  circ.push(s.userData.collider);
+ }
+ PLACED.push({x,z,r:o.sp||w*.2});
+ if(o.sh){
+  s.userData.shadow={x,z,rx:w*o.sh,rz:w*o.sh*.8,a:o.sa||.45,ht:h};
+  SH.push(s.userData.shadow);
+ }
+ return s}
 const TREES=[['banyan_tree',15.5,.22],['round_canopy_tree',13,.2],['slim_canopy_tree',14.5,.14],['wide_branching_tree',13,.2],['young_tree',8.5,.12],['sapling',5.4,.1]];
 const BUSH=[['dense_bush',3.6],['low_wide_bush',3],['thorny_shrub',2.9],['flowering_bush',3.4],['tropical_banana_plant',3.6]];
 const PLANT=[['fern_clump',2.4],['tall_wild_grass',3.4],['yellow_flower_patch',1.7],['broadleaf_plant',2.6],['white_wildflower_patch',1.8],['creeping_groundcover',2],['fallen_leafy_branch',1.5]];
@@ -340,11 +355,15 @@ rock('rok_28',BLD.wtower.x-1,BLD.wtower.z+4.5,.02,{r:META.rok_28.w*.02*.3});rock
 const CG={x:32,z:33.5};
 {const lane=(x,z)=>x>28.6&&x<35.4&&z>21.4&&z<37.5;
  const tree=u=>/tree|sapling|banana/.test(u.key)&&u.x>24&&u.x<48&&u.z>23&&u.z<50; // canopies that would hang over the road and its sign
- for(let i=SPR.length-1;i>=0;i--){const u=SPR[i].userData;if(lane(u.x,u.z)||tree(u)){sc.remove(SPR[i]);SPR.splice(i,1);if(tree(u))for(const a of[circ,SH]){const j=a.findIndex(c=>c.x==u.x&&c.z==u.z);if(j>=0)a.splice(j,1)}}}
- for(const a of[circ,SH])for(let i=a.length-1;i>=0;i--)if(lane(a[i].x,a[i].z))a.splice(i,1);
+ for(let i=SPR.length-1;i>=0;i--){
+  const sprite=SPR[i],u=sprite.userData;
+  if(!lane(u.x,u.z)&&!tree(u)&&!hidesCottageSteps(u,BLD.cottage))continue;
+  clearScenery(sprite,circ,SH);
+  sc.remove(sprite);SPR.splice(i,1);
+ }
  ZONES.push({m:'s',r:[30.4,22,33.6,36.5],soft:1.6,n:1.4})}
 // fences round the base and along the checkpoint approach (src/station/fences.js)
-try{await createStationFences({T,sc,ren,SPR,circ,SH,FP})}catch(e){console.warn('station fences',e)}
+try{await createStationFences({T,sc,ren,SPR,sol,circ,SH,FP})}catch(e){console.warn('station fences',e)}
 // the road barriers are huge boulders (drawn after the seeded scenery so nothing else moves)
 for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19.6]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
 // outer perimeter forest ring beyond playable edges (46..68u) so walking to any edge reveals deep woods instead of empty void
@@ -402,7 +421,7 @@ function shuClamp(o){ // same walk limits as the player: current room, Silvan / 
  else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o)}
  else{o.x=Math.max(-BOUND,Math.min(BOUND,o.x));o.z=Math.max(-BOUND,Math.min(BOUND,o.z))}}
 function col(o,r){for(const s of sol){const dx=o.x-s.x,dz=o.z-s.z,hx=s.rx+r,hz=s.rz+r;if(Math.abs(dx)<hx&&Math.abs(dz)<hz){const px=hx-Math.abs(dx),pz=hz-Math.abs(dz);if(px<pz)o.x+=dx<0?-px:px;else o.z+=dz<0?-pz:pz}}
- for(const c of circ){const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m&&d>0){o.x+=dx/d*(m-d);o.z+=dz/d*(m-d)}}
+ for(const c of circ){const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m){if(d===0)o.x+=m;else{o.x+=dx/d*(m-d);o.z+=dz/d*(m-d)}}}
  if(MAP==1&&FST)FST.col(o,r);if(hill())hill().col(o)}
 // colliders for trees etc. were pushed via circ in place(); building footprints in sol
 // ---------- 4c. bake ground, lights, glows ----------
@@ -437,8 +456,8 @@ function lampPost(x,z,{flip,color,ph,lens}){
  s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c,ax,mat,key:'street_lamp'};sc.add(s);SPR.push(s)}
 lampPost(TH.x+1.6,TH.z+.4,{flip:false,color:0xffb868,ph:2.1});
 lampPost(-2.4,-7.2,{flip:false,color:0xffb868,ph:1.4});
-lampPost(-24.2,12.6,{flip:true,color:0xffb868,ph:3.3});
-lampPost(21.4,12.6,{flip:false,color:0xffb868,ph:5.1});
+lampPost(-24.2,11.6,{flip:true,color:0xffb868,ph:3.3});
+lampPost(20.4,11.6,{flip:false,color:0xffb868,ph:5.1});
 {const img=IM.city_sign;if(img&&img!==BLANK){const t=new T.Texture(img);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true; // the name sign
   const mat=new T.SpriteMaterial({map:t,alphaTest:.4,transparent:false,fog:true}),s=new T.Sprite(mat),h=3.6,w=h*img.width/img.height,x=CG.x+2.4,z=CG.z-1;
   s.scale.set(w,h,1);s.center.set(.5,.08);s.position.set(x,0,z);s.frustumCulled=false;s.userData={x,z,w,h,c:.08,ax:.5,mat,key:'city_sign'};sc.add(s);SPR.push(s)}
@@ -456,17 +475,22 @@ function extProp(key,x,z,wWorld,r=0,sh=1){
  mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
  const s=new T.Sprite(mat);s.scale.set(wWorld,h,1);s.center.set(m.ax,m.c);s.position.set(x,0,z);s.frustumCulled=false;
  s.userData={x,z,w:wWorld,h,c:m.c,ax:m.ax,mat,key};sc.add(s);SPR.push(s);
- if(r>0){circ.push({x,z,r});if(sh)SH.push({x,z,rx:r,rz:r,a:.38,ht:h*.75})}
+ if(key.startsWith('bench_')){
+  const alongX=key.endsWith('_sw');
+  const rx=alongX?wWorld*.54:wWorld*.16,rz=alongX?wWorld*.16:wWorld*.54;
+  sol.push({x,z,rx,rz});
+  SH.push({x,z,rx,rz,a:.38,ht:h*.75,rect:1});
+ }else if(r>0){circ.push({x,z,r});if(sh)SH.push({x,z,rx:r,rz:r,a:.38,ht:h*.75})}
  return s}
-extProp('bench_wood_sw',-3.6,2.2,1.65,.55);
-extProp('bench_wood_se',-17.8,12.2,1.65,.55);
+extProp('bench_wood_se',-2.1,2.2,2.15);
+extProp('bench_wood_sw',-17.8,11.55,2.15);
 extProp('pallet',-25.2,-9.8,1.5,.55,0);
 extProp('barrel_metal_olive',-25.4,-5.5,.85,.35);
 extProp('barrel_metal_rust',-24.4,-5.9,.85,.35);
 extProp('crate_wood_closed',-4.4,-14.2,1.25,.5);
 extProp('crate_stack',-4.2,-16.8,1.4,.55);
 extProp('barrel_metal_rust',-29.8,4.6,.85,.35);
-extProp('bench_wood_se',10.2,1.2,1.65,.55);
+extProp('bench_wood_sw',12.75,1.7,2.15);
 for(const l of LT){const c=new T.Color(l.c);l.cc=[c.r,c.g,c.b];l.R=l.R||16;l.i0=(l.I||1)*1.18;l.pl=PL(l.x,l.y||2.6,l.z,l.c,l.i0*(l.dyn?0:1),l.R)}
 const LGT=createLighting({T,sc,SH,LT,glowTex,beaconPos:bs.bpos,dl}); // src/station/lighting.js: cast shadows, halos, wet reflections
 // which surface is where (R soil, G asphalt, B paving; none = grass), so each one takes the rain its own way
@@ -507,14 +531,14 @@ const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:null,hil
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
 const BTXT=['...this is WNCORE.\nThe signal reaches those who are still listening.\nStay safe, Drifter.','...station check. All relays answering.\nAll relays answering\nexcept one.','WNCORE registry update.\nIdentified Ghuuls: one hundred and seventy-three.\nA logbook page says two hundred and seventy-three.\nSomeone is rewriting logbooks. Check the hand.','Field advisory: Skoth sightings on urban side streets.\nHuman silhouette, unstable gait.\nDo not run past them. Keep quiet or carry iron.','Field advisory: Glowbubs reported beneath working streetlamps.\nThey stay still while the light holds.\nDo not step into the pool. Do not cut the lamp without a way out.','Field advisory: Noire reported in the outer blocks after dark.\nCheck the direction of every shadow.\nThey will not cross into lamplight. Stand in it.','Field advisory: a Bloater at the western crossings.\nIt hears long before it sees.\nIf it stops and swells, you have two seconds. Leave the street.','Weather desk. Black rain reported.\nSome call it moon rain. Some, starfall.\nIf you are under it, do not rely on your eyes.','Ground reports: ants, moving north.\nThen birds. Then larger things.\nNobody has reported what is up there.','No traffic from Australia.\nWe are not calling it silence.\nThe carrier is still on.','Archive reading. A cleaning products firm,\na structure on the Moon, the year 2012.\nThe rest of the page is torn off.','Archive reading. Detected 2007. Decoded 2011.\n"They lied to us. Send help."\nThe record does not say who answered.','Notice: counterfeit logbooks in circulation.\nAn owl over a lizard is not proof.\nCheck what you read against what you see.'];
 const o=(id,dx,dz,n,note,t)=>OB.push({x:BLD[id].x+dx,z:BLD[id].z+dz,n,note,t});
-o('station',1.63,-1.47,'Enter the relay station','','d');
+o('station',3.85,-1.07,'Enter the relay station','','d');
 o('station',-3.6,0,'Relay mast','The beacon pulses red, slow and even. Someone keeps the power alive.');
 if(CHK)OB.push(...CHK.objects);else o('booth',3.8,2.5,'Checkpoint booth','The barrier is raised. The log inside ends with today\'s date and no name.');
-o('shed',3,4.2,'Utility shed','A generator hums behind the door. The handle is warm.');
-o('depot',-1,5.2,'Maintenance depot','Two shutters. One is open a hand\'s width, and cold air breathes out.');
+o('shed',2.15,4.05,'Utility shed','A generator hums behind the door. The handle is warm.');
+o('depot',-.5,4.4,'Maintenance depot','Two shutters. One is open a hand\'s width, and cold air breathes out.');
 o('wtch',0,3.4,'Watchtower','The ladder is wet. Whoever watched from here faced the tree line, not the road.');
 o('wtower',2,3.6,'Water tower','Dry. Something taps inside the tank at a slow, even interval.');
-o('cottage',0,5.6,'Operator\'s cottage','Two cups on the table. Both full. Both still warm.');
+o('cottage',1.65,4.85,'Operator\'s cottage','I knock twice. The door swings open.');
 o('ruin',-2,6.4,'Collapsed building','Fallen long before the outbreak. The vines grow toward the mast.');
 OB.push({x:-32,z:16.4,n:'Road blockade',note:'Rubble packed across the road, stone by stone. Not a landslide. Someone sealed this end.'});
 OB.push({x:34,z:16.4,n:'Road blockade',note:'The other end is sealed the same way. The only way out is through the signal.'});
@@ -556,7 +580,13 @@ function vitTick(dt){const VIT=G.story.S.vit;
  tickExposureVitals(VIT,ENV,dt,{P,resting:P.resting,drain:G.obsedia.drain,active:st==1&&!open&&!G.open&&!busy,calm:calm||!setCfg.fxSway,elev:IN<0?(MAP==1&&FST?FST.elev(P.x,P.z):hill()?hill().elev(P.x,P.z):0):0,PH,IS:IN>=0?1.4:1,fx:EXP_FX,toast,sneeze:()=>sneezeSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,live:()=>!muted&&st==1}),msgEl:$('msg')});
  // soft survival consequences (no death; respects calm/reduced effects)
  const ex=exhaustion(VIT);
- P.exhaust=ex;
+ P.exhaust=Math.max(ex,VIT.wound==='Exhausted'?.75:0);
+ if(VIT.wound && !open && !G.open && !busy){
+  if(P.resting && IN>=0){
+   VIT.hp=Math.min(100,VIT.hp+dt*6);
+   if(VIT.hp>=100){VIT.wound=null;G.mark();toast('Recovered.')}
+  }else if(VIT.wound==='Bleeding')VIT.hp=Math.max(1,VIT.hp-dt*.55);
+ }
  if(ex>.25&&st==1&&!open&&!G.open&&!busy){breathT-=dt;if(breathT<=0){breathSfx();breathT=5.2-2.4*ex}}else breathT=1.2;
  vitVig.style.opacity=(ex>0&&!calm&&setCfg.fxSway&&st==1&&!G.open)?(.08+.42*ex).toFixed(3):0;}
 const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
@@ -700,7 +730,7 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
@@ -713,7 +743,7 @@ function tryRoll(){
  sfx('rustle',.35);
 }
 addEventListener('keydown',e=>{K[e.code]=1;
- if(codeMatches(e.code,keyBind('act')||'KeyE'))act();
+ if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE'))act();
  if(codeMatches(e.code,keyBind('note')||'KeyT')&&st==1&&!e.repeat&&G)G.noteKey();
  if(codeMatches(e.code,keyBind('mute')||'KeyM')&&G)G.toggleMute();
  if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(!e.repeat)doSwing()}
@@ -751,10 +781,11 @@ const IX=300,IZ=300,RW=22;
 const ROOMS=[{n:'Control room'},{n:'Equipment room'},{n:'Briefing office'}];
 const IO=LAYOUT.ROOMS.map(r=>r.io); // interaction points live in interior_layout.js next to the props they belong to
 let IN=-1,busy=false,IOB=[],ICX=3.7,ICZ=3.7,IRX=6.9,IRZ=6.9,BQ=null;
-const EX={x:bs.x+3.03,z:bs.z+-1.07};
+const EX={x:bs.x+4.15,z:bs.z-1.07};
 const fd=document.createElement('div');fd.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:5';document.body.appendChild(fd);
-const INT=createInterior(T,sc,IX,IZ,sol);
-const BI=createBuildingInterior(T,sc,IX,IZ,sol); // src/station/interiors_hub.js // sprite-kit rooms (src/station/interior.js + interior_layout.js)
+const yard={buildings:BLD,sprites:SPR,ground,ren,player:P,ix:IX,iz:IZ};
+const INT=createInterior(T,sc,IX,IZ,sol,yard);
+const BI=createBuildingInterior(T,sc,IX,IZ,sol,yard); // src/station/interiors_hub.js // sprite-kit rooms (src/station/interior.js + interior_layout.js)
 const iL=PL(IX,4,IZ,0x7fa8ff,0,22);
 const IMOOD=createInteriorMood({IX,IZ}),_imoodRefs={hemi,dl,iL,pmat,pu};
 // Smooth drifter lighting: outdoors uses neutral fill; indoors attenuates smoothly by nearby lamps so the drifter never blows out
@@ -776,7 +807,7 @@ function updateDrifterLight(){
   return;
  }
  pL.intensity=0;
- iL.intensity=.12;
+ iL.intensity=G?.story.S.flags.backup ? .35 : .12;
  const lts=IN==9?BI.lights():INT.lights();
  let lampSum=0;
  for(const l of lts){
@@ -796,7 +827,7 @@ function go(to){if(busy)return;busy=true;fd.style.opacity=1;setTimeout(()=>{
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);
   IOB=IO[to].concat(G.roomPoints(to).map(q=>Object.assign({t:'s'},q))).map(q=>Object.assign({x:IX+q.dx,z:IZ+q.dz},q)).concat(INT.left(to).map(p=>({x:IX+p.x,z:IZ+p.z,n:p.n,t:'c',p,room:to})));
-  const up=from<0||from<to,ex=to==0&&from<0;P.x=IX+(ex?-4.5:up?2.2:5.5);P.z=IZ+(ex?3.8:up?3.2:-1.6); // arrive beside the door or stairs you came through
+  const up=from<0||from<to,ex=to==0&&from<0;P.x=IX+(ex?-4.5:up?1.7:4.65);P.z=IZ+(ex?3.8:up?3:-1.9); // arrive beside the door or stairs you came through
   cp.x=IX-3.7;cp.z=IZ-3.7;toast(r.n)}
  updateDrifterLight();
  P.vx=P.vz=0;sc.background.set(out?FOG:0x05070a);sc.fog.color.set(out?FOG:0x05070a);
@@ -961,7 +992,7 @@ const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
  const rolling=clock<P.rollUntil;
- if(!rope&&!rolling&&!open&&!G.open&&!P.resting&&!busy){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
+ if(!rope&&!rolling&&!open&&!G.open&&!busy){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
  const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
  const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
@@ -969,12 +1000,16 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const wantRun=keyDown('run')&&!G.sneak&&il>0;
  const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
  if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul*proficiency.recovery(1));   // hungry, thirsty or cold: breath comes back slower
- const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul;
+ const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul*(G.story.S.vit.wound==='Sprained'?.78:1);
  const sp=rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
- const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;P.x+=P.vx*dt;P.z+=P.vz*dt;col(P,.4);col(P,.4);
+ const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
+ // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
+ const slices=Math.max(1,Math.ceil(v0*dt/.24));
+ for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}
+ col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
- if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;near=q}}
+ if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(rope)near=null;
  setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
@@ -1010,7 +1045,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
+ INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1101,10 +1136,10 @@ function anim(dt,t){
   swingArc.rotation.y=ang-u*.9+.45;
   swingArc.material.opacity=Math.sin(u*Math.PI)*.85;
  }
- const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)});
+ const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:(G.story.S.vit.wound==='Bruised'?.7:1)*(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)});
  if(mev.released)startReleasedSwing(mev.released);
  if(mev.enterActive&&IN<0){
-  const res=ENEMIES.onPlayerSwing({P,hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
+  const res=ENEMIES.onPlayerSwing({P,injured:G.story.S.vit.wound === "Injured arm",hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
   if(res&&res.hit){proficiency.hit();hitStopT=res.hitStop;hitShakeT=.18;hitShakeAmp=res.shake;}
  }
  if(mev.bufferedRoll)tryRoll();
@@ -1113,10 +1148,11 @@ function anim(dt,t){
  const enemyDt=hitStopT>0?(hitStopT=Math.max(0,hitStopT-dt),0):(G.open||busy?0:dt);
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
  ENEMIES.update(enemyDt,{
-  pursuit:G.pursuit(),map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:LAMP.mode,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,elev:shuElev,quat:cam.quaternion,
+  pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:LAMP.mode,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   onPlayerHit:a=>{
+   if (!G.takeHit()) return;
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
    SND.hitSfx(false,true);hitShakeT=.18;hitShakeAmp=.2;
@@ -1135,17 +1171,33 @@ function anim(dt,t){
   const run=p.with&&keyDown('run'),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
    :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
-  // Keep the first scent trail within Bimo’s normal following distance, around the tower.
-  if(p.n==='Bimo' && BQ==='shed' && IN===9 && G.story.S.flags.chapterOne){
-   if(!p.with && Math.hypot(C.state.x-P.x,C.state.z-P.z)<8)ctx.P=P;
-  }
-  if(p.n==='Bimo' && scoutRun?.lead){
-   if(clock>=scoutRun.until||IN>=0)scoutRun=null;
-   else{
-    const t=clock-scoutRun.start,u=Math.max(0,Math.min(1,(t-1.2)/5.3));
-    ctx.P={x:3-36*u+Math.sin(t*4)*(1-u),z:-10+7*u+2*Math.sin(u*Math.PI),vx:0,vz:0};
-    ctx.pinned=true;
+  // Keep the actor's spawn, the person it watches and the goal of its
+  // walk distinct. A waiting dog should turn around, never jump to the player.
+  const storyFlags=G.story.S.flags;
+  ctx.drifter=P;
+  if(storyFlags.chapterOne && ctx.pinned){
+   if(BQ==='shed')ctx.scene='greet';
+   if(BQ==='depot'){
+    if(p.n==='Bimo')ctx.P={x:IX-.1,z:IZ-.9,vx:0,vz:0};
+    ctx.scene=storyFlags.bimoOutside?'coax':'watch';
    }
+  }
+  if(p.n==='Shu' && p.with && BQ==='cottage' && IN===9 && storyFlags.bedClaimed && !mv){
+   ctx.P={x:IX+1.42,z:IZ-1.05,vx:0,vz:0};
+   ctx.resting=true;
+   ctx.pinned=true;
+   ctx.scene='nap';
+  }
+  if(p.n==='Bimo' && scoutRun?.lead && storyFlags.bimoScoutDemo)scoutRun=null;
+  // The story timer starts after the first frame outdoors. Place him at the
+  // shed on that first frame too, before the timer and destination arrive.
+  if(p.n==='Bimo' && storyFlags.chapterOne && storyFlags.bimoOut && !storyFlags.bimoScoutDemo && IN<0){
+   ctx.P={x:PENS.Bimo.door[0],z:PENS.Bimo.door[1]+1,vx:0,vz:0};
+   ctx.destination=scoutRun || {x:PENS.Shu.door[0],z:PENS.Shu.door[1]};
+   ctx.scene='trail';
+   ctx.waiting=G.leadWaiting();
+   ctx.sniff=!scoutRun || G.leadTime()<1.2;
+   ctx.pinned=true;
   }else if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
@@ -1194,7 +1246,13 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  },
  say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
+ distantSteps(){
+  for (const delay of [0,430,940]) setTimeout(()=>{
+   if(MAP===2 && !busy)SND.footstep(false,true,{surface:'stone',indoor:false,wet:WX.rain>.3});
+  },delay);
+ },
  photographRecord,
+ dogDistance:()=>BIMO ? Math.hypot(P.x-BIMO.state.x,P.z-BIMO.state.z) : 0,
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=7;for(const a of c){if((a.kind!='bird'&&a.kind!='squirrel'&&a.kind!='frog')||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z);if(d<b){b=d;k=a.kind}}return k},boxes:sol,
  audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
   const now=AC?AC.currentTime:0;

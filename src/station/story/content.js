@@ -12,7 +12,7 @@ export const OBJECTIVES = [
   { id: 'OP-04', title: 'Met the scout dog', hint: `Something is barking in a building near the tower.`, needs: ['OP-02'], done: f => f.bimoScoutDemo },
   { id: 'OP-05', title: 'Records reviewed', hint: 'Open the Logbook (Tab) and review your records.', needs: ['OP-04'], done: f => f.logbookReviewed },
   { id: 'OP-06', title: 'Met the cat', hint: 'Something is meowing in one of the buildings.', needs: ['OP-05'], done: f => f.shuMet },
-  { id: 'OP-07', title: 'Companion chosen', hint: `${PICK} Shu or Bimo and take one with you.`, needs: ['OP-06'], done: f => f.chosen },
+  { id: 'OP-07', title: 'Companion chosen', hint: `${PICK} Shu or Bimo and take one with you.`, needs: ['OP-06'], done: f => f.chosen || (f.chapterOne && f.relayChecked) },
   { id: 'OP-08', title: 'Station map checked', hint: 'It is in the briefing office.', needs: ['OP-07'], done: f => f.mapSeen },
   { id: 'OP-09', title: 'Left the known ground', hint: 'Leave the base. The unmarked road is one way.', needs: ['OP-08'], done: f => f.beyond },
   { id: 'OP-10', title: 'Found what the map leaves out', hint: 'Go and see for yourself. Examine something there.', needs: ['OP-09'], done: f => f.cityRecorded },
@@ -36,13 +36,13 @@ export const MYSTERIES = [
 
 // interaction points added to the world. room: relay tower floor index (0 control, 1 equipment, 2 briefing)
 export const ROOM_POINTS = [
-  { room: 0, dx: -3.2, dz: -3.6, n: 'WNCORE terminal', kind: 'terminal' },
-  { room: 0, dx: 1.2, dz: -4.4, n: 'Forum and archive monitor', kind: 'forum' },
-  { room: 0, dx: 4, dz: -2.8, n: 'First work area', kind: 'obs', id: 'op-control', area: 'control', text: 'A headset is still plugged in, its cord coiled on the seat. The duty sheet has four lines filled for the current shift. I cannot tell from this when anyone last sat here.', threads: ['m1'] },
+  { room: 0, dx: -2.25, dz: -3.15, n: 'WNCORE terminal', kind: 'terminal' },
+  { room: 0, dx: -3.45, dz: -.65, n: 'Forum and archive monitor', kind: 'forum' },
+  { room: 0, dx: .65, dz: -3.45, n: 'Read the unfinished transmission', kind: 'obs', id: 'op-control', area: 'control', text: 'A headset is still plugged in, its cord coiled on the seat. The duty sheet has four lines filled for the current shift. I cannot tell from this when anyone last sat here.', threads: ['m1'] },
   { room: 1, dx: -2.8, dz: -2.8, n: 'Relay racks', kind: 'relay', id: 'relay', text: 'Power lamps steady, link lamp green. The relay is passing traffic. Nothing here needs me to touch it yet.', threads: ['m1'] },
-  { room: 1, dx: 3, dz: -3, n: 'Second work area', kind: 'obs', id: 'op-equipment', area: 'equipment', text: 'A tool roll lies open with every loop filled. A maintenance note stops after the heading. No time is written on it.', threads: ['m1'] },
-  { room: 2, dx: 3.2, dz: -3.2, n: 'Third and fourth work areas', kind: 'obs', id: 'op-briefing', area: 'briefing', text: 'Two chairs pushed back from the table. Two field kits hang on their hooks. That could mean they left without them, or that these are spares.', threads: ['m1'] },
-  { room: 2, dx: -3, dz: -3.4, n: 'Station map', kind: 'map' },
+  { room: 1, dx: -.35, dz: -3.35, n: 'Check the sign-in history', kind: 'obs', id: 'op-equipment', area: 'equipment', text: 'A tool roll lies open with every loop filled. A maintenance note stops after the heading. No time is written on it.', threads: ['m1'] },
+  { room: 2, dx: .1, dz: 1.15, n: 'Unfold the military survey', kind: 'obs', id: 'op-briefing', area: 'briefing', text: 'Two chairs pushed back from the table. Two field kits hang on their hooks. That could mean they left without them, or that these are spares.', threads: ['m1'] },
+  { room: 2, dx: -5.45, dz: -2.65, n: 'Station map', kind: 'map' },
 ];
 
 export const PLACES = {
@@ -58,6 +58,8 @@ export const PLACES = {
 };
 
 export const MESSAGES = {
+  erina: {from:'Erina · Operator 44367', kind:'WNCORE internal network', title:'Local connection established', body:'010? Did you arrive already?', replies:[['where','Where the hell are you?']]},
+  erina_where: {from:'Erina · Operator 44367', kind:'Local network', title:'Station relay', body:'What do you mean? We’re waiting for you at the station.\n\nSignal source · Inside the relay station.'},
   hq_missing: {
     from: 'WNCORE HQ', kind: 'HQ instruction', title: 'Missing operators',
     body: 'What? All four missing? That can’t be. We spoke to them three hours ago. They should have been waiting for you at the station. Check the surrounding buildings and report back, 010.',

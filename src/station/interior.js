@@ -19,7 +19,25 @@ const purl = k => new URL('../../assets/game/props/' + k + '.png', import.meta.u
 
 const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? 'furniture/' : 'interior/') + k + '.png', import.meta.url).href;
 
-export function createInterior(T, sc, IX, IZ, sol) {
+// Painted seats have no layout boxes. Keep the foot blocking region smaller
+// than the armrests so the player can still approach the nearby desks.
+export function relayFootprints(items) {
+  const boxes = [];
+  for (const it of items) {
+    const size = it.solid || ({
+      office_chair: [.46, .46],
+      folding_chair: [.46, .46],
+      lantern: [.22, .22]
+    })[it.k];
+    if (!size) continue;
+    boxes.push({ x: it.x, z: it.z, rx: size[0], rz: size[1] });
+    // The open steel door projects more than a metre past the rack face.
+    if (it.k === 'rack_open') boxes.push({ x: it.x - 1.15, z: it.z + 1.62, rx: .28, rz: .67 });
+  }
+  return boxes;
+}
+
+export function createInterior(T, sc, IX, IZ, sol, yard) {
   const { DEFS, ROOMS } = LAYOUT;
   fitDefs(DEFS);
   Object.assign(DEFS, FURN_DEFS);
@@ -63,13 +81,13 @@ export function createInterior(T, sc, IX, IZ, sol) {
   const rooms = [0, 1, 2].map(() => { const g = new T.Group(); g.position.set(IX, 0, IZ); g.visible = false; sc.add(g); return g; });
   const built = [false, false, false], S = [[], [], []], FX = [[], [], []], MATS = [[], [], []], RIGS = [null, null, null];
   const baseRgb = ROOMS.map(r => [((r.tint >> 16) & 255) / 255, ((r.tint >> 8) & 255) / 255, (r.tint & 255) / 255]);
-  const solid = (i, x, z, rx, rz) => S[i].push({ x: IX + x, z: IZ + z, rx, rz });
   const key = new T.PointLight(0xffc880, 0, 20, 1.2), acc = new T.PointLight(0x66ff99, 0, 9, 1.2);
   key.position.set(IX, 4.6, IZ); acc.position.set(IX, 2, IZ); sc.add(key, acc);
   let cur = -1;
 
   const keyPower = new T.Color(), accentPower = new T.Color();
-  let clock;
+  let clock, cursor;
+  const accountLights = [];
   const mkSprite = (R, it, tint, mats) => {
     const d = DEFS[it.k], W = d.W, H = W * d.h / d.w, flip = !!it.flip;
     if(R===rooms[0] && it.k==='wall_clock'){
@@ -78,7 +96,7 @@ export function createInterior(T, sc, IX, IZ, sol) {
     }
     const equipment=R===rooms[1];
     const model=equipment ? it.k : R===rooms[2] && briefingChair(it);
-    const geometry=model && relayGeometry(T,model,flip,true);
+    const geometry=model && !it.k.startsWith("window_") && relayGeometry(T,model,flip,true);
     if (geometry) {
       const material = relayMaterial(T,atlas,tint,key.position,keyPower,acc.position,accentPower,true);
       const mesh = new T.Mesh(geometry,material);
@@ -86,11 +104,22 @@ export function createInterior(T, sc, IX, IZ, sol) {
       mesh.position.set(it.x,it.y || 0,it.z); mesh.visible=atlasReady;
       if (!atlasReady) waiting.push(mesh);
       mats.push(material);
+      if (model === 'rack_closed') {
+        // Four simultaneous sign-ins. The housings face the aisle (+Z).
+        const lamp = new T.PlaneGeometry(.18, .075);
+        for (let row = 0; row < 4; row++) {
+          const light = new T.Mesh(lamp, new T.MeshBasicMaterial({color:0x99f8c4, fog:false}));
+          light.position.set(-.49, .65 + row * .73, .805);
+          mesh.add(light);
+          accountLights.push(light);
+        }
+      }
       contactShadow(T,R,it,d); R.add(mesh); return mesh;
     }
     const m = new T.SpriteMaterial({ map: tex(it.k, flip), alphaTest: .4, transparent: false, fog: false, color: tint });
     if (mats) mats.push(m);
     const s = new T.Sprite(m);
+    s.name = it.k;
     s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
     if (it.layer == 'floor') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -10; }
@@ -102,6 +131,17 @@ export function createInterior(T, sc, IX, IZ, sol) {
     tex(it.k, flip, () => { s.visible = true; });
     if (it.top) { s.position.x += 1.6; s.position.y += 1.306; s.position.z += 1.6; }   // same spot on screen, nearer than the furniture it rests on
     contactShadow(T, R, it, d);
+    if (it.k === 'whiteboard') {
+      // Apply the same shear as the board to the operator's hand-drawn route.
+      s.add(inkLayer(T, s, d, 356, 327, drawBriefing));
+    } else if (it.k === 'desk_monitors') {
+      s.add(inkLayer(T, s, d, 595, 405, drawTransmission));
+      cursor = inkLayer(T, s, d, 595, 405, g => {
+        g.fillStyle = '#fff0a6';
+        g.fillRect(454, 62, 9, 4);
+      });
+      s.add(cursor);
+    }
     R.add(s); return s;
   };
   const mkGlow = (R, g) => {
@@ -119,6 +159,11 @@ export function createInterior(T, sc, IX, IZ, sol) {
   // interaction points on the accessible edge, and seat the art separately.
   const supplyArt = {
     water_bottle: [-.18, 1.39, .83],
+    instant_noodles: [1.15, .84, .74],
+    soda_can:     [-.16, 0, .68],
+    snack_bar:    [0, 0, .72],
+    energy_drink: [-.27, .96, .74],
+    tinned_food:  [0, 0, .77],
     sandwich:     [1.13, .20, .76],
     juice_carton: [ .61, 2.03, .82],
     milk_carton:  [-1.3,   0, .80],
@@ -154,12 +199,11 @@ export function createInterior(T, sc, IX, IZ, sol) {
   const build = i => {
     for (const p of PROPS[i]) PS[i].push(mkProp(rooms[i], p));
     built[i] = true; const r = ROOMS[i], R = rooms[i];
-    for (const it of r.items) { mkSprite(R, it, r.tint, MATS[i]); if (it.solid) solid(i, it.x, it.z, it.solid[0], it.solid[1]);
-      else if (i === 2 && briefingChair(it)) solid(i, it.x, it.z, .42, .42);
-      else if (i === 2 && it.k === 'lantern') solid(i, it.x, it.z, .22, .22); }
+    for (const it of r.items) mkSprite(R, it, r.tint, MATS[i]);
+    S[i] = relayFootprints(r.items).map(b => ({ ...b, x: IX + b.x, z: IZ + b.z }));
     for (const g of r.glows || []) FX[i].push(mkGlow(R, g));
     const halfWidth = LAYOUT.T * 1.5; // Three tiles across.
-    RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i), halfWidth, halfWidth);
+    RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i), halfWidth, halfWidth, yard);
   };
 
   // preload every interior image shortly after start so the first entry never pops in
@@ -200,6 +244,11 @@ export function createInterior(T, sc, IX, IZ, sol) {
       if (cur < 0) return;
       const env = imood && imood.env;
       if(cur===0 && clock) clock.setHour(env?.time?.hour);
+      if (cur === 0 && cursor) cursor.visible = t % 1.1 < .65;
+      if (cur === 1) {
+        const pulse = t % 4 < .42;
+        for (const light of accountLights) light.material.color.setHex(pulse ? 0xffcd75 : 0x599a82);
+      }
       const mood = imood && imood.mood;
       for (const e of PS[cur]) if (!gone.has(e.p.id)) e.gm.opacity = e.glow*(.35 + .25 * Math.sin(t * 3 + e.ph));
       for (const f of FX[cur]) {
@@ -263,4 +312,74 @@ function mountClock(T,room,it,tint,mats){
   }
   setHour(0);
   return {mesh,setHour};
+}
+
+// These overlays are painted in the source artwork's coordinates so their
+// perspective stays aligned at every zoom. A sprite's scale is inherited.
+function inkLayer(T, parent, def, w, h, paint) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  paint(c.getContext('2d'));
+  const map = new T.CanvasTexture(c);
+  fitTexture(map, def);
+  const layer = new T.Sprite(new T.SpriteMaterial({
+    map, transparent:true, fog:false, depthWrite:false, depthTest:parent.material.depthTest
+  }));
+  layer.center.copy(parent.center);
+  layer.renderOrder = parent.renderOrder + .1;
+  return layer;
+}
+
+function drawTransmission(g) {
+  // The operator's last unsent dispatch on the screen beside the graph.
+  g.transform(1, -.215, 0, 1, 382, 46);
+  g.fillStyle = '#082231';
+  g.fillRect(0, 0, 94, 58);
+  g.fillStyle = '#ffc27e';
+  g.font = 'bold 17px monospace';
+  g.fillText('010', 5, 16);
+  g.fillStyle = '#81cee0';
+  for (const [x, y, w] of [[5,23,32],[41,23,45],[5,32,18],[27,32,29],[59,32,9],[5,41,47]]) {
+    g.fillRect(x,y,w,4);
+  }
+}
+
+function drawBriefing(g) {
+  // Grease pencil on the survey board. The two crossed ends also appear
+  // in the optional table note. Leave the dry marker and magnets uncovered.
+  g.transform(1,-.115,0,1,31,72);
+  g.lineCap = g.lineJoin = 'round';
+  const ink = '#342f2abb', red = '#8f2f20d5';
+  function line(color, weight, ...points) {
+    g.strokeStyle = color; g.lineWidth = weight;
+    g.beginPath();
+    for (const [x,y] of points) g.lineTo(x,y);
+    g.stroke();
+  }
+  g.font = 'italic bold 29px monospace';
+  g.fillStyle = ink;
+  g.fillText('88.7',8,31);
+  line(ink,4,[5,40],[76,37]);
+  line(ink,3,[8,47],[57,44]);
+  // The ridge and sea, sketched in a few uneven passes.
+  line(ink,5,[9,132],[32,116],[63,111],[97,68],[108,70],[127,43],[155,83],[172,75],[196,105],[227,112],[243,151],[287,169]);
+  line(ink,3,[43,119],[69,110],[93,87],[106,96],[126,56],[135,93],[145,89]);
+  line(ink,3,[202,193],[223,188],[237,193],[256,192],[267,198],[281,196]);
+  line(ink,3,[246,205],[265,211],[285,207]);
+  // Radio mast on the western slope.
+  line(ink,4,[34,114],[48,63],[58,110]);
+  line(ink,4,[33,81],[61,80]);
+  line(ink,3,[41,87],[54,99],[36,109]);
+  g.setLineDash([10,9]);
+  line(red,5,[36,138],[79,145],[94,127],[128,117],[150,130],[198,134],[217,158]);
+  g.setLineDash([]);
+  for (const [x,y] of [[36,138],[217,158]]) {
+    line(red,7,[x-10,y-12],[x+10,y+10]);
+    line(red,6,[x-12,y+11],[x+11,y-11]);
+  }
+  // Four crew marks and the inbound assignment.
+  for (let i=0;i<4;i++) line(ink,5,[13+i*13,181],[17+i*13,207]);
+  line(red,4,[79,190],[112,188],[102,182]);
+  g.fillStyle = red;
+  g.fillText('010',121,200);
 }

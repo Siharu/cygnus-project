@@ -7,23 +7,27 @@ const S = (k, x, z, r) => P(k, x, z, { solid: [r, r] });           // standing, 
 const W = (k, x, z, y) => P(k, x, z, { y, layer: 'wallart' });     // fixed to a wall
 const T = (k, x, z, y) => P(k, x, z, { y, top: 1 });               // on a table, desk or shelf
 export const FURN = {
-  // operator's cottage: lived in, left mid-meal (table already has 4 painted chairs)
+  // The painted cottage table already includes two cups and a plate.
   cottage: [
-    T('plate', -.3, -.1, 1.45), T('bowl', .8, .2, 1.45), T('cup_tin', .1, .6, 1.45), T('book_open', .5, -.6, 1.45),
-    S('drawer_unit_se_closed', -4.7, -1.2, .7), T('kettle', -4.7, -1.5, 1.55), T('plate_stack', -4.6, -.8, 1.55),
-    P('water_jug', -2.6, -3.5, {}), P('pot_lidded', -4.4, -2.6, {}), P('books_stack', 4.7, .9, {}),
-    W('lamp_wall_back_on', 4.0, -5.4, 3.0), W('switch_wall_left_on', -5.4, 1.0, 2.2),
+    W('lamp_wall_back_on', -2.8, -5.4, 3.05),
+    W('lamp_wall_back_on', 5.3, -5.4, 3.05),
+    P('book_open', 4.3, -1.4), P('books_stack', 4.85, -1.5),
+    P('water_jug', -6.2, .7, { flag:'waterStored' }),
+    P('bowl', -5.43, -2.8, { flag:'meal' }),
+    P('bowl', -4.68, -2.8, { flag:'meal' }),
+    P('box_card_open', .38, -1.27, { flag:'bedClaimed' }),
   ],
   booth: [
-    S('drawer_unit_sw_closed', 4.5, -4.4, .65), T('lamp_desk_sw_on', 4.5, -4.4, 1.65), T('ledger', -3.9, -1.0, 1.7), T('pen_and_pencil_cup', -4.2, -2.0, 1.7),
-    P('box_card_closed', 4.5, -2.0, {}), P('papers_loose', -1.8, .8, {}), W('fuse_box_left_closed', -5.4, -3.6, 2.2), W('outlet_wall_left', -5.4, 1.4, .9),
+    S('drawer_unit_sw_closed', 4.35, .75, .7), T('lamp_desk_sw_on', 4.35, .75, 1.65),
+    P('box_card_closed', 4.45, 2.35, {solid:[.54,.54]}), P('papers_loose', -1.8, .8, {}),
+    W('outlet_wall_left', -5.4, 1.4, .9),
   ],
   wtower: [
     W('valve_wheel_back', 4.3, -4.8, 2.2), W('conduit_straight_back', -2.2, -4.8, 3.9), W('junction_box_left', -4.8, -3.4, 2.5),
     P('hose_coil', .4, 1.8, {}), S('barrel_metal_olive', 3.9, .2, .5), P('wrench', 1.4, 1.2, {}),
   ],
   shed: [
-    T('toolbox_open', -3.3, -1.1, 1.7), T('hammer', -3.6, -2.4, 1.7), P('crowbar', -.9, -.8, { prop: 1, id: 'shed_crowbar', W: 1.35 }),
+    P('crowbar', -.9, -.8, { prop: 1, id: 'shed_crowbar', W: 1.35 }),
     S('barrel_metal_rust', 4.0, .0, .5), P('extension_cord_coil', 1.7, -2.0, {}),
     P('crate_wood_closed', 3.4, 2.9, { solid: [1.0, 1.0], id: 'shed_crate' }), P('spare_parts_pile', 1.0, 3.6, {}), W('fuse_box_left_open', -4.7, 1.4, 2.3), W('lamp_wall_left_on', -4.7, -.5, 3.0),
   ],
@@ -35,11 +39,11 @@ export const FURN = {
     S('crate_wood_open', 3.6, 3.0, 1.0), P('box_card_open', -3.8, .8, {}), P('binder_stack', -4.4, 1.6, {}), P('cup_tin', 1.3, 1.2, {}), W('lamp_wall_left_off', -5.1, .4, 2.8),
   ],
   ruin: [
-    P('chair_wood_ne', -1.6, -3.2, {}), P('crockery_set', -3.8, 2.4, {}), P('papers_loose', -1.4, -3.8, {}), S('barrel_metal_rust', 4.6, -1.8, .5), P('box_card_open', 1.6, 3.6, {}),
+    P('chair_wood_ne', -1.1, -3.2, {solid:[.55,.55]}), P('crockery_set', -3.8, 2.4, {}), P('papers_loose', -1.4, -3.8, {}), S('barrel_metal_rust', 4.6, -1.8, .5), P('box_card_open', 1.6, 3.6, {}),
   ],
   // relay tower rooms 0 control, 1 equipment, 2 briefing
   0: [
-    S('cabinet_wood_sw_closed', 2.4, -5.9, .9), T('lamp_desk_sw_on', -1.6, -5.2, 1.7), T('clipboard', .9, -4.9, 1.7), P('binder_stack', -3.4, -1.8, {}),
+    S('cabinet_wood_sw_closed', 2.4, -5.9, .9), P('binder_stack', -3.4, -1.8, {}),
     P('papers_loose', 1.0, 2.6, {}), S('box_card_closed', -3.0, 5.6, .7), W('fuse_box_back_closed', 1.8, -6.9, 3.4), W('switch_wall_left_on', -6.9, 3.0, 2.2),
   ],
   1: [

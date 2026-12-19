@@ -1,3 +1,4 @@
+import { windowView, fitGlass } from './window_view.js';
 // ===== A DIFFERENT SKY — INTERIOR MOOD & WINDOW LIGHT (Agent 5) =====
 // Connects all 10 interiors (relay rooms 0-2 + 7 hub buildings) to the shared ENV state:
 //   - Per-window light (pane tint + glow, sheared floor beam, volumetric shaft, cloud shadows,
@@ -235,8 +236,8 @@ export function computeWindowLight(env, win, t = 0, out = _winOut) {
   const beamLength = clamp((baseLen + sunsetBoost) * rainShorten * (0.78 + 0.16 * sizeH), 1.6, 7.2);
 
   // Volumetric shaft opacity (subtle diagonal air rays in clear/sunset sun & bright moon, vanishes in flat rain unless flashing)
-  const directShaft = clearDirect * (1 - overcastFlat * 0.9) * (0.65 + 0.75 * lowSunK) * (nightK > 0.5 ? 0.52 : 1.0);
-  const shaftOpacity = clamp(directShaft * 0.15 * kindMul + flash * 0.18, 0, 0.28);
+  const directShaft = smoothstep(.01,.38,dotFace) * clearDirect * (1 - overcastFlat) * (1 - rain) * (0.65 + 0.75 * lowSunK) * (nightK > 0.5 ? 0.52 : 1.0);
+  const shaftOpacity = clamp(directShaft * 0.32 * kindMul + flash * 0.18, 0, 0.28);
 
   // Normal-blended pane tint (darkens daytime-painted window art at night/rain, warms at sunset)
   const pt = out.paneTint;
@@ -793,7 +794,7 @@ function makeQuadGeo(T) {
  * volumetric shafts, doorway spill, optional open-roof sky pool, and shared dust motes to a room group.
  * Zero Three.js lights are created.
  */
-export function buildInteriorMoodRig(T, group, desc, halfX, halfZ) {
+export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
   if (!T || !group || !desc) return null;
   const A = getSharedAssets(T);
   const wins = Array.isArray(desc.windows) ? desc.windows : [];
@@ -837,9 +838,10 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ) {
     }
 
     // 2. Normal-blended pane tint (cools/darkens daytime-painted windows at night/rain, warms at sunset)
+    const view = yard && windowView(T, yard, desc.id, w);
     const paneTex = w.kind === 'boarded' ? A.paneBoarded : A.paneGlass;
     const tintMat = new T.MeshBasicMaterial({
-      map: paneTex,
+      map: view ? view.map : paneTex,
       color: new T.Color(0.5, 0.6, 0.8),
       transparent: true,
       opacity: 0.25,
@@ -851,8 +853,14 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ) {
     tintMesh.position.set(offX + inX * 0.02, wy, offZ + inZ * 0.02);
     tintMesh.rotation.y = rotY;
     tintMesh.renderOrder = -6.55;
+    // Draw through holes in broken walls before opaque wall sprites and furniture.
+    if (view && w.kind === "opening") {
+      tintMat.transparent = false;
+      tintMesh.renderOrder = -8;
+    }
     tintMesh.frustumCulled = false;
     group.add(tintMesh);
+    if (view) fitGlass(group, w, view, tintMesh);
 
     // 3. Additive pane glow (sun/moon/lightning luminosity through window opening)
     const glowMat = new T.MeshBasicMaterial({
@@ -871,11 +879,12 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ) {
     glowMesh.renderOrder = -6.48;
     glowMesh.frustumCulled = false;
     group.add(glowMesh);
+    if (view) glowMesh.visible = false;
 
     // 4. Rain streaks on glass (only when hasGlass !== false; hidden at quality tier 0)
     let rainMesh = null;
     let rainUniforms = null;
-    if (w.hasGlass !== false) {
+    if (!view && w.hasGlass !== false) {
       rainUniforms = {
         uTime: { value: 0 },
         uRain: { value: 0 },
@@ -940,9 +949,10 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ) {
     winRigs.push({
       def: w,
       wx, wy, wz, sw, sh, inX, inZ, tx, tz,
+      maxReach: desc.id === 'cottage' ? 5.6 : Infinity,
       wallHalfWidth: isBackWall ? halfX : halfZ,
       cardMesh,
-      tintMesh, tintMat,
+      tintMesh, tintMat, view,
       glowMesh, glowMat,
       rainMesh, rainUniforms,
       beamMesh, beamGeo, beamMat,
@@ -1067,10 +1077,15 @@ export function updateInteriorMoodRig(rig, env, mood, t) {
     // 2. Normal-blended pane tint
     wr.tintMat.color.setRGB(wl.paneTint[0], wl.paneTint[1], wl.paneTint[2]);
     wr.tintMat.opacity = wl.paneTintAlpha;
+    if (wr.view) {
+      wr.view.paint(env,t);
+      wr.tintMat.color.setRGB(1,1,1);
+      wr.tintMat.opacity = 1;
+    }
 
     // 3. Additive pane glow
     wr.glowMat.color.setRGB(cr, cg, cb);
-    wr.glowMat.opacity = clamp(wl.intensity * (wr.def.card ? 0.62 : 0.48), 0.04, 0.82);
+    wr.glowMat.opacity = wl.intensity * .065 + wl.flash * .45;
 
     // 4. Rain streaks on glass (disabled when quality tier == 0)
     if (wr.rainMesh && wr.rainUniforms) {
@@ -1088,7 +1103,7 @@ export function updateInteriorMoodRig(rig, env, mood, t) {
     // 5. Dynamic sheared floor beam trapezoid
     const halfW = wr.sw * 0.52;
     const farHalfW = halfW * 1.18;
-    const len = floorBeamReach(wr.def, wr.wallHalfWidth, wl);
+    const len = Math.min(wr.maxReach, floorBeamReach(wr.def, wr.wallHalfWidth, wl));
     const shear = wl.beamShear * len;
     const nOff = 0.22; // start just inside the wall baseboard
     const nx0 = wr.wx + wr.inX * nOff - wr.tx * halfW;
@@ -1108,14 +1123,14 @@ export function updateInteriorMoodRig(rig, env, mood, t) {
     bp.needsUpdate = true;
 
     wr.beamMat.color.setRGB(cr, cg, cb);
-    wr.beamMat.opacity = clamp(wl.beamIntensity * 0.44, 0.02, 0.62);
+    wr.beamMat.opacity = clamp(wl.beamIntensity * (wl.shaftOpacity > 0.015 ? 0.44 : 0.09), 0.02, 0.62);
 
     // 6. Volumetric air shaft from window pane down into the floor beam
     const showShaft = wl.shaftOpacity > 0.015;
     wr.shaftMesh.visible = showShaft;
     if (showShaft) {
       const shHalf = wr.sw * 0.44;
-      const shLen = len * 0.78;
+      const shLen = len;
       const shShear = wl.beamShear * shLen;
       const sp = wr.shaftGeo.attributes.position;
       sp.setXYZ(0, wr.wx + wr.inX * 0.14 - wr.tx * shHalf, wr.wy + wr.sh * 0.25, wr.wz + wr.inZ * 0.14 - wr.tz * shHalf);

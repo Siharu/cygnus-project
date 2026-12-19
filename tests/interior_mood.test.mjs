@@ -233,3 +233,12 @@ test('a new moon gives less doorway light than a half moon', () => {
   const spill = illum => computeRoomMood({ ...env, moon: { ...env.moon, illum } }, room).doorSpillOpacity;
   assert.ok(spill(0) < spill(0.5));
 });
+
+test('cottage shafts follow window exposure and fade in rain', () => {
+  const win = getInteriorEnv(9, 'cottage').windows[0];
+  const opacity = (hour, weather) => computeWindowLight(makeEnv(hour, weather), win, 10).shaftOpacity;
+  const morning = opacity(7, 'clear');
+  assert.ok(morning > 0.015);
+  assert.equal(opacity(12, 'clear'), 0);
+  assert.ok(opacity(7, 'rain') < morning);
+});

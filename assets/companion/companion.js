@@ -27,7 +27,7 @@
 
 import { loadShuFrames } from './companion_assets.js';
 import { createBrainDriver } from './brain_driver.js';
-import { separate } from './nav.js';
+import { separate, moveAlong } from './nav.js';
 import { USE_3D, loadGLB, stubFrames, createRig, yawOfDir } from './model3d.js';
 
 const MODEL_URL = new URL('./final/shu.glb', import.meta.url).href;
@@ -109,7 +109,11 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
       ctx.col(tmp, RADIUS); ctx.clamp(tmp);
       if (Math.hypot(tmp.x - bx, tmp.z - bz) < 0.05) { best = { x: tmp.x, z: tmp.z }; break; }
     }
-    if (ctx.pinned) best = { x: P.x, z: P.z }; // shut in a room: exactly on its spot
+    if (ctx.pinned) {
+      best = { x: P.x, z: P.z };
+      ctx.col(best, RADIUS);
+      ctx.clamp(best);
+    }
     if (!best) { tmp.x = P.x + 1.2; tmp.z = P.z - 1.2; ctx.col(tmp, RADIUS); ctx.clamp(tmp); best = { x: tmp.x, z: tmp.z }; }
     c.x = best.x; c.z = best.z; sp = 0; detour = null; blockedT = stuckT = 0;
     dir = viewDir = dirOf(P.x - c.x, P.z - c.z);
@@ -176,11 +180,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
 
   // one collision-aware step; returns how far we actually got along (ux,uz)
   function step(ctx, ux, uz, speed, dt) {
-    tmp.x = c.x + ux * speed * dt; tmp.z = c.z + uz * speed * dt;
-    ctx.col(tmp, RADIUS); ctx.clamp(tmp);
-    const mx = tmp.x - c.x, mz = tmp.z - c.z;
-    c.x = tmp.x; c.z = tmp.z;
-    return mx * ux + mz * uz;
+    return moveAlong(c, tmp, ux, uz, speed * dt, RADIUS, ctx);
   }
 
   // when blocked, find which sidestep gets us furthest
@@ -203,8 +203,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     if (!(dt > 0)) return;
     const P = ctx.P;
     if (!placed || ctx.zone !== zone) { zone = ctx.zone; place(ctx); }
-    // Optional utility AI brain mode (?brain) — old state machine stays intact when off
-    if (ctx.brain && !ctx.pinned) {
+    if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: hx, z: hz }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
       if (res.sep.x || res.sep.z) { tmp.x = c.x + res.sep.x; tmp.z = c.z + res.sep.z; ctx.col(tmp, RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
@@ -213,6 +212,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
       let hop = 0, breathe = 1, pick = null;
       if (res.moveDir && res.wantSpeed > 0.2) {
         mode = 'move'; sp += (res.wantSpeed - sp) * Math.min(1, dt * 8);
+        if (res.path.length > 1) sp = Math.min(sp, res.wantSpeed);
         step(ctx, res.moveDir.x, res.moveDir.z, sp, dt);
         hx += (res.moveDir.x - hx) * Math.min(1, dt * 10); hz += (res.moveDir.z - hz) * Math.min(1, dt * 10);
         dir = dirOf(hx, hz);

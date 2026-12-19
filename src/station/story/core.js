@@ -169,6 +169,12 @@ export function ensureV4(s) {
     ...(Number.isFinite(v.coldExposure) && v.coldExposure > 0 ? { coldExposure: v.coldExposure } : {}),
     ...(Number.isFinite(v.coldRest) && v.coldRest > 0 ? { coldRest: c01(v.coldRest, 0) } : {}),
     ...(warn ? { warn } : {}),
+    ...(Number.isFinite(v.hp) ? { hp: Math.max(1, Math.min(100, v.hp)) } : {}),
+    ...(Number.isFinite(v.hp) && v.hp < 100 &&
+      ['Bruised', 'Sprained', 'Injured arm', 'Bleeding', 'Exhausted'].includes(v.wound)
+      ? { wound: v.wound } : {}),
+    ...(Number.isFinite(v.safeUntil) && v.safeUntil > s.play
+      ? { safeUntil: Math.min(s.play + 9, v.safeUntil) } : {}),
   };
   return s;
 }
@@ -385,6 +391,8 @@ export function createStory(state = fresh(), on = () => {}) {
   function reply(msgId, key, connected) {
     const m = S.msgs.find(m => m.id === msgId), r = m?.replies?.find(r => r[0] === key);
     if (!r || m.answered) return null;
+    // The terminal can answer directly, without opening the receiver first.
+    if (S.flags.chapterOne) m.read = true;
     m.answered = key;
     const d = draft({ type: 'reply', title: 'Reply: ' + m.title, observation: r[1], replyTo: msgId, replyKey: key });
     transmit(d.id, connected); return d;

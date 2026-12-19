@@ -198,3 +198,49 @@ test('station and city calls persist through interruption and close only on ackn
   }
   assert.ok(s.S.flags.fieldReport);
 });
+
+test('solo chapter leads through both animal checks to Erina’s local transmission', async () => {
+  const { careMenu } = await import(url(read('chapter.js')));
+  const s = core.createStory();
+  s.flag('chapterOne');
+  toChoice(s);
+  for (const k of ['stationReport','barking','bimoOut','bimoOutside','wtower','wtch','survey','mapSeen','beyond','encounter','escaped','cityCall']) s.flag(k);
+  s.receive('hq_missing');
+  s.reply('hq_missing', 'who', true);
+  run(s, 15);
+  const answer = s.S.msgs.find(m => m.id.startsWith('hq_missing_'));
+  assert.ok(answer);
+  answer.read = true;
+  s.S.taken.push('tool:crowbar');
+  const objective = () => G.guide(s.S, { map:0, room:0 });
+  assert.ok(!s.S.flags.chosen);
+  for (const name of ['Bimo','Shu']) {
+    for (const verb of ['Inspect','Feed','Comfort']) {
+      assert.equal(objective().text, verb + ' ' + name + '.');
+      careMenu(s, { sfx(){}, toast(){} }, name, () => {}).actions[0][1]();
+    }
+    assert.ok(s.S.flags['checked' + name]);
+  }
+  s.receive('erina');
+  assert.match(objective().text, /Erina/);
+  s.reply('erina','where',true);
+  run(s,15);
+  const reply = s.S.msgs.find(m => m.id === 'erina_where');
+  assert.match(reply.body, /waiting for you/);
+  reply.read = true;
+  assert.equal(objective().title, 'Locate the transmission source');
+});
+
+test('injury survives a save and clears when the Drifter claims his bunk', async () => {
+  const { homeAction } = await import(url(read('chapter.js')));
+  const s = core.createStory();
+  Object.assign(s.S.vit, { hp:32, wound:'Bleeding', safeUntil:s.S.play + 2 });
+  const saved = core.createStory(JSON.parse(JSON.stringify(s.S)));
+  assert.equal(saved.S.vit.wound, 'Bleeding');
+  assert.equal(saved.S.vit.hp, 32);
+  assert.equal(saved.S.vit.safeUntil, saved.S.play + 2);
+  assert.ok(homeAction(saved, { say(){} }, 'Bed'));
+  assert.ok(saved.S.flags.bedClaimed);
+  assert.equal(saved.S.vit.hp, 100);
+  assert.equal(saved.S.vit.wound, null);
+});
