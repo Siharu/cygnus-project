@@ -13,7 +13,7 @@ import { createObsedia } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
-import { chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu } from './chapter.js';
+import { observeSkyline, recordPursuit, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu } from './chapter.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
@@ -117,6 +117,7 @@ export function createGame(api) {
     },
 
     // ---------- the world asks the story ----------
+    interactionLabel: q => traceAction(S(), q.id) || (q.kind === 'obs' ? q.n : 'Use: ' + q.n),
     roomPoints: i => ROOM_POINTS.filter(p => p.room === i),
     leadTime() { return scouting?.intro ? 7 - scouting.t : 7; },
     leadWaiting() { return !!scouting?.waiting; },
@@ -170,6 +171,7 @@ export function createGame(api) {
     },
     interact(q) {
       const f = S().flags;
+      if (q.kind === 'obs' && traceSignal(story, api, q.id, game.mark)) return;
       if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark)) return;
       if (f.chapterOne && q.kind === 'relay' && !f.survey) return api.say(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
@@ -285,9 +287,9 @@ export function createGame(api) {
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
       if (to === 3 && S().flags.chapterOne && !S().flags.beyond) api.say('Drifter', 'What the… a city? How? This was supposed to be a deserted island. The station’s only here because the military used it during the last Great War.');
-      if (to === 3) { story.place('city', 'visited', { source: 'Seen from the overlook' }); story.flag('beyond'); story.record({ id: 'sighting', cat: 'Places', title: 'Lights below the overlook', text: 'From the cliff there are buildings and lights where the station map shows forest.', location: 'city', threads: ['m2'] }); }
+      if (to === 3) observeSkyline(story, api.weather?.starlight > .5);
       if (to === 2) { if (S().companion === 'Bimo') beat('hesitate','Bimo plants his paws at the foot of the rope. He keeps looking back.'); story.flag('beyond'); story.flag('cityVisited'); }
-      if (to === 1 && 'OP-12' in S().done) api.say('Next chapter', 'The way on leads through these trees. That chapter has not been written into the game yet.');
+      if (to === 1 && (S().flags.chapterOne ? S().flags.signalTraced : 'OP-12' in S().done)) api.say('Next chapter', 'The way on leads through these trees. That chapter has not been written into the game yet.');
       dirty = true;
     },
     scout() {
@@ -306,6 +308,7 @@ export function createGame(api) {
       blackRain(dt, a);
       const f = S().flags;
       if (f.chapterOne && !a.busy && !a.open && !ui.screen && !radio.isOpen && !introEnd) {
+        if (f.escaped && f.treeLine && !f.pursuitLogged) recordPursuit(story);
         if (a.map === 0 && a.room < 0 && !f.barking && S().msgs.some(m => m.id.startsWith('hq_missing_') && m.read)) {
           story.flag('barking'); dirty = true; callT = 0;
           api.toast('Didn’t know they had a dog. Sounds like the shed. Wonder if it’s friendly.');
@@ -316,7 +319,12 @@ export function createGame(api) {
         if (f.checkedShu && f.checkedBimo && f.cityCall && !S().msgs.some(m => m.id === 'erina')) story.receive('erina');
         if (a.map === 2 && !f.encounter && api.cityOrigin()) {
           const z = a.z - api.cityOrigin().z;
-          if (z > -180 && !f.street) { story.flag('street'); api.toast('Streetlights. Somebody’s keeping the grid alive.'); }
+          if (z > -180 && !f.street) {
+            story.flag('street');
+            const dark = api.weather?.starlight > .5;
+            story.flag('streetDark', dark);
+            api.toast(dark ? 'Every streetlamp is out. I can hear my boots across the square.' : 'Streetlights. Somebody’s keeping the grid alive.');
+          }
           else if (z > -95 && !f.steps) { story.flag('steps'); api.distantSteps(); api.toast('Footsteps, somewhere down the street.'); }
           else if (z > -38 && !f.doorSound) { story.flag('doorSound'); api.sfx('impact',.65); api.toast('A door slams. Something moves behind an upstairs window.'); }
         }

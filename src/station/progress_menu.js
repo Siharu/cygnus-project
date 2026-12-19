@@ -4,7 +4,7 @@ import { profile } from './progression.js';
 import { paintBadge, animateInk } from './field_art.js';
 
 const inks = ['#c48f76','#adaf88','#8fa6a1','#b6aaa0'];
-const labels = ['Hits landed','Seconds in rain','Places visited','Husk notes'];
+const labels = ['Hits landed','Field routines','Places visited','Husk notes'];
 
 function skillRow(row,i) {
   const segments = Array.from({length:4}, (_,step) => {
@@ -16,7 +16,7 @@ function skillRow(row,i) {
     <div>
       <div class="skill-caption">${row.name}<strong>${row.title}</strong></div>
       <div class="rank-track" role="meter" aria-label="${row.name}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${row.score*4}" aria-valuetext="${row.title}">${segments.join('')}</div>
-      <div class="skill-count">${labels[i]} <b>${row.value}</b>${row.next ? '' : '<span>Max rank</span>'}</div>
+      <div class="skill-count">${labels[i]} <b>${i === 1 ? row.routines : row.value}</b>${row.next ? '' : '<span>Max rank</span>'}</div>
     </div>
   </div>`;
 }

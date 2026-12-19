@@ -1,3 +1,4 @@
+import { traceAction, traceSignal } from '../src/station/story/chapter.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStory, migrate } from '../src/station/story/core.js';
@@ -74,8 +75,29 @@ test('save labels reflect pet care and local radio progress even once numbered o
   s.tick(8);
   s = reload(s);
   assert.equal(saveObjective(s.S, OBJECTIVES), 'Incoming reply');
+  assert.equal(traceAction(s.S,'op-control'),null);
   s.S.msgs.find(m => m.id === 'erina_where').read = true;
   assert.equal(saveObjective(s.S, OBJECTIVES), 'Locate the transmission source');
+  let commit, edits = 0;
+  const api = {sfx(){},say(){},prompt(title,text,label,action){commit=action;}};
+  const inspect = id => traceSignal(s,api,id,()=>edits++);
+  assert.equal(guide(s.S,outside).target.room,0);
+  assert.equal(inspect('op-equipment'),false);
+  assert.ok(inspect('op-control'));
+  s = reload(s); // dismiss without confirming
+  assert.ok(inspect('op-control'));
+  commit(); commit();
+  s = reload(s);
+  assert.equal(guide(s.S,outside).target.room,1);
+  assert.equal(inspect('op-control'),false);
+  assert.ok(inspect('op-equipment'));
+  commit(); commit();
+  s = reload(s);
+  assert.equal(edits,2);
+  assert.equal(s.S.notes.filter(n=>n.id.startsWith('local-')).length,2);
+  assert.equal(saveObjective(s.S,OBJECTIVES),'Chapter 1 complete');
+  assert.equal(guide(s.S,outside).target,null);
+  assert.equal(inspect('op-equipment'),false);
   s.flag('chapterOne', false);
   assert.equal(saveObjective(s.S, OBJECTIVES), 'Act one complete');
 });

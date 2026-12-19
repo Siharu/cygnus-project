@@ -99,6 +99,11 @@ const ZONES=[
  {m:'s',r:[-16,4.5,-7,13.6],soft:1.8,n:1.6},
  {m:'p',r:[-15,5.0,-8,13.6],soft:1.0,n:1.2},
  {m:'p',r:[-22.5,-9.6,-1.5,5.4],soft:1,n:1.3},
+ // Continue the paved yard under the relay, with worn soil aprons under the outbuildings.
+ ...['station','shed','depot','cottage','wtower','wtch'].map(id=>{
+   const {x,z,rx,rz}=BLD[id], pad=id==='station'?1.8:1.15;
+   return {m:id==='station'?'p':'s',r:[x-rx-pad,z-rz-pad,x+rx+pad,z+rz+pad],soft:1.05,n:.55};
+ }),
  {m:'p',r:[24,-21,37,-8],soft:.8,n:3},
  {m:'s',r:[-22.6,22,-19.4,36.5],soft:1.6,n:1.4} // trail south to the forest
 ];
@@ -278,8 +283,9 @@ function bakeGround(){
  const px=v=>(v+GH)*GPX;
  // stone paver slab joints in the station courtyard & checkpoint apron
  g.strokeStyle='rgba(20,24,28,.22)';g.lineWidth=1;
- for(let x=-22;x<=-2;x+=1.8){g.beginPath();g.moveTo(px(x),px(-9.4));g.lineTo(px(x),px(5.2));g.stroke()}
+ for(let x=-22;x<=-2;x+=1.8){g.beginPath();g.moveTo(px(x),px(x>=-19&&x<=-9?-18.6:-9.4));g.lineTo(px(x),px(5.2));g.stroke()}
  for(let z=-9;z<=5;z+=1.8){g.beginPath();g.moveTo(px(-22),px(z));g.lineTo(px(-2),px(z));g.stroke()}
+ for(let z=-10.8;z>=-18.6;z-=1.8){g.beginPath();g.moveTo(px(-18.6),px(z));g.lineTo(px(-9.4),px(z));g.stroke()}
  for(let x=-14.6;x<=-8.2;x+=1.6){g.beginPath();g.moveTo(px(x),px(5.2));g.lineTo(px(x),px(13.2));g.stroke()}
  // subtle tyre tracks & weathered asphalt edges
  g.fillStyle='rgba(28,32,36,.18)';
@@ -290,6 +296,17 @@ function bakeGround(){
  g.fillStyle='rgba(195,182,148,.42)';g.fillRect(px(-14.2),px(13.6),GPX*.32,GPX*6.0);
  for(let z=14.1;z<19.4;z+=1.15)g.fillRect(px(-12.6),px(z),GPX*1.6,GPX*.35);
  g.fillStyle='rgba(120,110,90,.3)';for(let x=-48;x<48;x+=2.6){g.fillRect(px(x),px(13.7),GPX*1.1,GPX*.07);g.fillRect(px(x+1),px(19.5),GPX*1.1,GPX*.07)}
+ // Tight contact under the painted plinths complements the wider moving shadows.
+ g.save();
+ g.fillStyle='rgba(9,12,14,.075)';
+ for(const id of ['station','cottage','shed','depot']){
+  const {x,z,rx,rz}=BLD[id];
+  for(let i=0;i<7;i++){
+   const pad=.06+i*.10;
+   g.fillRect(px(x-rx-pad),px(z-rz-pad),2*(rx+pad)*GPX,2*(rz+pad)*GPX);
+  }
+ }
+ g.restore();
  bakeStationApproaches(g,px,GPX,mulberry(44367));
  g._px=px;return {cv,g,px}}
 function bakeShadows(G){const g=G.g,px=G.px;
@@ -979,7 +996,7 @@ function aim(){ // the isometric camera, a low perspective look south over the w
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
  perspective()}
-function perspective(){cam.userData.sea=true;pv.fov=MAP>=3&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
+function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=MAP>=3&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
 function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyDown('up')?1:0),fast=dir>0&&keyDown('run'),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
@@ -1012,7 +1029,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(rope)near=null;
- setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':near.kind?'Use: '+near.n:near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
+ setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':near.kind?G.interactionLabel(near):near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?(near.p.water&&!near.p.food?'Drink ':'Eat ')+near.n:'Examine '+near.n.toLowerCase()):'');
  placePr();
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  const VIT=G.story.S.vit;
@@ -1279,7 +1296,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   _h.tpr=null;
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
- arrival(done){CINE=playIntro({T,sc,ren,cam,cp,P,ps,psh,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
+ arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
@@ -1320,7 +1337,7 @@ function renderPuddleReflections(){
 // three.js only resets the stencil write mask when a material writes stencil. Several shadow materials set it to 0 (test only), and if one is the
 // last stencil material drawn in a frame the next clear() cannot wipe the stencil. It then fills with 1s and every later shadow is rejected.
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
-function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){if(TITLE)titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){renderPuddleReflections();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
+function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){if(TITLE)titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){if(!CINE?.inFlight())renderPuddleReflections();ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
 window.__W={get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();

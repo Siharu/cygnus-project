@@ -1,3 +1,5 @@
+import { observeSkyline, recordPursuit } from '../src/station/story/chapter.js';
+import { createStory } from '../src/station/story/core.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fresh, exportSaveData, parseSaveImport } from '../src/station/story/core.js';
@@ -38,4 +40,40 @@ test('starting experience gives modest recovery without inventing field records'
   assert.deepEqual(rows.slice(0,2).map(row=>row.recovery),[1,1.5]);
   const skills = createProgression(()=>state,()=>{});
   assert.equal(skills.recovery(1),1.015);
+});
+
+test('dry survival practice is one-time, save-safe and independent of combat', () => {
+  let state = fresh();
+  const notices = [];
+  const skills = createProgression(()=>state, message=>notices.push(message));
+  skills.travel(1,false);
+  Object.assign(state.flags,{meal:true,checkedBimo:true,checkedShu:true});
+  skills.travel(1,false);
+  assert.deepEqual(notices,['Survival · Familiar']);
+  assert.equal(skills.recovery(1),1.025);
+  assert.equal(state.practice.rain,0);
+  state = parseSaveImport(exportSaveData(state)).state;
+  state.flags.meal = true;
+  skills.travel(20,false);
+  assert.equal(profile(state)[1].routines,3);
+  assert.equal(profile(state)[1].value,30);
+  assert.equal(profile(state)[0].value,0);
+  assert.equal(notices.length,1);
+});
+
+test('the skyline and pursuit generate only evidence the player has earned', () => {
+  const s = createStory();
+  s.place('overlook','visited');
+  observeSkyline(s,true);
+  assert.equal(s.S.places.city.state,'reported');
+  assert.match(s.S.notes.find(n=>n.id==='sighting').text,/dark/);
+  assert.equal(profile(s.S)[2].value,1);
+  s.place('city','visited',{source:'My own visit'});
+  observeSkyline(s,false);
+  assert.equal(s.S.places.city.source,'My own visit');
+  assert.equal(profile(s.S)[2].value,2);
+  recordPursuit(s);
+  recordPursuit(s);
+  assert.equal(profile(s.S)[3].value,1);
+  assert.equal(profile(s.S)[0].value,0);
 });

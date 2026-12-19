@@ -7,7 +7,7 @@ export function installTouch({ K, playing, palClick }) {
  const key=(c,t='keydown')=>document.body.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
  let L=null,Rr=null,lastTap=0;const dirs=['KeyW','KeyA','KeyS','KeyD','ShiftLeft'];
  const clr=()=>dirs.forEach(c=>K[c]=0);
- addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||!playing())return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#shud button,#intro'))return;
+ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||!playing())return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#shud button,#wx-toggle,#intro'))return;
   if(e.clientX>innerWidth*.7&&e.clientY<innerHeight*.16){key('Tab');return}
   if(e.clientX<innerWidth/2){if(!L)L={id:e.pointerId,ox:e.clientX,oy:e.clientY,t:performance.now(),mv:0}}
   else if(!Rr){Rr={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),sw:false,tm:setTimeout(()=>{if(Rr&&!Rr.sw){Rr.sw=true;key('Space')}},380)}}},{passive:true});

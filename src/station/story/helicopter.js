@@ -1,3 +1,4 @@
+import { createApproach } from './approach.js';
 // ===== HELICOPTER — a plain utility airframe painted like the station's weathered
 // sheet metal, then rendered through a crisp HD-2D pixel pass (224px NearestFilter grid,
 // Bayer 4x4 ordered dither, 12-step limited palette, dark #0B0E13 outline & internal creases)
@@ -7,22 +8,27 @@ const PX = 224, SPAN = 20, SIZE = 1.35; // crisp HD-2D pixel-art target resoluti
 export function createHelicopter({ T, ren }) {
   const scene = new T.Scene(), body = new T.Group(); scene.add(body); body.scale.setScalar(SIZE);
   const cam = new T.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, .1, 100); cam.position.set(20, 20, 20); cam.lookAt(0, 0, 0);
-  scene.add(new T.HemisphereLight(0x88a8c4, 0x161814, 1.15)); const key = new T.DirectionalLight(0xc2d6e8, .85); key.position.set(-4, 10, 6); scene.add(key);
-  const rim = new T.DirectionalLight(0xdca478, .32); rim.position.set(8, 3, -6); scene.add(rim);
+  scene.add(new T.HemisphereLight(0x88a8c4, 0x161814, 1.15)); const key = new T.DirectionalLight(0xc2d6e8, .56); key.position.set(-4, 10, 6); scene.add(key);
+  const rim = new T.DirectionalLight(0xffae62, 2.35); rim.position.set(6, 4, -9); scene.add(rim);
   const textures = [];
   // painted pixel-art metal: clustered weathering, bold panel seams, rivets, exhaust grime & rust streaks
-  function metal(base, rust = 1, stripe = false) {
+  function metal(base, rust = 1) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
     let n = 7; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
     g.fillStyle = base; g.fillRect(0, 0, 64, 64);
-    for (let i = 0; i < 420; i++) { g.fillStyle = r() < .55 ? 'rgba(8,11,10,.30)' : 'rgba(175,184,154,.18)'; g.fillRect((r() * 32 | 0) * 2, (r() * 32 | 0) * 2, 2, 2); }
+    for (let i = 0; i < 420; i++) { g.fillStyle = r() < .55 ? 'rgba(8,11,10,.16)' : 'rgba(175,184,154,.09)'; g.fillRect((r() * 32 | 0) * 2, (r() * 32 | 0) * 2, 2, 2); }
     for (let i = 0; i < 24 * rust; i++) { const x = (r() * 32 | 0) * 2, y = (r() * 32 | 0) * 2; g.fillStyle = r() < .5 ? '#663c22' : '#422c1e'; g.fillRect(x, y, 2 + (r() * 2 | 0) * 2, 2); g.fillStyle = 'rgba(78,44,24,.50)'; g.fillRect(x, y, 2, 4 + (r() * 4 | 0) * 2); }
-    for (let k = 0; k < 64; k += 16) { g.fillStyle = '#0c100d'; g.fillRect(0, k, 64, 2); g.fillRect(k + 6, 0, 2, 64); g.fillStyle = 'rgba(186,194,162,.32)'; g.fillRect(0, k + 2, 64, 1); for (let x = 2; x < 64; x += 6) g.fillRect(x, k + 4, 2, 1); }
-    if (stripe) { g.fillStyle = '#9a7432'; g.fillRect(0, 44, 64, 4); g.fillStyle = '#0e1210'; g.fillRect(0, 43, 64, 1); g.fillRect(0, 48, 64, 1); }
+    g.fillStyle = 'rgba(9,14,16,.56)';
+    g.fillRect(0, 0, 64, 1);
+    g.fillRect(6, 0, 1, 64);
+    g.fillRect(32, 0, 1, 26);
+    g.fillRect(6, 26, 27, 1);
+    g.fillStyle = 'rgba(186,194,162,.38)';
+    for (let x = 2; x < 64; x += 6) g.fillRect(x, 2, 1, 1);
     const t = new T.CanvasTexture(c); t.magFilter = t.minFilter = T.NearestFilter; t.wrapS = t.wrapT = T.RepeatWrapping; textures.push(t); return t;
   }
   const mat = (c, o) => new T.MeshLambertMaterial({ color: c, flatShading: true, ...o });
-  const skin = metal('#4b523b', 1.1, true); skin.repeat.set(.75, .75);
+  const skin = metal('#4b523b', 1.1); skin.repeat.set(.52, .52);
   const hull = mat(0xffffff, { map: skin }), panel = mat(0xffffff, { map: metal('#383e2f', 1.7) }), dark = mat(0x141814), glass = mat(0x223842), glint = mat(0x7ca2b2), trim = mat(0xa07a32), inside = new T.MeshBasicMaterial({ color: 0x0e0a07 });
   const add = (geo, m, x, y, z, parent = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
   const box = (a, b, c, m, x, y, z, p) => add(new T.BoxGeometry(a, b, c), m, x, y, z, p);
@@ -33,16 +39,49 @@ export function createHelicopter({ T, ren }) {
   // nose toward +x
   slab([[-1.55, -.78], [1.45, -.82], [2.35, -.45], [2.5, .02], [1.55, .78], [.7, 1], [-1.15, .98], [-1.85, .55]], 1.55, hull);
   slab([[1.12, -.02], [2.36, -.04], [2.34, .1], [1.55, .72], [1.12, .82]], 1.72, glass);          // windscreen
-  for (const z of [.88, -.88]) { box(.08, .88, .06, panel, 1.58, .34, z); box(.55, .09, .06, glint, 1.44, .54, z); box(.26, .06, .06, glint, 1.82, .32, z); }
+  // Raked split windshield and the searchlight gimbal under the chin.
+  for (const z of [-.44,.44]) {
+    box(1.28,.08,.82,glass,2.11,.496,z).rotation.z=-.676;
+    box(.055,.086,.8,glint,1.85,.706,z).rotation.z=-.676;
+  }
+  box(1.34,.1,.075,dark,2.11,.5,0).rotation.z=-.676;
+  add(new T.SphereGeometry(.22,10,7),dark,1.94,-.75,0);
+  add(new T.CylinderGeometry(.155,.13,.055,10),new T.MeshBasicMaterial({color:0xffe8bf}),1.96,-.94,0);
+  for (const z of [1.01, -1.01]) { box(.08, .88, .06, panel, 1.58, .34, z); box(.55, .09, .06, glint, 1.44, .54, z); box(.26, .06, .06, glint, 1.82, .32, z); }
   slab([[-1.35, .98], [-1.05, 1.48], [.55, 1.5], [1.05, 1]], .95, panel);                         // engine cowling
-  for (const x of [-.75, -.45, -.15]) box(.12, .28, 1.20, dark, x, 1.24, 0);                      // intake slats
+  for (const x of [-.75, -.45, -.15]) box(.12, .28, 1.28, dark, x, 1.24, 0);                      // intake slats
   box(.42, .30, .30, dark, -1.45, 1.2, .3);                                                       // exhaust
   slab([[-5.35, .28], [-1.6, -.15], [-1.6, .62], [-5.35, .6]], .22, panel);                       // tail boom
   slab([[-5.6, .3], [-4.95, .3], [-5.35, 1.75], [-5.85, 1.75]], .1, hull);                        // fin
   box(.6, .09, 1.7, panel, -4.3, .42, 0);                                                         // stabiliser
+  // Tail identification stencil.
+  const plate = document.createElement('canvas'); plate.width=128; plate.height=32;
+  const ink=plate.getContext('2d'); ink.fillStyle='#d2bf92'; ink.font='bold 30px monospace';
+  ink.fillText('31',7,27); ink.fillRect(57,6,6,20); ink.fillRect(68,6,3,20);
+  const mark = new T.CanvasTexture(plate); textures.push(mark);
+  add(new T.PlaneGeometry(1.15,.29),new T.MeshBasicMaterial({map:mark,alphaTest:.5}),-3.31,.31,.26);
+  const doors = [];
   for (const z of [.93, -.93]) {
-    box(1.2, 1.12, .05, inside, -.2, -.05, z); box(.08, 1.2, .08, panel, -.84, -.05, z); box(1.15, 1.12, .07, hull, -1.45, -.05, z * 1.04); // open door, slid back
-    box(.36, .32, .06, glass, -1.45, .18, z * 1.1); box(.54, .48, .06, glass, .66, .24, z);
+    const door = new T.Group(); body.add(door); doors.push(door);
+    const side = Math.sign(z);
+    box(2.56, .07, .11, dark, -.81, .6, side);
+    box(2.55, .04, .09, trim, -.81, .65, side);
+    box(1.38, .09, .18, dark, -.2, -.63, side);
+    box(.045, .44, .05, trim, -1, -.15, side*1.06, door);
+    box(.7, .48, .08, dark, -1.48, .17, side*1.02, door);
+    box(.61, .39, .06, glass, -1.48, .17, side*1.05, door);
+    box(.53, .035, .03, glint, -1.48, .31, side*1.08, door);
+    for (const x of [-.87, .39]) {
+      box(.068, 1.16, .065, dark, x, -.03, z*1.01);
+      for (let i=0; i<7; i++) box(.028,.028,.02,trim,x,i*.16-.48,z*1.05);
+    }
+    box(.96,.07,.07,dark,1.97,.42,side*1.01).rotation.z=-.68;
+    box(.07,.55,.06,dark,1.05,.36,side);
+    box(.27,.055,.06,trim,.72,-.15,side);
+    box(.06,.7,.07,dark,-1.15,-1.1,z*.66).rotation.z=-.62;
+    add(new T.CylinderGeometry(.19,.15,.64,10),dark,-1.5,1.24,side*.39).rotation.z=1.43;
+    box(1.2, 1.12, .05, inside, -.2, -.05, z); box(.08, 1.2, .08, panel, -.84, -.05, z); box(1.15, 1.12, .07, hull, -1.45, -.05, side*1.005, door);
+    box(.54, .48, .06, glass, .66, .24, z);
     box(.24, .06, .07, glint, .66, .34, z * 1.03);
     box(3.4, .09, .06, trim, -.1, -.58, z); box(.38, .38, .06, trim, -2.5, .24, z * .3);
   }
@@ -53,6 +92,11 @@ export function createHelicopter({ T, ren }) {
   const blade = new T.MeshBasicMaterial(veil({ color: 0x151813, opacity: .66 }));
   const rotor = new T.Group(); rotor.position.set(-.25, 1.8, 0); body.add(rotor);
   for (let i = 0; i < 2; i++) box(9.2, .05, .18, blade, 0, 0, 0, rotor).rotation.y = i * Math.PI / 2;
+  add(new T.CylinderGeometry(.29,.25,.18,10),panel,0,.05,0,rotor);
+  for (const sign of [-1,1]) {
+    box(.26,.055,.19,trim,4.38*sign,0,0,rotor);
+    box(.19,.055,.26,trim,0,0,4.38*sign,rotor);
+  }
   const ghost = new T.Group(); ghost.position.copy(rotor.position); body.add(ghost); // trailing smear of the blades
   const smear = new T.MeshBasicMaterial(veil({ color: 0x525e54, opacity: .24, side: T.DoubleSide }));
   for (let i = 0; i < 4; i++) { const s = add(new T.RingGeometry(.4, 4.6, 10, 1, i * Math.PI / 2, .55), smear, 0, -.02, 0, ghost); s.rotation.x = -Math.PI / 2; }
@@ -63,11 +107,45 @@ export function createHelicopter({ T, ren }) {
   const lamp = box(.18, .18, .18, new T.MeshBasicMaterial({ color: 0xe04832 }), -5.35, 1.72, 0);
   const navL = box(.12, .12, .12, new T.MeshBasicMaterial({ color: 0xd83828 }), -4.3, .44, .88);
   const navR = box(.12, .12, .12, new T.MeshBasicMaterial({ color: 0x4ca864 }), -4.3, .44, -.88);
-  const cabinLamp = box(.54, .14, .07, new T.MeshBasicMaterial({ color: 0xe6ad60 }), -.15, .3, 1.09);
+  const cabinLamp = box(.54, .05, .07, new T.MeshBasicMaterial({ color: 0xe6ad60 }), -.15, .555, 1.09);
 
   // warm spill from the open cabin, like the station's lit windows
   const glow = new T.PointLight(0xffb060, 1.05, 5.5); glow.position.set(-.2, 0, 1.7); body.add(glow);
 
+  const portrait = new T.TextureLoader().load(new URL('../../../assets/game/drifter-neutral.png', import.meta.url).href);
+  portrait.magFilter = T.NearestFilter;
+  textures.push(portrait);
+  // Cabin roof and jamb cast a diagonal shadow across the portrait. Preserve
+  // the painted light on his right shoulder and the tips of his hair.
+  const cabin = new T.ShaderMaterial({
+    uniforms: { portrait: {value:portrait}, time: {value:0} },
+    vertexShader: `varying vec2 v;
+      void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 v;
+      uniform sampler2D portrait;
+      uniform float time;
+      void main(){
+        vec2 p=v;
+        vec4 a=texture2D(portrait,p);
+        if(a.a<.5) discard;
+        float edge=smoothstep(.58,.9,a.r)*smoothstep(.39,.56,p.x);
+        float slit=smoothstep(.48,.57,p.x-.31*p.y+.026*sin(time*1.8));
+        vec3 light=mix(vec3(.29,.32,.39),vec3(.65,.52,.47),slit);
+        light*=.49+.51*smoothstep(.08,.59,p.y);
+        gl_FragColor=vec4(a.rgb*mix(light,vec3(1.,.94,.85),edge),1.);
+      }`
+  });
+  const passenger = add(new T.PlaneGeometry(1.16,1.16),
+    cabin, -.2,-.035,.962);
+  // Worn rescue chevrons and a stepped sill, readable at sprite scale.
+  for (const side of [-1,1]) {
+    for (let i=0;i<3;i++) box(.066,.24,.024,trim,1.16+i*.14,-.37,side*.935).rotation.z=-.43;
+    box(.92,.055,.055,dark,.88,-.69,side*.956);
+    box(.34,.09,.15,trim,1.70,-1.52,side*.98);
+    box(.34,.09,.15,trim,-1.22,-1.52,side*.98);
+  }
+  const approach = createApproach(T,scene,body,ren);
+  approach.bg.visible = false;
   const opts = { magFilter: T.NearestFilter, minFilter: T.NearestFilter };
   const raw = new T.WebGLRenderTarget(PX, PX, opts), rt = new T.WebGLRenderTarget(PX, PX, opts);
   // HD-2D pixel pass: true 4x4 Bayer ordered dither into 12 colour steps + crisp #0B0E13 silhouette outline & internal crease ink
@@ -112,11 +190,18 @@ void main(){
   const clear = new T.Color();
 
   return {
-    sprite, shadow,
+    sprite, shadow, renderApproach: approach.render,
     update(t, s) {
       body.rotation.set(0, .62, s.pitch, 'YXZ'); body.position.y = -.4;
       rotor.rotation.y = t * 23; ghost.rotation.y = t * 23 - .35; tail.rotation.z = t * 41;
-      lamp.visible = t % 1.3 < .16; navL.visible = navR.visible = t % 2.1 < .25; cabinLamp.visible = !!s.door;
+      lamp.visible = t % 1.3 < .16; navL.visible = navR.visible = true; cabinLamp.visible = !!s.door;
+      const open = s.door;
+      for (const door of doors) door.position.x = 1.25*(1-open);
+      cabin.uniforms.time.value = t;
+      passenger.position.y = -.035 + .009*Math.sin(t*3);
+      passenger.visible = s.approach && t >= 14;
+      glow.intensity = open * .65;
+      if (s.approach) return;
       const target = ren.getRenderTarget(), alpha = ren.getClearAlpha(); clear.copy(ren.getClearColor(clear));
       ren.setRenderTarget(raw); ren.setClearColor(0x000000, 0); ren.clear(); ren.render(scene, cam);
       ren.setRenderTarget(rt); ren.clear(); ren.render(post, flat);
@@ -128,7 +213,7 @@ void main(){
     dispose() {
       scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
       post.children[0].geometry.dispose(); post.children[0].material.dispose(); textures.forEach(t => t.dispose());
-      raw.dispose(); rt.dispose(); sprite.material.dispose(); shadow.geometry.dispose(); shadow.material.dispose();
+      approach.dispose(); raw.dispose(); rt.dispose(); sprite.material.dispose(); shadow.geometry.dispose(); shadow.material.dispose();
     },
   };
 }

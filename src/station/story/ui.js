@@ -54,6 +54,16 @@ export function createUI(game) {
   });
   // status cluster (top-left): tiny vertical animated weather window + time/cond + signal pip + conditional exposure/vitals
   const cluster = el('h-status');
+  const toggleWeather = document.createElement('button');
+  toggleWeather.type = 'button';
+  toggleWeather.id = 'wx-toggle';
+  toggleWeather.setAttribute('aria-label', 'Weather details');
+  toggleWeather.setAttribute('aria-expanded','false');
+  toggleWeather.setAttribute('aria-controls','wx-cond');
+  toggleWeather.addEventListener('click', () => {
+    toggleWeather.setAttribute('aria-expanded', String(cluster.classList.toggle('expanded')));
+  });
+  cluster.appendChild(toggleWeather);
   const miniWx = createMiniWeather(cluster);
   cluster.insertAdjacentHTML('beforeend', '<div id="wx-meta"><b id="wx-time"></b><span id="wx-cond"></span></div>');
   for (const id of ['wx', 'st']) if ($(id)) cluster.appendChild($(id));

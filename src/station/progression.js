@@ -2,9 +2,11 @@ const ranks = ['Basic', 'Familiar', 'Practiced', 'Skilled', 'Mastered'];
 // A little field experience within the first rank, never synthetic journal entries.
 const baseline = [.4, .6, .25, .35];
 const recoveryPct = (index,rank) => (rank || baseline[index]) * 2.5;
+// Existing flags survive loading, so repeated interactions cannot farm credit.
+const routines = ['bedClaimed', 'meal', 'waterStored', 'serviced', 'backup', 'checkedBimo', 'checkedShu'];
 const skills = [
   ['Weapon familiarity', 'hits landed', [0, 5, 18, 45, 90]],
-  ['Survival', 'seconds travelling in rain', [0, 30, 120, 300, 600]],
+  ['Survival', 'field practice', [0, 30, 120, 300, 600]],
   ['Exploration', 'places visited or verified', [0, 1, 3, 5, 7]],
   ['Enemy knowledge', 'distinct Husk notes', [0, 1, 3, 5, 7]]
 ];
@@ -12,8 +14,9 @@ const count = n => Number.isFinite(n) && n > 0 ? n : 0;
 const level = (value, thresholds) => thresholds.filter(n => value >= n).length - 1;
 
 export function profile(state) {
+  const completed = routines.filter(key => state.flags?.[key]).length;
   const values = [
-    count(state.practice?.hits), Math.floor(count(state.practice?.rain)),
+    count(state.practice?.hits), Math.floor(count(state.practice?.rain)) + completed * 10,
     Object.values(state.places).filter(p => ['visited','verified'].includes(p?.state)).length,
     new Set(state.notes.filter(n => /^husk-/.test(n.id)).map(n => n.id)).size
   ];
@@ -23,7 +26,7 @@ export function profile(state) {
     const next = thresholds[rank + 1];
     const earned = next ? (value - thresholds[rank]) / (next - thresholds[rank]) : 0;
     const fraction = rank ? earned : baseline[i] + earned * (1 - baseline[i]);
-    return {name, unit, value, rank, recovery: recoveryPct(i,rank), title:ranks[rank], next, fraction, score:(rank + fraction)/4};
+    return {name, unit, value, ...(i === 1 ? {routines: completed} : {}), rank, recovery: recoveryPct(i,rank), title:ranks[rank], next, fraction, score:(rank + fraction)/4};
   });
 }
 
@@ -33,6 +36,7 @@ export function createProgression(read, toast) {
     const state = read();
     if (state !== current) {
       current = state;
+      reviewIn = 0;
       practice = state.practice = {hits:count(state.practice?.hits), rain:count(state.practice?.rain)};
       levels = profile(state).map(row => row.rank);
     }
@@ -51,12 +55,12 @@ export function createProgression(read, toast) {
     },
     travel(dt, exposed) {
       sync();
-      if (exposed) advance(1, practice.rain += dt);
+      if (exposed) practice.rain += count(dt);
       reviewIn -= dt;
       if (reviewIn <= 0) {
         reviewIn = 1;
         const rows = profile(current);
-        for (const i of [2,3]) advance(i, rows[i].value);
+        for (const i of [1,2,3]) advance(i, rows[i].value);
       }
     },
     recovery(index) {

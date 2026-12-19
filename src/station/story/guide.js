@@ -1,3 +1,4 @@
+import { traceStep } from './chapter.js';
 // ===== STORY GUIDE — what to do right now, what is unlocked, which questions are open.
 // Pure functions of the story state (tested with node). game.js turns `target` into a marker in the world.
 
@@ -65,7 +66,14 @@ export function guide(S, where) {
       if (!S.taken.includes('tool:crowbar')) return step('Find a weapon', 'Check the utility shed for a crowbar.', where.building === 'shed' ? null : spot(0,...PENS.Bimo.door));
       if (f.checkedBimo && f.checkedShu) {
         const call = msg('erina'), answer = msg('erina_where');
-        if (answer?.read) return step('Locate the transmission source', 'The signal came from inside the station.', DOOR);
+        if (answer?.read) {
+          const stage = traceStep(S);
+          if (stage === 'complete') return step('Chapter 1 complete', 'Erina’s line is open. Explore or return to the cottage.');
+          const equipment = stage === 'op-equipment';
+          return step(equipment ? 'Check the sign-in log' : 'Locate the transmission source',
+            equipment ? 'Compare the call sign in the second-floor equipment room.' : 'Listen at the control room radio.',
+            where.map === 0 ? AREAS.find(a => a.key === (equipment ? 'equipment' : 'control')).t : DOOR);
+        }
         if (answer) return step('Incoming reply', 'Read Erina’s reply in the Logbook under Radio.', { tool: 'log' });
         if (call?.answered) return replyProgress(S, 'erina', 'Erina');
         if (!call) return step('Station network', 'A carrier comes through on the local channel.');
@@ -100,7 +108,7 @@ export function guide(S, where) {
   if (!('OP-07' in d)) return step('Take one companion', `${PICK} the dog or the cat. Only one comes.`, { pal: where.map === 0 ? 'nearest' : 'Bimo' });
   if (!('OP-08' in d)) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
   if (!('OP-09' in d)) return step('Check the ground', 'Follow the unmarked road past the station.', spot(0, 32, 33.5));
-  if (!('OP-10' in d)) return where.map === 2 ? step('Look closer', 'Examine something here.', { map: 2, room: -1, nearest: true }) : step('Find a way down', 'There are lights below. Get closer.', { map: 2, room: -1 });
+  if (!('OP-10' in d)) return where.map === 2 ? step('Look closer', 'Examine something here.', { map: 2, room: -1, nearest: true }) : step('Find a way down', 'There are buildings below. Get closer.', { map: 2, room: -1 });
   if (!('OP-11' in d)) return f.sighted ? step('Someone is there', 'Go and speak to him.', { map: 2, room: -1, figure: true }) : step('Keep moving', 'Walk the streets. Stay alert.', { map: 2, room: -1, figure: true });
   if (!('OP-12' in d)) {
     const out = S.msgs.filter(m => m.dir === 'out' && m.type !== 'reply' && m.type !== 'station');

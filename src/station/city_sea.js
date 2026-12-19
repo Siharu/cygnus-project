@@ -226,6 +226,9 @@ void main() {
   float opening=0., mass = 0., crest = 0., relief = 0.;
   float dEff = dRaw * clHoriz;
   float cirrus=0., sheet=0., lift=0.;
+  float brokenSky=smoothstep(.32,.56,uCov)*(1.-smoothstep(.72,.94,uCov));
+  float windowLight=brokenSky*smoothstep(-.025,.055,se)*(1.-uMistAir)*(1.-uStormAir);
+  float updraft=0.;
   // High ice catches sunlight after the lower decks fall into shadow.
   float afterglow=smoothstep(-.145,-.075,se)*(1.-smoothstep(-.025,.14,se));
   if(banks>.001){
@@ -278,6 +281,18 @@ void main() {
       float layer=smoothstep(.62,.97,uCov)*(1.-uStormAir);
       towers+=lift*(.055+.095*crown)-.035*crown*(1.-lift);
       towers=mix(towers,.12+.72*base+.14*(cells-.5)+.09*(detail-.5),layer);
+      // Distant rising heads share a low base. Sample along the horizontal
+      // direction so the lobes stand upright instead of receding overhead.
+      if(windowLight>.001 && v.y<.55 && uOctaves>1.){
+        vec2 column=normalize(radial)*6.4-drift*1.42;
+        float towerSeed=cfNoise(column*.84+vec2(4.3,2.1));
+        float head=cfNoise(column*2.8+warp*.34);
+        float height=.04+.28*towerSeed+.115*head+.055*(billow-.5)+.084*(detail-.5);
+        updraft=windowLight*smoothstep(.26,.72,towerSeed)*smoothstep(.018,.092,v.y)
+                *(1.-smoothstep(.37,.55,v.y));
+        float stack=cut+height-v.y+.035*(erosion-.5);
+        towers=mix(towers,max(towers,stack),updraft);
+      }
       float puff=smoothstep(cut-.042,cut+.101,towers);
       float deck=smoothstep(.69,.96,uCov);
       puff=mix(puff,.72+.28*puff,deck);
@@ -486,6 +501,18 @@ void main() {
       sunScatter = sEdgeCol * (sMed * exp(-sAng * 4.2) * 0.42 + sThick * exp(-sAng * 2.4) * 0.10) * sActive;
     }
 
+    // Sun breaking through a moving bank. The same cloud contour that
+    // obscures the disc gates the hot seams. Let the cold shelf stay dark.
+    float nearSun=exp(-2.35*sAng);
+    float thinLip=smoothstep(.04,.34,mass)*(1.-smoothstep(.42,.89,mass));
+    float scallop=smoothstep(.19,.82,crest+.28*(relief-.5));
+    float amber=1.-smoothstep(.105,.37,se);
+    vec3 corona=mix(vec3(1.,.93,.76),vec3(1.,.52,.105),amber);
+    vec3 umbra=mix(vec3(.065,.091,.125),vec3(.115,.083,.076),amber);
+    float transmission=thinLip*(.04+.84*scallop)+.44*scallop*opening+.31*updraft*scallop*relief;
+    float drama=windowLight*banks*sunSide*sunSide;
+    clCol=mix(clCol,umbra+clCol*(.16+.38*relief),drama*.92);
+    sunScatter+=corona*drama*transmission*(.16+1.45*nearSun);
     // Beer-Lambert cloud opacity: thin clouds let sky & phased moon shine through cleanly
     float clAlpha = clamp(1.0 - exp(-dEff * (3.1 + 2.2 * ovC)), 0.0, 0.97) * smoothstep(0.003, 0.04, dEff);
     // Preserve transmitted crisp moon disc where thin cloud overlays it

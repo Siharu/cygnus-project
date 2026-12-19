@@ -1,28 +1,27 @@
-// ===== ARRIVAL — the helicopter drop, staged in the real station world.
-// Nothing here is a backdrop: the station, trees, reeds, grass and the drifter are the game's own. The city is another
-// map and is never built during this sequence. Drives the camera, the drifter and a local rotor wash, then puts all back.
+// Flight camera cuts to the live station for the descent and handoff.
 import { setWash } from '../wind.js';
 import { createHelicopter } from './helicopter.js';
 import { createRotorAudio } from './rotor_audio.js';
 
 export const LINES = [ // [start s, speaker, line]
-  [5.4, 'PILOT', 'We’re here, Drifter.'],
-  [15.6, 'DRIFTER', 'Looks quiet.'],
-  [17.8, 'PILOT', 'I was told four guys would be here to show you around.'],
-  [21.8, 'DRIFTER', '…'],
-  [23.4, 'DRIFTER', 'When will you be back to join me?'],
-  [28.4, 'PILOT', 'Depends. Heading to Base 31 now. Got another assignment.'],
-  [32, null, '[radio static]'],
-  [33.4, 'PILOT', 'Good luck, Drifter.'],
+  [12, 'PILOT', 'We’re here, Drifter.'],
+  [33, 'DRIFTER', 'Looks quiet.'],
+  [35.3, 'PILOT', 'I was told four guys would be here to show you around.'],
+  [39.4, 'DRIFTER', '…'],
+  [41, 'DRIFTER', 'When will you be back to join me?'],
+  [44.7, 'PILOT', 'Depends. Heading to Base 31 now. Got another assignment.'],
+  [48.7, null, '[radio static]'],
+  [50, 'PILOT', 'Good luck, Drifter.'],
+  [56, null, '…waiting for you…'],
 ];
-export const T_DOOR = 7.5, T_ROPE = 9, T_LAND = 13.5, T_LEAVE = 34.5, T_END = 44;
+export const T_CUT = 21, T_DOOR = 26, T_ROPE = 27.5, T_LAND = 32, T_LEAVE = 51, T_END = 62;
 const HOVER = 9.4;
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const lerp = (a, b, k) => a + (b - a) * k;
 
 // pure flight path relative to the drop point (tested with node)
 export function flight(t) {
-  if (t < T_DOOR) { const k = 1 - Math.pow(1 - Math.min(1, t / T_DOOR), 2.4); return { x: lerp(-25, 0, k), y: lerp(15, HOVER, ease(k)), z: lerp(22, 0, k), pitch: -.12 * (1 - k) + .1 * Math.sin(Math.PI * ease(t / T_DOOR)) }; }
+  if (t < T_DOOR) { const k = 1 - Math.pow(1 - Math.max(0, (t - 19) / (T_DOOR - 19)), 2.4); return { x: lerp(-25, 0, k), y: lerp(15, HOVER, ease(k)), z: lerp(22, 0, k), pitch: -.12 * (1 - k) + .1 * Math.sin(Math.PI * ease((t - 19) / (T_DOOR - 19))) }; }
   if (t < T_LEAVE) return { x: Math.sin(t * .7) * .18, y: HOVER + Math.sin(t * 1.3) * .14, z: Math.cos(t * .55) * .14, pitch: Math.sin(t * .9) * .015 };
   const u = t - T_LEAVE, away = Math.max(0, u - 1.4);
   return { x: away * away * .5, y: HOVER + Math.min(u, 3) * 1.5 + away * .5, z: -away * away * .6, pitch: -.14 * ease(away / 2) };
@@ -41,6 +40,33 @@ export function playIntro(w, done) {
   const rope = new T.Mesh(new T.CylinderGeometry(.035, .035, 1, 4), new T.MeshBasicMaterial({ color: 0x9a907c, fog: true }));
   rope.visible = false; sc.add(rope);
 
+  // Sweep the road, then settle just ahead of the landing point.
+  const pool = document.createElement('canvas'); pool.width = pool.height = 96;
+  const ctx = pool.getContext('2d'), falloff = ctx.createRadialGradient(48,48,0,48,48,48);
+  falloff.addColorStop(0, '#ffebce'); falloff.addColorStop(.55, '#efd6b585'); falloff.addColorStop(1, '#ecd5b300');
+  ctx.fillStyle = falloff; ctx.fillRect(0,0,96,96);
+  const beam = new T.Mesh(new T.PlaneGeometry(8,6).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({ map:new T.CanvasTexture(pool), transparent:true, depthWrite:false, blending:T.AdditiveBlending, fog:false }));
+  // A soft volume connects the chin lamp to its moving footprint in the mist.
+  const shaft = new T.Mesh(new T.CylinderGeometry(.18,3.35,1,24,1,true),
+    new T.ShaderMaterial({
+      transparent:true, blending:T.AdditiveBlending, depthWrite:false,
+      uniforms:{ power:{value:0} },
+      vertexShader:`varying vec2 v;
+        void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 v; uniform float power;
+        void main(){
+          float edge=max(0.,cos(6.2831853*(v.x-.125)));
+          float fall=.08+.16*v.y+.68*pow(v.y,8.);
+          gl_FragColor=vec4(.99,.87,.62,power*edge*edge*fall);
+        }`
+    }));
+  const flare = new T.Sprite(new T.SpriteMaterial({map:beam.material.map,blending:T.AdditiveBlending,depthTest:false,depthWrite:false}));
+  flare.scale.setScalar(1.9); flare.renderOrder=1.7;
+  const axis=new T.Vector3(0,1,0), delta=new T.Vector3();
+  sc.add(beam,shaft,flare);
+  const wasTransparent = ps.material.transparent;
+
   // dust and leaves thrown out along the ground
   const N = 150, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), bits = [];
   for (let i = 0; i < N; i++) {
@@ -53,9 +79,9 @@ export function playIntro(w, done) {
   const sound = createRotorAudio(w.audio);
 
   const ui = document.createElement('div'); ui.id = 'intro';
-  ui.innerHTML = `<div class="veil"></div><p aria-live="polite"></p><button type="button">${'ontouchstart' in window ? 'Tap to skip' : 'Skip ▸ Esc'}</button>`;
+  ui.innerHTML = `<div class="veil"></div><div class="locator">WNCORE &nbsp; / &nbsp; 314-010<strong>Relay Station</strong></div><p aria-live="polite"></p><button type="button" aria-label="Skip opening" aria-keyshortcuts="Escape Enter Space">&gt;&gt;</button>`;
   document.body.appendChild(ui); document.body.classList.add('cine');
-  const veil = ui.firstChild, sub = ui.querySelector('p'), started = performance.now();
+  const locator = ui.querySelector(".locator"), veil = ui.firstChild, sub = ui.querySelector('p'), started = performance.now();
   let t = 0, said = -1, ended = false, last = started;
 
   function end() {
@@ -63,7 +89,10 @@ export function playIntro(w, done) {
     ps.scale.set(1, 1, 1); pL.intensity = .8;
     ui.remove(); document.body.classList.remove('cine');
     setWash(0, 0, 1, 0); sound.stop();
-    sc.remove(heli.sprite, heli.shadow, rope, dust); heli.dispose();
+    ps.material.transparent = wasTransparent;
+    sc.remove(shaft,flare); shaft.geometry.dispose(); shaft.material.dispose(); flare.material.dispose();
+    beam.material.map.dispose(); beam.material.dispose(); beam.geometry.dispose();
+    sc.remove(heli.sprite, heli.shadow, rope, dust, beam); heli.dispose();
     rope.geometry.dispose(); rope.material.dispose(); geo.dispose(); dust.material.dispose();
     cam.zoom = 1; cam.updateProjectionMatrix();
     P.x = drop.x; P.z = drop.z; P.vx = P.vz = 0;
@@ -72,7 +101,7 @@ export function playIntro(w, done) {
     done();
   }
   const skip = () => { if (performance.now() - started > 350) end(); };
-  ui.addEventListener('click', skip);
+  ui.querySelector('button').addEventListener('click', skip);
 
   function update() {
     if (ended) return;
@@ -82,12 +111,28 @@ export function playIntro(w, done) {
     ui.dataset.t = t.toFixed(1);
     const f = flight(t), hx = drop.x + f.x, hz = drop.z + f.z, wsh = washAt(f, t);
     const far = ease((t - T_LEAVE - 3) / 5), seen = ease(t / 4) * (1 - far);
-    heli.update(t, { x: hx, y: f.y, z: hz, pitch: f.pitch, opacity: seen, door: t > T_DOOR && t < T_LEAVE });
+    heli.update(t, { x: hx, y: f.y, z: hz, pitch: f.pitch, opacity: seen, approach: t < T_CUT, door: ease((t-14)/3)*(1-ease((t-T_LEAVE+2)/2)) });
+    const search = 1 - ease((t-T_CUT)/6);
+    beam.position.set(hx + 1 + search*6, .065, hz - 1 - search*8);
+    beam.material.opacity = .46 * seen * (1-ease((t-T_LEAVE)/3));
+    beam.visible = t >= T_CUT && beam.material.opacity > 0;
+    shaft.visible=flare.visible=beam.visible;
+    flare.position.set(hx+2.15,f.y-2.25,hz-1.54);
+    flare.material.opacity=beam.material.opacity*1.8;
+    delta.subVectors(flare.position,beam.position);
+    shaft.position.lerpVectors(beam.position,flare.position,.5);
+    shaft.scale.y=delta.length();
+    shaft.quaternion.setFromUnitVectors(axis,delta.normalize());
+    shaft.material.uniforms.power.value=beam.material.opacity;
     setWash(hx, hz, 21, wsh);
-    sound.update(Math.max(0, 1 - Math.hypot(f.x, f.y - HOVER, f.z) / 38) * (1 - far), wsh);
+    const range = Math.hypot(f.x, f.y - HOVER, f.z);
+    const level = lerp(.23 + .72*ease(t/11), Math.max(0, 1-range/38), ease((t-T_CUT+1)/2));
+    sound.update(level * (1 - far), wsh, .55 * Math.sin((t-7)*.29)*(1-ease(t/25)) + .65*far);
 
     // the drifter: unseen, then in the doorway, down the line, a moment to find his feet
     const rx = drop.x, rz = drop.z;
+    // Render the descending cutout after the transparent airframe, including its skids.
+    ps.material.transparent = wasTransparent || (t >= T_DOOR && t < T_LAND);
     if (t < T_DOOR) { ps.visible = psh.visible = false; pL.intensity = 0; }
     else if (t < T_LAND) {
       const k = ease((t - T_ROPE) / (T_LAND - T_ROPE)), y = lerp(f.y - 1.8, 0, k);
@@ -100,6 +145,7 @@ export function playIntro(w, done) {
       const idle = FR.idle[t < T_LEAVE ? 1 : 0]; ps.material.map = idle[Math.floor(t * 4) % idle.length];
       ps.scale.set(1 + crouch * .4, 1 - crouch, 1); ps.position.set(rx, PH * (1 - crouch) / 2, rz);
     }
+    ps.material.emissiveMap = ps.material.map;
     rope.visible = t > T_ROPE - .6 && t < T_LAND + 1.4;
     if (rope.visible) { const top = f.y - .9, bottom = t < T_ROPE ? top - (t - T_ROPE + .6) / .6 * top : Math.max(0, (t - T_LAND - .6) * 8); const len = Math.max(.01, top - bottom); rope.scale.y = len; rope.position.set(rx + .12, bottom + len / 2, rz - .12); }
 
@@ -117,18 +163,22 @@ export function playIntro(w, done) {
 
     // camera: high over the tower in the fog, down to the drop, then a last look from the drifter to the station
     const tall = innerWidth < innerHeight;
-    const toDrop = ease((t - 1.5) / 6), look = ease((t - T_LEAVE - 3.5) / 3) * (1 - ease((t - T_END + 2.2) / 2.2));
+    const toDrop = ease((t - T_CUT) / 5), look = ease((t - T_LEAVE - 3.5) / 3) * (1 - ease((t - T_END + 2.2) / 2.2));
     const sx = lerp(station.x + 4, drop.x, toDrop), sz = lerp(station.z + 6, drop.z, toDrop);
     const lift = t < T_LAND ? 5.4 : lerp(5.4, 2.4, ease((t - T_LAND) / 3));
     const settle = ease((t - T_END + 2.2) / 2.2); // meet the follow camera exactly
     cp.x = lerp(lerp(sx - lift, lerp(drop.x, station.x, .55) - 4, look), drop.x - bias, settle);
     cp.z = lerp(lerp(sz - lift, lerp(drop.z, station.z, .55) - 4, look), drop.z - bias, settle);
-    cam.zoom = lerp(lerp(tall ? .72 : .9, tall ? .6 : .72, look), 1, settle); cam.updateProjectionMatrix();
+    const close = ease((t-30)/3) * (1-ease((t-35)/4));
+    const zoom = .78 + .5*ease((t-24)/4) + .84*close - .42*ease((t-48)/5);
+    cam.zoom = lerp(lerp(zoom*(tall ? .75 : 1), tall ? .6 : .72, look), 1, settle); cam.updateProjectionMatrix();
     sc.fog.density *= 1 + .38 * (1 - settle);
 
-    veil.style.opacity = Math.max(0, 1 - t / 1.6);
+    veil.style.opacity = Math.max(1-ease(t/2),1-ease(Math.abs(t-T_CUT)/.55));
+    locator.style.opacity = ease((t-2)/1.2)*(1-ease((t-6)/1.3));
+    ui.style.setProperty('--bar', (8*(1-settle))+'%');
     let k = -1; for (let i = 0; i < LINES.length; i++) if (t >= LINES[i][0] && t < LINES[i][0] + (LINES[i][2].length > 60 ? 4.4 : 3)) k = i;
     if (k !== said) { said = k; const l = LINES[k]; sub.innerHTML = l ? (l[1] ? '<b>' + l[1] + '</b> ' + l[2] : '<i>' + l[2] + '</i>') : ''; sub.className = l ? 'on' : ''; if (l) sound.squelch(l[1] === null ? .8 : .18); }
   }
-  return { update, skip };
+  return { update, skip, inFlight: () => !ended && t < T_CUT, renderApproach: () => heli.renderApproach(t,innerWidth/innerHeight,w.calm) };
 }

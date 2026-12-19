@@ -12,7 +12,7 @@
 }
 html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 #st,#wx,#nav-hud,#h-obj,#h-status{transition:opacity .35s}
-body.hud-idle #h-status,body.hud-idle #nav-hud{opacity:.68}
+body.hud-idle #nav-hud{opacity:.68}
 body.hud-idle #h-obj{opacity:.78}
 
 /* ---- top-left status card: compact viewport-scaled frosted glass with live transparent weather vignette ---- */
@@ -237,7 +237,13 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 
 
 /* Brass housing and enamel face of the pocket receiver. */
-#h-status{width:108px;box-sizing:content-box;padding:3px 3px 5px;background:#0f1821ed;border:1px solid #ad8c56;border-radius:0;box-shadow:0 0 0 2px #0c1017,inset 0 0 0 1px #34343a;gap:3px}
+#h-status{width:62px;box-sizing:content-box;padding:3px;background:#0b131bd9;border:0;border-radius:0;box-shadow:none;gap:2px;opacity:.4}
+#h-status.expanded{width:108px;opacity:1}
+#h-status:has(:focus-visible){opacity:1}
+#h-status:not(.expanded) #wx-cond{display:none}
+#h-status:not(.expanded) #wx-time{font-size:9px;color:#e4edf0}
+#h-status #wx-toggle{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:auto;touch-action:manipulation;background:transparent!important;border:none!important;box-shadow:none!important;padding:0;cursor:pointer}
+#wx-toggle:focus-visible{outline:1px solid #acccd7}
 #wx-mini{width:100%;height:auto;image-rendering:pixelated}
 #wx-meta{margin:0;flex-direction:row;justify-content:space-around}
 #wx-time{color:#ffe4aa;font-size:11px}
@@ -247,7 +253,7 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 #shud #h-dock img.px{width:24px;height:24px;image-rendering:pixelated}
 #shud #h-dock :is([data-a="open:bag"],[data-a="open:log"],[data-a="open:map"]) img.px{width:32px;height:32px}
 @media(max-height:500px),(max-width:600px){
- #h-status{width:82px}
+ #h-status.expanded{width:82px}
  #wx-meta{flex-direction:column}
  #shud #h-dock button{height:30px;width:32px}
  #shud #h-dock button[data-a] img.px{width:26px;height:26px}

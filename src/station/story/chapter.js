@@ -33,7 +33,9 @@ export function chapterTerminal(story, api, mark) {
   const { flags:f, msgs } = story.S;
   const key = f.wtower && f.wtch && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
   if (!key) return false;
-  const [title, observation, ...lines] = reports[key];
+  const [title, report, ...lines] = reports[key];
+  const observation = key === 'cityCall' && f.streetDark
+    ? report.replace('Power still on.', 'Streetlights were out when I arrived.') : report;
   const msg = msgs.find(m => m.type === key);
   if (!msg) {
     api.prompt(title, observation, 'Transmit to WNCORE', () => {
@@ -138,4 +140,62 @@ export function careMenu(story, api, name, mark) {
     story.flag('checked' + name);
     api.toast(dog ? 'His breathing slows.' : 'She starts to purr.');
   }]]};
+}
+
+// Reuse the two physical clues. The player can read Erina's reply while
+// standing beside the receiver, so resolve the action on use, not room entry.
+export function traceStep(state) {
+  const f = state.flags;
+  if (!f.chapterOne || !f.cityCall || !f.checkedBimo || !f.checkedShu ||
+      !state.taken.includes('tool:crowbar') || !state.msgs.some(m => m.id === 'erina_where' && m.read)) return null;
+  if (f.signalTraced) return 'complete';
+  return f.receiverChecked ? 'op-equipment' : 'op-control';
+}
+
+export function traceAction(state, id) {
+  if (typeof id !== 'string' || !id.startsWith('op-') || traceStep(state) !== id) return null;
+  return id === 'op-control' ? 'Listen on the local channel' : 'Compare the operator sign-ins';
+}
+
+export function traceSignal(story, api, id, mark) {
+  const title = traceAction(story.S, id);
+  if (!title) return false;
+  const radio = id === 'op-control';
+  const text = radio
+    ? 'I unplug the headset. Two knocks come through the speaker. A pause. Two more. That’s how I knocked at the cottage. The receiver reads 44367.'
+    : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the desk I was just standing beside. That chair was empty.';
+  api.sfx(radio ? 'static' : 'click', .45);
+  api.prompt(title, text, radio ? 'Copy the call sign' : 'File the discrepancy', () => {
+    if (traceStep(story.S) !== id) return;
+    story.record({id:radio ? 'local-carrier' : 'local-signin', cat:'Evidence',
+      title:radio ? 'Two knocks' : 'An empty chair', text, location:'station',
+      source:radio ? 'Control room receiver' : 'Equipment room log', threads:['m1']});
+    story.flag(radio ? 'receiverChecked' : 'signalTraced');
+    mark();
+    api.say('Drifter', radio ? 'The sign-in log. Upstairs.' : 'I leave the headset on her chair. If she calls again, I want to hear it from the doorway.');
+  });
+  return true;
+}
+
+// A sighting gives the chart a rough location. The descent earns the visit.
+export function observeSkyline(story, dark) {
+  const city = story.S.places.city;
+  if (!city || city.state === 'unknown') story.place('city', 'reported', {source:'Seen from the overlook'});
+  story.flag('beyond');
+  story.record({
+    id:'sighting', cat:'Places', location:'city', threads:['m2'],
+    title: dark ? 'A skyline in the dark' : 'Lights below the overlook',
+    text: dark ? 'Rooftops where the station map shows forest. Every window is dark.' :
+      'From the cliff there are buildings and lights where the station map shows forest.'
+  });
+}
+
+// Wait until the rope escape is over so a rank notification cannot bury the exit cue.
+export function recordPursuit(story) {
+  story.record({
+    id:'husk-tree-line', cat:'Field notes', title:'At the tree line',
+    text:'They followed me all the way to the trees. I kept running. They stopped. I don’t know why.',
+    location:'city', source:'My own observation'
+  });
+  story.flag('pursuitLogged');
 }

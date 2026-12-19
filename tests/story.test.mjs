@@ -7,7 +7,7 @@ const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.
 const content = url(read('content.js'));
 const core = await import(url(read('core.js').replace("'./content.js'", JSON.stringify(content))));
 const C = await import(content);
-const G = await import(url(read('guide.js')));
+import * as G from '../src/station/story/guide.js';
 const run = (s, sec) => { for (let i = 0; i < sec * 2; i++) s.tick(.5); };
 const mem = () => { const m = new Map(); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 

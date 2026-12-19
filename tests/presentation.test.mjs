@@ -62,3 +62,22 @@ test('touch keys are sent from the body, so one tap cannot open and then close a
   const src = (await import('node:fs')).readFileSync(new URL('../src/station/touch.js', import.meta.url), 'utf8');   // moved out of main.js
   assert.match(src, /const key=\(c,t='keydown'\)=>document\.body\.dispatchEvent/);
 });
+
+test('flight camera changes sides, then frames the cabin on narrow and wide screens', async () => {
+  const { approachPose } = await import(url(read('approach.js')));
+  for (const aspect of [9/16, 16/9, 21/9]) {
+    const wide = approachPose(0, aspect), nose = approachPose(8, aspect);
+    const cabin = approachPose(I.T_CUT-.1, aspect);
+    assert.ok(wide.angle < 0 && nose.angle > 0);
+    assert.ok(wide.distance > nose.distance && nose.distance > cabin.distance);
+    assert.ok(Math.abs(cabin.aim + .2*1.35) < .05);
+    assert.ok(cabin.distance * Math.tan(37*Math.PI/360)*aspect > .58*1.35);
+  }
+});
+
+test('arrival cues leave the station reveal and the last transmission inside the cutscene', () => {
+  const beats = [I.T_CUT, I.T_DOOR, I.T_ROPE, I.T_LAND, I.T_LEAVE, I.LINES.at(-1)[0], I.T_END];
+  assert.ok(beats.every((beat, i) => !i || beat > beats[i-1]));
+  assert.ok(I.LINES.at(-1)[0]+3 <= I.T_END);
+  for (let t = 0; t < I.T_CUT; t += .25) assert.equal(I.washAt(I.flight(t), t), 0);
+});

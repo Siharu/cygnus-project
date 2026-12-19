@@ -139,7 +139,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
   ground0.frustumCulled = false; grp.add(ground0);
 
   // the sea: the sky thrown back off moving water, with sun/moon road matching the sky dome
-  const water = new T.Mesh(new T.PlaneGeometry(2600, 700).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+  const water = new T.Mesh(new T.PlaneGeometry(7200, 3060).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { ...u, uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
     fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}
@@ -176,10 +176,10 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  // Fade into the actual dome before the camera clips the sea plane.
  vec3 waterAir=haze(c,d,w);
  vec3 sea=mix(waterAir,c,.40*(1.-.75*uStormAir));
- gl_FragColor=vec4(sea,1.-smoothstep(565.,855.,d));}`,
+ gl_FragColor=vec4(sea,1.-smoothstep(1250.,3000.,d));}`,
   }));
   water.renderOrder = -95;
-  water.position.set(0, FLOOR - .6, -590); water.frustumCulled = false; grp.add(water);
+  water.position.set(0, FLOOR - .6, -1770); water.frustumCulled = false; grp.add(water);
 
   // mountains in four ranges, paler with distance, mist matched to sky horizon
   const fract = v => v - Math.floor(v), vnoise = v => { const i = Math.floor(v), f = v - i, h = n => fract(Math.sin(n * 127.1) * 43758.5453); return h(i) + (h(i + 1) - h(i)) * f * f * (3 - 2 * f); };
@@ -189,15 +189,26 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
       const a = x / -z, open = Math.max(smooth(g0, g0 - .22, a), smooth(g1, g1 + .22, a));
       const n = vnoise(x * .012 + seed) * .55 + vnoise(x * .034 + seed * 2) * .28 + (1 - Math.abs(vnoise(x * .085 + seed * 3) * 2 - 1)) * .12 * jag + vnoise(x * .31 + seed) * .035 * jag;
       const y = FLOOR - 1 + open * H * (.18 + n);
-      pos.push(x, FLOOR - 1, z, x, y, z); top.push(y, y);
+      // Carry spurs down into the sea. Vary the shoreline in depth so the
+      // bottom of each mountain no longer reads as a horizontal cutout.
+      const foot = open * H * (.22 + .83*vnoise(x*.024+seed) + .18*vnoise(x*.09-seed));
+      pos.push(x, FLOOR - 8, z + foot, x, y, z); top.push(y, y);
       if (i) { const b = i * 2; ix.push(b - 2, b, b - 1, b - 1, b, b + 1); }
     }
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('top', new T.Float32BufferAttribute(top, 1));
+    // Reconstruct the slope from adjacent
+    // crest heights in world units, smoothed across three sample intervals.
+    const slopes = top.map((_, i) => {
+      const a = Math.max(0, i-4), b = Math.min(top.length-1, i+4);
+      return (top[b]-top[a])/16;
+    });
+    g.setAttribute('slope', new T.Float32BufferAttribute(slopes, 1));
     const col = c => ({ value: new T.Color().fromArray(c) });
     const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...u, uSky: { value: skyInv }, body: col(body), rim: col(rim), air: col(mistC) },
-      vertexShader: 'attribute float top;varying float t;varying vec3 w;void main(){t=top;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,body,rim,air;uniform mat3 uSky;varying float t;varying vec3 w;${SKY_GLSL}
+      vertexShader: 'attribute float top,slope;varying float t,grade;varying vec3 w;void main(){t=top;grade=slope;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+      fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,body,rim,air;uniform float uCov,uStormAir;uniform mat3 uSky;varying float t,grade;varying vec3 w;${SKY_GLSL}
 void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0.,1.);
+ if(w.y<${FLOOR-0.6}) discard;
  vec3 vd=normalize(w-cameraPosition);
  vec3 horSky=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
  vec2 q=vec2((w.x+w.y*1.35)*.07,(w.y-w.x*.12)*.028);
@@ -207,10 +218,31 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
  bC=mix(bC,mix(body*vec3(1.5,1.15,1.25),horSky*.62,.45),uTwil*.75);
  vec3 rC=mix(rim*mix(.65,1.05,uMoonLight),horSky*1.12,uDay*.75); rC=mix(rC,horSky*1.18,uTwil*.78);
  vec3 c=bC*(.82+.3*fb(w.xy*.11));
- c=mix(c,rC,face*smoothstep(.15,.95,up)*.50);
- c=mix(c,rC*1.18,smoothstep(2.6,0.,below)*(.35+.65*smoothstep(.35,.75,fb(vec2(w.x*.05,2.)))));
+ // Project the dome light onto the ridge and break its flank into gullies.
+ float sun=smoothstep(-.065,.045,uSun.y);
+ float moon=(1.-sun)*smoothstep(-.01,.12,uMoonDir.y)*uMoonLight;
+ vec3 light=normalize(mix(uMoonDir,uSun,sun)+vec3(.0001));
+ float lateral=dot(light,uSky*normalize(vec3(-vd.z,0.,vd.x)));
+ float stria=fb(vec2(w.x*.19+below*.12+gully,w.y*.046));
+ float spur=1.-abs(stria*2.-1.);
+ float rock=grade+(face-.5)*.63+(fb(q*2.3)-.5)*.55+(stria-.5)*.68;
+ c*=.79+.28*spur+.12*face;
+ float facing=smoothstep(-.08,.48,-rock*lateral+.28*max(light.y,0.));
+ float visibility=(1.-.92*smoothstep(.55,.95,uCov))*(1.-.88*uStormAir);
+ float strength=visibility*(sun+1.22*moon)*smoothstep(.15,.92,up);
+ vec3 sunlight=mix(vec3(1.,.46,.21),vec3(1.,.91,.72),smoothstep(.15,.49,uSun.y));
+ vec3 key=mix(vec3(.49,.70,1.),sunlight,sun);
+ float lip=1.-smoothstep(.1,2.7,below);
+ c=mix(c,rC,face*up*.17);
+ c*=1.-strength*(1.-facing)*.32;
+ c+=key*strength*(.41*facing*(.42+.78*gully)+lip*(.045+.38*facing));
  float mist=smoothstep(.62,.0,up+(fb(vec2(w.x*.018-uT*.012,w.y*.05))-.5)*.35);
- c=mix(c,horSky,mist*.92);
+ // Leave the toe of the ridge visible through mist where it meets the water.
+ float shore=1.-smoothstep(0.,9.,w.y-(${FLOOR-0.6}));
+ c=mix(c,horSky,mist*(.75-.39*shore));
+ c*=1.-.23*shore;
+ float surf=1.-smoothstep(.05,.85,w.y-(${FLOOR-0.6}));
+ c+=surf*mix(vec3(.04,.075,.12),vec3(.22,.24,.23),uDay)*n(w.xz*.3+uT*.16);
  gl_FragColor=vec4(c+uFlash*.1,1.);}`,
     }));
     m.frustumCulled = false; grp.add(m);
