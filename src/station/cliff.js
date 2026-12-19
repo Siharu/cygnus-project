@@ -185,10 +185,11 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
   const fract = v => v - Math.floor(v), vnoise = v => { const i = Math.floor(v), f = v - i, h = n => fract(Math.sin(n * 127.1) * 43758.5453); return h(i) + (h(i + 1) - h(i)) * f * f * (3 - 2 * f); };
   const range = (z, H, g0, g1, body, rim, mistC, seed, jag) => {
     const pos = [], top = [], ix = []; let i = 0;
-    for (let x = -1100; x <= 1100; x += 4, i++) {
+    for (let x = -1100; x <= 1100; x += 2, i++) {
       const a = x / -z, open = Math.max(smooth(g0, g0 - .22, a), smooth(g1, g1 + .22, a));
       const n = vnoise(x * .012 + seed) * .55 + vnoise(x * .034 + seed * 2) * .28 + (1 - Math.abs(vnoise(x * .085 + seed * 3) * 2 - 1)) * .12 * jag + vnoise(x * .31 + seed) * .035 * jag;
-      const y = FLOOR - 1 + open * H * (.18 + n);
+      const crag = (vnoise(x*.19+seed)-.5)*.055 + (vnoise(x*.43-seed)-.5)*.025;
+      const y = FLOOR - 1 + open * H * (.18 + n + crag);
       // Carry spurs down into the sea. Vary the shoreline in depth so the
       // bottom of each mountain no longer reads as a horizontal cutout.
       const foot = open * H * (.22 + .83*vnoise(x*.024+seed) + .18*vnoise(x*.09-seed));
@@ -199,7 +200,7 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
     // Reconstruct the slope from adjacent
     // crest heights in world units, smoothed across three sample intervals.
     const slopes = top.map((_, i) => {
-      const a = Math.max(0, i-4), b = Math.min(top.length-1, i+4);
+      const a = Math.max(0, i-8), b = Math.min(top.length-1, i+8);
       return (top[b]-top[a])/16;
     });
     g.setAttribute('slope', new T.Float32BufferAttribute(slopes, 1));
@@ -226,7 +227,12 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
  float stria=fb(vec2(w.x*.19+below*.12+gully,w.y*.046));
  float spur=1.-abs(stria*2.-1.);
  float rock=grade+(face-.5)*.63+(fb(q*2.3)-.5)*.55+(stria-.5)*.68;
- c*=.79+.28*spur+.12*face;
+ // Broken rock ribs descend from the crest, cut by oblique ledges.
+ float ribs=fb(vec2(.115*w.x+.083*below+.75*stria,.025*w.y));
+ float ledges=n(vec2(.14*w.x,.68*w.y-.18*w.x));
+ float facet=floor(5.*clamp(.66*ribs+.23*stria+.11*ledges,0.,1.))*.25;
+ rock+=1.4*(facet-.5);
+ c*=.56+.22*spur+.13*face+.55*facet;
  float facing=smoothstep(-.08,.48,-rock*lateral+.28*max(light.y,0.));
  float visibility=(1.-.92*smoothstep(.55,.95,uCov))*(1.-.88*uStormAir);
  float strength=visibility*(sun+1.22*moon)*smoothstep(.15,.92,up);
@@ -235,12 +241,13 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
  float lip=1.-smoothstep(.1,2.7,below);
  c=mix(c,rC,face*up*.17);
  c*=1.-strength*(1.-facing)*.32;
- c+=key*strength*(.41*facing*(.42+.78*gully)+lip*(.045+.38*facing));
+ c+=key*strength*(.41*facing*(.18+.55*gully+.92*facet)+lip*(.045+.38*facing));
  float mist=smoothstep(.62,.0,up+(fb(vec2(w.x*.018-uT*.012,w.y*.05))-.5)*.35);
  // Leave the toe of the ridge visible through mist where it meets the water.
  float shore=1.-smoothstep(0.,9.,w.y-(${FLOOR-0.6}));
  c=mix(c,horSky,mist*(.75-.39*shore));
- c*=1.-.23*shore;
+ float trees=1.-smoothstep(.13,.31,up-.15*n(vec2(floor(w.x*.7),1.))-.11*gully);
+ c*=1.-.32*trees-.17*shore;
  float surf=1.-smoothstep(.05,.85,w.y-(${FLOOR-0.6}));
  c+=surf*mix(vec3(.04,.075,.12),vec3(.22,.24,.23),uDay)*n(w.xz*.3+uT*.16);
  gl_FragColor=vec4(c+uFlash*.1,1.);}`,

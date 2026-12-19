@@ -85,7 +85,7 @@ export function createGame(api) {
     connected: () => A().map === 0 && A().room === 0,
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
-    logOpened() { if ('OP-04' in S().done) story.flag('logbookReviewed'); },
+    logOpened() { story.flag('logbookOpened'); if ('OP-04' in S().done) story.flag('logbookReviewed'); },
     openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },

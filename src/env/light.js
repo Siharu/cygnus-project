@@ -52,6 +52,11 @@ float skyMask=(uAir.x==2. && uPer>.5 && (!uHasDepth || texture2D(uReceiverDepth,
 float nightSky=skyMask*(1.-smoothstep(.04,.4,uDay));
 // Keep the fine sunlit edges visible through the tilt-shift pass.
 defocus*=1.-mix(nightSky,skyMask,.78);
+// Resolve distant ridgelines through the perspective lens.
+if(uPer>.5 && uHasDepth && uAir.x==2.){
+  float depth=texture2D(uReceiverDepth,uv).r;
+  defocus*=1.-.93*smoothstep(.997,.9988,depth)*smoothstep(.48,.66,u.y);
+}
 float radius=defocus*min(8.,kt*2.9)*(1.-.32*noon)*(u.y>focalY?.77:1.);
 vec3 c=vec3(0.),l=vec3(0.);
 // Rooms retain the original softer bloom and narrower blur radius.

@@ -37,7 +37,7 @@ export function createHelicopter({ T, ren }) {
     return add(new T.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: .14, bevelSize: .12, bevelSegments: 1 }), m, 0, 0, -depth / 2);
   };
   // nose toward +x
-  slab([[-1.55, -.78], [1.45, -.82], [2.35, -.45], [2.5, .02], [1.55, .78], [.7, 1], [-1.15, .98], [-1.85, .55]], 1.55, hull);
+  slab([[-1.55, -.78], [1.32, -.82], [1.96,-.68], [2.43,-.41], [2.56,-.17], [2.5, .02], [1.55, .78], [.7, 1], [-1.15, .98], [-1.85, .55]], 1.55, hull);
   slab([[1.12, -.02], [2.36, -.04], [2.34, .1], [1.55, .72], [1.12, .82]], 1.72, glass);          // windscreen
   // Raked split windshield and the searchlight gimbal under the chin.
   for (const z of [-.44,.44]) {
@@ -50,7 +50,6 @@ export function createHelicopter({ T, ren }) {
   for (const z of [1.01, -1.01]) { box(.08, .88, .06, panel, 1.58, .34, z); box(.55, .09, .06, glint, 1.44, .54, z); box(.26, .06, .06, glint, 1.82, .32, z); }
   slab([[-1.35, .98], [-1.05, 1.48], [.55, 1.5], [1.05, 1]], .95, panel);                         // engine cowling
   for (const x of [-.75, -.45, -.15]) box(.12, .28, 1.28, dark, x, 1.24, 0);                      // intake slats
-  box(.42, .30, .30, dark, -1.45, 1.2, .3);                                                       // exhaust
   slab([[-5.35, .28], [-1.6, -.15], [-1.6, .62], [-5.35, .6]], .22, panel);                       // tail boom
   slab([[-5.6, .3], [-4.95, .3], [-5.35, 1.75], [-5.85, 1.75]], .1, hull);                        // fin
   box(.6, .09, 1.7, panel, -4.3, .42, 0);                                                         // stabiliser
@@ -60,6 +59,18 @@ export function createHelicopter({ T, ren }) {
   ink.fillText('31',7,27); ink.fillRect(57,6,6,20); ink.fillRect(68,6,3,20);
   const mark = new T.CanvasTexture(plate); textures.push(mark);
   add(new T.PlaneGeometry(1.15,.29),new T.MeshBasicMaterial({map:mark,alphaTest:.5}),-3.31,.31,.26);
+  // Rescue paint on the tail, rain gutters, exposed step and engine louvers.
+  const oxide=mat(0x96422c), ivory=mat(0xdbc399);
+  for (const side of [-1,1]) {
+    for(const [x,paint] of [[-4.27,oxide],[-4.12,ivory],[-3.97,oxide]])
+      box(.15,.56,.025,paint,x,.36,side*.258).rotation.z=-.16;
+    for(let j=0;j<6;j++)
+      box(.058,.26,.055,dark,-.88+j*.145,1.29,side*.644).rotation.z=-.31;
+    box(1.31,.065,.13,oxide,1.03,-.52,side*.958);
+    box(1.08,.055,.12,dark,-.22,-.96,side*1.17);
+    for(const x of [-.69,.25]) box(.045,.34,.045,trim,x,-.81,side*1.1).rotation.x=-side*.47;
+    box(.065,.65,.045,dark,1.94,.33,side*1.05).rotation.z=-.44;
+  }
   const doors = [];
   for (const z of [.93, -.93]) {
     const door = new T.Group(); body.add(door); doors.push(door);

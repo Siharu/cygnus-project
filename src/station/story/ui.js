@@ -36,7 +36,7 @@ export function createUI(game) {
   const el = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
-  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
+  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
   side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = 'ontouchstart' in window;
   const dockToggle = $('h-dock-toggle');
@@ -169,6 +169,7 @@ export function createUI(game) {
   function notify(text) { note.textContent = text; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 3200); }
   function completed(title) { doneTitle = title; doneT = performance.now() + 2600; }
   function announce(kind, text) {
+    if (kind === 'log') return; // The persistent menu hint replaces this transient toast.
     const box = $('h-unlock'), t = TOOLS[kind];
     box.innerHTML = icon(kind) + (t ? `<div><small>Unlocked</small><b>${t[0]}</b><span>${t[3]}${touch ? '' : ' [' + t[1] + ']'}</span></div>` : `<div><small>A new question</small><b>${esc(text)}</b><span>Kept in the Logbook.</span></div>`);
     box.classList.remove('hide'); if (t) glow[kind] = performance.now() + 9000;
@@ -635,6 +636,12 @@ export function createUI(game) {
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
     const kb = story.S.settings.keys || {};
     const toolKey = k => keyLabel(kb[k] || TOOLS[k][1]);
+    const hint = $('log-tip');
+    hint.hidden = !s.show || !s.tools.log || !!story.S.flags.logbookOpened;
+    if (!hint.hidden) {
+      set('log-tip', touch ? 'Menu → Logbook' : 'Menu → Logbook · ' + esc(toolKey('log')));
+      dockToggle.classList.add('guide-log');
+    } else dockToggle.classList.remove('guide-log');
     set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + esc(toolKey(k)) + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>' + esc(keyLabel(kb.menu || 'KeyO')) + '</kbd>'}</button>`);
     const brief = (k, text) => { const f = flash[k] || (flash[k] = {}); if (f.text !== text) { f.text = text; f.until = performance.now() + 4000; } return performance.now() < f.until ? text : ''; };
     const q = story.S.bag.find(i => i.id === story.S.quick);

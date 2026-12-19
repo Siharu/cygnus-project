@@ -82,7 +82,7 @@ body.titling #h-status,body.cine #h-status,body.radio-on #h-status,body.on-book 
 #nav-compass canvas{width:min(230px,38vw)!important;height:auto!important;aspect-ratio:260/26;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.88))}
 
 /* ---- top-right objective: transparent & borderless, quiet amber pip + crisp text shadow ---- */
-#h-right{width:min(236px,36vw);gap:6px;align-items:flex-end;right:max(14px,env(safe-area-inset-right));top:var(--hud-top)}
+#h-right{width:min(236px,36vw);gap:6px;align-items:flex-end;right:calc(max(10px,env(safe-area-inset-right)) + 48px);top:var(--hud-top)}
 #h-obj,#snote{background:none!important;border:0!important;box-shadow:none!important;position:relative}
 #h-obj{padding:2px 0;text-align:right;text-shadow:var(--hud-shadow)}
 #h-obj:before{display:none}
@@ -105,7 +105,7 @@ body.hud-idle #h-obj:not(.pulse) span,body.hud-idle #h-obj:not(.pulse) em{max-he
 
 /* ---- bottom-right collapsible ≡ menu: matching translucent frosted glass ---- */
 .px-box{background:none!important;box-shadow:none!important}
-#h-dock-toggle{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:9;pointer-events:auto;
+#h-dock-toggle{position:fixed;right:max(10px,env(safe-area-inset-right));top:var(--hud-top);z-index:9;pointer-events:auto;
  width:clamp(26px,2.5vw,32px);height:clamp(26px,2.5vw,32px);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;
  background:linear-gradient(155deg,rgba(22,29,36,.28),rgba(10,14,19,.46))!important;
  -webkit-backdrop-filter:blur(10px) saturate(1.15);backdrop-filter:blur(10px) saturate(1.15);
@@ -119,7 +119,7 @@ body.dock-open #h-dock-toggle{background:linear-gradient(155deg,rgba(28,36,44,.4
 body.dock-open #h-dock-toggle span{background:var(--hud-amber)}
 body.titling #h-dock-toggle,body.cine #h-dock-toggle,body.radio-on #h-dock-toggle,body.on-book #h-dock-toggle,body.on-chart #h-dock-toggle,body.on-screen #h-dock-toggle{display:none}
 
-#h-dock{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + clamp(32px,3vw,38px));z-index:8;
+#h-dock{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(var(--hud-top) + 40px);z-index:8;
  display:none;flex-direction:column;gap:5px;pointer-events:auto}
 body.dock-open #h-dock{display:flex}
 
@@ -258,3 +258,11 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
  #shud #h-dock button{height:30px;width:32px}
  #shud #h-dock button[data-a] img.px{width:26px;height:26px}
 }
+
+#h-dock{max-height:calc(100dvh - var(--hud-top) - 52px);overflow-y:auto;padding:2px}
+#h-dock kbd{right:2px;top:3px;transform:none;font-size:9px}
+#log-tip{position:fixed;right:calc(max(10px,env(safe-area-inset-right)) + 48px);top:var(--hud-top);padding:4px 6px;background:#0b101bd9;color:#ffdea5;font:13px Pix,monospace;pointer-events:none}
+body:has(#log-tip:not([hidden])) #h-right{top:calc(var(--hud-top) + 28px)}
+#h-dock-toggle.guide-log,#shud:has(.guide-log) [data-a="open:log"]{outline:1px solid #f3c17f}
+body.dock-open #help-btn{top:var(--hud-top);bottom:auto}
+body.dock-open #h-right,body.dock-open #log-tip{right:calc(max(10px,env(safe-area-inset-right)) + 84px)}
