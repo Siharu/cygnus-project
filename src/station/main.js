@@ -1023,7 +1023,7 @@ function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
  const Zw=outd?zone(MAP):null;
- WX.update(dt,t,{cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
+ WX.update(dt,t,{sunY:TOD.sunDir.y,cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
   persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
  // the 24h clock waits for the player: it stays at the opening dusk through the title screen and the arrival cinematic
@@ -1045,7 +1045,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
+ INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);

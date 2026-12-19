@@ -618,14 +618,15 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
       for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
-      const windows=Math.max(lampK, .40*smooth(.7,.97,cover)+.17*rain);
+      const power = 1 - (W.starlight || 0);
+      const windows=power*Math.max(lampK, .40*smooth(.7,.97,cover)+.17*rain);
       winA.material.opacity = (.88 + .12 * Math.sin(t * 1.3)) * windows; winB.material.opacity = (.7 + .3 * Math.sin(t * 2.9 + 2)) * windows;
-      roadDots.material.opacity = .85 * lampK;
-      cityGlow1.material.opacity = .36 * lampK; cityGlow2.material.opacity = .16 * lampK;
-      beacon.material.opacity = (Math.sin(t * 2.4) > -.1 ? 1 : .12) * (.45 + .55 * lampK);
+      roadDots.material.opacity = power * .85 * lampK;
+      cityGlow1.material.opacity = power * .36 * lampK; cityGlow2.material.opacity = power * .16 * lampK;
+      beacon.material.opacity = power * (Math.sin(t * 2.4) > -.1 ? 1 : .12) * (.45 + .55 * lampK);
       const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
       for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)); m.material.color.setRGB(mistR, mistG, mistB); }
-      lamp.material.opacity = (Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08) * Math.max(.12, lampK);
+      lamp.material.opacity = power * (Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08) * Math.max(.12, lampK);
       {
         if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);
         const hVis = !c && rain < .6 && W.cloud < .45 && _moonW.y > .01 && (tod ? tod.moonBounce : 1) > .04 && (day + twil * .6) < .55;

@@ -1,3 +1,4 @@
+import { clearsToStars, clearingStrength } from './after_rain.js';
 import { GUST_GLSL, windUniforms } from './wind.js';
 import { AIR_COVER_GLSL, groundUniforms } from '../env/ground_air.js';
 import { roofUniforms, ROOF_HEIGHT_GLSL } from '../env/roof_height.js';
@@ -461,6 +462,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
   const oil = new T.Color(0x6e5c82), ink = new T.Color(0x0b0912);
   const forced = (search.match(/[?&]weather=(\w+)/) || [])[1];
   let name = S[forced] ? forced : (Math.random() < .6 ? 'clear' : 'cloudy');
+  let stellar = false;
   let hold = !!S[forced], timer = rand(HOLD[name]);
   const s0 = S[name];
   const prevailing = Math.random() * Math.PI * 2;
@@ -468,14 +470,15 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     name, label: s0.label, fogT: s0.fogT.slice(), amb: s0.amb.slice(),
     wet: hold ? s0.wet : 0, windNow: s0.wind, wdx: 1, wdz: 0, scatter: 0, flash: 0, wa: 1,
     air: { ...AIR },
-    set(n, h) { if (!S[n]) return false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
+    set(n, h) { if (!S[n]) return false; stellar = false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
   };
   for (const k of NUM) W[k] = s0[k];
   const opts = { rain: true, density: 1, flashes: true, sway: true };
   W.setOpts = o => { if (o) Object.assign(opts, o); };
-  W.save = () => ({ name, timer: +timer.toFixed(1), wet: +W.wet.toFixed(3) });
+  W.save = () => ({ name, ...(stellar ? {stellar:true} : {}), timer: +timer.toFixed(1), wet: +W.wet.toFixed(3) });
   W.load = d => {
     if (!d || typeof d !== 'object' || !S[d.name] || forced) return false;
+    stellar = d.stellar === true && d.name === 'clear';
     name = d.name; W.name = name; W.label = S[name].label; hold = false;
     timer = Number.isFinite(d.timer) ? Math.max(5, Math.min(300, d.timer)) : rand(HOLD[name]);
     const t = S[name]; for (const k of NUM) W[k] = t[k];
@@ -713,12 +716,17 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
   W.update = (dt, t, ctx) => {
     if (!hold) {
       timer -= dt;
-      if (timer <= 0) { const n = weighted(NEXT[name]); name = n; W.name = n; W.label = S[n].label; timer = rand(HOLD[n]); }
+      if (timer <= 0) {
+        stellar = clearsToStars(name, ctx.sunY);
+        name = stellar ? 'clear' : weighted(NEXT[name]);
+        W.name = name; W.label = S[name].label; timer = rand(HOLD[name]);
+      }
     }
     const T0 = S[name], k = 1 - Math.exp(-dt / 5);
     for (const p of NUM) W[p] += (T0[p] - W[p]) * k;
     for (let i = 0; i < 3; i++) { W.fogT[i] += (T0.fogT[i] - W.fogT[i]) * k; W.amb[i] += (T0.amb[i] - W.amb[i]) * k; }
     W.wet += (T0.wet - W.wet) * (1 - Math.exp(-dt * (T0.wet > W.wet ? 1 / 45 : 1 / 150)));
+    W.starlight = stellar ? clearingStrength(timer, W.rain, W.cloud, ctx.sunY ?? 1) : 0;
     // wind: organic multi-harmonic gusts + slow directional veer
     const gust = .74 + .24 * Math.sin(t * .37) + .17 * Math.sin(t * .91 + 1.3) + .11 * Math.sin(t * 2.3) + .08 * Math.max(0, Math.sin(t * .19 + .7)) ** 3 * 2.2;
     W.windNow = Math.max(.15, W.wind * gust);

@@ -105,6 +105,7 @@ export async function buildCity(ctx, progress = () => {}) {
 
   // ---------- buildings ----------
   const lots = [];
+  const fixedLights = [];
   function building(k, x, z, flip, lit, forceSprite = false) {
     const modType = forceSprite ? null : resolveModularType(k);
     const { m, w, h: spriteH } = dims(k);
@@ -152,7 +153,7 @@ export async function buildCity(ctx, progress = () => {}) {
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
     if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b, h });
-    if (lit) { lightAt(lightX, lightZ, 0xffb060, .65, 9); pool(lightX, lightZ, 8, 0xffa050, .11); }
+    if (lit) fixedLights.push([lightAt(lightX, lightZ, 0xffb060, .65, 9), pool(lightX, lightZ, 8, 0xffa050, .11), .65, .11]);
   }
   for (const [k, x, z, f, lit] of L.BUILDINGS) building(k, x, z, !!f, lit);
   for (const [k, x, z, f, lit] of E.buildings) building(k, x, z, !!f, lit);
@@ -258,7 +259,7 @@ export async function buildCity(ctx, progress = () => {}) {
   }
   // the one lit machine, and the mast's beacon
   const vendGlow = flare(viewPt(new T.Vector3(OX, 0, OZ - 29), 0, 1.7, 1.2), 2.3, 0xff8a70, .25);
-  pool(0, -27.8, 6.2, 0xff7a60, .13); lightAt(0, -28.4, 0xff8a70, .7, 7.5);
+  fixedLights.push([lightAt(0, -28.4, 0xff8a70, .7, 7.5), pool(0, -27.8, 6.2, 0xff7a60, .13), .7, .13]);
   const mast = flare(viewPt(new T.Vector3(OX, 0, OZ - 43), 0, L.HEIGHT.p23 * .8, 12), 2.6, 0xff2a1a, 0);
   const mastLight = lightAt(0, -38, 0xff2a20, 0, 20);
 
@@ -480,26 +481,31 @@ export async function buildCity(ctx, progress = () => {}) {
       const grR = 1 + .55 * d + .30 * tw, grG = 1 + .50 * d + .16 * tw, grB = 1 + .38 * d + .14 * tw;
       for (const c of chunks.values()) c.m.material.color.setRGB(grR, grG, grB);
       for (const f of flats) { const b = f.userData.base; f.material.color.setRGB(b.r * grR, b.g * grG, b.b * grB); }
-      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud, tod, e.black || 0);
+      sea.update(t, e.camPos, e.view, e.fog, e.rain, e.flash, e.cloud, tod, e.black || 0, e.starlight);
       const reach = e.view ? 140 : 62;
       for (const f of flares) {                     // facing the sea, a lamp between you and the camera would hang in the sky
         const dx = f.position.x - P.x, dz = f.position.z - P.z;
         f.visible = !f.userData.taken && Math.abs(dx) < reach && Math.abs(dz) < reach && !e.behind(dx, dz);
       }
+      const power = 1 - (e.starlight || 0);
+      for (const [light, patch, intensity, opacity] of fixedLights) {
+        light.I = intensity * power;
+        patch.material.opacity = opacity * power;
+      }
       const wxBoost = 1 + .40 * (e.rain || 0) + .18 * (e.cloud || 0);
       for (const l of lamps) {                      // the lamps sink low as you walk under them
         const target = 1 - .82 * near(P, l, 7.5), flicker = Math.sin(t * 11 + l.ph * 7) > .985 ? .35 : 1;
         l.k += (target - l.k) * Math.min(1, dt * 2.5);
-        const k = l.k * flicker * lampK;
+        const k = l.k * flicker * lampK * power;
         l.glow.material.opacity = Math.min(.95, .74 * k * wxBoost); l.pool.material.opacity = Math.min(.48, .30 * k * wxBoost); l.light.I = 1.15 * k;
       }
       for (const w of windows) {
         const dip = w.fl && Math.sin(t * 7.3 + w.ph * 5) * Math.sin(t * 2.9 + w.ph) > .72 ? .15 : 1;   // a tube on its way out
-        w.glow.material.opacity = Math.min(.95, w.base * (.88 + .12 * Math.sin(t * 2.3 + w.ph)) * dip * (1 + .22 * (e.rain || 0))) * lampK;
+        w.glow.material.opacity = power * Math.min(.95, w.base * (.88 + .12 * Math.sin(t * 2.3 + w.ph)) * dip * (1 + .22 * (e.rain || 0))) * lampK;
       }
-      vendGlow.material.opacity = (.4 + .08 * Math.sin(t * 17) * (Math.sin(t * .7) > .6 ? 1 : .15)) * (.35 + .65 * lampK);
+      vendGlow.material.opacity = power * (.4 + .08 * Math.sin(t * 17) * (Math.sin(t * .7) > .6 ? 1 : .15)) * (.35 + .65 * lampK);
       const on = Math.sin(t * 2.4 - 2.2) > -.1;     // the station beacon's rhythm, half a beat late
-      mast.material.opacity = on ? .85 : .05; mastLight.I = on ? .8 : .04;
+      mast.material.opacity = power * (on ? .85 : .05); mastLight.I = power * (on ? .8 : .04);
     },
   };
 }

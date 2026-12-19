@@ -90,7 +90,7 @@ uniform vec3 uSun;
 uniform vec3 uMoonDir;
 uniform float uMoonPhase;
 uniform float uMoonLight;
-uniform float uStarAngle;
+uniform float uStarAngle, uStarlight;
 uniform float uBands;
 uniform float uPixScale;
 uniform float uShowHorizon;
@@ -333,7 +333,29 @@ void main() {
     // Gently dim stars right next to a bright moon disc (not a ring, just natural glare mask)
     float mGlare = exp(-mDist * 11.0) * mIllum * mHoriz;
     float starMask = smoothstep(0.02, 0.16, v.y) * (1.0 - mGlare * 0.72);
-    c += (stTint*p1*tw1+vec3(.72,.86,1.)*p2*tw2) * starMask * starBase * 0.95;
+    c += (stTint*p1*tw1+vec3(.72,.86,1.)*p2*tw2) * starMask * starBase * (.95 + .48*uStarlight);
+    if (uStarlight > .001) {
+      // A tilted star belt interrupted by turbulent foreground dust.
+      vec2 p = vec2(v.x+.31*v.z, v.y-.17+.16*v.x);
+      float drift = cfFbm(p*5.+18.,4.)-.5;
+      float dust = cfFbm(p*22.+drift*2.,5.);
+      float fine = cfFbm(p*87.+dust,3.);
+      float y = p.y + .21*drift + .085*(dust-.5);
+      float belt = exp(-abs(y)*11.);
+      float core = exp(-abs(y)*36.);
+      float lane = smoothstep(.28,.68,dust+.22*(fine-.5));
+      float rose = smoothstep(.32,.76,cfNoise(p*3.+5.)+.23*drift);
+      vec3 tint = mix(vec3(.29,.35,.86),vec3(1.,.34,.57),rose);
+      vec3 haze = tint*(.14+.83*lane)*belt*(.45+fine)
+                + vec3(.67,.62,.88)*core*lane*fine
+                + vec3(.07,.07,.19)*smoothstep(.01,.36,v.y);
+      vec2 field = vec2(atan(v.x,v.z),asin(v.y))*310.;
+      vec2 cellId = floor(field);
+      vec2 delta = fract(field)-starHash2(cellId);
+      float sparks = step(.79,starHash(cellId+47.))*exp(-31.*dot(delta,delta));
+      c += uStarlight*starBase*smoothstep(.006,.115,v.y)*(1.-.65*mGlare)
+         * (haze + vec3(.86,.84,1.)*sparks*(.18+.85*belt));
+    }
   }
 
   // ---- 3. Phased Moon Disc (16-day terminator + maria + earthshine, NO rings/halos) ----
@@ -545,7 +567,7 @@ export function createSkyUniforms(T, extra = {}) {
     uMoonDir: { value: new T.Vector3(-0.20, 0.22, 0.95).normalize() },
     uMoonPhase: { value: 0.44 },
     uMoonLight: { value: 0.8 },
-    uStarAngle: { value: 0 },
+    uStarAngle: { value: 0 }, uStarlight: { value: 0 },
   }, extra);
 }
 
@@ -562,6 +584,7 @@ export function syncSkyUniforms(u, tod, W, t, fog = null) {
   u.uFlash.value = flash;
   // Coverage and optical thickness are independent. A dry grey day has
   // high cloud cover but lacks the low, dark shelf of a thunderstorm.
+  if (u.uStarlight) u.uStarlight.value = W?.starlight || 0;
   u.uStormAir.value = Math.min(1, rain * rain + black);
   u.uMistAir.value = Math.max(0, Math.min(1, ((W?.mist ?? 1) - 1.35) / 0.6));
   if (tod) {
@@ -605,6 +628,7 @@ export function createSky(T, u) {
   if (!u.uMoonPhase) u.uMoonPhase = { value: 0.44 };
   if (!u.uMoonLight) u.uMoonLight = { value: 0.8 };
   if (!u.uBlack) u.uBlack = { value: 0 };
+  if (!u.uStarlight) u.uStarlight = { value: 0 };
   if (!u.uStarAngle) u.uStarAngle = { value: 0 };
   const sky = new T.Mesh(new T.SphereGeometry(500, 48, 28), new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthWrite: false, depthTest: false,
@@ -676,9 +700,9 @@ void main(){
 
   const pierObj = pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso });
   return {
-    update(t, cam, view, fog, rain, flash, cloud = 0, tod = null, black = 0) {
+    update(t, cam, view, fog, rain, flash, cloud = 0, tod = null, black = 0, starlight = 0) {
       sky.visible = view > .001; sky.position.copy(cam);
-      syncSkyUniforms(u, tod, { rain, cloud, flash, black }, t, fog);
+      syncSkyUniforms(u, tod, { rain, cloud, flash, black, starlight }, t, fog);
       pierObj.update(t, tod, rain, cloud, black);
     },
   };
