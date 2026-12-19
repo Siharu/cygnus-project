@@ -54,6 +54,12 @@ export function createUI(game) {
   });
   // status cluster (top-left): tiny vertical animated weather window + time/cond + signal pip + conditional exposure/vitals
   const cluster = el('h-status');
+  // Weather expansion, vitals and exposure warnings all change this height.
+  const placeObjective = () => {
+    side.style.top = (cluster.getBoundingClientRect().bottom + 9) + 'px';
+  };
+  new ResizeObserver(placeObjective).observe(cluster);
+  window.addEventListener('resize', placeObjective);
   const toggleWeather = document.createElement('button');
   toggleWeather.type = 'button';
   toggleWeather.id = 'wx-toggle';

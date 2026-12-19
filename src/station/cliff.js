@@ -246,8 +246,17 @@ void main(){float below=t-w.y,up=clamp((w.y-(${FLOOR}.))/max(t-(${FLOOR}.),1.),0
  // Leave the toe of the ridge visible through mist where it meets the water.
  float shore=1.-smoothstep(0.,9.,w.y-(${FLOOR-0.6}));
  c=mix(c,horSky,mist*(.75-.39*shore));
- float trees=1.-smoothstep(.13,.31,up-.15*n(vec2(floor(w.x*.7),1.))-.11*gully);
- c*=1.-.32*trees-.17*shore;
+ // Broken timberline. Tall stands collect in gullies below exposed rock.
+ float stand=fb(vec2(w.x*.037,w.y*.063));
+ float needle=n(vec2(floor(w.x*.78),floor(w.y*.23)));
+ float timber=.38+.39*stand+.13*needle+.14*gully-.18*abs(grade);
+ float grove=(1.-smoothstep(timber-.08,timber+.04,up))*smoothstep(.02,.16,up);
+ float leaf=clamp(.52*stand+.30*needle+.32*facet,0.,1.);
+ vec3 fir=mix(vec3(.012,.048,.047),vec3(.068,.155,.095),sun);
+ fir+=mix(vec3(.032,.09,.083),vec3(.16,.25,.085),sun)*leaf*(.36+strength*facing);
+ fir+=key*strength*facing*smoothstep(.58,.92,leaf)*.22;
+ c=mix(c,fir,grove*(.86-.38*mist));
+ c*=1.-.17*shore;
  float surf=1.-smoothstep(.05,.85,w.y-(${FLOOR-0.6}));
  c+=surf*mix(vec3(.04,.075,.12),vec3(.22,.24,.23),uDay)*n(w.xz*.3+uT*.16);
  gl_FragColor=vec4(c+uFlash*.1,1.);}`,

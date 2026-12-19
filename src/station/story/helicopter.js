@@ -29,7 +29,34 @@ export function createHelicopter({ T, ren }) {
   }
   const mat = (c, o) => new T.MeshLambertMaterial({ color: c, flatShading: true, ...o });
   const skin = metal('#4b523b', 1.1); skin.repeat.set(.52, .52);
-  const hull = mat(0xffffff, { map: skin }), panel = mat(0xffffff, { map: metal('#383e2f', 1.7) }), dark = mat(0x141814), glass = mat(0x223842), glint = mat(0x7ca2b2), trim = mat(0xa07a32), inside = new T.MeshBasicMaterial({ color: 0x0e0a07 });
+  const hull = mat(0xffffff, { map: skin }), panel = mat(0xffffff, { map: metal('#383e2f', 1.7) }), dark = mat(0x141814), trim = mat(0xa07a32), inside = new T.MeshBasicMaterial({ color: 0x0e0a07 });
+  // Reflect a stylised distant ridge and sunset in view-dependent directions.
+  const glass = new T.ShaderMaterial({
+    uniforms:{clock:{value:0},sunset:{value:1}},
+    vertexShader:`varying vec3 eye, norm;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        eye=p.xyz; norm=normalMatrix*normal;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`varying vec3 eye,norm;
+      uniform float clock,sunset;
+      void main(){
+        vec3 v=normalize(eye), n=normalize(norm);
+        vec3 r=reflect(v,n)*mat3(viewMatrix);
+        float f=pow(1.-abs(dot(v,n)),3.);
+        float x=atan(r.x,r.z)+clock*.065;
+        float ridge=.055*sin(9.*x)+.028*cos(23.*x)+.015*sin(53.*x);
+        float y=r.y-ridge;
+        vec3 sky=mix(vec3(.74,.39,.19),vec3(.12,.32,.47),smoothstep(.0,.35,y));
+        sky=mix(sky,vec3(.033,.086,.16),smoothstep(.38,1.,y));
+        float cloud=sin(24.*r.y+2.*sin(5.*x)+sin(12.*x));
+        sky+=vec3(.14,.16,.17)*smoothstep(.45,.96,cloud);
+        vec3 pane=mix(vec3(.026,.065,.099),sky,smoothstep(-.02,.012,y)*.79);
+        pane+=vec3(.62,.81,.92)*(.36*f+.18*pow(max(0.,cos(x*6.+r.y*3.)),32.));
+        gl_FragColor=vec4(pane*mix(vec3(.23,.38,.53),vec3(1.),sunset),1.);
+      }`
+  });
   const add = (geo, m, x, y, z, parent = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
   const box = (a, b, c, m, x, y, z, p) => add(new T.BoxGeometry(a, b, c), m, x, y, z, p);
   const slab = (points, depth, m) => { // a side profile given thickness, centred on z
@@ -42,12 +69,11 @@ export function createHelicopter({ T, ren }) {
   // Raked split windshield and the searchlight gimbal under the chin.
   for (const z of [-.44,.44]) {
     box(1.28,.08,.82,glass,2.11,.496,z).rotation.z=-.676;
-    box(.055,.086,.8,glint,1.85,.706,z).rotation.z=-.676;
   }
   box(1.34,.1,.075,dark,2.11,.5,0).rotation.z=-.676;
   add(new T.SphereGeometry(.22,10,7),dark,1.94,-.75,0);
   add(new T.CylinderGeometry(.155,.13,.055,10),new T.MeshBasicMaterial({color:0xffe8bf}),1.96,-.94,0);
-  for (const z of [1.01, -1.01]) { box(.08, .88, .06, panel, 1.58, .34, z); box(.55, .09, .06, glint, 1.44, .54, z); box(.26, .06, .06, glint, 1.82, .32, z); }
+  for (const z of [1.01, -1.01]) { box(.08, .88, .06, panel, 1.58, .34, z);  }
   slab([[-1.35, .98], [-1.05, 1.48], [.55, 1.5], [1.05, 1]], .95, panel);                         // engine cowling
   for (const x of [-.75, -.45, -.15]) box(.12, .28, 1.28, dark, x, 1.24, 0);                      // intake slats
   slab([[-5.35, .28], [-1.6, -.15], [-1.6, .62], [-5.35, .6]], .22, panel);                       // tail boom
@@ -81,7 +107,6 @@ export function createHelicopter({ T, ren }) {
     box(.045, .44, .05, trim, -1, -.15, side*1.06, door);
     box(.7, .48, .08, dark, -1.48, .17, side*1.02, door);
     box(.61, .39, .06, glass, -1.48, .17, side*1.05, door);
-    box(.53, .035, .03, glint, -1.48, .31, side*1.08, door);
     for (const x of [-.87, .39]) {
       box(.068, 1.16, .065, dark, x, -.03, z*1.01);
       for (let i=0; i<7; i++) box(.028,.028,.02,trim,x,i*.16-.48,z*1.05);
@@ -93,7 +118,6 @@ export function createHelicopter({ T, ren }) {
     add(new T.CylinderGeometry(.19,.15,.64,10),dark,-1.5,1.24,side*.39).rotation.z=1.43;
     box(1.2, 1.12, .05, inside, -.2, -.05, z); box(.08, 1.2, .08, panel, -.84, -.05, z); box(1.15, 1.12, .07, hull, -1.45, -.05, side*1.005, door);
     box(.54, .48, .06, glass, .66, .24, z);
-    box(.24, .06, .07, glint, .66, .34, z * 1.03);
     box(3.4, .09, .06, trim, -.1, -.58, z); box(.38, .38, .06, trim, -2.5, .24, z * .3);
   }
   for (const z of [.98, -.98]) { box(3.6, .12, .14, dark, .25, -1.52, z); box(.32, .12, .14, dark, 2.12, -1.42, z).rotation.z = .6; for (const x of [1.1, -.8]) box(.11, .72, .11, dark, x, -1.16, z * .86).rotation.x = z > 0 ? -.22 : .22; }
@@ -208,6 +232,8 @@ void main(){
       lamp.visible = t % 1.3 < .16; navL.visible = navR.visible = true; cabinLamp.visible = !!s.door;
       const open = s.door;
       for (const door of doors) door.position.x = 1.25*(1-open);
+      glass.uniforms.clock.value = t;
+      glass.uniforms.sunset.value = s.approach ? 1 : 0;
       cabin.uniforms.time.value = t;
       passenger.position.y = -.035 + .009*Math.sin(t*3);
       passenger.visible = s.approach && t >= 14;
