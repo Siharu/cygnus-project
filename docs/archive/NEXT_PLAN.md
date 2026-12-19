@@ -1,5 +1,7 @@
 # NEXT PLAN — after wave 2 (written 2026-12-15)
 
+**Active plan** · [Chapter 1 and progression](../CHAPTER_ONE_PROGRESSION.md). Start with the uninterrupted route and save checks. The remaining wave notes below are historical.
+
 > **Status note — 2026-12-17, source `0a17c45`:** Historical post-wave-2 plan. Shared environment and cloud shadows on both outdoor camera types are implemented, including WebGL2 depth receivers. Use ENVIRONMENT_2.0.md and PROGRESS_STATUS.md for remaining work; do not repeat completed tasks.
 
 

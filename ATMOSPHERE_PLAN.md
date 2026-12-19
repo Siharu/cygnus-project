@@ -3,7 +3,7 @@
 > **Status note — 2026-12-17, source `0a17c45`:** Historical implementation plan. Shared ENV, sky, lighting, weather, chart and exposure now exist on feature/env-bundle. Current living-world work and actual evidence: ENVIRONMENT_2.0.md and PROGRESS_STATUS.md. Codex is paused on quota; do not start a competing renderer or restart the old branch.
 
 
-Replaces the first draft. Written to be run by **parallel agents**. Prompts to paste: `AGENT_PROMPTS_ATMOSPHERE.md`. Do `CLEANUP_PLAN.md` in parallel (agent 7, assets/tools/docs only).
+Replaces the first draft. Written to be run by **parallel agents**. Prompts to paste: `docs/archive/AGENT_PROMPTS_ATMOSPHERE.md`. Do `CLEANUP_PLAN.md` in parallel (agent 7, assets/tools/docs only).
 Branch base: `integration/wave2-merge`. Agents branch from it, never push to `main`, Siharu approves every `main` merge. Three.js r128, plain ES modules, no build step, no new dependencies.
 
 ## 1. Vision (Siharu)

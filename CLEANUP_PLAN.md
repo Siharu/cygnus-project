@@ -46,8 +46,8 @@ Rule: `assets/game/**` is the runtime copy. The `HUB`, `DRIFTER_*` folders are s
 | `docs/screenshots`, `docs/lighting`, `docs/hud` | 7 MB | keep a small set; move the rest to a release |
 
 ### 1c. Doc and plan clutter
-`PLAN.md`, `NEXT_PLAN.md`, `IMPROVEMENTS.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/LIGHTING_AUDIT.md`, `docs/LIGHTING_HANDOVER.md`, `A_DIFFERENT_SKY_STORY_v0.3.md`, `BLENDER_PROPS.md`.
-- Merge `NEXT_PLAN.md` into this plan set (sections 1-3 become `ATMOSPHERE_PLAN.md`), leave a one-line pointer.
+`PLAN.md`, `docs/archive/NEXT_PLAN.md`, `IMPROVEMENTS.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/LIGHTING_AUDIT.md`, `docs/LIGHTING_HANDOVER.md`, `A_DIFFERENT_SKY_STORY_v0.3.md`, `BLENDER_PROPS.md`.
+- Merge `docs/archive/NEXT_PLAN.md` into this plan set (sections 1-3 become `ATMOSPHERE_PLAN.md`), leave a one-line pointer.
 - `AGENTS.md` still says "Shu and Bimo GLB": update to SpriteV2 default.
 - Keep story and Blender docs; move them to `docs/`.
 

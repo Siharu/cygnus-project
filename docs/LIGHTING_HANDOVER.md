@@ -3,7 +3,7 @@
 > **Status note — 2026-12-17, source `0a17c45`:** Historical wave-2 handoff, superseded for current implementation by src/env/light.js, ENVIRONMENT_2.0.md and PROGRESS_STATUS.md. Both camera types now receive shared cloud shadows, including WebGL2 depth-writing receivers and plane fallback. Keep the stencil fix; real GPU review still pending.
 
 
-Written 2026-12-15. Read this, then `docs/LIGHTING_AUDIT.md`, `NEXT_PLAN.md`, `AGENTS.md`. Branch: `integration/wave2-merge` (not on `main`; Siharu approves merges). Three.js r128, plain ES modules, no build step. Siharu is terse and wants action, honest limits, screenshots for visual work.
+Written 2026-12-15. Read this, then `docs/LIGHTING_AUDIT.md`, `docs/archive/NEXT_PLAN.md`, `AGENTS.md`. Branch: `integration/wave2-merge` (not on `main`; Siharu approves merges). Three.js r128, plain ES modules, no build step. Siharu is terse and wants action, honest limits, screenshots for visual work.
 
 ## 1. What exists now
 - **State**: `TOD` (`day_night.js`, `sampleDayNight(hour)`): `sunDir`, `lightDir`, `shadowAng`, `shadowLenMul`, `shadowStrength`, `daylight`, `twilight`, `skyHex`, `shaftHex`. `WX` (`weather.js`): `cloud`, `sun`, `rain`, `wind`, presets with `shaft`. Clock starts 18:21; URL `?hour=N`, `?weather=clear|cloudy|...`.
@@ -16,7 +16,7 @@ Written 2026-12-15. Read this, then `docs/LIGHTING_AUDIT.md`, `NEXT_PLAN.md`, `A
 
 ## 2. Known gaps (do these)
 1. **Cloud shadows on maps 3-6** (none today).
-2. **Dappled canopy light** (Siharu's references: leaf-gap light patches on the ground, foliage-shaped hard shadows on walls, soft long trunk shadows, warm lit patches vs cool teal shade, shafts through gaps). Plan in `NEXT_PLAN.md` section 2: invisible proxy geometry (trunk cylinders + alpha-cutout canopy cards, boxes for buildings, capsules for characters) rendered only into a small player-following shadow map; optional baked normal/depth maps for sprites from Blender; cheap fallback = canopy dapple cookie projected along the sun + leaf-noise holes in silhouette shadows. Prototype on map 0 (10:00 and 17:30) and maps 3/4, compare side by side with Siharu's references, add a mobile quality toggle.
+2. **Dappled canopy light** (Siharu's references: leaf-gap light patches on the ground, foliage-shaped hard shadows on walls, soft long trunk shadows, warm lit patches vs cool teal shade, shafts through gaps). Plan in `docs/archive/NEXT_PLAN.md` section 2: invisible proxy geometry (trunk cylinders + alpha-cutout canopy cards, boxes for buildings, capsules for characters) rendered only into a small player-following shadow map; optional baked normal/depth maps for sprites from Blender; cheap fallback = canopy dapple cookie projected along the sun + leaf-noise holes in silhouette shadows. Prototype on map 0 (10:00 and 17:30) and maps 3/4, compare side by side with Siharu's references, add a mobile quality toggle.
 3. Per-prop directional shading (only screen-space falloff now).
 4. Moon shadows on maps 3-6 unchecked; `city_sea.js` sky/sun not rechecked against the new arc; sky disc vs shadow direction on every map unverified.
 5. Needs a real save: companion shadows on maps 3-6, ground-shadow rebake.

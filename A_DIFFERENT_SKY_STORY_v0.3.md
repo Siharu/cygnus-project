@@ -1,5 +1,7 @@
 # A DIFFERENT SKY — STORY DRAFT (v0.3)
 
+**Current playable route** · See [Chapter 1 and the missing shift](docs/CHAPTER_ONE_PROGRESSION.md) for the implemented order, playable ending and outstanding author review. Preserve this earlier draft for comparison.
+
 **Built from your answers on 2026-12-09, corrected the same evening. v0.3 (2026-12-10) adds sections 17–19.** Companion to `CYGNUS_STORY_PROGRESSION.md` and `CYGNUS_ENEMIES_SYSTEM.md`.
 **Audience:** the author first, then Claude Opus 5.5 once approved.
 

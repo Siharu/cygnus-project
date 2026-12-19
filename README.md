@@ -29,7 +29,7 @@
 >
 > *The signal reaches those who are still listening.*
 
-> **Development preview:** This README describes `feature/env-bundle` at source baseline `0a17c45` (2026-12-17). The public live deployment may still reflect an older branch. See [current development status](PROGRESS_STATUS.md).
+> **Development preview** · This README covers `feature/env-bundle` at `5148b92`. The public live deployment may still reflect an older branch. See [current development status](PROGRESS_STATUS.md).
 
 ## ▸ THE FIELD
 
@@ -118,7 +118,7 @@ Runtime directional player atlases remain under `assets/game/`. The older standa
 
 ## ▸ WHERE THE STORY STANDS
 
-The development build is **Act One, Part 1**. Silvan now includes additional off-trail micro-landmarks; Part 2 remains future story work.
+The development build covers **Chapter 1**. Search for four missing operators, care for Bimo and Shu, and investigate what the station map leaves out. The field build extends the final radio exchange into a playable investigation. [Development plan and spoilers](docs/CHAPTER_ONE_PROGRESSION.md).
 
 ## ▸ WHAT YOU CAN EXPLORE
 
@@ -140,7 +140,10 @@ The development build is **Act One, Part 1**. Silvan now includes additional off
 - **Checkpoint gate:** A layered checkpoint scene separates the ground, booth, posts, and barrier arm; the gate has raised and lowered states.
 - **Companions:** Shu and Bimo use SpriteV2 by default. Rigged GLBs remain available via `?glb` / `?model3d`; sprite modes remain supported.
 - **HUD:** compact translucent weather/status card, responsive menu, contextual objectives, vitals and compass. The HUD is under active iteration.
-- **WNCORE terminal:** field reports, a Husk report, a forum that fills over time, factions, and messages that arrive on your next visit.
+- **Control room** · Send reports from the WNCORE terminal, read the forum and archives at the monitor desk, and listen at the radio.
+- **Field ID** · Weapon familiarity, Survival, Exploration and Enemy knowledge reflect field actions. Recovery bonuses stay modest.
+- **Station windows** · Lightweight exterior cameras show the surrounding yard through glass that reacts to rain and wind.
+- **After rain** · On rare clear nights, the city goes dark and the stars become visible in a broad band over the ridge.
 - **Radio and discoveries:** Tune into WNCORE broadcasts, examine objects, and collect discoveries in the logbook.
 - **Supplies and vitals:** Ten one-use supplies are placed in the relay tower and six in the ??? city. FOOD and WATER meters drain over time and warn when low.
 
@@ -148,6 +151,10 @@ The development build is **Act One, Part 1**. Silvan now includes additional off
 - **Logbook artwork:** automatic Polaroids on perspective map arrivals (3–6), curated PNG support and procedural fallback; graphite filter infrastructure and persistence verification are in progress.
 
 ## ▸ CONTROLS
+
+On a new game, select **>>** or press **Esc**, **Enter** or **Space** to skip the helicopter arrival. Continuing a save bypasses the opening.
+
+Click or tap the weather display in the top left to expand it and read the conditions. Tap again to return to the compact clock. See [HUD controls](docs/HUD_NOTES.md).
 
 ### Keyboard
 
@@ -163,7 +170,7 @@ The development build is **Act One, Part 1**. Silvan now includes additional off
 | `TAB` | Open the logbook |
 | `B` / `G` | Field bag / field chart |
 | `C` / `F` / `Q` | Sneak / send Bimo to scout / use quick item |
-| `O` | Save, load, audio, display and controls reference |
+| `O` | Saves, audio, display, controls and field ID |
 | `N` | Open the field compass and set a waypoint |
 | `ESC` | Close the current panel |
 | `M` | Mute / unmute audio |
@@ -243,7 +250,7 @@ cygnus-project/
 
 ## ▸ NEXT TRANSMISSIONS
 
-The world is still being built. Current development targets include:
+The immediate priority is the [Chapter 1 playthrough and balance review](docs/CHAPTER_ONE_PROGRESSION.md). Longer-term targets include the following.
 
 - Review shared lighting, cloud receivers, leaf litter and material response on real hardware; continue the living-world tickets in [`ENVIRONMENT_2.0.md`](ENVIRONMENT_2.0.md).
 - Verify existing survival/exposure balance and recovery.

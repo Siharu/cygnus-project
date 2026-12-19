@@ -1,6 +1,6 @@
 # AGENTS.md — start here
 
-> Start with the field review in PROGRESS_STATUS.md. Keep the changes local pending review. City to overlook starts on the rope, so capture the overlook from the hub.
+> Start with [the current handoff](PROGRESS_STATUS.md). Gameplay through `5148b92` is on `feature/env-bundle`. [Earlier field reviews and capture commands](docs/archive/FIELD_CHECKPOINTS.md) cover the individual maps. Keep the changes local pending review. City to overlook starts on the rope, so capture the overlook from the hub.
 
 > Ground and footsteps are under local review. Wildlife is paused. See PROGRESS_STATUS.md for map coverage.
 > Review layered skies and outdoor emission with tools/sky_layers.json. Read PROGRESS_STATUS.md first. Hold the push for user review.
@@ -72,7 +72,7 @@ Read [ENVIRONMENT_2.0.md](ENVIRONMENT_2.0.md) for the living world plan, worker 
 
 ## PICK UP HERE — feature/env-bundle
 
-**Start from `feature/env-bundle`.** The earlier checkpoint `wip/master-bundle-2026-12-16` (e227fdd) and all six WIP snapshot branches are already ancestors. Do not merge the snapshots again. Never push to `main`. Keep user changes. Read the top of `PROGRESS_STATUS.md` for the latest results and remaining checks, then the relevant parts of `MASTER_BUNDLE.md` for acceptance criteria.
+**Start from `feature/env-bundle`.** The earlier checkpoint `wip/master-bundle-2026-12-16` (e227fdd) and all six WIP snapshot branches are already ancestors. Do not merge the snapshots again. Never push to `main`. Keep user changes. Read the top of `PROGRESS_STATUS.md` for the latest results and remaining checks, then the relevant parts of `docs/archive/MASTER_BUNDLE.md` for acceptance criteria.
 
 If the cloud checkout is still pinned to an earlier commit, check `git status -sb` first. With a clean tree run:
 
@@ -228,4 +228,4 @@ Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.
 - Browser checks exist: smoke, HUD, env_check, interior matrix and benchmarks; fresh visual/hardware validation remains.
 
 ## Older docs
-`NEXT_PLAN.md`, `MASTER_BUNDLE.md` and the earlier atmosphere prompts are historical plans. `IMPROVEMENTS.md` is the backlog; `ENVIRONMENT_2.0.md` is the current living-world plan. `docs/LIGHTING_HANDOVER.md`, `docs/LIGHTING_AUDIT.md` and `docs/HUD_NOTES.md` retain historical context. `README.md` is the public overview; `PLAN.md` is the original foundation plan.
+`docs/archive/NEXT_PLAN.md`, `docs/archive/MASTER_BUNDLE.md` and the earlier atmosphere prompts are historical plans. `IMPROVEMENTS.md` is the backlog; `ENVIRONMENT_2.0.md` is the current living-world plan. `docs/LIGHTING_HANDOVER.md` and `docs/LIGHTING_AUDIT.md` retain historical context. `docs/HUD_NOTES.md` describes current controls. `README.md` is the public overview; `PLAN.md` is the original foundation plan.

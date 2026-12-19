@@ -1,5 +1,7 @@
 # A Different Sky: Non-RPG Progression and Creature AI Design Specification
 
+**Implementation status** · [Chapter 1 progression](CHAPTER_ONE_PROGRESSION.md) describes the current four tracks, recovery limits and evidence rules. The AI and advancement proposals below remain design references. Companion trust is separate from the Drifter’s ID.
+
 > **Status note — 2026-12-17, source `0a17c45`:** Implementation note: city creature roster, memory/senses, city-visit gating, defensive contact feedback and field intel have code/tests; maps 0–1 remain enemy-free, maps 3–6 currently empty of enemy spawns. Full design acceptance, balancing and playtest remain open. See PROGRESS_STATUS.md.
 
 

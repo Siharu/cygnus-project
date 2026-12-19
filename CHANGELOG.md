@@ -3,7 +3,22 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
-## Unreleased — feature/env-bundle (through `0a17c45`, 2026-12-17)
+## 5148b92 • Chapter 1 and the relay approach
+
+- Added a skippable helicopter opening. The flight camera follows the aircraft to the cabin, then cuts to the station for the rope descent. The landing light sweeps the road and the cabin casts a shadow across the Drifter.
+- Added a compact borderless weather display. Select it to read conditions at full opacity.
+- Extended the ocean behind the overlook ranges. The slopes catch sunlight and moonlight according to their orientation. Broken cloud banks can develop silver or amber edges.
+- Extended the courtyard paving under the relay and blended soil and contact shadows around the other foundations. Door and collision coordinates are unchanged.
+- Added a radio and sign-in investigation after Erina’s reply, with persistent evidence and a free exploration ending.
+- Added one-time Survival credit for care and upkeep. Separated skyline reports from city visits and delayed the pursuit note until escape.
+- Matched city observations and the HQ report to the blackout. See the [review plan](docs/CHAPTER_ONE_PROGRESSION.md).
+
+## On feature/env-bundle
+
+- `137877d` • Occasional clear nights following rain reveal a star belt. City lights fade together in the streets and at the overlook.
+- `270be3e` • Revised station interiors, live window cameras and rain, companion encounters, pursuit routing and physical desk interactions.
+
+## Earlier field build (through `0a17c45`, 2026-12-17)
 - Environment 2.0: map profile/site resolver, seeded scene benchmark, session-local surface film and saturation with shelter and recovery.
 - Shared sky and atmosphere across camera types; improved high/low sun contrast, moving cloud shade and WebGL2 depth-writing cloud receivers (ground-plane fallback preserved); subtler restored indoor grading.
 - Shared instanced leaf litter (`2b60d61`): gust shedding, wet sticking, footsteps, obstacle catches, Silvan river drift and transient canopy thinning.
