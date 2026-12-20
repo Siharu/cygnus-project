@@ -37,3 +37,22 @@ for (const [kind, maxSpeed] of [['shu',6.2], ['bimo',7.8]]) {
     }
   });
 }
+
+test('both companions have sprint headroom without racing past the player', async () => {
+  const { PERSONALITIES } = await import('../assets/companion/brain.js');
+  for (const kind of ['shu','bimo']) {
+    const { maxSpeed, walkSpeed } = PERSONALITIES[kind];
+    assert.ok(maxSpeed>9.4 && walkSpeed<9.4);
+    const driver=createBrainDriver({kind,maxSpeed,radius:.35,rnd:()=>.5});
+    const ctx={P:{x:6,z:0},mv:9.4,playerRun:true,zone:'m2'};
+    const pos={x:0,z:0};
+    for(let i=0;i<150;i++){
+      const step=driver.stepNav({pos,heading:{x:1,z:0},dt:1/30,ctx});
+      assert.equal(step.teleport,false);
+      if(step.moveDir)pos.x+=step.moveDir.x*step.wantSpeed/30;
+      ctx.P.x+=ctx.mv/30;
+      assert.ok(pos.x<ctx.P.x);
+    }
+    assert.ok(ctx.P.x-pos.x<4.5);
+  }
+});

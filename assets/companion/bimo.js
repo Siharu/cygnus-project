@@ -14,6 +14,7 @@
 
 import { loadBimoFrames } from './bimo_assets.js';
 import { createBrainDriver } from './brain_driver.js';
+import { PERSONALITIES } from './brain.js';
 import { separate, moveAlong } from './nav.js';
 import { USE_3D, loadGLB, stubFrames, createRig, yawOfDir } from './model3d.js';
 
@@ -24,7 +25,7 @@ const BODY_HEIGHT = 1.18;       // target visible body height in world units; la
 const COLLISION_RADIUS = 0.42;
 const SCOUT_LEAD = 2.0;
 const IDLE_GAP = 1.55;
-const MAX_SPEED = 7.8;
+const MAX_SPEED = PERSONALITIES.bimo.maxSpeed;
 const RUN_ON = 5.0, RUN_OFF = 4.2;
 
 const dirOf = (dx, dz) => {

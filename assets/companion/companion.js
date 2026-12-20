@@ -27,6 +27,7 @@
 
 import { loadShuFrames } from './companion_assets.js';
 import { createBrainDriver } from './brain_driver.js';
+import { PERSONALITIES } from './brain.js';
 import { separate, moveAlong } from './nav.js';
 import { USE_3D, loadGLB, stubFrames, createRig, yawOfDir } from './model3d.js';
 
@@ -40,7 +41,7 @@ const RADIUS = 0.28;      // collision radius
 const FOLLOW_GAP = 1.5;   // she aims to stop about this far from you
 const START_GAP = 2.9;    // you are this far away and standing still: she comes over
 const TRAIL_GAP = 2.2;    // you are walking and she is this far behind: she follows
-const MAX_SPEED = 6.2;    // keep the companion just behind the player's run pace
+const MAX_SPEED = PERSONALITIES.shu.maxSpeed;
 const RUN_ON = 4.9, RUN_OFF = 4.2; // switch to a faster gait while catching up
 
 const SIT_ROWS = [4, 7];                      // 5-angle sitting-pose rows (row 8 is animated purr/pet)

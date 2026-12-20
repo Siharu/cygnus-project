@@ -22,7 +22,7 @@ import { ENEMY_SHEETS, ENEMY_PROFILES, resolveClip } from './enemy_roster.js';
 import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible, isMapEnemiesUnlocked } from './enemy_spawns.js';
 import { MELEE_CFG, recordHeavyStagger } from './combat_melee.js';
 import { LAMP_CFG } from './lamp_mode.js';
-import { streetField, stopPoint, entrance } from './pursuit.js';
+import { streetField, stopPoint, entrance, pursuitSpeed } from './pursuit.js';
 import { stepEcosystem } from './enemy_ecosystem.js';
 
 // Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
@@ -1154,7 +1154,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               a.atkClip = pickAttack(a, prof);
               a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
             } else if (d > 1.65 || !exposed) {
-              let sp = ctx.pursuit ? Math.min(10.5, 5.1 + d * .28) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
+              let sp = ctx.pursuit ? pursuitSpeed(d) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
               // Jawie burst cadence: fast short bursts, brief pause to let player break sound
               if (prof.burstDur) {
                 if (a.burstRest > 0) {

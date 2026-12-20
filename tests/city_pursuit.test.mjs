@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { streetField, stopPoint, entrance } from '../src/station/pursuit.js';
+import { streetField, stopPoint, entrance, pursuitSpeed } from '../src/station/pursuit.js';
 import { ROUTE, radioBlink, hidden } from '../src/station/story/encounter.js';
 
 const origin = {x:0,z:1000};
@@ -60,4 +60,14 @@ test('the first silhouette and both flanks spawn clear and stop in distinct posi
     stops.push(stop);
   }
   assert.equal(slots[0].z,player.z-8);
+});
+
+test('a healthy sprint opens a lead even when distant pursuers accelerate', () => {
+  let gap = 4;
+  for (let i = 0; i < 600; i++) {
+    const speed = pursuitSpeed(gap);
+    assert.ok(speed > 4.6 && speed < 9.4);
+    gap += (9.4-speed)/60;
+  }
+  assert.ok(gap > 16);
 });

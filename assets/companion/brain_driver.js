@@ -115,7 +115,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
     const gap = Math.hypot(ctx.P.x-pos.x, ctx.P.z-pos.z);
     // A nearby Husk can make Shu freeze and sniff, but the player running
     // out of reach must override that reaction even in a sustained chase.
-    const regroup = gap > 6 && !ctx.pinned;
+    const regroup = gap > (ctx.playerRun ? 3.8 : 6) && !ctx.pinned;
     if (regroup || intent.moveTo) {
       // Move blocked targets (notably furniture anchors) to the near surface.
       const goal = regroup ? ctx.P : intent.moveTo;
@@ -144,7 +144,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
       const dx = wp.x - pos.x, dz = wp.z - pos.z, wd = Math.hypot(dx, dz);
       if (wd > 0.08 && path) {
         moveDir = { x: dx / wd, z: dz / wd };
-        const pace = regroup ? Math.min(11.4, maxSpeed + (gap-6)*1.25 + (ctx.mv || 0)*.28)
+        const pace = regroup ? Math.max(maxSpeed, ctx.playerRun ? (ctx.mv || 0) + 1.5 : 0) + Math.min(1.2, Math.max(0, gap - 5) * .45)
           : Math.min(maxSpeed, intent.speed || maxSpeed);
         // Never overshoot a corner at low frame rates, or slow to a stop
         // inches from a target on the other side of a wall.

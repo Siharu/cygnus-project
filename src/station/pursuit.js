@@ -3,6 +3,9 @@
 import { BOUNDS } from './city_layout.js';
 import { HALF, CITY_EDGE } from './city_approach.js';
 
+// Still faster than walking, but even stragglers can't overtake a healthy sprint.
+export const pursuitSpeed = distance => Math.min(8.1, 5.1 + distance * .18);
+
 const CELL = .8, PAD = .45;
 const width = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / CELL) + 1;
 const height = Math.ceil((BOUNDS.z1 + 222) / CELL) + 1;

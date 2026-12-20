@@ -11,7 +11,7 @@ export const PERSONALITIES = {
     sightHalfAngle: Math.PI * 0.62,
     hearRange: 14,
     baseFollowGap: 2.2,
-    maxSpeed: 6.2,
+    maxSpeed: 10.9,
     walkSpeed: 4.4,
     needsInit: { curiosity: 0.55, comfort: 0.72, wariness: 0.25, energy: 0.8, trust: 0.35 },
     // Per-second natural drift
@@ -27,7 +27,7 @@ export const PERSONALITIES = {
     sightHalfAngle: Math.PI * 0.68,
     hearRange: 18,
     baseFollowGap: 2.0,
-    maxSpeed: 7.8,
+    maxSpeed: 11.6,
     walkSpeed: 4.8,
     needsInit: { curiosity: 0.65, alertness: 0.45, energy: 0.85, trust: 0.5, playfulness: 0.5 },
     drift: { curiosity: 0.015, alertness: -0.012, energy: -0.004, trust: 0, playfulness: 0.008 },
