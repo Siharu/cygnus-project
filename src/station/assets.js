@@ -13,7 +13,7 @@ export const A = {
   'bld_maintenance_depot': u('bld_maintenance_depot.png'),
   'bld_utility_shed': u('bld_utility_shed.png'),
   'bld_water_tower': u('bld_water_tower.png'),
-  'bld_watchtower': u('bld_watchtower.png'),
+  'bld_watchtower': u('ranger_tower_blender.png'),
   'bld_checkpoint_booth': u('bld_checkpoint_booth.png'),
   'bld_ruined_building': u('bld_ruined_building.png'),
   'bld_residential_cottage': u('bld_residential_cottage.png'),

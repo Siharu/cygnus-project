@@ -808,7 +808,7 @@ assets/game/bld_relay_station.png
 assets/game/bld_residential_cottage.png
 assets/game/bld_ruined_building.png
 assets/game/bld_utility_shed.png
-assets/game/bld_watchtower.png
+assets/game/ranger_tower_blender.png
 assets/game/bld_water_tower.png
 assets/game/critters/bird.png
 assets/game/critters/fish.png

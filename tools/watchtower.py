@@ -241,7 +241,7 @@ bpy.ops.render.render(write_still=True)
 
 # Pixel bake: resolve oversampling, deepen the blacks and ink only exposed
 # silhouette pixels. Keep the open lattice for the game's shadow projection.
-dst=Path(__file__).resolve().parents[1]/'assets/game/bld_watchtower.png'
+dst=Path(__file__).resolve().parents[1]/'assets/game/ranger_tower_blender.png'
 subprocess.run(['convert',scene.render.filepath,'-filter','Lanczos','-resize','199x274!',
                 '-channel','RGB','-level','7%,98%,.90','-unsharp','0x.75+1.15+.018','+channel',
                 '(', '+clone','-channel','A','-morphology','Dilate','Diamond:1','+channel',
