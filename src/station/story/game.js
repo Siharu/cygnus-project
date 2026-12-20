@@ -1,3 +1,4 @@
+import { handover } from './handover.js';
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
 import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
 import { recordSurvivedTrip } from '../companion_trust.js';
@@ -29,7 +30,17 @@ export function createGame(api) {
     if (!ui || loading) return;
     if (name === 'objective') { ui.completed(data.id === 'OP-07' && !story.S.companion ? 'Ready to explore' : data.title); dirty = true; }
     if (name === 'note') { if (unlocks(S()).log) ui.notify('Logbook updated'); if (data.cat !== 'Transmissions') dirty = true; }
-    if (name === 'message') { ui.notify(data.startsWith('erina') ? 'Local signal · 44367' : 'WNCORE · incoming transmission'); dirty = true; if ((data.startsWith('erina') || AUTO_CALLS.includes(data) || data.startsWith('hq_missing')) && !calls.includes(data)) { calls.push(data); callAt = performance.now() + 1800; radio.ping(data.startsWith('erina')); } }
+    if (name === 'message') {
+      const local = data.startsWith('erina'), live = radio?.receiving(data);
+      if (!live) ui.notify(local ? 'Local signal · 44367' : 'WNCORE · incoming transmission');
+      dirty = true;
+      // Keep the queue as a fallback if the link closes before the next frame.
+      if ((local || AUTO_CALLS.includes(data) || data.startsWith('hq_missing')) && !calls.includes(data)) {
+        calls.push(data);
+        callAt = performance.now() + 1800;
+        if (!live) radio.ping(local);
+      }
+    }
     if (name === 'outbox') { dirty = true; radio.refresh(); }
     if (name === 'companion' || name === 'bag') dirty = true;
     if (name === 'outbox' && ui.screen && ['terminal', 'log'].includes(ui.screen)) ui.draw();
@@ -460,7 +471,7 @@ export function createGame(api) {
 
   const enc = createEncounter({ T: api.T, sc: api.sc, story, frames: api.frames, say: t => api.toast(t) });
   ui = createUI(game);
-  radio = createRadio({ story, audio: () => api.audioCtx('radio'), connected: () => game.connected(), signal: () => game.signal(), calm: () => !!S().settings.calm || S().settings.fxGlitch === false, onChange: () => { dirty = true; } });
+  radio = createRadio({ handover, story, audio: () => api.audioCtx('radio'), connected: () => game.connected(), signal: () => game.signal(), calm: () => !!S().settings.calm || S().settings.fxGlitch === false, onChange: () => { dirty = true; } });
   const KEY_ACT = [['log', 'open:log'], ['bag', 'open:bag'], ['map', 'open:map'], ['menu', 'open:menu'], ['sneak', 'sneak'], ['scout', 'scout']];
   addEventListener('keydown', e => { // runs before the game's own keys; an open screen swallows them
     if (ui.listening) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) ui.rebind(e.code); return; }

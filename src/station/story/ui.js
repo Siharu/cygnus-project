@@ -313,6 +313,7 @@ export function createUI(game) {
       let body = '';
       if (!st && !('OP-01' in S.done)) body = '<p>Relay link up.<br>Search the station before reporting.</p>';
       else if (!st) body = `<article><h4>Station status report</h4><p>Four operators assigned. I searched the station and found none of them. The relay is powered.</p>${S.msgs.some(m => m.type === 'station') ? '<p><i>Sending…</i></p>' : btn('station', '▶ Transmit to WNCORE')}</article>`;
+      else if (assignment?.id === 'hq_missing') body = '<p>Control room · WNCORE HQ is on the line.</p>';
       else if (open) body = `<article><small>${esc(open.from)}</small><h4>${esc(open.title)}</h4><p>${esc(open.body)}</p>${open.replies.map(r => btn('reply:' + open.id + ':' + r[0], '▶ ' + esc(r[1]), 'row')).join('')}</article>`;
       else if (!q.length) body = '<p>No traffic waiting.</p>';
       body += q.map(m => `<article><small>${m.state}</small><h4>${esc(m.title)}</h4>${btn('send:' + m.id, '▶ Transmit')}</article>`).join('');

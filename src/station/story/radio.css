@@ -32,3 +32,49 @@ body.radio-on #pn,body.radio-on #pr,body.radio-on #msg,body.radio-on #help-btn,b
   #radio{font-size:13px}.rx-main{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.rx-text{min-height:3em;max-height:6.5em}
   #radio button{padding:3px 8px;min-height:30px}
 }
+
+/* Relay 07. The interference is confined to the glass. */
+#radio .field-set {
+ width:min(590px,100%,88vh);max-height:100%;overflow:auto;box-sizing:border-box;
+ padding:0 13px 14px;background:
+ linear-gradient(113deg,#ffffff0c,transparent 40%,#0002),
+ repeating-linear-gradient(92deg,#222b27 0 2px,#242c28 3px 4px);
+ border:2px solid;border-color:#626555 #131714 #090d0c #42483e;
+ box-shadow:0 5px 0 #080b0a,0 12px 50px #000;
+}
+.field-set .plate,.field-set .channel,.field-set .monitor span,.field-set time{
+ font:12px/1.3 Silk,monospace;letter-spacing:1px;color:#b2b4a3;
+}
+.field-set .plate{display:flex;align-items:center;gap:16px;height:40px}
+.field-set .plate b{color:#d2cdb3;letter-spacing:3px}
+.field-set .plate i{flex:1;height:11px;background:repeating-linear-gradient(109deg,#0e1212 0 3px,#41473e 4px,transparent 5px 9px)}
+#radio .plate button{padding:0;width:29px;min-height:26px;color:#ded6bc}
+.field-set .monitor{position:relative;background:#040706;overflow:hidden;
+ border:4px solid;border-color:#0a0d0b #41483e #41483e #0c100e}
+#radio .monitor canvas{display:block;position:static;width:100%;height:clamp(145px,46vh,350px);object-fit:cover;object-position:50% 38%;image-rendering:pixelated}
+.field-set .monitor:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#0002 2px 3px);box-shadow:inset 0 0 26px #000;pointer-events:none}
+.field-set .monitor span,.field-set time{position:absolute;top:7%;left:5%;color:#96d8b7;text-shadow:0 0 6px #57977e}
+.field-set .monitor span:before{content:'▪ '}
+.field-set time{left:auto;right:5%}
+.field-set .comms{background:#0a0f10;padding:15px 18px;border-top:2px solid #080a08;margin-top:8px}
+.field-set .channel{color:#e6b979}
+.field-set .channel.local{color:#96d8b7}
+.field-set p{font:calc(20px * var(--text,1))/1.35 Pix,monospace;color:#e6e2d5;min-height:2.7em;margin:8px 0 12px}
+.field-set .answers{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+#radio .answers button{padding:7px 10px;text-align:left;border:1px solid #39463f;flex:1 1 44%;color:#dad9c8}
+#radio .answers button:last-child{flex:0 0 auto;border-color:transparent;background:transparent;color:#e6b979}
+#radio .answers button:is(:hover,:focus-visible){background:#29372e;outline:1px solid #ab9a70}
+@media(max-width:550px){
+ #radio .field-set{padding:0 7px 7px}
+ #radio .monitor canvas{height: min(34vh,66vw)}
+ #radio .answers button{flex-basis:100%}
+ .field-set .plate{gap:7px}
+ .field-set p{font-size:calc(17px * var(--text,1))}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #radio .field-set{width:min(920px,100%);display:grid;grid-template-columns:42% 58%;align-items:stretch}
+ .field-set .plate{grid-column:1/-1}
+ #radio .monitor canvas{height:100%;min-height:140px;aspect-ratio:4/3}
+ .field-set .comms{margin:0;padding:9px;display:flex;flex-direction:column;justify-content:space-between}
+ .field-set p{font-size:calc(16px * var(--text,1));margin:4px 0}
+}

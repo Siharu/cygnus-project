@@ -434,7 +434,7 @@ export function createStory(state = fresh(), on = () => {}) {
       after(6, 'ack', m.id);
       if (m.replyKey === 'ask') { after(8, 'in', 'hq_ask'); if (S.flags.relayDone && m.replyTo === 'hq_three') after(16, 'in', 'wn_sen_station'); }
       const [base, uid] = String(m.replyTo).split('#'), fu = m.replyTo && m.replyKey ? base + '_' + m.replyKey : null;   // a reply may have its own follow-up
-      if (fu && MESSAGES[fu]) after(8 + lag, 'in', fu + '#' + (uid || m.id));
+      if (fu && MESSAGES[fu]) after(base === 'hq_missing' ? .65 : 8 + lag, 'in', fu + '#' + (uid || m.id));
     }
     markReported(m);
   }

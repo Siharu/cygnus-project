@@ -70,7 +70,8 @@ function noise() {
   g.putImageData(d, 0, 0); return c;
 }
 
-export function createRadio({ story, audio, connected, signal = () => netSignal(), calm, onChange }) {
+export function createRadio({ handover, story, audio, connected, signal = () => netSignal(), calm, onChange }) {
+  let stopCall = null;
   let box = null, id = null, face = null, raf = 0, shown = 0, last = 0, drawn = 0, sound = null, art = null, lost = 0;
   const find = () => story.S.msgs.find(m => m.id === id);
 
@@ -166,7 +167,11 @@ export function createRadio({ story, audio, connected, signal = () => netSignal(
 
   function frame(now) {
     if (!box) return;
-    const d = describe(find(), story.S); if (!d) return close();
+    const current = find();
+    const d = describe(current, story.S); if (!d) return close();
+    // Let HQ pick up on the open station channel when the timed response arrives.
+    if (current.type === 'station' && story.S.flags.chapterOne &&
+        story.S.msgs.some(m => m.id === 'hq_missing' && !m.read)) return open('hq_missing');
     if (now - drawn > 80) {
       if (!d.out) {
         if (shown < d.text.length) { shown = Math.min(d.text.length, shown + (now - drawn > 500 ? 3 : Math.ceil((now - drawn) / 28))); if (!calm() && Math.random() < .22) tone(260 + Math.random() * 190, 0, .05, .018, 'square'); }
@@ -207,7 +212,14 @@ export function createRadio({ story, audio, connected, signal = () => netSignal(
     const m = story.S.msgs.find(m => m.id === msgId); if (!m) return false;
     close();
     id = msgId; shown = 0; lost = 0;
-    box = document.createElement('div'); box.id = 'radio'; document.body.appendChild(box); render(m);
+    box = document.createElement('div'); box.id = 'radio'; document.body.appendChild(box);
+    if (handover && m.dir === 'in' && (id === 'hq_missing' || id.startsWith('hq_missing_'))) {
+      document.body.classList.add('radio-on');
+      sound = startSound();
+      stopCall = handover({box,story,message:m,calm,signal,tone,close,connected,onChange,open});
+      return true;
+    }
+    render(m);
     box.addEventListener('click', e => {
       const b = e.target.closest('[data-r]'), cur = find();
       if (!b) { if (cur?.dir === 'in' && e.target.closest('.rx-text')) shown = cur.body.length; return; }
@@ -223,10 +235,17 @@ export function createRadio({ story, audio, connected, signal = () => netSignal(
   }
   function close() {
     if (!box) return;
+    stopCall?.(); stopCall = null;
     cancelAnimationFrame(raf); sound?.stop(); sound = null; box.remove(); box = null; id = null;
     document.body.classList.remove('radio-on'); tone(520, 0, .08, .04); tone(330, .1, .14, .04);
   }
-  return { open, close, ping(local) {
+  return { open, close,
+    receiving(key) {
+      if (!box) return false;
+      return key === 'hq_missing' ? find()?.type === 'station' :
+        id === 'hq_missing' && key === 'hq_missing_' + find()?.answered;
+    },
+    ping(local) {
     if (local) {
       // The same two short flashes and long hold seen on the stranger's coat.
       for (const [at,len] of [[.25,.16],[.55,.16],[.85,.57]]) tone(660,at,len,.045,'triangle');
