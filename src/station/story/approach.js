@@ -59,7 +59,8 @@ export function createApproach(T, scene, body, ren) {
         c=mix(c,land,1.-smoothstep(ridge+tree,ridge+tree+.005,q.y));
       }
       c+=.028*(hash(floor(gl_FragCoord.xy))-.5);
-      gl_FragColor=vec4(c,1.);
+      // Alpha tags aircraft coverage for the ink pass. Keep the sky RGB intact.
+      gl_FragColor=vec4(c,0.);
     }`
   }));
   bg.frustumCulled=false; bg.renderOrder=-100; scene.add(bg);
@@ -87,18 +88,35 @@ export function createApproach(T, scene, body, ren) {
         wake*=1.-smoothstep(.015,.115,abs(local.y+.07*local.x));
         float ripple=sin(local.x*28.-clock*7.+local.y*41.);
         p+=y*floor(.5+plume.z*.009*wake*ripple);
-        vec3 c=texture2D(frame,p).rgb+vec3(.028,.025,.022)*wake;
+        vec4 samplePx=texture2D(frame,p);
+        vec3 c=samplePx.rgb+vec3(.028,.025,.022)*wake;
         float l=lum(c);
-        float above=lum(texture2D(frame,p+y).rgb);
-        float right=lum(texture2D(frame,p+x).rgb);
-        float below=lum(texture2D(frame,p-y).rgb);
-        float left=lum(texture2D(frame,p-x).rgb);
+        vec4 abovePx=texture2D(frame,p+y);
+        float above=lum(abovePx.rgb);
+        vec4 rightPx=texture2D(frame,p+x);
+        float right=lum(rightPx.rgb);
+        vec4 belowPx=texture2D(frame,p-y);
+        float below=lum(belowPx.rgb);
+        vec4 leftPx=texture2D(frame,p-x);
+        float left=lum(leftPx.rgb);
         float outline=smoothstep(.12,.42,max(max(above,below),max(left,right))-l);
         float bevel=smoothstep(.06,.24,l-min(left,below));
         c+=vec3(.16,.079,.027)*bevel*(1.-smoothstep(.22,.5,l));
         c=mix(c,vec3(.028,.037,.066),outline*.63);
         float grain=fract(dot(mod(id,4.),vec2(.5,.75))+.125*floor(id.x*.5))-.5;
-        gl_FragColor=vec4(floor(c*30.+.5+.58*grain)/30.,1.);
+        vec3 filmColor=floor(c*30.+.5+.58*grain)/30.;
+        // Ink the airframe on its own pixel grid. Keep highlights and the
+        // stencil light, with cool shadow bands and sparse checker hatching.
+        float checker=mod(id.x+id.y,2.)-.5;
+        float shade=floor(l*15.+.5+checker*.45)/15.;
+        vec3 ink=c+vec3((shade-l)*.65);
+        ink+=vec3(.012,.019,.037)*(1.-smoothstep(.03,.28,l));
+        float edge=min(min(abovePx.a,rightPx.a),min(belowPx.a,leftPx.a));
+        float rim=(1.-abovePx.a)*smoothstep(.16,.58,above);
+        ink=mix(ink,vec3(.03,.04,.07),.72*(1.-edge));
+        ink+=vec3(.34,.19,.085)*rim;
+        ink=floor(max(ink,vec3(0.))*23.+.5+.32*grain)/23.;
+        gl_FragColor=vec4(mix(filmColor,ink,.8*samplePx.a),1.);
       }`
   }));
   print.add(quad);
