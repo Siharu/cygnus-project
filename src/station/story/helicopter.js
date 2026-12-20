@@ -31,16 +31,40 @@ export function createHelicopter({ T, ren }) {
   const skin = metal('#4b523b', 1.1); skin.repeat.set(.52, .52);
   const hull = mat(0xffffff, { map: skin }), panel = mat(0xffffff, { map: metal('#383e2f', 1.7) }), dark = mat(0x141814), trim = mat(0xa07a32), inside = new T.MeshBasicMaterial({ color: 0x0e0a07 });
   // Reflect a stylised distant ridge and sunset in view-dependent directions.
+  const portrait = new T.TextureLoader().load(new URL('../../../assets/game/drifter-neutral.png', import.meta.url).href);
+  portrait.magFilter = T.NearestFilter;
+  textures.push(portrait);
   const glass = new T.ShaderMaterial({
-    uniforms:{clock:{value:0},sunset:{value:1}},
-    vertexShader:`varying vec3 eye, norm;
+    uniforms:{clock:{value:0},sunset:{value:1}, passenger:{value:false}, portrait:{value:portrait}},
+    vertexShader:`varying vec3 eye, norm; varying vec2 paneUV; varying vec3 localNormal,localRay;
+      #ifdef COCKPIT
+        uniform mat4 paneToBody;
+        varying vec3 seatRay, windshield;
+      #endif
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
-        eye=p.xyz; norm=normalMatrix*normal;
+        localNormal=normal; localRay=normalize(p.xyz)*normalMatrix; paneUV=uv; eye=p.xyz; norm=normalMatrix*normal;
+        #ifdef COCKPIT
+          windshield=(paneToBody*vec4(position,1.)).xyz;
+          seatRay=mat3(paneToBody)*(p.xyz*normalMatrix);
+        #endif
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader:`varying vec3 eye,norm;
       uniform float clock,sunset;
+      varying vec2 paneUV; varying vec3 localNormal,localRay;
+      uniform bool passenger;
+      uniform sampler2D portrait;
+      #ifdef COCKPIT
+        varying vec3 seatRay, windshield;
+        // Intersect the same seated figure through all three windshield panels.
+        float silhouette(vec3 center, vec3 radius){
+          vec3 p=(windshield-center)/radius;
+          vec3 d=normalize(seatRay/radius);
+          float dist=length(p-d*min(dot(p,d),0.));
+          return 1.-smoothstep(.93,1.04,dist);
+        }
+      #endif
       void main(){
         vec3 v=normalize(eye), n=normalize(norm);
         vec3 r=reflect(v,n)*mat3(viewMatrix);
@@ -54,7 +78,36 @@ export function createHelicopter({ T, ren }) {
         sky+=vec3(.14,.16,.17)*smoothstep(.45,.96,cloud);
         vec3 pane=mix(vec3(.026,.065,.099),sky,smoothstep(-.02,.012,y)*.79);
         pane+=vec3(.62,.81,.92)*(.36*f+.18*pow(max(0.,cos(x*6.+r.y*3.)),32.));
-        gl_FragColor=vec4(pane*mix(vec3(.23,.38,.53),vec3(1.),sunset),1.);
+        #ifdef COCKPIT
+          vec3 helm=vec3(1.49,.445+.006*sin(clock*2.),.55);
+          float pilot=silhouette(helm,vec3(.195,.215,.185));
+          pilot=max(pilot,silhouette(helm+vec3(.11,.025,0.),vec3(.135,.074,.16))); // visor
+          pilot=max(pilot,silhouette(helm+vec3(-.045,-.035,.16),vec3(.078,.105,.052))); // headset
+          pilot=max(pilot,silhouette(helm+vec3(.05,-.12,0.),vec3(.13,.125,.14)));
+          pilot=max(pilot,silhouette(vec3(1.39,-.075,.55),vec3(.245,.375,.295)));
+          pilot=max(pilot,silhouette(vec3(1.52,.075,.715),vec3(.133,.17,.109)));
+          pilot=max(pilot,silhouette(vec3(1.635,.018,.72),vec3(.15,.108,.09)));
+          pilot=max(pilot,silhouette(vec3(1.845,.043,.704),vec3(.235,.072,.074)));
+          pilot=max(pilot,silhouette(vec3(2.055,.086,.68),vec3(.092,.068,.066)));
+          pilot=max(pilot,silhouette(vec3(1.46,.245,.55),vec3(.116,.14,.12)));
+          pane=mix(pane,vec3(.008,.014,.025),pilot*(.79-.48*f));
+        #endif
+        // Recess the passenger behind the near door glass. Only the upper
+        // part of the seated figure is visible above the window sill.
+        if(passenger && localNormal.z>.99){
+          vec2 uv=(paneUV-.5)*vec2(.94,.60)+vec2(.42,.65);
+          uv+=vec2(localRay.x,localRay.y)*.24;
+          vec4 coat=texture2D(portrait,clamp(uv,0.,1.));
+          vec3 shade=coat.rgb*vec3(.36,.40,.49);
+          shade+=coat.rgb*.35*smoothstep(.62,.93,coat.r)*smoothstep(.45,.67,uv.x);
+          vec3 room=mix(vec3(.012,.022,.031),shade,coat.a);
+          pane=mix(room,pane,.27+.58*f+.16*smoothstep(.02,.25,y));
+        }
+        float opacity=1.;
+        #ifdef TRANSMISSIVE
+          opacity=.26+.52*f;
+        #endif
+        gl_FragColor=vec4(pane*mix(vec3(.23,.38,.53),vec3(1.),sunset),opacity);
       }`
   });
   const add = (geo, m, x, y, z, parent = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
@@ -65,10 +118,19 @@ export function createHelicopter({ T, ren }) {
   };
   // nose toward +x
   slab([[-1.55, -.78], [1.32, -.82], [1.96,-.68], [2.43,-.41], [2.56,-.17], [2.5, .02], [1.55, .78], [.7, 1], [-1.15, .98], [-1.85, .55]], 1.55, hull);
-  slab([[1.12, -.02], [2.36, -.04], [2.34, .1], [1.55, .72], [1.12, .82]], 1.72, glass);          // windscreen
+  // Keep the pane transform live so the raked glass and side view agree.
+  function cockpit(mesh) {
+    mesh.material = new T.ShaderMaterial({
+      defines: { COCKPIT: 1 },
+      vertexShader: glass.vertexShader, fragmentShader: glass.fragmentShader,
+      uniforms: { ...glass.uniforms, paneToBody: { value: mesh.matrix } }
+    });
+    return mesh;
+  }
+  cockpit(slab([[1.12, -.02], [2.36, -.04], [2.34, .1], [1.55, .72], [1.12, .82]], 1.72, glass));          // windscreen
   // Raked split windshield and the searchlight gimbal under the chin.
   for (const z of [-.44,.44]) {
-    box(1.28,.08,.82,glass,2.11,.496,z).rotation.z=-.676;
+    cockpit(box(1.28,.08,.82,glass,2.11,.496,z)).rotation.z=-.676;
   }
   box(1.34,.1,.075,dark,2.11,.5,0).rotation.z=-.676;
   add(new T.SphereGeometry(.22,10,7),dark,1.94,-.75,0);
@@ -97,6 +159,10 @@ export function createHelicopter({ T, ren }) {
     for(const x of [-.69,.25]) box(.045,.34,.045,trim,x,-.81,side*1.1).rotation.x=-side*.47;
     box(.065,.65,.045,dark,1.94,.33,side*1.05).rotation.z=-.44;
   }
+  const sideGlass = new T.ShaderMaterial({
+    vertexShader: glass.vertexShader, fragmentShader: glass.fragmentShader,
+    uniforms: { ...glass.uniforms, passenger: { value: false } }
+  });
   const doors = [];
   for (const z of [.93, -.93]) {
     const door = new T.Group(); body.add(door); doors.push(door);
@@ -106,7 +172,7 @@ export function createHelicopter({ T, ren }) {
     box(1.38, .09, .18, dark, -.2, -.63, side);
     box(.045, .44, .05, trim, -1, -.15, side*1.06, door);
     box(.7, .48, .08, dark, -1.48, .17, side*1.02, door);
-    box(.61, .39, .06, glass, -1.48, .17, side*1.05, door);
+    box(.61, .39, .06, side > 0 ? sideGlass : glass, -1.48, .17, side*1.05, door);
     for (const x of [-.87, .39]) {
       box(.068, 1.16, .065, dark, x, -.03, z*1.01);
       for (let i=0; i<7; i++) box(.028,.028,.02,trim,x,i*.16-.48,z*1.05);
@@ -122,6 +188,8 @@ export function createHelicopter({ T, ren }) {
   }
   for (const z of [.98, -.98]) { box(3.6, .12, .14, dark, .25, -1.52, z); box(.32, .12, .14, dark, 2.12, -1.42, z).rotation.z = .6; for (const x of [1.1, -.8]) box(.11, .72, .11, dark, x, -1.16, z * .86).rotation.x = z > 0 ? -.22 : .22; }
   box(.24, .65, .24, dark, -.25, 1.45, 0);                     // mast
+  const legacy = body.children.slice();
+  // Both airframes share the rotor animation, lighting and station sprite pass.
   // translucent parts must add to the target's alpha, never thin out the solid airframe behind them
   const veil = o => ({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor, ...o });
   const blade = new T.MeshBasicMaterial(veil({ color: 0x151813, opacity: .66 }));
@@ -147,38 +215,48 @@ export function createHelicopter({ T, ren }) {
   // warm spill from the open cabin, like the station's lit windows
   const glow = new T.PointLight(0xffb060, 1.05, 5.5); glow.position.set(-.2, 0, 1.7); body.add(glow);
 
-  const portrait = new T.TextureLoader().load(new URL('../../../assets/game/drifter-neutral.png', import.meta.url).href);
-  portrait.magFilter = T.NearestFilter;
-  textures.push(portrait);
-  // Cabin roof and jamb cast a diagonal shadow across the portrait. Preserve
-  // the painted light on his right shoulder and the tips of his hair.
-  const cabin = new T.ShaderMaterial({
-    uniforms: { portrait: {value:portrait}, time: {value:0} },
-    vertexShader: `varying vec2 v;
-      void main(){v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v;
-      uniform sampler2D portrait;
-      uniform float time;
-      void main(){
-        vec2 p=v;
-        vec4 a=texture2D(portrait,p);
-        if(a.a<.5) discard;
-        float edge=smoothstep(.58,.9,a.r)*smoothstep(.39,.56,p.x);
-        float slit=smoothstep(.48,.57,p.x-.31*p.y+.026*sin(time*1.8));
-        vec3 light=mix(vec3(.29,.32,.39),vec3(.65,.52,.47),slit);
-        light*=.49+.51*smoothstep(.08,.59,p.y);
-        gl_FragColor=vec4(a.rgb*mix(light,vec3(1.,.94,.85),edge),1.);
-      }`
-  });
-  const passenger = add(new T.PlaneGeometry(1.16,1.16),
-    cabin, -.2,-.035,.962);
-  // Worn rescue chevrons and a stepped sill, readable at sprite scale.
-  for (const side of [-1,1]) {
-    for (let i=0;i<3;i++) box(.066,.24,.024,trim,1.16+i*.14,-.37,side*.935).rotation.z=-.43;
-    box(.92,.055,.055,dark,.88,-.69,side*.956);
-    box(.34,.09,.15,trim,1.70,-1.52,side*.98);
-    box(.34,.09,.15,trim,-1.22,-1.52,side*.98);
-  }
+  let retired = false;
+  const slides = [], riders = [];
+  const release = o => { o.geometry?.dispose(); o.material?.dispose(); };
+  if (T.GLTFLoader) new T.GLTFLoader().load(
+    new URL('../../../assets/game/wncore31.glb', import.meta.url).href, ({scene: aircraft}) => {
+      if (retired) { aircraft.traverse(release); return; }
+      // The old glass was opaque. Keep the ridge reflection but transmit
+      // the real seats and figures, including through the curved windscreen.
+      const glazing = new T.ShaderMaterial(veil({
+        uniforms: glass.uniforms, side: T.DoubleSide,
+        vertexShader: glass.vertexShader,
+        fragmentShader: glass.fragmentShader, defines: { TRANSMISSIVE: 1 }
+      }));
+      aircraft.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.name.startsWith('Slide_')) slides.push(o);
+        if (o.name.startsWith('Rider_')) riders.push(o);
+        const id = o.material.name, tint = o.material.color.clone();
+        o.material.dispose();
+        if (id === 'glass') o.material = glazing;
+        else if (id === 'led' || id === 'bulb' || id === 'paint') {
+          o.material = new T.MeshBasicMaterial({color:tint, side:T.DoubleSide});
+        } else if (id === 'olive' || id === 'patch') {
+          const {position:p, normal:n} = o.geometry.attributes;
+          const uv = [];
+          for (let i=0; i<p.count; i++) {
+            const roof = Math.abs(n.getY(i)) > .7;
+            uv.push(Math.abs(n.getX(i)) > .7 ? p.getZ(i) : p.getX(i), roof ? p.getZ(i) : p.getY(i));
+          }
+          o.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv,2));
+          o.material = mat(0xffffff,{map:id === 'olive' ? skin : panel.map,side:T.DoubleSide});
+        } else o.material = mat(tint,{side:T.DoubleSide});
+      });
+      // Keep the supplied pixel portrait on the seated body, behind the moving door.
+      const rider = add(new T.PlaneGeometry(.87,.87),new T.MeshBasicMaterial({
+        map:portrait,alphaTest:.5,color:0x80747b
+      }),-.265,.132,.688,aircraft);
+      riders.push(rider);
+      for (const o of legacy) o.visible = false;
+      body.add(aircraft);
+      cabinLamp.position.y = .735;
+    }, undefined, () => console.warn('WNCORE 31 unavailable, using backup airframe'));
   const approach = createApproach(T,scene,body,ren);
   approach.bg.visible = false;
   const opts = { magFilter: T.NearestFilter, minFilter: T.NearestFilter };
@@ -234,9 +312,9 @@ void main(){
       for (const door of doors) door.position.x = 1.25*(1-open);
       glass.uniforms.clock.value = t;
       glass.uniforms.sunset.value = s.approach ? 1 : 0;
-      cabin.uniforms.time.value = t;
-      passenger.position.y = -.035 + .009*Math.sin(t*3);
-      passenger.visible = s.approach && t >= 14;
+      sideGlass.uniforms.passenger.value = s.approach;
+      for (const o of slides) o.position.x = -1.48*open;
+      for (const o of riders) o.visible = s.approach || s.seated;
       glow.intensity = open * .65;
       if (s.approach) return;
       const target = ren.getRenderTarget(), alpha = ren.getClearAlpha(); clear.copy(ren.getClearColor(clear));
@@ -248,7 +326,8 @@ void main(){
       shadow.position.set(s.x, .05, s.z); shadow.material.opacity = .34 * s.opacity * Math.max(0, 1 - s.y / 16);
     },
     dispose() {
-      scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      retired = true;
+      scene.traverse(release);
       post.children[0].geometry.dispose(); post.children[0].material.dispose(); textures.forEach(t => t.dispose());
       approach.dispose(); raw.dispose(); rt.dispose(); sprite.material.dispose(); shadow.geometry.dispose(); shadow.material.dispose();
     },

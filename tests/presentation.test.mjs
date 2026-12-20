@@ -81,3 +81,24 @@ test('arrival cues leave the station reveal and the last transmission inside the
   assert.ok(I.LINES.at(-1)[0]+3 <= I.T_END);
   for (let t = 0; t < I.T_CUT; t += .25) assert.equal(I.washAt(I.flight(t), t), 0);
 });
+
+test('cabin stays sealed through the flyby and opens for the rope drop', () => {
+  for (let t = 0; t <= I.T_CUT; t += .25) assert.equal(I.doorAt(t), 0);
+  assert.equal(I.doorAt(I.T_DOOR - 1), .5);
+  assert.equal(I.doorAt(I.T_DOOR), 1);
+  assert.equal(I.doorAt(I.T_ROPE), 1);
+  assert.equal(I.doorAt(I.T_LEAVE), 0);
+});
+
+test('WNCORE airframe keeps its moving parts, window and insignia on export', () => {
+  const glb = readFileSync(new URL('../assets/game/wncore31.glb', import.meta.url));
+  assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+  assert.equal(glb.readUInt32LE(8), glb.length);
+  const model = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+  for (const name of ['Slide_olive', 'Slide_glass', 'Slide_paint', 'Hull_glass', 'Rider_sage']) {
+    const node = model.nodes.find(n => n.name === name);
+    assert.ok(node, name);
+    const part = model.meshes[node.mesh].primitives[0];
+    assert.equal(model.materials[part.material].name, name.split('_')[1]);
+  }
+});

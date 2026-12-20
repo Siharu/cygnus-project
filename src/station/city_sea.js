@@ -238,17 +238,20 @@ void main() {
     // The standalone dome supplies speed. The game integrates offset and sets speed to zero.
     vec2 drift=uCloudOffset+uWindDir*(uT*uWindSpeed*${CLOUD_PARAMS.DRIFT_RATE});
     // Different shell heights and wind speeds separate the three decks.
+    // Let the edges evolve in the moving air mass. Offset noise inputs
+    // rather than scaling elapsed travel by height, which stretches long sessions.
+    vec2 shear=vec2(.006,-.0035)*uT;
     vec2 p=plane-drift*2.1;
     if(nightK<1. && uOctaves>1.){
       vec2 high=radial*(4.8/(.80+v.y))-drift*.74;
       vec2 mid=radial*(4.1/(.63+v.y))-drift*1.31;
       float belt=cfFbm(high*1.4+8.,3.);
       vec2 strand=vec2(high.x+.34*high.y,high.y-.34*high.x);
-      strand.y+=.16*belt+.04*cfNoise(high*4.);
+      strand.y+=.16*belt+.04*cfNoise(high*4.+shear);
       float ice=cfFbm(strand*vec2(2.1,22.),3.);
       cirrus=smoothstep(.31,.76,ice)*smoothstep(.3,.69,belt)
               *(1.-smoothstep(.48,.92,uCov))*smoothstep(0.,.1,uCov)*banks;
-      float middle=cfFbm(mid*vec2(1.6,4.7)+vec2(3.,belt),3.);
+      float middle=cfFbm(mid*vec2(1.6,4.7)+vec2(3.,belt)-shear*.65,3.);
       sheet=smoothstep(.69-.33*uCov,.82-.33*uCov,middle)*smoothstep(.05,.42,uCov)*banks;
     }
     // Local updrafts evolve more slowly than the passing cloud fragments.
@@ -256,12 +259,12 @@ void main() {
     lift=smoothstep(.39,.76,cell)*smoothstep(.14,.58,uCov);
     p+=radial*(.40*lift*(1.-nightK)*smoothstep(.02,.3,v.y));
     float oct=clamp(uOctaves+1.,2.,4.);
-    vec2 warp=vec2(cfFbm(p*1.46+3.5,3.),cfFbm(p*1.62-9.2,3.))-.5;
+    vec2 warp=vec2(cfFbm(p*1.46+3.5+shear,3.),cfFbm(p*1.62-9.2-shear.yx,3.))-.5;
     // Differential drift softens the advancing edge as the bank changes shape.
-    vec2 q=p+warp*.18+vec2(.035,-.012)*sin(p.y*3.+uT*.055);
+    vec2 q=p+warp*.18;
     float base=cfFbm(q,oct);
     float cells=cfFbm(q*3.6+warp*.21,oct);
-    float detail=cfFbm(q*15.7+warp*.7,clamp(uOctaves,2.,4.));
+    float detail=cfFbm(q*15.7+warp*.7+shear*2.,clamp(uOctaves,2.,4.));
     float billow=1.-abs(2.*cells-1.);
     float shape=base*.72+.10*billow+.12*cells+.06*detail+.055*(dRaw-.5);
     float threshold=.625-.205*uCov-.045*smoothstep(.67,.98,uCov);
@@ -272,7 +275,7 @@ void main() {
     // Fine erosion cuts pockets into the sunlit banks. Keep the same
     // coordinates through twilight so the silhouette never jumps.
     if(nightK<1.){
-      float erosion=cfFbm(q*39.+warp*2.,min(3.,uOctaves));
+      float erosion=cfFbm(q*39.+warp*2.+shear*4.,min(3.,uOctaves));
       float towers=base*.56+.20*cells+.10*billow+.11*detail+.03*erosion
                    +.10*(dRaw-.5);
       float cut=.566-.155*uCov;

@@ -6,7 +6,7 @@
 // Pure ES module, zero dependencies, WebGL 1 (GLSL ES 1.00) compatible.
 
 // Shared tempo for the title's time-based drift and gameplay's integrated wind.
-export const CLOUD_TEMPO = 0.64;
+export const CLOUD_TEMPO = 0.18;
 
 export const CLOUD_PARAMS = Object.freeze({
   DRIFT_RATE: 0.045 * CLOUD_TEMPO,

@@ -17,6 +17,7 @@ export const LINES = [ // [start s, speaker, line]
 export const T_CUT = 21, T_DOOR = 26, T_ROPE = 27.5, T_LAND = 32, T_LEAVE = 51, T_END = 62;
 const HOVER = 9.4;
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+export const doorAt = t => ease((t - T_DOOR + 2) / 2) * (1 - ease((t - T_LEAVE + 2) / 2));
 const lerp = (a, b, k) => a + (b - a) * k;
 
 // pure flight path relative to the drop point (tested with node)
@@ -111,7 +112,7 @@ export function playIntro(w, done) {
     ui.dataset.t = t.toFixed(1);
     const f = flight(t), hx = drop.x + f.x, hz = drop.z + f.z, wsh = washAt(f, t);
     const far = ease((t - T_LEAVE - 3) / 5), seen = ease(t / 4) * (1 - far);
-    heli.update(t, { x: hx, y: f.y, z: hz, pitch: f.pitch, opacity: seen, approach: t < T_CUT, door: ease((t-14)/3)*(1-ease((t-T_LEAVE+2)/2)) });
+    heli.update(t, { x: hx, y: f.y, z: hz, pitch: f.pitch, opacity: seen, approach: t < T_CUT, door: doorAt(t), seated: t < T_DOOR });
     const search = 1 - ease((t-T_CUT)/6);
     beam.position.set(hx + 1 + search*6, .065, hz - 1 - search*8);
     beam.material.opacity = .46 * seen * (1-ease((t-T_LEAVE)/3));
