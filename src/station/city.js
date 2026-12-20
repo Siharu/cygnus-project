@@ -66,6 +66,7 @@ export async function buildCity(ctx, progress = () => {}) {
   for (const k of ['green', 'props', 'fences', 'lamps', 'buildings', 'rubble']) E[k] = [...E[k], ...NORTH[k]];
   const spr0 = SPR.length, lt0 = LT.length;
   const grp = new T.Group(); grp.visible = false; sc.add(grp);   // ground and light effects
+  const architecture = new T.Group(); architecture.visible = false; sc.add(architecture);
   const flares = [];
   const shadows = [], windows = [];
   const fadeable = s => {           // tall things dither out when they cover the player (same trick as forest.js)
@@ -134,7 +135,7 @@ export async function buildCity(ctx, progress = () => {}) {
       const mesh = MOD.createBuilding(modType, { wx: OX + x, wz: OZ + z, a, b, h, flip: alongX });
       if (mesh) {
         if (reverse) mesh.rotation.y += Math.PI;
-        grp.add(mesh);
+        architecture.add(mesh);
         const sign = reverse ? -1 : 1;
         lightX = x + (alongX ? sign * (a/2 + 1) : 0);
         lightZ = z + (alongX ? 0 : sign * (b/2 + 1));
@@ -394,7 +395,7 @@ export async function buildCity(ctx, progress = () => {}) {
     } else blot(s.x + Math.min(3, s.ht * .12), s.z, Math.max(.7, s.rx * 1.9), 'rgba(2,4,8,.6)');
   }
 
-  const roofs=bakeRoofs(T,grp,{x0:OX+GX0,x1:OX+GX1,z0:OZ+GZ0,z1:OZ+GZ1},1536,2048,
+  const roofs=bakeRoofs(T,architecture,{x0:OX+GX0,x1:OX+GX1,z0:OZ+GZ0,z1:OZ+GZ1},1536,2048,
     ren.capabilities.isWebGL2 ? T.RedFormat : T.LuminanceFormat);
   const chunks = new Map(), chunkGeo = new T.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2);
   const aniso = Math.min(8, ren.capabilities.getMaxAnisotropy());
@@ -452,6 +453,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
   const _tc = new T.Color(), _tc2 = new T.Color(), _lk = { fogHex: 0, fogD: 0, amb: [0, 0, 0], fogT: [0, 0, 0] };
   return {
+    reflectionGround: grp, architecture,
     objects, notes, habitat, exit, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
     view(P, now) { return P.z - OZ > (now ? 121 : 123.5) ? 1 : 0; },
@@ -460,7 +462,7 @@ export async function buildCity(ctx, progress = () => {}) {
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
     amb: [.66, .64, .8], fog: 0x1d1d2e, fogD: .0128,
     air: { shelter: 1, hiss: 1.3, patter: .75, roar: 1, wind: .9 },     // hard streets: a brighter hiss
-    setVisible(v) { grp.visible = v; showRoofs(roofs,v); },
+    setVisible(v) { architecture.visible = grp.visible = v; showRoofs(roofs,v); },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
       // air, haze and sound change with the ground: close green forest -> hard open streets

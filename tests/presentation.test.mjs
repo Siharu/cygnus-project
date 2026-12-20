@@ -63,15 +63,13 @@ test('touch keys are sent from the body, so one tap cannot open and then close a
   assert.match(src, /const key=\(c,t='keydown'\)=>document\.body\.dispatchEvent/);
 });
 
-test('flight camera changes sides, then frames the cabin on narrow and wide screens', async () => {
+test('wide flyby gives way to the empty station before the first line', async () => {
   const { approachPose } = await import(url(read('approach.js')));
+  assert.ok(I.T_CUT + 3 < I.LINES[0][0]);
   for (const aspect of [9/16, 16/9, 21/9]) {
-    const wide = approachPose(0, aspect), nose = approachPose(8, aspect);
-    const cabin = approachPose(I.T_CUT-.1, aspect);
-    assert.ok(wide.angle < 0 && nose.angle > 0);
-    assert.ok(wide.distance > nose.distance && nose.distance > cabin.distance);
-    assert.ok(Math.abs(cabin.aim + .2*1.35) < .05);
-    assert.ok(cabin.distance * Math.tan(37*Math.PI/360)*aspect > .58*1.35);
+    const start = approachPose(0, aspect), end = approachPose(I.T_CUT, aspect);
+    assert.ok(start.distance > end.distance && end.distance > 30);
+    assert.ok(end.distance * Math.tan(37*Math.PI/360)*aspect > 9);
   }
 });
 

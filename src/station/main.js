@@ -1,3 +1,5 @@
+import { loadDepot } from './depot.js';
+import { buildCottage } from './cottage.js';
 import { inQuarters } from './interiors_hub_layout.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
@@ -314,7 +316,17 @@ function bakeShadows(G){const g=G.g,px=G.px;
  if(DEBUG){g.lineWidth=3;g.strokeStyle='#f0f';for(const s of sol)g.strokeRect(px(s.x-s.rx),px(s.z-s.rz),s.rx*2*GPX,s.rz*2*GPX);g.strokeStyle='#0ff';for(const c of circ){g.beginPath();g.arc(px(c.x),px(c.z),c.r*GPX,0,7);g.stroke()}}}
 // ---------- 4b. build the world ----------
 for(const id in BLD){if(id!='booth')building(id)}
+const cottageMesh=buildCottage(T,BLD.cottage,applyWindowGlass);
+sc.add(cottageMesh);
+sol.push({x:BLD.cottage.x-1.91,z:BLD.cottage.z+3.8,rx:2.09,rz:.25}); // projecting window bay, clear of steps
+BLD.cottage.s.layers.disable(0); // keep the sprite anchor for culling, lamp tint and shadows
 // checkpoint (booth + road apron + up/down barrier) is built from assets/HUB/03_Checkpoint_Gate; falls back to the old booth sprite if it can't load
+let depotMesh=null;
+try{
+ depotMesh=await loadDepot(T,BLD.depot);
+ sc.add(depotMesh);
+ BLD.depot.s.layers.disable(0);
+}catch(e){console.warn('Using painted depot fallback',e)}
 let CHK=null;try{CHK=await createCheckpoint({T,IM,META,spr,viewPt,sol,circ,FP,LT,toast,x:BLD.booth.x,z:BLD.booth.z})}catch(e){console.warn('checkpoint fallback',e)}
 if(!CHK)building('booth');
 const bs=BLD.station;
@@ -454,7 +466,17 @@ const glowTex=createEmissionMap(T);
 const GL=[];
 function glow(pos,size,color,I,ph){const m=new T.SpriteMaterial({map:glowTex,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:I,fog:false});const s=new T.Sprite(m);s.position.copy(pos);s.scale.set(size,size,1);s.frustumCulled=false;sc.add(s);GL.push({s,I,ph:ph||0,dv:pos._dv||0});return s}
 for(const id in BLD){if(!BLD[id].s)continue;const b=BLD[id],m=META['bld_'+b.k],s=b.s,u=s.userData,S=new T.Vector3(b.x,0,b.z),kx=u.w/m.w;
- for(const q of m.glows||[]){if(q[6]<28)continue;const du=(q[0]-u.ax)*u.w,dv=(1-q[1]-u.c)*u.h;const sz=Math.max(1.3,q[2]*kx*5.2);glow(viewPt(S,du,dv,.6),sz,new T.Color(q[3],q[4]*.8,q[5]*.5),.5,Math.random()*9)}
+ if(id==='depot'&&depotMesh){
+  for(const [x,y,z] of [[-4.24,2.77,3.38],[5.32,2.82,1.74]])
+   glow(new T.Vector3(b.x+x,y,b.z+z),2.3,0xffb055,.65,1);
+  continue;
+ }
+ for(const q of m.glows||[]){
+  if(q[6]<28)continue;
+  const du=(q[0]-u.ax)*u.w,dv=(1-q[1]-u.c)*u.h,sz=Math.max(1.3,q[2]*kx*5.2);
+  const halo=glow(viewPt(S,du,dv,.6),sz,new T.Color(q[3],q[4]*.8,q[5]*.5),.5,Math.random()*9);
+  if(id==='wtch')(u.halos??=[]).push(halo);
+ }
  if(id=='station'){const du=(m.top[0]-u.ax)*u.w,dv=(1-m.top[1]-u.c)*u.h+.15;bs.beacon=glow(viewPt(S,du,dv,.8),2.6,0xff2a1a,1);bs.bpos=viewPt(S,du,dv,0)}}
 if(CHK)CHK.lights(glow);
 const beaconL=PL(bs.x,10,bs.z,0xff2a20,1.5,24);const beaconLT={x:bs.x,z:bs.z+1,c:0xff2a20,I:.8,dyn:1,R:20,cur:1};LT.push(beaconLT);
@@ -1073,8 +1095,8 @@ function anim(dt,t){
  const lampK=TOD.lampFactor;
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
- const reflActive=outd&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows;
- PUD.update(WX,0,Math.round(innerWidth*ren.getPixelRatio()),Math.round(innerHeight*ren.getPixelRatio()),reflActive,TOD);
+ const reflActive=livePuddles();
+ PUD.update(WX,0,rt.width,rt.height,reflActive,TOD);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
  if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
@@ -1231,12 +1253,27 @@ function anim(dt,t){
   if(view&&u.city) // facing the sea: keep what is round you, drop what stands between you and the camera
    v=!u.hide&&Math.hypot(dx,dz)<95&&!behindYou(u.x-P.x,u.z-P.z);
   s.visible=v;if(!v)continue;
+  // The watchtower cabin crosses the depot approach in projection.
+  if(s===BLD.wtch.s){
+   const dy=pSy-sy+u.c*u.h;
+   const blocks=u.x+u.z>pD+.4&&Math.abs(sx-pSx)<u.w*.46&&dy>.6&&dy<u.h+.6;
+   const mat=s.material;
+   mat.opacity+=((blocks?.13:1)-mat.opacity)*Math.min(1,dt*13);
+   if(mat.opacity>.995)mat.opacity=1;
+   const fading=mat.opacity<1;
+   if(mat.transparent!==fading){
+    mat.transparent=fading;mat.depthWrite=!fading;mat.alphaTest=fading?.025:.4;mat.needsUpdate=true;
+   }
+   for(const halo of u.halos||[])halo.material.opacity*=mat.opacity;
+  }
   const fu=u.mat.userData.fu;if(fu){const tg=(!view&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
   let r=sprAmb[0]*wam[0]+fl,g=sprAmb[1]*wam[1]+fl,b=sprAmb[2]*wam[2]+fl;
   for(const L of (u.flat?[]:u.L||LT)){const d=Math.hypot(u.x-L.x,u.z-L.z),R=L.R;if(d<R){const f=1-d/R,k=f*(.35+.65*f)*L.I*(L.dyn?L.cur:(L.fm||1))*.75*lampK;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k}}
   u.mat.color.setRGB(Math.min(1.65,r),Math.min(1.65,g),Math.min(1.65,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
  objectShadows.update(ren,cam,P,EL,MAP,Zw?.shadowCasters??SPR,ps,LS,outd&&!hang&&setCfg.qShadows&&ENV.quality.tier>0);
+ if(depotMesh)depotMesh.visible=MAP===0&&IN<0&&BLD.depot.s.visible;
+ cottageMesh.visible=MAP===0&&IN<0&&BLD.cottage.s.visible;
  LIGHT.updateShafts(dt,t,{env:ENV,outd,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir});
  updateFireflies(t,dt,MAP,ENV,TOD,P,outd&&!calm&&setCfg.qWeather>0);
  for(const m of MIST){m.s.visible=outd&&!view&&setCfg.qWeather>.25;
@@ -1296,7 +1333,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   _h.tpr=null;
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
- arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
+ arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
@@ -1315,24 +1352,49 @@ function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeig
 let FT=16,tabPaused=false;
 document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 const _reflCC=new T.Color();
+function livePuddles(){
+ if(IN>=0||view>0||!setCfg.qShadows)return false;
+ if(MAP===0)return WX.wet>.08;
+ const street=MAP===2&&moisture.state(2);
+ return !!street&&Math.max(street.open[0],street.pond)>.25;
+}
+// Three's Sprite shader takes the length of the scale axes, losing their
+// signs. Flip the shared quad's UVs and mirror its anchor about the road.
+const spriteQuad=BLD.cottage.s.geometry, reflectedQuad=spriteQuad.clone();
+const reflectedUV=reflectedQuad.attributes.uv;
+for(let i=0;i<reflectedUV.count;i++)reflectedUV.setY(i,1-reflectedUV.getY(i));
+function reflectScenery(reflect){
+ for(const s of SPR)if(s.visible){
+  if(s.isSprite){
+   s.geometry=reflect?reflectedQuad:spriteQuad;
+   s.center.y=1-s.center.y;
+  }else s.scale.y=-s.scale.y;
+ }
+}
 function renderPuddleReflections(){
- if(!(IN<0&&MAP==0&&!(view>0)&&WX.wet>.08&&setCfg.qShadows))return;
+ if(!livePuddles())return;
  const bg0=sc.background,fog0=sc.fog;ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha();
- const hideList=[ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,scRing,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh].filter(Boolean);
+ const enemies=ENEMIES.actors.filter(a=>a.mesh.visible);
+ const hideList=[...enemies.map(a=>a.sh),CITY?.reflectionGround,ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,scRing,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh].filter(Boolean);
  const vis0=hideList.map(o=>{const v=o.visible;o.visible=false;return v});
  SSH.hideAll();
- for(const s of SPR)if(s.visible)s.scale.y=-s.scale.y;
- const actors=[ps,SHU?.mesh,BIMO?.mesh].filter(m=>m&&m.visible);
+ reflectScenery(true);
+ const actors=[...enemies.map(a=>a.mesh),depotMesh,cottageMesh,CITY?.architecture,ps,SHU?.mesh,BIMO?.mesh].filter(m=>m&&m.visible);
  const act0=actors.map(m=>{const y=m.position.y,sy=m.scale.y;m.position.y=-y;m.scale.y=-sy;return [y,sy]});
  for(const g of GL)if(g.dv)g.s.position.addScaledVector(UV,-2*g.dv);
  sc.background=null;sc.fog=null;ren.setClearColor(0x000000,0);
- fixStencilMask();ren.setRenderTarget(reflRT);ren.clear();ren.render(sc,cam);
- for(const g of GL)if(g.dv)g.s.position.addScaledVector(UV,2*g.dv);
- actors.forEach((m,i)=>{m.position.y=act0[i][0];m.scale.y=act0[i][1]});
- for(const s of SPR)if(s.visible)s.scale.y=-s.scale.y;
- SSH.restoreAll();
- hideList.forEach((o,i)=>{o.visible=vis0[i]});
- sc.background=bg0;sc.fog=fog0;ren.setClearColor(_reflCC,ca0);
+ const previousTarget=ren.getRenderTarget();
+ try{
+  fixStencilMask();ren.setRenderTarget(reflRT);ren.clear();ren.render(sc,cam);
+ }finally{
+  ren.setRenderTarget(previousTarget);
+  for(const g of GL)if(g.dv)g.s.position.addScaledVector(UV,2*g.dv);
+  actors.forEach((m,i)=>{m.position.y=act0[i][0];m.scale.y=act0[i][1]});
+  reflectScenery(false);
+  SSH.restoreAll();
+  hideList.forEach((o,i)=>{o.visible=vis0[i]});
+  sc.background=bg0;sc.fog=fog0;ren.setClearColor(_reflCC,ca0);
+ }
 }
 // three.js only resets the stencil write mask when a material writes stencil. Several shadow materials set it to 0 (test only), and if one is the
 // last stencil material drawn in a frame the next clear() cannot wipe the stencil. It then fills with 1s and every later shadow is rejected.

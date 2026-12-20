@@ -57,6 +57,13 @@ vec3 wet(vec3 c,vec2 p,float pooling,float dist,vec2 worldXZ){
  // Still water catches more sky as the storm breaks.
  float clearing=uWaterState.w*basinWater*uDay;
  sky+=vec3(.32,.34,.32)*clearing*smoothstep(.34,.73,wn(p*.24+wob*.08));
+ #ifdef LIVE_BASINS
+ if(uReflOn>.5 && pud>0.){
+   vec2 uv=gl_FragCoord.xy/max(uRes,vec2(1.))+wob*(.003+.009*uPour)+vec2(0.,rip*.006);
+   vec4 mirror=texture2D(uRefl,clamp(uv,.002,.998));
+   sky=mix(sky,mirror.rgb*vec3(.78,.86,.96),smoothstep(.05,.8,mirror.a));
+ }
+ #endif
  c=mix(c,sky,pud*.68);
  float men=smoothstep(edge+.005,edge+.03,low)*(1.-smoothstep(edge+.03,edge+.075,low))*pud;
  c+=vec3(.07,.095,.145)*men;
@@ -82,12 +89,12 @@ export function createWet(T) {
     setReflection(tex) { uniforms.uRefl.value = tex || emptyTex; },
     patch(mat, [ox, oz], prelit=false) {
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, groundUniforms, { uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
+        Object.assign(sh.uniforms, groundUniforms, { uRefl: uniforms.uRefl, uRes: uniforms.uRes, uReflOn: uniforms.uReflOn, uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
-        sh.fragmentShader = 'varying vec3 vWetW;uniform vec3 uAmb;uniform float uDay,uTwil;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
+        sh.fragmentShader = (prelit ? '#define LIVE_BASINS\nuniform sampler2D uRefl;uniform vec2 uRes;uniform float uReflOn;\n' : '') + 'varying vec3 vWetW;uniform vec3 uAmb;uniform float uDay,uTwil;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
           `{vec3 b0=gl_FragColor.rgb;float warm=smoothstep(.0,.06,b0.r-b0.b)*uWet;
  vec3 lit=b0*mix(uAmb,vec3(1.+uDay*.45),warm*.55)*(1.+.28*warm);
- gl_FragColor.rgb=wet(${prelit?"b0":"lit"},vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),${prelit?".58":".88"},length(vWetW-cameraPosition),vWetW.xz);}\n#include <fog_fragment>`);
+ gl_FragColor.rgb=wet(${prelit?"b0":"lit"},vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),${prelit?".8":".88"},length(vWetW-cameraPosition),vWetW.xz);}\n#include <fog_fragment>`);
       };
       mat.customProgramCacheKey = () => 'wet4_' + prelit + ox + ',' + oz;
     },

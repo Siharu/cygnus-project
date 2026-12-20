@@ -3,20 +3,9 @@
 const ease = x => (x = Math.max(0, Math.min(1,x)), x*x*(3-2*x));
 export function approachPose(t, aspect) {
   const fit = Math.max(1, 1.62/aspect);
-  if (t < 5) {
-    const u = ease(t/6);
-    return { angle:-.85+.96*u, height:3.5-4*u, distance:(45-26*u)*fit, aim:5-4*u, bank:.08-.16*u };
-  }
-  if (t < 9) {
-    const u = ease((t-5)/4);
-    return { angle:1.48-.86*u, height:-5+3.65*u, distance:(18-6*u)*fit, aim:.4-.6*u, bank:-.08+.1*u };
-  }
-  if (t < 14) {
-    const u = ease((t-9)/5);
-    return { angle:1.06-.6*u, height:1.24-.65*u, distance:(8.8-2.2*u)*fit, aim:1.96-.24*u, bank:.05-.03*u };
-  }
-  const u = ease((t-14)/6.4);
-  return { angle:.46-.67*u, height:.59-.32*u, distance:(6.6-3.65*u)*Math.max(1,1.24/aspect), aim:1.72-1.99*u, bank:.02*(1-u) };
+  // A single distant pass. The station takes over before the pilot speaks.
+  const u = ease(t/10);
+  return { angle:-.66+.8*u, height:3.5-4*u, distance:(52-21*u)*fit, aim:7-8*u, bank:.06-.1*u };
 }
 
 export function createApproach(T, scene, body, ren) {

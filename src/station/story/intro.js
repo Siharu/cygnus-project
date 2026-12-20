@@ -14,7 +14,7 @@ export const LINES = [ // [start s, speaker, line]
   [50, 'PILOT', 'Good luck, Drifter.'],
   [56, null, '…waiting for you…'],
 ];
-export const T_CUT = 21, T_DOOR = 26, T_ROPE = 27.5, T_LAND = 32, T_LEAVE = 51, T_END = 62;
+export const T_CUT = 8, T_DOOR = 26, T_ROPE = 27.5, T_LAND = 32, T_LEAVE = 51, T_END = 62;
 const HOVER = 9.4;
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 export const doorAt = t => ease((t - T_DOOR + 2) / 2) * (1 - ease((t - T_LEAVE + 2) / 2));
@@ -66,6 +66,11 @@ export function playIntro(w, done) {
   flare.scale.setScalar(1.9); flare.renderOrder=1.7;
   const axis=new T.Vector3(0,1,0), delta=new T.Vector3();
   sc.add(beam,shaft,flare);
+  // The searchlight is independent of the sky key. Share only its footprint geometry.
+  const cast = w.castGeometry && new T.Mesh(w.castGeometry, new T.MeshBasicMaterial({
+    color:0x030509, transparent:true, depthWrite:false, fog:false, side:T.DoubleSide
+  }));
+  if (cast) { cast.visible=false; cast.renderOrder=1.2; sc.add(cast); }
   const wasTransparent = ps.material.transparent;
 
   // dust and leaves thrown out along the ground
@@ -90,7 +95,8 @@ export function playIntro(w, done) {
     ps.scale.set(1, 1, 1); pL.intensity = .8;
     ui.remove(); document.body.classList.remove('cine');
     setWash(0, 0, 1, 0); sound.stop();
-    ps.material.transparent = wasTransparent;
+    ps.material.transparent = wasTransparent; ps.material.opacity = 1;
+    if (cast) { sc.remove(cast); cast.material.dispose(); }
     sc.remove(shaft,flare); shaft.geometry.dispose(); shaft.material.dispose(); flare.material.dispose();
     beam.material.map.dispose(); beam.material.dispose(); beam.geometry.dispose();
     sc.remove(heli.sprite, heli.shadow, rope, dust, beam); heli.dispose();
@@ -113,10 +119,10 @@ export function playIntro(w, done) {
     const f = flight(t), hx = drop.x + f.x, hz = drop.z + f.z, wsh = washAt(f, t);
     const far = ease((t - T_LEAVE - 3) / 5), seen = ease(t / 4) * (1 - far);
     heli.update(t, { x: hx, y: f.y, z: hz, pitch: f.pitch, opacity: seen, approach: t < T_CUT, door: doorAt(t), seated: t < T_DOOR });
-    const search = 1 - ease((t-T_CUT)/6);
+    const search = 1 - ease((t-19)/7);
     beam.position.set(hx + 1 + search*6, .065, hz - 1 - search*8);
     beam.material.opacity = .46 * seen * (1-ease((t-T_LEAVE)/3));
-    beam.visible = t >= T_CUT && beam.material.opacity > 0;
+    beam.visible = t >= 19 && beam.material.opacity > 0;
     shaft.visible=flare.visible=beam.visible;
     flare.position.set(hx+2.15,f.y-2.25,hz-1.54);
     flare.material.opacity=beam.material.opacity*1.8;
@@ -127,28 +133,52 @@ export function playIntro(w, done) {
     shaft.material.uniforms.power.value=beam.material.opacity;
     setWash(hx, hz, 21, wsh);
     const range = Math.hypot(f.x, f.y - HOVER, f.z);
-    const level = lerp(.23 + .72*ease(t/11), Math.max(0, 1-range/38), ease((t-T_CUT+1)/2));
+    const level = lerp(.23 + .14*ease(t/8), Math.max(0, 1-range/38), ease((t-T_CUT+1)/3));
     sound.update(level * (1 - far), wsh, .55 * Math.sin((t-7)*.29)*(1-ease(t/25)) + .65*far);
 
     // the drifter: unseen, then in the doorway, down the line, a moment to find his feet
     const rx = drop.x, rz = drop.z;
     // Render the descending cutout after the transparent airframe, including its skids.
     ps.material.transparent = wasTransparent || (t >= T_DOOR && t < T_LAND);
+    const step = ease((t - T_DOOR) / (T_ROPE - T_DOOR));
+    ps.material.opacity = ease((t - T_DOOR) / .45);
     if (t < T_DOOR) { ps.visible = psh.visible = false; pL.intensity = 0; }
     else if (t < T_LAND) {
-      const k = ease((t - T_ROPE) / (T_LAND - T_ROPE)), y = lerp(f.y - 1.8, 0, k);
+      const k = ease((t - T_ROPE) / (T_LAND - T_ROPE)), y = lerp(f.y - 2.45 - step * .65, 0, k);
+      const size = .72 + .28 * ease(step * .55 + k);
+      ps.scale.set(size, size, 1);
       ps.visible = true; psh.visible = k > .6; pL.intensity = .8;
       const frames = FR.sliding[0]; ps.material.map = frames[t < T_ROPE ? 0 : Math.floor(t * 8) % frames.length];
-      ps.position.set(rx, PH / 2 + Math.max(0, y), rz); pL.position.set(rx, y + 1.4, rz);
+      ps.position.set(rx + (f.x - .4) * (1-k), PH * size / 2 + y, rz + (f.z + .4) * (1-k));
+      pL.position.copy(ps.position);
     } else {
       ps.visible = psh.visible = true; pL.intensity = .8;
       const settle = t - T_LAND, crouch = settle < .9 ? Math.sin(Math.PI * settle / .9) * .2 : 0;
       const idle = FR.idle[t < T_LEAVE ? 1 : 0]; ps.material.map = idle[Math.floor(t * 4) % idle.length];
       ps.scale.set(1 + crouch * .4, 1 - crouch, 1); ps.position.set(rx, PH * (1 - crouch) / 2, rz);
     }
+    // Keep the landing light's cast distinct from the contact patch until lift-off.
+    const light = 1 - ease((t - T_LEAVE) / 3);
+    if (cast) {
+      cast.visible = t > T_ROPE && light > 0;
+      cast.material.map = ps.material.map;
+      const grounded = ease((t - T_ROPE) / (T_LAND - T_ROPE));
+      cast.material.opacity = .72 * grounded * light;
+      cast.rotation.y = Math.atan2(flare.position.x-rx, flare.position.z-rz);
+      cast.scale.z = 1.86 - grounded * .74;
+      cast.position.set(rx, .075, rz);
+    }
     ps.material.emissiveMap = ps.material.map;
     rope.visible = t > T_ROPE - .6 && t < T_LAND + 1.4;
-    if (rope.visible) { const top = f.y - .9, bottom = t < T_ROPE ? top - (t - T_ROPE + .6) / .6 * top : Math.max(0, (t - T_LAND - .6) * 8); const len = Math.max(.01, top - bottom); rope.scale.y = len; rope.position.set(rx + .12, bottom + len / 2, rz - .12); }
+    if (rope.visible) {
+      const top = f.y - .9;
+      const bottom = t < T_ROPE ? top * (T_ROPE - t) / .6 : Math.max(0, (t - T_LAND - .6) * 8);
+      const len = Math.max(.01, top - bottom), dx = f.x - .4, dz = f.z + .4;
+      rope.position.set(rx + dx / 2, bottom + len / 2, rz + dz / 2);
+      delta.set(dx,len,dz);
+      rope.scale.y = delta.length();
+      rope.quaternion.setFromUnitVectors(axis, delta.normalize());
+    }
 
     const burst = Math.min(1, wsh);
     dust.material.opacity = burst * .75;
@@ -164,19 +194,19 @@ export function playIntro(w, done) {
 
     // camera: high over the tower in the fog, down to the drop, then a last look from the drifter to the station
     const tall = innerWidth < innerHeight;
-    const toDrop = ease((t - T_CUT) / 5), look = ease((t - T_LEAVE - 3.5) / 3) * (1 - ease((t - T_END + 2.2) / 2.2));
-    const sx = lerp(station.x + 4, drop.x, toDrop), sz = lerp(station.z + 6, drop.z, toDrop);
+    const survey = ease((t - T_CUT) / 10), toDrop = ease((t - 17) / 9), look = ease((t - T_LEAVE - 3.5) / 3) * (1 - ease((t - T_END + 2.2) / 2.2));
+    const sx = lerp(station.x + 4*survey, drop.x, toDrop), sz = lerp(station.z + 6*survey, drop.z, toDrop);
     const lift = t < T_LAND ? 5.4 : lerp(5.4, 2.4, ease((t - T_LAND) / 3));
     const settle = ease((t - T_END + 2.2) / 2.2); // meet the follow camera exactly
     cp.x = lerp(lerp(sx - lift, lerp(drop.x, station.x, .55) - 4, look), drop.x - bias, settle);
     cp.z = lerp(lerp(sz - lift, lerp(drop.z, station.z, .55) - 4, look), drop.z - bias, settle);
     const close = ease((t-30)/3) * (1-ease((t-35)/4));
-    const zoom = .78 + .5*ease((t-24)/4) + .84*close - .42*ease((t-48)/5);
+    const zoom = .65 + .23*survey + .21*ease((t-24)/4) + .46*close - .23*ease((t-48)/5);
     cam.zoom = lerp(lerp(zoom*(tall ? .75 : 1), tall ? .6 : .72, look), 1, settle); cam.updateProjectionMatrix();
     sc.fog.density *= 1 + .38 * (1 - settle);
 
     veil.style.opacity = Math.max(1-ease(t/2),1-ease(Math.abs(t-T_CUT)/.55));
-    locator.style.opacity = ease((t-2)/1.2)*(1-ease((t-6)/1.3));
+    locator.style.opacity = ease((t-8.6)/1.1)*(1-ease((t-13)/1.3));
     ui.style.setProperty('--bar', (8*(1-settle))+'%');
     let k = -1; for (let i = 0; i < LINES.length; i++) if (t >= LINES[i][0] && t < LINES[i][0] + (LINES[i][2].length > 60 ? 4.4 : 3)) k = i;
     if (k !== said) { said = k; const l = LINES[k]; sub.innerHTML = l ? (l[1] ? '<b>' + l[1] + '</b> ' + l[2] : '<i>' + l[2] + '</i>') : ''; sub.className = l ? 'on' : ''; if (l) sound.squelch(l[1] === null ? .8 : .18); }
