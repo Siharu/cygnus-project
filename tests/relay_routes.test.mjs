@@ -52,3 +52,13 @@ test('the computer hosts the forum and the radio holds the unfinished transmissi
     assert.equal(desks.slice().sort((a,b) => distance(a) - distance(b))[0].k, expected);
   }
 });
+
+test('rack tray and both ends of the open door block the player',()=>{
+  const rack=LAYOUT.ROOMS[1].items.find(it=>it.k==='rack_open');
+  const boxes=relayFootprints([rack]);
+  const blocked=(x,z)=>boxes.some(b=>Math.abs(rack.x+x-b.x)<=b.rx && Math.abs(rack.z+z-b.z)<=b.rz);
+  assert.ok(blocked(.68,1.34));
+  assert.ok(blocked(-.95,1));
+  assert.ok(blocked(-1.4,2.27));
+  assert.ok(!blocked(.9,1.6));
+});

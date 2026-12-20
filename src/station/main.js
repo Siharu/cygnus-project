@@ -35,6 +35,7 @@ import { createGame } from './story/game.js';
 import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
+import { poseAt, poseTexture } from './drifter_poses.js';
 import { createPlayerSprites } from './player_sprites.js';
 import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
@@ -613,6 +614,7 @@ window.__lg=lg;
 // ---- vitals: food & water drain slowly; supplies in the station restore them (one use each)
 function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
  if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
+ if(!had)gesture(q,p.y>0?'reach':'gather');
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
 function vitTick(dt){const VIT=G.story.S.vit;
  for(const k of drainVitals(VIT,dt,G.obsedia.drain))toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.');
@@ -697,6 +699,34 @@ function photographCompanion(p){
    ren, sc, P, glows:GL, frame:p.get().portraitFrame, hideMesh:ps, subject, height, eyeY, portrait
  })) G.mark();
 }
+// Approach through normal movement and collision resolution. Manual input wins.
+let approach=null, motion=null, crouch=0;
+function gesture(target,action,pet){
+ const dx=target.x-P.x,dz=target.z-P.z,d=Math.hypot(dx,dz);
+ if(d>.01){P.hx=dx/d;P.hz=dz/d}
+ P.resting=false;
+ motion={action,start:clock,pet};
+}
+function visitPet(p,done){
+ approach={p,done,until:clock+2.5};
+ P.resting=false;
+}
+function petStep(){
+ const {p,until,done}=approach;
+ const c=p.get().state,dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);
+ if(!palHere(p)||d>5||clock>until){
+   approach=null;toast('Walk closer to '+p.n+'.');return null;
+ }
+ const gap=d-(IN>=0?1.4:1)*(p.n==='Shu'?.84:1.04);
+ if(gap>.12)return [dx/d,dz/d,Math.min(3.1,gap*7)];
+ approach=null;
+ if(p.get().pet(P)){
+   P.vx=P.vz=0;
+   gesture(c,'pet',p.n);
+   done();
+ }
+ return null;
+}
 function palMenu(p){
  if(st!=1||busy)return;const c=p.get().state;if(Math.hypot(c.x-P.x,c.z-P.z)>4.5){toast('Walk closer to '+p.n+'.');return}
  photographCompanion(p);
@@ -704,8 +734,8 @@ function palMenu(p){
  el.innerHTML='<div class="hd"><span>'+(m.name||p.n.toUpperCase())+'</span><button id="wp-close" type="button">×</button></div><div class="wp-panel"><label>'+m.text+'</label><div class="wp-actions"><button id="pal-pet" type="button">Pet</button>'+m.actions.map((a,i)=>'<button type="button" data-pal="'+i+'">'+a[0]+'</button>').join('')+'</div></div>';
  $('wp-close').onclick=closeP;
  $('pal-pet').hidden=!!m.noPet;
- $('pal-pet').onclick=()=>{closeP();if(p.get().pet(P))toast(p.pet)};
- for(const b of el.querySelectorAll('[data-pal]'))b.onclick=()=>{closeP();m.actions[+b.dataset.pal][1]()}}
+ $('pal-pet').onclick=()=>{closeP();visitPet(p,()=>toast(p.pet))};
+ for(const b of el.querySelectorAll('[data-pal]'))b.onclick=()=>{closeP();const run=m.actions[+b.dataset.pal][1];if(m.care)visitPet(p,run);else run()}}
 function palClick(x,y){if(st!=1||busy||open||G.open)return false;const p=palAt(x,y);if(p)palMenu(p);return !!p}
 addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.target==ren.domElement)palClick(e.clientX,e.clientY)});
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
@@ -722,6 +752,7 @@ function takeTool(q){
  if(G.story.S.taken.includes(key))return;
  const ok=G.story.addItem(q.id);
  if(!ok){toast('The bag is full. Leave something behind first.');return}
+ gesture(q,'gather');
  G.story.S.taken.push(key);
  const def=G.story.itemDef({id:q.id});
  G.ui.pickup(q.id,def,1);sfx('impact',.5);
@@ -769,7 +800,7 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.t==='n'||near.kind==='obs'))gesture(near,'reach');if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
@@ -1034,13 +1065,17 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(!rope&&!rolling&&!open&&!G.open&&!busy){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
  const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
+ if(ix||iz||rolling||rope||busy||P.swingUntil>clock){motion=null;approach=null}
+ if(open||G.open)approach=null;
+ const stepToPet=approach&&petStep();
+ if(stepToPet)[ix,iz]=stepToPet;
  const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
- if(il||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
+ if(il||motion||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
  const wantRun=keyDown('run')&&!G.sneak&&il>0;
  const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
  if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul*proficiency.recovery(1));   // hungry, thirsty or cold: breath comes back slower
  const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul*(G.story.S.vit.wound==='Sprained'?.78:1);
- const sp=rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
+ const sp=stepToPet?stepToPet[2]:rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
@@ -1105,13 +1140,24 @@ function anim(dt,t){
  else if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8;P.lastStep=-1} // climb poses follow height: reversed going up, held when still
  else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.52:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
- const fa=FR[an][P.dr];const dtex=PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t);if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
+ crouch=Math.max(0,Math.min(1,crouch+(G.sneak?1:-1)*dt*6));
+ let pose=null;
+ const gestureFrame=motion?poseAt(motion.action,clock-motion.start):-1;
+ if(gestureFrame<0)motion=null;
+ if(an==='idle'||an==='walking'){
+   if(motion)pose=poseTexture(T,FR.idle[P.dr][0],P.dr,motion.action,gestureFrame);
+   else if(crouch>.12){
+     const walking=an==='walking'&&crouch>.8;
+     pose=poseTexture(T,FR.idle[P.dr][0],P.dr,walking?'sneak':'crouch',walking?fr:Math.round(crouch*4));
+   }
+ }
+ const fa=FR[an][P.dr];const dtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t);if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  IMOOD.applyScene(dt,ENV,_imoodRefs);
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=PSPR.aspectOf(an)/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);EXP_FX.update(dt,ENV.wind);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
@@ -1238,6 +1284,8 @@ function anim(dt,t){
    ctx.sniff=!scoutRun || G.leadTime()<1.2;
    ctx.pinned=true;
   }else if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
+  if(motion?.pet===p.n)ctx.scene='pet';
+  else if(approach?.p===p)ctx.scene='waitForPet';
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   if(outd && p.with && !scoutRun && !busy && st===1){ctx.habitat=moisture.state(MAP);ctx.environment=ENV}
@@ -1334,7 +1382,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
- async restore(save){const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
+ async restore(save){approach=motion=null;crouch=0;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
   if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS}});

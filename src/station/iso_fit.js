@@ -12,8 +12,6 @@ const ISO = {
   // furniture with both ground lines off
   desk_monitors: [.94, -.276, 1.063], desk_phone: [.907, .171, 1.102],
   wtch_p_thermos: [.94, .138, 1.062], booth_p_field_telephone: [.925, .22, 1.08],
-  // drawn straight on, with no side to show: its front is laid along the x axis
-  workbench: [1, .577, 1],
   // Wall panels. The side buildings' walls were drawn at about 24 degrees and to differing heights, so every seam
   // stepped. Each is brought to 30 degrees and one height per room; the fourth number nudges the ground anchor
   // (in pixels) so the tops meet.

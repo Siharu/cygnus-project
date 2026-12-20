@@ -11,6 +11,10 @@ Gameplay commit **5148b92** includes the [Chapter 1 route and progression](docs/
 
 ## Implementation notes
 
+- Relay equipment floor — Rebuild the bench and tool shelving with `blender -b -t 2 -P tools/relay_workshop.py`. The exporter writes `src/station/workshop_parts.js` for the existing atlas batcher. Test geometry, the open rack door, the drink surface and clue access with `node --test tests/relay_*.test.mjs`.
+- Drifter — Sneak uses the existing progression unlock. Table pickups trigger a reach, floor pickups a low bend. Pet and chapter care use the player's normal collision path before kneeling. Movement interrupts the gesture. Check both animals near furniture and in open space.
+
+
 The opening lasts 62 seconds. The first 21 seconds use a dedicated sunset landscape in `src/station/story/approach.js`. A low-resolution camera pass shades the airframe. The portrait uses the supplied artwork with cabin shadows. The descent uses the live station. Skipping and finishing restore the same controls and first objective.
 
 The overlook camera reaches beyond all three mountain ranges. The water extends to 3,300 world units north of the origin. Ground-level cloud sampling and weather timing are unchanged. The lowest graphics tier skips the extra cloud tower samples.

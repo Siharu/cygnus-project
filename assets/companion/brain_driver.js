@@ -11,6 +11,8 @@ function meeting(ctx, pos, elapsed) {
   const watch = (action, lookAt = player, moveTo = null, speed = 0) =>
     ({ action, lookAt, face: lookAt, moveTo, speed });
   switch (ctx.scene) {
+    case 'waitForPet': return watch('sit');
+    case 'pet': return watch('pet');
     case 'greet':
       if (elapsed < .7) return watch('alert');
       return proximity > 1.55 ? watch('approach_pet', player, player, 3.5) : watch('sit');

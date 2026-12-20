@@ -917,7 +917,6 @@ assets/game/interior/rack_closed.png
 assets/game/interior/rack_open.png
 assets/game/interior/rug.png
 assets/game/interior/shelf_archive.png
-assets/game/interior/shelf_toolboxes.png
 assets/game/interior/stairs_up.png
 assets/game/interior/stairwell_hole.png
 assets/game/interior/transmitter_cabinet.png
@@ -929,7 +928,6 @@ assets/game/interior/wall_map.png
 assets/game/interior/whiteboard.png
 assets/game/interior/window_back.png
 assets/game/interior/window_left.png
-assets/game/interior/workbench.png
 assets/game/interior_hub/booth_p_barrier_control.png
 assets/game/interior_hub/booth_p_electric_heater.png
 assets/game/interior_hub/booth_p_field_telephone.png

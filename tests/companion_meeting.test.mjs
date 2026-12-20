@@ -103,3 +103,16 @@ test('a prolonged Husk alert cannot leave Shu behind during a sprint', () => {
     assert.ok(distance(pos,ctx.P)<8);
   }
 });
+
+for(const kind of ['shu','bimo']){
+  test(kind+' stays facing Drifter throughout the approach and kneel',()=>{
+    const {ctx,pos,run}=simulation(kind,'waitForPet',{spawn:[3,0],items:[]},[0,0]);
+    assert.equal(run(20).action,'sit');
+    ctx.drifter.x=1;
+    ctx.scene='pet';
+    const intent=run(40);
+    assert.equal(intent.action,'pet');
+    assert.equal(intent.lookAt,ctx.drifter);
+    assert.deepEqual(pos,{x:0,z:0});
+  });
+}

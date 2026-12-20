@@ -233,7 +233,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
         pick = { f, mirror: false, unit: BODY_HEIGHT / Math.max(1, f.boxH) };
         hop = Math.abs(Math.sin(phase * Math.PI / 4)) * (running ? 0.035 : 0.018);
       } else {
-        const actMap = { look: 'look', sniff_poi: 'sniff', sit: 'sit', down: 'down', alert: 'alert', bark: 'alert', trot: 'trot', burst: 'burst', guard: 'alert', check_back: 'look', approach_pet: 'sit', scout_follow: 'look' };
+        const actMap = { pet: 'sit', look: 'look', sniff_poi: 'sniff', sit: 'sit', down: 'down', alert: 'alert', bark: 'alert', trot: 'trot', burst: 'burst', guard: 'alert', check_back: 'look', approach_pet: 'sit', scout_follow: 'look' };
         const mapped = actMap[intent.action] || 'look';
         if (mode !== 'idle' || act !== mapped) setAct(mapped);
         actT += dt; speed = 0; running = false;

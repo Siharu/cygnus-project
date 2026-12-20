@@ -9,7 +9,7 @@ The rack door glass (equipment room) had magenta showing through; it is now an o
 |---|---|
 | floor_tile, wall_back, wall_left, door_back, door_left, window_back, window_left, pillar | A - room shell |
 | desk_monitors, desk_corner, desk_radio, shelf_binders, crate_blanket, cable_bundle | B - control room |
-| rack_closed, rack_open, transmitter_cabinet, battery_rack, workbench, shelf_toolboxes | C - equipment room |
+| rack_closed, rack_open, transmitter_cabinet, battery_rack | C - equipment room |
 | briefing_table, folding_chair, wall_map, whiteboard, shelf_archive, desk_phone | D - briefing office |
 | stairs_up, stairwell_hole, rug, trash_can, lantern, paper_stack, power_strip, wall_clock | E - shared props |
 | filing_cabinet, office_chair, tabletop_radio | Style Lock |

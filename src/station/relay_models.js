@@ -1,5 +1,6 @@
+import { workshop } from './workshop_parts.js';
 // Face order matches the modular city boxes. Batch each prop into one indexed mesh.
-const names=['chair_ladder','chair_reader','chair_slat','desk_radio','desk_monitors','desk_corner','office_chair','rack_open','rack_closed','battery_rack','transmitter_cabinet'];
+const names=[...Object.keys(workshop),'chair_ladder','chair_reader','chair_slat','desk_radio','desk_monitors','desk_corner','office_chair','rack_open','rack_closed','battery_rack','transmitter_cabinet'];
 export const hasRelayModel=name=>names.includes(name);
 const steel=[2,22,20,15,22,3], oak=[1,1,0,1,1,1], leather=[14,14,14,15,14,15];
 const casing=(front,top=22)=>[2,23,top,15,front,3];
@@ -60,7 +61,9 @@ export function relayGeometry(T,name,flip=false,equipment=false){
   }
   function keys(x,z){box(x,1.62,z,1.08,.09,.43,[15,15,8,15,15,15])}
   function log(x,z){box(x,1.6,z,.55,.05,.6,[9,9,9,9,9,9],-.18)}
-  if(name==='desk_radio'){
+  if(workshop[name]){
+    for(const part of workshop[name])box(...part);
+  }else if(name==='desk_radio'){
     desk(3.85,1.62);
     box(-.76,2,-.14,1.64,.84,.87,casing(7,2));
     for(const x of [-1.23,-.41])box(x,1.88,.33,.22,.22,.1,17);

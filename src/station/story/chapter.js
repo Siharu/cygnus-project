@@ -129,7 +129,7 @@ export function careMenu(story, api, name, mark) {
     ['Stroke her gently', 'She eats a little, then leans into my hand.']
   ];
   const [label,text] = lines[step];
-  return {text, noPet:true, actions:[[label, () => {
+  return {text, care:true, noPet:true, actions:[[label, () => {
     mark();
     if (step < 2) {
       story.flag(key, step + 1);

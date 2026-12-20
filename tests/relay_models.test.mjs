@@ -60,3 +60,23 @@ test('briefing room seats use three different back heights',async()=>{
   const heights=meshes.map(g=>{g.computeBoundingBox();return g.boundingBox.max.y});
   assert.ok(heights[0]>heights[1] && heights[1]>heights[2]);
 });
+
+test('workshop solids match the Blender meshes and leave room to collect supplies',async()=>{
+  const {relayFootprints}=await import('../src/station/interior.js');
+  const {LAYOUT}=await import('../src/station/interior_layout.js');
+  for(const k of ['workbench','shelf_toolboxes','battery_rack','transmitter_cabinet','rack_closed']){
+    const it=LAYOUT.ROOMS[1].items.find(prop=>prop.k===k);
+    const [solid]=relayFootprints([it]);
+    const mesh=relayGeometry(T,k,false,true);
+    mesh.computeBoundingBox();
+    const {min,max}=mesh.boundingBox;
+    assert.ok(Math.abs(min.y)<1e-5,k);
+    assert.ok(Math.abs(max.x-solid.rx)<.001 && Math.abs(min.x+solid.rx)<.001,k);
+    assert.ok(Math.abs(max.z-solid.rz)<.001 && Math.abs(min.z+solid.rz)<.001,k);
+    if(k==='workbench'){
+      const ray=new T.Raycaster(new T.Vector3(.55-it.x,4,2.02-it.z),new T.Vector3(0,-1,0));
+      const [hit]=ray.intersectObject(new T.Mesh(mesh));
+      assert.ok(Math.abs(hit.point.y-1.8)<.001,'can sits on the front plank');
+    }
+  }
+});

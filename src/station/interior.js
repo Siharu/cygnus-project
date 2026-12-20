@@ -19,12 +19,20 @@ const purl = k => new URL('../../assets/game/props/' + k + '.png', import.meta.u
 
 const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? 'furniture/' : 'interior/') + k + '.png', import.meta.url).href;
 
+// Half extents in floor units, including the bench caps and rack feet.
+const fittings = {
+  workbench:[2.405,1.17], shelf_toolboxes:[.685,.985],
+  battery_rack:[.625,1.215], rack_closed:[.945,.83],
+  transmitter_cabinet:[1.04,.83], rack_open:[.945,.83],
+  spare_parts_pile:[.45,.36], binder_stack:[.32,.26]
+};
+
 // Painted seats have no layout boxes. Keep the foot blocking region smaller
 // than the armrests so the player can still approach the nearby desks.
 export function relayFootprints(items) {
   const boxes = [];
   for (const it of items) {
-    const size = it.solid || ({
+    const size = fittings[it.k] || it.solid || ({
       office_chair: [.46, .46],
       folding_chair: [.46, .46],
       lantern: [.22, .22]
@@ -32,7 +40,12 @@ export function relayFootprints(items) {
     if (!size) continue;
     boxes.push({ x: it.x, z: it.z, rx: size[0], rz: size[1] });
     // The open steel door projects more than a metre past the rack face.
-    if (it.k === 'rack_open') boxes.push({ x: it.x - 1.15, z: it.z + 1.62, rx: .28, rz: .67 });
+    if (it.k === 'rack_open') {
+      boxes.push({ x:it.x, z:it.z+1.09, rx:.745, rz:.26 }); // extended drive tray
+      for (const t of [.4,1.2]) boxes.push({
+        x:it.x-.86-t*Math.cos(1.22), z:it.z+.79+t*Math.sin(1.22), rx:.19, rz:.4
+      });
+    }
   }
   return boxes;
 }
@@ -114,7 +127,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
           accountLights.push(light);
         }
       }
-      contactShadow(T,R,it,d); R.add(mesh); return mesh;
+      contactShadow(T,R,fittings[it.k] ? {...it,solid:fittings[it.k]} : it,d); R.add(mesh); return mesh;
     }
     const m = new T.SpriteMaterial({ map: tex(it.k, flip), alphaTest: .4, transparent: false, fog: false, color: tint });
     if (mats) mats.push(m);
@@ -162,7 +175,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
     instant_noodles: [1.15, .84, .74],
     soda_can:     [-.16, 0, .68],
     snack_bar:    [0, 0, .72],
-    energy_drink: [-.27, .96, .74],
+    energy_drink: [0, 0, .74],
     tinned_food:  [0, 0, .77],
     sandwich:     [1.13, .20, .76],
     juice_carton: [ .61, 2.03, .82],
@@ -174,7 +187,8 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
     const [dx,dy,size]=art || [0,0,PROP_SIZE];
     const group=new T.Group();
     group.position.set(p.x+dx*Math.SQRT1_2,p.y+dy*Math.sqrt(1.5),p.z-dx*Math.SQRT1_2);
-    if(art && p.y>0) group.position.addScalar(.75);
+    if(p.id==='energy_drink') group.position.set(.55,1.81,2.02);
+    else if(art && p.y>0) group.position.addScalar(.75);
     group.visible=!gone.has(p.id);
     R.add(group);
     if(art){
