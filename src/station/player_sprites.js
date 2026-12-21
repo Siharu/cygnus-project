@@ -5,7 +5,7 @@ import { createDrifterWind } from './drifter_wind.js';
 
 const OUTLINE_RGBA = [11, 14, 19, 255]; // crisp dark outline matching the pixel-art brief
 
-function bakeCell(img, sx, sy, fw, fh, outline) {
+export function bakeCell(img, sx, sy, fw, fh, outline, grade) {
   const pad = 1, cw = fw + pad * 2, ch = fh + pad * 2;
   const cv = document.createElement('canvas');
   cv.width = cw; cv.height = ch;
@@ -88,6 +88,8 @@ function bakeCell(img, sx, sy, fw, fh, outline) {
       }
     }
   }
+
+  if (grade) grade(id);
 
   // Pass 1b: soften any remaining bright silhouette seam so no 1px white inner ring remains inside the dark outline
   if (outline) {

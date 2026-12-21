@@ -5,6 +5,7 @@
 // API:  const BI = createBuildingInterior(T, sc, IX, IZ, sol)
 //   BI.layout(id)  BI.preload(id)  BI.ready(id)  BI.show(id)  BI.hide()  BI.update(t)
 
+import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
 import { HUB } from './interiors_hub_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
@@ -125,6 +126,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
         e2.position.set(x, -.225, z); e2.rotation.y = ry; e2.renderOrder = -10; g.add(e2);
       }
     }
+    if(id==='cottage')dressShift(T,g,id);
     if(r.partitions) e.cutaway=cabinWalls(T,g,r.partitions,tex("cottage_s_right_wall"),e.mats);
     for (const wall of r.partitions || []) {
 

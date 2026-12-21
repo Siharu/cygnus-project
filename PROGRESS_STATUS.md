@@ -2,6 +2,44 @@
 
 Gameplay commit **5148b92** includes the [Chapter 1 route and progression](docs/CHAPTER_ONE_PROGRESSION.md), [compact HUD](docs/HUD_NOTES.md), helicopter arrival and overlook changes. See the [changelog](CHANGELOG.md) for earlier releases.
 
+## Chapter 1 morning shift (local review)
+
+The cottage stove and the three relay floors each have one optional inspection. See `src/station/story/morning.js` for the observations and `src/station/morning_art.js` for their sprites. They share one Evidence entry and never satisfy a room search. The first WNCORE call remembers the log if found, otherwise the latest discovery at first contact. The four replies remain available.
+
+Run `node --test tests/morning_shift.test.mjs`. For a manual check, inspect the photo, open the first call, close it early, read Erina’s log and reload a new save. Reopening the call should still mention the photo.
+
+## Chapter 1 enemy behavior (local review)
+
+In `src/station/enemy_contact.js`, melee in both directions checks world collision footprints. Enemies using shared senses can hear running through cover but lose sight. Attacks commit to their starting direction and a miss gives a shorter recovery than a hit. The scripted pack in `pursuit.js` and `enemies.js` spreads across clear lanes, staggers swings and keeps the sprint speed advantage with the player.
+
+Run `node --test tests/enemy_contact.test.mjs tests/city_pursuit.test.mjs`. For a manual check, break sight at a city corner, dodge across a swing, then check that the pack stops at the trees. The browser checks used staged encounter and boundary positions. Verify the full escape on foot with stamina enabled.
+
+## Husk patrol animation (local review)
+
+`src/station/husk_motion.js` sequences the existing directional idle poses. Timing comes from the actor ID, independent of the world random stream. Turns change the sight cone. The patrol pause yields immediately to detection, combat and the city pursuit. Walking and running frames follow displacement. Noire, Glowbub, the infected disguises and scripted sightings keep their own animation logic.
+
+Run `node --test tests/husk_motion.test.mjs`. In the city after the escape, watch the west Skoth from cover and check the Jawies along the east avenue. Test walking into sight mid-pause. The browser comparison used three staged patrols and confirmed a 1.6-second Skoth warning.
+
+## Husk traits (local review)
+
+The Bloater now bursts after its scream. A heavy hit interrupts the charge. Cover blocks projectiles. Chapter 1 treats zero HP as exhaustion, so a shard that downs the Drifter prevents regrowth. Otherwise the pieces gather after 4.6 seconds and reassemble at 6.4 seconds. The second form sends out 20 shorter-range shards instead of 14. See `bone_burst.js` and `husk_details.js`.
+
+Jawie locks direction and extends four head lengths. Chewable city furniture becomes scrap and loses its collision. Buildings, utility poles, lit fixtures and boundaries remain intact. The Skoth uses frayed coat details across its directional sprites. These enemy and street changes are session state, like other live enemy behavior.
+
+Run `node --test tests/husk_traits.test.mjs`. Check a heavy interruption at the west crossing, the second burst, and a Jawie bite through furniture along the east avenue during a normal city revisit.
+
+## Combat feedback (local review)
+
+`src/station/impact.js` holds the rendered world at contact and advances the lens effect independently. Quick, heavy and bare strikes use their melee timings. A damaging incoming hit holds for 72 ms. The Bloater explosion distorts the scene without stopping the simulation. The existing sway, glitch, flash and calm settings control the new screen effects. `combat_fx.js` pools up to 48 sprites for Skoth slashes, Jawie snaps, bone bursts and impacts.
+
+Run `node --test tests/impact.test.mjs`. A staged city heavy strike held the world clock while the post effect decayed. Compare a missed swing, a heavy stagger, and Jawie contact at gameplay zoom on target hardware. Review the effects with calm enabled too.
+
+## Husk appearance and movement (local review)
+
+Husks share the Drifter’s sprite edge cleanup and use a muted palette in `husk_details.js`. Patrol speeds and stride lengths are tuned separately from the escape speed cap. Direction filtering affects adjacent walking rows only. Combat, facing checks and scripted timings stay immediate.
+
+Damaging crowbar strikes and Bloater bursts use `husk_blood.js`. Ground stains last 18 seconds and clear on travel. Reduced motion keeps the stains and skips the spray. Ordinary zero-HP encounters still trigger retreat. The scripted chase requires no kills.
+
 ## What to check next
 
 - Play from a clean slot through the final radio and sign-in investigation. Try an older save separately. Confirm both Erina interactions remain available after closing their prompts.

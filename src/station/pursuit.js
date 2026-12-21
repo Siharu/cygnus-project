@@ -4,7 +4,22 @@ import { BOUNDS } from './city_layout.js';
 import { HALF, CITY_EDGE } from './city_approach.js';
 
 // Still faster than walking, but even stragglers can't overtake a healthy sprint.
-export const pursuitSpeed = distance => Math.min(8.1, 5.1 + distance * .18);
+export function pursuitSpeed(distance, phase = 0) {
+  // Uneven strides without a catch-up boost beyond the sprint cap.
+  return Math.min(8.1, 5.1 + distance * .18) - .43 * (1 - Math.cos(phase)) / 2;
+}
+
+// Keep the two gutters occupied while the pack is strung out. Collapse
+// toward the Drifter up close, and use the shared flood around corners.
+export function pursuitAim(streets, a, player, distance) {
+  const spread = Math.min(1, (distance - 3) / 9);
+  if (spread > 0 && a.lane && streets.clear(a,player)) {
+    const side = {x:player.x + spread*a.lane, z:player.z};
+    if (streets.clear(a,side) && streets.clear(side,player)) return side;
+    return player;
+  }
+  return streets.steer(a,player);
+}
 
 const CELL = .8, PAD = .45;
 const width = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / CELL) + 1;
@@ -101,7 +116,10 @@ export function entrance(i, origin, P, col, slots) {
       const yaw = angle + Math.ceil(n / 2) * (n % 2 ? .34 : -.34);
       p = {x:P.x - 8 * Math.sin(yaw), z:P.z - 8 * Math.cos(yaw)};
     } else {
-      p = { x:origin.x + sign * (7.4 - (n % 5) * 1.3), z:P.z + 7 - row * 2.45 + Math.floor(n/5) * 7 };
+      // Break up the straight lines along both kerbs. Stable on retry.
+      const inset = .8 + .8 * Math.sin(2.31*i);
+      p = { x:origin.x + sign * (7.4 - inset - (n % 5) * 1.1),
+        z:P.z + 7 - row * 2.45 + .48 * Math.cos(3.7*i) + Math.floor(n/5) * 7 };
     }
     const {x,z} = p;
     col?.(p, PAD);

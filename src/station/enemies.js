@@ -1,3 +1,10 @@
+import { huskBlood } from './husk_blood.js';
+import { combatFX } from './combat_fx.js';
+import { burst, advanceBurst } from './bone_burst.js';
+import { bakeCell } from './player_sprites.js';
+import { huskDetails, raggedCoat, gradeHusk } from './husk_details.js';
+import { huskMotion, pausePatrol, gaitFrame, walkDirection } from './husk_motion.js';
+import { advanceSwing, clearContact } from './enemy_contact.js';
 // ===== CYGNUS — LIVE 8D ENEMY SYSTEM (E1-E4) =====
 // Renders Blender-generated 8-direction enemy sprite sheets (N, NE, E, SE, S, SW, W, NW)
 // across maps defined in MAP_ENEMIES, with lazy per-map sheet loading, <=12 active cap,
@@ -22,7 +29,7 @@ import { ENEMY_SHEETS, ENEMY_PROFILES, resolveClip } from './enemy_roster.js';
 import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible, isMapEnemiesUnlocked } from './enemy_spawns.js';
 import { MELEE_CFG, recordHeavyStagger } from './combat_melee.js';
 import { LAMP_CFG } from './lamp_mode.js';
-import { streetField, stopPoint, entrance, pursuitSpeed } from './pursuit.js';
+import { streetField, stopPoint, entrance, pursuitAim, pursuitSpeed } from './pursuit.js';
 import { stepEcosystem } from './enemy_ecosystem.js';
 
 // Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
@@ -93,6 +100,10 @@ function makeSparkTex(T) {
 
 export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   const loaded = {};
+  const attackEffects=combatFX(T,sc);
+  const blood=huskBlood(T,sc);
+  let reduced=false;
+  const details = huskDetails(T,sc);
   const shTex = makeShadowTex(T);
   const shGeo = new T.PlaneGeometry(1.9, 1.15);
   let rippleTex = null;
@@ -185,19 +196,28 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         for (let r = 0; r < 8; r++) {
           const row = [];
           for (let c = 0; c < s.cols; c++) {
-            const cv = document.createElement('canvas');
-            cv.width = fw; cv.height = fh;
-            const g = cv.getContext('2d');
-            g.imageSmoothingEnabled = false;
-            g.drawImage(img, c * fw, r * fh, fw, fh, 0, 0, fw, fh);
-            const t = new T.CanvasTexture(cv);
+            let frame;
+            if (ENEMY_PROFILES[kind].category==='husk' && kind!=='skoth') {
+              frame=bakeCell(img,c*fw,r*fh,fw,fh,true,image=>gradeHusk(image,kind));
+            } else {
+              frame=document.createElement('canvas');
+              frame.width=fw; frame.height=fh;
+              const g=frame.getContext('2d');
+              g.imageSmoothingEnabled=false;
+              g.drawImage(img,c*fw,r*fh,fw,fh,0,0,fw,fh);
+              if (kind==='skoth') {
+                raggedCoat(g,fw,fh,r);
+                frame=bakeCell(frame,0,0,fw,fh,true,image=>gradeHusk(image,kind));
+              }
+            }
+            const t = new T.CanvasTexture(frame);
             t.magFilter = t.minFilter = T.NearestFilter;
             t.generateMipmaps = false;
             row.push(t);
           }
           rows.push(row);
         }
-        pack.frames[ak] = { rows, fps: s.fps };
+        pack.frames[ak] = { rows, fps: s.fps, cols: s.cols };
         settled();
       };
       img.onerror = settled;
@@ -207,6 +227,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   const byMap = new Map();
   let activeMap = -1;
+  const cover = {boxes:null, circles:null};
   let list = [];
   const _elig = []; // reused every frame to enforce MAX_ACTIVE_PER_MAP with zero allocations
 
@@ -266,6 +287,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       reanchorT: 0,
       patrol: spec.patrol || null,
       patrolIdx: 0,
+      motion: huskMotion(spec.id, spec.kind),
       timeOfDay: spec.timeOfDay || 'any',
       weather: spec.weather || null,
       seaViewOnly: !!spec.seaViewOnly,
@@ -304,6 +326,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const arr = byMap.get(mapId);
     if (!arr) return;
     for (const a of arr) {
+      if (a.bones) for (const part of a.bones) part.visible = false;
       a.mesh.visible = false;
       a.sh.visible = false;
       if (a.ripple) a.ripple.visible = false;
@@ -316,11 +339,12 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   // Use a separate pool so this one-time pursuit never replaces the regular city population.
   const pursuitKey = -2;
-  let streets;
+  let streets, swingGap = 0;
   function ensurePursuit(ctx, origin) {
     if (activeMap === pursuitKey) return list;
     hideAll();
     activeMap = pursuitKey;
+    swingGap = 0;
     loadKind('skoth');
     streets = streetField(origin, ctx.boxes, ctx.circles);
     const prof = ENEMY_PROFILES.skoth;
@@ -335,7 +359,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       Object.assign(pack[i], p, {
         homeX:p.x, homeZ:p.z, stop, mem:createMemory(p.x,p.z), hp:prof.hp, cool:2,
         atkT:0, retreat:0, stun:0, flash:0, jolt:0, inv:null,
-        delay:ctx.treeLine || !i ? 0 : 1.6 + Math.floor(i / 2) * .42,
+        lane:!i ? 0 : (i%2 ? -1 : 1) * (1.2 + (i*7%5)*.68),
+        t:i*.137, stride:i*2.4, motion:huskMotion(pack[i].id, pack[i].kind),
+        delay:ctx.treeLine || !i ? 0 : 1.6 + Math.floor(i / 2) * .42 + .15 * (1 + Math.sin(i*2.4)),
         tell:ctx.treeLine ? 0 : i ? .42 : prof.tellSec,
       });
     }
@@ -455,7 +481,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   // Called when player swings Space (Tap = Quick Repel, Hold = Heavy Stagger).
   // Works on any outdoor map with enemies; ignores scripted sightings (Ghuul / Aquatic).
   function onPlayerSwing({ P, hasCrowbar, injured = false, elev, tier = 'quick', spec = null, hitSet = null, nowSec = 0 }) {
-    let hitCount = 0;
+    let hitCount = 0, point;
     const isHeavy = hasCrowbar && tier === 'heavy';
     let heavyHit = isHeavy;
     const seen = hitSet || new Set();
@@ -477,7 +503,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const nx = dx / d, nz = dz / d;
       // Forward-facing ±60° cone guard (dot >= 0.50) unless enemy is right on top of player (< 1.1 m)
       if (d > 1.1 && (nx * fx + nz * fz) < 0.50) continue;
-      if (activeMap === pursuitKey && !streets.clear(a, P)) continue;
+      if (!clearContact(a, P, cover)) continue;
       seen.add(a.id);
       a.vx = nx * push;
       a.vz = nz * push;
@@ -486,11 +512,19 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       a.jolt = COMBAT_FEEL.joltDur;
       a.atkT = 0;
       // Heavy Stagger cancels Bloater swell/scream charge before it wakes the street
-      if (isHeavy && a.kind === 'bloater' && a.scream > 0) a.scream = 0;
+      if (isHeavy && a.kind === 'bloater' && (a.state === 'notice' || a.state === 'scream')) {
+        a.state = 'idle'; a.mem.alert = 'idle'; a.scream = 6; a.timer = 0;
+      }
       if (prof.friendlyAtRange) a.turned = true;
       a.hp = Math.max(0, a.hp - dmg);
       const hitElev = elev ? elev(a.x, a.z) : 0;
-      spawnHitSparks(P.x + dx * 0.65, hitElev + a.h * 0.48, P.z + dz * 0.65, nx, nz, hasCrowbar);
+      if (dmg>0 && prof.category==='husk') {
+        blood.spray(a,hitElev,nx,nz,a.hp<=0 || isHeavy ? 'wound':'cut',reduced);
+      }
+      const x=P.x+dx*.65, y=hitElev+a.h*.48, z=P.z+dz*.65;
+      point ??= {x,y,z};
+      spawnHitSparks(x,y,z,nx,nz,hasCrowbar);
+      if (!reduced) attackEffects.contact(x,y,z,nx,nz,hasCrowbar);
       const forcedRetreat = isHeavy && recordHeavyStagger(a, nowSec || (a.t || 0), a.kind);
       if (a.hp <= 0 || forcedRetreat) {
         heavyHit = true;
@@ -509,7 +543,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       if (hitSfx) hitSfx(hasCrowbar, heavyHit);
       else if (sfx) sfx('impact', hasCrowbar ? 0.9 : 0.45);
       return {
-        hit: true,
+        hit: true, point,
         heavy: heavyHit,
         count: hitCount,
         hitStop: hasCrowbar ? cfg.hitStop : COMBAT_FEEL.hitStopBare,
@@ -540,17 +574,23 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   }
 
   function updatePatrol(a, prof, dt, ctx, stepOpts) {
+    if (pausePatrol(a,dt)) { a.resting = true; return 'idle'; }
     if (!a.patrol || !a.patrol.length) return 'idle';
     const tgt = a.patrol[a.patrolIdx];
     const r = step(a, tgt[0], tgt[1], prof.patrolSpeed || 1.35, dt, ctx, stepOpts);
     if (r < 0.6 || r === -2) {
       a.patrolIdx = (a.patrolIdx + 1) % a.patrol.length;
+      // Rest at a corner only if we haven't just stopped mid-street.
+      if (a.motion && r >= 0 && a.motion.wait < 3) a.motion.wait = 0;
       return 'idle';
     }
     return prof.moveAnim || 'walk';
   }
 
   function update(dt, ctx) {
+    reduced=!!ctx.reduced;
+    blood.update(dt,ctx.here && !ctx.view && activeMap===(ctx.pursuit?pursuitKey:ctx.map??2));
+    attackEffects.update(dt,ctx.here && !ctx.view && !reduced);
     updateSparks(dt);
     const mapId = ctx.map !== undefined ? ctx.map : 2;
     const desc = MAP_ENEMIES[mapId];
@@ -560,6 +600,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       return;
     }
     const origin = ctx.origin || { x: 0, z: 0 };
+    cover.boxes = ctx.boxes;
+    cover.circles = ctx.circles;
     const actors = ctx.pursuit ? ensurePursuit(ctx, origin) : ensureMap(mapId, origin);
     const P = ctx.P;
     const view = ctx.view || 0;
@@ -592,6 +634,15 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     // Rank eligible actors by distance to player and cap active count (~12 max per map)
     _elig.length = 0;
     for (const a of actors) {
+      if (a.burst || a.state === 'spent') {
+        a.mesh.visible = a.sh.visible = false;
+        if (a.burst) {
+          if (!view) advanceBurst(a,dt,ctx);
+          details.pieces(a,ctx);
+          if (view) for (const part of a.bones) part.visible = false;
+        }
+        continue;
+      }
       if (ctx.pursuit && a.delay > 0) {
         a.delay -= dt;
         a.mesh.visible = a.sh.visible = false;
@@ -621,6 +672,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       if (a.ripple) a.ripple.visible = false;
     }
 
+    if (ctx.pursuit) swingGap = Math.max(0, swingGap - dt);
     const activeCount = Math.min(_elig.length, maxActive);
     const activeActors = [];
     for (let i = 0; i < activeCount; i++) activeActors.push(_elig[i].a);
@@ -694,6 +746,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       a.flash = Math.max(0, a.flash - dt);
 
       const dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz);
+      const fromX = a.x, fromZ = a.z;
+      a.resting = false;
+      let watched = false;
       let anim = 'idle';
       let yOffset = 0;
       let vis = true;
@@ -822,15 +877,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         const inDark = env.lampFactor >= 0.25;
         const bigLight = biggestLightNear(a.x, a.z, ctx.lights, env.lampFactor, prof.anchorRange ?? 24);
         if (a.atkT > 0) {
-          a.atkT = Math.max(0, a.atkT - dt);
           anim = a.atkClip;
-          a.hx = dx; a.hz = dz;
-          if (a.atkT < 0.25 && a.cool <= 0 && d < prof.attackRange + 0.15) {
-            a.cool = prof.attackCool;
-            if (ctx.onPlayerHit) ctx.onPlayerHit(a);
-          }
+          advanceSwing(a, prof, dt, ctx, 0.25);
         } else {
-          const sense = evaluateSenses({ actor: a, player: playerState, env, lights: ctx.lights, profile: prof, obsediaNotice: obsNotice });
+          const sense = evaluateSenses({ world:ctx, actor: a, player: playerState, env, lights: ctx.lights, profile: prof, obsediaNotice: obsNotice });
           a.reanchorT = Math.max(0, a.reanchorT - dt);
 
           // Re-anchor check: if unanchored and led back to a big usable light (or dawn breaks), re-anchor & let go!
@@ -878,7 +928,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               }
             }
             a.hx = dx; a.hz = dz;
-            if (d < prof.attackRange && a.cool <= 0) {
+            if (d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
               a.atkClip = pickAttack(a, prof);
               a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
             } else if (d > 1.7) {
@@ -918,13 +968,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         const hr = Math.max(3.2, hearR(prof.hear, { moving: playerState.moving, run: playerState.run, sneak: playerState.sneak, rain: env.rain, wind: env.windSpeed, thunder: env.flash }));
         const nOpts = { ...stepOpts, avoidLight: true };
         if (a.atkT > 0) {
-          a.atkT = Math.max(0, a.atkT - dt);
           anim = a.atkClip;
-          a.hx = dx; a.hz = dz;
-          if (a.atkT < 0.22 && a.cool <= 0 && d < prof.attackRange + 0.15) {
-            a.cool = prof.attackCool;
-            if (ctx.onPlayerHit) ctx.onPlayerHit(a);
-          }
+          advanceSwing(a, prof, dt, ctx, 0.22);
         } else if (a.state === 'fold') {
           a.t = 0;
           a.mem.alert = 'idle';
@@ -956,7 +1001,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             a.mem.alert = 'search';
             a.inv = { x: a.mem.lastX || P.x, z: a.mem.lastZ || P.z, t: 5.5 };
             anim = 'walk';
-          } else if (!pLit && d < prof.attackRange && a.cool <= 0) {
+          } else if (!pLit && d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
+            a.hx = dx; a.hz = dz;
             a.atkClip = pickAttack(a, prof);
             a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
           } else if (d > 1.6) {
@@ -989,14 +1035,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       else if (a.kind === 'bloater') {
         const hr = Math.max(4.5, hearR(prof.hear, { moving: playerState.moving, run: playerState.run, sneak: playerState.sneak, rain: env.rain, wind: env.windSpeed, thunder: env.flash }));
         a.scream = Math.max(0, a.scream - dt);
+        a.growth = Math.max(0,(a.growth || 0)-dt);
         if (a.atkT > 0) {
-          a.atkT = Math.max(0, a.atkT - dt);
           anim = a.atkClip;
-          a.hx = dx; a.hz = dz;
-          if (a.atkT < 0.3 && a.cool <= 0 && d < prof.attackRange + 0.2) {
-            a.cool = prof.attackCool;
-            if (ctx.onPlayerHit) ctx.onPlayerHit(a);
-          }
+          advanceSwing(a, prof, dt, ctx, 0.3, .2);
         } else if (a.state === 'notice') {
           a.timer -= dt; a.hx = dx; a.hz = dz; anim = 'idle';
           a.mem.alert = 'notice';
@@ -1007,11 +1049,21 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             a.screamed = true; a.scream = prof.screamCooldown;
             alert(a, P.x, P.z, prof.screamRadius);
             if (sfx) sfx('scream', Math.max(0.25, 1 - d / 40));
-            if (say) say('The thing at the crossing opens its chest and screams. Somewhere down the street, something answers.');
+            if (say) say('Its ribs are splitting. Get behind something!');
             if (ctx.onScream) ctx.onScream(a);
           }
-          if (a.timer <= 0) { a.state = 'idle'; a.mem.alert = 'idle'; a.t = 0; }
-        } else if (a.scream > 0 && d < prof.attackRange && a.cool <= 0 && !playerInSafe) {
+          if (a.timer <= 0) {
+            burst(a);
+            blood.spray(a,ctx.elev?.(a.x,a.z)||0,0,0,'burst',reduced);
+            ctx.onBlast?.(a);
+            if (!reduced) attackEffects.blast(a,ctx.elev?.(a.x,a.z) || 0);
+            a.mesh.visible = a.sh.visible = false;
+            details.pieces(a,ctx);
+            sfx?.('impact',Math.max(.15,1-d/35));
+            continue;
+          }
+        } else if (a.scream > 0 && d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
+          a.hx = dx; a.hz = dz;
           a.atkClip = pickAttack(a, prof);
           a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
         } else if (d < hr && a.scream <= 0 && !inSafeZones(P.x, P.z, safeZones)) {
@@ -1029,13 +1081,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       // ---------- 7. Infected (6 variants: calm/friendly from afar, tell at mid-range, turn ONLY if crowded) ----------
       else if (prof.friendlyAtRange) {
         if (a.atkT > 0) {
-          a.atkT = Math.max(0, a.atkT - dt);
           anim = a.atkClip;
-          a.hx = dx; a.hz = dz;
-          if (a.atkT < 0.25 && a.cool <= 0 && d < prof.attackRange + 0.15) {
-            a.cool = prof.attackCool;
-            if (ctx.onPlayerHit) ctx.onPlayerHit(a);
-          }
+          advanceSwing(a, prof, dt, ctx, 0.25);
         } else if (!a.turned) {
           // Calm survivor disguise until crowded inside crowdDist (or struck)
           const crowded = d < (prof.crowdDist ?? 3.7) && !inSafeZones(P.x, P.z, safeZones);
@@ -1067,7 +1114,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           }
         } else {
           // Turned hostile: runs standard E1 alert ladder, resets disguise once it returns home
-          const sense = evaluateSenses({ actor: a, player: playerState, env, lights: ctx.lights, profile: prof, obsediaNotice: obsNotice });
+          const sense = evaluateSenses({ world:ctx, actor: a, player: playerState, env, lights: ctx.lights, profile: prof, obsediaNotice: obsNotice });
           const tr = stepAlert(a.mem, sense, prof, dt, {
             actorX: a.x, actorZ: a.z, homeX: a.homeX, homeZ: a.homeZ,
             playerX: P.x, playerZ: P.z, safeZones,
@@ -1078,7 +1125,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             anim = prof.tellAnim || 'special';
           } else if (tr.alert === 'chase') {
             a.hx = dx; a.hz = dz;
-            if (d < prof.attackRange && a.cool <= 0) {
+            if (d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
               a.atkClip = pickAttack(a, prof);
               a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
             } else if (d > 1.65) {
@@ -1103,17 +1150,19 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       // ---------- 8. Shared E1 Alert-Ladder Husks (Skoth, Jawie, White, Disabled Blind/Deaf/Crippled, Oldbones) ----------
       else {
         if (a.atkT > 0) {
-          a.atkT = Math.max(0, a.atkT - dt);
           anim = a.atkClip;
-          a.hx = dx; a.hz = dz;
-          if (a.atkT < 0.26 && a.cool <= 0 && d < prof.attackRange + 0.15 && (!ctx.pursuit || streets.clear(a, P))) {
-            a.cool = prof.attackCool;
-            if (ctx.onPlayerHit) ctx.onPlayerHit(a);
+          if (!reduced && a.kind==='skoth' && a.atkT>.33 && a.atkT-dt<=.33) {
+            attackEffects.rake(a,ctx.elev?.(a.x,a.z) || 0);
           }
+          if (a.kind==='jawie' && a.atkT>.4 && a.atkT-dt<=.4) {
+            if (!reduced) attackEffects.snap(a,ctx.elev?.(a.x,a.z) || 0);
+            if (d<14) sfx?.('click',.8*(1-d/14));
+          }
+          advanceSwing(a, prof, dt, ctx, 0.26);
         } else {
           // Black rain 'calm' mood: Husks slow & pause looking up unless crowded
           const obsCalm = obsMood === 'calm' && d > 3.5;
-          const sense = evaluateSenses({
+          const sense = evaluateSenses({ world:ctx,
             actor: a, player: playerState, env, lights: ctx.lights, profile: prof,
             obsediaNotice: obsCalm ? 0.35 : obsNotice, lampMode,
           });
@@ -1128,7 +1177,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
           if (ctx.pursuit) {
             a.mem.alert = tr.alert = 'chase';
-            const aim = streets.steer(a, P);
+            const aim = pursuitAim(streets, a, P, d);
             tr.targetX = aim.x; tr.targetZ = aim.z;
           }
           if (tr.entered && tr.alert === 'notice') {
@@ -1143,18 +1192,25 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           } else if (tr.alert === 'chase') {
             a.hx = dx; a.hz = dz;
             // Skoth: freezes when watched directly (±38° standard, ±52° High Beam)
-            const exposed = !ctx.pursuit || streets.clear(a, P);
-            const frozen = exposed && !!(prof.freezeWhenFaced && d > 2.4 && d < 14.5 && playerFacingActor(P.x, P.z, playerState.hx, playerState.hz, a.x, a.z, lampCfg.skothFreezeCos));
+            const exposed = d < 14.5 && clearContact(a, P, ctx, a.kind === 'jawie' ? [] : null);
+            const frozen = exposed && !!(prof.freezeWhenFaced && d > 2.4 && playerFacingActor(P.x, P.z, playerState.hx, playerState.hz, a.x, a.z, lampCfg.skothFreezeCos));
             if (frozen) {
+              watched = true;
               anim = 'idle';
             } else if (heldByLight) {
               // White waits crouched at the light's edge
               anim = resolveClip(a.kind, 'special');
-            } else if (exposed && d < prof.attackRange && a.cool <= 0) {
-              a.atkClip = pickAttack(a, prof);
-              a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
+            } else if (exposed && d < prof.attackRange && a.cool <= 0 && !playerInSafe) {
+              // Offset the pack's wind-ups so a single dodge has value.
+              if (ctx.pursuit && swingGap > 0) {
+                anim = 'idle';
+              } else {
+                if (ctx.pursuit) swingGap = .55;
+                a.atkClip = pickAttack(a, prof);
+                a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
+              }
             } else if (d > 1.65 || !exposed) {
-              let sp = ctx.pursuit ? pursuitSpeed(d) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
+              let sp = ctx.pursuit ? pursuitSpeed(d, a.stride + a.t*1.7) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
               // Jawie burst cadence: fast short bursts, brief pause to let player break sound
               if (prof.burstDur) {
                 if (a.burstRest > 0) {
@@ -1188,6 +1244,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         }
       }
 
+      if (a.motion && !a.resting) a.motion.beat = null;
       a.mesh.visible = vis;
       a.sh.visible = vis && showShadow;
       if (!vis) continue;
@@ -1195,9 +1252,31 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const clipKey = resolveClip(a.kind, anim);
       const clip = pack.frames[clipKey] || pack.frames.idle;
       if (!clip) continue;
-      const dIdx = dir8(a.hx, a.hz);
+      let dIdx = dir8(a.hx, a.hz);
+      const walking = clipKey === 'walk' || clipKey === 'run';
+      if (a.motion) {
+        if (walking) dIdx = walkDirection(a.motion,dIdx,dt);
+        else a.motion.row=null;
+      }
       const row = clip.rows[dIdx];
-      const fi = Math.floor(a.t * clip.fps) % row.length;
+      let fi = Math.floor(a.t * clip.fps) % row.length;
+      if (a.motion) {
+        if (watched) fi = 2;
+        else if (clipKey === 'idle' && a.motion.beat) fi = a.motion.pose;
+        else if (walking) {
+          const distance = Math.hypot(a.x - fromX, a.z - fromZ);
+          const stride = a.kind==='bloater' ? .94 : a.kind==='jawie' ? 1.62 : 1.42;
+          fi = gaitFrame(a.motion, distance, dt, clip, stride);
+          if (!reduced) yOffset += .035 * Math.sin(a.motion.foot * Math.PI * 2)**2;
+        }
+      }
+      if (a.jaw) a.jaw.visible = false;
+      if (a.kind === 'jawie' && clipKey.startsWith('attack')) {
+        const elapsed = prof.attackDur - a.atkT;
+        fi = Math.min(row.length-1,Math.floor(elapsed / prof.attackDur * row.length));
+        const extension = Math.max(0,Math.min(1,(elapsed-.32)/.26,a.atkT/.21));
+        if (extension > 0) details.jaw(a,dIdx,fi,extension);
+      }
       const tex = row[fi];
       if (a.mat.map !== tex) {
         if (!a.mat.map) a.mat.needsUpdate = true;
@@ -1222,12 +1301,20 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         a.mat.color.setRGB(tone * 0.72 + flashLift, tone * 0.80 + flashLift, tone * 0.88 + flashLift);
         a.mat.emissive.setHex(0x14202b);
         a.mat.emissiveIntensity = 0.48;
+      } else if (prof.category==='husk') {
+        a.mat.color.setRGB(tone + flashLift,tone*.98 + flashLift,tone*.96 + flashLift);
+        a.mat.emissive.setHex(0x1c1814);
+        a.mat.emissiveIntensity = .6;
       } else {
         a.mat.color.setRGB(tone * 0.96 + flashLift, tone * 0.98 + flashLift, tone * 1.02 + flashLift);
         a.mat.emissive.setHex(0x252a32);
         a.mat.emissiveIntensity = 0.62 * Math.max(0.75, tone);
       }
 
+      if (a.variant && !a.flash) {
+        a.mat.color.r *= .78; a.mat.color.g *= 1.15; a.mat.color.b *= 1.04;
+        a.mat.emissive.setHex(0x234237);
+      }
       const elev = ctx.elev ? ctx.elev(a.x, a.z) : 0;
       if (a.jolt > 0) {
         a.jolt = Math.max(0, a.jolt - dt);
@@ -1236,6 +1323,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         a.mesh.scale.set(1 + w * 0.22, 1 - w * 0.16, 1);
       } else if (a.mesh.scale.x !== 1 || a.mesh.scale.y !== 1) {
         a.mesh.scale.set(1, 1, 1);
+      }
+      if (a.kind === 'bloater' && !a.jolt) {
+        const swell = a.state === 'scream' ? Math.max(0,1-a.timer/2.4) : 0;
+        const growth = a.growth || 0;
+        a.mesh.scale.set((a.variant ? 1.16 : 1) + .38*swell - .38*growth,
+          (a.variant ? .87 : 1) + .12*swell - .65*growth,1);
+        yOffset += (a.mesh.scale.y-1)*a.h*.5;
       }
       a.mesh.position.set(a.x, elev + a.h * 0.5 + yOffset, a.z);
       if (ctx.quat) a.mesh.quaternion.copy(ctx.quat);
@@ -1264,6 +1358,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   return {
     update,
     onPlayerSwing,
+    contactFX:attackEffects.contact,
     nearestTo,
     hideAll,
     alert,

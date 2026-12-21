@@ -1,3 +1,4 @@
+import { createImpact, IMPACT_GLSL } from './impact.js';
 import { loadDepot } from './depot.js';
 import { buildCottage } from './cottage.js';
 import { inQuarters } from './interiors_hub_layout.js';
@@ -35,6 +36,7 @@ import { createGame } from './story/game.js';
 import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
+import { picture } from './morning_art.js';
 import { poseAt, poseTexture } from './drifter_poses.js';
 import { createPlayerSprites } from './player_sprites.js';
 import { createDayNight } from './day_night.js';
@@ -135,16 +137,18 @@ const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22)
 const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
 if(ren.capabilities.isWebGL2){rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;}
 const objectShadows=createObjectShadows(T,sc);
-const pu={...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
-pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
+const impact=createImpact(T);
+const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 ${OBJECT_SHADOW_GLSL}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
+${IMPACT_GLSL}
 ${FOCUS_GLSL}
 vec3 wg=vec3(0.);if(uAir.x==1.)for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=lampSample(s1)+lampSample(s2);}
-float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);if(defocus<.04){c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)).b,.8);}
+float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);if(defocus<.04){c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)+splitOffset).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)-splitOffset).b,.8);}
 // Protect lit lamps, pools, windows & warm reflections from cloud/rain sky darkening
 float lu0=dot(c,vec3(.3,.59,.11));
 float warm=smoothstep(.03,.18,c.r-c.b);
@@ -175,6 +179,7 @@ c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);
 c+=vec3(.022,.008,-.010)*uTwil*.6;
 c=c*.98+vec3(.014,.022,.032)*(1.-uDay*.65);
 ${ATMOSPHERE_GLSL}
+c*=1.-uImpact.w*vec3(.04,.34,.39)*smoothstep(.12,.66,length(u-.5));
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
@@ -741,10 +746,26 @@ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.tar
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 const hasCrowbar=()=>!!(G&&G.story.S.bag.some(i=>i.id==='crowbar'));
 const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx,hitSfx:SND.hitSfx});
-const swingArcTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.strokeStyle='rgba(220,232,245,.9)';g.lineWidth=6;g.beginPath();g.arc(32,32,24,-1.05,1.05);g.stroke();g.strokeStyle='rgba(11,14,19,.85)';g.lineWidth=2;g.beginPath();g.arc(32,32,27,-1.05,1.05);g.stroke();return new T.CanvasTexture(c)})();
+const swingArcTex=(()=>{
+ const c=document.createElement('canvas');c.width=c.height=96;
+ const g=c.getContext('2d');
+ // A tapered leading edge and two broken, cooler trailing filaments.
+ for(let i=0;i<120;i++){
+  const u=i/119, angle=-1.4+1.7*u;
+  for(let k=0;k<3;k++){
+   if(k && (i<k*12 || i>112-k*8 || (i+13*k)%38<7))continue;
+   const r=41-4*k;
+   g.globalAlpha=u*(k ? .42 : .94);
+   g.fillStyle=k?'#a2bbca':'#fff2cf';
+   const w=k?1:1+Math.floor(u*2.9);
+   g.fillRect(Math.round(48+r*Math.cos(angle)),Math.round(48+r*Math.sin(angle)),w,w);
+  }
+ }
+ const tex=new T.CanvasTexture(c);tex.magFilter=T.NearestFilter;return tex;
+})();
 const swingArc=new T.Mesh(new T.PlaneGeometry(2.5,2.5).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:swingArcTex,transparent:true,opacity:0,depthWrite:false,fog:false}));
 swingArc.renderOrder=3;swingArc.visible=false;sc.add(swingArc);
-let hitStopT=0,hitShakeT=0,hitShakeAmp=0;
+
 const proficiency=createProgression(()=>G.story.S,toast);
 const MELEE=createMeleeState(),LAMP=createLampState();
 function takeTool(q){
@@ -778,7 +799,7 @@ function pryCrate(q){
 }
 function startReleasedSwing(rel){
  if(!rel)return;
- P.swingStart=clock;P.swingUntil=clock+(rel.tier==='heavy'?.92:.62);P.resting=false;
+ P.swingWindup=rel.spec.windup;P.swingStart=clock;P.swingUntil=clock+(rel.tier==='heavy'?.92:.62);P.resting=false;
  const cb=hasCrowbar();
  SND.swingSfx(cb);
  if(cb&&IN>=0){
@@ -800,7 +821,7 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.t==='n'||near.kind==='obs'))gesture(near,'reach');if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
@@ -1208,39 +1229,44 @@ function anim(dt,t){
   veil.style.opacity=dip}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  aim();STORM.applyShake(cam,view>0);
- if(hitShakeT>0){hitShakeT=Math.max(0,hitShakeT-dt);const k=hitShakeT/.18;cam.position.x+=(Math.random()-.5)*hitShakeAmp*k;cam.position.y+=(Math.random()-.5)*hitShakeAmp*.7*k;cam.position.z+=(Math.random()-.5)*hitShakeAmp*k;}
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
- const swAge=clock-P.swingStart;
- const swShow=hasCrowbar()&&swAge>=.04&&swAge<.28&&!hang;
+ const swAge=clock-P.swingStart-(P.swingWindup||.22);
+ const swShow=hasCrowbar()&&P.swingUntil>clock&&swAge>=-.12&&swAge<.15&&!hang;
  swingArc.visible=swShow;
  if(swShow){
-  const u=(swAge-.04)/.24,ang=Math.atan2(-(P.hz===undefined?1:P.hz),P.hx||0);
+  const u=(swAge+.12)/.27,ang=Math.atan2(-(P.hz===undefined?1:P.hz),P.hx||0);
   swingArc.position.set(P.x+(P.hx||0)*.55,.95+EL,P.z+(P.hz===undefined?1:P.hz)*.55);
-  swingArc.rotation.y=ang-u*.9+.45;
-  swingArc.material.opacity=Math.sin(u*Math.PI)*.85;
+  swingArc.rotation.y=ang-u*1.5+.98;
+  swingArc.scale.setScalar(P.swingWindup>.3?1.46:1.14);
+  swingArc.material.opacity=Math.sin(u*Math.PI)*(calm ? .33 : .87);
  }
  const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:(G.story.S.vit.wound==='Bruised'?.7:1)*(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)});
  if(mev.released)startReleasedSwing(mev.released);
  if(mev.enterActive&&IN<0){
   const res=ENEMIES.onPlayerSwing({P,injured:G.story.S.vit.wound === "Injured arm",hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
-  if(res&&res.hit){proficiency.hit();hitStopT=res.hitStop;hitShakeT=.18;hitShakeAmp=res.shake;}
+  if(res&&res.hit){proficiency.hit();impact.strike(cam,res.point.x,res.point.y,res.point.z,res.shake*4,res.hitStop);}
  }
  if(mev.bufferedRoll)tryRoll();
  const lev=stepLamp(LAMP,G.open||busy?0:dt,{indoors:IN>=0,atStation:MAP===0});
  if(lev.depleted)toast('Field lamp ran dry. Refill indoors at Station 01.');
- const enemyDt=hitStopT>0?(hitStopT=Math.max(0,hitStopT-dt),0):(G.open||busy?0:dt);
+ const enemyDt=G.open||busy?0:dt;
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
  ENEMIES.update(enemyDt,{
   pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:LAMP.mode,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
+  reduced:calm||!setCfg.fxSway,
+  onBlast:a=>impact.strike(cam,a.x,shuElev(a.x,a.z)+1,a.z,.86,0),
   onPlayerHit:a=>{
-   if (!G.takeHit()) return;
+   const result=G.takeHit();
+   if (result==='down' || !result) return result;
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
-   SND.hitSfx(false,true);hitShakeT=.18;hitShakeAmp=.2;
+   SND.hitSfx(false,true);
+   if(!calm&&setCfg.fxSway)ENEMIES.contactFX(P.x,EL+1,P.z,dx/d,dz/d,false);
+   impact.strike(cam,P.x,EL+1,P.z,a.kind==='jawie'?1.16:.93,.072,true);
    toast(ENEMIES.hitMsg?.(a.kind,hasCrowbar())||(hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.'));
   },
  });
@@ -1346,7 +1372,9 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   button.onclick=()=>{closeP();action()};
   row.append(button);$('pn').append(row);
  },
- say:(n,text)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;$('wp-close').onclick=closeP},
+ say:(n,text,shift)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
+ if(shift){const art=picture(shift).c;art.className='shift-item';el.querySelector('p').before(art)}
+ $('wp-close').onclick=closeP},
  sendDog:(to,secs)=>{scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
  distantSteps(){
   for (const delay of [0,430,940]) setTimeout(()=>{
@@ -1447,7 +1475,17 @@ function renderPuddleReflections(){
 // three.js only resets the stencil write mask when a material writes stencil. Several shadow materials set it to 0 (test only), and if one is the
 // last stencil material drawn in a frame the next clear() cannot wipe the stencil. It then fills with 1s and every later shadow is rejected.
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
-function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}const dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){if(TITLE)titleFrame(dt,now/1000);return}if(st==1&&G.ui.screen!='map')upd(dt);anim(dt,now/1000);if(G.ui.screen!='map'){if(!CINE?.inFlight())renderPuddleReflections();ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
+function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
+ if(busy||G.open||st!==1||CINE?.inFlight())impact.clear();
+ const worldDt=impact.advance(dt);
+ if(worldDt===0 && dt>0){
+  impact.sync(setCfg,calm);ren.setRenderTarget(null);ren.render(pS,pC);return;
+ }
+ dt=worldDt;
+ if(st==1&&G.ui.screen!='map')upd(dt);
+ anim(dt,now/1000);
+ impact.sync(setCfg,calm);
+ if(G.ui.screen!='map'){if(!CINE?.inFlight())renderPuddleReflections();ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
 window.__W={get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();

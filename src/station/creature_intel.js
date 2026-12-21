@@ -21,7 +21,7 @@ export const CREATURE_INTEL = {
   jawie: {
     sense: 'Sound Only (Pack)',
     light: 'Ignores lamps; rain cuts hearing',
-    crowbar: 'Quick repel on snap; sidestep linear lunge',
+    crowbar: 'Four head lengths. Sidestep. Street props give way.',
   },
   white: {
     sense: 'Edge-of-Light',
@@ -29,8 +29,8 @@ export const CREATURE_INTEL = {
     crowbar: 'Heavy stagger buys escape window',
   },
   bloater: {
-    sense: 'Loud Caller (32 m)',
-    light: 'Avoids bright streetlamps',
+    sense: 'Caller (48 m) • Bone burst',
+    light: 'Take solid cover. Surviving means it can regrow.',
     crowbar: 'Heavy stagger cancels scream swell',
   },
   disabled_blind: {

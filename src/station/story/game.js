@@ -5,6 +5,7 @@ import { recordSurvivedTrip } from '../companion_trust.js';
 import { queueFieldPhoto, MAP_PHOTO_KEY } from './field_photo.js';
 import { codeMatches } from './controls.js';
 import { kindOf, effects } from './items.js';
+import { inspectMorning } from './morning.js';
 import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
 import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
@@ -128,7 +129,7 @@ export function createGame(api) {
     },
 
     // ---------- the world asks the story ----------
-    interactionLabel: q => traceAction(S(), q.id) || (q.kind === 'obs' ? q.n : 'Use: ' + q.n),
+    interactionLabel: q => traceAction(S(), q.id) || (q.shift || q.kind === 'obs' ? q.n : 'Use: ' + q.n),
     roomPoints: i => ROOM_POINTS.filter(p => p.room === i),
     leadTime() { return scouting?.intro ? 7 - scouting.t : 7; },
     leadWaiting() { return !!scouting?.waiting; },
@@ -144,7 +145,7 @@ export function createGame(api) {
         vit.hp = 35;
         vit.safeUntil = play + 9;
         api.say('Drifter', 'My legs gave out. I’ve got a few seconds to get clear. I need to rest indoors.');
-        return false;
+        return 'down';
       }
       const wounds = ['Bruised','Sprained','Injured arm','Bleeding'];
       vit.wound = wounds[Math.min(3,Math.floor((100-vit.hp)/18))];
@@ -198,6 +199,13 @@ export function createGame(api) {
       if ('OP-01' in S().done && q.kind === 'obs') beat('empty', 'All four posts are empty. Nobody is here.');
     },
     inspect(q) {
+      if(q.shift){
+        const item=inspectMorning(story,q.shift);
+        dirty=true;
+        api.sfx('rustle',.38);
+        api.say(item.title,item.line,q.shift);
+        return true;
+      }
       const f = S().flags;
       if (!f.chapterOne || A().room !== 9) return false;
       if (q.n === 'Wardrobe' && !f.cityCall && f.bimoOut) {

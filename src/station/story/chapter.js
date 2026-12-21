@@ -63,7 +63,7 @@ export function chapterTerminal(story, api, mark) {
 }
 
 export const clues = {
-  'Kitchen table': ['cottage', 'Four beds, two warm mugs. A plate of eggs, untouched. Somebody left halfway through breakfast.'],
+  'Kitchen table': ['cottage', 'Four beds. Two warm mugs. I wrap my hands around one, then the other. Nobody touched the eggs.'],
   'Vertical ladder': ['wtower', 'Fresh mud on the bottom rung. Two sets of boot prints lead away toward the ranger tower.'],
   'Binoculars': ['wtch', 'Still focused on the gap in the trees above the ridge. The overlook. What were they watching?']
 };

@@ -120,6 +120,7 @@ export const HUB = {
    ],
    io: [
     {dx:-3.83,dz:2.58,n:'Kitchen table',t:'n',note:'Two cups on the table. Both full. Both still warm.'},
+    {dx:-5.93,dz:-2.47,n:'Opened cat food',t:'n',shift:'ration'},
     {dx:-6.35,dz:-3.6,n:'Stove',t:'n',note:'The fire is banked to last the night. The kettle has not boiled dry.'},
     {dx:-6.45,dz:-.85,n:'Wardrobe',t:'n',note:'Coats still on their hangers. Nobody packed.'},
     {dx:-4.3,dz:-4,n:'Shelf radio',t:'n',note:'Switched on, turned low. Tuned to the station’s own channel.'},

@@ -1,3 +1,4 @@
+import { clearContact } from './enemy_contact.js';
 // ===== CYGNUS — SHARED ENEMY SENSES, MEMORY & SAFE-ZONE GEOMETRY (E1) =====
 // Pure ES module (no Three.js / DOM) so every rule is unit-testable in Node.
 // Reads ENV contract fields when available, falling back to WX / TOD / flat ctx fields.
@@ -234,7 +235,7 @@ export function playerFacingActor(px, pz, phx, phz, ax, az, cosThresh = 0.788) {
 
 // Combined sense evaluation for one actor against the player.
 // Hysteresis: when already chasing, effective sight & hearing expand by `hysteresisMul` (default 1.6x).
-export function evaluateSenses({ actor, player, env, lights, profile, obsediaNotice = 1, lampMode = 'low' }) {
+export function evaluateSenses({ actor, player, env, lights, profile, world, obsediaNotice = 1, lampMode = 'low' }) {
   const chasing = actor.alert === 'chase';
   const hyst = chasing ? (profile.hysteresisMul ?? 1.6) : 1.0;
   const mul = hyst * Math.max(0.5, obsediaNotice);
@@ -266,7 +267,7 @@ export function evaluateSenses({ actor, player, env, lights, profile, obsediaNot
   }) * mul;
   const dist = Math.hypot(player.x - actor.x, player.z - actor.z);
   const heard = hRange > 0 && dist <= hRange;
-  const seen = cone.seen;
+  const seen = cone.seen && clearContact(actor, player, world);
 
   return {
     seen,

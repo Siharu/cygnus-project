@@ -1,7 +1,8 @@
+import { morningReport } from './morning.js';
 import { relayFeed } from './relay_feed.js';
 
 // The filed report stays intact. Perform the first exchange at the terminal.
-const opening = [
+const script = [
   ['poker', 'Drifter, this is WNCORE. How’s the handover?'],
   ['poker', 'There wasn’t one.', true],
   ['confused', 'I checked the cottage. All three floors of the tower, too.', true],
@@ -15,6 +16,16 @@ const opening = [
 ].map(([pose,text,local=false],i)=>({pose,text,local,check:i===6}));
 
 export function handover({box, story, message, calm, signal, tone, close, connected, onChange, open}) {
+  const previousFind=message.shiftFind;
+  const observation=morningReport(story,message);
+  if(message.shiftFind!==previousFind)onChange();
+  const opening=script.slice();
+  if(observation){
+    const check=opening.findIndex(line=>line.check);
+    opening.splice(check,1,
+      {pose:'surprised',text:observation.report,local:true},
+      {...opening[check],text:observation.reply});
+  }
   box.innerHTML = `<section class="field-set" role="dialog" aria-modal="true" aria-label="WNCORE relay">
     <div class="plate"><b>WNCORE</b><i></i> RELAY / 07 <button aria-label="Close link">×</button></div>
     <div class="monitor"><canvas aria-hidden="true"></canvas><span></span><time></time></div>

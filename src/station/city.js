@@ -194,6 +194,23 @@ export async function buildCity(ctx, progress = () => {}) {
 
   // ---------- street furniture ----------
   const insideBuilding = (x, z, pad = 0.35) => lots.some(b => Math.abs(x - b.x) < b.a * 0.48 + pad && Math.abs(z - b.z) < b.b * 0.48 + pad);
+  // Leave a low scatter over the original baked contact shadow.
+  let scrapMap;
+  function scrap() {
+    if (scrapMap) return scrapMap;
+    const cv=document.createElement('canvas');
+    cv.width=48; cv.height=14;
+    const g=cv.getContext('2d');
+    const colors=['#312e31','#61564d','#404348','#797065'];
+    for (let i=0;i<32;i++) {
+      const x=(i*17)%44, y=Math.floor(7+Math.sin(i*7)*3);
+      g.fillStyle='#211e22';g.fillRect(x,y,5,3);
+      g.fillStyle=colors[i%4];g.fillRect(x,y-1,4,2);
+    }
+    scrapMap=new T.CanvasTexture(cv);
+    scrapMap.magFilter=T.NearestFilter;
+    return scrapMap;
+  }
   const utilityPoles = [];
   for (const [k, x, z] of [...L.PROPS, ...E.props]) {
     if (k !== 'p61' && insideBuilding(x, z, 0.25)) continue;
@@ -201,7 +218,19 @@ export async function buildCity(ctx, progress = () => {}) {
     const c = Math.min(.2, w * .16 / h), s = sprite(k, x, z, h, w, .5, c, 0, false);
     if (h >= 3.5) fadeable(s);
     glare(s, k, c, false);
-    if (r) { circ.push({ x: OX + x, z: OZ + z, r }); shadows.push({ x, z, rx: r * 1.2, rz: r, ht: h }); }
+    if (r) {
+      const obstacle = { x: OX+x, z: OZ+z, r };
+      // Street furniture can be bitten apart. Preserve utility infrastructure.
+      if (k !== 'p61' && !GLARE[k]) obstacle.chew = () => {
+        const width=Math.min(w,2.5);
+        s.material.map=scrap();
+        s.scale.set(width,width*.29,1);
+        s.center.set(.5,.5);
+        Object.assign(s.userData,{w:width,h:width*.29,c:.5});
+      };
+      circ.push(obstacle);
+      shadows.push({ x, z, rx: r * 1.2, rz: r, ht: h });
+    }
     if (k === 'p61') utilityPoles.push({ x, z, h });
   }
   const wiresMesh = buildUtilityWires(T, utilityPoles, { ox: OX, oz: OZ, buildings: lots });

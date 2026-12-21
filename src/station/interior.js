@@ -7,6 +7,7 @@
 // API (unchanged):  const INT = createInterior(T, sc, IX, IZ, sol)
 //   INT.show(i)  INT.hide()  INT.update(t)      i = 0 control room, 1 equipment room, 2 briefing office
 
+import { dressShift } from './morning_art.js';
 import { briefingChair, hasRelayModel, relayGeometry, relayMaterial } from './relay_models.js';
 import { LAYOUT } from './interior_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
@@ -214,6 +215,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
     for (const p of PROPS[i]) PS[i].push(mkProp(rooms[i], p));
     built[i] = true; const r = ROOMS[i], R = rooms[i];
     for (const it of r.items) mkSprite(R, it, r.tint, MATS[i]);
+    dressShift(T,R,i);
     S[i] = relayFootprints(r.items).map(b => ({ ...b, x: IX + b.x, z: IZ + b.z }));
     for (const g of r.glows || []) FX[i].push(mkGlow(R, g));
     const halfWidth = LAYOUT.T * 1.5; // Three tiles across.

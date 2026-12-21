@@ -133,9 +133,9 @@ export const ENEMY_PROFILES = {
     fovHalf: 1.05,
     nightVision: 0.55,
     hear: { run: 10, walk: 5, sneak: 2 },
-    patrolSpeed: 1.45,
+    patrolSpeed: 1.88,
     searchSpeed: 2.5,
-    chaseSpeed: 4.2,          // catches a careless walker (4.6) on turns, loses a runner (9.4)
+    chaseSpeed: 4.48,          // catches a careless walker (4.6) on turns, loses a runner (9.4)
     returnSpeed: 1.65,
     tellSec: 1.6,
     loseSightSec: 2.0,
@@ -240,9 +240,9 @@ export const ENEMY_PROFILES = {
     fovHalf: 0.9,
     nightVision: 0.4,
     hear: { run: 18, walk: 10.5, sneak: 4.0 }, // hears from far down a street (rain halves)
-    patrolSpeed: 0.85,
+    patrolSpeed: 1.14,
     searchSpeed: 1.1,
-    chaseSpeed: 1.3,
+    chaseSpeed: 1.72,
     returnSpeed: 0.85,
     tellSec: 1.8,             // stops and swells for 1.8s before screaming
     loseSightSec: 2.0,
@@ -260,7 +260,7 @@ export const ENEMY_PROFILES = {
     chaseAnim: 'walk',
     attacks: ['attack_primary'],
     sightMsg: 'Something heavy at the crossing stops. Its chest starts to swell.',
-    hitMsg: 'The swollen thing slams into you. Get off its street.',
+    hitMsg: 'Get behind cover. Watch for bone shards.',
     retreatMsg: 'The iron sinks into the swollen chest. It sags back to the crossing.',
   },
 
@@ -273,9 +273,9 @@ export const ENEMY_PROFILES = {
     sight: 0,                 // ignores sight; pure sound hunter
     nightVision: 0.2,
     hear: { run: 13, walk: 6.5, sneak: 2.0 },
-    patrolSpeed: 1.7,
+    patrolSpeed: 2.18,
     searchSpeed: 3.1,
-    chaseSpeed: 5.6,          // fast in short bursts, then briefly catches breath
+    chaseSpeed: 6.15,          // fast in short bursts, then briefly catches breath
     burstDur: 2.2,
     restDur: 1.0,
     returnSpeed: 1.9,
@@ -284,8 +284,8 @@ export const ENEMY_PROFILES = {
     searchSec: 8.0,
     hysteresisMul: 1.6,
     softLeash: 42,
-    attackRange: 2.2,
-    attackDur: 0.65,
+    attackRange: 3.5,
+    attackDur: 0.87,
     attackCool: 1.4,
     soundOnly: true,
     packAlert: true,
@@ -295,7 +295,7 @@ export const ENEMY_PROFILES = {
     chaseAnim: 'walk',
     attacks: ['attack_primary', 'attack_secondary', 'attack_tertiary'],
     sightMsg: 'Dry mandible clicks echo down the block. Stand still or sneak (C).',
-    hitMsg: 'Heavy ram-arm knocks you sideways! Break sound and slip off the street.',
+    hitMsg: 'Its jaw reaches past its arms. Step sideways!',
     retreatMsg: 'Iron rings across its mandible. It backs away, clicking furiously.',
   },
 
@@ -309,9 +309,9 @@ export const ENEMY_PROFILES = {
     fovHalf: 1.15,
     nightVision: 0.85,
     hear: { run: 10, walk: 5, sneak: 2 },
-    patrolSpeed: 1.4,
+    patrolSpeed: 1.75,
     searchSpeed: 2.8,
-    chaseSpeed: 5.1,          // bounding pounce in darkness
+    chaseSpeed: 5.6,          // bounding pounce in darkness
     returnSpeed: 2.0,
     tellSec: 1.6,
     loseSightSec: 2.2,
@@ -341,9 +341,9 @@ export const ENEMY_PROFILES = {
     sight: 0,                 // blind: hears only (teaches stillness & sneak)
     nightVision: 0,
     hear: { run: 12, walk: 5.5, sneak: 1.8 },
-    patrolSpeed: 1.25,
+    patrolSpeed: 1.56,
     searchSpeed: 2.2,
-    chaseSpeed: 3.5,
+    chaseSpeed: 3.86,
     returnSpeed: 1.4,
     tellSec: 1.6,
     loseSightSec: 1.9,
@@ -374,9 +374,9 @@ export const ENEMY_PROFILES = {
     fovHalf: 0.78,
     nightVision: 0.72,
     hear: { run: 0, walk: 0, sneak: 0 },
-    patrolSpeed: 1.3,
+    patrolSpeed: 1.65,
     searchSpeed: 2.3,
-    chaseSpeed: 3.6,
+    chaseSpeed: 3.94,
     returnSpeed: 1.5,
     tellSec: 1.6,
     loseSightSec: 2.0,
@@ -407,9 +407,9 @@ export const ENEMY_PROFILES = {
     fovHalf: 1.0,
     nightVision: 0.55,
     hear: { run: 9.5, walk: 4.8, sneak: 2.0 },
-    patrolSpeed: 1.15,
+    patrolSpeed: 1.36,
     searchSpeed: 2.4,
-    chaseSpeed: 3.6,          // slower than walk, but tireless (long search & long leash)
+    chaseSpeed: 3.8,          // slower than walk, but tireless (long search & long leash)
     returnSpeed: 1.35,
     tellSec: 1.6,
     loseSightSec: 2.8,
