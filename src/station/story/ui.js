@@ -3,7 +3,7 @@ import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './co
 import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport } from './core.js';
 import { unlocks, openQuestions, saveObjective } from './guide.js';
 import { icon, itemIcon, onArt, loadArt } from './icons.js';
-import { kindOf, effects, kindsPresent, createFeed } from './items.js';
+import { kindOf, effects, supplyAction, kindsPresent, createFeed } from './items.js';
 import { keyLabel } from './controls.js';
 import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
 import { picture } from './art.js';
@@ -24,7 +24,7 @@ const when = t => t == null ? 'unknown' : 'field time ' + Math.floor(t / 60) + '
 const SECTIONS = ['Journal', 'Evidence', 'Radio'];
 const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
   map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Sneak', 'C', 'sneak', 'Move quietly. You are harder to notice.'],
-  scout: ['Scout', 'F', 'scout', 'Send Bimo ahead.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
+  scout: ['Scout', 'F', 'scout', 'Send Bimo ahead or call him back.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
 const MAP_HELP = 'Drag to pan · Scroll or pinch to zoom · Click a mark for details · Double-click to drop a pin (up to 5).';
 const NEEDS = { log: 'log', bag: 'bag', map: 'map' };
 const MENU_TABS = ['Saves', 'Audio', 'Display', 'Controls'], MENU_ICON = { Saves: 'save', Audio: 'audio', Display: 'display', Controls: 'controls' };
@@ -298,7 +298,7 @@ export function createUI(game) {
       const cells = shown.map(it => { const dd = defOf(it); return btn('item:' + it.id, itemIcon(it.id, dd) + `<span class="nm">${esc(dd.n)}</span>` + (it.qty > 1 ? `<em class="qt">×${it.qty}</em>` : '') + (S.quick === it.id ? '<i class="qk">Q</i>' : ''), 'slot' + (it === sel ? ' on' : '')); });
       const slots = cells.join('') + (cat === 'All' ? '<span class="empty"></span>'.repeat(Math.max(0, BAG_SLOTS - cells.length)) : '');
       const confirm = sel && arg.drop === sel.id;
-      const acts = !d ? '' : (d.use ? btn('use:' + sel.id, 'Use') + btn('quick:' + sel.id, S.quick === sel.id ? 'Quick item ✓' : 'Set as quick item') : '') + (d.locked ? '' : btn('drop:' + sel.id, confirm ? 'Press again to leave it' : sel.qty > 1 ? 'Leave one behind' : 'Leave behind', confirm ? 'warn' : ''));
+      const acts = !d ? '' : (d.use ? btn('use:' + sel.id, supplyAction(d)) + btn('quick:' + sel.id, S.quick === sel.id ? 'Quick item ✓' : 'Set as quick item') : '') + (d.locked ? '' : btn('drop:' + sel.id, confirm ? 'Press again to leave it' : sel.qty > 1 ? 'Leave one behind' : 'Leave behind', confirm ? 'warn' : ''));
       const detail = sel?.id === 'fieldkit' ? `<article class="det field-kit">
         <img src="${new URL('../../../assets/game/props/fieldkit_open.png', import.meta.url).href}" alt="Open field kit">
         <div><h4>${esc(d.n)}</h4><p>${esc(d.d)}</p>
@@ -512,7 +512,7 @@ export function createUI(game) {
       };
       inp.click(); return;
     }
-    else if (k === 'use') game.use(v);
+    else if (k === 'use') { if(game.use(v)) return close(); }
     else if (k === 'quick') { S.quick = v; game.mark(); }
     else if (k === 'drop') { if (arg.drop !== v) arg.drop = v; else { arg.drop = null; const it = S.bag.find(i => i.id === v), nm = it && story.itemDef(it).n; if (story.removeItem(v)) notify('Left behind: ' + nm); } }
     else if (k === 'station') { const d = story.draft({ type: 'station', title: 'Station status', location: 'station', observation: 'Four operators assigned. None found. The relay is powered.', attach: S.notes.filter(n => n.threads.includes('m1')).map(n => n.id) }); story.transmit(d.id, game.connected()); if (game.transmission(d.id)) return; }

@@ -4,6 +4,8 @@
 
 Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before acting. This document proposes work. It does not mark proposed features as shipped or grant permission to edit another lane.
 
+**Ver. 0.0.1 field notes** · Station and city puddles combine the shared sky lighting model and procedural cloud cover with reflected scenery. The painted station needs its own wall contact profile in `src/station/relay_mirror.js`. Recheck it when replacing the sprite. Wind drives independent garment masks on Drifter’s regular movement frames. Wetness reduces their travel.
+
 **The goal** is a world worth watching for five minutes with the music off. A new location should inherit weather, lighting, ecological rhythms, ground response and sound from a profile. Artists spend their time placing things that make that place memorable.
 
 [Start prompt](#start-prompt) · [First playable milestone](#first-playable-milestone) · [Architecture](#architecture) · [Parallel work board](#parallel-work-board) · [Art direction](#art-direction) · [Validation](#validation) · [Handoff](#handoff)

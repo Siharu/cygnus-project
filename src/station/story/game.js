@@ -1,11 +1,12 @@
+import {fieldSkill,scoutReport,warnSound,escapeFocus} from '../companion_field.js';
 import { streetCue, afterCorner } from './pace.js';
 import { handover } from './handover.js';
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
 import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
-import { recordSurvivedTrip } from '../companion_trust.js';
+import { completeTrip } from '../companion_trust.js';
 import { queueFieldPhoto, MAP_PHOTO_KEY } from './field_photo.js';
 import { codeMatches } from './controls.js';
-import { kindOf, effects } from './items.js';
+import { kindOf, effects, serving, supplyAction } from './items.js';
 import { inspectMorning } from './morning.js';
 import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
 import { guide, unlocks, openQuestions } from './guide.js';
@@ -104,7 +105,21 @@ export function createGame(api) {
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },
-    use(id) { const d = story.useItem(id); if (d) ui.notify('Used: ' + d.n + (effects(d).length ? ' · ' + effects(d).join(' · ') : '')); },
+    use(id) {
+      const item=S().bag.find(it=>it.id===id);
+      if (!item) return false;
+      const d=story.itemDef(item), verb=supplyAction(d);
+      const gain=serving(d,S().vit);
+      if (verb!=='Use' && !gain.food && !gain.water) {
+        ui.notify(verb==='Eat' ? 'I’m full. I’ll save it.' : 'I’m not thirsty. I’ll save it.');
+        return false;
+      }
+      if (!story.useItem(id)) return false;
+      if (verb!=='Use') api.consume(verb.toLowerCase());
+      const label={Eat:'Ate',Drink:'Drank',Use:'Used'}[verb];
+      ui.notify([label+' '+d.n.toLowerCase(),...effects({use:gain})].join(' · '));
+      return true;
+    },
     savePrefs() { try { storage.setItem(PREFS, JSON.stringify(S().settings)); } catch { /* no storage */ } },
     toggleMute() { const t = S().settings; t.mute = !t.mute; game.applySettings(); game.savePrefs(); ui?.notify(t.mute ? 'Sound off.' : 'Sound on.'); },
     take(p) { // station supplies and city supplies go into the bag
@@ -247,22 +262,28 @@ export function createGame(api) {
       if (loc === 'city') { story.place('city', 'verified', { source: 'My own observation' }); story.record({ id: 'city', cat: 'Places', title: 'Ruined city beyond the tree line', text: 'There is a ruined city here. The station map shows forest. I do not know why.', location: 'city', status: 'field-verified', threads: ['m2'] }); if ('OP-09' in S().done) story.flag('cityRecorded'); else story.S.flags.cityRecorded = true; story.sync(); }
     },
     broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported', disposition: 'sent' }); },
-    palVisible(n) { const d = S().done; if (n === 'Bimo' && S().bimoExp) return false; return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
+    palVisible(n) { const d = S().done;  return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
     palWith: n => S().companion === n,
-    huskNear: () => (scentAlertT > 0 && enc.active) ? { dist: Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z) } : null,
+    person:()=>enc.active && enc.f.state!=='gone' ? enc.f : null,
+    warn:cue=>warnSound(api.audioCtx('sfx'),cue),
+    huskNear: () => (scentAlertT > 0 && enc.active) ? { scripted:true,x:enc.f.x,z:enc.f.z,dist: Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z) } : null,
     palPen: n => n === 'Bimo' && S().flags.chapterOne && S().flags.bimoScoutDemo && !S().flags.bimoOutside ? 'depot' : shutIn(S(), n) ? PENS[n].b : null, // the building it is still shut in
     palMenu(n) { // returns what the companion panel should offer
       const d = S().done, base = atBase(), f = S().flags;
       if (f.chapterOne) {
         if (base && S().taken.includes('tool:crowbar') && !f['checked'+n]) return careMenu(story, api, n, game.mark);
-        if (!f.bimoOut) return { name:'A DOG', text:'“Hey, buddy. You friendly?” He wags his tail and comes closer. “Oh, nice. What’s your name? Bimo, huh? Funny name.”', actions:[['Let Bimo out', () => { story.flag('bimoOut'); dirty = true; api.toast('A German shepherd. Looks trained.'); }]] };
+        if (!f.bimoOut) return {actions:[['Let Bimo out', () => {
+          story.flag('bimoOut'); dirty=true; api.toast('A German shepherd. Looks trained.');
+        }]]};
         if (!f.bimoScoutDemo) return { text:'Bimo is sniffing the ground.', actions:[] };
-        if (!f.bimoOutside) return { name:'Maintenance building', noPet:n === 'Shu', text:'“Oh, we’ve even got a cat.” Bimo stares at her. She won’t come near me while he’s here.', actions:[['Let Bimo outside', () => { story.flag('bimoOutside'); dirty = true; api.toast('Now that he’s gone… Come here. Pspspsps…'); }]] };
-        if (!f.shuMet && n === 'Shu') return { name:'A CAT', text:'She meows. Used to people, then. “What’s your name, girl?” The neckband reads SHU——. The rest is scratched off.', actions:[['Call her Shu', () => {
-          story.flag('shuMet');
-          story.record({ id:'shu', cat:'People', title:'Shu', text:'Found her in maintenance. Only SHU is legible on her collar.', location:'station' });
-          api.say('Drifter', 'Guess I’ll just call you Shu for now. …She doesn’t care. I should check the other buildings.');
-        }]] };
+        if (!f.bimoOutside) return {actions:[['Let Bimo outside', () => {
+          story.flag('bimoOutside');dirty=true;api.toast('All right. Just us now.');
+        }]]};
+        if (!f.shuMet && n==='Shu') return {actions:[['Pick up cat', () => {
+          story.flag('shuMet');dirty=true;
+          story.record({ id:'shu',cat:'People',title:'Shu',text:'Found her in maintenance. Her collar reads “Shu----”. The rest is scratched off.',location:'station' });
+          api.toast('She doesn’t seem to mind.');
+        }]]};
       }
       if (n === 'Bimo' && shutIn(S(), n)) return { name: 'A DOG', text: 'A working dog, shut in. He stops barking when he sees me. The tag on his collar says BIMO.', actions: [['Let him out', () => { story.flag('bimoOut'); api.toast('He slips past me and out to the grounds.'); }]] };
       if (n === 'Bimo' && !('OP-04' in d)) return { text: 'A working dog, alert, watching the ground ahead.', actions: [['Follow his lead', () => { startScout(true); }]] };
@@ -273,19 +294,19 @@ export function createGame(api) {
       const actions = [];
       if (base) {
         actions.push([mine ? 'Stay at the base' : 'Come with me', () => { const r = story.choose(mine ? null : n, atBase()); api.toast(r.ok ? (mine ? n + ' stays.' : n + ' will come. ' + (n === 'Bimo' ? 'Shu stays behind.' : 'Bimo stays behind.')) : r.why); }]);
-        if (n === 'Bimo' && !S().bimoExp) {
+        if (n === 'Bimo' && !S().bimoExp && !scouting && A().room<0) {
           for (const area of BIMO_EXP_AREAS) {
             if (f.chapterOne && ['overlook','city'].includes(area) && !f.beyond) continue;
             const label = PLACES[area]?.n || area;
-            actions.push(['Send: ' + label, () => {
+            actions.push(['Scout ' + label, () => {
               const r = story.sendBimoExpedition(area, 45);
-              if (r.ok) { dirty = true; api.toast('Bimo heads out toward ' + label + ' to scavenge and scout.'); }
+              if (r.ok) { dirty = true; api.toast('Bimo heads toward ' + label + '. Press F to call him back.'); }
               else api.toast(r.why);
             }]);
           }
         }
       }
-      return { text: mine ? 'Travelling with you.' : 'Waiting at the base.' + (S().companion ? ' Taking ' + n + ' leaves ' + S().companion + ' here.' : n === 'Bimo' ? ' Scouts ahead, or send him out alone to scavenge and mark unverified areas on the chart.' : ' Keen nose — senses danger beforehand. Will not travel beside Bimo.'),
+      return { text: mine ? (n==='Bimo' ? 'F sends him ahead. Press again to call him back. During a close attack, F calls for a distraction. Listen for a low growl behind you.' : 'Watch where she turns when she stops. A hiss means something is close.') : 'Waiting at the base.' + (S().companion ? ' Taking ' + n + ' leaves ' + S().companion + ' here.' : n === 'Bimo' ? ' Scouts ahead, or send him out alone to scavenge and mark unverified areas on the chart.' : ' Keen nose — senses danger beforehand. Will not travel beside Bimo.'),
         actions };
     },
     canTravel(to) {
@@ -304,8 +325,8 @@ export function createGame(api) {
       if (to === 6 || from === 6) { dirty = true; return; }   // not an expedition
       if (from === 0 && to !== 0) { story.depart(); ui.notify(S().companion ? 'Expedition started with ' + S().companion + '.' : 'Leaving the station alone.'); }
       if (to === 0 && from !== 0) {
+        const tr = completeTrip(S());
         story.returnToBase();
-        const tr = S().companion && recordSurvivedTrip(S().flags);
         ui.notify(tr?.leveledUp
           ? `Back at base. ${S().companion} trusts you more (Trust ${tr.level}).`
           : 'Back at base.');
@@ -318,10 +339,31 @@ export function createGame(api) {
       if (to === 1 && (S().flags.chapterOne ? S().flags.signalTraced : 'OP-12' in S().done)) api.say('Next chapter', 'The way on leads through these trees. That chapter has not been written into the game yet.');
       dirty = true;
     },
+    fieldFocus:()=>escapeFocus(S(),A().map),
     scout() {
       if (!A().started) return;
+      const trip=S().bimoExp;
+      if(trip){
+        if(A().busy || A().open || game.fieldFocus())return;
+        if(A().map!==0 || A().room>=0)return ui.notify('Call him from the station grounds.');
+        if(trip.rem<=14)return api.toast('Bimo’s on his way back.');
+        trip.cancelled=true;
+        trip.rem=14;
+        dirty=true;
+        return api.toast('Bimo, back here.');
+      }
       if (S().companion !== 'Bimo') return ui.notify('Only Bimo scouts. He is not with me.');
-      if (scouting) return ui.notify('Bimo is already out.');
+      if (game.fieldFocus()) return;
+      if (scouting) {
+        if (!scouting.intro && scouting.run) {
+          scouting.run.until=0;
+          scouting.t=0;
+          api.toast('Bimo, back here.');
+        }
+        return;
+      }
+      if (game.pursuit() || A().busy || A().open) return;
+      if (api.distractDog()) return;
       if (A().room >= 0) return ui.notify('Outside first.');
       startScout(false);
     },
@@ -350,7 +392,7 @@ export function createGame(api) {
         }
         if (a.building === 'shed' && !f.shedKnown) { story.flag('shedKnown'); dirty = true; api.toast('Claw marks all the way up the inside of the door.'); }
         if (a.map === 0 && a.room < 0 && f.bimoOut && !f.bimoScoutDemo && !scouting) startScout(true);
-        if (a.building === 'depot' && !f.shuMet) beat('maintenance', 'Maintenance. What’s he staring at?');
+        if (a.building === 'depot' && !f.bimoOutside && !f.shuMet) beat('maintenance', 'Maintenance. What’s he staring at?');
         if (f.checkedShu && f.checkedBimo && f.cityCall && !S().msgs.some(m => m.id === 'erina')) story.receive('erina');
         if (a.map === 2 && a.room < 0 && !a.rope && !f.encounter && api.cityOrigin()) {
           const cue = streetCue(f,a.z-api.cityOrigin().z,api.weather?.starlight > .5);
@@ -384,19 +426,23 @@ export function createGame(api) {
           if (scouting.waiting && a.room<0 && scouting.t<5) beat('waitDog','Bimo stops and looks back. He wants me to follow.');
         }
         if (!scouting.waiting) scouting.t -= dt;
-        if (scouting.t <= 0) finishScout();
+        if (!scouting.intro && (scouting.run?.danger || scouting.run?.human)) scouting.t=Math.min(0,scouting.t);
+        if (!scouting.intro && (a.room>=0 || a.map!==scouting.map || S().companion!=='Bimo' || game.fieldFocus())) scouting=null;
+        else if (scouting.t<=0 && (scouting.intro || api.dogDistance()<4)) finishScout();
+        else if (scouting.t < -12) scouting=null;
       }
       if (S().bimoExp && !a.open) {
-        S().bimoExp.rem -= dt;
-        if (S().bimoExp.rem <= 0) {
+        S().bimoExp.rem = Math.max(.01,S().bimoExp.rem-dt);
+        if (S().bimoExp.leg===-1 && a.map===0 && a.room<0 && free && api.dogDistance()<2.2) {
           const res = story.completeBimoExpedition();
+          dirty = true;
+          if (!res) api.toast("Bimo’s back.");
           if (res) {
             for (const it of res.found) ui.pickup(it.id, it, 1);
             if (res.found.length) api.sfx('rustle', .5);
             const got = res.found.length ? ' Brought back ' + res.found.map(x => x.n).join(', ') + '.' : ' Bag is full.';
             const chart = (res.prevState === 'visited' || res.prevState === 'verified') ? '' : ' Chart marked (unverified).';
             api.toast('Bimo returned from ' + res.placeName + '.' + got + chart);
-            dirty = true;
           }
         }
       }
@@ -431,7 +477,6 @@ export function createGame(api) {
         const d = Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z);
         if (d < 40) {
           scentAlertT = 7.5;
-          ui.notify(d < 22 ? 'Shu bristles and backs a step, nose up.' : 'Shu stops, ears flat, and tests the air.');
           story.flag('scent');
           scentT = 14;
         } else scentT = 2.5;
@@ -449,8 +494,8 @@ export function createGame(api) {
         else if (q && tools.log) { knownQs = [...knownQs, q]; ui.announce('question', MYSTERIES.find(m => m.id === q).title); }
       }
       const g = hush ? null : game.objective(a);
-      const bimoNote = S().bimoExp ? 'Bimo · scavenging (' + Math.ceil(S().bimoExp.rem) + 's)' : '';
-      const compHud = S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : scentAlertT > 0 ? '<br>Scent alert' : '') + (bimoNote ? '<br>' + bimoNote : '') : (scouting ? 'Bimo is scouting…' : bimoNote);
+      const bimoNote = S().bimoExp ? (S().bimoExp.rem<=14 ? 'Bimo · returning' : 'Bimo · '+PLACES[S().bimoExp.area].n) : '';
+      const compHud = S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : '') + (bimoNote ? '<br>' + bimoNote : '') : (scouting ? 'Bimo is scouting…' : bimoNote);
       ui.hudUpdate({ focused, show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, noteable: !(focused && f.encounter) && pending && S().play <= pending.until ? SUBJECTS[pending.id].title : '', tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
         companion: [compHud, S().vit.wound && Math.ceil(S().vit.hp) + ' HP · ' + S().vit.wound + ' · Rest indoors'].filter(Boolean).join('<br>'),
         mode: enc.danger ? ('ontouchstart' in window ? 'DETECTED — Hold right to defend, or run' : 'DETECTED — Space to defend, or run') : sneak ? 'Sneaking' : '' });
@@ -480,7 +525,8 @@ export function createGame(api) {
   function arrive() { revealAt = performance.now() + 4500; setTimeout(() => api.toast('The helicopter lifts away. No one comes out to meet me.'), 600); }
   function startScout(intro) {
     const a = A(); scouting = { t: intro ? 7 : 10, intro, map: a.map };
-    api.sendDog(intro ? (S().flags.chapterOne ? { x:-33, z:-3.2, lead:true } : { x: -2, z: 9 }) : { x: api.P.x + (api.P.hx || 0) * 14, z: api.P.z + (api.P.hz || 1) * 14 }, scouting.t);
+    const range=12+6*fieldSkill(S(),'Bimo');
+    scouting.run=api.sendDog(intro ? (S().flags.chapterOne ? { x:-33, z:-3.2, lead:true } : { x: -2, z: 9 }) : { x: api.P.x + (api.P.hx || 0) * range, z: api.P.z + (api.P.hz ?? 1) * range }, scouting.t);
     api.toast(intro && S().flags.chapterOne ? 'Bimo, come here! …Hey, wait!' : intro ? 'Bimo trots ahead, nose down. Wait for him.' : 'Bimo goes ahead.');
   }
   function finishScout() {
@@ -491,13 +537,16 @@ export function createGame(api) {
       return api.toast('He went into that building.');
     }
     if (k.intro) { story.flag('bimoScoutDemo'); story.record({ id: 'bimo', cat: 'People', title: 'Bimo', text: 'He went ahead, checked the ground toward the road, and came back. The ground he covered was clear when he covered it.', source: 'Companion scouting (Bimo)', status: 'reported', location: 'station' }); return api.say('Bimo', 'Back, and calm. A trained scout: send him ahead with F.'); }
-    const next = { 0: 'overlook', 3: 'city', 4: 'silvan' }[A().map];
-    const jitter = () => (Math.random() - .5) * 9;
-    let text;
-    if (A().map === 2) text = enc.active && Math.random() < .6 ? 'Bimo comes back stiff and keeps looking up the street. Someone or something is there. He cannot tell me what.' : 'Bimo found open street and rubble. Nothing he stopped for. That is not proof it is empty.';
-    else if (next && Math.random() < .85) { story.place(next, 'scouted', { source: 'Bimo (approximate)', dx: jitter(), dy: jitter() }); if (next === 'overlook' && !S().flags.chapterOne) story.flag('beyond'); text = next === 'overlook' ? 'Bimo ranged down the unmarked road. The ground drops away somewhere past it. Approximate only.' : next === 'city' ? 'Bimo found a way down and came back dusty. Hard ground and structures below. Approximate only.' : 'Bimo found a trail into thicker trees. Approximate only.'; }
-    else text = 'Bimo came back early. Report incomplete.';
-    story.record({ id: 'scout-' + Math.floor(S().play), cat: 'Field notes', title: 'Scout report', text, source: 'Companion scouting (Bimo)', status: 'unverified', location: next || null, threads: next === 'city' ? ['m2'] : [] }); api.say('Scout report', text);
+    const next = { 3:'overlook', 2:'city', 1:'silvan' }[k.run?.route?.to];
+    if(k.map!==A().map || A().room>=0 || game.pursuit()) return;
+    const text=scoutReport(k.run);
+    if(next && k.run?.route && k.run.covered){
+      story.place(next,'scouted',{source:'Bimo (approximate)'});
+      if(next==='overlook' && !S().flags.chapterOne) story.flag('beyond');
+    }
+    story.record({ id: 'scout-' + Math.floor(S().play), cat: 'Field notes', title: 'Scout report', text, source: 'Companion scouting (Bimo)', status: 'unverified', location: next || null, threads: next === 'city' ? ['m2'] : [] });
+    // Keep control of the Drifter when a threat is within striking distance.
+    api.toast(text);
   }
 
   const enc = createEncounter({ T: api.T, sc: api.sc, story, frames: api.frames, say: t => api.toast(t) });

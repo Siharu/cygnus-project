@@ -2,8 +2,11 @@
 const frames = {
   crouch: [0,.25,.5,.75,1],
   sneak: [0,1,2,3,4,5,6,7],
+  eat: [0,.22,.55,.8,1,1,.9,1,.96,.72,.4,.18,0],
+  drink: [0,.22,.55,.82,1,1,1,1,1,.85,.62,.36,.15,0],
   reach: [0,.3,.7,1,1,.75,.4,0],
   gather: [0,.22,.55,.85,1,1,.85,.55,.22,0],
+  lift: [0,.25,.65,1,1,.78,.54,.32,.24,.24,.24,.24,.24,.24,.24,.24,.24,.24],
   pet: [0,.22,.55,.85,1,1,1,1,1,1,1,1,.85,.55,.22,0]
 };
 
@@ -13,6 +16,16 @@ export function poseAt(action, age) {
   return frame>=0 && frame<frames[action].length ? frame : -1;
 }
 
+// Two 10 px segments and a short hand. Solve the elbow on the outside
+// of the bend, including when foreshortening brings the wrist to the chest.
+export function armJoints(sx,sy,x,y,side){
+  const dx=x-sx,dy=y-sy,d=Math.hypot(dx,dy)||1;
+  const length=Math.min(d,19.5),ux=dx/d,uy=dy/d;
+  const offset=Math.sqrt(100-length*length*.25)*side;
+  return {tx:sx+ux*length,ty:sy+uy*length,
+    ex:sx+ux*length*.5-uy*offset,ey:sy+uy*length*.5+ux*offset};
+}
+
 export function drawPose(source, dir, action, frame) {
   const cv=document.createElement('canvas');
   cv.width=cv.height=98;
@@ -20,13 +33,14 @@ export function drawPose(source, dir, action, frame) {
   g.imageSmoothingEnabled=false;
   g.translate(49,0);
   const angle=dir*Math.PI/4, dx=Math.sin(angle), dy=-Math.cos(angle);
-  const walk=action==='sneak', low=action==='pet'||action==='gather';
+  const walk=action==='sneak', low=action==='pet'||action==='gather'||action==='lift';
   const a=walk?1:frames[action][frame];
   const stride=walk?Math.sin(frame*Math.PI/4):0;
   if(!a){g.drawImage(source,-33,0);return cv;}
-  const bend=a*(low?22:action==='reach'?2:11);
+  const sip=action==='drink', consuming=sip||action==='eat';
+  const bend=consuming?0:a*(low?22:action==='reach'?2:11);
   const hip=61+bend-Math.round(Math.abs(stride)*2);
-  const lean=dx*a*(low?.32:action==='reach'?.16:.23);
+  const lean=consuming?dx*a*(sip?-.06:.035):dx*a*(low?.32:action==='reach'?.16:.23);
   const stroke=action==='pet'?Math.sin((frame-4)*Math.PI/2)*3*a:0;
 
   // Segmented limbs have separate dark contours, sunward edges and cuffs.
@@ -39,7 +53,7 @@ export function drawPose(source, dir, action, frame) {
     g.fillStyle='#16181a88';g.fillRect(-w/2,h-4,w,2);
     g.restore();
   }
-  if(action==='reach'){
+  if(consuming||action==='reach'){
     // A standing reach transfers weight through the hips, feet stay planted.
     g.drawImage(source,0,61,66,37,-33,61,66,37);
   }else for(const side of [-1,1]){
@@ -55,7 +69,7 @@ export function drawPose(source, dir, action, frame) {
     const bx=Math.abs(dx)>.95?25:side<0?19:33;
     g.drawImage(source,bx,82,14,11,Math.round(foot)-7,Math.round(sole)-10,14,11);
   }
-  const arm=action==='reach'||low;
+  const arm=consuming||action==='reach'||low;
   const side=dir>4?-1:1;
   g.save();g.translate(0,hip);g.rotate(lean);
   // Keep the painted head, scarf and pack intact. Hide the working sleeve.
@@ -71,11 +85,21 @@ export function drawPose(source, dir, action, frame) {
   if(arm){
     const sx=side*(11*Math.abs(dy)+2)+20*Math.sin(lean);
     const sy=hip-19;
-    const tx=sx+dx*a*(26+stroke);
-    const ty=Math.min(90,sy+19+a*(dy*7+(action==='reach'?-15:action==='gather'?5:-10)+stroke));
-    const ex=sx+(tx-sx)*.4+side*3*Math.abs(dy), ey=sy+11+(ty-sy)*.2;
+    const hold=action==='lift' && frame>=6;
+    const x=hold?dx*11:consuming?sx+(dx*12-sx+side*3)*a:sx+dx*a*(15+stroke);
+    const y=hold?sy+9:consuming?sy+19-a*(sip?27:26):Math.min(87,sy+17+a*(dy*4+(action==='reach'?-13:action==='gather'?1:-6)+stroke));
+    const {ex,ey,tx,ty}=armJoints(sx,sy,x,y,side);
     limb(sx,sy,ex,ey,9,'#354954','#49616a');
     limb(ex,ey,tx,ty,8,'#324653','#516976');
+    if(consuming && dir!==0){
+      g.save();g.translate(Math.round(tx),Math.round(ty));
+      g.rotate(sip?dx*a*1.13:dx*.28);
+      g.fillStyle='#141b21';g.fillRect(-4,-6,8,13);
+      g.fillStyle=sip?'#557181':'#9c6942';g.fillRect(-3,-5,6,11);
+      g.fillStyle=sip?'#afc3bf':'#e4bb76';g.fillRect(-2,-4,2,8);
+      if(sip){g.fillStyle='#374953';g.fillRect(-2,-9,4,4);}
+      g.restore();
+    }
     limb(tx,ty,tx+dx*3,ty+2,5,'#ba8767','#e2b38a');
     if(dir===0)g.drawImage(source,20,35,26,28,-13,hip-26,26,28);
   }

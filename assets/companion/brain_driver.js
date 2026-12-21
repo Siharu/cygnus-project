@@ -11,6 +11,9 @@ function meeting(ctx, pos, elapsed) {
   const watch = (action, lookAt = player, moveTo = null, speed = 0) =>
     ({ action, lookAt, face: lookAt, moveTo, speed });
   switch (ctx.scene) {
+    case 'fieldWatch': return watch(ctx.warning,ctx.target);
+    case 'searchGround': return ctx.sniff ? watch('sniff_poi',ctx.destination) :
+      watch('scout_follow',ctx.destination,ctx.destination,8);
     case 'waitForPet': return watch('sit');
     case 'pet': return watch('pet');
     case 'greet':
@@ -117,7 +120,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
     const gap = Math.hypot(ctx.P.x-pos.x, ctx.P.z-pos.z);
     // A nearby Husk can make Shu freeze and sniff, but the player running
     // out of reach must override that reaction even in a sustained chase.
-    const regroup = gap > (ctx.playerRun ? 3.8 : 6) && !ctx.pinned;
+    const regroup = !ctx.holdWatch && ctx.scene !== "searchGround" && gap > (ctx.playerRun ? 3.8 : 6) && !ctx.pinned;
     if (regroup || intent.moveTo) {
       // Move blocked targets (notably furniture anchors) to the near surface.
       const goal = regroup ? ctx.P : intent.moveTo;
@@ -125,7 +128,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
       ctx.col?.(target, radius);
       ctx.clamp?.(target);
       const distToTarget = Math.hypot(target.x - pos.x, target.z - pos.z);
-      const navOpts = { col: ctx.col, clamp: ctx.clamp, radius, cell: 0.5, range: ctx.scene === 'trail' ? 40 : 22, maxNodes: 2500, cache: ctx.navCache, zone: ctx.zone };
+      const navOpts = { col: ctx.col, clamp: ctx.clamp, radius, cell: 0.5, range: ['trail','searchGround'].includes(ctx.scene) ? 40 : 22, maxNodes: 2500, cache: ctx.navCache, zone: ctx.zone };
 
       replanT -= dt;
       const straight = lineClear(pos, target, navOpts);
@@ -192,6 +195,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
   return {
     stepNav,
     onPet,
+    onFeed(){ brain?.hear({kind:'feed'},simClock); },
     get debug() {
       if (!lastIntent) return null;
       return {

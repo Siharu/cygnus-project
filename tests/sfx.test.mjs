@@ -337,3 +337,12 @@ test('createAmbience reuses Web Audio nodes and ramps gain and filter changes', 
   assert.equal(nodeCount, nodesAfterInit, 'ZERO WebAudio nodes allocated during 120 frames, room enter/exit, and thunder');
   assert.ok(rampCalls > 500, 'parameter changes use smooth setTargetAtTime ramps');
 });
+
+test('the local receiver echoes both cottage knocks twice with a pause',()=>{
+  const hits=key=>SFX[key].filter(hit=>hit.length===4).map(([at])=>Math.round(at*1000));
+  const door=hits('cottageKnock'), radio=hits('receiverKnock');
+  assert.equal(door.length,2);
+  assert.equal(radio.length,4);
+  assert.deepEqual(radio.map((t,i)=>t-radio[i<2?0:2]),[...door,...door]);
+  assert.ok(radio[2]-radio[1]>500);
+});

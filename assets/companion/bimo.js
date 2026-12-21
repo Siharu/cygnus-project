@@ -511,7 +511,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
     mesh: rig ? rig.root : mesh,
     sh: shadow,
     castSh: rig ? rig.castG : castSh,
-    pet,
+    pet, feed:driver.onFeed,
     rig,
     hide() { mesh.visible = shadow.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() {

@@ -38,6 +38,11 @@ test('all 10 interiors have complete window descriptors and art notes for added 
   for (const id of ALL_ROOMS) {
     const desc = getInteriorEnv(0, id);
     assert.ok(desc, `interior ${id} exists`);
+    if(id==='wtower'){
+      assert.deepEqual(desc.windows,[], 'sealed pump room has no glass over the pipes');
+      assert.equal(desc.door.exterior,true);
+      continue;
+    }
     assert.ok(Array.isArray(desc.windows) && desc.windows.length >= 1, `${id} has at least 1 window/opening`);
     for (const w of desc.windows) {
       assert.equal(w.pos.length, 3, `${id} window pos has 3 coords`);
@@ -53,7 +58,8 @@ test('all 10 interiors have complete window descriptors and art notes for added 
   }
   // Rooms lacking window art must be flagged explicitly in INTERIOR_ART_NOTES
   const cardRooms = new Set(INTERIOR_ART_NOTES.map(n => n.roomId));
-  for (const r of ['cottage', 'wtower', 'shed', 'depot']) {
+  assert.ok(!cardRooms.has('wtower'));
+  for (const r of ['cottage', 'shed', 'depot']) {
     assert.ok(cardRooms.has(r), `art notes include ${r}`);
   }
   assert.ok(!cardRooms.has('relay0') && !cardRooms.has('booth') && !cardRooms.has('wtch') && !cardRooms.has('ruin'));

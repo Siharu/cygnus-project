@@ -1,4 +1,6 @@
-# CLEANUP PLAN — do this FIRST (written 2026-12-16)
+# Cleanup plan and retention history
+
+Ver. 0.0.1 moved two superseded setup files to [legacy](legacy/README.md). Existing asset quarantine and Blender sources remain in place. The original integration notes below are historical.
 
 > **Status note — 2026-12-17, source `0a17c45`:** C0/C1-prep/C2 were completed and integrated: 868 unused files quarantined, not deleted (historical crawl). C1/C4 and retention decisions remain on hold pending Siharu's approval. The newer city creature roster is integrated; keep enemy art, GLBs and Blender sources. Re-run manifest before any further asset change.
 
@@ -41,8 +43,8 @@ Rule: `assets/game/**` is the runtime copy. The `HUB`, `DRIFTER_*` folders are s
 | `assets/drifter_player_complete_animations_8d` (run, walk, roll, punch, swing, dodge, idle) | 2.3 MB | DRIFTER game assets, not used by this game; confirm then archive |
 | `assets/DRIFTER_Building/Rock/Interactables` libraries | 9 MB | source libraries, runtime copies exist in `assets/game` |
 | `tools/blender_creatures` | 368 KB, 0 refs | |
-| `cloud-shadows-and-shafts.patch` (root) | 12 KB, 0 refs | `git apply --check` fails and `main.js` already has the perspective cloud-shadow path (`pu.uPer`), so it is superseded. Delete after a diff check. NEXT_PLAN says maps 3-6 have no cloud shadows: verify in game, that line may be stale |
-| `install_dusk.py` (root) | 20 KB, 1 ref | check it is still used |
+| `legacy/cloud-shadows-and-shafts.patch` | archived | Superseded by the integrated environment pass. |
+| `legacy/install_dusk.py` | archived | Retired one-time installer. |
 | `docs/screenshots`, `docs/lighting`, `docs/hud` | 7 MB | keep a small set; move the rest to a release |
 
 ### 1c. Doc and plan clutter

@@ -49,7 +49,7 @@ export function guide(S, where) {
       if (!f.bimoOut) return step('Follow the barking', where.building === 'shed' ? 'Approach the dog and select him.' : 'Check the shed.', find('Bimo', where));
       if (!f.bimoScoutDemo) return step('Follow Bimo', 'He’s picked up a scent.', spot(0, ...PENS.Shu.door));
       if (!f.bimoOutside) return step('Check the maintenance building', where.building === 'depot' ? 'Let Bimo outside.' : 'Bimo went inside.', where.building === 'depot' ? { pal:'Bimo' } : find('Shu', where));
-      if (!f.shuMet) return step('Approach the cat', 'Select her to check her collar.', find('Shu', where));
+      if (!f.shuMet) return step('Approach the cat', 'Pick up the cat to check her collar.', find('Shu', where));
       if (where.building === 'wtower' && !f.wtower) return step('Inspect the ladder','Look at the bottom rung.');
       if (where.building === 'wtch' && !f.wtch) return step('Check the binoculars','Where are they pointing?');
       if (!f.wtower) return step('Search the remaining structures', f.wtch ? 'Check the water tower.' : 'Check the water tower and ranger tower.', spot(0,11,-26.4));
@@ -132,7 +132,7 @@ export function unlocks(S) {
     bag: !!S.flags.gotSupply,
     map: !!S.flags.mapSeen && 'OP-07' in d,
     sneak: 'OP-08' in d,
-    scout: 'OP-08' in d && S.companion === 'Bimo',
+    scout: !!S.bimoExp || ('OP-08' in d && S.companion === 'Bimo'),
   };
 }
 

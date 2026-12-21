@@ -44,3 +44,15 @@ export function recordSurvivedTrip(flags) {
   const level = trustLevel(flags.tripsSurvived);
   return { trips: flags.tripsSurvived, level, leveledUp: level > prevLvl };
 }
+
+// Legacy saves used a single counter. Preserve that baseline for each animal,
+// then advance only the companion who returned with the Drifter.
+export function completeTrip(s) {
+  if (!s.locked || !s.companion) return null;
+  const base=s.flags.tripsSurvived || 0;
+  const trips=s.flags.fieldTrips ??= {Bimo:base, Shu:base};
+  const counter={tripsSurvived:trips[s.companion] ?? base};
+  const result=recordSurvivedTrip(counter);
+  trips[s.companion]=result.trips;
+  return result;
+}

@@ -1,3 +1,4 @@
+import {intercept} from './companion_field.js';
 import { crossJunction, phaseMaterial } from './ghuul.js';
 import { huskBlood } from './husk_blood.js';
 import { combatFX } from './combat_fx.js';
@@ -228,6 +229,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   const byMap = new Map();
   let activeMap = -1;
+  const tracks=[];
+  function distract(p,dog,ready) {
+    return intercept(list,ENEMY_PROFILES,p,dog,ready);
+  }
   const cover = {boxes:null, circles:null};
   let list = [];
   const _elig = []; // reused every frame to enforce MAX_ACTIVE_PER_MAP with zero allocations
@@ -523,6 +528,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       a.hp = Math.max(0, a.hp - dmg);
       const hitElev = elev ? elev(a.x, a.z) : 0;
       if (dmg>0 && prof.category==='husk') {
+        tracks.push({x:a.x,z:a.z,map:activeMap,life:60});
+        if(tracks.length>16) tracks.shift();
         blood.spray(a,hitElev,nx,nz,a.hp<=0 || isHeavy ? 'wound':'cut',reduced);
       }
       const x=P.x+dx*.65, y=hitElev+a.h*.48, z=P.z+dz*.65;
@@ -558,13 +565,15 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   }
 
   // Nearest active enemy/presence to (px, pz) for companion early warning (Shu reacts ~2s early).
-  function nearestTo(px, pz) {
+  function nearestTo(px, pz, range=20, concealed=false, rear=null) {
     // Keep Shu free to wander in the compound and when the only active
     // enemies are across the map. ~20 m gives about two seconds at a run.
     if (inSafeZones(px, pz, MAP_ENEMIES[activeMap]?.safeZones)) return null;
-    let best = null, bd = 20;
-    for (const a of list) {
-      if (!a.mesh.visible) continue;
+    let best = null, bd = range;
+    for (const entry of concealed ? _elig : list) {
+      const a=concealed ? entry.a : entry;
+      if (rear && (a.x-px)*rear.hx+(a.z-pz)*rear.hz>=0) continue;
+      if ((!concealed && !a.mesh.visible) || a.departed || a.burst || a.state==='spent') continue;
       const d = Math.hypot(a.x - px, a.z - pz);
       if (d < bd && !ENEMY_PROFILES[a.kind].sightingOnly) { bd = d; best = a; }
     }
@@ -593,6 +602,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   function update(dt, ctx) {
     blackout=null;
+    _elig.length=0;
+    for(let i=tracks.length-1;i>=0;i--) if((tracks[i].life-=dt)<=0) tracks.splice(i,1);
     reduced=!!ctx.reduced;
     blood.update(dt,ctx.here && !ctx.view && activeMap===(ctx.pursuit?pursuitKey:ctx.map??2));
     attackEffects.update(dt,ctx.here && !ctx.view && !reduced);
@@ -637,7 +648,6 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     }
 
     // Rank eligible actors by distance to player and cap active count (~12 max per map)
-    _elig.length = 0;
     for (const a of actors) {
       if (a.burst || a.state === 'spent') {
         a.mesh.visible = a.sh.visible = false;
@@ -841,7 +851,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       // ---------- 2. Scripted Ghuul Specimen B sighting / presence only (NEVER chases) ----------
       else if (prof.presenceOnly) {
         if (a.departed) {
-          if (d > 44) a.departed = false; // resets only after the player leaves the area
+          if (d > 44) { a.departed = false; a.approach=0; } // resets only after the player leaves the area
           vis = false;
           showShadow = false;
         } else {
@@ -849,7 +859,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           const inBlackRain = env.black > 0.3;
           anim = inBlackRain ? 'obsedia_idle' : (d < 26 ? 'special' : 'idle');
           if (a.phase && d >= prof.fadeApproachDist) {
-            const walking = crossJunction(a,dt,d,(x,z)=>step(a,x,z,prof.patrolSpeed,dt,ctx,stepOpts));
+            a.approach=d>42 ? 0 : (a.approach||0)+dt;
+            const walking = a.approach>=3 && crossJunction(a,dt,d,(x,z)=>step(a,x,z,prof.patrolSpeed,dt,ctx,stepOpts));
             if (walking) {
               anim = prof.moveAnim;
               blackout = a;
@@ -1372,7 +1383,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     update,
     onPlayerSwing,
     contactFX:attackEffects.contact,
-    nearestTo,
+    nearestTo, distract,
+    get tracks(){return tracks.filter(q=>q.map===activeMap);},
     hideAll,
     alert,
     hitMsg,

@@ -334,6 +334,7 @@ export function createStory(state = fresh(), on = () => {}) {
     const exp = S.bimoExp;
     if (!exp) return null;
     S.bimoExp = null;
+    if (exp.cancelled) return null;
     const area = exp.area, info = PLACES[area] || { n: area };
     const prevState = placeState(area);
     // Updates the map as 'scouted' (approximate) ONLY — player must visit and verify it themselves
@@ -502,7 +503,7 @@ export function migrate(s) {
   out.settings = cloneSettings(s.settings); // older saves lack the newer options
   out.companions = cloneCompanions(s.companions);
   out.bimoExp = (s.bimoExp && typeof s.bimoExp === 'object' && BIMO_EXP_AREAS.includes(s.bimoExp.area) && Number.isFinite(s.bimoExp.rem) && s.bimoExp.rem > 0)
-    ? { area: s.bimoExp.area, rem: s.bimoExp.rem, total: Number.isFinite(s.bimoExp.total) ? s.bimoExp.total : s.bimoExp.rem, startedAt: Number.isFinite(s.bimoExp.startedAt) ? s.bimoExp.startedAt : 0 }
+    ? { area: s.bimoExp.area, leg: Number.isInteger(s.bimoExp.leg)?Math.max(-1,Math.min(3,s.bimoExp.leg)):0, returning:!!s.bimoExp.returning, cancelled:!!s.bimoExp.cancelled, rem: s.bimoExp.rem, total: Number.isFinite(s.bimoExp.total) ? s.bimoExp.total : s.bimoExp.rem, startedAt: Number.isFinite(s.bimoExp.startedAt) ? s.bimoExp.startedAt : 0 }
     : null;
   out.bag = out.bag.filter(i => i && typeof i.id === 'string').map(i => ({ ...i, qty: Math.max(1, Math.min(STACK, Math.floor(+i.qty) || 1)) }));
   const t = s.time && typeof s.time === 'object' ? s.time : null;

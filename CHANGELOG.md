@@ -3,6 +3,26 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## Ver. 0.0.1 • Chapter 1 field build
+
+- Bimo leaves through the checkpoint on a solo scout. Choose **Scout area** at the station and press F outside to recall him. He brings supplies back in person on completed runs. Early recalls give no loot or chart credit.
+- The shed and depot conversations play over the room. Send Bimo outside, pick up the cat and read the scratched collar before naming her.
+- Shortened Drifter’s reach and bent his elbow on inspections. Wind moves jacket folds, trousers and scarf independently. Wet fabric hangs heavier and darkens.
+- Puddles pick up sky light and moving cloud cover. The relay reflection follows the two wall bases and keeps the mast straight. Lamp streaks follow the camera.
+- Moved the obsolete dusk installer and cloud patch to `legacy/`.
+
+- Added a small build label beside the studio name on the title screen.
+- Drifter knocks twice on his first cottage visit. The local receiver repeats the rhythm at the end of Chapter 1.
+- Press F again to recall Bimo. His findings stay in the Logbook without pausing movement. The first city encounter takes priority over scouting, and the chase hides pickup prompts.
+- Safe trips now build trust separately for each companion. Older saves keep their previous trip count as the starting point for both.
+- The bag offers Eat and Drink. Using a supply plays a short gesture and reports the actual gain. Drifter keeps the item if it would restore nothing.
+
+### Companion roles and relay interiors
+
+- Bimo samples the ground he visits on F scouts. He can find nearby supplies, passages, fresh combat blood and the stranger’s scent. A low growl warns of danger behind Drifter. Press F during a nearby Husk wind-up to distract it briefly. The distraction has a 30-second cooldown and is disabled during the scripted escape.
+- Shu faces nearby threats and hisses at close range. Watch her before the lights go out at the junction. Feeding, petting and safe trips contribute to field range.
+- Expanded the desktop WNCORE feed. Laid the signed photo flat on the console and removed both glass overlays from the pump room.
+
 ## Unreleased • Chapter 1 pacing
 
 - Let the bark play before Drifter responds. Saved the animal greetings for direct interactions and delayed the empty station observation until the inspection closes.

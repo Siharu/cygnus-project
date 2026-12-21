@@ -107,6 +107,21 @@ export function dressShift(T,group,room){
     const map=new T.CanvasTexture(c);
     map.magFilter=map.minFilter=T.NearestFilter;map.generateMipmaps=false;
     ready.then(()=>{map.needsUpdate=true});
+    if(key==='photo'){
+      // Lay the print flat on the console, with a thin backing at its edge.
+      const print=new T.Mesh(new T.PlaneGeometry(item.width,item.width*.7),
+        new T.MeshBasicMaterial({map,fog:false,alphaTest:.4}));
+      print.name='shift-photo';
+      print.rotation.x=-Math.PI/2;
+      print.rotation.z=.13;
+      print.position.set(...item.at);
+      print.position.addScalar(.55);
+      const backing=new T.Mesh(print.geometry,new T.MeshBasicMaterial({color:0x231912}));
+      backing.position.set(.018,-.024,-.01);
+      print.add(backing);
+      group.add(print);
+      continue;
+    }
     const sprite=new T.Sprite(new T.SpriteMaterial({map,fog:false,alphaTest:.4}));
     sprite.name='shift-'+key;
     sprite.scale.set(item.width,item.width*.7,1);

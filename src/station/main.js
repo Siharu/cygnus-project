@@ -1,3 +1,6 @@
+import {relayMirror} from './relay_mirror.js';
+import {meetingLines} from './story/animal_lines.js';
+import {fieldSkill,fieldCue,sampleTrail,expeditionLeg} from './companion_field.js';
 import { TREE_LINE } from './story/pace.js';
 import { disrupted } from './ghuul.js';
 import { createImpact, IMPACT_GLSL } from './impact.js';
@@ -443,8 +446,7 @@ function mkPlayerShadow(){
 const pls=mkPlayerShadow();
 const plsExtra=[mkPlayerShadow(),mkPlayerShadow(),mkPlayerShadow()];
 const _nearL=[{l:null,d:0,s:0},{l:null,d:0,s:0},{l:null,d:0,s:0}];
-const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3(),SCR=7;
-const scRing=new T.Mesh(new T.RingGeometry(SCR-.22,SCR,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0xe0a642,transparent:true,opacity:.45,depthWrite:false,depthTest:false,fog:false}));scRing.visible=false;sc.add(scRing);
+const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3();
 const pL=PL(0,2,0,0xffd6a0,.8,8);
 const PSPR=createPlayerSprites(T,IM,{outline:true}),FR=PSPR.FR;
 const EXP_FX=createBreathPuff({T,sc});
@@ -595,6 +597,7 @@ OB.push({x:-11,z:15,n:'Embankment road (scenic)',t:'f',to:6});
 // building interiors (install_interiors.py): each building's examine point becomes a door into its interior
 {const DR={'Utility shed':['shed','Enter the utility shed'],'Maintenance depot':['depot','Enter the maintenance depot'],'Watchtower':['wtch','Climb into the watchtower'],'Water tower':['wtower','Enter the pump room'],'Collapsed building':['ruin','Step into the collapsed building'],'Checkpoint booth':['booth','Enter the checkpoint booth'],'Operator\'s cottage':['cottage','Enter the operator\'s cottage']};
  for(const q of OB){const d=DR[q.n];if(d){q.src=q.n;q.t='b';q.b=d[0];q.n=d[1]}}}
+let nextBark=0;
 let CINE=null,G=null,scoutRun=null,calm=false; // G: act one (src/station/story/game.js)
 const setCfg={bright:1,fxRain:true,fxFlash:true,fxGlitch:true,fxSway:true,qWeather:1,qShadows:true,qHalos:true,outline:true,pauseBlur:true};
 const vitVig=document.createElement('div');vitVig.id='vit-vig';document.body.appendChild(vitVig);
@@ -604,7 +607,7 @@ const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;re
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
-function closeP(){open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
+function closeP(){if(open==='lines' && motion?.action==='lift')motion=null;$('field-lines')?.remove();open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
 // the controls live behind the "?" button instead of on screen
 
 // keys for tools the story has not reached yet stay off the list
@@ -708,6 +711,51 @@ function photographCompanion(p){
 }
 // Approach through normal movement and collision resolution. Manual input wins.
 let approach=null, motion=null, crouch=0;
+function palLabel(p){
+ const f=G.story.S.flags;
+ if(p.n==='Shu'&&!f.shuMet)return 'the cat';
+ if(p.n==='Bimo'&&!f.bimoOut)return 'the dog';
+ return p.n;
+}
+function fieldLines(p,lines,action,finish,pet=false){
+ closeP();open='lines';
+ const el=document.createElement('div');
+ el.id='field-lines';el.setAttribute('aria-live','polite');
+ document.body.append(el);
+ let i=0;
+ function draw(){
+   const collar=lines[i]==='Shu----';
+   el.replaceChildren();
+   const speaker=document.createElement('small');
+   speaker.textContent=collar?'COLLAR':'DRIFTER';
+   const line=document.createElement('div');line.textContent=lines[i];
+   el.append(speaker,line);
+   const button=(text,fn)=>{
+     const b=document.createElement('button');b.type='button';b.textContent=text;
+     b.onclick=fn;el.append(b);
+   };
+   if(i<lines.length-1)button('Continue ▸',()=>{i++;draw()});
+   else{
+     button(action,()=>{closeP();finish()});
+     if(pet)button('Pet',()=>{closeP();visitPet(p,()=>fieldLines(p,['Good boy.'],action,finish))});
+   }
+ }
+ draw();
+}
+function firstMeeting(p,scene){
+ const finish=()=>{
+   G.palMenu(p.n).actions[0][1]();
+   if(p.n==='Bimo'||G.story.S.flags.shuMet)photographCompanion(p);
+ };
+ fieldLines(p,scene.lines,scene.action,()=>{
+   if(!scene.inspect)return finish();
+   visitPet(p,()=>{
+     motion.action='lift';
+     fieldLines(p,scene.inspect,'Put her down',finish);
+     $('field-lines').dataset.lift='true';
+   });
+ },scene.pet);
+}
 function gesture(target,action,pet){
  const dx=target.x-P.x,dz=target.z-P.z,d=Math.hypot(dx,dz);
  if(d>.01){P.hx=dx/d;P.hz=dz/d}
@@ -722,7 +770,7 @@ function petStep(){
  const {p,until,done}=approach;
  const c=p.get().state,dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);
  if(!palHere(p)||d>5||clock>until){
-   approach=null;toast('Walk closer to '+p.n+'.');return null;
+   approach=null;toast('Walk closer to '+palLabel(p)+'.');return null;
  }
  const gap=d-(IN>=0?1.4:1)*(p.n==='Shu'?.84:1.04);
  if(gap>.12)return [dx/d,dz/d,Math.min(3.1,gap*7)];
@@ -735,14 +783,43 @@ function petStep(){
  return null;
 }
 function palMenu(p){
- if(st!=1||busy)return;const c=p.get().state;if(Math.hypot(c.x-P.x,c.z-P.z)>4.5){toast('Walk closer to '+p.n+'.');return}
+ if(st!=1||busy)return;const c=p.get().state;if(Math.hypot(c.x-P.x,c.z-P.z)>4.5){toast('Walk closer to '+palLabel(p)+'.');return}
+ if(p.n==='Bimo' && G.story.S.bimoExp){
+   const exp=G.story.S.bimoExp;
+   if(exp.rem>14)fieldLines(p,['Bimo?'],'Call him back',()=>G.scout());
+   else toast('Bimo’s on his way back.');
+   return;
+ }
+ const scene=meetingLines(p.n,G.story.S.flags);
+ if(scene)return firstMeeting(p,scene);
  photographCompanion(p);
- closeP();open='p';const el=$('pn');el.classList.remove('hide','log');const m=G.palMenu(p.n);
- el.innerHTML='<div class="hd"><span>'+(m.name||p.n.toUpperCase())+'</span><button id="wp-close" type="button">×</button></div><div class="wp-panel"><label>'+m.text+'</label><div class="wp-actions"><button id="pal-pet" type="button">Pet</button>'+m.actions.map((a,i)=>'<button type="button" data-pal="'+i+'">'+a[0]+'</button>').join('')+'</div></div>';
- $('wp-close').onclick=closeP;
- $('pal-pet').hidden=!!m.noPet;
- $('pal-pet').onclick=()=>{closeP();visitPet(p,()=>toast(p.pet))};
- for(const b of el.querySelectorAll('[data-pal]'))b.onclick=()=>{closeP();const run=m.actions[+b.dataset.pal][1];if(m.care)visitPet(p,run);else run()}}
+ const m=G.palMenu(p.n);
+ if(m.care)return fieldLines(p,[m.text],m.actions[0][0],()=>visitPet(p,m.actions[0][1]));
+ const routes=m.actions.filter(([label])=>label.startsWith('Scout '));
+ function commands(away){
+   closeP();open='commands';
+   const el=document.createElement('div');
+   el.id='field-lines';document.body.append(el);
+   const title=document.createElement('small');title.textContent=away?'BIMO  /  SCOUT AREA':palLabel(p).toUpperCase();
+   el.append(title);
+   const detail=document.createElement('div');el.append(detail);
+   detail.textContent=away?'Check the trail and come straight back.':m.text;
+   const add=(label,run)=>{
+     const b=document.createElement('button');b.type='button';b.textContent=label;
+     b.onclick=()=>{closeP();run()};el.append(b);
+   };
+   if(away){
+     for(const [label,run] of routes)add(label.slice(6),run);
+     add('Back',()=>commands(false));
+   }else{
+     if(!m.noPet)add('Pet',()=>visitPet(p,()=>toast(p.pet)));
+     for(const [label,run] of m.actions)if(!label.startsWith('Scout '))add(label,run);
+     if(routes.length)add('Scout area ▸',()=>commands(true));
+     add('Leave',()=>{});
+   }
+ }
+ commands(false);
+}
 function palClick(x,y){if(st!=1||busy||open||G.open)return false;const p=palAt(x,y);if(p)palMenu(p);return !!p}
 addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.target==ren.domElement)palClick(e.clientX,e.clientY)});
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
@@ -823,7 +900,10 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open)return;if(open){closeP();return}if(!near)return;const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+function act(){if(st!=1||busy||G.open||approach)return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
+ if(open){closeP();return}if(!near)return;
+ if(near.pal)return palMenu(near.pal);
+ const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
@@ -930,6 +1010,10 @@ window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
 async function goB(id,q){if(busy)return;busy=true;fd.style.opacity=1;
+ if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
+   G.story.flag('knocked');G.mark();
+   sfx('cottageKnock',.84);
+ }
  if(id)BI.preload(id);
  await sleep(380);
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
@@ -1108,8 +1192,17 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}
  col(P,.4);
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
- if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
+ if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;const fleeing=G.pursuit();let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){if(fleeing && q.t!=='f')continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
+ if(IN===9 && (BQ==='depot'||BQ==='shed') && !open){
+   for(const p of PALS){
+     if(!palHere(p)||!meetingLines(p.n,G.story.S.flags))continue;
+     const c=p.get().state,d=Math.hypot(c.x-P.x,c.z-P.z);
+     if(d<Math.min(4.5,bd+1)){
+       near={t:'g',pal:p,n:p.n==='Shu'&&G.story.S.flags.bimoOutside?'Pick up cat':'Approach '+palLabel(p)};bd=d;
+     }
+   }
+ }
  if(rope)near=null;
  setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':near.kind?G.interactionLabel(near):near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?'Take '+near.n:'Examine '+near.n.toLowerCase()):'');
  placePr();
@@ -1167,7 +1260,8 @@ function anim(dt,t){
  else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.52:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
  crouch=Math.max(0,Math.min(1,crouch+(G.sneak?1:-1)*dt*6));
  let pose=null;
- const gestureFrame=motion?poseAt(motion.action,clock-motion.start):-1;
+ const holding=motion?.action==='lift' && open==='lines';
+ const gestureFrame=motion?poseAt(motion.action,holding?Math.min(.75,clock-motion.start):clock-motion.start):-1;
  if(gestureFrame<0)motion=null;
  if(an==='idle'||an==='walking'){
    if(motion)pose=poseTexture(T,FR.idle[P.dr][0],P.dr,motion.action,gestureFrame);
@@ -1176,7 +1270,7 @@ function anim(dt,t){
      pose=poseTexture(T,FR.idle[P.dr][0],P.dr,walking?'sneak':'crouch',walking?fr:Math.round(crouch*4));
    }
  }
- const fa=FR[an][P.dr];const dtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t);if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
+ const fa=FR[an][P.dr];const dtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  IMOOD.applyScene(dt,ENV,_imoodRefs);
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
@@ -1219,7 +1313,6 @@ function anim(dt,t){
   m.rotation.y=Math.atan2(-dz,dx)-Math.PI/2;
   m.scale.z=Math.max(.75,Math.min(2.45,.78+(hit.d/ly)*.56));
  }
- scRing.visible=!!scoutRun&&!scoutRun.lead&&scoutRun.map==MAP&&IN<0&&clock<scoutRun.until;if(scRing.visible)scRing.position.set(scoutRun.x,.08,scoutRun.z);
  {const pz=outd&&MAP>=3?zone(MAP):null,ex=pz&&!hang&&!(MAP==3&&CLIFF.climb)?pz.shadowCasters:null; // the low-camera maps hand over their own foliage and rocks
  SSH.update(dt,{on:setCfg.qShadows&&outd&&(MAP<=2&&!(view>0)||!!ex),SPR:MAP<=2?SPR:[],extra:ex,extraMax:14,P,strength:castStr,ang:mapShAng2,lenMul:TOD.shadowLenMul,shadowRGB:TOD.shadowRGB,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz})}
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
@@ -1274,7 +1367,9 @@ function anim(dt,t){
    toast(ENEMIES.hitMsg?.(a.kind,hasCrowbar())||(hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.'));
   },
  });
- const liveHusk=outd?ENEMIES.nearestTo(P.x,P.z):null;
+ const partner=G.story.S.companion;
+ const liveHusk=partner && outd && !view && !G.pursuit()
+   ? ENEMIES.nearestTo(P.x,P.z,42,true,partner==='Bimo'?P:null) : null;
  const visPals=PALS.filter(palHere).map(p=>({p,s:p.get().state}));
  const activePois=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP)?.objects||[]):OB;
  const activeCritters=(outd&&CRIT[MAP]?.list)||[];
@@ -1313,13 +1408,59 @@ function anim(dt,t){
    ctx.waiting=G.leadWaiting();
    ctx.sniff=!scoutRun || G.leadTime()<1.2;
    ctx.pinned=true;
-  }else if(p.n=='Bimo'&&scoutRun){if(clock<scoutRun.until&&scoutRun.map==MAP&&IN<0)Object.assign(ctx,{P:{x:scoutRun.x+Math.cos(clock*1.1)*SCR*.7,z:scoutRun.z+Math.sin(clock*1.1)*SCR*.7,vx:0,vz:0},mv:0,resting:false,clamp:shuClamp,zone:'m'+MAP});else scoutRun=null}
-  if(motion?.pet===p.n)ctx.scene='pet';
-  else if(approach?.p===p)ctx.scene='waitForPet';
+  }else if(p.n==='Bimo' && G.story.S.bimoExp && outd && MAP===0){
+    const leg=expeditionLeg(G.story.S.bimoExp,C.state,P);
+    ctx.scene='searchGround';ctx.clamp=shuClamp;
+    ctx.destination=leg.target;ctx.sniff=leg.sniff;
+  }else if(p.n==='Bimo' && scoutRun){
+    if(clock<scoutRun.until && scoutRun.map===MAP && outd && p.with && !G.fieldFocus()){
+      ctx.scene='searchGround';
+      ctx.destination=scoutRun;
+      const dog=C.state;
+      sampleTrail(scoutRun,dog,ENEMIES.nearestTo(dog.x,dog.z,9,true),activePois,ENEMIES.tracks,G.person());
+      if(clock-scoutRun.start<.48)ctx.sniff=true;
+      if(scoutRun.danger || scoutRun.human) scoutRun.until=clock;
+      else if(Math.hypot(dog.x-scoutRun.x,dog.z-scoutRun.z)<1){
+        ctx.sniff=true;
+      }
+    }else scoutRun=null;
+  }
+  if(p.with && outd && !ctx.scene && !busy && !G.open && !open && !G.pursuit()){
+    const target=liveHusk || (p.n==='Shu' && G.huskNear());
+    const cue=fieldCue(p.n,P,target,fieldSkill(G.story.S,p.n));
+    if(p.n==='Shu' && cue) ctx.huskNear=target;
+    const phaseWarning=cue==='freeze' && target.presenceOnly;
+    if(!cue) p.warning=null;
+    else if(cue!==p.warning && clock>=(p.warnAfter||0)){
+      p.warning=cue;
+      p.watchUntil=clock+(target.presenceOnly?3:1.15);
+      p.warnAfter=clock+1.2;
+      if(cue!=='freeze') G.warn(cue);
+      else if(phaseWarning) sfx('rustle',.27);
+    }
+    if(cue && clock<p.watchUntil){
+      ctx.scene='fieldWatch';ctx.target=target;
+      // Pause close enough to be seen. A distant companion still catches up.
+      ctx.holdWatch=phaseWarning && !run && Math.hypot(C.state.x-P.x,C.state.z-P.z)<10;
+      ctx.warning=p.n==='Shu'?'scent_husk':'alert';
+    }
+  }
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,huskNear:p.n=='Shu'?(liveHusk||G?.huskNear?.()):null,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   if(outd && p.with && !scoutRun && !busy && st===1){ctx.habitat=moisture.state(MAP);ctx.environment=ENV}
+  if(approach?.p===p || (holding && p.n==='Shu'))ctx.scene='waitForPet';
   C.update(t,dt,ctx);
+  if(p.n==='Shu' && holding){
+    const lift=Math.min(1,Math.max(0,(clock-motion.start-.25)*2.4));
+    // Ease the sprite to the near side of the chest, even when facing away.
+    const m=C.mesh.position;
+    const hand=P.dr>4?-.34:.34;
+    const e=cam.matrixWorld.elements;
+    m.x+=(P.x+hand*e[0]+.32*e[8]-m.x)*lift;
+    m.z+=(P.z+hand*e[2]+.32*e[10]-m.z)*lift;
+    m.y+=(1.35-m.y)*lift;
+    if(lift>.45)C.sh.visible=false;
+  }
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();
  NAV.update(P,{hud:st==1&&!G.open&&G.unlocked().compass,mark:!busy&&!open&&!G.open});
@@ -1379,7 +1520,21 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  say:(n,text,shift)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
  if(shift){const art=picture(shift).c;art.className='shift-item';el.querySelector('p').before(art)}
  $('wp-close').onclick=closeP},
- sendDog:(to,secs)=>{scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
+ consume:action=>{
+   gesture(P,action);
+   sfx(action==='drink'?'splash':'rustle',.3);
+ },
+ feedPal:name=>(name==='Bimo'?BIMO:SHU)?.feed(),
+ distractDog:()=>{
+   if(!BIMO) return false;
+   const response=ENEMIES.distract(P,BIMO.state,clock>=nextBark);
+   if(response==='clear') return false;
+   if(response==='recovering') return true;
+   nextBark=clock+30;
+   G.warn('growl');
+   return true;
+ },
+ sendDog:(to,secs)=>{return scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
  distantSteps(){
   for (const delay of [0,430,940]) setTimeout(()=>{
    if(MAP===2 && !busy)SND.footstep(false,true,{surface:'stone',indoor:false,wet:WX.rain>.3});
@@ -1441,12 +1596,13 @@ function livePuddles(){
 // Three's Sprite shader takes the length of the scale axes, losing their
 // signs. Flip the shared quad's UVs and mirror its anchor about the road.
 const spriteQuad=BLD.cottage.s.geometry, reflectedQuad=spriteQuad.clone();
+const towerMirror=relayMirror(T,bs.s.center.y);
 const reflectedUV=reflectedQuad.attributes.uv;
 for(let i=0;i<reflectedUV.count;i++)reflectedUV.setY(i,1-reflectedUV.getY(i));
 function reflectScenery(reflect){
  for(const s of SPR)if(s.visible){
   if(s.isSprite){
-   s.geometry=reflect?reflectedQuad:spriteQuad;
+   s.geometry=reflect?(s===bs.s?towerMirror:reflectedQuad):spriteQuad;
    s.center.y=1-s.center.y;
   }else s.scale.y=-s.scale.y;
  }
@@ -1455,20 +1611,26 @@ function renderPuddleReflections(){
  if(!livePuddles())return;
  const bg0=sc.background,fog0=sc.fog;ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha();
  const enemies=ENEMIES.actors.filter(a=>a.mesh.visible);
- const hideList=[...enemies.map(a=>a.sh),CITY?.reflectionGround,ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,scRing,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh].filter(Boolean);
+ const hideList=[...enemies.map(a=>a.sh),CITY?.reflectionGround,ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh].filter(Boolean);
  const vis0=hideList.map(o=>{const v=o.visible;o.visible=false;return v});
  SSH.hideAll();
  reflectScenery(true);
  const actors=[...enemies.map(a=>a.mesh),depotMesh,cottageMesh,CITY?.architecture,ps,SHU?.mesh,BIMO?.mesh].filter(m=>m&&m.visible);
  const act0=actors.map(m=>{const y=m.position.y,sy=m.scale.y;m.position.y=-y;m.scale.y=-sy;return [y,sy]});
- for(const g of GL)if(g.dv)g.s.position.addScaledVector(UV,-2*g.dv);
+ for(const g of GL){
+  if(g.dv)g.s.position.addScaledVector(UV,-2*g.dv);
+  else g.s.position.y*=-1;
+ }
  sc.background=null;sc.fog=null;ren.setClearColor(0x000000,0);
  const previousTarget=ren.getRenderTarget();
  try{
   fixStencilMask();ren.setRenderTarget(reflRT);ren.clear();ren.render(sc,cam);
  }finally{
   ren.setRenderTarget(previousTarget);
-  for(const g of GL)if(g.dv)g.s.position.addScaledVector(UV,2*g.dv);
+  for(const g of GL){
+   if(g.dv)g.s.position.addScaledVector(UV,2*g.dv);
+   else g.s.position.y*=-1;
+  }
   actors.forEach((m,i)=>{m.position.y=act0[i][0];m.scale.y=act0[i][1]});
   reflectScenery(false);
   SSH.restoreAll();

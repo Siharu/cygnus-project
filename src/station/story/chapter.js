@@ -132,6 +132,7 @@ export function careMenu(story, api, name, mark) {
   return {text, care:true, noPet:true, actions:[[label, () => {
     mark();
     if (step < 2) {
+      if(step===1) api.feedPal?.(name);
       story.flag(key, step + 1);
       api.sfx(step === 0 ? 'rustle' : 'click', .4);
       api.toast(lines[step + 1][1]);
@@ -164,7 +165,7 @@ export function traceSignal(story, api, id, mark) {
   const text = radio
     ? 'I unplug the headset. Two knocks come through the speaker. A pause. Two more. That’s how I knocked at the cottage. The receiver reads 44367.'
     : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the desk I was just standing beside. That chair was empty.';
-  api.sfx(radio ? 'static' : 'click', .45);
+  api.sfx(radio ? 'receiverKnock' : 'click', radio ? .72 : .45);
   api.prompt(title, text, radio ? 'Copy the call sign' : 'File the discrepancy', () => {
     if (traceStep(story.S) !== id) return;
     story.record({id:radio ? 'local-carrier' : 'local-signin', cat:'Evidence',

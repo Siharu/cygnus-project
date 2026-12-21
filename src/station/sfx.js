@@ -8,7 +8,12 @@ export const STEP={wood:[640,1.4,.06,1,190],board:[760,1.2,.055,.9,240],concrete
  asphalt:[1750,.85,.06,1,0],paving:[1450,1.5,.045,.95,0],earth:[2300,.7,.07,.8,0],grass:[2600,.6,.08,.7,0],gravel:[3000,.55,.09,.95,0],rock:[1300,1.1,.05,.9,0],wet:[1500,.9,.075,1,0]};
 export const ROOM_FLOOR={cottage:'wood',booth:'board',wtch:'board',shed:'board',depot:'concrete',wtower:'metal',ruin:'concrete'};
 
+// The receiver repeats the cottage rhythm, thinned by its small speaker.
+const knocks=(at,base)=>[[at,.12,base,base*.64],[at,.042,860],
+  [at+.23,.15,base*.92,base*.58],[at+.23,.046,780]];
 export const SFX={
+ cottageKnock:knocks(0,178),
+ receiverKnock:[[0,.1,1750],...knocks(.18,310),...knocks(1.12,310)],
  static:[[0,.13,1600],[.16,.045,3100],[.24,.21,2200]], // Ghuul radio interference
  croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]],page:[[0,.06,1650],[.04,.08,2250]],swing:[[0,.09,620],[.03,.11,340]],pry:[[0,.08,420,180],[.09,.12,1150],[.15,.16,320,120]],impact:[[0,.07,260,95],[.02,.12,1480]],click:[[0,.025,3300],[.11,.025,2900],[.19,.025,3100],[.42,.03,2700]],swell:[[0,1.5,70,118],[.25,1.3,460]],scream:[[0,1.6,210,95],[.05,1.5,640],[.12,1.4,330,150],[.3,1.2,1150],[.5,1,880,240]]};
 

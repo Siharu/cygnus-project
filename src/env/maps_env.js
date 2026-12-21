@@ -46,7 +46,7 @@ export const MAP_ENV = {
     ],
     // All 10 station interiors live on map 0. roofKind judged from exterior building art sprites.
     // Windows aligned to wall sprites in interior_layout.js / interiors_hub_layout.js;
-    // rooms lacking window art (cottage, wtower, shed, depot clerestory) carry card:true + artNote for Siharu.
+    // rooms lacking window art (cottage, shed, depot clerestory) carry card:true + artNote for Siharu.
     interiors: [
       {
         id: 'relay0',
@@ -114,10 +114,7 @@ export const MAP_ENV = {
         // Riveted sheet-metal conical tank roof and metal grating interior.
         roofKind: 'tin',
         baseOpenness: 0.14,
-        windows: [
-          { pos: [2.35, 3.25, -5.05], size: [1.9, 0.85], facing: [0, 0, -1], kind: 'glass', hasGlass: true, card: true, cardStyle: 'metal', artNote: 'Pump room riveted back wall lacks window art; replace high industrial clerestory card.' },
-          { pos: [-5.05, 3.25, 1.85], size: [1.8, 0.80], facing: [-1, 0, 0], kind: 'glass', hasGlass: true, card: true, cardStyle: 'metal', artNote: 'Pump room riveted left wall lacks window art; replace high industrial clerestory card.' },
-        ],
+        windows: [],
         leaks: [
           { pos: [-3.9, 2.4], rate: 0.45 },
           { pos: [-0.9, 3.9], rate: 0.35 },

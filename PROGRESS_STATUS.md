@@ -1,6 +1,20 @@
 # Current handoff — feature/env-bundle
 
-## Local review after fa69a52
+## Ver. 0.0.1 • Chapter 1
+
+The first meetings use `story/animal_lines.js` and the field dialogue in `main.js`. Test the shed, maintenance with Bimo present, then the cat alone. Escape before putting her down should leave the introduction available. Her photograph and Logbook entry follow the collar reading.
+
+Solo scouting uses station trailheads and a simulated trip beyond them. The stored leg and recall state live in `bimoExp`. Test a mid-trip reload, an early F recall, a full bag and a return while Drifter is inside. Supplies are delivered outside at the station. F scouting with a follower is a separate local search.
+
+The default sprite renderer applies garment masks in `drifter_wind.js` and caps arm reach in `drifter_poses.js`. Check the eight facings during a storm. For water, compare the relay wall contact line and the mast at midday and dusk. The shared sky calculation approximates clouds without an additional scene capture.
+
+Retired one-time setup files are in [legacy](legacy/README.md). Historical reviews below describe their own builds.
+
+The build number lives in `index.html` at `#build-version`. Bump it for a distributed build independently of chapter numbering and save format. Chapter 1.1 remains in planning.
+
+All 419 tests passed with `node --test --test-concurrency=1 tests/*.test.mjs`. Staged Chromium checks covered the meadow round trip, collar reveal and wet station. The automated route used accelerated simulation and seeded story flags. Still needed before the next chapter are a continuous fresh run, a long-session performance check and a physical touch-device pass.
+
+## Earlier work through 989ce01
 
 - Chapter 1 now spaces out the animal introductions, tracks the moving stranger and directs the escape through the trees to the rope. Run `node --test tests/chapter_pacing.test.mjs` for the two search orders, save checkpoints, city cues and sprint limits.
 

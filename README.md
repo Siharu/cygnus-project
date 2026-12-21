@@ -2,7 +2,7 @@
 
 # A DIFFERENT SKY
 
-### CYGNUS SIGNAL SERIES · FIELD BUILD 01
+### CYGNUS SIGNAL SERIES · FIELD BUILD 01 · Ver. 0.0.1
 
 * A quiet station. A road sealed at both ends. A signal that keeps answering. *
 

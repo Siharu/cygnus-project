@@ -447,7 +447,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     mesh: rig ? rig.root : mesh,
     sh,
     castSh: rig ? rig.castG : castSh,
-    pet,
+    pet, feed:driver.onFeed,
     rig,
     hide() { mesh.visible = sh.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },

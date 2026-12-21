@@ -15,6 +15,15 @@ export function kindOf(def) {
   if (f || w) return w > f ? 'Drink' : 'Food';
   return def?.cat === 'Equipment' ? 'Equipment' : 'Other';
 }
+export function supplyAction(def) {
+  return {Food:'Eat', Drink:'Drink'}[kindOf(def)] || 'Use';
+}
+
+// Only show what the Drifter can actually recover from this serving.
+export function serving(def,vit) {
+  const gain=k=>Math.max(0,Math.min(def?.use?.[k] || 0,1-vit[k]));
+  return {food:gain('food'),water:gain('water')};
+}
 const pct = v => Math.round(v * 100);
 export function effects(def) {
   const u = def?.use, out = [];

@@ -1,6 +1,12 @@
 # Chapter 1 • Field experience and the missing shift
 
-**Spoilers.** This guide describes the playable route on `feature/env-bundle` with local changes after `fa69a52`. The final section lists checks still needed before release.
+**Spoilers.** This guide describes the playable route on `feature/env-bundle` for Ver. 0.0.1. The final section lists checks still needed before release.
+
+## First meetings
+
+Approach the dog in the shed. Advance the conversation with E or the on-screen action. Pet him or let him out, then follow him to maintenance. Send him outside before approaching the cat. Choose **Pick up cat** to read **Shu----**. Putting her down completes the meeting and adds the record. Closing the conversation early lets you try again.
+
+At the station, select Bimo and choose **Scout area** for a solo trip. F recalls him from the station grounds. An early recall forfeits that trip’s rewards. With Bimo following, F sends him a short distance ahead and a second press recalls him. Shu warns by turning toward movement and hissing at close threats.
 
 ## City timing and saves
 

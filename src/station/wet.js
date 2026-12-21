@@ -1,3 +1,4 @@
+import {SKY_GLSL,createSkyUniforms,syncSkyUniforms} from './city_sea.js';
 // ===== DRIFTER — WET GROUND & REFLECTIVE WATER PUDDLES =====
 // Rain darkens the ground, soaks a dark meniscus border around low spots, pools into reflective
 // standing water that mirrors the night sky, drifting clouds, warm lamp streaks, AND live upside-down
@@ -6,6 +7,19 @@
 
 import { groundUniforms, GROUND_AIR_GLSL } from '../env/ground_air.js';
 
+// Reflect the orthographic camera ray, not a fixed world diagonal.
+const REFLECT_SKY=SKY_GLSL+`
+uniform float uRain,uT,uCloud;
+uniform vec3 uFog;
+vec3 reflectedSky(vec2 world,vec2 wobble){
+ vec3 ray=vec3(-viewMatrix[0][2],viewMatrix[1][2],-viewMatrix[2][2]);
+ ray.xz+=wobble*.09;
+ vec3 c=skyCol(normalize(ray),uFog,uRain,uT);
+ vec2 q=world*.092+ray.xz*3.+uT*vec2(.012,-.005);
+ float cloud=smoothstep(.63-uCloud*.42,.92-uCloud*.32,n(q)*.62+n(q*2.2)*.38);
+ return mix(c,c*.82+vec3(.05+.25*uDay),cloud*.8);
+}
+`;
 const CORE = `
 float wh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
@@ -58,6 +72,7 @@ vec3 wet(vec3 c,vec2 p,float pooling,float dist,vec2 worldXZ){
  float clearing=uWaterState.w*basinWater*uDay;
  sky+=vec3(.32,.34,.32)*clearing*smoothstep(.34,.73,wn(p*.24+wob*.08));
  #ifdef LIVE_BASINS
+ if(pud>0.) sky=reflectedSky(worldXZ,wob);
  if(uReflOn>.5 && pud>0.){
    vec2 uv=gl_FragCoord.xy/max(uRes,vec2(1.))+wob*(.003+.009*uPour)+vec2(0.,rip*.006);
    vec4 mirror=texture2D(uRefl,clamp(uv,.002,.998));
@@ -76,6 +91,7 @@ export const WET_GLSL = `uniform float uWet,uPour,uClock;` + GROUND_AIR_GLSL + C
 export function createWet(T) {
   const emptyC = document.createElement('canvas'); emptyC.width = emptyC.height = 1;
   const emptyTex = new T.CanvasTexture(emptyC);
+  const sky=createSkyUniforms(T);
   const uniforms = { ...groundUniforms,
     uWet: { value: 0 }, uPour: { value: 0 }, uClock: { value: 0 },
     uAmb: { value: new T.Color(1, 1, 1) }, uHaze: { value: 1 },
@@ -89,9 +105,9 @@ export function createWet(T) {
     setReflection(tex) { uniforms.uRefl.value = tex || emptyTex; },
     patch(mat, [ox, oz], prelit=false) {
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, groundUniforms, { uRefl: uniforms.uRefl, uRes: uniforms.uRes, uReflOn: uniforms.uReflOn, uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
+        Object.assign(sh.uniforms, sky, groundUniforms, { uRefl: uniforms.uRefl, uRes: uniforms.uRes, uReflOn: uniforms.uReflOn, uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock, uAmb: uniforms.uAmb, uDay: uniforms.uDay, uTwil: uniforms.uTwil });
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
-        sh.fragmentShader = (prelit ? '#define LIVE_BASINS\nuniform sampler2D uRefl;uniform vec2 uRes;uniform float uReflOn;\n' : '') + 'varying vec3 vWetW;uniform vec3 uAmb;uniform float uDay,uTwil;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
+        sh.fragmentShader = REFLECT_SKY + (prelit ? '#define LIVE_BASINS\nuniform sampler2D uRefl;uniform vec2 uRes;uniform float uReflOn;\n' : '') + 'varying vec3 vWetW;uniform vec3 uAmb;\n' + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>',
           `{vec3 b0=gl_FragColor.rgb;float warm=smoothstep(.0,.06,b0.r-b0.b)*uWet;
  vec3 lit=b0*mix(uAmb,vec3(1.+uDay*.45),warm*.55)*(1.+.28*warm);
  gl_FragColor.rgb=wet(${prelit?"b0":"lit"},vWetW.xz-vec2(${ox.toFixed(1)},${oz.toFixed(1)}),${prelit?".8":".88"},length(vWetW-cameraPosition),vWetW.xz);}\n#include <fog_fragment>`);
@@ -103,14 +119,14 @@ export function createWet(T) {
       const n = Math.min(14, lights.length), L = lights.slice(0, n);
       const own = { uLamp: { value: L.map(l => new T.Vector2(l.x, l.z)) }, uTint: { value: L.map(l => new T.Color(l.c)) }, uSurf: { value: surf } };
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, groundUniforms, {
+        Object.assign(sh.uniforms, sky, groundUniforms, {
           uWet: uniforms.uWet, uPour: uniforms.uPour, uClock: uniforms.uClock,
           uFlash: uniforms.uFlash, uBlack: uniforms.uBlack,
           uDay: uniforms.uDay, uTwil: uniforms.uTwil, uLampK: uniforms.uLampK,
           uRefl: uniforms.uRefl, uRes: uniforms.uRes, uReflOn: uniforms.uReflOn, uWindV: uniforms.uWindV
         }, own);
         sh.vertexShader = 'varying vec3 vWetW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWetW=(modelMatrix*vec4(position,1.)).xyz;');
-        sh.fragmentShader = `varying vec3 vWetW;uniform vec2 uLamp[${n}];uniform vec3 uTint[${n}];uniform sampler2D uSurf,uRefl;uniform vec2 uRes,uWindV;uniform float uFlash,uBlack,uDay,uTwil,uLampK,uReflOn;\n` + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>', `{
+        sh.fragmentShader = REFLECT_SKY + `varying vec3 vWetW;uniform vec2 uLamp[${n}];uniform vec3 uTint[${n}];uniform sampler2D uSurf,uRefl;uniform vec2 uRes,uWindV;uniform float uFlash,uLampK,uReflOn;\n` + WET_GLSL + sh.fragmentShader.replace('#include <fog_fragment>', `{
  vec2 p=vWetW.xz;
  vec3 siteWater=groundWater(p);
  float siteWet=siteWater.x;
@@ -137,7 +153,8 @@ export function createWet(T) {
  for(int i=0;i<${n};i++){
   vec2 d=p+surfNorm*.95-uLamp[i];
   float d2=dot(d,d);
-  float along=(d.x+d.y)*.7071,side=(d.x-d.y)*.7071;
+  vec2 right=normalize(vec2(viewMatrix[0][0],viewMatrix[2][0]));
+  float along=dot(d,vec2(-right.y,right.x)),side=dot(d,right);
   float tail=smoothstep(-1.1,.45,along)*exp(-max(along,0.)*.145);
   sharp+=uTint[i]*exp(-side*side*3.1)*tail;
   smear+=uTint[i]*exp(-side*side*.52)*tail;
@@ -161,15 +178,11 @@ export function createWet(T) {
   vec2 q=p+surfNorm*1.2;
   // Sky & drifting cloud reflection adapting across night, dusk/dawn, and day
   float cld=smoothstep(.20,.88,wn(q*vec2(.20,.46)+uClock*.016)*.7+wn(q*vec2(.55,1.1)-uClock*.01)*.3);
-  vec3 nMir=mix(vec3(.024,.038,.072),vec3(.165,.230,.355),cld);
-  vec3 dMir=mix(vec3(.26,.46,.70),vec3(.70,.80,.90),cld);
-  vec3 tMir=mix(vec3(.26,.18,.28),vec3(.62,.42,.40),cld);
-  vec3 skyMir=mix(nMir,dMir,uDay);
-  skyMir=mix(skyMir,tMir,uTwil*.75);
+  vec3 skyMir=reflectedSky(p,surfNorm);
   // Sample live planar upside-down world sprite reflections (buildings, lit windows, trees, Drifter, companions)
   if(uReflOn>.5){
    vec2 suv=gl_FragCoord.xy/max(uRes,vec2(1.));
-   vec2 rUv=clamp(suv+vec2(surfNorm.x*.010,surfNorm.y*.013+rVec.y*.010),.002,.998);
+   vec2 rUv=clamp(suv+vec2(surfNorm.x*.003,surfNorm.y*.007+rVec.y*.006),.002,.998);
    vec4 wr=texture2D(uRefl,rUv);
    vec4 wr2=texture2D(uRefl,clamp(rUv+vec2(0.,.0032*(.4+uPour)),.002,.998));
    vec4 refl=mix(wr,wr2,.35);
@@ -198,6 +211,7 @@ export function createWet(T) {
     update(W, haze, resW, resH, reflOn, tod = null) {
       uniforms.uFlash.value = W.flash; uniforms.uBlack.value = Math.min(1, W.black);
       uniforms.uClock.value = performance.now() / 1000 % 997;
+      syncSkyUniforms(sky,tod,W,uniforms.uClock.value);
       uniforms.uWet.value = Math.min(1, W.wet); uniforms.uPour.value = Math.min(1, W.rain * 1.15);
       const d = tod ? tod.daylight : 0, tw = tod ? tod.twilight : 0;
       uniforms.uDay.value = d; uniforms.uTwil.value = tw;

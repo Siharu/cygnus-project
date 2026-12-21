@@ -12,7 +12,7 @@ export const morning = {
     line:'A shepherd wearing a headset. On the back, “Only one on this shift who listens.” Four different people signed it.',
     report:'There’s a photo of a dog here. All four signed it.',
     reply:'Four signatures? Hang on. I’ll check the duty roster.',
-    room:0, at:[-5.15,1.53,1.65], width:.79
+    room:0, at:[-5.15,1.56,-.26], width:.79
   },
   headset: {
     title:'Half-repaired headset',
