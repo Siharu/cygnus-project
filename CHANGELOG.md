@@ -3,6 +3,18 @@
 Notable changes to the **A Different Sky** field build, newest first.
 
 ---
+## Unreleased • Chapter 1 pacing
+
+- Let the bark play before Drifter responds. Saved the animal greetings for direct interactions and delayed the empty station observation until the inspection closes.
+- Added traces of the missing shift and a sequence of street sounds before the stranger disappears. Opening a menu pauses the warning before the chase.
+- The escape marker now leads to the trees first, then the rope. Pursuing Husks stay below Drifter’s available sprint speed even when cold or injured. Walking still lets them close in.
+
+## Unreleased • Field kit, city provisions and Ghuul
+
+- Added a [Blender location library](docs/LOCATION_LIBRARY.md) and a rotating preview for four future sites. The rooms remain outside the story route.
+- Replaced the field kit icon and detail view. Added four city provisions, supply counts and a shortcut once the logbook unlocks.
+- The unkillable Ghuul crosses the north avenue junction and temporarily cuts nearby street lamps and the field lamp. Calm mode or disabled glitch effects suppress the sprite distortion. The existing pursuit and close-range disappearance rules still apply.
+
 ## 5148b92 • Chapter 1 and the relay approach
 
 - Added a skippable helicopter opening. The flight camera follows the aircraft to the cabin, then cuts to the station for the rope descent. The landing light sweeps the road and the cabin casts a shadow across the Drifter.

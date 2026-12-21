@@ -59,9 +59,13 @@ export function guide(S, where) {
       if (!f.relayChecked) return step('Operate the server racks', 'Equipment room, second floor.', RACKS);
       if (!f.mapSeen) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
       if (!f.beyond) return step('Explore', 'Follow the unmarked road. Look after Bimo and Shu.', spot(0,32,33.5));
+      if (!f.encounter && where.map === 2 && where.figureMoving)
+        return step('Follow the stranger', 'He’s heading around the corner.', {map:2,room:-1,...where.figureMoving});
       if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', {map:2,room:-1,figure:true}) : step('Check out the city', 'Descend the cliff rope.', {map:2,room:-1});
       if (!f.chase && !f.escaped) return step('Where did he go?', 'He was right there.');
-      if (!f.escaped && where.map !== 0) return step('Survive', f.treeLine ? 'Climb the rope back to the overlook.' : 'Run to the tree line.', DOOR);
+      if (!f.escaped && where.map === 2 && !f.treeLine)
+        return step('Survive', 'Run back up the avenue to the trees.', {map:2,room:-1,treeLine:true});
+      if (!f.escaped && where.map !== 0) return step('Survive', 'Climb the rope back to the overlook.', DOOR);
       if (!f.cityCall) return step('Report back to WNCORE', 'Write the city report at the tower terminal.', TERMINAL);
       if (!S.taken.includes('tool:crowbar')) return step('Find a weapon', 'Check the utility shed for a crowbar.', where.building === 'shed' ? null : spot(0,...PENS.Bimo.door));
       if (f.checkedBimo && f.checkedShu) {

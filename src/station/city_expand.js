@@ -131,6 +131,9 @@ export function expand(seed = 0x5EA17) {
   for (const rx of [...ROADS_X, 0]) for (let z = -184, i = 0; z < 108; z += 17, i++) if (!nearZ(z)) lamp(rx + (i % 2 ? 5.2 : -5.2) * (rx ? 1 : 1.42), z, i);
   for (const rz of [...ROADS_Z, 9.5]) for (let x = -143, i = 0; x < 148; x += 21, i++) if (!nearX(x)) lamp(x, rz + (i % 2 ? 5.2 : -5.2), i);
 
+  // Keep the junction circuit live without changing the seeded scatter sequence.
+  for (const lamp of out.lamps) if (Math.hypot(lamp[0],lamp[1]+150)<20) lamp[2]=0;
+
   // ---------- abandoned things on the pavements ----------
   for (const rz of ROADS_Z) scatter(['p74', 'p71', 'p69', 'p73', 'p55'], -148, rz + 4.2, 148, rz + 6, 9, (k, x, z) => { if (!inCore(x, z) && !nearX(x)) prop(k, x, z); });
 

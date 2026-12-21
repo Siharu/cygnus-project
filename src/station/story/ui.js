@@ -299,7 +299,11 @@ export function createUI(game) {
       const slots = cells.join('') + (cat === 'All' ? '<span class="empty"></span>'.repeat(Math.max(0, BAG_SLOTS - cells.length)) : '');
       const confirm = sel && arg.drop === sel.id;
       const acts = !d ? '' : (d.use ? btn('use:' + sel.id, 'Use') + btn('quick:' + sel.id, S.quick === sel.id ? 'Quick item ✓' : 'Set as quick item') : '') + (d.locked ? '' : btn('drop:' + sel.id, confirm ? 'Press again to leave it' : sel.qty > 1 ? 'Leave one behind' : 'Leave behind', confirm ? 'warn' : ''));
-      const detail = d ? `<article class="det"><div class="big">${itemIcon(sel.id, d, 'lg')}</div><div><h4>${esc(d.n)}</h4>${d.d ? '<p>' + esc(d.d) + '</p>' : ''}<dl><dt>Kind</dt><dd>${esc(kindOf(d))}</dd><dt>Quantity</dt><dd>${sel.qty}</dd>${eff.length ? '<dt>Restores</dt><dd>' + eff.join(' · ') + '</dd>' : ''}</dl>${d.locked ? '<p><i>Issue equipment. It stays with me.</i></p>' : ''}<div class="acts">${acts}</div></div></article>` : '';
+      const detail = sel?.id === 'fieldkit' ? `<article class="det field-kit">
+        <img src="${new URL('../../../assets/game/props/fieldkit_open.png', import.meta.url).href}" alt="Open field kit">
+        <div><h4>${esc(d.n)}</h4><p>${esc(d.d)}</p>
+        <p class="dim">Rations ×${S.bag.reduce((n,it) => n + (kindOf(defOf(it)) === 'Food' ? it.qty : 0), 0)} · Drinks ×${S.bag.reduce((n,it) => n + (kindOf(defOf(it)) === 'Drink' ? it.qty : 0), 0)}</p>
+        ${unlocks(S).log ? btn('open:log', 'Open logbook') : ''}</div></article>` : d ? `<article class="det"><div class="big">${itemIcon(sel.id, d, 'lg')}</div><div><h4>${esc(d.n)}</h4>${d.d ? '<p>' + esc(d.d) + '</p>' : ''}<dl><dt>Kind</dt><dd>${esc(kindOf(d))}</dd><dt>Quantity</dt><dd>${sel.qty}</dd>${eff.length ? '<dt>Restores</dt><dd>' + eff.join(' · ') + '</dd>' : ''}</dl>${d.locked ? '<p><i>Issue equipment. It stays with me.</i></p>' : ''}<div class="acts">${acts}</div></div></article>` : '';
       const bars = v => '▮'.repeat(Math.ceil(Math.max(0, Math.min(1, v)) * 5)) + '▯'.repeat(5 - Math.ceil(Math.max(0, Math.min(1, v)) * 5));
       const cond = S.vit.cold ? ' &nbsp; Cold (rest indoors)' : (S.vit.wetness ?? 0) >= HUD_WET_SHOW ? ' &nbsp; Wet' : '';
       return frame('FIELD BAG ' + S.bag.length + '/' + BAG_SLOTS, tabs, `<p>Food ${bars(S.vit.food)} &nbsp; Water ${bars(S.vit.water)} &nbsp; Warmth ${bars(S.vit.warmth ?? 1)}${cond}</p>${S.bag.length ? '' : '<p class="dim">The bag is empty.</p>'}<div class="slots">${slots}</div>${detail}`);
@@ -635,7 +639,7 @@ export function createUI(game) {
       if (wxCondEl && wxCondEl.textContent !== cStr) wxCondEl.textContent = cStr;
     }
     // objective card: the finished step is ticked off before the next one shows
-    const g = s.guide, ticking = doneTitle && now < doneT;
+    const g = s.guide, ticking = !s.focused && doneTitle && now < doneT;
     $('h-obj').classList.toggle('hide', !s.show || !g); $('h-obj').classList.toggle('done', !!ticking);
     if (g) set('h-obj', ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>Objective</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`);
     const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && s.tools[k]);
@@ -644,7 +648,7 @@ export function createUI(game) {
     const kb = story.S.settings.keys || {};
     const toolKey = k => keyLabel(kb[k] || TOOLS[k][1]);
     const hint = $('log-tip');
-    hint.hidden = !s.show || !s.tools.log || !!story.S.flags.logbookOpened;
+    hint.hidden = !s.show || s.focused || !s.tools.log || !!story.S.flags.logbookOpened;
     if (!hint.hidden) {
       set('log-tip', touch ? 'Menu → Logbook' : 'Menu → Logbook · ' + esc(toolKey('log')));
       dockToggle.classList.add('guide-log');

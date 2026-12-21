@@ -3,9 +3,9 @@
 const reports = {
   survey: [
     'Station perimeter search',
-    'I’ve checked the entire station. No sign of them except two warm mugs in the cottage. Maybe they went to check something just before I arrived.',
+    'The station’s empty. Two mugs were still warm. I found fresh tracks leading to the ranger tower. They might’ve left just before I landed.',
     ['WNCORE HQ', 'We can’t be certain. Operate the server racks and continue your ORIGINAL assignment. Keep us updated. Good luck, Drifter.'],
-    ['Drifter', 'Hmm. What’s going on here? I should have a look around.']
+    ['Drifter', 'Understood. I’ll check the racks.']
   ],
   cityCall: [
     'City beyond the ridge',
@@ -63,7 +63,7 @@ export function chapterTerminal(story, api, mark) {
 }
 
 export const clues = {
-  'Kitchen table': ['cottage', 'Four beds. Two warm mugs. I wrap my hands around one, then the other. Nobody touched the eggs.'],
+  'Kitchen table': ['cottage', 'Two mugs. Both still warm. One’s left a wet ring on the shift sheet. My arrival time is circled twice.'],
   'Vertical ladder': ['wtower', 'Fresh mud on the bottom rung. Two sets of boot prints lead away toward the ranger tower.'],
   'Binoculars': ['wtch', 'Still focused on the gap in the trees above the ridge. The overlook. What were they watching?']
 };
@@ -71,7 +71,7 @@ export const clues = {
 export const towerClues = {
   control: 'An unfinished transmission. “010 inbound. We can see someone on the—” The cursor is still blinking.',
   equipment: 'Four separate operator accounts signed in at exactly the same second. Erina’s is still active.',
-  briefing: 'A military survey from the last Great War. The paper is worn through at the fold across the ridge.'
+  briefing: 'An old military survey. Someone’s folded it back and forth across the ridge until the paper split.'
 };
 
 export function homeAction(story, api, name) {

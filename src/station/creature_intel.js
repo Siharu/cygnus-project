@@ -61,8 +61,8 @@ export const CREATURE_INTEL = {
   },
   ghuul_specimen_b: {
     sense: 'Presence Only',
-    light: 'Static interference + companion freeze',
-    crowbar: 'Never chases — observe and keep distance',
+    light: 'Nearby lamps go dark when it walks',
+    crowbar: 'Passes through it. Keep your distance.',
   },
   aquatic: {
     sense: 'Seafront Sighting Only',

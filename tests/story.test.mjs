@@ -103,7 +103,7 @@ test('there is always one current step through the whole act', () => {
 import { existsSync } from 'node:fs';
 const I = await import(url(read('items.js')));
 const props = await import(url(readFileSync(new URL('../src/station/props.js', import.meta.url), 'utf8')));
-const ALL = props.PROPS.flat();
+const ALL = props.PROPS.flat().concat(props.CITY_FOOD);
 
 test('every collectible supply has art on disk and a sensible kind', () => {
   for (const p of ALL) {

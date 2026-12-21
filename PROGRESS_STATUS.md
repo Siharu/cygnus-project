@@ -1,5 +1,13 @@
 # Current handoff — feature/env-bundle
 
+## Local review after fa69a52
+
+- Chapter 1 now spaces out the animal introductions, tracks the moving stranger and directs the escape through the trees to the rope. Run `node --test tests/chapter_pacing.test.mjs` for the two search orders, save checkpoints, city cues and sprint limits.
+
+- Added a [Blender location library](docs/LOCATION_LIBRARY.md) and a rotating preview for four future sites. The rooms remain outside the story route.
+- Replaced the field kit icon and detail view. Added four city provisions, supply counts and a shortcut once the logbook unlocks.
+- The unkillable Ghuul crosses the north avenue junction and temporarily cuts nearby street lamps and the field lamp. Calm mode or disabled glitch effects suppress the sprite distortion. The existing pursuit and close-range disappearance rules still apply.
+
 Gameplay commit **5148b92** includes the [Chapter 1 route and progression](docs/CHAPTER_ONE_PROGRESSION.md), [compact HUD](docs/HUD_NOTES.md), helicopter arrival and overlook changes. See the [changelog](CHANGELOG.md) for earlier releases.
 
 ## Chapter 1 morning shift (local review)

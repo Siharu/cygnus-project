@@ -5,13 +5,42 @@ import { createDrifterWind } from './drifter_wind.js';
 
 const OUTLINE_RGBA = [11, 14, 19, 255]; // crisp dark outline matching the pixel-art brief
 
-export function bakeCell(img, sx, sy, fw, fh, outline, grade) {
+// Atlas row 2 faces right, row 6 faces left. Head tops in source pixels.
+// The left run cycle lands a pixel lower on three of its four stride poses.
+const profiles = {
+  idle:    [4,4,4,4,4,4],
+  walking: [4,3,5,5,4,3,5,5],
+  running: [2,3,9,5,2,3,9,5],
+};
+
+function mirrorProfile(g,img,frame,state){
+  const run=state==='running', top=profiles[state][frame];
+  const dy=run && frame%4 ? 1 : 0;
+  const y=1+top+dy;
+  // Follow the jaw back up to the nape. Keep the left-facing scarf and straps.
+  const chin=run?21:28;
+  g.save();
+  g.beginPath();
+  g.rect(1,1,64,y+28-1);
+  g.rect(1,y+28,chin,2);
+  g.rect(1,y+30,chin-3,2);
+  g.clip();
+  g.clearRect(1,1,64,96);
+  g.translate(64,1+dy);
+  g.scale(-1,1);
+  g.drawImage(img,frame*64,2*96,64,96,0,0,64,96);
+  g.restore();
+}
+
+export function bakeCell(img, sx, sy, fw, fh, outline, grade, profile) {
   const pad = 1, cw = fw + pad * 2, ch = fh + pad * 2;
   const cv = document.createElement('canvas');
   cv.width = cw; cv.height = ch;
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingEnabled = false;
   g.drawImage(img, sx, sy, fw, fh, pad, pad, fw, fh);
+
+  if (profile) mirrorProfile(g,img,sx/fw,profile);
 
   const id = g.getImageData(0, 0, cw, ch), d = id.data;
   const srcA = new Uint8Array(cw * ch);
@@ -174,7 +203,9 @@ export function createPlayerSprites(T, IM, { outline = true } = {}) {
       for (let d = 0; d < 8; d++) {
         const row = [];
         for (let c = 0; c < sp.cols; c++) {
-          const cv = bakeCell(img, c * fw, d * fh, fw, fh, withOutline && sp.outline);
+          const state = s === 'resting' ? 'idle' : s;
+          const profile = d===6 && fw===64 && fh===96 && profiles[state] ? state : null;
+          const cv = bakeCell(img, c * fw, d * fh, fw, fh, withOutline && sp.outline, undefined, profile);
           const t = new T.CanvasTexture(cv);
           t.magFilter = t.minFilter = T.NearestFilter;
           t.generateMipmaps = false;

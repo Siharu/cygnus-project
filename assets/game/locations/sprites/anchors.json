@@ -1,0 +1,282 @@
+{
+  "kit_lockers": {
+    "anchor": [
+      30,
+      80
+    ],
+    "pixelsPerMetre": 39.437223235200065
+  },
+  "corridor_lockers": {
+    "anchor": [
+      30,
+      80
+    ],
+    "pixelsPerMetre": 39.437223235200065
+  },
+  "munitions_case": {
+    "anchor": [
+      36,
+      47
+    ],
+    "pixelsPerMetre": 41.69671495186923
+  },
+  "aid_chest": {
+    "anchor": [
+      36,
+      47
+    ],
+    "pixelsPerMetre": 41.69671495186923
+  },
+  "bunk": {
+    "anchor": [
+      48,
+      88
+    ],
+    "pixelsPerMetre": 38.38764738126011
+  },
+  "ward_bed": {
+    "anchor": [
+      50,
+      59
+    ],
+    "pixelsPerMetre": 38.95905046062926
+  },
+  "camp_cot": {
+    "anchor": [
+      48,
+      49
+    ],
+    "pixelsPerMetre": 39.146355872197965
+  },
+  "pupil_desk": {
+    "anchor": [
+      28,
+      46
+    ],
+    "pixelsPerMetre": 41.840637999059524
+  },
+  "mess_table": {
+    "anchor": [
+      50,
+      59
+    ],
+    "pixelsPerMetre": 38.92330928317485
+  },
+  "field_radio": {
+    "anchor": [
+      39,
+      87
+    ],
+    "pixelsPerMetre": 39.95242965744986
+  },
+  "chair": {
+    "anchor": [
+      19,
+      46
+    ],
+    "pixelsPerMetre": 42.84492917556687
+  },
+  "class_board": {
+    "anchor": [
+      45,
+      84
+    ],
+    "pixelsPerMetre": 39.35895531645849
+  },
+  "bookcase": {
+    "anchor": [
+      32,
+      86
+    ],
+    "pixelsPerMetre": 38.82265376149955
+  },
+  "iv_pole": {
+    "anchor": [
+      21,
+      83
+    ],
+    "pixelsPerMetre": 45.612056834100414
+  },
+  "triage_cart": {
+    "anchor": [
+      26,
+      62
+    ],
+    "pixelsPerMetre": 42.96625698796895
+  },
+  "fuel_drums": {
+    "anchor": [
+      31,
+      45
+    ],
+    "pixelsPerMetre": 44.91502882902603
+  },
+  "sandbags": {
+    "anchor": [
+      45,
+      55
+    ],
+    "pixelsPerMetre": 38.93403160711032
+  },
+  "log_bench": {
+    "anchor": [
+      33,
+      47
+    ],
+    "pixelsPerMetre": 42.661042124833735
+  },
+  "fire_ring": {
+    "anchor": [
+      46,
+      71
+    ],
+    "pixelsPerMetre": 50.73435269834342
+  },
+  "army_floor": {
+    "anchor": [
+      73,
+      44
+    ],
+    "pixelsPerMetre": 37.54094183754034
+  },
+  "army_wall": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "army_window": {
+    "anchor": [
+      43,
+      120
+    ],
+    "pixelsPerMetre": 37.944587884257125
+  },
+  "army_door": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "camp_floor": {
+    "anchor": [
+      73,
+      44
+    ],
+    "pixelsPerMetre": 37.54094183754034
+  },
+  "camp_wall": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "camp_window": {
+    "anchor": [
+      43,
+      120
+    ],
+    "pixelsPerMetre": 37.944587884257125
+  },
+  "camp_door": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "hospital_floor": {
+    "anchor": [
+      73,
+      44
+    ],
+    "pixelsPerMetre": 37.54094183754034
+  },
+  "hospital_wall": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "hospital_window": {
+    "anchor": [
+      43,
+      120
+    ],
+    "pixelsPerMetre": 37.944587884257125
+  },
+  "hospital_door": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "school_floor": {
+    "anchor": [
+      73,
+      44
+    ],
+    "pixelsPerMetre": 37.54094183754034
+  },
+  "school_wall": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "school_window": {
+    "anchor": [
+      43,
+      120
+    ],
+    "pixelsPerMetre": 37.944587884257125
+  },
+  "school_door": {
+    "anchor": [
+      42,
+      119
+    ],
+    "pixelsPerMetre": 37.68820553368782
+  },
+  "command_post": {
+    "anchor": [
+      242,
+      286
+    ],
+    "pixelsPerMetre": 32.49815255146806
+  },
+  "mess_hut": {
+    "anchor": [
+      214,
+      275
+    ],
+    "pixelsPerMetre": 39.41673632727875
+  },
+  "hospital_block": {
+    "anchor": [
+      241,
+      368
+    ],
+    "pixelsPerMetre": 21.257006862441862
+  },
+  "school_block": {
+    "anchor": [
+      239,
+      302
+    ],
+    "pixelsPerMetre": 25.648584069588786
+  },
+  "ridge_tent": {
+    "anchor": [
+      147,
+      156
+    ],
+    "pixelsPerMetre": 37.75751657368886
+  }
+}

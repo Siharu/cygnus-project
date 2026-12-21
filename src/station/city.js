@@ -1,3 +1,4 @@
+import { disrupted } from './ghuul.js';
 // ===== DRIFTER — "???" CITY (section 03) =====
 // A city with its name scraped off. The core is hand-placed; city_expand.js adds the outer districts and city_sea.js the southern ocean and sky.
 // Built from the POI sprite library, the station's foliage, rocks and terrain tiles, and the supply props. Layout data is in city_layout.js,
@@ -12,7 +13,7 @@
 import { cliffFoot } from './city_cliff.js';
 import { CAT } from './city_catalog.js';
 import * as L from './city_layout.js';
-import { PROPS, PROP_SIZE } from './props.js';
+import { CITY_FOOD, PROPS, PROP_SIZE } from './props.js';
 import { retouch, straighten, GLARE } from './city_shade.js';
 import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
 import { createSea } from './city_sea.js';
@@ -299,7 +300,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const exit = { x: OX + L.EXIT.x, z: OZ + L.EXIT.z };
   cliffFoot({ T, grp, ox: OX, oz: OZ, ropeX: L.EXIT.x, IM });
   objects.push({ x: exit.x, z: exit.z, n: 'Climb the rope back up', t: 'f', to: 0 });
-  const supplies = PROPS.flat();
+  const supplies = PROPS.flat().concat(CITY_FOOD);
   for (const [id, x, z] of L.SUPPLIES) {
     const p = supplies.find(q => q.id === id);
     const s = sprite(id, x, z, PROP_SIZE, PROP_SIZE, .5, .05, 0, false);
@@ -527,7 +528,7 @@ export async function buildCity(ctx, progress = () => {}) {
       for (const l of lamps) {                      // the lamps sink low as you walk under them
         const target = 1 - .82 * near(P, l, 7.5), flicker = Math.sin(t * 11 + l.ph * 7) > .985 ? .35 : 1;
         l.k += (target - l.k) * Math.min(1, dt * 2.5);
-        const k = l.k * flicker * lampK * power;
+        const k = disrupted(e.blackout,l) ? 0 : l.k * flicker * lampK * power;
         l.glow.material.opacity = Math.min(.95, .74 * k * wxBoost); l.pool.material.opacity = Math.min(.48, .30 * k * wxBoost); l.light.I = 1.15 * k;
       }
       for (const w of windows) {

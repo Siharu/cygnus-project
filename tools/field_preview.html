@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><title>Station 01 • Location studies</title>
+<style>
+body{background:#121818;color:#ddd5b9;font:16px monospace;margin:3vw}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #525949;letter-spacing:3px;padding:12px 0}
+main{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}article{background:#1d2424;padding:8px;margin-top:8px}
+canvas{width:100%;image-rendering:pixelated}h3{margin:0;color:#d6ac6f;font-size:16px}button{font:inherit;background:#394038;border:1px solid #777960;color:#ebdfbd;padding:8px;cursor:pointer}
+@media(max-width:660px){main{grid-template-columns:1fr}}
+</style>
+<header>STATION 01　 /　 SITE STUDIES <button>Rotate ↻</button></header><main></main>
+<script src="../lib/three.min.js"></script><script src="../lib/GLTFLoader.js"></script>
+<script type="module">
+import {inkPass} from './field_ink.js';
+import {locations,loadLocations} from '../src/station/locations.js';
+const T=THREE, library=await loadLocations(T);
+const ren=new T.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true});
+ren.outputEncoding=T.sRGBEncoding;ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+const sc=new T.Scene(),key=new T.DirectionalLight(0xffdfa7,2.45);
+sc.add(new T.HemisphereLight(0xc5d9ff,0x7d6559,.86),key,key.target);
+key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.00035;key.shadow.normalBias=.008;
+let angle=0;
+function shot(group,w,h,icon=false){
+  sc.add(group);group.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.side=T.DoubleSide}});
+  const b=new T.Box3().setFromObject(group),target=b.getCenter(new T.Vector3());
+  const cam=new T.OrthographicCamera(-1,1,1,-1,.01,180);
+  cam.position.set(icon?.46:1,icon?.55:1,1).applyAxisAngle(new T.Vector3(0,1,0),angle).multiplyScalar(38).add(target);
+  cam.lookAt(target);cam.updateMatrixWorld();
+  const bounds=new T.Box3();
+  group.traverse(m=>{if(m.isMesh){
+    const p=m.geometry.attributes.position,mat=new T.Matrix4().multiplyMatrices(cam.matrixWorldInverse,m.matrixWorld);
+    const v=new T.Vector3();
+    for(let i=0;i<p.count;i++)bounds.expandByPoint(v.fromBufferAttribute(p,i).applyMatrix4(mat));
+  }});
+  const c=bounds.getCenter(new T.Vector3()),s=bounds.getSize(new T.Vector3());
+  const r=Math.max(s.y,s.x*h/w)*.55;
+  Object.assign(cam,{left:c.x-r*w/h,right:c.x+r*w/h,top:c.y+r,bottom:c.y-r});cam.updateProjectionMatrix();
+  key.position.copy(target).add(new T.Vector3(-13,19,12));key.target.position.copy(target);
+  Object.assign(key.shadow.camera,{left:-2*r,right:2*r,top:2*r,bottom:-2*r});key.shadow.camera.updateProjectionMatrix();
+  ren.setSize(w*2,h*2);ren.render(sc,cam);
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(ren.domElement,0,0,w,h);
+  const origin=group.position.clone().project(cam);
+  cv.anchor=[Math.round((1+origin.x)*w/2),Math.round((1-origin.y)*h/2)];
+  cv.pixelsPerMetre=h/(2*r);
+  inkPass(T,ren,sc,cam,cv,icon);sc.remove(group);return cv;
+}
+function draw(){
+ const main=document.querySelector('main');main.replaceChildren();
+ for(const [id,loc] of Object.entries(locations))for(const inside of [false,true]){
+   const a=document.createElement('article'),title=document.createElement('h3');
+   title.textContent=(inside?'  ↳  '+loc.room:loc.name).toUpperCase();
+   a.append(shot(library.build(id,inside).group,520,304),title);main.append(a);
+ }
+}
+document.querySelector('button').onclick=()=>{angle+=Math.PI/2;draw()};
+window.renderSprite=id=>{
+  const object=library.model(id);
+  const size=new T.Box3().setFromObject(object).getSize(new T.Vector3());
+  const span=(size.x+size.z)*Math.SQRT1_2;
+  const density=Math.min(39,470/span);
+  const cv=shot(object,Math.ceil(span*density+8),Math.ceil((size.y*.817+span*.578)*density+8));
+  return {anchor:cv.anchor,pixelsPerMetre:cv.pixelsPerMetre,png:cv.toDataURL()};
+};
+window.renderItem=id=>shot(library.model(id),112,112,true).toDataURL();
+draw();window.ready=true;
+</script>

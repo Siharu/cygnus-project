@@ -128,6 +128,7 @@ export const RUBBLE = [   // [rock key, x, z, scale]
 ];
 
 export const SUPPLIES = [   // [id from props.js, x, z]
+  ['bean_stew', 2.4, -59], ['salt_fish', -2.8, -86], ['dried_apples', 3.4, -117], ['oat_crackers', -3.8, -166],
   ['water_bottle', -8.4, 22.6], ['instant_noodles', -8.6, -4.5], ['soda_can', 12.2, 29.6],
   ['tinned_food', 18.5, 31.2], ['energy_drink', 1.7, -27.6], ['snack_bar', -21, 17.5],
 ];

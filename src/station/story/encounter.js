@@ -72,8 +72,7 @@ export function createEncounter({ T, sc, story, frames, say }) {
     story.S.flags.encounterResult = 'vanished'; story.flag('encounter'); // set now, so no reload can replay it
     if (story.S.flags.chapterOne) {
       story.flag('cityRecorded');
-      story.flag('chaseAt', story.S.play + 5);
-      lines = [[.4, 'What the hell? He just vanished.'], [3, 'What the hell is—']];
+      story.flag('cornerTime', 5);
     } else lines = [[1.4, 'Where did he go?'], [4.6, 'There was nowhere to go. My hands will not stop shaking.'], [8.4, 'I need to report this. Now.']];
     f.t = 0;
   }
@@ -92,10 +91,14 @@ export function createEncounter({ T, sc, story, frames, say }) {
       s.visible = true; f.t += dt;
       if (f.state === 'wait') {
         hx = -1; hz = 1;                                   // looking away until spoken to
-        if (d < 24 && d >= 11 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone is standing further up the street.'); }
+        if (d < 24 && d >= 11 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone up ahead.'); }
         if (d < 11) { story.flag('sighted'); f.state = 'asked'; f.t = 0; say('"Hey! You there! Are you one of the operators?"'); }
       } else if (f.state === 'asked') {                    // he turns his head to me, holds, and decides to go
-        if (f.t > 2.2) { f.state = 'leave'; f.t = 0; say('He turns away without a word.'); }
+        const chapter = story.S.flags.chapterOne;
+        if (f.t > (chapter ? 3.1 : 2.2)) {
+          f.state = 'leave'; f.t = 0;
+          say(chapter ? 'Wait. That light on his coat…' : 'He turns away without a word.');
+        }
       } else if (f.state === 'leave') {
         const to = ROUTE[Math.min(f.leg, ROUTE.length - 1)], tx = o.x + to[0] - f.x, tz = o.z + to[1] - f.z, l = Math.hypot(tx, tz);
         hx = tx; hz = tz;

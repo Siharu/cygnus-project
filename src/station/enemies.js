@@ -1,3 +1,4 @@
+import { crossJunction, phaseMaterial } from './ghuul.js';
 import { huskBlood } from './husk_blood.js';
 import { combatFX } from './combat_fx.js';
 import { burst, advanceBurst } from './bone_burst.js';
@@ -276,6 +277,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       id: spec.id,
       kind: spec.kind,
       mapId,
+      phase: prof.category === "ghuul" ? phaseMaterial(mat) : null,
       homeX: spec.x, homeZ: spec.z,
       x: spec.x, z: spec.z, vx: 0, vz: 0,
       hx: 0, hz: 1,
@@ -333,7 +335,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     }
   }
 
+  let blackout=null;
   function hideAll() {
+    blackout=null;
     for (const id of byMap.keys()) hideMap(id);
   }
 
@@ -588,6 +592,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   }
 
   function update(dt, ctx) {
+    blackout=null;
     reduced=!!ctx.reduced;
     blood.update(dt,ctx.here && !ctx.view && activeMap===(ctx.pursuit?pursuitKey:ctx.map??2));
     attackEffects.update(dt,ctx.here && !ctx.view && !reduced);
@@ -843,6 +848,14 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           a.hx = dx; a.hz = dz;
           const inBlackRain = env.black > 0.3;
           anim = inBlackRain ? 'obsedia_idle' : (d < 26 ? 'special' : 'idle');
+          if (a.phase && d >= prof.fadeApproachDist) {
+            const walking = crossJunction(a,dt,d,(x,z)=>step(a,x,z,prof.patrolSpeed,dt,ctx,stepOpts));
+            if (walking) {
+              anim = prof.moveAnim;
+              blackout = a;
+            }
+            a.phase(a.t,walking,!ctx.reduced && ctx.glitch!==false);
+          }
           if (d < 34) {
             doSight(a, prof, ctx, inBlackRain ? prof.obsediaSightMsg : prof.sightMsg);
             if (!a.timer) { a.timer = 1; playTellSfx(prof, d); }
@@ -1210,7 +1223,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
                 a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
               }
             } else if (d > 1.65 || !exposed) {
-              let sp = ctx.pursuit ? pursuitSpeed(d, a.stride + a.t*1.7) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
+              let sp = ctx.pursuit ? pursuitSpeed(d, a.stride + a.t*1.7, P.sprintCapacity) : prof.chaseSpeed * (obsCalm ? 0.4 : obsHaste);
               // Jawie burst cadence: fast short bursts, brief pause to let player break sound
               if (prof.burstDur) {
                 if (a.burstRest > 0) {
@@ -1363,6 +1376,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     hideAll,
     alert,
     hitMsg,
+    get blackout() { return blackout; },
     get actors() { return list; },
     get loadedKinds() { return Object.keys(loaded); },
     get activeMap() { return activeMap; },

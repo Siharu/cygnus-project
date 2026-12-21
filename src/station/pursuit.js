@@ -4,9 +4,12 @@ import { BOUNDS } from './city_layout.js';
 import { HALF, CITY_EDGE } from './city_approach.js';
 
 // Still faster than walking, but even stragglers can't overtake a healthy sprint.
-export function pursuitSpeed(distance, phase = 0) {
+export function pursuitSpeed(distance, phase = 0, sprintCapacity = 9.4) {
   // Uneven strides without a catch-up boost beyond the sprint cap.
-  return Math.min(8.1, 5.1 + distance * .18) - .43 * (1 - Math.cos(phase)) / 2;
+  const stride = Math.min(8.1, 5.1 + distance * .18) - .43 * (1 - Math.cos(phase)) / 2;
+  // Cap against available sprint, never actual velocity. Stopping or walking
+  // still lets the pack close in, including when the player is sprained.
+  return Math.min(stride, sprintCapacity * .96);
 }
 
 // Keep the two gutters occupied while the pack is strung out. Collapse

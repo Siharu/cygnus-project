@@ -1,6 +1,12 @@
 # Chapter 1 • Field experience and the missing shift
 
-**Spoilers.** This guide describes the playable route on `feature/env-bundle` at `5148b92`. The final section lists checks still needed before release.
+**Spoilers.** This guide describes the playable route on `feature/env-bundle` with local changes after `fa69a52`. The final section lists checks still needed before release.
+
+## City timing and saves
+
+The first street observation reflects the blackout state. Footsteps and a door slam follow on the approach to the square. Loading farther along skips earlier cues. Follow the moving marker and watch for two short flashes and a long one on the stranger’s coat.
+
+After the stranger disappears, five seconds of playable time separate the corner from the pursuit. The save stores the remaining time in `cornerTime`. Older saves convert `chaseAt` on the first active frame. The marker switches to the rope at the forest boundary. Pulling up the rope records “At the tree line” if Drifter crossed that boundary.
 
 ## What the player should learn
 

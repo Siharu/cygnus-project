@@ -334,7 +334,7 @@ export const SUBJECTS = {
   'husk-infected_build': { kind: 'creature', title: 'Figure in a work vest', text: 'Stood arranging scraps of timber and wire over and over in the same pattern. Left them to it.', status: 'observed', location: null },
   'husk-infected_see': { kind: 'creature', title: 'Figure in a high-collar coat', text: 'Eyes followed me along the road before the head ever turned. I stayed well back.', status: 'observed', location: null },
   'husk-infected_glitch': { kind: 'creature', title: 'Hooded figure in the static', text: 'Human silhouette that twitched in skipped frames while the radio hissed. Did not approach it.', status: 'observed', location: 'city' },
-  'husk-ghuul_specimen_b': { kind: 'creature', title: 'Pale still figure in the distance', text: 'Radio broke into static. A pale, still silhouette stood watching from far down the line, then was gone before I could get close.', status: 'observed', location: null },
+  'husk-ghuul_specimen_b': { kind: 'creature', title: 'Figure at the crossing', text: 'The lamps cut out as it walked. For a second I could see the road through it. I got closer and it was gone.', status: 'observed', location: null },
   'animal-bird': { kind: 'animal', title: 'A bird close by', text: 'A small bird on the ground near me. I stopped and watched it.', status: 'observed', location: null },
   'animal-squirrel': { kind: 'animal', title: 'A squirrel', text: 'A squirrel on the ground ahead of me, moving in short runs.', status: 'observed', location: null },
   'animal-frog': { kind: 'animal', title: 'A frog', text: 'A frog sitting still at the edge of the water.', status: 'observed', location: null },
@@ -343,6 +343,6 @@ export const SUBJECTS = {
 
 export const ITEMS = {
   water_bottle: { n: 'Water bottle', cat: 'Supplies', d: 'Drinking water.' },
-  fieldkit: { n: 'Drifter field kit', cat: 'Equipment', d: 'Pencil, tags, sample bags and the issue Logbook strap.', locked: true },
+  fieldkit: { n: 'Drifter field kit', cat: 'Equipment', d: 'Sample envelopes, pencils and a roll of gauze. The straps still hold.', locked: true },
   crowbar: { n: 'Iron crowbar', cat: 'Equipment', d: 'Heavy forged prybar from the utility shed. Leverage for nailed crates, jammed doors, and keeping distance.', locked: true },
 };

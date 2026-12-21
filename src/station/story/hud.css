@@ -266,3 +266,6 @@ body.calm-ui #h-pick .pk,body.calm-ui #h-pick .pk.in{transform:none}body.calm-ui
 #h-dock-toggle.guide-log,#shud:has(.guide-log) [data-a="open:log"]{outline:1px solid #f3c17f}
 body.dock-open #help-btn{top:var(--hud-top);bottom:auto}
 body.dock-open #log-tip{right:calc(max(10px,env(safe-area-inset-right)) + 84px)}
+
+#sui article.field-kit{align-items:center}
+#sui .field-kit img{width:min(30%,144px);height:auto;image-rendering:pixelated;background:#101615;border-bottom:2px solid #655840}

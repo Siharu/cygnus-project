@@ -1,6 +1,13 @@
 // DRIFTER — interactable supplies (assets/game/props/*.png, from DRIFTER_Isometric_Interactables_v2)
 // Coordinates are room-local (same space as interior_layout.js items). y = surface height (0 = floor).
 // food / water restore 0..1 of the meter. Each supply can be used once (finite, scarcity is the point).
+// Street finds share bag rules with tower supplies, but have no tower position.
+export const CITY_FOOD = [
+  { id:'bean_stew', food:.42, water:.08, n:'bean stew', msg:'Cold beans in a thick broth. Still good.' },
+  { id:'salt_fish', food:.35, n:'salted fish', msg:'A pull tab and a whole tin of salt.' },
+  { id:'dried_apples', food:.22, n:'dried apples', msg:'Tart little rings. Smells like autumn.' },
+  { id:'oat_crackers', food:.28, n:'oat crackers', msg:'Mostly crumbs. The seal held.' },
+];
 export const PROPS = [
   [ // 0 control room (front edges of desk_radio, crate_blanket, and open floor)
     { id: 'water_bottle',     x: 1.4,  z: -3.95, y: 0.95, water: .45, n: 'water bottle',  msg: 'Flat, a little warm. Still wet.' },
