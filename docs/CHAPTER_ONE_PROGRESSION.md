@@ -4,11 +4,17 @@
 
 ## First meetings
 
+The tower search identifies each unfinished task by floor. The room marker resolves the live interaction point by prop name. Update the guide and the hub layout together if renaming the kitchen table, vertical ladder, binoculars or iron crowbar.
+
 Approach the dog in the shed. Advance the conversation with E or the on-screen action. Pet him or let him out, then follow him to maintenance. Send him outside before approaching the cat. Choose **Pick up cat** to read **Shu----**. Putting her down completes the meeting and adds the record. Closing the conversation early lets you try again.
 
 At the station, select Bimo and choose **Scout area** for a solo trip. F recalls him from the station grounds. An early recall forfeits that trip’s rewards. With Bimo following, F sends him a short distance ahead and a second press recalls him. Shu warns by turning toward movement and hissing at close threats.
 
 ## City timing and saves
+
+The first live call keeps its position on the incoming message in `callLine` until a reply is chosen. Answered calls replay from the start. The perimeter and city exchanges advance `surveyLine` and `cityCallLine` only on acknowledgement. Escape closes the link. Reopen at the terminal to continue. Test all four questions and verify that the perimeter transcript reflects the earlier answer. Only the player hears Drifter’s reaction after disconnecting.
+
+On return, check each companion using Interact or by selecting them. Feeding and comfort require separate actions in one conversation. Leave after either inspection or feeding, then resume at the next step. The signed photo changes Bimo’s last line and the ration bag changes Shu’s feeding line. Neither is required.
 
 The first street observation reflects the blackout state. Footsteps and a door slam follow on the approach to the square. Loading farther along skips earlier cues. Follow the moving marker and watch for two short flashes and a long one on the stranger’s coat.
 

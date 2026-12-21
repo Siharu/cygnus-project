@@ -32,3 +32,14 @@ export function afterCorner(state,dt,z) {
   if (z<TREE_LINE) return 'treeLine';
   if (z<-173 && !f.treesInSight) return 'treesInSight';
 }
+
+// Time paces the sniff and the first look back. Only proximity finishes this
+// trail. Reaching the door yourself also works if Bimo is stuck on a detour.
+export function maintenanceLead(lead, dt, player, gap, dogToDoor, door) {
+  const outside = player.map === 0 && player.room < 0;
+  const arrived = player.building === 'depot' || (outside &&
+    (Math.hypot(player.x-door[0], player.z-door[1]) < 4 || (dogToDoor < 1.8 && gap < 10)));
+  lead.waiting = !arrived && (!outside || gap > (lead.waiting ? 6 : 10));
+  if (!lead.waiting) lead.t = Math.max(0, lead.t-dt);
+  return arrived;
+}

@@ -115,6 +115,7 @@ Run the unit suite, then `node tools/env_check.mjs` (six hours × eight weather 
 
 | Piece | Owner Lane | Status | Next step |
 |---|---|---|---|
+| Chapter 1 continuity | Codex | Calls, search markers and animal care in local review | Check the complete route and reduced motion on device |
 | Foundation + chart | Lane B | Integrated (`env.js`, `maps_env.js`, `chart_env.js`, HUD) | Polish/verify unlocked chart |
 | Sky + Clouds | Lane A (Codex) | Shared dome, denser overcast and cloud sampler integrated | Check the look and GPU budget on device |
 | Light + Shafts | Lane A (Codex) | Broad rays through gaps, subdued mist, Overlook valley scattering | Profile on hardware and review with Siharu |

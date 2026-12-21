@@ -16,6 +16,13 @@ export const AREAS = [
   { key: 'briefing', t: spot(0, .1, 1.15, 2) }, { key: 'cottage', t: spot(0, 16.65, 1.85) },
 ];
 
+// Resolve the live room object rather than duplicating its layout coordinates.
+const inside = (building,prop) => ({map:0,room:9,building,prop});
+const searchHints = {
+  control: 'Control room · read the unfinished transmission.',
+  equipment: 'Equipment room · check the sign-in history.',
+  briefing: 'Briefing office · unfold the military survey.'
+};
 const step = (title, text, target = null, count = null) => ({ title, text, target, count });
 
 // Chapter one has steps beyond the original numbered objectives, including pet care.
@@ -36,8 +43,10 @@ const PICK = typeof window !== 'undefined' && 'ontouchstart' in window ? 'Tap' :
 export function guide(S, where) {
   const d = S.done, f = S.flags, msg = k => S.msgs.find(m => m.id === k);
   if (f.chapterOne) {
-    if (!f.searched?.cottage && where.building === 'cottage') return step('Search the cottage','Inspect the kitchen table.');
+    if (!f.searched?.cottage && where.building === 'cottage') return step('Search the cottage','Inspect the kitchen table.',inside('cottage','Kitchen table'));
     const inTower = where.map === 0 && where.room >= 0 && where.room <= 2;
+    if (!f.searched?.cottage && !inTower && AREAS.slice(0,3).every(a=>f.searched?.[a.key]))
+      return step('Search the cottage','Check the kitchen table.',AREAS[3].t,[3,4]);
     if (!f.searched?.cottage && !inTower) return step('Find the four operators', 'Check the cottage and all three tower floors. Report to WNCORE HQ.', AREAS[3].t);
     if (!('OP-00' in d)) return step('Check the tower', 'Search every floor.', DOOR);
     if (f.stationReport) {
@@ -50,8 +59,8 @@ export function guide(S, where) {
       if (!f.bimoScoutDemo) return step('Follow Bimo', 'He’s picked up a scent.', spot(0, ...PENS.Shu.door));
       if (!f.bimoOutside) return step('Check the maintenance building', where.building === 'depot' ? 'Let Bimo outside.' : 'Bimo went inside.', where.building === 'depot' ? { pal:'Bimo' } : find('Shu', where));
       if (!f.shuMet) return step('Approach the cat', 'Pick up the cat to check her collar.', find('Shu', where));
-      if (where.building === 'wtower' && !f.wtower) return step('Inspect the ladder','Look at the bottom rung.');
-      if (where.building === 'wtch' && !f.wtch) return step('Check the binoculars','Where are they pointing?');
+      if (where.building === 'wtower' && !f.wtower) return step('Inspect the ladder','Look at the bottom rung.',inside('wtower','Vertical ladder'));
+      if (where.building === 'wtch' && !f.wtch) return step('Check the binoculars','Where are they pointing?',inside('wtch','Binoculars'));
       if (!f.wtower) return step('Search the remaining structures', f.wtch ? 'Check the water tower.' : 'Check the water tower and ranger tower.', spot(0,11,-26.4));
       if (!f.wtch) return step('Check the ranger tower', 'Climb the watchtower.', spot(0,-27,9.4));
       if (f.cityCallSent && !f.cityCall || f.surveySent && !f.survey) return step('WNCORE · Call in progress', 'Resume at the control room terminal.', TERMINAL);
@@ -67,7 +76,7 @@ export function guide(S, where) {
         return step('Survive', 'Run back up the avenue to the trees.', {map:2,room:-1,treeLine:true});
       if (!f.escaped && where.map !== 0) return step('Survive', 'Climb the rope back to the overlook.', DOOR);
       if (!f.cityCall) return step('Report back to WNCORE', 'Write the city report at the tower terminal.', TERMINAL);
-      if (!S.taken.includes('tool:crowbar')) return step('Find a weapon', 'Check the utility shed for a crowbar.', where.building === 'shed' ? null : spot(0,...PENS.Bimo.door));
+      if (!S.taken.includes('tool:crowbar')) return step('Find a weapon', 'Check the utility shed for a crowbar.', where.building === 'shed' ? inside('shed','Iron crowbar') : spot(0,...PENS.Bimo.door));
       if (f.checkedBimo && f.checkedShu) {
         const call = msg('erina'), answer = msg('erina_where');
         if (answer?.read) {
@@ -94,6 +103,8 @@ export function guide(S, where) {
   if (!('OP-01' in d)) {
     const left = AREAS.filter(a => !f.searched?.[a.key]), n = AREAS.length - left.length;
     const next = left.find(a => a.t.room === where.room && where.map === 0) || left[0];
+    if(f.chapterOne && searchHints[next.key])
+      return step('Find the four operators',searchHints[next.key],next.t,[n,AREAS.length]);
     const title = next.key === 'cottage' ? 'Try the operators’ cottage' : n ? 'Keep looking' : 'Find the operators';
     const text = next.key === 'cottage' ? 'The tower is empty. Someone may be at the cottage.' : n ? 'No one here either. Check the other work areas.' : 'Go inside. Check each work area.';
     return step(title, text, next.t, [n, AREAS.length]);

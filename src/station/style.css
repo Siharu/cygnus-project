@@ -182,7 +182,7 @@ body.cinematic-bars:not(.titling) #cinema-bars{
 #field-lines small{display:block;font:11px TSilk,monospace;letter-spacing:.18em;color:#dfbf87;margin:0 0 8px}
 #field-lines button{color:#efd29d;font:clamp(15px,1.25vw,20px) TPix,monospace;background:none;border:0;padding:12px 16px;text-shadow:0 2px 2px #000}
 #field-lines button:hover,#field-lines button:focus-visible{color:white;text-decoration:underline}
-body:has(#field-lines) :is(#msg,#pr,#h-obj){visibility:hidden}
+body:has(#field-lines) :is(#msg,#pr,#h-obj,#h-left,#h-mark,#log-tip,#autosave-ind,#h-unlock,#snote,#h-pick){visibility:hidden}
 #field-lines{max-height:76vh;overflow:auto}
 #field-lines div{max-width:36em;margin:auto;text-wrap:balance}
 #field-lines button{min-height:42px}

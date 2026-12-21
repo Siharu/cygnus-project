@@ -2,6 +2,14 @@
 
 Notable changes to the **A Different Sky** field build, newest first.
 
+## Unreleased • Chapter 1 continuity
+
+- The station survey and city report now use the same live receiver as the first WNCORE call. Resume interrupted calls at the terminal. Interact advances a single line and leaves multiple replies for the player to choose.
+- HQ remembers the first question during the survey. The city exchange acknowledges the forest boundary if Drifter saw the pursuit stop there. His private reaction comes after disconnecting.
+- Tower objectives name the remaining evidence. Indoor markers locate the kitchen table, ladder, binoculars and crowbar.
+- Bimo waits for Drifter on the way to maintenance. A timeout no longer ends the trail early.
+- Animal conversations frame the pair and hide competing prompts. Reduced motion keeps the regular view. Inspection, feeding and comfort now flow together, with lines that recall the optional photo and ration bag.
+
 ---
 ## Ver. 0.0.1 • Chapter 1 field build
 

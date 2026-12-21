@@ -1,5 +1,11 @@
 # Current handoff — feature/env-bundle
 
+## Local Chapter 1 review after 79ec9e1
+
+Live WNCORE follow-ups, room markers, Bimo’s trail and companion care are under review. See [the chapter guide](docs/CHAPTER_ONE_PROGRESSION.md). No save format bump. Keep Chapter 1.1 in planning.
+
+All 427 tests passed with `node --test --test-concurrency=1 tests/*.test.mjs`. Chromium checks covered the receiver on desktop and a narrow viewport, interruptions, and both care sequences using E after entering through New Game. Those checks used staged progress and accelerated time. The full fresh run, physical touch input, reduced-motion framing and long-session timing still need review. Earlier counts below describe earlier builds.
+
 ## Ver. 0.0.1 • Chapter 1
 
 The first meetings use `story/animal_lines.js` and the field dialogue in `main.js`. Test the shed, maintenance with Bimo present, then the cat alone. Escape before putting her down should leave the introduction available. Her photograph and Logbook entry follow the collar reading.

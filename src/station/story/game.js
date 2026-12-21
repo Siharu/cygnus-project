@@ -1,5 +1,5 @@
 import {fieldSkill,scoutReport,warnSound,escapeFocus} from '../companion_field.js';
-import { streetCue, afterCorner } from './pace.js';
+import { streetCue, afterCorner, maintenanceLead } from './pace.js';
 import { handover } from './handover.js';
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
 import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
@@ -202,14 +202,14 @@ export function createGame(api) {
     interact(q) {
       const f = S().flags;
       if (q.kind === 'obs' && traceSignal(story, api, q.id, game.mark)) return;
-      if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark)) return;
+      if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark, radio)) return;
       if (f.chapterOne && q.kind === 'relay' && !f.survey) return api.say(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
       if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
       if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
       if (q.kind === 'relay') {
         story.flag('relayChecked');
-        if (f.chapterOne) q = { ...q, text:'I run the rack diagnostics. All servers online. Traffic normal. No local operator signed in.' };
+        if (f.chapterOne) q = { ...q, text:'All servers online. Normal traffic. Four open sessions, but nobody’s touched a keyboard since the shift began.' };
       } else story.search(q.area);
       if (f.chapterOne && towerClues[q.area]) q = {...q,text:towerClues[q.area]};
       api.photographRecord(q.id, q.n, q);
@@ -405,7 +405,7 @@ export function createGame(api) {
         }
         if (a.map === 0 && a.room === 0 && ((f.surveySent && !f.survey) || (f.cityCallSent && !f.cityCall))) {
           const key = f.cityCallSent ? 'cityCallOpened' : 'surveyOpened';
-          if (!f[key]) { story.flag(key); chapterTerminal(story, api, game.mark); }
+          if (!f[key]) { story.flag(key); chapterTerminal(story, api, game.mark, radio); }
         }
       }
       if (free) calling(dt, a);
@@ -419,17 +419,17 @@ export function createGame(api) {
         beat('inside', 'The receiver’s warm. Someone left it on.');
       if (scouting && free) {
         if (scouting.intro && f.chapterOne) {
-          const gap = api.dogDistance();
-          const atDepot = a.building === 'depot' || (a.room < 0 && Math.hypot(a.x + 33, a.z + 3.2) < 4);
-          if (atDepot) scouting.t = 0;
-          scouting.waiting = !atDepot && (a.room >= 0 || gap > (scouting.waiting ? 6 : 10));
-          if (scouting.waiting && a.room<0 && scouting.t<5) beat('waitDog','Bimo stops and looks back. He wants me to follow.');
+          const door = PENS.Shu.door;
+          if (maintenanceLead(scouting,dt,a,api.dogDistance(),api.dogDistance(...door),door)) finishScout();
+          else if (scouting.waiting && a.room<0 && scouting.t<5)
+            beat('waitDog','Bimo stops and looks back. He wants me to follow.');
+        } else {
+          scouting.t -= dt;
+          if (!scouting.intro && (scouting.run?.danger || scouting.run?.human)) scouting.t=Math.min(0,scouting.t);
+          if (!scouting.intro && (a.room>=0 || a.map!==scouting.map || S().companion!=='Bimo' || game.fieldFocus())) scouting=null;
+          else if (scouting.t<=0 && (scouting.intro || api.dogDistance()<4)) finishScout();
+          else if (scouting.t < -12) scouting=null;
         }
-        if (!scouting.waiting) scouting.t -= dt;
-        if (!scouting.intro && (scouting.run?.danger || scouting.run?.human)) scouting.t=Math.min(0,scouting.t);
-        if (!scouting.intro && (a.room>=0 || a.map!==scouting.map || S().companion!=='Bimo' || game.fieldFocus())) scouting=null;
-        else if (scouting.t<=0 && (scouting.intro || api.dogDistance()<4)) finishScout();
-        else if (scouting.t < -12) scouting=null;
       }
       if (S().bimoExp && !a.open) {
         S().bimoExp.rem = Math.max(.01,S().bimoExp.rem-dt);
@@ -557,7 +557,14 @@ export function createGame(api) {
     if (ui.listening) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) ui.rebind(e.code); return; }
     if (introEnd) { // the arrival owns the keyboard
       e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ['Escape', 'Enter', 'NumpadEnter', 'Space'].includes(e.code)) introEnd(); return; }
-    if (radio.isOpen) { if (e.code === 'Tab' || e.code === 'Enter' || e.code === 'Space') { e.stopImmediatePropagation(); return; } e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape' || codeMatches(e.code, S().settings.keys?.act || 'KeyE')) radio.close(); return; }
+    if (radio.isOpen) {
+      e.stopImmediatePropagation();
+      if (['Tab','Enter','Space'].includes(e.code)) return;
+      e.preventDefault();
+      if (e.code === 'Escape') radio.close();
+      else if (!e.repeat && codeMatches(e.code, S().settings.keys?.act || 'KeyE')) radio.advance();
+      return;
+    }
     if (A().started && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
     if (!A().started) return;
     const kb = S().settings.keys || {};

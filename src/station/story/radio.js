@@ -208,15 +208,15 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
 <div class="rx-acts">${d.out ? '<button type="button" data-r="close">Close link</button>' : ''}</div></div></div></div>`;
   }
 
-  function open(msgId) {
+  function open(msgId, conversation = null) {
     const m = story.S.msgs.find(m => m.id === msgId); if (!m) return false;
     close();
     id = msgId; shown = 0; lost = 0;
     box = document.createElement('div'); box.id = 'radio'; document.body.appendChild(box);
-    if (handover && m.dir === 'in' && (id === 'hq_missing' || id.startsWith('hq_missing_'))) {
+    if (handover && (conversation || (m.dir === 'in' && (id === 'hq_missing' || id.startsWith('hq_missing_'))))) {
       document.body.classList.add('radio-on');
       sound = startSound();
-      stopCall = handover({box,story,message:m,calm,signal,tone,close,connected,onChange,open});
+      stopCall = handover({box,story,message:m,conversation,calm,signal,tone,close,connected,onChange,open});
       return true;
     }
     render(m);
@@ -240,6 +240,12 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
     document.body.classList.remove('radio-on'); tone(520, 0, .08, .04); tone(330, .1, .14, .04);
   }
   return { open, close,
+    advance() {
+      const row = box?.querySelector('.field-set .answers');
+      if (!row) return close();
+      // Leave a real choice to the player. E never selects an answer by accident.
+      if (row.childElementCount === 1) row.firstChild.click();
+    },
     receiving(key) {
       if (!box) return false;
       return key === 'hq_missing' ? find()?.type === 'station' :

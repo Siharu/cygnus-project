@@ -3,22 +3,30 @@
 const reports = {
   survey: [
     'Station perimeter search',
-    'The station’s empty. Two mugs were still warm. I found fresh tracks leading to the ranger tower. They might’ve left just before I landed.',
-    ['WNCORE HQ', 'We can’t be certain. Operate the server racks and continue your ORIGINAL assignment. Keep us updated. Good luck, Drifter.'],
+    'No sign of the crew. Two warm mugs in the cottage. Two sets of tracks from the water tower to the ranger tower. The binoculars were trained on the ridge.',
+    ['WNCORE HQ', 'Two sets of tracks. That still leaves two people unaccounted for.'],
+    ['WNCORE HQ', 'Run diagnostics on the racks. Keep the relay online and continue your original assignment.'],
     ['Drifter', 'Understood. I’ll check the racks.']
   ],
   cityCall: [
     'City beyond the ridge',
     'Modern city in ruins. Power still on. Streets mostly clean. At least twenty Husks. One possible human contact. Lost sight of him.',
-    ['WNCORE HQ', 'Say what? That island is in the middle of nowhere. According to our records there was nothing there when we took over the ruined army station. Are you sure?'],
-    ['Drifter', 'A hundred percent. I just ran back here for my life. Do you know anything about Bimo, the service dog? And a cat called Shu… something?'],
-    ['WNCORE HQ', 'Sorry, Drifter. No pets on record. The station does request pet food, though.'],
-    ['Drifter', 'I see. I need more information. The operators might be in the city. Can you send a combat team?'],
-    ['WNCORE HQ', 'We’ll try. No promises. Most of them are stationed in Russia after that event. We need to conserve manpower.'],
-    ['WNCORE HQ', 'Keep us updated. We can’t lose that base. It was supposed to be the second safest place after HQ.'],
-    ['Drifter', 'Understood.'],
-    ['Drifter · link closed', 'These people are leaving me for dead here.']
+    ['WNCORE HQ', 'A city? I’ve got the island survey right here. The old army station is the only thing on it.'],
+    ['Drifter', 'Then your survey’s wrong. I just ran for my life.'],
+    ['Drifter', 'What about the animals? A shepherd called Bimo and a cat. Shu, I think.'],
+    ['WNCORE HQ', 'No animals on the register. Hang on… This station does order pet food.'],
+    ['Drifter', 'The crew could be down there. Can you send a combat team?'],
+    ['WNCORE HQ', 'I’ll put in the request. Most of our teams are still in Russia. I can’t promise anyone.'],
+    ['WNCORE HQ', 'We need that relay, 010. Until today we rated it the safest post outside HQ. Keep us updated.'],
+    ['Drifter', 'Understood.']
   ]
+};
+
+// The operator answers the question the player actually pursued on the first call.
+const followUp = {
+  who: 'I tried Erina’s desk again. It’s ringing in an empty room, isn’t it?',
+  when: 'I checked that time again. Three hours and twelve minutes before your report. No call after that.',
+  what: 'Our end still shows normal traffic. It looked just like this when they told us they were waiting for you.'
 };
 
 export function chapterDoor(f, id) {
@@ -29,7 +37,7 @@ export function chapterDoor(f, id) {
   return f.bimoOut ? 'Where did Bimo go?' : 'I should check that barking first.';
 }
 
-export function chapterTerminal(story, api, mark) {
+export function chapterTerminal(story, api, mark, radio) {
   const { flags:f, msgs } = story.S;
   const key = f.wtower && f.wtch && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
   if (!key) return false;
@@ -37,6 +45,10 @@ export function chapterTerminal(story, api, mark) {
   const observation = key === 'cityCall' && f.streetDark
     ? report.replace('Power still on.', 'Streetlights were out when I arrived.') : report;
   const msg = msgs.find(m => m.type === key);
+  const question = msgs.find(m => m.id === 'hq_missing')?.answered;
+  if (key === 'survey' && followUp[question]) lines[0] = ['WNCORE HQ', followUp[question]];
+  if (key === 'cityCall' && f.treeLine)
+    lines[1] = ['Drifter', 'I ran for my life. They followed me all the way to the trees. Every last one stopped there.'];
   if (!msg) {
     api.prompt(title, observation, 'Transmit to WNCORE', () => {
       const draft = story.draft({ type:key, title, observation, location:key === 'survey' ? 'station' : 'city', attach:key === 'survey' ? [] : ['figure'] });
@@ -45,18 +57,27 @@ export function chapterTerminal(story, api, mark) {
     });
   } else if (!f[key + 'Sent']) api.toast('Transmitting…');
   else {
-    const cursor = key + 'Line', i = f[cursor] || 0;
-    const [speaker, text] = lines[i];
-    api.prompt(speaker, text, i === lines.length - 1 ? 'Close' : 'Continue', () => {
-      mark();
-      if (i + 1 < lines.length) {
-        story.flag(cursor, i + 1);
-        chapterTerminal(story, api, mark);
-      } else {
+    const cursor = key + 'Line';
+    // Older city calls included a private thought as their last line.
+    const index = Math.min(f[cursor] || 0, lines.length - 1);
+    function advance(i) {
+      if (f[key] || i !== Math.min(f[cursor] || 0, lines.length - 1)) return;
+      if (i + 1 < lines.length) story.flag(cursor, i + 1);
+      else {
         story.record({id:key, cat:'Reports', title, text:lines.map(l => l.join(' — ')).join('\n'), location:'station', source:'Radio'});
         story.flag(key);
-        if (key === 'cityCall') story.flag('fieldReport');
+        if (key === 'cityCall') {
+          story.flag('fieldReport');
+          api.toast?.('They’re leaving me here.');
+        }
       }
+      mark();
+    }
+    if (radio) return radio.open(msg.id, {lines, index, advance});
+    const [speaker, text] = lines[index];
+    api.prompt(speaker, text, index === lines.length - 1 ? 'Close' : 'Continue', () => {
+      advance(index);
+      if (!f[key]) chapterTerminal(story, api, mark);
     });
   }
   return true;
@@ -119,24 +140,25 @@ export function careMenu(story, api, name, mark) {
   const dog = name === 'Bimo';
   const key = 'care' + name;
   const step = f[key] || 0;
+  const finds=f.shiftFinds || [];
   const lines = dog ? [
-    ['Check his paws', 'He keeps lifting one paw.'],
-    [f.meal ? 'Serve Bimo’s bowl' : 'Feed Bimo from the station tin', 'A thorn. There we go. He noses my pack.'],
-    ['Sit with him', 'He finishes his food and rests his head against my knee.']
+    ['Check his paws', 'Hey, boy. Why are you holding that paw up?'],
+    [f.meal ? 'Serve Bimo’s bowl' : 'Feed Bimo from the station tin', 'A thorn. Easy… Got it. Hungry?'],
+    ['Sit with him', finds.includes('photo')?'You’re the one in that photo. Where’d the other four go, boy?':'All gone already? Come here. I could use a minute too.']
   ] : [
-    ['Check her collar', 'Shu is crouched by the wall, staring into the corner.'],
-    [f.meal ? 'Serve Shu’s bowl' : 'Feed Shu from the station tin', 'The collar was too tight. She lets me loosen it.'],
-    ['Stroke her gently', 'She eats a little, then leans into my hand.']
+    ['Check her collar', 'Scratching at that collar again, Shu?'],
+    [f.meal ? 'Serve Shu’s bowl' : 'Feed Shu from the station tin', finds.includes('ration')?'There. A little looser. Half a cup, right? I read the bag.':'That was too tight. There. Better?'],
+    ['Stroke her gently', 'You’re saving the rest for later, huh?']
   ];
   const [label,text] = lines[step];
   return {text, care:true, noPet:true, actions:[[label, () => {
+    if (f['checked'+name] || (f[key]||0)!==step) return;
     mark();
     if (step < 2) {
       if(step===1) api.feedPal?.(name);
       story.flag(key, step + 1);
       api.sfx(step === 0 ? 'rustle' : 'click', .4);
-      api.toast(lines[step + 1][1]);
-      return;
+      return careMenu(story,api,name,mark);
     }
     story.flag('checked' + name);
     api.toast(dog ? 'His breathing slows.' : 'She starts to purr.');

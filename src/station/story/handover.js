@@ -15,9 +15,9 @@ const script = [
   ['serious', 'Check the surrounding buildings and report back.']
 ].map(([pose,text,local=false],i)=>({pose,text,local,check:i===6}));
 
-export function handover({box, story, message, calm, signal, tone, close, connected, onChange, open}) {
+export function handover({box, story, message, conversation, calm, signal, tone, close, connected, onChange, open}) {
   const previousFind=message.shiftFind;
-  const observation=morningReport(story,message);
+  const observation=message.id==='hq_missing' && morningReport(story,message);
   if(message.shiftFind!==previousFind)onChange();
   const opening=script.slice();
   if(observation){
@@ -53,10 +53,27 @@ export function handover({box, story, message, calm, signal, tone, close, connec
     tone(line.local?410:740,0,.08,.026,'triangle');
     actions.replaceChildren();
   }
+  function exchange(i) {
+    const [speaker,text]=conversation.lines[i];
+    const local=speaker==='Drifter';
+    const pose=i===0 && message.type==='cityCall'?'surprised':local?'poker':'serious';
+    say({local,text,pose});
+    const end=i+1===conversation.lines.length;
+    button(end?'End transmission':'Continue ▸',()=>{
+      if(end)close();
+      conversation.advance(i);
+      if(!end)exchange(i+1);
+    });
+    actions.firstChild.focus({preventScroll:true});
+  }
   function present() {
     say(opening[index]);
     if(index<opening.length-1){
-      button('Continue ▸',()=>{index++;present()});
+      button('Continue ▸',()=>{
+        index++;
+        if(!message.answered){message.callLine=index;onChange()}
+        present();
+      });
     } else if (message.answered) {
       // A replay follows the saved choice and never sends another reply.
       const chosen=message.replies?.find(([key])=>key===message.answered);
@@ -108,7 +125,11 @@ export function handover({box, story, message, calm, signal, tone, close, connec
     }
     raf=requestAnimationFrame(frame);
   }
-  if(message.id==='hq_missing')present();else answer(message);
+  if(conversation)exchange(conversation.index);
+  else if(message.id==='hq_missing'){
+    index=message.answered?0:Math.min(message.callLine || 0,opening.length-1);
+    present();
+  }else answer(message);
   frame(start);
   return ()=>cancelAnimationFrame(raf);
 }

@@ -607,7 +607,7 @@ const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;re
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
-function closeP(){if(open==='lines' && motion?.action==='lift')motion=null;$('field-lines')?.remove();open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
+function closeP(){talkingTo=null;if(open==='lines' && motion?.action==='lift')motion=null;$('field-lines')?.remove();open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
 // the controls live behind the "?" button instead of on screen
 
 // keys for tools the story has not reached yet stay off the list
@@ -711,6 +711,7 @@ function photographCompanion(p){
 }
 // Approach through normal movement and collision resolution. Manual input wins.
 let approach=null, motion=null, crouch=0;
+let talkingTo=null, animalFrame=0, framedRoom=null;
 function palLabel(p){
  const f=G.story.S.flags;
  if(p.n==='Shu'&&!f.shuMet)return 'the cat';
@@ -718,7 +719,7 @@ function palLabel(p){
  return p.n;
 }
 function fieldLines(p,lines,action,finish,pet=false){
- closeP();open='lines';
+ closeP();open='lines';talkingTo=p;
  const el=document.createElement('div');
  el.id='field-lines';el.setAttribute('aria-live','polite');
  document.body.append(el);
@@ -782,6 +783,13 @@ function petStep(){
  }
  return null;
 }
+function showCare(p,step){
+ const [label,commit]=step.actions[0];
+ fieldLines(p,[step.text],label,()=>visitPet(p,()=>{
+   const next=commit();
+   if(next)showCare(p,next);
+ }));
+}
 function palMenu(p){
  if(st!=1||busy)return;const c=p.get().state;if(Math.hypot(c.x-P.x,c.z-P.z)>4.5){toast('Walk closer to '+palLabel(p)+'.');return}
  if(p.n==='Bimo' && G.story.S.bimoExp){
@@ -794,7 +802,7 @@ function palMenu(p){
  if(scene)return firstMeeting(p,scene);
  photographCompanion(p);
  const m=G.palMenu(p.n);
- if(m.care)return fieldLines(p,[m.text],m.actions[0][0],()=>visitPet(p,m.actions[0][1]));
+ if(m.care)return showCare(p,m);
  const routes=m.actions.filter(([label])=>label.startsWith('Scout '));
  function commands(away){
    closeP();open='commands';
@@ -1066,7 +1074,11 @@ function markAt(t){
  let m=null,label='',y=1.6;const at=(x,z,l='')=>{m={x,z};label=l};
  if(t.pal){const here=PALS.filter(palHere).filter(p=>t.pal=='nearest'||p.n==t.pal);let bd=1e9;for(const p of here){const s=p.get().state,d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;at(s.x,s.z,G.palPen(p.n)?'':p.n.toUpperCase())}}if(!here.length)t={map:0,room:-1,x:0,z:8};else t=null}
  if(t){const tm=t.door?0:t.map,room=t.door?-1:t.room;
-  if(IN==9&&BQ){const e=BI.layout(BQ).exit;at(IX+e[0],IZ+e[1],'EXIT')}
+  if(IN==9&&BQ){
+   const item=t.building===BQ && IOB.find(q=>q.n===t.prop);
+   if(item)at(item.x,item.z);
+   else{const e=BI.layout(BQ).exit;at(IX+e[0],IZ+e[1],'EXIT')}
+  }
   else if(IN>=0){if(tm==0&&room==IN)at(IX+t.x,IZ+t.z);else{const to=tm==0&&room>IN?IN+1:IN-1,e=IO[IN].find(q=>q.t=='g'&&q.to==to);if(e)at(IX+e.dx,IZ+e.dz,to<0?'EXIT':to>IN?'UPSTAIRS':'DOWNSTAIRS')}}
   else if(tm==MAP){
    if(t.door||room>=0){const q=OB.find(q=>q.t=='d');at(q.x,q.z,'STATION')}
@@ -1149,10 +1161,31 @@ const veil=document.createElement('div');veil.style.cssText='position:fixed;inse
 const AZ0=Math.PI/4;let dip=0,view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false,wasHang=false; // view 0: the usual isometric camera, 1: facing the sea (never in between: the building art only suits the first)
 const pv=new T.PerspectiveCamera(52,1,.5,900),tgt=new T.Vector3(),look=new T.Vector3();
 const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between you and the camera
+// Keep both actors above the dialogue. Leave the normal follow target intact
+// so the camera has somewhere stable to return to when the player walks away.
+function frameMeeting(dt){
+ const previous=animalFrame;
+ const pal=talkingTo || approach?.p;
+ const active=pal && MAP===0 && !busy && !calm && palHere(pal);
+ if(active)framedRoom=IN;
+ if(calm || busy || MAP!==0 || framedRoom!==IN)animalFrame=0;
+ else animalFrame+=((active?1:0)-animalFrame)*(1-Math.exp(-5*dt));
+ if(animalFrame<.001)animalFrame=0;
+ if(!animalFrame && !previous)return;
+ if(active){
+   const c=pal.get().state;
+   meetingCenter.set((P.x+c.x)*.5+.5,0,(P.z+c.z)*.5+.5);
+ }
+ const scale=Math.max(1,Math.min(2.15,VH/5.3,VH*innerWidth/innerHeight/4));
+ cam.zoom=1+(scale-1)*animalFrame;
+ cam.updateProjectionMatrix();
+}
+const meetingCenter=new T.Vector3();
 function aim(){ // the isometric camera, a low perspective look south over the water, or one of the overlook's two shots
  if(MAP>=3&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
  tgt.set(cp.x,0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
+ if(animalFrame)tgt.lerp(meetingCenter,animalFrame);
  const D=mix(OFF.length(),29),el=mix(Math.atan(Math.SQRT1_2),.075),h=Math.cos(el)*D;
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
@@ -1194,13 +1227,18 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;const fleeing=G.pursuit();let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){if(fleeing && q.t!=='f')continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
- if(IN===9 && (BQ==='depot'||BQ==='shed') && !open){
+ if(!open && !approach && MAP===0){
+   const f=G.story.S.flags;
+   const caring=f.chapterOne && f.cityCall && G.story.S.taken.includes('tool:crowbar');
    for(const p of PALS){
-     if(!palHere(p)||!meetingLines(p.n,G.story.S.flags))continue;
+     if(!palHere(p))continue;
+     const care=caring && !f['checked'+p.n] && !(p.n==='Bimo' && G.story.S.bimoExp);
+     const meeting=IN===9 && (BQ==='shed'||BQ==='depot') && meetingLines(p.n,f);
+     if(!care&&!meeting)continue;
      const c=p.get().state,d=Math.hypot(c.x-P.x,c.z-P.z);
-     if(d<Math.min(4.5,bd+1)){
-       near={t:'g',pal:p,n:p.n==='Shu'&&G.story.S.flags.bimoOutside?'Pick up cat':'Approach '+palLabel(p)};bd=d;
-     }
+     if(d>=Math.min(care?2.5:4.5,bd+(near?.pal||care?0:1)))continue;
+     const n=care?'Check on '+p.n:meeting.inspect?'Pick up cat':'Approach '+palLabel(p);
+     near={t:'g',pal:p,n};bd=d;
    }
  }
  if(rope)near=null;
@@ -1325,7 +1363,7 @@ function anim(dt,t){
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
- aim();STORM.applyShake(cam,view>0);
+ frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
@@ -1541,7 +1579,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   },delay);
  },
  photographRecord,
- dogDistance:()=>BIMO ? Math.hypot(P.x-BIMO.state.x,P.z-BIMO.state.z) : 0,
+ dogDistance:(x=P.x,z=P.z)=>BIMO ? Math.hypot(x-BIMO.state.x,z-BIMO.state.z) : Infinity,
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=7;for(const a of c){if((a.kind!='bird'&&a.kind!='squirrel'&&a.kind!='frog')||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z);if(d<b){b=d;k=a.kind}}return k},boxes:sol,
  audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
   const now=AC?AC.currentTime:0;
