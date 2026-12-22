@@ -1,3 +1,13 @@
+# EXPERIMENTAL AREA — DO NOT MERGE
+
+> This branch (`experiment/area`) is strictly experimental. It is a sandbox for prototypes, tests, and non-serious experimentation, not production development.
+>
+> **Never merge, push, cherry-pick, or transfer experimental changes into `main`, `feature/env-bundle`, or any other active development branch. Do not open integration pull requests or promote experimental deployments to production. Keep all experimental work isolated on this branch.**
+>
+> These branch-specific rules take precedence over the historical workflow instructions below.
+
+---
+
 # AGENTS.md — start here
 
 > Start with [the current handoff](PROGRESS_STATUS.md). Gameplay through `5148b92` is on `feature/env-bundle`. [Earlier field reviews and capture commands](docs/archive/FIELD_CHECKPOINTS.md) cover the individual maps. Keep the changes local pending review. City to overlook starts on the rope, so capture the overlook from the hub.
