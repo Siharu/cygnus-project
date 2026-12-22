@@ -5,6 +5,7 @@
 // react naturally to rain, wind gusts, lightning flashes, the Drifter, and nearby companions.
 
 import { butterflyActivity } from '../env/climate.js';
+import { birdsMayReturn, stepLocalBirdWeather } from './bird_weather.js';
 import { WOODLAND_ART, WOODLAND_SPEC, woodlandActor, stepWoodland } from './woodland.js';
 const PAL = {
   k: '#0a0a18', g: '#6f9a4a', G: '#466b34', y: '#c9c27a', w: '#f1ead2', b: '#8a6a48', B: '#5b4430',
@@ -258,7 +259,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
     },
     bird(c, dt, e, d) {
       const th = nearestThreat(c, e, d);
-      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && !(e.disturbance > c.returnAt) && !(e.climate?.alarm>.45) && e.rain < .35 && Math.hypot((c.gx ?? c.hx) - e.P.x, (c.gz ?? c.hz) - e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = c.hy || 0; c.state = c.home || 'peck'; } return false; }
+      if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && !(e.disturbance > c.returnAt) && birdsMayReturn(e) && Math.hypot((c.gx ?? c.hx) - e.P.x, (c.gz ?? c.hz) - e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = c.hy || 0; c.state = c.home || 'peck'; } return false; }
       if (c.state == 'ready') { c.next -= dt; frame(c, 3, c.left); if (c.next <= 0) c.state = 'fly'; return true; }
       if (c.state == 'fly') {
         const wPush = Math.max(0, (e.wind || 1) - .8) * .65;
@@ -267,8 +268,8 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
         if (c.k > 3) { c.state = 'gone'; c.gone = rand(22, 45); }
         return true;
       }
-      if (th.d < (c.sr || 5.6) || e.rain > .42 || e.climate?.alarm>.62) {
-        for (const o of list) if (o.kind == 'bird' && o.flock == c.flock && (o.state == 'peck' || o.state == 'perch')) {
+      if (th.d < (c.sr || 5.6)) {
+        for (const o of list) if (o.kind == 'bird' && o.flock == c.flock && !o.roost && (o.state == 'peck' || o.state == 'perch')) {
           const a = Math.atan2((o.gz ?? o.z) - th.z, (o.gx ?? o.x) - th.x) + rand(-.7, .7), v = rand(3.6, 6.2);
           o.state = 'ready'; o.next = rand(.04, .28); o.k = 0; o.vx = Math.cos(a) * v; o.vz = Math.sin(a) * v; o.left = faces(o.vx, o.vz);
         }
@@ -368,14 +369,28 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
   return {
     list, fish,
     counts: list.reduce((n, c) => (n[c.kind] = (n[c.kind] || 0) + 1, n), R ? { fish: fish.length } : {}),
-    setVisible(v) { shown = v; grp.visible = v; },
+    setVisible(v) { if(v&&!shown)for(const c of list)if(c.kind==='bird')c.s.visible=false; shown = v; grp.visible = v; },
     update(t, dt, e) {
       if (!shown) return;
       const P = e.P, tint = e.tint, step = e.hush ? 0 : dt;
       for (const c of list) {
         const d = c.gx === undefined ? dist(c, P.x, P.z) : Math.hypot(c.gx - P.x, c.gz - P.z);
+        // Weather is advanced even for culled birds, so a flock that was
+        // off camera when the storm arrived cannot suddenly launch on entry.
+        const bird=c.kind==='bird';let hd=bird?Math.hypot((c.gx??c.hx)-P.x,(c.gz??c.hz)-P.z):d;
+        if(bird)for(const p of e.pals||[]){const pd=Math.hypot((c.gx??c.hx)-p.x,(c.gz??c.hz)-p.z);if(pd<hd)hd=pd;}
+        const shelter=bird?stepLocalBirdWeather(c,dt,e,{visible:c.s.visible&&d<=40,homeDistance:hd}):null;
+        if(bird){
+          const alpha=shelter?.alpha??1,fade=alpha<.999;
+          const m=c.s.material;
+          // Keep normal pixel cutouts unchanged; only weather fades need
+          // translucent edges, without invisible depth-writing quads.
+          if(m.transparent!==fade){m.transparent=fade;m.alphaTest=fade?.035:.35;m.depthWrite=!fade;m.needsUpdate=true;}
+          m.opacity=alpha;
+        }
         if (d > 40 && c.state != 'gone') { c.s.visible = false; if (c.sh) c.sh.visible = false; continue; }
-        const vis = e.hush ? c.s.visible : STEP[c.kind](c, step, e, d);
+        const vis = shelter?shelter.visible:e.hush ? c.s.visible : STEP[c.kind](c, step, e, d);
+        if(shelter?.visible)frame(c,shelter.frame??0,c.left);
         c.s.visible = vis;
         if (c.sh) c.sh.visible = vis && e.shadows !== false && c.y < 1.6;
         if (!vis) continue;
@@ -384,7 +399,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
         if (c.sh && c.sh.visible) {
           const hFade = Math.max(0, 1 - c.y * .65);
           c.sh.position.set(c.x, gy + .028, c.z);
-          c.sh.material.opacity = .68 * hFade * (e.shade ?? 1);
+          c.sh.material.opacity = .68 * hFade * (e.shade ?? 1) * (shelter?.alpha??1);
         }
         if (c.kind != 'eyes') {
           if (c.kind == 'moth') c.s.material.color.setRGB(1.15, 1, .78);

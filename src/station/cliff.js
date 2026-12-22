@@ -15,6 +15,7 @@ import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_
 import { CLOUD_FIELD_GLSL } from '../env/cloud_field.js';
 import { CLOUD_ALT, CLOUD_UV_SCALE } from '../env/light.js';
 import { ENV } from '../env/env.js';
+import {createSkyFlockWeather,stepSkyFlockWeather} from './bird_weather.js';
 import { createWet } from './wet.js';
 import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
 import { CAT } from './city_catalog.js';
@@ -369,7 +370,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   // a flock crossing under the moon
   const wing = up => tex(canvas(32, 16, g => { g.strokeStyle = '#0b0d1c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(2, up ? 3 : 11); g.quadraticCurveTo(10, up ? 5 : 6, 16, 9); g.quadraticCurveTo(22, up ? 5 : 6, 30, up ? 3 : 11); g.stroke(); }));
   const wings = [wing(true), wing(false)];
-  const birds = Array.from({ length: 9 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wings[0], transparent: true, depthWrite: false, fog: false })); s.userData = { dx: -i * 4.2 + rr(-2, 2), dy: Math.abs(i - 4) * -1.1 + rr(-1, 1), dz: rr(-6, 6), ph: R() * 9 }; s.scale.set(2.6, 1.3, 1); grp.add(s); return s; });
+  let flockWeather=createSkyFlockWeather();
+  const birds = Array.from({ length: 9 }, (_, i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wings[0], transparent: true, depthWrite: false, fog: false })); s.userData = { dx: -i * 4.2 + rr(-2, 2), dy: Math.abs(i - 4) * -1.1 + rr(-1, 1), dz: rr(-6, 6), ph: R() * 9 }; s.scale.set(2.6, 1.3, 1); s.visible=false; grp.add(s); return s; });
   const flies = Array.from({ length: 70 }, () => [rr(-16, 16), rr(.3, 3), rr(1, 17), R() * 9]);   // over the ledge where the drifter walks, so they drift past as you move
   const flyG = new T.BufferGeometry(); flyG.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(flies.length * 3), 3));
   const flyP = new T.Points(flyG, new T.PointsMaterial({ map: radial('220,255,150'), color: 0xffffff, size: .34, transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending })); flyP.frustumCulled = false; grp.add(flyP);
@@ -696,13 +698,13 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
         }
       }
       for (const s of smoke) { const q = s.userData, k = (q.k + t * .022) % 1; s.position.set(q.x + k * k * 26 + Math.sin(k * 9 + q.x) * 2, FLOOR + 9 + k * 42, q.z + 2); s.scale.setScalar(4 + k * 17); s.material.opacity = .5 * Math.sin(k * Math.PI) * (1 - k * .4); }
-      const fx = ((t * 3.4) % 330) - 150;
-      birds.forEach(b => { const q = b.userData; b.position.set(fx + q.dx, 3 + q.dy + Math.sin(t * .6 + q.ph) * .8, -105 + q.dz); b.material.map = wings[Math.sin(t * 6 + q.ph) > .2 ? 0 : 1]; });
+      const flock=stepSkyFlockWeather(flockWeather,t,W);
+      birds.forEach(b => { const q=b.userData; b.visible=flock.alpha>.01; b.material.opacity=flock.alpha; if(!b.visible)return; b.position.set(flock.x+q.dx,3+q.dy-flock.drop+Math.sin(flock.phase*.6+q.ph)*.8,-105+q.dz); b.material.map=wings[Math.sin(flock.phase*6+q.ph)>.2?0:1]; });
       { const p = flyG.attributes.position; flies.forEach(([x, y, z, ph], i) => p.setXYZ(i, x + Math.sin(t * .5 + ph) * 1.2, y + Math.sin(t * .8 + ph * 2) * .5, z + Math.cos(t * .4 + ph) * .9)); p.needsUpdate = true; flyP.material.opacity = .7 + .3 * Math.sin(t * 3); flyP.visible = !c && rain < .3 && day < .55; }
       lantern.material.opacity = (.38 + .1 * Math.sin(t * 9) * Math.sin(t * 5.3)) * Math.max(.2, lampK);
     },
     shadowCasters: shCast,
-    setVisible(v) { grp.visible = v; },
+    setVisible(v) { if(v&&!grp.visible)flockWeather=createSkyFlockWeather(); grp.visible = v; if(!v)birds.forEach(b=>{b.visible=false;}); },
   };
   return API;
 }
