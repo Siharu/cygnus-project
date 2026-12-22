@@ -57,3 +57,16 @@ test('sites reserve space beside the walkable trail, not inside the river or a l
     assert.ok(sites.slice(0,i).every(q=>Math.hypot(q.lx-p.lx,q.lz-p.lz)>=9));
   }
 });
+
+import {createStory,migrate} from '../src/station/story/core.js';
+test('previous experimental harvest notes no longer predict the regrowth date',()=>{
+ const st=createStory();
+ const old='A small harvest here in Silvan. Leave the rest to regrow; return after 3 days. These need cooking first.';
+ st.record({id:'forage-silvan_mushrooms',cat:'Field notes',title:'Woodland mushrooms',text:old});
+ st.record({id:'my-own-note',cat:'Field notes',title:'My note',text:old});
+ st.S.flags['forage:caps-west']=2;
+ const saved=migrate(JSON.parse(JSON.stringify(st.S)));
+ assert.equal(saved.notes.find(n=>n.id==='forage-silvan_mushrooms').text,'A small harvest here in Silvan. Not much ripe today. These need cooking first.');
+ assert.equal(saved.notes.find(n=>n.id==='my-own-note').text,old);
+ assert.equal(forageWait(saved,'caps-west',3),2);
+});

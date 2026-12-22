@@ -527,7 +527,11 @@ export function migrate(s) {
   // asked about retroactively (disposition stays null) except those WNCORE already has.
   out.notes = out.notes.map(n => {
     const id = String(n.id), kind = KEYPRESS_KINDS.includes(n.kind) || n.kind === 'sketch' || n.kind === 'map' ? n.kind : /^husk-/.test(id) ? 'creature' : id === 'figure' ? 'person' : null;
-    return { ...n, kind,
+    // Earlier experimental builds exposed exact regrowth days in generated
+    // notes. Keep the discovery, but remove that forecast from old saves.
+    const legacyForage=/^forage-silvan_(berries|fruit|mushrooms)$/.test(id)&&/^A small harvest here in Silvan\. Leave the rest to regrow; return after \d+ days\./.test(n.text||'');
+    const text=legacyForage?'A small harvest here in Silvan. Not much ripe today.'+(id.endsWith('mushrooms')?' These need cooking first.':''):n.text;
+    return { ...n, kind, ...(legacyForage?{text}:{}),
       disposition: DISPOSITIONS.includes(n.disposition) ? n.disposition : /^(msg-|tx-|radio-)/.test(id) ? 'sent' : null,
       pages: Number.isFinite(n.pages) && n.pages > 0 ? n.pages : pageCost({ kind }) };
   });

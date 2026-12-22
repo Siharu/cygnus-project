@@ -1,3 +1,4 @@
+import { dryTrailSpur, bridgeApproachPoint } from './silvan_trail.js';
 import { groundUniforms } from '../env/ground_air.js';
 // ===== DRIFTER — SILVAN (forest section) =====
 // A separate map, built lazily behind the loading screen the first time the player enters it.
@@ -119,6 +120,21 @@ export async function buildForest(ctx, progress) {
   const nearMicro = (x, z, r = 7.8) => microSpots.some(s => Math.hypot(x - s.lx, z - s.lz) < r || Math.hypot(x - (s.lx + 5.5), z - (s.lz + 5.5)) < 8.5);
   for (const s of microSpots) addPlaced(s.lx, s.lz, 5.2);
   // Reserve little harvest clearings beside the actual trail before planting the forest.
+  const guideSpurs=[];
+  const campSpot=microSpots.find(m=>m.def.id==='silvan_camp');
+  if(campSpot) {
+    const plan=dryTrailSpur(trail,[campSpot.lx,campSpot.lz],riverD);
+    if(plan)guideSpurs.push({ ...plan,label:'FORESTRY CAMP' });
+  }
+  for(const x of [-78,40]){
+    const side=x<BR[0].bx?-1:x<BR[1].bx?1:x<BR[2].bx?-1:1;
+    const plan=dryTrailSpur(trail,[x,zc(x)+side*(hw(x)+1.5)/cs(x)],riverD,13);
+    if(plan)guideSpurs.push({...plan,label:'FISHING BANK'});
+  }
+  const spurDistance=(x,z)=>guideSpurs.reduce((a,{start:[sx,sz],end:[ex,ez],length})=>{
+    const dx=ex-sx,dz=ez-sz,v=Math.max(0,Math.min(1,((x-sx)*dx+(z-sz)*dz)/(length*length)));
+    return Math.min(a,Math.hypot(x-sx-v*dx,z-sz-v*dz));
+  },Infinity);
   const forageSites=resolveForageSites({px:PX,pz:PZ,trailAtX,trailD,riverD,riverCenter:zc,avoid:(x,z)=>nearMicro(x,z,9)||Math.hypot(x-CAIRN.x,z-CAIRN.z)<8||onDeck(x,z,2)});
   for(const s of forageSites){addPlaced(s.lx,s.lz,2.5);addPlaced(s.ix,s.iz,1.5);}
 
@@ -128,7 +144,7 @@ export async function buildForest(ctx, progress) {
     for (let k = 0; k < 40000 && n < 820; k++) {
       const x = rr(-FX, FX), z = rr(-FZ, FZ), play = Math.abs(x) < PX + 8 && Math.abs(z) < PZ + 6;
       if (RN() > (play ? .08 + .92 * sm(.4, .58, dens(x, z)) : .95)) continue;
-      if (riverD(x, z) < 3.4 || trailD(x, z) < 6.2 || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || nearMicro(x, z, 7.8) || !free(x, z, 3.1)) continue;
+      if (riverD(x, z) < 3.4 || (trailD(x, z) < 6.2 || spurDistance(x,z)<2.35) || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || nearMicro(x, z, 7.8) || !free(x, z, 3.1)) continue;
       const t = pick(TREES); put(t[0], x, z, t[1] * rr(.74, .98), { r: .55, sp: 3.1, sh: t[2], sa: .5 }); n++;
       if (k % 400 == 0) await slice();
     } }
@@ -139,7 +155,7 @@ export async function buildForest(ctx, progress) {
     for (let k = 0; k < 30000 && n < 620; k++) {
       const x = rr(-FX, FX), z = rr(-FZ, FZ), d = dens(x, z);
       if (RN() > .18 + .6 * sm(.36, .55, d)) continue;
-      if (riverD(x, z) < 1.4 || trailD(x, z) < 2.8 || !free(x, z, 1.4)) continue;
+      if (riverD(x, z) < 1.4 || (trailD(x, z) < 3.1 || spurDistance(x,z)<1.1) || !free(x, z, 1.4)) continue;
       const b = pick(BUSH); put(b[0], x, z, b[1] * rr(.85, 1.2), { r: .7, sp: 1.4, sh: .22, sa: .35 }); n++;
       if (k % 400 == 0) await slice();
     } }
@@ -149,7 +165,7 @@ export async function buildForest(ctx, progress) {
   { let n = 0;
     for (let k = 0; k < 30000 && n < 1000; k++) {
       const x = rr(-FX + 4, FX - 4), z = rr(-FZ + 4, FZ - 4), d = dens(x, z);
-      if (riverD(x, z) < .9 || trailD(x, z) < 1.7 || !free(x, z, .9)) continue;
+      if (riverD(x, z) < .9 || (trailD(x, z) < 2.0 || spurDistance(x,z)<.68) || !free(x, z, .9)) continue;
       const g = d < .42 && RN() < .5 ? pick(FLOWER) : pick(PLANT);
       put(g[0], x, z, g[1] * rr(.8, 1.25), { sp: 1.0 }); n++;
       if (k % 500 == 0) await slice();
@@ -162,7 +178,7 @@ export async function buildForest(ctx, progress) {
     for (const s of [-1, 1]) {
       if (RN() < .22) continue;
       const off = h + rr(-.4, 1.7), px = x + nx * s * off, pz = c + nz * s * off;
-      if (trailD(px, pz) < 1.7 || onDeck(px, pz, 1.5)) continue;
+      if ((trailD(px, pz) < 2.0 || spurDistance(px,pz)<.68) || onDeck(px, pz, 1.5)) continue;
       put(pick(['fol_marsh_reeds', 'fol_cattails', 'fol_cattails', 'fol_tall_wild_grass']), px, pz, rr(3.2, 4.8), { sp: 1.0 });
     }
     if (x % 3 < 1.4 && RN() < .5) {   // a stone sitting in the shallows
@@ -234,6 +250,41 @@ export async function buildForest(ctx, progress) {
   // ---------- trail markers: a small amber lamp every few paces, from the cairn to the wet road ----------
   const marks = new T.Group(); sc.add(marks);
   const microLandmarks = buildSilvanLandmarks({ T, grp: marks, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced, spots: microSpots });
+  // Paint on old timber, using the same muted station palette. Camera-facing
+  // letters stay legible in the native isometric view without map HUD overlays.
+  const postWood=new T.MeshLambertMaterial({color:0x524132});
+  const postGeo=new T.BoxGeometry(.15,1.6,.15);
+  function trailSign(x,z,label,arrow){
+    const post=new T.Mesh(postGeo,postWood);
+    post.position.set(OX+x,.8,OZ+z);marks.add(post);
+    const cv=document.createElement('canvas');cv.width=240;cv.height=55;
+    const g=cv.getContext('2d');
+    g.fillStyle='#30271f';g.fillRect(4,3,232,49);
+    g.fillStyle='#65533b';g.fillRect(7,7,226,40);
+    for(let n=0;n<14;n++){
+      g.fillStyle=n%2?'#594830':'#756147';g.fillRect(9,8+((n*7)%37),210-(n*8)%80,1);
+    }
+    g.fillStyle='#c6b585';g.font='bold 21px monospace';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(label,120,28,177);
+    g.lineWidth=2;g.strokeStyle='#d9bd7c';g.beginPath();
+    if(arrow){const ax=arrow<0?21:219;g.moveTo(ax-arrow*9,28);g.lineTo(ax,28);g.moveTo(ax-arrow*4,22);g.lineTo(ax,28);g.lineTo(ax-arrow*4,34);g.stroke();}
+    const tx=new T.CanvasTexture(cv);tx.magFilter=T.NearestFilter;
+    const panel=new T.Sprite(new T.SpriteMaterial({map:tx,alphaTest:.5,fog:true}));
+    panel.position.set(OX+x,1.65,OZ+z);panel.scale.set(3.18,.73,1);marks.add(panel);
+  }
+  const arrow=(a,b)=>Math.sign((b[0]-a[0])-(b[1]-a[1]))||1;
+  for(const b of BR)for(const side of [-1,1]){
+    const p=bridgeApproachPoint(b,side,b.half+2.45,2.45),toward=[b.cx,b.cz];
+    trailSign(...p,'CROSSING',arrow(p,toward));
+  }
+  const head=trailAtX(-110),tail=trailAtX(108);
+  trailSign(head[0],head[1]-2.8,'RIVER TRAIL',arrow(head,trailAtX(-100)));
+  trailSign(head[0]-3.1,head[1]+2.8,'MEADOW / STATION',arrow(head,[CAIRN.x,CAIRN.z]));
+  trailSign(tail[0],tail[1]+2.8,'RAIN ROAD',arrow(tail,trailAtX(116)));
+  for(const {start,end,label,length} of guideSpurs){
+    const dx=(end[0]-start[0])/length,dz=(end[1]-start[1])/length;
+    trailSign(start[0]+dx*2.3-dz*.9,start[1]+dz*2.3+dx*.9,label,arrow(start,end));
+  }
   let trailGlowM = null, trailPoolM = null;
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.18, 'rgba(255,170,80,.75)'); gr.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -270,10 +321,14 @@ export async function buildForest(ctx, progress) {
   // trail mask (soft edges via stacked strokes)
   const mk = document.createElement('canvas'); mk.width = W; mk.height = H; const mg = mk.getContext('2d');
   mg.lineJoin = mg.lineCap = 'round';
-  for (const [w, a] of [[4.4, .16], [3.6, .26], [2.9, .4], [2.2, .6], [1.6, .8]]) {
+  for (const [w, a] of [[5.9, .13], [4.9, .23], [4.05, .40], [3.15, .62], [2.35, .84]]) {
     mg.strokeStyle = `rgba(255,255,255,${a})`; mg.lineWidth = w * GPX; mg.beginPath();
-    trail.forEach((p, i) => { const X = px(p[0]), Z = pz(p[1]); if (!i) mg.moveTo(X, Z); else { const q = trail[i - 1]; mg.quadraticCurveTo(px(q[0]), pz(q[1]), (px(q[0]) + X) / 2, (pz(q[1]) + Z) / 2); } });
+    trail.forEach((p, i) => { const X = px(p[0]), Z = pz(p[1]); if (!i) mg.moveTo(X, Z); else mg.lineTo(X,Z); });
     mg.stroke();
+  }
+  for(const {start,end} of guideSpurs)for(const [w,a] of [[2.7,.15],[1.95,.28],[1.30,.51]]){
+    mg.strokeStyle=`rgba(255,255,255,${a})`;mg.lineWidth=w*GPX;mg.beginPath();
+    mg.moveTo(px(start[0]),pz(start[1]));mg.lineTo(px(end[0]),pz(end[1]));mg.stroke();
   }
   const TM = mg.getImageData(0, 0, W, H).data;
 
@@ -304,12 +359,12 @@ export async function buildForest(ctx, progress) {
       const pn = FP[k0] * w00 + FP[k0 + 1] * w10 + FP[k1] * w01 + FP[k1 + 1] * w11, tn = FT[k0] * w00 + FT[k0 + 1] * w10 + FT[k1] * w01 + FT[k1 + 1] * w11;
       const d = Math.abs(lz - colZ[X]) * colC[X] - colH[X];
       const wb = d < 8 ? 1 - sm(.1, 3.2 + (pn - .5) * 3.4, d) : 0;
-      const wt = TM[(Y * W + X) * 4 + 3] / 255 * .94;
+      const wt = TM[(Y * W + X) * 4 + 3] / 255;
       const wp = sm(.64, .76, pn) * .6;
       const ws = Math.max(wb, wt, wp);
       samp(TG, VGg, cx, cz, tx, tz, hn, ha, vn, va); let R = sr, G = sg, B = sb;
       if (ws > .004) { samp(TS, VGs, cx, cz, tx, tz, hn, ha, vn, va); R += (sr - R) * ws; G += (sg - G) * ws; B += (sb - B) * ws; }
-      let m = .84 + .3 * tn; if (d < 1.4) m *= .7 + .3 * sm(-.6, 1.4, d);
+      let m = .84 + .3 * tn + .10 * wt; if (d < 1.4) m *= .7 + .3 * sm(-.6, 1.4, d);
       const o = (Y * W + X) * 4; od[o] = R * m; od[o + 1] = G * m; od[o + 2] = B * m; od[o + 3] = 255;
     }
     if (Y % 8 == 0) { await slice(); if (Y % 96 == 0) progress(.5 + .33 * Y / H, 'Laying the ground…'); }
@@ -439,7 +494,7 @@ void main(){
       for (let z = -L / 2 + .3; z <= L / 2; z += 1.6) box(G, .12, 1.05, .12, s * 1.5, .3, z, mDark);
     }
     for (const sx of [-1.25, 1.25]) for (const sz of [-1, 1]) box(G, .26, 1.3, .26, sx, -.9, sz * (L / 2 - .9), mDark);
-    for (const e of [-1, 1]) { box(G, 3.0, .08, 1.28, 0, .15, e * (L / 2 + .55), mWood, e * Math.atan2(.3, 1.2), 0, 0); }
+    for (const e of [-1, 1]) { box(G, 3.35, .09, 1.45, 0, .15, e * (L / 2 + .61), mWood, e * Math.atan2(.3, 1.45), 0, 0); }
     for (const e of [-1, 1]) { const lx = 1.75, lz = e * (L / 2 - .3); const wx = OX + b.cx + b.tx * lx + b.nx * lz, wz = OZ + b.cz + b.tz * lx + b.nz * lz; lantern(G, lx, lz, wx, wz); }
   }
   { const lx = CAIRN.x + 1.6, lz = CAIRN.z + .3; lantern(grp, OX + lx, OZ + lz, OX + lx, OZ + lz); }
@@ -542,7 +597,7 @@ void main(){
       microLandmarks.update(t);
     },
     stats: { sprites: null, ground: [W, H], bridges: BR.map(b => +b.bx.toFixed(1)) },
-    _debug: { zc, hw, riverD, trail, BR }
+    _debug: { zc, hw, riverD, trail, BR, guideSpurs }
   };
   await report(1, 'Ready.');
   return api;

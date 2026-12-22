@@ -78,7 +78,7 @@ export function createCompass({ T, cam, ctx }) {
       if (Math.hypot(dx, dy) < .5) { dx = 0; dy = -1; }
       draw((bearing(t.x - P.x, t.z - P.z) + (ctx.turn?.() || 0)) % 360);
       mark.classList.remove('hide');
-      label.textContent = t.final ? name : t.label; distEl.textContent = Math.round(d) + 'm';
+      label.textContent = t.final ? name : t.label; distEl.textContent = Math.round(t.distance ?? d) + 'm' + (!t.final && t.distance != null ? ' · ' + name.split(' · ')[0] : '');
       const on = Math.abs(b.x) < .85 && Math.abs(b.y) < .8;
       mark.classList.toggle('at', on);
       const hw = mark.offsetWidth / 2, hh = mark.offsetHeight / 2;

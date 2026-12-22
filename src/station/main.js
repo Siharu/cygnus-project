@@ -27,6 +27,7 @@ import { HUB } from './interiors_hub_layout.js';
 import { createCritters } from './critters.js';
 import { roofPerches, footCirc } from './perches.js';
 import { createCompass } from './compass.js';
+import { createSilvanNavigator } from './silvan_navigation.js';
 import { createWeather } from './weather.js';
 import { createLighting } from './lighting.js';
 import { moisture } from '../env/moisture.js';
@@ -1075,12 +1076,28 @@ const CITY_NOTES=13; // examine points in city_layout.js and city_expand.js (che
 const isNote=q=>q.t=='n';
 const TOTAL=OB.filter(q=>!q.t||q.t=='b').length+IO.flat().filter(isNote).length+Object.values(HUB.ROOMS).flatMap(r=>r.io).filter(isNote).length+SILVAN_NOTES+CITY_NOTES;
 // ---------- 7b2. field compass + waypoint (src/station/compass.js) ----------
+let silvanNav=null,silvanNavWorld=null;
+function silvanPoint(target,label='',final=true){
+ if(!FST||!target)return null;
+ if(silvanNavWorld!==FST){
+  const b=FST.bounds,origin={x:(b.x0+b.x1)/2,z:(b.z0+b.z1)/2};
+  silvanNav=createSilvanNavigator({terrain:FST._debug,origin,circles:circ,bounds:b});silvanNavWorld=FST;
+ }
+ const r=silvanNav?.route(P,{x:target.x,z:target.z,label});
+ if(!r)return null;
+ return r.final?{...r,label,final}:r;
+}
 function destinations(){
  const out=[],GRP='WNCORE STATION 01';
  OB.forEach((q,i)=>{if(q.t=='x'||q.t=='f')return;const n=q.t=='d'?'Relay station':q.n=='Road blockade'?(q.x<0?'West':'East')+' road blockade':q.src||q.n;out.push({id:'s'+i,group:GRP,name:n,map:0,x:q.x,z:q.z})});
  // Silvan's landmarks are listed once the forest has been visited; before that only its trail marker
- out.push({id:'silvan',group:'SILVAN',name:'Silvan trail marker',map:1,x:FST&&FST.cairn.x,z:FST&&FST.cairn.z});
- FOB.forEach((q,i)=>{if(!q.t||q.to==5)out.push({id:'f'+i,group:'SILVAN',name:q.to==5?'Wet road (way on)':q.n,map:1,x:q.x,z:q.z})});
+ out.push({id:'silvan',group:'SILVAN',name:'West entrance · meadow trail',map:1,x:FST&&FST.cairn.x,z:FST&&FST.cairn.z});
+ FOB.forEach((q,i)=>{
+  if(!q.t||q.to===5||q.resource==='fish'){
+   const name=q.to===5?'East exit · Wet Road':q.resource==='fish'?(q.x<FST.cairn.x+120?'Fishing bank · west':'Fishing pool · east'):q.n;
+   out.push({id:'f'+i,group:'SILVAN',name,map:1,x:q.x,z:q.z});
+  }
+ });
  if(RR)out.push({id:'rainCabin',group:'RAIN ROAD',name:'Lit road shelter',map:5,...CABIN.entrance});
  if(!G||G.story.placeState('city')=='unknown')return out;
  out.push({id:'city',group:'???',name:'??? city limits',map:2,x:CITY&&CITY.sign.x,z:CITY&&CITY.sign.z});
@@ -1091,11 +1108,15 @@ function route(id){
  const via=(x,z,label)=>({x,z,label,final:false});
  if(IN==9&&BQ){const e=BI.layout(BQ).exit;return via(IX+e[0],IZ+e[1],'ROOM EXIT')}
  if(IN>=0){const e=IO[IN].find(q=>q.t=='g'&&q.to<IN);return via(IX+e.dx,IZ+e.dz,IN?'STAIRS DOWN':'STATION EXIT')}
+ if(MAP===1&&FST){
+  if(w.map===1)return silvanPoint(w,w.name,true);
+  const exit=w.map===5?FOB.find(e=>e.to===5):FST.cairn;
+  return silvanPoint(exit,w.map===5?'EAST EXIT · WET ROAD':'WEST EXIT · MEADOW',false);
+ }
  if(w.map==MAP)return{x:w.x,z:w.z,label:w.name,final:true};
  if(MAP==0)return w.map==2?via(CG.x,CG.z,'UNMARKED ROAD'):via(TH.x,TH.z,'SILVAN ENTRANCE');
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const forest=w.map==1||w.map==5,q=FIELD.objects[forest?1:0];return via(q.x,q.z,forest?'FOREST TRAIL':'BACK TO STATION')}
- if(MAP==1&&w.map==5){const q=FOB.find(e=>e.to===5);if(q)return via(q.x,q.z,'WET ROAD')}
  if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
@@ -1109,6 +1130,11 @@ function markAt(t){
    else{const e=BI.layout(BQ).exit;at(IX+e[0],IZ+e[1],'EXIT')}
   }
   else if(IN>=0){if(tm==0&&room==IN)at(IX+t.x,IZ+t.z);else{const to=tm==0&&room>IN?IN+1:IN-1,e=IO[IN].find(q=>q.t=='g'&&q.to==to);if(e)at(IX+e.dx,IZ+e.dz,to<0?'EXIT':to>IN?'UPSTAIRS':'DOWNSTAIRS')}}
+  else if(MAP===1&&FST&&(tm!==1||Number.isFinite(t.x))){
+   const goal=tm===1?{x:t.x,z:t.z}:tm===5?FOB.find(q=>q.to===5):FST.cairn;
+   const p=silvanPoint(goal,tm===1?'':tm===5?'WET ROAD':'MEADOW EXIT',tm===1);
+   if(p){at(p.x,p.z,p.label);m.routeDistance=p.distance;}
+  }
   else if(tm==MAP){
    if(t.door||room>=0){const q=OB.find(q=>q.t=='d');at(q.x,q.z,'STATION')}
    else if(t.nearest){let bd=1e9;for(const q of zone(2).notes){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;at(q.x,q.z,'EXAMINE')}}}
@@ -1122,7 +1148,7 @@ function markAt(t){
   else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
  if(!m)return null;
  const gy=IN<0?(MAP==1&&FST?FST.elev(m.x,m.z):hill()?hill().elev(m.x,m.z):0):0;pa.set(m.x,gy+y,m.z).project(cam);
- return{x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(Math.hypot(m.x-P.x,m.z-P.z)),label}}
+ return{x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(m.routeDistance??Math.hypot(m.x-P.x,m.z-P.z)),label}}
 const NAV=createCompass({T,cam,ctx:{turn:()=>MAP==3?180:0,list:destinations,route,toast,close:closeP,isOpen:()=>open=='w',
  panel:html=>{if(st!=1||busy)return false;closeP();open='w';const p=$('pn');p.classList.remove('hide','log');p.innerHTML=html;return true}}});
 // ---------- 7c. SECTION TRAVEL: station <-> forest / city behind a loading screen ----------

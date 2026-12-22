@@ -164,7 +164,7 @@ export function createGame(api) {
       if(q.resource==='fish')return fishing.cast?.bitten?'Reel in the fish':fishing.cast?'Wait for a bite':'Cast the fishing line';
       if(q.resource==='forage'){
         const type=forageType(q.forageId), wait=forageWait(S(),q.forageId,resourceDay());
-        return wait?'Picked clean · '+wait+' day'+(wait===1?'':'s')+' to regrow':'Gather '+type.label.toLowerCase();
+        return wait?'Nothing to gather':'Gather '+type.label.toLowerCase();
       }
       if(q.resource==='stove')return 'Prepare a meal';
       return traceAction(S(), q.id) || (q.shift || q.kind === 'obs' ? q.n : 'Use: ' + q.n);
@@ -176,10 +176,10 @@ export function createGame(api) {
         const out=claimForage(s,q.forageId,resourceDay(),gathered);
         if(out.status==='taken'){
           api.resourceGesture?.(q,'gather');api.sfx('rustle',.43);
-          api.toast('Gathered '+out.def.n.toLowerCase()+'. This patch needs '+out.wait+' days to regrow.');
+          api.toast('Gathered '+out.def.n.toLowerCase()+'.');
           const type=forageType(q.forageId);
-          if(!s.notes.some(n=>n.id==='forage-'+type.id))story.record({id:'forage-'+type.id,cat:'Field notes',title:type.label,text:'A small harvest here in Silvan. Leave the rest to regrow; return after '+type.days+' days.'+(type.id==='silvan_mushrooms'?' These need cooking first.':''),source:'My own observation',status:'observed',location:'silvan'});
-        }else if(out.status==='empty')api.toast('Already picked clean. I’ll give it '+out.wait+' more day'+(out.wait===1?'':'s')+'.');
+          if(!s.notes.some(n=>n.id==='forage-'+type.id))story.record({id:'forage-'+type.id,cat:'Field notes',title:type.label,text:'A small harvest here in Silvan. Not much ripe today.'+(type.id==='silvan_mushrooms'?' These need cooking first.':''),source:'My own observation',status:'observed',location:'silvan'});
+        }else if(out.status==='empty')api.toast('Nothing ready to gather here.');
         else if(out.status==='full')api.toast('The bag is full. Leave something behind first.');
         return true;
       }
