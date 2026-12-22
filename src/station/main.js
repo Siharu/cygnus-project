@@ -61,6 +61,7 @@ import { createNavCache } from '../../assets/companion/nav.js';
 import { createGame } from './story/game.js';
 import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
+import { buildArrivalSet } from './arrival_set.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
 import { picture } from './morning_art.js';
 import { poseAt, poseTexture } from './drifter_poses.js';
@@ -1365,7 +1366,7 @@ function aim(){ // the isometric camera, a low perspective look south over the w
 // camera. Reuse the map sky dome when the opening puts us at eye level.
 function makeArrivalSky(){
  const u=createSkyUniforms(T),sky=createSky(T,u);sky.visible=false;sc.add(sky);
- return {show(camera,t){syncSkyUniforms(u,TOD,WX,t,sc.fog.color);sky.rotation.y=ENV.sky.yaw;sky.position.copy(camera.position);sky.visible=true;},
+ return {object:sky,show(camera,t){syncSkyUniforms(u,TOD,WX,t,sc.fog.color);sky.rotation.y=ENV.sky.yaw;sky.position.copy(camera.position);sky.visible=true;},
   hide(){sky.visible=false;},dispose(){sc.remove(sky);sky.geometry.dispose();sky.material.dispose();}};
 }
 function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=lowCamera(MAP)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.zoom=1+(REACTION_ZOOM-1)*reactionFrame;pv.updateProjectionMatrix();
@@ -1865,7 +1866,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   _h.tpr=null;
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
- arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky},()=>{CINE=null;done()});return CINE.skip},
+ arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>buildArrivalSet({T,ground,images:IM,buildings:BLD,trees:SPR.map(o=>o.userData),depot:depotMesh,cottage:cottageMesh})},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){approach=motion=null;crouch=0;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map!==MAP)await travel(q.map);
   const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
@@ -1943,7 +1944,7 @@ function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&se
  if(st==1&&G.ui.screen!='map')upd(dt);
  anim(dt,now/1000);
  impact.sync(setCfg,calm);
- if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
+ if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov())ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
 window.__W={get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();

@@ -75,8 +75,18 @@ export function arrivalFrame(t, drop, station, calm = false, f = flight(t)) {
 // showing its very large transparent quad inside the first-person lens
 // would obscure the whole screen. The two skids stay above us after landing.
 function createDoorwayRig(T) {
-  const g = new T.Group(), mat = new T.MeshStandardMaterial({ color: 0x394036, roughness: .82, metalness: .18, transparent:true, depthWrite:false });
-  const trim = new T.MeshStandardMaterial({ color: 0x75634a, roughness: .78, transparent:true, depthWrite:false });
+  const g = new T.Group(), textures=[];
+  const metalTex=(base)=>{
+    const data=new Uint8Array(64*64*4);
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      const n=(Math.sin((x>>2)*93.7+(y>>2)*57.1)*13758.54)%1,shade=n*14+(x%12===0?6:0)+(y%21===0?-9:0),i=(y*64+x)*4;
+      for(let k=0;k<3;k++)data[i+k]=Math.max(0,Math.min(255,base[k]+shade));data[i+3]=255;
+    }
+    const tx=new T.DataTexture(data,64,64,T.RGBAFormat);tx.colorSpace=T.SRGBColorSpace;tx.magFilter=T.NearestFilter;tx.minFilter=T.LinearFilter;tx.needsUpdate=true;textures.push(tx);return tx;
+  };
+  const mat = new T.MeshStandardMaterial({ map:metalTex([77,83,66]), roughness: .82, metalness: .18, transparent:true, depthWrite:false });
+  const trim = new T.MeshStandardMaterial({ map:metalTex([130,111,79]), roughness: .78, transparent:true, depthWrite:false });
+  const rubber = new T.MeshStandardMaterial({ map:metalTex([57,58,52]), roughness:.96, transparent:true,depthWrite:false });
   const geometries = [];
   const part = (x,y,z,w,h,d,m=mat) => {
     const geo = new T.BoxGeometry(w,h,d); geometries.push(geo);
@@ -87,10 +97,20 @@ function createDoorwayRig(T) {
     part(2.16,-1.88,z,.42,.12,.15).rotation.z=.58;
     for(const x of [-.76,1.1]) part(x,-1.58,z,.11,.84,.16).rotation.x=z>0?-.24:.24;
   }
-  for(const x of [-.76,1.1])part(x,-1.94,0,.12,.12,2.34);
-  part(-.2,-1.02,.85,1.7,.075,.22,trim); // doorway threshold
+  for(const x of [-1.25,1.1])part(x,-1.94,0,.095,.10,2.34);
+  part(-.2,-1.22,.88,1.7,.075,.23,trim); // worn doorway threshold
+  // Floor plate and seat behind the observer; the head is already leaning
+  // out, so only the peripheral sill/frame enters the shot.
+  part(-.77,-1.36,1.47,2.38,.095,.98,mat);
+  for(let i=0;i<10;i++)part(-1.82+i*.24,-1.30,1.47,.065,.028,.91,rubber);
+  part(-1.78,-.27,1.02,.13,1.97,.14,mat);
+  part(.78,-.27,1.02,.13,1.97,.14,mat);
+  part(-.5,.70,1.02,2.70,.14,.18,trim);
+  part(-1.57,-.87,1.70,.54,.15,.49,rubber);
+  part(-1.57,-.42,1.91,.54,.79,.11,rubber);
+  for(const x of [-1.60,-1.15,-.70,-.25,.20,.65])part(x,-1.17,.94,.055,.025,.055,trim); // sill fasteners
   g.name='arrival doorway rig'; g.rotation.y=.62; g.visible=false;
-  return { group:g, opacity(value){mat.opacity=trim.opacity=value;}, dispose:()=>{geometries.forEach(o=>o.dispose()); mat.dispose(); trim.dispose();} };
+  return { group:g, opacity(value){mat.opacity=trim.opacity=rubber.opacity=value;}, dispose:()=>{geometries.forEach(o=>o.dispose()); textures.forEach(o=>o.dispose()); mat.dispose(); trim.dispose(); rubber.dispose();} };
 }
 
 export function playIntro(w, done) {
@@ -101,8 +121,19 @@ export function playIntro(w, done) {
   const rig = createDoorwayRig(T); sc.add(rig.group);
   const povLens = new T.PerspectiveCamera(64,1,.12,900);
   const povSky = !w.calm ? w.makeSky?.() : null;
+  const povSet = !w.calm ? w.makeSet?.() : null;
+  if(povSet)sc.add(povSet.group);
   let pov = arrivalFrame(0, drop, station, w.calm);
-  const rope = new T.Mesh(new T.CylinderGeometry(.035, .035, 1, 4), new T.MeshBasicMaterial({ color: 0x9a907c, fog: true }));
+  // A real cylindrical, braided rope: the near perspective lens no
+  // longer exposes the four flat faces of the old distant rope.
+  const ropePixels=new Uint8Array(32*128*4);
+  for(let y=0;y<128;y++)for(let x=0;x<32;x++){
+    const i=(y*32+x)*4,twist=Math.sin((x*.55+y*.29))*.5+.5,grain=Math.sin(x*73.7+y*117.1)*5;
+    ropePixels[i]=104+twist*38+grain;ropePixels[i+1]=89+twist*35+grain;ropePixels[i+2]=66+twist*28+grain;ropePixels[i+3]=255;
+  }
+  const ropeTex=new T.DataTexture(ropePixels,32,128,T.RGBAFormat);
+  ropeTex.colorSpace=T.SRGBColorSpace;ropeTex.magFilter=T.NearestFilter;ropeTex.minFilter=T.LinearFilter;ropeTex.wrapS=ropeTex.wrapT=T.RepeatWrapping;ropeTex.repeat.set(1,9);ropeTex.needsUpdate=true;
+  const rope = new T.Mesh(new T.CylinderGeometry(.035, .035, 1, 12), new T.MeshStandardMaterial({map:ropeTex,roughness:.93,emissive:0x32271b,emissiveIntensity:.23,fog:true}));
   rope.visible = false; sc.add(rope);
 
   // Sweep the road, then settle just ahead of the landing point.
@@ -168,7 +199,8 @@ export function playIntro(w, done) {
     sc.remove(shaft,flare); shaft.geometry.dispose(); shaft.material.dispose(); flare.material.dispose();
     beam.material.map.dispose(); beam.material.dispose(); beam.geometry.dispose();
     sc.remove(heli.sprite, heli.shadow, rope, dust, beam, rig.group); heli.dispose(); rig.dispose(); povSky?.dispose();
-    rope.geometry.dispose(); rope.material.dispose(); geo.dispose(); dust.material.dispose();
+    if(povSet){sc.remove(povSet.group);povSet.dispose();}
+    rope.geometry.dispose(); rope.material.dispose(); ropeTex.dispose(); geo.dispose(); dust.material.dispose();
     cam.userData.sea = false; cam.zoom = 1; cam.updateProjectionMatrix();
     P.x = drop.x; P.z = drop.z; P.vx = P.vz = 0;
     cp.x = drop.x - bias; cp.z = drop.z - bias;
@@ -206,6 +238,7 @@ export function playIntro(w, done) {
     shaft.scale.y=delta.length();
     shaft.quaternion.setFromUnitVectors(axis,delta.normalize());
     shaft.material.uniforms.power.value=beam.material.opacity;
+    povSet?.light(flare.position,beam.position,beam.material.opacity);
     setWash(hx, hz, 21, wsh);
     const range = Math.hypot(f.x, f.y - HOVER, f.z);
     const level = lerp(.23 + .14*ease(t/8), Math.max(0, 1-range/38), ease((t-T_CUT+1)/3));
@@ -305,5 +338,10 @@ export function playIntro(w, done) {
     cam.projectionMatrixInverse.copy(povLens.projectionMatrixInverse);
     cam.userData.sea = true; cam.updateMatrixWorld(true); povSky?.show(cam,t); return true;
   }
-  return { update, skip, applyCamera, firstPerson: () => !ended && pov.perspective, inFlight: () => !ended && t < T_CUT, renderApproach: () => heli.renderApproach(t,innerWidth/innerHeight,w.calm) };
+  function renderPov() {
+    if(ended||!pov.perspective||!povSet)return false;
+    povSet.render(sc,[povSky?.object,rig.group,rope,dust,...(w.weatherMeshes?.()||[])],()=>ren.render(sc,cam));
+    return true;
+  }
+  return { update, skip, applyCamera, renderPov, firstPerson: () => !ended && pov.perspective, inFlight: () => !ended && t < T_CUT, renderApproach: () => heli.renderApproach(t,innerWidth/innerHeight,w.calm) };
 }
