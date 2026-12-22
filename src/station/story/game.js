@@ -31,7 +31,7 @@ export function createGame(api) {
   // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
   const PREFS = 'drifter.settings';
   const readPrefs = () => { try { const p = JSON.parse(storage.getItem(PREFS)); return p && typeof p === 'object' ? p : null; } catch { return null; } };
-  let ui = null, radio = null, dirty = false, loading = false;
+  let ui = null, radio = null, dirty = false, loading = false, restoreFailed = false;
   const calls = []; let callAt = 0; // important transmissions waiting to be put on screen (this session only; never saved)
   const story = createStory(fresh(), (name, data) => {
     if (!ui || loading) return;
@@ -613,7 +613,7 @@ export function createGame(api) {
       }
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
-      if (dirty && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.autosaved(); }
+      if (dirty && !loading && !restoreFailed && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.autosaved(); }
       const hush = performance.now() < revealAt; // quiet opening and private reaction beats stay clean
       const focused = f.chapterOne && a.map===2 && !f.escaped && (f.sighted || f.encounter);
       const tools = unlocks(S()), qs = openQuestions(S());
@@ -723,9 +723,24 @@ export function createGame(api) {
       const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
       const prefs = readPrefs();
       if (!st) story.flag('chapterOne');
-      if (st) { loading = true; story.load(st);
-        for (const m of S().msgs) if (!m.read && (m.id.startsWith('hq_missing') || m.id.startsWith('erina'))) calls.push(m.id);
-        if (prefs) Object.assign(S().settings, cloneSettings(prefs)); game.savePrefs(); game.applySettings(); if (st.weather) api.weather?.load?.(st.weather); if (st.time) api.tod?.load?.(st.time); await api.restore(st); loading = false; ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.'); }
+      if (st) {
+        loading = true;
+        try {
+          story.load(st);
+          for (const m of S().msgs) if (!m.read && (m.id.startsWith('hq_missing') || m.id.startsWith('erina'))) calls.push(m.id);
+          if (prefs) Object.assign(S().settings, cloneSettings(prefs));
+          game.savePrefs(); game.applySettings();
+          if (st.weather) api.weather?.load?.(st.weather);
+          if (st.time) api.tod?.load?.(st.time);
+          if (await api.restore(st) === false) throw new Error('Saved section unavailable');
+          ui.notify(damaged ? 'Autosave damaged. Recovered the previous one.' : 'Loaded.');
+        } catch (err) {
+          console.warn('Save restore failed', err);
+          // Keep the original save safe if an offline asset or map fails to load.
+          restoreFailed = true; dirty = false;
+          ui.notify('Could not restore the saved location. Autosave paused; reload once the game files are available.');
+        } finally { loading = false; }
+      }
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
       else if (!/[?&]nointro/.test(location.search)) { try { introEnd = api.arrival(() => { introEnd = null; arrive(); }); } catch (err) { console.warn('arrival', err); document.body.classList.remove('cine'); introEnd = null; arrive(); } }
       else arrive();

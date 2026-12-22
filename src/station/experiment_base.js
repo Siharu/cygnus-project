@@ -262,8 +262,8 @@ void main(){
       }
       o.x=x+O;o.z=z+O;
     },
-    update(t,cam,W,tod,fog=null){
-      glass.update(t,W,tod,fog);
+    update(t,cam,W,tod,fog=null,lighting=null){
+      glass.update(t,W,tod,fog,lighting);
       u.time.value=t;u.wet.value=W.wet??W.rain??0;u.rain.value=W.rain??0;
       u.day.value=(tod?.daylight??.75)*(1-.33*(W.cloud??0));
       u.flash.value=W.flash??0;

@@ -798,6 +798,8 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
   if (!T || !group || !desc) return null;
   const A = getSharedAssets(T);
   const wins = Array.isArray(desc.windows) ? desc.windows : [];
+  // r187 double-sided transparent materials otherwise draw back and front
+  // faces separately. These planar cards need only one pass, like r128.
   // Floor and wall art do not write depth. Keep depth testing on these
   // transparent overlays so opaque furniture and the player still occlude them.
   const winRigs = [];
@@ -828,6 +830,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
         depthWrite: false,
         fog: false,
         side: T.DoubleSide,
+        forceSinglePass: true,
       });
       cardMesh = new T.Mesh(new T.PlaneGeometry(sw * 1.18, sh * 1.22), cardMat);
       cardMesh.position.set(offX, wy, offZ);
@@ -848,6 +851,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
+      forceSinglePass: true,
     });
     const tintMesh = new T.Mesh(new T.PlaneGeometry(sw * 0.94, sh * 0.92), tintMat);
     tintMesh.position.set(offX + inX * 0.02, wy, offZ + inZ * 0.02);
@@ -872,6 +876,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
+      forceSinglePass: true,
     });
     const glowMesh = new T.Mesh(new T.PlaneGeometry(sw * 1.08, sh * 1.06), glowMat);
     glowMesh.position.set(offX + inX * 0.04, wy, offZ + inZ * 0.04);
@@ -901,6 +906,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
         blending: T.AdditiveBlending,
         depthWrite: false,
         side: T.DoubleSide,
+        forceSinglePass: true,
       });
       rainMesh = new T.Mesh(new T.PlaneGeometry(sw * 0.88, sh * 0.86), rainMat);
       rainMesh.position.set(offX + inX * 0.06, wy, offZ + inZ * 0.06);
@@ -923,6 +929,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
+      forceSinglePass: true,
     });
     const beamMesh = new T.Mesh(beamGeo, beamMat);
     beamMesh.renderOrder = -7.5;
@@ -940,6 +947,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
+      forceSinglePass: true,
     });
     const shaftMesh = new T.Mesh(shaftGeo, shaftMat);
     shaftMesh.renderOrder = 2;
@@ -978,6 +986,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
+      forceSinglePass: true,
     });
     const dMesh = new T.Mesh(dGeo, dMat);
     dMesh.renderOrder = -7.4;
@@ -998,6 +1007,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
       depthWrite: false,
       fog: false,
       side: T.DoubleSide,
+      forceSinglePass: true,
     });
     const rMesh = new T.Mesh(new T.PlaneGeometry(7.2, 7.2), rMat);
     rMesh.rotation.x = -Math.PI / 2;

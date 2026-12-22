@@ -163,3 +163,82 @@ test('graphics presets round-trip without changing accessibility or time', ctx =
   sui.applySettingAction(t,'toggle:qShadows');
   assert.match(sui.renderDisplaySection(t),/Quality preset · Custom/);
 });
+
+test('malformed imported or persisted settings cannot blank WebGL or poison audio and key labels', () => {
+  const broken = core.cloneSettings({
+    gfx: 0, text: -5, hud: Infinity, bright: 'broken',
+    vol: 'broken', volAmb: -1, volRadio: 2, volSfx: null, volMusic: 0,
+    envTier: 'full', qWeather: 100, tod: 'unknown', mute: 'false',
+    keys: { up: 123, act: 'Escape', down: 'KeyX' },
+  });
+  assert.equal(broken.gfx, 1);
+  assert.equal(broken.text, .85);
+  assert.equal(broken.hud, core.DEFAULT_SETTINGS.hud);
+  assert.equal(broken.bright, core.DEFAULT_SETTINGS.bright);
+  assert.equal(broken.vol, core.DEFAULT_SETTINGS.vol);
+  assert.equal(broken.volAmb, 0);
+  assert.equal(broken.volRadio, 1);
+  assert.equal(broken.volSfx, core.DEFAULT_SETTINGS.volSfx);
+  assert.equal(broken.volMusic, 0);
+  assert.equal(broken.envTier, -1);
+  assert.equal(broken.qWeather, 1);
+  assert.equal(broken.tod, 'cycle');
+  assert.equal(broken.mute, false);
+  assert.equal(broken.keys.up, 'KeyW');
+  assert.equal(broken.keys.act, 'KeyE');
+  assert.equal(broken.keys.down, 'KeyX');
+  assert.doesNotThrow(() => ctrl.buildKeyList(broken.keys));
+});
+
+test('offline save import rejects invalid map, coordinates and restore-time fields before writing a slot', () => {
+  const good = core.fresh();
+  for (const player of [
+    { map: 999, x: 1, z: 2 },
+    { map: -1, x: 1, z: 2 },
+    { map: '5', x: 1, z: 2 },
+    { map: 0, x: null, z: 2 },
+    { map: 0, x: 1, z: 'wrong' },
+    { map: 0, x: 1, z: 2, room: null },
+    'invalid',
+  ]) assert.equal(core.parseSaveImport(JSON.stringify({ ...good, player })).ok, false, JSON.stringify(player));
+  for (const bad of [
+    { taken: null }, { taken: [123] }, { msgs: [{}] }, { msgs: [{id:1}] },
+    { notes: [null] }, { saveVersion: 0 },
+  ]) assert.equal(core.parseSaveImport(JSON.stringify({ ...good, ...bad })).ok, false, JSON.stringify(bad));
+  const old = { ...good, saveVersion: 1, player: { map: 0, x: -6.5, z: 13.5 } };
+  delete old.taken;
+  assert.equal(core.parseSaveImport(JSON.stringify(old)).ok, true);
+  for (let map=0; map<=7; map++) {
+    const player = { map, x: 12, z: 34, room: -1 };
+    const result = core.parseSaveImport(JSON.stringify({ ...good, player }));
+    assert.equal(result.ok, true, 'map ' + map);
+    assert.deepEqual(result.state.player, player);
+  }
+});
+
+test('a rejected offline save or storage quota failure always removes the staging key', () => {
+  const memory = new Map();
+  let failAuto = false;
+  const storage = {
+    getItem: key => memory.get(key) || null,
+    setItem: (key, value) => {
+      if (key === 'drifter.auto' && failAuto) throw new Error('quota');
+      memory.set(key, value);
+    },
+    removeItem: key => memory.delete(key),
+  };
+  const saves = core.createSaves(storage);
+  const original = core.fresh();
+  assert.ok(saves.write('auto', original));
+  const oldText = memory.get('drifter.auto');
+  assert.equal(saves.write('auto', { ...original, player: { map: 999, x: 0, z: 0 } }), false);
+  assert.equal(memory.has('drifter.tmp'), false);
+  assert.equal(memory.get('drifter.auto'), oldText);
+  failAuto = true;
+  assert.equal(saves.write('auto', { ...original, play: 30 }), false);
+  assert.equal(memory.has('drifter.tmp'), false);
+  assert.equal(memory.get('drifter.auto'), oldText);
+  failAuto = false;
+  assert.equal(saves.write('auto', { ...original, play: 30 }), true);
+  assert.equal(saves.read('auto').play, 30);
+});

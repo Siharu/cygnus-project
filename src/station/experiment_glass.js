@@ -107,15 +107,16 @@ export function createExperimentGlass(T,sc,origin){
    const rt=new T.WebGLRenderTarget(640,360,{format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,depthBuffer:true});
    const cam=new T.OrthographicCamera(),point=new T.Vector3(),normal=new T.Vector3(),clip=new T.Plane();
    const uniforms={...sky,uGlassMirror:{value:rt.texture},uGlassVP:{value:new T.Matrix4()},uGlassReady:{value:0},uGlassView:{value:new T.Vector3(1,1,1).normalize()},uGlassOrigin:{value:new T.Vector3(origin+obj.position.x,0,origin+obj.position.z)},uGlassScale:{value:obj.scale.x}};
-   const clear=new T.Color(),lastCam=new T.Vector3(Infinity,0,0),lastDir=new T.Vector3();
-   let last=-Infinity,lastRevision=-1,failed=false;
+   const clear=new T.Color(),captureVP=new T.Matrix4(),lastCam=new T.Vector3(Infinity,0,0),lastDir=new T.Vector3();
+   let last=-Infinity,lastRevision=-1,retryAt=-Infinity;
    const capture=(renderer,camera)=>{
      camera.getWorldDirection(uniforms.uGlassView.value).negate();
      obj.updateWorldMatrix(true,false);
      point.copy(localPoint).applyMatrix4(obj.matrixWorld);
      normal.copy(localNormal).transformDirection(obj.matrixWorld);
      // An invisible/back-facing facade must never consume a mirror pass.
-     if(normal.dot(uniforms.uGlassView.value)<.05||!ready||failed||lastCaptureTime===time)return false;
+     if(renderer.getContext?.()?.isContextLost?.()){uniforms.uGlassReady.value=0;lastRevision=-1;return false;}
+     if(normal.dot(uniforms.uGlassView.value)<.05||!ready||time<retryAt||lastCaptureTime===time)return false;
      const cameraP=camera.getWorldPosition(new T.Vector3());
      if(lastRevision===revision&&Math.abs(time-last)<5&&cameraP.distanceTo(lastCam)<.75&&lastDir.dot(uniforms.uGlassView.value)>.9995)return false;
      last=time;lastRevision=revision;lastCaptureTime=time;lastCam.copy(cameraP);lastDir.copy(uniforms.uGlassView.value);
@@ -123,21 +124,21 @@ export function createExperimentGlass(T,sc,origin){
      cam.copy(camera,false);cam.position.copy(reflected.position);cam.up.copy(reflected.up);
      cam.lookAt(reflected.position.clone().add(reflected.direction));cam.updateMatrixWorld(true);
      cam.projectionMatrix.copy(camera.projectionMatrix);cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-     uniforms.uGlassVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+     captureVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
      // Keep only geometry out in front of the actual recessed glass. The
      // roof, side jambs and slab remain geometrically present in the capture.
      clip.setFromNormalAndCoplanarPoint(normal,point).constant-=.005;
-     const target=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
+     const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace?.()??0,mip=renderer.getActiveMipmapLevel?.()??0,alpha=renderer.getClearAlpha(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
      const oldClip=renderer.clippingPlanes,oldLocal=renderer.localClippingEnabled;
      renderer.getClearColor(clear);
      try{
        renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.clippingPlanes=[clip];renderer.localClippingEnabled=true;
        renderer.setClearColor(0,0);reflectionSky.position.copy(cam.position);
        renderer.setRenderTarget(rt);renderer.clear();renderer.render(reflectionScene,cam);
-       uniforms.uGlassReady.value=1;
-     }catch(e){failed=true;console.warn('Planar glass fallback to sky',e.message);}
+       uniforms.uGlassVP.value.copy(captureVP);uniforms.uGlassReady.value=1;
+     }catch(e){retryAt=time+5;lastRevision=-1;uniforms.uGlassReady.value=0;console.warn('Planar glass fallback to sky',e.message);}
      finally{
-       renderer.setRenderTarget(target);renderer.setClearColor(clear,alpha);
+       renderer.setRenderTarget(target,face,mip);renderer.setClearColor(clear,alpha);
        renderer.clippingPlanes=oldClip;renderer.localClippingEnabled=oldLocal;
        renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
      }
@@ -180,7 +181,17 @@ export function createExperimentGlass(T,sc,origin){
    }
  }
  function sources(ground,foliage,props){
-   const floor=ground.clone();reflectionGroup.add(floor);
+   const floor=ground.clone();
+   // ShaderMaterial doesn't receive global clipping automatically. Keep the
+   // reflective copy of the yard on the exterior side of the recessed pane.
+   // Share wetness/time textures with the real ground but not its shaders.
+   floor.material=ground.material.clone();
+   floor.material.uniforms={...ground.material.uniforms};floor.material.clipping=true;
+   floor.material.vertexShader='#include <clipping_planes_pars_vertex>\n'+floor.material.vertexShader.replace(
+     'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);',
+     'vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <clipping_planes_vertex>\n');
+   floor.material.fragmentShader='#include <clipping_planes_pars_fragment>\n'+floor.material.fragmentShader.replace('void main(){','void main(){\n#include <clipping_planes_fragment>\n');
+   reflectionGroup.add(floor);
    for(const s of foliage)if(s.scale.y>2.6){const q=s.clone();q.frustumCulled=true;reflectionGroup.add(q);}
    for(const s of props)if(s.scale.y>1.5){const q=s.clone();q.frustumCulled=true;reflectionGroup.add(q);}
    for(const obj of buildings){
@@ -202,14 +213,21 @@ export function createExperimentGlass(T,sc,origin){
      if(allPlanes[index].capture(renderer,camera)){next=(index+1)%allPlanes.length;break;}
    }
  }
- function update(t,W,tod,fog){
+ function update(t,W,tod,fog,lighting=null){
    time=t;sky.uGlassRain.value=W.rain||0;syncSkyUniforms(sky,tod,W,t,fog);
-   if(tod){
+   if(lighting?.hemi&&lighting?.dl){
+     const source=lighting.hemi,key=lighting.dl;
+     hemi.color.copy(source.color);hemi.groundColor.copy(source.groundColor);hemi.intensity=source.intensity;
+     hemi.position.copy(source.position);
+     sun.color.copy(key.color);sun.intensity=key.intensity;
+     const dir=key.getWorldPosition(new T.Vector3()).sub(key.target.getWorldPosition(new T.Vector3())).normalize();
+     sun.position.copy(sun.target.position).addScaledVector(dir,80);
+   }else if(tod){
      hemi.color.setHex(tod.skyHex);hemi.groundColor.setHex(tod.gndHex);hemi.intensity=tod.hemiI;
-     sun.color.setHex(tod.sunHex);sun.intensity=tod.sunI;sun.position.copy(sun.target.position).addScaledVector(tod.sunDir,80);
+     sun.color.setHex(tod.sunHex);sun.intensity=tod.sunI;sun.position.copy(sun.target.position).addScaledVector(tod.lightDir??tod.sunDir,80);
    }
    if(fog){if(!reflectionScene.fog)reflectionScene.fog=new T.FogExp2(fog,.012);else reflectionScene.fog.color.copy(fog);}
-   const key=[Math.round((tod?.hour??17)*4),Math.round((W.cloud??0)*4),Math.round((W.rain??0)*4)].join(':');
+   const key=[Math.round((tod?.hour??17)*4),Math.round((W.cloud??0)*4),Math.round((W.rain??0)*4),Math.round(sun.intensity*8),Math.round(hemi.intensity*8),Math.round((W.flash??0)*4)].join(':');
    if(key!==weatherKey){weatherKey=key;revision++;}
  }
  return {building,sources,update,render};

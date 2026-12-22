@@ -175,7 +175,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
   const mirrorCam = new T.PerspectiveCamera();
   const mirrorRT = new T.WebGLRenderTarget(480,270,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,format:T.RGBAFormat,depthBuffer:true,stencilBuffer:false});
   const mirrorVP = new T.Matrix4(), mirrorDir = new T.Vector3(), mirrorUp = new T.Vector3(), mirrorTarget = new T.Vector3();
-  const mirrorQ = new T.Quaternion(), oldClear = new T.Color();
+  const mirrorQ = new T.Quaternion(), oldClear = new T.Color(), captureVP = new T.Matrix4();
+  const mirrorReady = {value:0}, viewFrustum=new T.Frustum(), viewVP=new T.Matrix4();
   const waterPos = [], waterUv = [], waterIx = [];
   for (let i = 0; i <= 400; i++) {
     const z = -110 - i * .505, w = Math.max(.01, channelW(z)) + 2.65, x = channelX(z);
@@ -189,7 +190,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
   waterG.setAttribute('uv', new T.Float32BufferAttribute(waterUv, 2));
   const water = new T.Mesh(waterG, mat(
     'varying vec3 w;varying vec2 q;varying float d;void main(){q=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(w-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uDropRain;varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
+    `uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uDropRain,uMirrorReady;varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
 void main(){
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 view=normalize(cameraPosition-w);
@@ -212,7 +213,7 @@ void main(){
  uv+=vec2(norm.x,norm.z)*.095+vec2((n(p*vec2(.38,7.)+uT*.16)-.5)*.010,0.);
  vec4 mr=texture2D(uMirror,uv);
  float inside=step(0.,uv.x)*step(0.,uv.y)*step(uv.x,1.)*step(uv.y,1.)*step(.001,mp.w);
- sky=mix(sky,mr.rgb*vec3(.72,.82,.86),mr.a*inside*.91*(1.-.34*uDropRain));
+ sky=mix(sky,mr.rgb*vec3(.72,.82,.86),mr.a*inside*uMirrorReady*.91*(1.-.34*uDropRain));
  float fres=pow(1.-max(dot(view,norm),0.),3.);
  float bank=smoothstep(.32,.49,abs(q.x-.5));
  vec3 silt=sunlight(vec3(.15,.24,.17)*(1.+(ripple-.5)*.36),p);
@@ -224,27 +225,41 @@ void main(){
  col+=rainRing*vec3(.035,.04,.043);
  col=mix(col,col*vec3(.78,.84,.91),uDropRain*.45);
  gl_FragColor=vec4(floodplainMood(col,d,w,.25),1.);
-}`, {uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP}}, { side:T.DoubleSide }));
+}`, {uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady}, { side:T.DoubleSide }));
   grp.add(water);
   let lastMirror=-Infinity;
-  water.onBeforeRender=(renderer,scene,camera)=>{
-    if(scene!==sc || camera.position.y<=-.12 || performance.now()-lastMirror<50)return;
+  // Like the recessed glass, capture before the main render, never in a
+  // mesh callback that changes the renderer's current WebGL render stack.
+  function renderReflections(renderer,camera){
+    if(renderer.getContext?.()?.isContextLost?.()){mirrorReady.value=0;lastMirror=-Infinity;return;}
+    if(!grp.visible || camera.getWorldPosition(mirrorCam.position).y<=-.12 || performance.now()-lastMirror<50)return;
+    // Preserve the original visible-water cull when moving capture out of
+    // the mesh callback; don't render the remote channel on every road frame.
+    water.updateWorldMatrix(true,false);
+    viewVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if(!viewFrustum.setFromProjectionMatrix(viewVP).intersectsObject(water))return;
     lastMirror=performance.now();
     camera.getWorldPosition(mirrorCam.position); mirrorCam.position.y=-.24-mirrorCam.position.y;
     camera.getWorldDirection(mirrorDir);mirrorDir.y*=-1;
     camera.getWorldQuaternion(mirrorQ);mirrorUp.set(0,1,0).applyQuaternion(mirrorQ);mirrorUp.y*=-1;
     mirrorCam.up.copy(mirrorUp);mirrorTarget.copy(mirrorCam.position).add(mirrorDir);mirrorCam.lookAt(mirrorTarget);
     mirrorCam.updateMatrixWorld();mirrorCam.projectionMatrix.copy(camera.projectionMatrix);
-    mirrorVP.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
-    const target=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
+    mirrorCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    captureVP.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
+    const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace?.()??0,mip=renderer.getActiveMipmapLevel?.()??0,alpha=renderer.getClearAlpha(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
     renderer.getClearColor(oldClear);
     try {
       renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;
       renderer.setRenderTarget(mirrorRT);renderer.setClearColor(0,0);renderer.clear();renderer.render(mirrorScene,mirrorCam);
+      mirrorVP.copy(captureVP);mirrorReady.value=1;
+    } catch(e) {
+      // A partially rendered texture must not be sampled with a stale matrix.
+      mirrorReady.value=0;console.warn('Embankment mirror fallback to sky',e.message);
+      lastMirror=performance.now()+500;
     } finally {
-      renderer.setRenderTarget(target);renderer.setClearColor(oldClear,alpha);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
+      renderer.setRenderTarget(target,face,mip);renderer.setClearColor(oldClear,alpha);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
     }
-  };
+  }
   progress(.5, 'Letting the grass grow…'); await wait();
 
   // upright cut-outs, one mesh per picture
@@ -262,7 +277,17 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
  gl_FragColor=vec4(floodplainMood(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w,1.),1.);}`,
       { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway }, ...windUniforms }, { side: T.DoubleSide }));
     m.frustumCulled = false; grp.add(m);
-    if(mirror)mirrorCards.add(m.clone());
+    if(mirror){
+      const reflected=m.clone();
+      // Keep live shared wind uniforms. ShaderMaterial.clone deep-copies vector
+      // uniforms and would reject the lightweight wind vector records.
+      // Reflection rays enter from below the surface. Submerged roots and
+      // bank fragments are not visible in the reflected image. Only this
+      // reflection material is clipped; the normal bank is unchanged.
+      reflected.material=new T.ShaderMaterial({uniforms:m.material.uniforms,vertexShader:m.material.vertexShader,
+        fragmentShader:m.material.fragmentShader.replace('void main(){','void main(){if(w.y<-.12)discard;'),side:m.material.side});
+      mirrorCards.add(reflected);
+    }
     if (casts) for (const [x, z, h, dy = -.12] of list) shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02 }, material: { map: tex(key) }, position: { x: OX + x, y: groundY(x, z), z: OZ + z }, scale: { x: h * IM[key].width / IM[key].height, y: h } });
   };
   const tufts = [], edge = [];
@@ -362,7 +387,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
     amb: [1.58, 1.46, 1.22], fog: 0x94b8d6, fogD: .002,
     skyYaw: SKY_YAW,
     shadowCasters: shCast,
-    reset() {},
+    reset() {lastMirror=-Infinity;mirrorReady.value=0;},
+    renderReflections,
     surfaceAt(x, z) {
       const d = Math.abs(x - OX - roadX(z - OZ));
       return d < RW - .24 ? 'gravel' : d < RW + .26 ? 'earth' : 'grass';

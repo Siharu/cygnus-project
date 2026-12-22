@@ -208,10 +208,10 @@ export function createWet(T) {
       mat.customProgramCacheKey = () => 'surfaces_refl2_' + n;
       mat.needsUpdate = true;
     },
-    update(W, haze, resW, resH, reflOn, tod = null) {
+    update(W, haze, resW, resH, reflOn, tod = null, fog = null) {
       uniforms.uFlash.value = W.flash; uniforms.uBlack.value = Math.min(1, W.black);
       uniforms.uClock.value = performance.now() / 1000 % 997;
-      syncSkyUniforms(sky,tod,W,uniforms.uClock.value);
+      syncSkyUniforms(sky,tod,W,uniforms.uClock.value,fog);
       uniforms.uWet.value = Math.min(1, W.wet); uniforms.uPour.value = Math.min(1, W.rain * 1.15);
       const d = tod ? tod.daylight : 0, tw = tod ? tod.twilight : 0;
       uniforms.uDay.value = d; uniforms.uTwil.value = tw;

@@ -50,6 +50,9 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
   const R = {};
   const room = id => R[id] || (R[id] = { g: null, fx: [], sol: [], byId: {}, changes: [], mats: [], baseRgb: [1, 1, 1], rig: null });
   const key = new T.PointLight(0xffc880, 0, 20, 1.2), acc = new T.PointLight(0x66ff99, 0, 9, 1.2);
+  // r187 includes visible zero-energy lights in its per-fragment lighting loops.
+  // Keep these lights out of the renderer until their room set is active.
+  key.visible = acc.visible = false;
   key.position.set(IX, 4.6, IZ); acc.position.set(IX, 2, IZ); sc.add(key, acc);
   let cur = null;
 
@@ -171,13 +174,14 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       cur = id; if (!room(id).g) build(id);
       for (const k in R) if (R[k].g) R[k].g.visible = k == id;
       const r = ROOMS[id];
+      key.visible = acc.visible = true;
       key.color.setHex(r.key[0]); key.intensity = r.key[1]; key.position.set(IX + r.key[2], r.key[3], IZ + r.key[4]);
       acc.color.setHex(r.acc[0]); acc.intensity = r.acc[1]; acc.position.set(IX + r.acc[2], r.acc[3], IZ + r.acc[4]);
       setSolids(id);
     },
     hide() {
       cur = null; for (const k in R) if (R[k].g) R[k].g.visible = false;
-      key.intensity = acc.intensity = 0; setSolids(null);
+      key.visible = acc.visible = false; key.intensity = acc.intensity = 0; setSolids(null);
     },
     lights() {
       if (!cur) return [];

@@ -80,12 +80,18 @@ export function createMoonShadow(T, dirTo) {
     const a = ren.getClearAlpha();
     ren.getClearColor(clearCol);
     const prev = ren.getRenderTarget();
-    ren.setClearColor(0xffffff, 1);
-    ren.setRenderTarget(rt);
-    ren.clear();
-    ren.render(ms, mc);
-    ren.setRenderTarget(prev);
-    ren.setClearColor(clearCol, a);
+    // A failed bake may have cleared the old packed map: do not mark it
+    // current until the new depth pass completes, and always restore the scene.
+    baked = false;
+    try {
+      ren.setClearColor(0xffffff, 1);
+      ren.setRenderTarget(rt);
+      ren.clear();
+      ren.render(ms, mc);
+    } finally {
+      ren.setRenderTarget(prev);
+      ren.setClearColor(clearCol, a);
+    }
     uniforms.uSMat.value.multiplyMatrices(mc.projectionMatrix, mc.matrixWorldInverse);
     uniforms.uShDir.value.copy(workDir);
     lastDir.copy(workDir);

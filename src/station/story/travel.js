@@ -24,3 +24,13 @@ export function entersFarSide(from, to) {
 export function stationReturnGate(from, {overlook, meadow, embankment}) {
   return from === 2 || from === 3 ? overlook : from === 6 ? embankment : meadow;
 }
+
+// Undefined means the saved section did not load. Null deliberately keeps the
+// Overlook rope spawn. Otherwise indoor saves resume at their real exit.
+export function savedWorldPosition(q, loadedMap, {stationExit, cabinEntrance}) {
+  if (loadedMap !== q.map) return undefined;
+  if (q.map === 3) return null;
+  if (q.room >= 0 && q.map === 5) return {x:cabinEntrance.x+.48,z:cabinEntrance.z};
+  if (q.room >= 0 && q.map === 0) return {x:stationExit.x,z:stationExit.z};
+  return {x:q.x,z:q.z};
+}

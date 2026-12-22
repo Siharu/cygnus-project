@@ -88,7 +88,27 @@ export const DEFAULT_SETTINGS = {
 export function cloneSettings(src) {
   const s = src && typeof src === 'object' ? src : {};
   const out = { ...DEFAULT_SETTINGS, ...s };
+  // Saves can now move from a different browser origin or an offline archive.
+  // Never let a damaged preference send NaN/zero dimensions to WebGL or NaN
+  // to an AudioParam. Keep real slider values (including muted bus = zero).
+  const ranges = {
+    text: [.85, 1.3], hud: [.85, 1.3], bright: [.75, 1.35], gfx: [1, 2],
+    vol: [0, 1], volAmb: [0, 1], volRadio: [0, 1], volSfx: [0, 1], volMusic: [0, 1],
+    qWeather: [0, 1],
+  };
+  for (const [key, [min, max]] of Object.entries(ranges)) {
+    out[key] = Number.isFinite(out[key]) ? Math.max(min, Math.min(max, out[key])) : DEFAULT_SETTINGS[key];
+  }
+  if (![-1, 0, 1, 2].includes(out.envTier)) out.envTier = DEFAULT_SETTINGS.envTier;
+  if (!['cycle', 'dawn', 'day', 'dusk', 'night'].includes(out.tod)) out.tod = DEFAULT_SETTINGS.tod;
+  for (const key of Object.keys(DEFAULT_SETTINGS)) {
+    if (typeof DEFAULT_SETTINGS[key] === 'boolean' && typeof out[key] !== 'boolean') out[key] = DEFAULT_SETTINGS[key];
+  }
   out.keys = { ...DEFAULT_KEYS, ...(s.keys && typeof s.keys === 'object' ? s.keys : {}) };
+  for (const key of Object.keys(DEFAULT_KEYS)) {
+    const code = out.keys[key];
+    if (typeof code !== 'string' || !code || code === 'Escape') out.keys[key] = DEFAULT_KEYS[key];
+  }
   return out;
 }
 export function applyCalmPreset(settings, on) {
@@ -506,9 +526,19 @@ export function createStory(state = fresh(), on = () => {}) {
 
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------
 export function migrate(s) {
-  if (!s || typeof s !== 'object' || !Number.isInteger(s.saveVersion) || s.saveVersion > SAVE_VERSION) return null;
+  if (!s || typeof s !== 'object' || !Number.isInteger(s.saveVersion) || s.saveVersion < 1 || s.saveVersion > SAVE_VERSION) return null;
   if (!Array.isArray(s.notes) || !Array.isArray(s.msgs) || !Array.isArray(s.bag) || !s.player || !s.flags) return null;
-  const base = fresh(), out = Object.assign(base, s);
+  // The restore path intentionally bypasses Chapter 1 travel gates. Validate
+  // the saved section and coordinates before it reaches the world loader.
+  // Room was optional in earlier saves; interiors still restore outside.
+  const q = s.player;
+  if (typeof q !== 'object' || !Number.isInteger(q.map) || q.map < 0 || q.map > 7 ||
+      !Number.isFinite(q.x) || !Number.isFinite(q.z) ||
+      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1))) return null;
+  const hasId = n => n && typeof n === 'object' && typeof n.id === 'string' && n.id.length > 0;
+  if (!s.notes.every(hasId) || !s.msgs.every(hasId)) return null;
+  if (s.taken !== undefined && (!Array.isArray(s.taken) || !s.taken.every(k => typeof k === 'string'))) return null;
+  const out = { ...fresh(), ...s };
   out.flags.searched ||= {};
   out.settings = cloneSettings(s.settings); // older saves lack the newer options
   out.companions = cloneCompanions(s.companions);
@@ -560,8 +590,13 @@ export function createSaves(storage, prefix = 'drifter.') {
       storage.setItem(prefix + 'tmp', text);
       if (!migrate(JSON.parse(storage.getItem(prefix + 'tmp')))) return false;
       if (k === 'auto' && read('auto')) storage.setItem(prefix + 'backup', raw('auto'));
-      storage.setItem(prefix + k, text); storage.removeItem(prefix + 'tmp'); return true;
+      storage.setItem(prefix + k, text); return true;
     } catch { return false; }
+    finally {
+      // A rejected import or exhausted localStorage must not retain an extra
+      // full save (including field photographs) in the staging slot.
+      try { storage.removeItem(prefix + 'tmp'); } catch { /* storage unavailable */ }
+    }
   }
   return {
     write, read,

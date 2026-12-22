@@ -17,6 +17,7 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
   assert.ok(zone.spawnEnd.z > zone.bounds.z0 && zone.spawnEnd.z < zone.bounds.z0 + 15);
   assert.equal(zone.bounds.z0,OZ-265);
   assert.ok(zone.spawn.z > OZ);
+  zone.setVisible(true);
   let meshes=0, water=0;
   sc.traverse(o=>{
     if(!o.isMesh) return;
@@ -34,17 +35,31 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
       assert.equal(o.material.uniforms.uRoadWet.value,.95);
       const c=new T.PerspectiveCamera(57,16/9,.5,900);
       c.position.set(OX,7,OZ-150);c.lookAt(OX,3,OZ-180);c.updateMatrixWorld();
-      let renderCalls=0, active={name:'main target'}, clear=new T.Color(.2,.3,.4),alpha=1;
+      let renderCalls=0, active={name:'main target'}, clear=new T.Color(.2,.3,.4),alpha=1,face=2,mip=1,fail=false;
       const originalTarget=active;
       const renderer={xr:{enabled:true},shadowMap:{autoUpdate:true},
-        getRenderTarget:()=>active,setRenderTarget:v=>active=v,
+        getRenderTarget:()=>active,getActiveCubeFace:()=>face,getActiveMipmapLevel:()=>mip,setRenderTarget:(v,f=0,m=0)=>{active=v;face=f;mip=m;},
         getClearAlpha:()=>alpha,getClearColor:v=>v.copy(clear),
         setClearColor:(v,a)=>{clear.set(v);alpha=a;},clear:()=>{},
-        render:(scene,cam)=>{renderCalls++;assert.notEqual(scene,sc);assert.ok(cam.position.y<0);}};
-      o.onBeforeRender(renderer,sc,c);
+        render:(scene,cam)=>{
+          renderCalls++;assert.notEqual(scene,sc);
+          assert.ok(Math.abs(cam.position.y-(-.24-c.position.y))<1e-8);
+          assert.ok(cam.projectionMatrixInverse.equals(c.projectionMatrixInverse));
+          let clipped=0;scene.traverse(m=>{if(m.isMesh){assert.match(m.material.fragmentShader,/if\(w\.y<-\.12\)discard/);clipped++;}});
+          assert.ok(clipped>0);if(fail)throw new Error('mock reflection failure');
+        }};
+      zone.renderReflections(renderer,c);
       assert.equal(renderCalls,1);assert.equal(active,originalTarget);
       assert.equal(renderer.xr.enabled,true);assert.equal(renderer.shadowMap.autoUpdate,true);
-      assert.equal(alpha,1);
+      assert.equal(alpha,1);assert.equal(face,2);assert.equal(mip,1);
+      assert.equal(o.material.uniforms.uMirrorReady.value,1);
+      const vp=o.material.uniforms.uMirrorVP.value.clone();
+      c.position.x+=8;c.updateMatrixWorld();zone.reset();fail=true;
+      zone.renderReflections(renderer,c);
+      assert.equal(renderCalls,2);assert.equal(active,originalTarget);
+      assert.equal(o.material.uniforms.uMirrorReady.value,0);
+      assert.ok(o.material.uniforms.uMirrorVP.value.equals(vp));
+      assert.equal(face,2);assert.equal(mip,1);assert.equal(alpha,1);
     }
   });
   assert.ok(meshes>=18);

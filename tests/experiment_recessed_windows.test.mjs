@@ -54,3 +54,64 @@ test('mirror camera reflects its position and orientation about the recessed pla
  assert.ok(Math.abs(r.direction.y-dir.y)<1e-8);
  assert.ok(Math.abs(r.direction.z-dir.z)<1e-8);
 });
+
+test('glass prepass clips the reflected yard, uses live lighting and falls back after failed capture', async ()=>{
+ const {createExperimentGlass}=await import('../src/station/experiment_glass.js');
+ const sc=new T.Scene(),glass=createExperimentGlass(T,sc,0);
+ const obj=new T.Group(),pane=new T.Mesh(new T.PlaneGeometry(1,1));
+ pane.userData={windowNormal:[1,0,0],windowPoint:[1,1,0],experimentGlass:true};
+ obj.add(pane);glass.building(obj,[pane]);
+ const ground=new T.Mesh(new T.PlaneGeometry(20,20),new T.ShaderMaterial({
+   uniforms:{wet:{value:.8}},
+   vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
+ }));
+ glass.sources(ground,[],[]);
+ const camera=new T.OrthographicCamera(-5,5,3,-3,.1,100);
+ camera.position.set(10,5,3);camera.lookAt(0,0,0);camera.updateMatrixWorld(true);
+ const hemi=new T.HemisphereLight(0x323944,0x161a25,.14),dl=new T.DirectionalLight(0xcdd9ed,.27);
+ dl.position.set(-3,7,4);
+ const lighting={hemi,dl};
+ glass.update(1,{rain:.6,cloud:.8},null,new T.Color(0x414547),lighting);
+ const priorClip=[new T.Plane(new T.Vector3(0,1,0),1)];
+ const priorTarget={name:'target'};
+ let active=priorTarget,face=4,mip=2,alpha=.75,clear=new T.Color(.2,.3,.4),fail=false,calls=0;
+ const renderer={xr:{enabled:true},shadowMap:{autoUpdate:true},clippingPlanes:priorClip,localClippingEnabled:false,
+   getRenderTarget:()=>active,getActiveCubeFace:()=>face,getActiveMipmapLevel:()=>mip,
+   setRenderTarget:(v,f=0,m=0)=>{active=v;face=f;mip=m;},
+   getClearAlpha:()=>alpha,getClearColor:v=>v.copy(clear),setClearColor:(v,a)=>{clear.set(v);alpha=a;},
+   clear:()=>{},render:(scene,cam)=>{
+     calls++;assert.notEqual(scene,sc);assert.equal(renderer.clippingPlanes.length,1);
+     const clip=renderer.clippingPlanes[0];
+     assert.ok(clip.distanceToPoint(new T.Vector3(2,1,0))>0);
+     assert.ok(clip.distanceToPoint(new T.Vector3(0,1,0))<0);
+     assert.ok(Math.abs(cam.position.x-(2-camera.position.x))<1e-8);
+     let yard=false,observedHemi=false,observedSun=false;
+     scene.traverse(o=>{
+       if(o.isMesh&&o.material.uniforms?.wet){
+         yard=true;assert.equal(o.material.clipping,true);
+         assert.equal(o.material.uniforms.wet,ground.material.uniforms.wet);
+         assert.match(o.material.vertexShader,/<clipping_planes_vertex>/);
+         assert.match(o.material.fragmentShader,/<clipping_planes_fragment>/);
+       }
+       if(o.isHemisphereLight){observedHemi=true;assert.equal(o.intensity,hemi.intensity);assert.ok(o.color.equals(hemi.color));}
+       if(o.isDirectionalLight){observedSun=true;assert.equal(o.intensity,dl.intensity);assert.ok(o.color.equals(dl.color));const a=o.position.clone().sub(o.target.position).normalize(),b=dl.position.clone().normalize();assert.ok(a.distanceTo(b)<1e-8);}
+     });
+     assert.ok(yard&&observedHemi&&observedSun);
+     if(fail)throw new Error('mock glass capture failure');
+   }};
+ const assertRestored=()=>{
+   assert.equal(active,priorTarget);assert.equal(face,4);assert.equal(mip,2);assert.equal(alpha,.75);
+   assert.equal(renderer.clippingPlanes,priorClip);assert.equal(renderer.localClippingEnabled,false);
+   assert.equal(renderer.xr.enabled,true);assert.equal(renderer.shadowMap.autoUpdate,true);
+ };
+ glass.render(renderer,camera);assert.equal(calls,1);assertRestored();
+ const u=pane.material.uniforms;assert.equal(u.uGlassReady.value,1);assert.equal(ground.material.clipping,false);
+ const oldVP=u.uGlassVP.value.clone();
+ fail=true;camera.position.x+=3;camera.updateMatrixWorld();
+ glass.update(9,{rain:.6,cloud:.8},null,new T.Color(0x414547),lighting);glass.render(renderer,camera);
+ assert.equal(calls,2);assertRestored();assert.equal(u.uGlassReady.value,0);assert.ok(u.uGlassVP.value.equals(oldVP));
+ fail=false;
+ glass.update(15,{rain:.6,cloud:.8},null,new T.Color(0x414547),lighting);glass.render(renderer,camera);
+ assert.equal(calls,3);assertRestored();assert.equal(u.uGlassReady.value,1);assert.ok(!u.uGlassVP.value.equals(oldVP));
+});

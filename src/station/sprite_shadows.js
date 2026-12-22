@@ -15,7 +15,7 @@ export function createSpriteShadows(T, sc) {
   const uTime = { value: 0 }, uWind = { value: 1 }, uWDir = { value: new T.Vector2(.82, -.57) };
 
   const pool = Array.from({ length: POOL }, () => {
-    const mat = new T.MeshBasicMaterial({ color: 0x040712, alphaTest: .12, transparent: true, depthWrite: false, fog: true, side: T.DoubleSide });
+    const mat = new T.MeshBasicMaterial({ color: 0x040712, alphaTest: .12, transparent: true, depthWrite: false, fog: true, side: T.DoubleSide, forceSinglePass: true });
     mat.stencilWrite = true;
     mat.stencilRef = 1;
     mat.stencilFunc = T.NotEqualStencilFunc;

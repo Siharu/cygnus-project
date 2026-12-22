@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStory, createSaves} from '../src/station/story/core.js';
-import {travelBlock, entersFarSide, stationReturnGate} from '../src/station/story/travel.js';
+import {travelBlock, entersFarSide, stationReturnGate,savedWorldPosition} from '../src/station/story/travel.js';
 
 function chapter(){const s=createStory();s.flag('chapterOne');return s;}
 
@@ -47,4 +47,13 @@ test('return routes use the matching gate rather than the far end of another map
   assert.equal(stationReturnGate(3,gates),gates.overlook);
   assert.equal(stationReturnGate(4,gates),gates.meadow);
   assert.equal(stationReturnGate(6,gates),gates.embankment);
+});
+
+test('failed save travel never places the player at another map’s coordinates',()=>{
+  const exits={stationExit:{x:1,z:2},cabinEntrance:{x:3980,z:3970}};
+  assert.equal(savedWorldPosition({map:7,x:6000,z:6020,room:-1},0,exits),undefined);
+  assert.deepEqual(savedWorldPosition({map:7,x:6000,z:6020,room:-1},7,exits),{x:6000,z:6020});
+  assert.deepEqual(savedWorldPosition({map:5,x:300,z:300,room:9},5,exits),{x:3980.48,z:3970});
+  assert.deepEqual(savedWorldPosition({map:0,x:300,z:300,room:0},0,exits),{x:1,z:2});
+  assert.equal(savedWorldPosition({map:3,x:0,z:0,room:-1},3,exits),null);
 });

@@ -1,4 +1,5 @@
-import { entersFarSide, stationReturnGate } from './story/travel.js';
+import { withPuddleReflection } from './puddle_reflection_state.js';
+import { entersFarSide, stationReturnGate, savedWorldPosition } from './story/travel.js';
 import { reactionWeight, REACTION_ZOOM, playReactionTension } from './story_beat.js';
 import { createStoryScore } from './story_score.js';
 import {relayMirror} from './relay_mirror.js';
@@ -1181,10 +1182,10 @@ const SEC=[
 const WORLD={},ARR={SPR,LT,sol,circ};
 function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]||{};
  for(const k in ARR)a[k]=ARR[k].splice(0);
- for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl&&!l.dyn)l.pl.intensity=0;
+ for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl){l.pl.intensity=0;l.pl.visible=false;}
  const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
 async function travel(to){
- if(busy||st!=1||!G.canTravel(to))return;busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
+ if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to))return;busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
  travelOccluded=true;
@@ -1327,6 +1328,10 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
 const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_ambOrigin={x:IX,z:IZ},_ambDuck={radio:false,broadcast:false,story:false,cine:false},_ambCtx={env:ENV,map:0,player:null,interiorOrigin:_ambOrigin,surface:'',air:null,riverDist:999,cityUrban:0,mastDist:999,muted:false,burst:false,duck:_ambDuck};
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight;
+ // Do not register off-map and inactive interior lights in r187's
+ // per-fragment light loops. Counts stay stable during day/night fades.
+ for(const l of LT)if(l.pl)l.pl.visible=outd&&!l.dyn;
+ beaconL.visible=outd&&MAP===0;pL.visible=outd;iL.visible=!outd;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
  const Zw=outd?zone(MAP):null;
  WX.update(dt,t,{sunY:TOD.sunDir.y,cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
@@ -1354,7 +1359,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color);
+ INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1366,7 +1371,7 @@ function anim(dt,t){
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  const reflActive=livePuddles();
- PUD.update(WX,0,rt.width,rt.height,reflActive,TOD);
+ PUD.update(WX,0,rt.width,rt.height,reflActive,TOD,sc.fog.color);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
  if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
@@ -1695,9 +1700,11 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){approach=motion=null;crouch=0;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
-  if(q.map)await travel(q.map);
-  if(q.map===5&&q.room>=0){P.x=CABIN.entrance.x+.48;P.z=CABIN.entrance.z}else if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
-  P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS}});
+  if(q.map!==MAP)await travel(q.map);
+  const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
+  if(pos===undefined)return false; // keep the valid fallback map's coordinates
+  if(pos){P.x=pos.x;P.z=pos.z}
+  P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);
 // interaction prompt: sits at its usual spot unless that would cover the drifter; then it moves above his head, or below his feet
 const _pf=new T.Vector3(),_ph=new T.Vector3();let prMode=0;
@@ -1713,7 +1720,7 @@ let FT=16,tabPaused=false;
 document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 const _reflCC=new T.Color();
 function livePuddles(){
- if(IN>=0||view>0||!setCfg.qShadows)return false;
+ if(puddleMirrorFailed||IN>=0||view>0||!setCfg.qShadows)return false;
  if(MAP===0)return WX.wet>.08;
  const street=MAP===2&&moisture.state(2);
  return !!street&&Math.max(street.open[0],street.pond)>.25;
@@ -1724,47 +1731,28 @@ const spriteQuad=BLD.cottage.s.geometry, reflectedQuad=spriteQuad.clone();
 const towerMirror=relayMirror(T,bs.s.center.y);
 const reflectedUV=reflectedQuad.attributes.uv;
 for(let i=0;i<reflectedUV.count;i++)reflectedUV.setY(i,1-reflectedUV.getY(i));
-function reflectScenery(reflect){
- for(const s of SPR)if(s.visible){
-  if(s.isSprite){
-   s.geometry=reflect?(s===bs.s?towerMirror:reflectedQuad):spriteQuad;
-   s.center.y=1-s.center.y;
-  }else s.scale.y=-s.scale.y;
- }
-}
+let puddleMirrorFailed=false;
 function renderPuddleReflections(){
  if(!livePuddles())return;
- const bg0=sc.background,fog0=sc.fog;ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha();
+ ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha(),previousTarget=ren.getRenderTarget(),face=ren.getActiveCubeFace(),mip=ren.getActiveMipmapLevel();
  const enemies=ENEMIES.actors.filter(a=>a.mesh.visible);
- const hideList=[...enemies.map(a=>a.sh),CITY?.reflectionGround,ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh].filter(Boolean);
- const vis0=hideList.map(o=>{const v=o.visible;o.visible=false;return v});
- SSH.hideAll();
- reflectScenery(true);
- const actors=[...enemies.map(a=>a.mesh),depotMesh,cottageMesh,CITY?.architecture,ps,SHU?.mesh,BIMO?.mesh].filter(m=>m&&m.visible);
- const act0=actors.map(m=>{const y=m.position.y,sy=m.scale.y;m.position.y=-y;m.scale.y=-sy;return [y,sy]});
- for(const g of GL){
-  if(g.dv)g.s.position.addScaledVector(UV,-2*g.dv);
-  else g.s.position.y*=-1;
- }
- sc.background=null;sc.fog=null;ren.setClearColor(0x000000,0);
- const previousTarget=ren.getRenderTarget();
+ const hide=[...enemies.map(a=>a.sh),CITY?.reflectionGround,ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh];
+ const actors=[...enemies.map(a=>a.mesh),depotMesh,cottageMesh,CITY?.architecture,ps,SHU?.mesh,BIMO?.mesh];
  try{
-  fixStencilMask();ren.setRenderTarget(reflRT);ren.clear();ren.render(sc,cam);
+  withPuddleReflection({scene:sc,hide,sprites:SPR,actors,glows:GL,shadows:SSH,reflectedQuad,tower:bs.s,towerMirror,up:UV},()=>{
+    ren.setClearColor(0x000000,0);fixStencilMask();ren.setRenderTarget(reflRT);ren.clear();ren.render(sc,cam);
+  });
+ }catch(e){
+  // Keep wetness, ripples and procedural sky reflections if the capture
+  // fails instead of repeatedly rendering a stale or invalid mirror.
+  puddleMirrorFailed=true;PUD.uniforms.uReflOn.value=0;
+  console.warn('Puddle capture failed; using procedural reflections',e.message);
  }finally{
-  ren.setRenderTarget(previousTarget);
-  for(const g of GL){
-   if(g.dv)g.s.position.addScaledVector(UV,2*g.dv);
-   else g.s.position.y*=-1;
-  }
-  actors.forEach((m,i)=>{m.position.y=act0[i][0];m.scale.y=act0[i][1]});
-  reflectScenery(false);
-  SSH.restoreAll();
-  hideList.forEach((o,i)=>{o.visible=vis0[i]});
-  sc.background=bg0;sc.fog=fog0;ren.setClearColor(_reflCC,ca0);
+  ren.setRenderTarget(previousTarget,face,mip);ren.setClearColor(_reflCC,ca0);
  }
 }
-// three.js only resets the stencil write mask when a material writes stencil. Several shadow materials set it to 0 (test only), and if one is the
-// last stencil material drawn in a frame the next clear() cannot wipe the stencil. It then fills with 1s and every later shadow is rejected.
+// r187 itself restores the stencil write mask before a clear. Retain this
+// explicit reset as a safeguard for the game's test-only stencil materials.
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
 function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
  if(travelOccluded)return;
@@ -1777,7 +1765,7 @@ function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&se
  if(st==1&&G.ui.screen!='map')upd(dt);
  anim(dt,now/1000);
  impact.sync(setCfg,calm);
- if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
+ if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
 window.__W={get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();
