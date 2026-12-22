@@ -3,15 +3,15 @@
 const reports = {
   survey: [
     'Station perimeter search',
-    'No sign of the crew. Two warm mugs in the cottage. Two sets of tracks from the water tower to the ranger tower. The binoculars were trained on the ridge.',
+    'No sign of the crew. Two mugs were still warm when I checked the cottage. Two sets of tracks from the water tower to the ranger tower. The binoculars were trained on the ridge.',
     ['WNCORE HQ', 'Two sets of tracks. That still leaves two people unaccounted for.'],
     ['WNCORE HQ', 'Run diagnostics on the racks. Keep the relay online and continue your original assignment.'],
     ['Drifter', 'Understood. I’ll check the racks.']
   ],
   cityCall: [
     'City beyond the ridge',
-    'Modern city in ruins. Power still on. Streets mostly clean. At least twenty Husks. One possible human contact. Lost sight of him.',
-    ['WNCORE HQ', 'A city? I’ve got the island survey right here. The old army station is the only thing on it.'],
+    'Modern city in ruins. Power still on. Streets mostly clear. A pack of Husks, too many to fight. One possible human contact. Lost sight of him.',
+    ['WNCORE HQ', 'A city? I’ve got the island survey here. Military sites and forest. There’s no city marked.'],
     ['Drifter', 'Then your survey’s wrong. I just ran for my life.'],
     ['Drifter', 'What about the animals? A shepherd called Bimo and a cat. Shu, I think.'],
     ['WNCORE HQ', 'No animals on the register. Hang on… This station does order pet food.'],
@@ -25,7 +25,7 @@ const reports = {
 // The operator answers the question the player actually pursued on the first call.
 const followUp = {
   who: 'I tried Erina’s desk again. It’s ringing in an empty room, isn’t it?',
-  when: 'I checked that time again. Three hours and twelve minutes before your report. No call after that.',
+  when: 'I checked that time again. Three hours and twelve minutes before your scheduled arrival. No call after that.',
   what: 'Our end still shows normal traffic. It looked just like this when they told us they were waiting for you.'
 };
 
@@ -102,7 +102,6 @@ export function homeAction(story, api, name) {
       story.flag('bedClaimed');
       Object.assign(vit, {hp:100, wound:null, warmth:1, wetness:0, cold:false});
       api.say('My bunk', 'My pack is beside the bed. I dress my wounds and rest.' +
-        (f.meal ? ' Two bowls by the stove.' : '') + (f.waterStored ? ' A full canister by the door.' : '') +
         (f.serviced ? ' Clean gear on the shelf.' : ''));
       break;
     case 'Wardrobe':
@@ -141,11 +140,11 @@ export function careMenu(story, api, name, mark) {
   const finds=f.shiftFinds || [];
   const lines = dog ? [
     ['Check his paws', 'Hey, boy. Why are you holding that paw up?'],
-    [f.meal ? 'Serve Bimo’s bowl' : 'Feed Bimo from the station tin', 'A thorn. Easy… Got it. Hungry?'],
+    ['Feed Bimo his reserved ration', 'A thorn. Easy… Got it. Hungry?'],
     ['Sit with him', finds.includes('photo')?'You’re the one in that photo. Where’d the other four go, boy?':'All gone already? Come here. I could use a minute too.']
   ] : [
     ['Check her collar', 'Scratching at that collar again, Shu?'],
-    [f.meal ? 'Serve Shu’s bowl' : 'Feed Shu from the station tin', finds.includes('ration')?'There. A little looser. Half a cup, right? I read the bag.':'That was too tight. There. Better?'],
+    ['Feed Shu her reserved ration', finds.includes('ration')?'There. A little looser. Half a cup, right? I read the bag.':'That was too tight. There. Better?'],
     ['Stroke her gently', 'You’re saving the rest for later, huh?']
   ];
   const [label,text] = lines[step];
@@ -184,7 +183,7 @@ export function traceSignal(story, api, id, mark) {
   const radio = id === 'op-control';
   const text = radio
     ? 'I unplug the headset. Two knocks come through the speaker. A pause. Two more. That’s how I knocked at the cottage. The receiver reads 44367.'
-    : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the desk I was just standing beside. That chair was empty.';
+    : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the control-room desk. That chair was empty when I checked.';
   api.sfx(radio ? 'receiverKnock' : 'click', radio ? .72 : .45);
   api.prompt(title, text, radio ? 'Copy the call sign' : 'File the discrepancy', () => {
     if (traceStep(story.S) !== id) return;

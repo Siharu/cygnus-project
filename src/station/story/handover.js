@@ -10,7 +10,7 @@ const script = [
   ['confused', 'All four are missing.', true],
   ['surprised', '…All four?'],
   ['serious', 'Hold on. Let me pull up the shift log.'],
-  ['confused', 'That can’t be right. We spoke to them three hours ago.'],
+  ['confused', 'That can’t be right. We spoke to them three hours before your scheduled arrival.'],
   ['serious', 'They were supposed to meet you at the station.'],
   ['serious', 'Check the surrounding buildings and report back.']
 ].map(([pose,text,local=false],i)=>({pose,text,local,check:i===6}));

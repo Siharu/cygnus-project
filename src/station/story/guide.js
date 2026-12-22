@@ -66,11 +66,11 @@ export function guide(S, where) {
       if (f.cityCallSent && !f.cityCall || f.surveySent && !f.survey) return step('WNCORE · Call in progress', 'Resume at the control room terminal.', TERMINAL);
       if (!f.survey) return step('Report back to WNCORE', 'Use the control room terminal.', TERMINAL);
       if (!f.relayChecked) return step('Operate the server racks', 'Equipment room, second floor.', RACKS);
-      if (!f.mapSeen) return step('Check the station map', 'Top floor, briefing office.', WALLMAP);
-      if (!f.beyond) return step('Explore', 'Follow the unmarked road. Look after Bimo and Shu.', spot(0,32,33.5));
+      if (!f.mapSeen) return step('Check the station map', 'Top floor, briefing office. Find a route toward the ridge.', WALLMAP);
+      if (!f.beyond) return step('Investigate the ridge', 'Follow the unmarked road. Food in maintenance and water at the tower if needed.', spot(0,32,33.5));
       if (!f.encounter && where.map === 2 && where.figureMoving)
         return step('Follow the stranger', 'He’s heading around the corner.', {map:2,room:-1,...where.figureMoving});
-      if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', {map:2,room:-1,figure:true}) : step('Check out the city', 'Descend the cliff rope.', {map:2,room:-1});
+      if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', {map:2,room:-1,figure:true}) : step('Verify the city', 'Descend the cliff rope. Find out what the survey left out.', {map:2,room:-1});
       if (!f.chase && !f.escaped) return step('Where did he go?', 'He was right there.');
       if (!f.escaped && where.map === 2 && !f.treeLine)
         return step('Survive', 'Run back up the avenue to the trees.', {map:2,room:-1,treeLine:true});

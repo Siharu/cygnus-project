@@ -199,13 +199,13 @@ export function createUI(game) {
     const labels = {
       'ex-Operator’s cottage': 'Two mugs. Both still warm.',
       "ex-Operator's cottage": 'Two mugs. Both still warm.',
-      'msg-hq_missing': 'HQ spoke to the crew three hours ago.',
+      'msg-hq_missing': 'HQ spoke to the crew before my scheduled arrival.',
       'msg-hq_missing_who': 'Last contact was Erina, operator 44367.',
-      'msg-hq_missing_when': 'Last contact was three hours and twelve minutes ago.',
-      'msg-hq_missing_what': 'Servers normal. A month of supplies delivered.',
+      'msg-hq_missing_when': 'Last contact: three hours and twelve minutes before my scheduled arrival.',
+      'msg-hq_missing_what': 'Servers normal. HQ reports a recent supply run.',
       bimo: 'Bimo picked up a scent near maintenance.',
       shu: 'Found Shu. The rest of her name is scratched off.',
-      sighting: 'City lights where the map shows forest.',
+      sighting: 'A skyline where the map shows forest.',
       figure: 'The stranger disappeared around a corner.',
       survey: 'HQ wants the servers running.',
       cityCall: 'HQ can’t promise a combat team.'

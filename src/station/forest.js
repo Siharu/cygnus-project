@@ -559,6 +559,7 @@ void main(){
     objects: FOB,
     habitat,
     spawn: { x: OX + SPAWN.x, z: OZ + SPAWN.z },
+    spawnEnd: { x: OX + trailAtX(108)[0], z: OZ + trailAtX(108)[1] }, // returning from Wet Road, on the dry trail near the eastern exit
     cairn: { x: OX + CAIRN.x, z: OZ + CAIRN.z },
     bounds: { x0: OX - PX, x1: OX + PX, z0: OZ - PZ, z1: OZ + PZ },
     amb: [.54, .68, .82], fog: 0x0e1c26, fogD: .0135,

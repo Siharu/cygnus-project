@@ -13,6 +13,11 @@ export function hidden(x, z, boxes) {
     if (boxes.some(s => s.rx > 1.5 && s.rz > 1.5 && Math.abs(qx - s.x) < s.rx && Math.abs(qz - s.z) < s.rz)) return true; } return false; };
   return [-.55, 0, .55].every(side => [.1, 1.3, 2.6].every(y => covered(x + side * .7071, z - side * .7071, y)));
 }
+// In Chapter 1 the encounter is a witnessed event, not a timer running off-screen.
+export function canVanish(f, player, boxes, chapterOne) {
+  return f.leg >= 3 && (!chapterOne || Math.hypot(player.x-f.x, player.z-f.z) <= 18) &&
+    hidden(f.x, f.z, boxes);
+}
 // Two short flashes and a long one on the coat as he turns to answer.
 export function radioBlink(t) {
   return (t >= .25 && t < .41) || (t >= .55 && t < .71) || (t >= .85 && t < 1.42);
@@ -105,7 +110,7 @@ export function createEncounter({ T, sc, story, frames, say }) {
         if (l > .1) { const k = Math.min(l, PACE * dt); f.x += tx / l * k; f.z += tz / l * k; an = 'walking'; }
         else if (f.leg < ROUTE.length - 1) f.leg++;
         else { hx = -1; hz = 0; }
-        if (f.leg >= 3 && hidden(f.x, f.z, ctx.boxes)) { vanish(); return; }   // past the corner and out of sight, never before
+        if (canVanish(f, P, ctx.boxes, story.S.flags.chapterOne)) { vanish(); return; } // only after following to the corner
       }
       if (!frames[an]) an = 'running';
       i = Math.floor(f.t * (an === 'idle' ? 3 : 7));

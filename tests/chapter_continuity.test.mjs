@@ -110,3 +110,34 @@ test('a long detour does not teleport Bimo inside while Drifter is still far awa
   assert.equal(maintenanceLead(lead,.1,{...player,x:-27},6,.5,door),true);
   assert.equal(maintenanceLead(lead,.1,{...player,x:-33},17,17,door),true);
 });
+
+test('Chapter 1 reports use arrival-relative time and finite supplies',async()=>{
+  const {MESSAGES}=await import('../src/station/story/content.js');
+  assert.match(MESSAGES.hq_missing.body,/before your scheduled arrival/);
+  assert.match(MESSAGES.hq_missing_when.body,/before your scheduled arrival/);
+  assert.match(MESSAGES.hq_missing_what.body,/food in maintenance and drinking water at the tower/);
+  const s=search('when');
+  s.flag('wtower');s.flag('wtch');
+  const api={prompt:(a,b,c,send)=>send()};
+  chapterTerminal(s,api,()=>{});s.tick(4);
+  let scene;
+  chapterTerminal(s,api,()=>{},{open(id,call){scene=call;return true}});
+  assert.match(scene.lines[0][1],/before your scheduled arrival/);
+  assert.match(s.S.msgs.find(m=>m.type==='survey').observation,/warm when I checked/);
+});
+
+test('pet care is independent of the Drifter’s meal and empty bag',()=>{
+  for(const pet of ['Bimo','Shu']){
+    const s=search('what');
+    s.S.bag=[];s.flag('meal');let fed=0;
+    const api={feedPal(){fed++},sfx(){},toast(){}};
+    const meal=careMenu(s,api,pet,()=>{}).actions[0][1]();
+    assert.match(meal.actions[0][0],/reserved ration/);
+    const next=meal.actions[0][1]();
+    meal.actions[0][1]();
+    assert.equal(fed,1);
+    next.actions[0][1]();
+    assert.ok(s.S.flags['checked'+pet]);
+    assert.equal(s.S.bag.length,0);
+  }
+});

@@ -1,0 +1,26 @@
+// Chapter gates are for a player choosing a road, never for loading a saved area.
+// The physical section graph is a set of branches leading back to WNCORE.
+const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6};
+
+export function travelBlock(state, from, to, loading = false) {
+  if (state.settings.dev || loading) return;
+  const f = state.flags;
+  if (f.chapterOne && f.escaped && !f.cityCall && to !== RETURN_TOWARD_STATION[from] && to !== 0)
+    return 'I need to send that report to HQ.';
+  if (from !== 0 || to === 0) return;
+  if (f.chapterOne && !f.relayChecked) return 'I need to finish the station assignment first.';
+  if (to === 6) return; // optional embankment walk, no survey map needed
+  if (!('OP-07' in state.done)) return 'Not yet. The station needs me first.';
+  if (!state.companion && !f.chapterOne) return 'Choose a companion before leaving.';
+  if (!('OP-08' in state.done)) return 'Check the station map before leaving. It is in the briefing office.';
+}
+
+// Returning from the far side of a section must not put the player at its
+// original entry point. Keep the same edge the player actually crossed.
+export function entersFarSide(from, to) {
+  return (from === 5 && to === 1) || (from === 1 && to === 4) || (from === 7 && to === 6);
+}
+
+export function stationReturnGate(from, {overlook, meadow, embankment}) {
+  return from === 2 || from === 3 ? overlook : from === 6 ? embankment : meadow;
+}

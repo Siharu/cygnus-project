@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { streetField, stopPoint, entrance, pursuitSpeed } from '../src/station/pursuit.js';
-import { ROUTE, radioBlink, hidden } from '../src/station/story/encounter.js';
+import { ROUTE, radioBlink, hidden, canVanish } from '../src/station/story/encounter.js';
 
 const origin = {x:0,z:1000};
 
@@ -70,4 +70,13 @@ test('a healthy sprint opens a lead even when distant pursuers accelerate', () =
     gap += (9.4-speed)/60;
   }
   assert.ok(gap > 16);
+});
+
+test('the stranger cannot trigger the chapter-one pursuit while the Drifter is far away',()=>{
+  const boxes=[{x:-14.1,z:23,rx:4.1,rz:4.2}];
+  const [x,z]=ROUTE.at(-1),f={x,z,leg:3};
+  assert.equal(canVanish(f,{x:0,z:-40},boxes,true),false);
+  assert.equal(canVanish(f,{x:-8,z:11},boxes,true),true);
+  assert.equal(canVanish({...f,leg:2},{x:-8,z:11},boxes,true),false);
+  assert.equal(canVanish(f,{x:0,z:-40},boxes,false),true);
 });

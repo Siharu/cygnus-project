@@ -1,6 +1,7 @@
 import { CAMP_KINDLING, takeCampWood } from './forestry_camp.js';
 import {fieldSkill,scoutReport,warnSound,escapeFocus} from '../companion_field.js';
 import { streetCue, afterCorner, maintenanceLead } from './pace.js';
+import { travelBlock } from './travel.js';
 import { handover } from './handover.js';
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
 import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
@@ -296,7 +297,7 @@ export function createGame(api) {
       }
     },
     crowbarLine() {
-      api.say('Drifter', 'Oh, a crowbar. Nice. Best thing in human history. …What the hell am I supposed to do with those Husks running around? Damn monsters. I should check on Bimo and Shu.');
+      api.say('Drifter', 'This won’t stop a whole pack. Better than nothing. I should check on Bimo and Shu.');
     },
     block(q) {
       const f = S().flags;
@@ -422,15 +423,12 @@ export function createGame(api) {
         actions };
     },
     canTravel(to) {
-      if (S().settings.dev || (loading && to === 7)) return true;
-      if (!loading && S().flags.chapterOne && S().flags.escaped && !S().flags.cityCall && to !== 0) { api.toast('I need to send that report to HQ.'); return false; }
-      if (S().flags.chapterOne && atBase() && to !== 0 && !S().flags.relayChecked) { api.toast('I need to finish the station assignment first.'); return false; }
-      if (!atBase() || to === 0 || to === 6) return true;   // 6: the embankment, a scenic walk open from the start
-      const why = !('OP-07' in S().done) ? 'Not yet. The station needs me first.' : !S().companion && !S().flags.chapterOne ? 'Choose a companion before leaving.' : !('OP-08' in S().done) ? 'Check the station map before leaving. It is in the briefing office.' : null;
+      const why = travelBlock(S(), A().map, to, loading);
       if (why) { api.toast(why); return false; }
       return true;
     },
     arrived(from, to) {
+      if (loading) return; // restoring a save is not a new visit, story beat or expedition
       const photoKey = to >= 3 ? MAP_PHOTO_KEY[to] : null;
       if (photoKey && !S().photos?.[photoKey]) queueFieldPhoto(photoKey, { style: 'polaroid', delayMs: 1200 });
       if (S().settings.dev) return;   // dev jumps leave story progress alone
@@ -445,10 +443,9 @@ export function createGame(api) {
       }
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
-      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) api.say('Drifter', 'What the… a city? How? This was supposed to be a deserted island. The station’s only here because the military used it during the last Great War.');
+      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) api.say('Drifter', 'A city? The survey showed old military sites and forest. There wasn’t supposed to be a city here.');
       if (to === 3) observeSkyline(story, api.weather?.starlight > .5);
       if (to === 2) { if (S().companion === 'Bimo') beat('hesitate','Bimo plants his paws at the foot of the rope. He keeps looking back.'); story.flag('beyond'); story.flag('cityVisited'); }
-      if (to === 1 && (S().flags.chapterOne ? S().flags.signalTraced : 'OP-12' in S().done)) api.say('Next chapter', 'The way on leads through these trees. That chapter has not been written into the game yet.');
       dirty = true;
     },
     fieldFocus:()=>escapeFocus(S(),A().map),
@@ -530,7 +527,7 @@ export function createGame(api) {
       if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
       if (f.chapterOne && f.cityCall && !f.beat_homeHint && a.building === 'cottage') {
-        beat('homeHint','Bed to recover, stove for meals. The door bolt is beside the wardrobe.');
+        beat('homeHint','Bed to recover. The stove is there if I have food to cook. The door bolt is beside the wardrobe.');
       }
       if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
       if (free && a.map === 0 && a.room === 0 && !('OP-01' in S().done))
@@ -576,7 +573,7 @@ export function createGame(api) {
           if (event==='chase') {
             api.sfx('scream', .95); story.flag('chase');
             pending=null;
-            api.toast('A Husk? Here? Run!');
+            api.toast('Husks. Too many. Back to the trees!');
           }
           if (event==='treesInSight') { story.flag(event); api.toast('There. The gap in the trees.'); }
           if (event==='treeLine') { story.flag(event); api.toast('They stopped. Not one of them crossed.'); }

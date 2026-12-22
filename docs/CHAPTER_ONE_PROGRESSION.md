@@ -68,3 +68,17 @@ Basic recovery starts at +1% for melee and +1.5% for sprint. Both cap at +10%. R
 4. **Regression.** Run `node --test --test-concurrency=1 tests/*.test.mjs`. Focus on progression, chapter_guide, story, relay_routes, companion_meeting, city_pursuit and after_rain. Recheck an older export and two alternating slots.
 
 The staged browser check exercises the two physical actions. A continuous fresh-save playthrough and physical touch review remain outstanding. Wildlife, weapon upgrades, a replacement relay system and Chapter 2 are outside this pass.
+
+## Experimental pacing and consistency pass
+
+This section applies only to `experiment/area`. Do not move it or its implementation onto the active development branches. Chapter 1.1 remains a proposal.
+
+The chapter's playable arc is **arrival and missing shift → first HQ contact → companion discovery → perimeter evidence → relay/map preparation → city sighting → pursuit → report and recuperation → local signal**. Give the player a clear immediate objective at each change of scene, not an explanation of the underlying mystery.
+
+- The unmarked road is the main investigation route. Meadow, Silvan, Rain Road, the embankment and the abandoned military base are optional detours rather than new chapter gates. Provisions, rest, cooking, scouting and companion selection can help on the trip; none is a required survival grind. A solo route remains valid.
+- HQ's last contact is measured relative to the scheduled arrival, not the time at which the player chooses to report. The supply exchange describes a recent delivery and the actual food and water locations, not a guaranteed month's inventory. Companion care uses their reserved pet-food portions rather than the Drifter's finite meals.
+- The old military survey can contain military installations while still omitting the city. The report describes a pack rather than claiming a precise count during a pursuit. The Drifter's reactions indicate field experience without making a mandatory kill or adding unexplained knowledge. The stranger cannot trigger the pursuit off-screen while the player is far from the corner; follow the encounter before the five-second warning starts.
+- Reloading a save is not a new expedition or discovery. A pending city debrief allows every physical return route to the station but prevents outbound detours. Return from Rain Road near the eastern Silvan trail, and from the embankment at its station-side road.
+- Two knocks and 44367 lead to the equipment-room sign-in discrepancy. Chapter 1 completes only after that discrepancy is filed. The local channel remains open and the world remains explorable without a repeated out-of-story message. No additional scares, lore answers or Chapter 1.1 beats are included.
+
+Verification: run the chapter continuity, guide, pacing, travel and companion tests, then the full suite. The tests replay both tower orders, interrupted calls, the pursuit timer, optional travel, companion-care interruptions and the final trace across saves. A full continuous walking run remains the human pacing acceptance check; do not equate staged state-machine tests with a measured player playtime.
