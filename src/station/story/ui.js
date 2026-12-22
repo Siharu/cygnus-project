@@ -560,7 +560,7 @@ export function createUI(game) {
     const r = e.target.closest?.('[data-set-range]'); if (!r) return;
     const o = r.nextElementSibling, k = r.dataset.setRange;
     if (o) o.textContent = r.value + '%';
-    if (k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'bright') {
+    if (k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'volMusic' || k === 'bright') {
       story.S.settings[k] = sliderVal(r); game.applySettings(); game.savePrefs();
     }
   });

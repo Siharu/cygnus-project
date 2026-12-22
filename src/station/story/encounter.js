@@ -23,7 +23,7 @@ export function radioBlink(t) {
   return (t >= .25 && t < .41) || (t >= .55 && t < .71) || (t >= .85 && t < 1.42);
 }
 
-export function createEncounter({ T, sc, story, frames, say }) {
+export function createEncounter({ T, sc, story, frames, say, onBeat }) {
   const mat = new T.SpriteMaterial({ alphaTest: .5, transparent: false, fog: false });
   const s = new T.Sprite(mat); s.scale.set(1.5, 2.65, 1); s.center.set(.5, 0); s.visible = false; sc.add(s);
   const f = { x: 0, z: 0, state: 'idle', t: 0, watch: 0, hits: 0, hurt: 0, cool: 0, swung: false, warned: 0 };
@@ -103,6 +103,7 @@ export function createEncounter({ T, sc, story, frames, say }) {
         if (f.t > (chapter ? 3.1 : 2.2)) {
           f.state = 'leave'; f.t = 0;
           say(chapter ? 'Wait. That light on his coat…' : 'He turns away without a word.');
+          if(chapter) onBeat?.();
         }
       } else if (f.state === 'leave') {
         const to = ROUTE[Math.min(f.leg, ROUTE.length - 1)], tx = o.x + to[0] - f.x, tz = o.z + to[1] - f.z, l = Math.hypot(tx, tz);

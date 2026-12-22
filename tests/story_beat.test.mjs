@@ -25,7 +25,7 @@ function mockAudio(){
   const ac={state:'running',currentTime:10,createGain:()=>node({gain:param()}),createBiquadFilter:()=>node({frequency:param()}),createOscillator:()=>node({frequency:param(),start(t){this.started=t},stop(t){this.stopped=t}})};
   return {ac,nodes,param};
 }
-test('tension is a bounded three-tone cue on Effects; dedicated ambience duck fully recovers',()=>{
+test('tension is a bounded three-tone cue on its own audio bus; dedicated ambience duck fully recovers',()=>{
   const {ac,nodes,param}=mockAudio(), effects={}, duck={gain:param()};
   assert.ok(playReactionTension(ac,effects,duck));
   const tones=nodes.filter(n=>n.start), gains=nodes.filter(n=>n.gain);

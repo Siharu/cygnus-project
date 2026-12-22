@@ -1,5 +1,6 @@
 import { entersFarSide, stationReturnGate } from './story/travel.js';
 import { reactionWeight, REACTION_ZOOM, playReactionTension } from './story_beat.js';
+import { createStoryScore } from './story_score.js';
 import {relayMirror} from './relay_mirror.js';
 import {meetingLines} from './story/animal_lines.js';
 import {fieldSkill,fieldCue,sampleTrail,expeditionLeg} from './companion_field.js';
@@ -556,10 +557,11 @@ const{updateFireflies,ff,MIST,shaftTex,SHAFT}=createAtmosFx({T,sc,FXK,fbm,mulber
 // grassland + loose animated tufts (src/station/grassland.js); built here because it bakes in the static lights
 const GRASS=createGrass({T,sc,IM,LT,AMB,OFF,rnd:mulberry(0x6A55),noise:fbm,clear:(x,z)=>{const w=zoneW(x,z,0);return w[0]+w[1]+w[2]<=.12&&free(x,z,.4,.2)}});
 // audio (procedural, starts on first click) — master gain with Ambience / Radio / Effects sub-buses
-let AC=null,aud={},muted=false,VOL=.9,VOL_BUS={amb:1,radio:1,sfx:1}; // VOL: master gain, set from Settings (1 = the original .9)
+let AC=null,aud={},muted=false,VOL=.9,VOL_BUS={amb:1,radio:1,sfx:1,music:.65}; // VOL: master gain, set from Settings (1 = the original .9)
 function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;
  const mkBus=(v,target=mg)=>{const g=AC.createGain();g.gain.value=v;g.connect(target);return g};
- aud.ambDuck=mkBus(1);aud.amb=mkBus(VOL_BUS.amb,aud.ambDuck);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);
+ aud.ambDuck=mkBus(1);aud.amb=mkBus(VOL_BUS.amb,aud.ambDuck);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);aud.music=mkBus(VOL_BUS.music);
+ aud.score=createStoryScore({ac:AC,output:aud.music});
  aud.env=createAmbience({ac:AC,amb:aud.amb,radio:aud.radio});WX.audio(AC,aud.amb,aud.env);
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
@@ -1230,7 +1232,7 @@ const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between yo
 let reactionAt=-Infinity, reactionFrame=0;
 function startStoryReaction(){
  reactionAt=performance.now();
- if(!muted)playReactionTension(AC,aud.sfx,aud.ambDuck);
+ if(!muted&&VOL_BUS.music>0)playReactionTension(AC,aud.music,aud.ambDuck);
 }
 function frameMeeting(dt){
  const previous=animalFrame, previousReaction=reactionFrame;
@@ -1439,6 +1441,7 @@ function anim(dt,t){
  if(isFainted())veil.style.opacity=+setCfg.fxSway*.92*Math.min(1,(P.faintUntil-clock)*1.8,(4-P.faintUntil+clock)*2.8);
  else if(P.faintUntil){P.faintUntil=0;if(!dip)veil.style.opacity=0;}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
+ aud.score?.update(G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
  frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt});
@@ -1654,19 +1657,21 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  sendDog:(to,secs)=>{return scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
  distantSteps(){
   for (const delay of [0,430,940]) setTimeout(()=>{
-   if(MAP===2 && !busy)SND.footstep(false,true,{surface:'stone',indoor:false,wet:WX.rain>.3});
+   if(MAP===2 && !busy)SND.footstep(false,true,{surface:'concrete',indoor:true,wet:WX.rain>.3});
   },delay);
  },
  photographRecord,
  dogDistance:(x=P.x,z=P.z)=>BIMO ? Math.hypot(x-BIMO.state.x,z-BIMO.state.z) : Infinity,
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=Infinity;for(const a of c){if(!['bird','squirrel','frog','fox','hare'].includes(a.kind)||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z),range=a.kind==='fox'||a.kind==='hare'?9:7,score=d+(G.story.S.notes.some(n=>n.id==='animal-'+a.kind)?20:0);if(d<range&&score<b){b=score;k=a.kind}}return k},boxes:sol,
- audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
+ audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1;VOL_BUS.music=bus.music??.65}
   const now=AC?AC.currentTime:0;
   if(aud.mg)aud.mg.gain.setTargetAtTime(muted?0:VOL,now,.03);
   if(aud.amb)aud.amb.gain.setTargetAtTime(VOL_BUS.amb,now,.03);
   if(aud.radio)aud.radio.gain.setTargetAtTime(VOL_BUS.radio,now,.03);
-  if(aud.sfx)aud.sfx.gain.setTargetAtTime(VOL_BUS.sfx,now,.03)},
- sfx:(k,v)=>sfx(k,v),storyReaction:startStoryReaction,res:setRes,retreat:()=>travel(3),
+  if(aud.sfx)aud.sfx.gain.setTargetAtTime(VOL_BUS.sfx,now,.03);
+  if(aud.music)aud.music.gain.setTargetAtTime(VOL_BUS.music,now,.03);
+  if(aud.ambDuck&&VOL_BUS.music<=0){aud.ambDuck.gain.cancelScheduledValues(now);aud.ambDuck.gain.setTargetAtTime(1,now,.12)}},
+ sfx:(k,v)=>sfx(k,v),storyReaction:startStoryReaction,storyScore:name=>{if(!muted&&VOL_BUS.music>0)aud.score?.cue(name)},res:setRes,retreat:()=>travel(3),
  calm:v=>{calm=!!v;pu.kn.value=calm?0:FXK.kn;pu.kb.value=calm?FXK.kb*.4:FXK.kb},
  settings:t=>{
   setCfg.bright=Math.max(.75,Math.min(1.35,t.bright??1));

@@ -22,10 +22,11 @@ export function renderAudioSection(t) {
   return (
     slider('vol', 'Master volume', 0, 100, 5, pct(t.vol)) +
     slider('volAmb', 'Ambience', 0, 100, 5, pct(t.volAmb)) +
+    slider('volMusic', 'Story music', 0, 100, 5, pct(t.volMusic ?? .65)) +
     slider('volRadio', 'Radio & voice', 0, 100, 5, pct(t.volRadio)) +
     slider('volSfx', 'Effects', 0, 100, 5, pct(t.volSfx)) +
     `<p class="row">${toggleBtn('mute', 'Mute all', !!t.mute, true)}</p>` +
-    `<p class="dim">Ambience covers wind, rain, river and relay hum. <kbd>${esc(keyLabel(t.keys?.mute || 'KeyM'))}</kbd> mutes.</p>`
+    `<p class="dim">Ambience covers wind, rain, river and relay hum. Story music only plays at key moments. <kbd>${esc(keyLabel(t.keys?.mute || 'KeyM'))}</kbd> mutes.</p>`
   );
 }
 

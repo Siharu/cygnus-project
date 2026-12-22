@@ -27,6 +27,9 @@ test('settings: new audio buses, brightness, quality, outline and key bindings m
   assert.equal(migrated.settings.volAmb, 1);
   assert.equal(migrated.settings.volRadio, 1);
   assert.equal(migrated.settings.volSfx, 1);
+  assert.equal(migrated.settings.volMusic, .65);
+  assert.match(sui.renderAudioSection(migrated.settings), /data-set-range="volMusic"/);
+  assert.equal(core.cloneSettings({volMusic:0}).volMusic,0);
   assert.equal(migrated.settings.bright, 1);
   assert.equal(migrated.settings.fxRain, true);
   assert.equal(migrated.settings.fxFlash, true);

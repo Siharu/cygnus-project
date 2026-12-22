@@ -75,7 +75,7 @@ export const DEFAULT_KEYS = {
 };
 export const DEFAULT_SETTINGS = {
   text: 1, hud: 1, calm: false, vol: 1, mute: false, gfx: 1.5,
-  volAmb: 1, volRadio: 1, volSfx: 1,
+  volAmb: 1, volRadio: 1, volSfx: 1, volMusic: .65,
   bright: 1,
   fxRain: true, fxFlash: true, fxGlitch: true, fxSway: true,
   envTier: -1, qWeather: 1, qShadows: true, qHalos: true,

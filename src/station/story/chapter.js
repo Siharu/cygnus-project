@@ -200,13 +200,14 @@ export function traceSignal(story, api, id, mark) {
   const text = radio
     ? 'I unplug the headset. Two knocks come through the speaker. A pause. Two more. That’s how I knocked at the cottage. The receiver reads 44367.'
     : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the control-room desk. That chair was empty when I checked.';
-  api.sfx(radio ? 'receiverKnock' : 'click', radio ? .72 : .45);
+  api.sfx(radio ? 'receiverKnock' : 'relayCheck', radio ? .72 : .55);
   api.prompt(title, text, radio ? 'Copy the call sign' : 'File the discrepancy', () => {
     if (traceStep(story.S) !== id) return;
     story.record({id:radio ? 'local-carrier' : 'local-signin', cat:'Evidence',
       title:radio ? 'Two knocks' : 'An empty chair', text, location:'station',
       source:radio ? 'Control room receiver' : 'Equipment room log', threads:['m1']});
     story.flag(radio ? 'receiverChecked' : 'signalTraced');
+    if (!radio) api.storyScore?.('emptyChair');
     mark();
     api.say('Drifter', radio ? 'The sign-in log. Upstairs.' : 'I leave the headset on her chair. If she calls again, I want to hear it from the doorway.');
   });

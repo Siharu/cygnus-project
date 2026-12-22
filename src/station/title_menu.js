@@ -97,7 +97,7 @@ export function createTitleMenu({ game, start, touch }) {
     const r = e.target.closest('[data-set-range]'); if (!r) return;
     const k = r.dataset.setRange;
     if (r.nextElementSibling) r.nextElementSibling.textContent = r.value + '%';
-    if (k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'bright') {
+    if (k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'volMusic' || k === 'bright') {
       settings()[k] = +r.value / 100; game.applySettings(); game.savePrefs();
     }
   });

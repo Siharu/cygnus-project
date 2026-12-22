@@ -17,6 +17,39 @@ export const SFX={
  static:[[0,.13,1600],[.16,.045,3100],[.24,.21,2200]], // Ghuul radio interference
  croak:[[0,.07,210,150],[.11,.09,230,140]],splash:[[0,.28,1300]],flutter:[[0,.05,2600],[.08,.05,2300],[.16,.05,2800],[.25,.05,2400]],rustle:[[0,.12,3400],[.1,.14,2900]],page:[[0,.06,1650],[.04,.08,2250]],swing:[[0,.09,620],[.03,.11,340]],pry:[[0,.08,420,180],[.09,.12,1150],[.15,.16,320,120]],impact:[[0,.07,260,95],[.02,.12,1480]],click:[[0,.025,3300],[.11,.025,2900],[.19,.025,3100],[.42,.03,2700]],swell:[[0,1.5,70,118],[.25,1.3,460]],scream:[[0,1.6,210,95],[.05,1.5,640],[.12,1.4,330,150],[.3,1.2,1150],[.5,1,880,240]]};
 
+// Quiet, diegetic chapter detail cues. Each physical action has distinct parts
+// and a short decay. They are intentionally separate from scary music.
+const band=(at,len,hz,q,level,attack=.008)=>({at,len,hz,q,level,attack});
+const ring=(at,len,hz,to,level,shape='sine',attack=.01)=>({at,len,hz,to,level,shape,attack});
+export const DETAIL_SFX={
+ // From around a corner: latch, dragging hinge, heavy steel panel, muted
+ // cabinet resonance and two progressively darker reflections.
+ distantDoor:[
+  band(0,.055,1260,1.8,.022),band(.035,.13,725,2.2,.019),
+  ring(.18,.30,105,67,.039,'sine',.009),band(.18,.22,365,.95,.031,.007),
+  ring(.193,.28,397,362,.012,'triangle',.011),band(.203,.075,1010,2.7,.014),
+  band(.29,.19,495,1.3,.009,.016),band(.44,.15,310,1.1,.0045,.019)
+ ],
+ // Coat material shifts; a very small hardware tick. No electronic alarm,
+ // musical note or unexplained effect announces what the figure is.
+ strangerDetail:[
+  band(0,.15,825,.9,.018,.024),band(.095,.085,1550,3.0,.009,.009),
+  ring(.17,.07,244,228,.005,'triangle',.007),band(.26,.10,580,1.2,.008,.019)
+ ],
+ // A tired electromechanical relay closes: toggle, contact bounce and the
+ // cabinet answering briefly. No permanent machine hum is added.
+ relayCheck:[
+  band(0,.033,1740,1.6,.024,.006),band(.041,.026,1220,2.2,.010,.004),
+  ring(.055,.12,238,219,.010,'triangle',.009),band(.055,.13,485,1.3,.013,.011),
+  band(.19,.03,1420,2.0,.013,.006),ring(.196,.15,132,120,.007,'sine',.012)
+ ],
+ // Two intermittent friction arcs, folded edge and a last finger tap.
+ paperInspect:[
+  band(0,.115,1950,.9,.016,.025),band(.085,.17,2920,1.2,.018,.028),
+  band(.205,.13,1430,1.0,.012,.018),band(.325,.042,900,1.7,.010,.007)
+ ]
+};
+
 // which floor is under the Drifter: s = { room (-1 outside, 9 = a hub building), building, map, zone: [grass, paving, road] weights, cityZ }
 export function pickSurface(s){
  if(s.room>=0)return s.room==9?ROOM_FLOOR[s.building]||'concrete':'concrete';      // relay rooms are poured concrete
@@ -44,7 +77,37 @@ export const COMBAT_SFX_CFG = {
 };
 
 export function createSfx({ctx,out,amb,live,quiet}){
+// A detail layer is short and bounded. Noise is off-centred so successive
+// inspections do not replay the identical piece of the shared noise buffer.
+// All parts use the Effects destination and leave ambience/settings untouched.
+function detailSfx(AC,layers,v){
+ const dst=out();if(!dst||!Number.isFinite(v))return;
+ const gainScale=Math.max(0,Math.min(1,v)),sfxBuf=noise(AC),now=AC.currentTime;
+ for(const layer of layers){
+  const {at,len,hz,q,to,level,shape,attack}=layer;
+  const t=now+at,end=t+len,g=AC.createGain(),fl=AC.createBiquadFilter();
+  const j=.97+Math.random()*.06,peak=level*gainScale,floor=.00008;
+  g.gain.setValueAtTime(floor,t);
+  g.gain.linearRampToValueAtTime(Math.max(floor,peak),t+attack);
+  g.gain.exponentialRampToValueAtTime(floor,end);
+  let source;
+  if(shape){
+   source=AC.createOscillator();source.type=shape;
+   source.frequency.setValueAtTime(hz*j,t);
+   source.frequency.exponentialRampToValueAtTime(to*j,end);
+   fl.type='lowpass';fl.frequency.value=850;
+  }else{
+   source=AC.createBufferSource();source.buffer=sfxBuf;
+   fl.type='bandpass';fl.frequency.value=hz*j;fl.Q.value=q;
+  }
+  source.connect(fl);fl.connect(g);g.connect(dst);
+  source.onended=()=>{source.disconnect();fl.disconnect();g.disconnect();};
+  if(shape)source.start(t);else source.start(t,Math.random()*Math.max(0,1-len-.02));
+  source.stop(end+.012);
+ }
+}
 function sfx(kind,v){const AC=ctx();if(!AC||!live()||v<=.02)return;try{
+ if(Object.hasOwn(DETAIL_SFX,kind)){detailSfx(AC,DETAIL_SFX[kind],v);return;}
  const sfxBuf=noise(AC);
  for(const[at,len,f,f1]of SFX[kind]){const t=AC.currentTime+at,g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*(f1?.05:.07),t+.012);g.gain.exponentialRampToValueAtTime(.0005,t+len);
   const fl=AC.createBiquadFilter();let s;if(f1){s=AC.createOscillator();s.type='square';s.frequency.setValueAtTime(f,t);s.frequency.linearRampToValueAtTime(f1,t+len);fl.type='lowpass';fl.frequency.value=900}
@@ -56,7 +119,7 @@ function dripSfx(o){const AC=ctx();if(!AC||!quiet())return;try{const t=AC.curren
  osc.connect(g);g.connect(dst);osc.start(t);osc.stop(t+.18)}catch(e){}}
 function footstep(run,sneak,o){const AC=ctx();if(!AC||!live())return;try{
  const sfxBuf=noise(AC);
- const sf=o.surface,[f,q,len,lv,body]=STEP[sf],amp=(run?.048:sneak?.014:.03)*lv,dst=out();
+ const sf=o.surface,[f,q,len,lv,body]=STEP[sf]||STEP.concrete,amp=(run?.048:sneak?.014:.03)*lv,dst=out();
  const t=AC.currentTime,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();
  s.buffer=sfxBuf;fl.type='bandpass';fl.frequency.value=f*(.9+Math.random()*.2);fl.Q.value=q;
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp,t+.008);g.gain.exponentialRampToValueAtTime(.0004,t+len);

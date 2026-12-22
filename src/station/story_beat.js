@@ -12,9 +12,9 @@ export function reactionWeight(sec) {
 }
 
 // A quiet dissonant drone, not a jump-scare hit. Audio routes through the game's
-// Effects bus, while a separate ambient multiplier leaves the user's slider intact.
-export function playReactionTension(ac, effects, ambientDuck) {
-  if (!ac || ac.state !== 'running' || !effects) return false;
+// story music bus, while a separate ambient multiplier leaves the user's slider intact.
+export function playReactionTension(ac, output, ambientDuck) {
+  if (!ac || ac.state !== 'running' || !output) return false;
   const t=ac.currentTime, end=t+REACTION_DURATION;
   try {
     if (ambientDuck) {
@@ -34,7 +34,7 @@ export function playReactionTension(ac, effects, ambientDuck) {
       g.gain.linearRampToValueAtTime(level,t+.85);
       g.gain.linearRampToValueAtTime(level*.65,t+2.55);
       g.gain.exponentialRampToValueAtTime(.0001,end);
-      o.connect(filter);filter.connect(g);g.connect(effects);
+      o.connect(filter);filter.connect(g);g.connect(output);
       o.onended=()=>{o.disconnect();filter.disconnect();g.disconnect();};
       o.start(t);o.stop(end+.015);
     }

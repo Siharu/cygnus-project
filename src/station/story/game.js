@@ -146,7 +146,7 @@ export function createGame(api) {
       r.setProperty('--text', t.text); r.setProperty('--hud', t.hud);
       document.body.classList.toggle('calm-ui', !!(t.calm || t.fxSway === false));
       api.calm(!!t.calm);
-      api.audio(t.vol, t.mute, { amb: t.volAmb, radio: t.volRadio, sfx: t.volSfx });
+      api.audio(t.vol, t.mute, { amb: t.volAmb, radio: t.volRadio, sfx: t.volSfx, music: t.volMusic });
       api.res(t.gfx);
       if (api.settings) api.settings(t);
     },
@@ -319,12 +319,16 @@ export function createGame(api) {
       if (f.chapterOne && q.kind === 'relay' && !f.survey) return api.say(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
       if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
-      if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
+      if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); if (f.chapterOne) api.sfx('paperInspect',.64); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
       if (q.kind === 'relay') {
         story.flag('relayChecked');
+        if (f.chapterOne) api.sfx('relayCheck',.6);
         if (f.chapterOne) q = { ...q, text:'All servers online. Normal traffic. Four open sessions, but nobody’s touched a keyboard since the shift began.' };
       } else story.search(q.area);
-      if (f.chapterOne && towerClues[q.area]) q = {...q,text:towerClues[q.area]};
+      if (f.chapterOne && towerClues[q.area]) {
+        if (q.area==='briefing') api.sfx('paperInspect',.64);
+        q={...q,text:towerClues[q.area]};
+      }
       api.photographRecord(q.id, q.n, q);
       story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); api.say(q.n, q.text);
     },
@@ -444,7 +448,10 @@ export function createGame(api) {
       }
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
-      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.');
+      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) {
+        api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.');
+        api.storyScore?.('overlook');
+      }
       if (to === 3) observeSkyline(story, api.weather?.starlight > .5);
       if (to === 2) { if (S().companion === 'Bimo') beat('hesitate','Bimo plants his paws at the foot of the rope. He keeps looking back.'); story.flag('beyond'); story.flag('cityVisited'); }
       dirty = true;
@@ -522,7 +529,7 @@ export function createGame(api) {
           if (cue) {
             dirty=true;
             if (cue.sound==='steps') api.distantSteps();
-            if (cue.sound==='door') api.sfx('impact',.65);
+            if (cue.sound==='door') api.sfx('distantDoor',.85);
             api.toast(cue.text);
           }
         }
@@ -579,7 +586,7 @@ export function createGame(api) {
           if (event==='cornerLook') api.toast('No door. No alley. Where’d he go?');
           if (event==='behind') { api.distantSteps(); api.toast('Behind me—'); }
           if (event==='chase') {
-            api.sfx('scream', .95); story.flag('chase');
+            api.sfx('scream', .68); story.flag('chase');
             pending=null;
             api.toast('Husks. Too many. Back to the trees!');
           }
@@ -672,7 +679,10 @@ export function createGame(api) {
     api.toast(text);
   }
 
-  const enc = createEncounter({ T: api.T, sc: api.sc, story, frames: api.frames, say: t => api.toast(t) });
+  const enc = createEncounter({ T: api.T, sc: api.sc, story, frames: api.frames, say: t => api.toast(t), onBeat:()=>{
+    if (S().flags.strangerAudio) return;
+    story.flag('strangerAudio');dirty=true;api.sfx('strangerDetail',.72);api.storyScore?.('stranger');
+  } });
   ui = createUI(game);
   radio = createRadio({ handover, story, audio: () => api.audioCtx('radio'), connected: () => game.connected(), signal: () => game.signal(), calm: () => !!S().settings.calm || S().settings.fxGlitch === false, onChange: () => { dirty = true; } });
   const KEY_ACT = [['log', 'open:log'], ['bag', 'open:bag'], ['map', 'open:map'], ['menu', 'open:menu'], ['sneak', 'sneak'], ['scout', 'scout']];
