@@ -8,8 +8,9 @@ import { buildEmbankment, OX, OZ, channelX, channelW, channelHalfWidth, channelS
 
 // Only the directional canopy's CanvasTexture needs a canvas; the mesh and
 // reflection checks below exercise real Three.js geometry in Node.
-if(typeof document==='undefined')globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>({setTransform(){},clearRect(){},drawImage(){},fillRect(){},strokeRect(){},fillText(){}})})};
+if(typeof document==='undefined')globalThis.document={createElement:()=>({width:1,height:1,getContext(){return {setTransform(){},clearRect(){},drawImage(){},fillRect(){},strokeRect(){},fillText(){},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}}})};
 const IM = Object.fromEntries(Object.entries(META).map(([k,m]) => [k,{width:m.w,height:m.h}]));
+IM.tile_soil0={width:300,height:300};
 
 test('experimental extension builds with the real Three.js r187 mesh and existing texture dimensions', async () => {
   const sc = new T.Scene();
@@ -38,6 +39,7 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
     const p=o.geometry.attributes.position;
     assert.ok(p.count>0);
     assert.ok(p.array.every(Number.isFinite));
+    if(o.material.fragmentShader?.includes('vec3 mineralGround')) assert.ok(o.material.uniforms.uSoil.value.isTexture);
     if(o.material.fragmentShader?.includes('float fres=pow')) {
       water++;
       assert.ok(o.material.uniforms.uMirror.value.isTexture);
@@ -87,7 +89,7 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
     const x=(lo.x+hi.x)/2;
     assert.ok(lo.x>=zone.bounds.x0 && hi.x<=zone.bounds.x1);
     assert.ok(Math.abs(hi.x-lo.x-8.8)<1e-6);
-    assert.equal(zone.surfaceAt(x,z),'gravel');
+    assert.equal(zone.surfaceAt(x,z),'earth');
     assert.ok(Math.abs(zone.elev(x,z)-3.4)<.05);
     if(previous!==null)assert.ok(Math.abs(x-previous)<.6);
     previous=x;

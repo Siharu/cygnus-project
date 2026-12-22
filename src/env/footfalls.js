@@ -2,7 +2,7 @@ import { moisture } from './moisture.js';
 
 // One contact per existing animation beat. Hard surfaces only take wet marks.
 export function imprint(surface, water) {
-  const base = { earth: .28, gravel: .19, grass: .09 }[surface] ?? 0;
+  const base = { earth: .28, sand: .36, gravel: .19, grass: .09 }[surface] ?? 0;
   return base + .26 * water;
 }
 

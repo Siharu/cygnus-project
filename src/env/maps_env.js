@@ -1,3 +1,4 @@
+import {CITY_INTERIOR_ENV} from '../station/city_interiors.js';
 import {CITY_UNDERGROUND_ENV} from '../station/city_underground.js';
 // ===== A DIFFERENT SKY — PER-MAP ENVIRONMENT DESCRIPTORS =====
 // Single data table describing every map's environment, biome, debris, interiors,
@@ -260,7 +261,7 @@ export const MAP_ENV = {
       { box: { x0: -37.0, x1: -8.5, z0: 1001.5, z1: 1005.0 }, kind: 'overhang', factor: 0.8 },
       { box: { x0: 12.5, x1: 39.0, z0: 997.5, z1: 1001.0 }, kind: 'overhang', factor: 0.78 },
     ],
-    interiors: [CITY_UNDERGROUND_ENV],
+    interiors: [CITY_UNDERGROUND_ENV,...CITY_INTERIOR_ENV],
     water: { level: -0.02, reflect: true },
     rainFloor: 0,
     groundWet: 0.30,

@@ -17,6 +17,7 @@ import { inQuarters } from './interiors_hub_layout.js';
 import {citySearchDestinations} from './story/city_search.js';
 import {CITY_UNDERGROUND_ID,CITY_COLLAPSE,shouldFallInCity,undergroundRestore} from './city_underground.js';
 import {CAVE_LAYOUT,caveRouteToExit,moveCavePlayer,caveCanStand} from './cave_layout.js';
+import {isCityInterior,CITY_INTERIOR_DOORS,cityInteriorDoor,cityInteriorRestore} from './city_interiors.js';
 import { createInteractionFocus } from './interaction_focus.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
@@ -30,6 +31,8 @@ import { moveStationPlayer } from './station_collision.js';
 import {isBaseInterior,baseDoorPosition,baseRoomRestore} from './base_interiors_layout.js';
 import { createStationFences, clearScenery } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
+import {createCityRoadOcclusion} from './city_light_occlusion.js';
+import {softGroundTile} from './soft_ground.js';
 import { createAtmosFx } from './atmos_fx.js';
 import { installTouch } from './touch.js';
 import { stepSurvival, exhaustion } from './vitals.js';
@@ -162,7 +165,7 @@ rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.for
 rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T);
-const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 ${SUN_FLARE_DECL_GLSL}
@@ -287,7 +290,7 @@ function building(id){
 const GPX=Math.max(14,Math.min(28,Math.floor(Math.min(ren.capabilities.maxTextureSize,4096)/(GN*GC)))),CP=GC*GPX,GS=GN*CP;
 function bakeGround(){
  const TD={g:[],s:[],a:[],p:[]},nm={g:'grass',s:'soil',a:'asphalt',p:'pave'};
- for(const m in TD)for(let v=0;v<4;v++){const cv=document.createElement('canvas');cv.width=cv.height=CP;const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(IM['tile_'+nm[m]+v],0,0,CP,CP);TD[m].push(g.getImageData(0,0,CP,CP).data)}
+ for(const m in TD)for(let v=0;v<4;v++){const cv=document.createElement('canvas');cv.width=cv.height=CP;const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(m==='s'?softGroundTile(IM,v,'soil',CP):IM['tile_'+nm[m]+v],0,0,CP,CP);TD[m].push(g.getImageData(0,0,CP,CP).data)}
  const VG={},rv=mulberry(77);
  for(const m in TD){const a=new Uint8Array(GN*GN);for(let z=0;z<GN;z++)for(let x=0;x<GN;x++){let v,t=0;do{v=rv()*4|0;t++}while(t<20&&((x>0&&a[z*GN+x-1]==v)||(z>0&&a[(z-1)*GN+x]==v)));a[z*GN+x]=v}VG[m]=a}
  // weight field, 4 samples/unit
@@ -1078,7 +1081,7 @@ function go(to){if(busy)return;ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.6
 window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
-async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||(id===CITY_UNDERGROUND_ID&&MAP!==2))return;ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
+async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
  if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
    G.story.flag('knocked');G.mark();
    sfx('cottageKnock',.84);
@@ -1086,11 +1089,11 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||(id===CITY_UNDE
  if(id)BI.preload(id);
  await sleep(380);
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
- const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin'),underCity=id===CITY_UNDERGROUND_ID||BQ===CITY_UNDERGROUND_ID;
+ const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin'),underCity=id===CITY_UNDERGROUND_ID||BQ===CITY_UNDERGROUND_ID||isCityInterior(id)||isCityInterior(BQ);
  if(underCity){CITY?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  const armyRoom=isBaseInterior(id)||isBaseInterior(BQ);if(armyRoom){EXBASE?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  if(roadCabin){RR?.setVisible(out);view=out?1:0;dip=0;veil.style.opacity=0;P.resting=false;}
- if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||(b0===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
+ if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||cityInteriorDoor(b0)||(b0===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
   BI.hide();BQ=null;IN=-1;caveCamera=false;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
   P.x=bd.x;P.z=bd.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Back outside.')}
  else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;caveCamera=id===CITY_UNDERGROUND_ID;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
@@ -1108,6 +1111,7 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||(id===CITY_UNDE
   }).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
   P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=caveCamera?P.x-ICX:IX-ICX;cp.z=caveCamera?P.z-ICZ:IZ-ICZ;
   const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name);
+  if(isCityInterior(id)){G.story.flag('cityRoom:'+id);G.mark();}
   if(id===CITY_UNDERGROUND_ID&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
  updateDrifterLight();
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
@@ -1153,7 +1157,7 @@ function destinations(){
  if(!G||G.story.placeState('city')=='unknown')return out;
  out.push({id:'city',group:'???',name:'??? city limits',map:2,x:CITY&&CITY.sign.x,z:CITY&&CITY.sign.z});
  if(CITY)CITY.notes.forEach((q,i)=>{if(i)out.push({id:'c'+i,group:'???',name:q.n,map:2,x:q.x,z:q.z})});
- if(CITY){out.push(...citySearchDestinations(G.story.placeState('city'),G.story.S,CITY.objects));if(G.story.S.flags.cityUndergroundFound)out.push({id:'city-collapse',group:'???',name:'Western collapse · ladder',map:2,...CITY_COLLAPSE.returnAt});}
+ if(CITY){out.push(...citySearchDestinations(G.story.placeState('city'),G.story.S,CITY.objects));if(G.story.S.flags.cityUndergroundFound)out.push({id:'city-collapse',group:'???',name:'Western collapse · ladder',map:2,...CITY_COLLAPSE.returnAt});for(const [id,d] of Object.entries(CITY_INTERIOR_DOORS))if(G.story.S.flags['cityRoom:'+id])out.push({id,group:'DOWNTOWN',name:d.name.replace('Enter the ',''),map:2,x:d.x,z:d.z});}
  return out}
 function route(id){
  const w=destinations().find(q=>q.id==id);if(!w)return null;
@@ -1239,11 +1243,11 @@ async function travel(to){
  try{
   if(to!=from){swapWorld(from,to);swapped=true}
   if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren,PUD},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx:wildlifeSfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
-  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CITY.collapsePoint.fn=()=>enterCityUnderground(false);CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx:wildlifeSfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
+  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CITY.collapsePoint.fn=()=>enterCityUnderground(false);for(const q of CITY.objects.filter(o=>o.cityInterior)){q.fn=()=>{if(G.pursuit()||busy)return;BDOOR[q.cityInterior]=cityInteriorDoor(q.cityInterior);goB(q.cityInterior,q);};}CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx:wildlifeSfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren,enterCabin:()=>{BDOOR.rain_cabin={x:CABIN.entrance.x+.48,z:CABIN.entrance.z};goB('rain_cabin');}},(p,m)=>LD.set(p,m))}
-  else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM},(p,m)=>LD.set(p,m))}
+  else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
   MAP=to;P.vx=P.vz=0;clearCombatActions();pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
@@ -1726,7 +1730,7 @@ function anim(dt,t){
   m.s.position.set(wx,m.y+Math.sin(t*.4+m.ph)*.18,wz);
   // Mist banks glow softly with warm/crimson volumetric scatter as they drift past lamps & beacon
   let mr=(.74+TOD.daylight*.18+TOD.twilight*.20)+WX.flash*.35,mg=(.82+TOD.daylight*.15+TOD.twilight*.04)+WX.flash*.38,mb=(.92+TOD.daylight*.10+TOD.twilight*.02)+WX.flash*.45;
-  for(let li=0;li<LT.length;li++){const L=LT[li],dxL=wx-L.x,dzL=wz-L.z,d2=dxL*dxL+dzL*dzL;if(d2<140&&L.cc){const k=(1-Math.sqrt(d2)/11.8)*(L.I||1)*(L.dyn?(L.cur??1):(L.fm||1))*.28*lampK;if(k>0){mr+=L.cc[0]*k;mg+=L.cc[1]*k;mb+=L.cc[2]*k}}}
+  for(let li=0;li<LT.length;li++){const L=LT[li],dxL=wx-L.x,dzL=wz-L.z,d2=dxL*dxL+dzL*dzL;if(d2<140&&L.cc&&(!L.occlusion||L.occlusion.visible(wx,wz,m.y))){const k=(1-Math.sqrt(d2)/11.8)*(L.I||1)*(L.dyn?(L.cur??1):(L.fm||1))*.28*lampK;if(k>0){mr+=L.cc[0]*k;mg+=L.cc[1]*k;mb+=L.cc[2]*k}}}
   m.s.material.color.setRGB(Math.min(1.4,mr),Math.min(1.4,mg),Math.min(1.4,mb));
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
@@ -1801,6 +1805,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(q.map!==MAP)await travel(q.map);
   const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
+ const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);if(IN===9&&BQ===cr.id){P.x=cr.x;P.z=cr.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
  const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=P.x-ICX;cp.z=P.z-ICZ;return true;}}
  const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);if(IN===9&&BQ===br.id){P.x=br.x;P.z=br.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
   if(pos){P.x=pos.x;P.z=pos.z}

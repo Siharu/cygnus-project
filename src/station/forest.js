@@ -1,3 +1,4 @@
+import { softGroundTile } from './soft_ground.js';
 import { dryTrailSpur, bridgeApproachPoint } from './silvan_trail.js';
 import { groundUniforms } from '../env/ground_air.js';
 import { ENV } from '../env/env.js';
@@ -314,7 +315,7 @@ export async function buildForest(ctx, progress) {
   const GPX = Math.max(8, Math.min(14, Math.floor(Math.min(ren.capabilities.maxTextureSize, 4096) / (HX * 2))));
   const W = HX * 2 * GPX, H = HZ * 2 * GPX, CPT = 7 * GPX;
   const px = x => (x + HX) * GPX, pz = z => (z + HZ) * GPX;
-  const tileData = nm => { const o = []; for (let v = 0; v < 4; v++) { const cv = document.createElement('canvas'); cv.width = cv.height = CPT; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(IM['tile_' + nm + v], 0, 0, CPT, CPT); o.push(g.getImageData(0, 0, CPT, CPT).data); } return o; };
+  const tileData = nm => { const o = []; for (let v = 0; v < 4; v++) { const cv = document.createElement('canvas'); cv.width = cv.height = CPT; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(nm==='soil'?softGroundTile(IM,v,'soil',CPT):IM['tile_' + nm + v], 0, 0, CPT, CPT); o.push(g.getImageData(0, 0, CPT, CPT).data); } return o; };
   const TG = tileData('grass'), TS = tileData('soil');
   const NCX = Math.ceil(W / CPT), NCZ = Math.ceil(H / CPT), rv = mulberry(77);
   const mkVar = () => { const a = new Uint8Array(NCX * NCZ); for (let z = 0; z < NCZ; z++) for (let x = 0; x < NCX; x++) { let v, t = 0; do { v = rv() * 4 | 0; t++; } while (t < 20 && ((x > 0 && a[z * NCX + x - 1] == v) || (z > 0 && a[(z - 1) * NCX + x] == v))); a[z * NCX + x] = v; } return a; };
@@ -573,7 +574,9 @@ void main(){
       o.x = OX + lx; o.z = OZ + lz; prev.x = lx; prev.z = lz;
     },
     surfaceAt(x, z) {
-      return onDeck(x - OX, z - OZ) ? 'board' : 'earth';
+      const lx=x-OX,lz=z-OZ;
+      if(onDeck(lx,lz))return 'board';
+      return trailD(lx,lz)<2.1||spurDistance(lx,lz)<1.10||riverD(lx,lz)<1.4?'earth':'grass';
     },
     elev(x, z) { const b = onDeck(x - OX, z - OZ); if (!b) return 0; const [, v] = bridgeFrame(b, x - OX, z - OZ); return .3 * Math.min(1, Math.max(0, (b.half + 1.2 - Math.abs(v)) / 1.2)); },
     riverDist: (x, z) => Math.max(0, riverD(x - OX, z - OZ)),

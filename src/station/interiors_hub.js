@@ -8,6 +8,7 @@
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
 import { HUB, hubAssetPath } from './interiors_hub_layout.js';
+import {isCityInterior} from './city_interiors.js';
 import {CITY_UNDERGROUND_ID} from './city_underground.js';
 import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,CAVE_DECOR} from './cave_layout.js';
 import {buildCaveTerrain} from './cave_terrain.js';
@@ -157,7 +158,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       e.underground.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
       for(const o of CAVE_SOLIDS)e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.r,rz:o.r});
     }
-    const desc=getInteriorEnv(isBaseInterior(id)?7:id===CITY_UNDERGROUND_ID?2:id==='rain_cabin'?5:0,id);
+    const desc=getInteriorEnv(isBaseInterior(id)?7:(id===CITY_UNDERGROUND_ID||isCityInterior(id))?2:id==='rain_cabin'?5:0,id);
     if(id!==CITY_UNDERGROUND_ID)e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,isBaseInterior(id)?null:yard);
     if(isBaseInterior(id))e.baseRain=createBaseIndoorRain(T,g,desc);
   };

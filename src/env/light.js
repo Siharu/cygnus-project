@@ -10,6 +10,7 @@ import { CLOUD_FIELD_GLSL, cloudProjectUV, octavesForTier } from './cloud_field.
 import { moisture } from './moisture.js';
 import { getMapEnv } from './maps_env.js';
 import { shaftAim, shaftAimOrtho } from '../station/atmos_fx.js';
+import {updateCityRoadOcclusion} from '../station/city_light_occlusion.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -229,7 +230,13 @@ if (uAir.x > .5) {
         float side=dot(delta,vec2(-axis.y,axis.x))+.35*(ripple-.5);
         float streak=exp(-side*side*2.6)*smoothstep(-.8,1.,along)*(1.-smoothstep(1.,7.,along));
         float spread=exp(-.14*dot(delta,delta));
-        sheen+=uRoadLights[j*2+1]*lamp.z*(.17*spread+.48*streak);
+        vec2 occUV=vec2(.5+delta.x/32.,.5-delta.y/32.);
+        float mask=0.;
+        if(all(greaterThanEqual(occUV,vec2(0.)))&&all(lessThanEqual(occUV,vec2(1.)))){
+          vec2 occPacked=vec2(clamp(occUV.x,.5/64.,63.5/64.),(float(j)*64.+clamp(occUV.y*64.,.5,63.5))/384.);
+          mask=texture2D(uRoadOcclusion,occPacked).r;
+        }
+        sheen+=uRoadLights[j*2+1]*lamp.z*(.17*spread+.48*streak)*mask;
       }
       c+=sheen*wetRoad*(.28+1.3*grit*ripple)*(1.-smoothstep(0.,.5,uDay));
     }
@@ -339,6 +346,7 @@ if (uAir.x > .5) {
 export const CLOUD_SHADOW_GLSL = `
 ${CLOUD_FIELD_GLSL}
 uniform vec3 uRoadLights[12];
+uniform sampler2D uRoadOcclusion;
 uniform vec4 uBeam, uAir;
 // Interior halation only.
 vec3 lampSample(vec3 rgb){
@@ -682,7 +690,7 @@ export function createLightSystem() {
       if (!pu || !cam) return;
       const per = (view > 0 || cam.isPerspectiveCamera === true) && !hang;
       if (pu.uRoadLights) {
-        const slots = pu.uRoadLights.value;
+        const slots = pu.uRoadLights.value, selected=[];
         slots.fill(0);
         // Station puddles already have their own reflection pass.
         if (outd && !hang && map != null && getMapEnv(map)?.biome === 'city' && lights && player) {
@@ -695,10 +703,12 @@ export function createLightSystem() {
               (slots[i]-player.x)**2 + (slots[i+1]-player.z)**2 <= dist) i += 6;
             if (i === slots.length) continue;
             slots.copyWithin(i+6, i, slots.length-6);
+            selected.splice(i/6,0,l);if(selected.length>6)selected.length=6;
             slots[i] = l.x; slots[i+1] = l.z; slots[i+2] = l.I;
             slots.set(l.cc, i+3);
           }
         }
+        if(pu.uRoadOcclusion)updateCityRoadOcclusion(pu.uRoadOcclusion.value,selected);
       }
       // ENV already accounts for phase, altitude and weather attenuation.
       if (pu.uMoonReach) pu.uMoonReach.value = clamp01((env?.moon?.intensity ?? 0) / .58);

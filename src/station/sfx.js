@@ -6,7 +6,7 @@ import { createPhysicalAudio } from './physical_audio.js';
 
 // each surface: [band centre Hz, Q, length s, level, body] — body adds a low resonant thump (floorboards, hollow stairs)
 export const STEP={wood:[640,1.4,.06,1,190],board:[760,1.2,.055,.9,240],concrete:[820,1.7,.04,.85,0],metal:[1250,3.2,.05,.7,0],
- asphalt:[1750,.85,.06,1,0],paving:[1450,1.5,.045,.95,0],earth:[2300,.7,.07,.8,0],grass:[2600,.6,.08,.7,0],gravel:[3000,.55,.09,.95,0],rock:[1300,1.1,.05,.9,0],wet:[1500,.9,.075,1,0]};
+ asphalt:[1750,.85,.06,1,0],paving:[1450,1.5,.045,.95,0],earth:[1850,.68,.11,.75,0],sand:[2750,.56,.14,.62,0],grass:[2600,.6,.08,.7,0],gravel:[3000,.55,.09,.95,0],rock:[1300,1.1,.05,.9,0],wet:[1500,.9,.075,1,0]};
 export const ROOM_FLOOR={cottage:'wood',rain_cabin:'wood',booth:'board',wtch:'board',shed:'board',depot:'concrete',wtower:'metal',ruin:'concrete',army_command:'concrete',army_mess:'wood',army_stores:'board'};
 
 // The receiver repeats the cottage rhythm, thinned by its small speaker.
@@ -60,15 +60,15 @@ const PHYSICAL_FALLBACK={
 };
 const SAMPLE_EVENT={distantDoor:'distant_metal',strangerDetail:'clothing',relayCheck:'radio_click',paperInspect:'paper',page:'paper',rustyDoor:'rusty_door',radioClick:'radio_click',clothing:'clothing'};
 
-// which floor is under the Drifter: s = { room (-1 outside, 9 = a hub building), building, map, zone: [grass, paving, road] weights, cityZ }
+// which floor is under the Drifter: s = { room (-1 outside, 9 = a hub building), building, map, zone: [soil, asphalt, paving] weights, cityZ }
 export function pickSurface(s){
  if(s.room>=0)return s.room==9?ROOM_FLOOR[s.building]||'concrete':'concrete';      // relay rooms are poured concrete
- if(s.map==0){const w=s.zone||[0,0,0];return w[1]>.25||w[2]>.25?'paving':w[0]>.25?'grass':'earth'}
+ if(s.map==0){const w=s.zone||[0,0,0];return w[1]>.25?'asphalt':w[2]>.25?'paving':w[0]>.25?'earth':'grass'}
  if(s.map==1||s.map==4)return'earth';
  if(s.map==2)return s.cityZ!=null&&s.cityZ<-230?'earth':'asphalt';  // the overgrown trail down from the cliff, then streets
  if(s.map==3)return'rock';
  if(s.map==5)return'wet';
- if(s.map==6)return'gravel';
+ if(s.map==6)return'earth';
  return'asphalt'}
 
 let NB=null;
@@ -142,6 +142,13 @@ function footstep(run,sneak,o){const AC=ctx();if(!AC||!live())return;try{
   og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(amp*(run?1.1:.8),t+.006);og.gain.exponentialRampToValueAtTime(.0003,t+.11);o.connect(og);og.connect(dst);o.start(t);o.stop(t+.13);
   if(!sneak&&Math.random()<.1){const c=AC.createOscillator(),cf=AC.createBiquadFilter(),cg=AC.createGain(),c0=t+.05;c.type='sawtooth';c.frequency.setValueAtTime(330+Math.random()*80,c0);c.frequency.linearRampToValueAtTime(250,c0+.22);  // an old board gives
    cf.type='bandpass';cf.frequency.value=900;cf.Q.value=6;cg.gain.setValueAtTime(.0001,c0);cg.gain.linearRampToValueAtTime(amp*.22,c0+.04);cg.gain.exponentialRampToValueAtTime(.0003,c0+.24);c.connect(cf);cf.connect(cg);cg.connect(dst);c.start(c0);c.stop(c0+.26)}}
+ if(sf==='earth'||sf==='sand'){
+  // Loose fines disperse in a short, quiet brush rather than ringing on contact.
+  const s2=AC.createBufferSource(),f2=AC.createBiquadFilter(),g2=AC.createGain(),t2=t+.027+Math.random()*.017,dur=sf==='sand'?.115:.083;
+  s2.buffer=sfxBuf;f2.type='bandpass';f2.frequency.value=sf==='sand'?3200:1350;f2.Q.value=.55;
+  g2.gain.setValueAtTime(.0001,t2);g2.gain.linearRampToValueAtTime(amp*(sf==='sand'?.38:.30),t2+.015);g2.gain.exponentialRampToValueAtTime(.0004,t2+dur);
+  s2.connect(f2);f2.connect(g2);g2.connect(dst);s2.start(t2,Math.random()*.5);s2.stop(t2+dur+.015);
+ }
  if(sf=='gravel'){const s2=AC.createBufferSource(),f2=AC.createBiquadFilter(),g2=AC.createGain(),t2=t+.03+Math.random()*.02;   // a second scatter of stones
   s2.buffer=sfxBuf;f2.type='bandpass';f2.frequency.value=3600;f2.Q.value=.8;g2.gain.setValueAtTime(.0001,t2);g2.gain.linearRampToValueAtTime(amp*.6,t2+.006);g2.gain.exponentialRampToValueAtTime(.0004,t2+.06);
   s2.connect(f2);f2.connect(g2);g2.connect(dst);s2.start(t2,Math.random()*.5);s2.stop(t2+.08)}
@@ -152,7 +159,7 @@ function footstep(run,sneak,o){const AC=ctx();if(!AC||!live())return;try{
  // Sneak remains much quieter, while standing in wet grass/soil still sounds wet.
  if(!o.indoor&&(o.wet||sf==='wet')){
   const wetV=(sneak?.18:run?.82:.52)*(sf==='grass'?.72:1);
-  if(!physical.play(AC,dst,'wet_footstep',wetV,{pitch:run?1.12:sneak?.9:1,lp:sf==='earth'?3600:undefined}))
+  if(!physical.play(AC,dst,'wet_footstep',wetV,{pitch:run?1.12:sneak?.9:1,lp:sf==='earth'||sf==='sand'?2500:undefined}))
     detailSfx(AC,PHYSICAL_FALLBACK.wetFootstep,wetV,dst);
  }
 }catch(e){/* optional */}}

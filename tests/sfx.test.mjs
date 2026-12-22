@@ -30,16 +30,16 @@ test('pickSurface: room floors', () => {
 });
 
 test('pickSurface: maps', () => {
-  assert.equal(pickSurface({ room: -1, map: 0, zone: [0, .6, 0] }), 'paving');
-  assert.equal(pickSurface({ room: -1, map: 0, zone: [.6, 0, 0] }), 'grass');
-  assert.equal(pickSurface({ room: -1, map: 0, zone: [0, 0, 0] }), 'earth');
+  assert.equal(pickSurface({ room: -1, map: 0, zone: [0, .6, 0] }), 'asphalt');
+  assert.equal(pickSurface({ room: -1, map: 0, zone: [.6, 0, 0] }), 'earth');
+  assert.equal(pickSurface({ room: -1, map: 0, zone: [0, 0, 0] }), 'grass');
   assert.equal(pickSurface({ room: -1, map: 2, cityZ: -260 }), 'earth');
   assert.equal(pickSurface({ room: -1, map: 2, cityZ: 0 }), 'asphalt');
-  assert.equal(pickSurface({ room: -1, map: 6 }), 'gravel');
+  assert.equal(pickSurface({ room: -1, map: 6 }), 'earth');
 });
 
 test('every surface pickSurface can return has a STEP entry', () => {
-  for (const s of ['concrete', 'wood', 'board', 'metal', 'paving', 'grass', 'earth', 'asphalt', 'rock', 'wet', 'gravel']) assert.ok(STEP[s], s);
+  for (const s of ['concrete', 'wood', 'board', 'metal', 'paving', 'grass', 'earth', 'asphalt', 'rock', 'wet', 'gravel', 'sand']) assert.ok(STEP[s], s);
 });
 
 test('enemy sounds exist', () => {

@@ -25,6 +25,9 @@ import {createCityPropWraps,WRAPPED_CITY_PROPS,wrappedPropRadius} from './city_p
 import {invalidateStaticShadows} from '../env/object_shadows.js';
 import {citySearchPoint} from './story/city_search.js';
 import {buildCityCollapse} from './city_underground.js';
+import {bakeCityLight,makeCityPoolMask} from './city_light_occlusion.js';
+import {CITY_INTERIOR_DOORS} from './city_interiors.js';
+import {softGroundTile} from './soft_ground.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -75,7 +78,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const architecture = new T.Group(); architecture.visible = false; sc.add(architecture);
   const makePropWrap=createCityPropWraps(T,wrapSources);
   const flares = [];
-  const shadows = [], windows = [];
+  const shadows = [], windows = [], lightOccluders=[];
   const fadeable = s => {           // tall things dither out when they cover the player (same trick as forest.js)
     const m = s.material; s.userData.f = 1;
     m.onBeforeCompile = sh => {
@@ -99,8 +102,8 @@ export async function buildCity(ctx, progress = () => {}) {
   }
   const poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   function pool(x, z, size, color, opacity) {     // light lying on the ground
-    const m = new T.Mesh(poolGeo, new T.MeshBasicMaterial({ map: glowTex, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity, fog: false }));
-    m.scale.set(size, 1, size); m.position.set(OX + x, .04, OZ + z); m.renderOrder = -98; m.frustumCulled = false; grp.add(m); flares.push(m); return m;
+    const m = new T.Mesh(poolGeo, new T.MeshBasicMaterial({ map: glowTex, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true, opacity, fog: false }));
+    m.scale.set(size, 1, size); m.position.set(OX + x, .04, OZ + z); m.userData.lightSize=size; m.renderOrder = -98; m.frustumCulled = false; grp.add(m); flares.push(m); return m;
   }
 
   function glare(s, k, c, flip) {                   // city_shade.js: a light beside whatever should not be looked at
@@ -155,6 +158,7 @@ export async function buildCity(ctx, progress = () => {}) {
     }
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
+    lightOccluders.push({x:OX+x,z:OZ+z,rx:a*.49,rz:b*.49,ht:h});
     occupiedBuildings.push({ x, z, a, b });
     if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b, h });
     if (lit) fixedLights.push([lightAt(lightX, lightZ, 0xffb060, .65, 9), pool(lightX, lightZ, 8, 0xffa050, .11), .65, .11]);
@@ -191,6 +195,7 @@ export async function buildCity(ctx, progress = () => {}) {
       const half = (end-start)*len/2, o=(start+end)*len/2, cx=x+dx*o, cz=z+dz*o;
       sol.push({ x: OX+cx, z: OZ+cz, rx: dx?half:.35, rz: dz?half:.35 });
       shadows.push({ x:cx, z:cz, rx:dx?half:.3, rz:dz?half:.3, ht:L.HEIGHT[k]*.6, rect:1 });
+      if(!/fence|wire/i.test(CAT[k].name||''))lightOccluders.push({x:OX+cx,z:OZ+cz,rx:dx?half:.16,rz:dz?half:.16,ht:L.HEIGHT[k]*.6});
       start = -1;
     };
     for (let i=0; i<n; i++) {
@@ -240,6 +245,8 @@ export async function buildCity(ctx, progress = () => {}) {
     glare(s, k, c, false);
     if (r) {
       const obstacle = { x: OX+x, z: OZ+z, r };
+      const lightBlock={x:OX+x,z:OZ+z,rx:r,rz:r,ht:h};
+      if(k!=='p61'&&r>.28)lightOccluders.push(lightBlock);
       // Street furniture can be bitten apart. Preserve utility infrastructure.
       if (k !== 'p61' && !GLARE[k]) obstacle.chew = () => {
         if(wrap){wrap.visible=false;s.userData.hide=false;invalidateStaticShadows();}
@@ -248,6 +255,7 @@ export async function buildCity(ctx, progress = () => {}) {
         s.scale.set(width,width*.29,1);
         s.center.set(.5,.5);
         Object.assign(s.userData,{w:width,h:width*.29,c:.5});
+        if(!lightBlock.disabled){lightBlock.disabled=true;refreshCityLightOcclusion(lightBlock);}
       };
       circ.push(obstacle);
       shadows.push({ x, z, rx: r * 1.2, rz: r, ht: h });
@@ -315,13 +323,13 @@ export async function buildCity(ctx, progress = () => {}) {
     circ.push({ x: OX + x, z: OZ + z, r: .32 });
     if (dead) continue;
     const head = viewPt(new T.Vector3(OX + hd.x, hd.y, OZ + hd.z), 0, 0, 1.2);
-    lamps.push({ x: OX + x, z: OZ + z, head, glow: flare(head, 1.85, 0xffc27a, .32), pool: pool(hd.x, hd.z, 9.5, 0xffae60, .13), light: lightAt(hd.x, hd.z, 0xffbd78, .75, 11), k: 1, ph: R() * 9 });
+    lamps.push({ x: OX + x, z: OZ + z, head, glow: flare(head, 1.85, 0xffc27a, .32), pool: pool(hd.x, hd.z, 9.5, 0xffae60, .13), light: lightAt(hd.x, hd.z, 0xffbd78, .75, 11,hd.y), k: 1, ph: R() * 9 });
   }
   // the one lit machine, and the mast's beacon
   const vendGlow = flare(viewPt(new T.Vector3(OX, 0, OZ - 29), 0, 1.7, 1.2), 2.3, 0xff8a70, .25);
   fixedLights.push([lightAt(0, -28.4, 0xff8a70, .7, 7.5), pool(0, -27.8, 6.2, 0xff7a60, .13), .7, .13]);
   const mast = flare(viewPt(new T.Vector3(OX, 0, OZ - 43), 0, L.HEIGHT.p23 * .8, 12), 2.6, 0xff2a1a, 0);
-  const mastLight = lightAt(0, -38, 0xff2a20, 0, 20);
+  const mastLight = lightAt(0, -38, 0xff2a20, 0, 20, L.HEIGHT.p23*.8);
 
   // ---------- examine points and supplies ----------
   const objects = [], notes = [];
@@ -341,6 +349,7 @@ export async function buildCity(ctx, progress = () => {}) {
     objects.push(point);
   }
   const collapsePoint=buildCityCollapse(T,grp);objects.push(collapsePoint);
+  for(const [id,d] of Object.entries(CITY_INTERIOR_DOORS))objects.push({x:d.x,z:d.z,n:d.name,t:'x',cityInterior:id});
 
   for (const [name, x, z, note] of [...L.NOTES, ...SHORE_NOTES]) { const q = { x: OX + x, z: OZ + z, n: name, note }; objects.push(q); notes.push(q); }
   const exit = { x: OX + L.EXIT.x, z: OZ + L.EXIT.z };
@@ -366,13 +375,14 @@ export async function buildCity(ctx, progress = () => {}) {
       }
   };
   const px = v => v * PPU;                         // the canvas is translated so that px(world) lands in place
+  const soilTiles=Array.from({length:4},(_,v)=>softGroundTile(IM,v,'soil',192)),sandTiles=Array.from({length:4},(_,v)=>softGroundTile(IM,v,'sand',192));
   function tiles(m, x0, z0, x1, z1) {              // 7-unit tiles on one shared grid, clipped to the rectangle
     paint(x0, z0, x1, z1, (g, cx, cz) => {
       const ax = Math.max(x0, cx), az = Math.max(z0, cz), bx = Math.min(x1, cx + CHUNK), bz = Math.min(z1, cz + CHUNK); if (bx <= ax || bz <= az) return;
       g.save(); g.beginPath(); g.rect(px(ax), px(az), px(bx - ax), px(bz - az)); g.clip();
       for (let z = Math.floor(az / CELL); z * CELL < bz; z++) for (let x = Math.floor(ax / CELL); x * CELL < bx; x++) {
         const v = (x * 7 + z * 13 + (x * z & 3)) & 3;
-        g.drawImage(IM['tile_' + m + v], px(x * CELL), px(z * CELL), px(CELL) + 1, px(CELL) + 1);
+        g.drawImage(m==='soil'?soilTiles[v]:m==='sand'?sandTiles[v]:IM['tile_' + m + v], px(x * CELL), px(z * CELL), px(CELL) + 1, px(CELL) + 1);
       }
       g.restore();
     });
@@ -424,13 +434,14 @@ export async function buildCity(ctx, progress = () => {}) {
   for (let i = 0; i < 6000; i++) {
     const pts = [[rr(-155, 155), rr(-195, SHORE.sand)]], c = 'rgba(5,7,10,' + rr(.25, .55).toFixed(2) + ')';
     for (let j = 0; j < 4; j++) { const [x, z] = pts[j]; pts.push([x + rr(-.8, .8), z + rr(-.8, .8)]); }
+    if(!onRoad(pts[0][0],pts[0][1])&&!E.blocks.some(b=>b.kind!=='R'&&b.kind!=='P'&&b.kind!=='L'&&pts[0][0]>=b.x0&&pts[0][0]<=b.x1&&pts[0][1]>=b.z0&&pts[0][1]<=b.z1))continue;
     paint(pts[0][0] - 3, pts[0][1] - 3, pts[0][0] + 3, pts[0][1] + 3, g => { g.lineWidth = 1.1; g.strokeStyle = c; g.beginPath(); pts.forEach(([x, z], j) => g[j ? 'lineTo' : 'moveTo'](px(x), px(z))); g.stroke(); });
   }
   for (const [x, z] of [[-2.6, 22], [2.8, -4], [-24, 9], [30, 10], [-2, 40], [-54, -30], [52, 84], [-104, 40], [2, -120], [80, -62]]) paint(x - 1, z - 1, x + 1, z + 1, g => { g.fillStyle = 'rgba(6,8,11,.75)'; g.beginPath(); g.arc(px(x), px(z), px(.75), 0, 7); g.fill(); g.strokeStyle = 'rgba(150,146,132,.4)'; g.lineWidth = 1.3; g.stroke(); });
   // beach: dry sand, wind ripples, grit, a dark wet band at the water, then the seawall edge
-  fill(GX0, SHORE.sand, GX1, GZ1, '#5d5250');
-  for (let i = 0; i < 2600; i++) blot(rr(GX0, GX1), rr(SHORE.sand, GZ1), rr(.5, 3), i % 2 ? 'rgba(30,24,32,.3)' : 'rgba(150,128,116,.22)');
-  for (let i = 0; i < 9000; i++) { const x = rr(GX0, GX1), z = rr(SHORE.sand, GZ1); fill(x, z, x + rr(.08, .5), z + .07, i % 3 ? 'rgba(24,18,24,.45)' : 'rgba(196,176,158,.3)'); }
+  tiles('sand', GX0, SHORE.sand, GX1, GZ1);
+  for (let i = 0; i < 2600; i++) blot(rr(GX0, GX1), rr(SHORE.sand, GZ1), rr(.5, 3), i % 2 ? 'rgba(56,43,35,.18)' : 'rgba(165,140,108,.16)');
+  for (let i = 0; i < 9000; i++) { const x = rr(GX0, GX1), z = rr(SHORE.sand, GZ1); fill(x, z, x + rr(.08, .5), z + .07, i % 3 ? 'rgba(71,57,44,.16)' : 'rgba(206,181,140,.18)'); }
   // damp sand deepening toward the water, with an uneven upper edge
   for (let i = 0; i < 900; i++) blot(rr(GX0, GX1), SHORE.water + rr(-3.5, 2), rr(1.2, 3.6), 'rgba(12,14,28,.34)');
   paint(GX0, SHORE.water - 6, GX1, GZ1, g => { const q = g.createLinearGradient(0, px(SHORE.water - 6), 0, px(SHORE.water + 1)); q.addColorStop(0, 'rgba(10,12,24,0)'); q.addColorStop(1, 'rgba(10,12,24,.6)'); g.fillStyle = q; g.fillRect(px(GX0), px(SHORE.water - 6), px(GX1 - GX0), px(GZ1 - SHORE.water + 6)); });
@@ -513,8 +524,23 @@ export async function buildCity(ctx, progress = () => {}) {
   for (const side of [-1, 1]) sol.push({ x: OX + side * (HALF + 90), z: OZ + (L.BOUNDS.z0 + CITY_EDGE) / 2, rx: 90, rz: (CITY_EDGE - L.BOUNDS.z0) / 2, edge: 1 });
   // each city sprite only ever needs the lights that can reach it
   const cityLights = LT.slice(lt0);
-  const light = () => { for (const s of SPR.slice(spr0)) { const u = s.userData; u.L = cityLights.filter(l => Math.hypot(u.x - l.x, u.z - l.z) < l.R); u.city = true; } };
-  light();
+  const patches=new Map([...fixedLights.map(([l,p])=>[l,p]),...lamps.map(l=>[l.light,l.pool])]);
+  const citySprites=SPR.slice(spr0);
+  const light = () => { for (const s of citySprites) {
+    const u=s.userData, own=lightOccluders.find(b=>b.x===u.x&&b.z===u.z&&b.ht<4);
+    u.L=cityLights.filter(l=>Math.hypot(u.x-l.x,u.z-l.z)<l.R&&l.occlusion.visible(u.x,u.z,Math.min(1.6,u.h*.45),own));u.city=true;
+  }};
+  function refreshCityLightOcclusion(changed=null){
+    for(const l of cityLights){
+      if(changed&&Math.abs(changed.x-l.x)>16+changed.rx)continue;
+      if(changed&&Math.abs(changed.z-l.z)>16+changed.rz)continue;
+      l.occlusion=bakeCityLight(l,lightOccluders);
+      const p=patches.get(l);
+      if(p){p.material.alphaMap?.dispose();p.material.alphaMap=makeCityPoolMask(T,l.occlusion,p.userData.lightSize,p.position.x,p.position.z);p.material.needsUpdate=true;}
+    }
+    light();
+  }
+  refreshCityLightOcclusion();
   progress(.96, 'Switching on what still works…'); await frame();
 
   // ---------- wildlife: birds on the street, moths at the lamps, eyes in the unlit lots ----------
@@ -531,6 +557,7 @@ export async function buildCity(ctx, progress = () => {}) {
     reflectionGround: grp, architecture,
     objects, notes, habitat, exit, collapsePoint, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
+    surfaceAt(x,z){const lz=z-OZ;return lz>=SHORE.water&&Math.abs(x-OX)<SHORE.pierW/2?'paving':lz>=SHORE.sand?'sand':lz<-230?'earth':'asphalt';},
     view(P, now) { return P.z - OZ > (now ? 121 : 123.5) ? 1 : 0; },
     sign: { x: OX + L.SIGN.x + 3.2, z: OZ + L.SIGN.z + .6 },
     spawn: { x: OX + L.SPAWN.x, z: OZ + L.SPAWN.z },

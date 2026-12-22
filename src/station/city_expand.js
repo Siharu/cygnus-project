@@ -3,6 +3,7 @@
 // is the same on every visit, and lays out the beach and pier along the southern (+z) edge.
 import { cityBuildingFootprint } from './city_modular.js';
 import { MAP_ENEMIES } from './enemy_spawns.js';
+import {BUILDINGS as AUTHORED_BUILDINGS} from './city_layout.js';
 
 export const SHORE = { prom: 112, sand: 119, water: 133, pierW: 4.2, pierEnd: 170 };
 export const ROADS_X = [-104, -54, 54, 104];          // north-south streets (plus the avenue at x = 0)
@@ -12,8 +13,8 @@ const CELLS_Z = [[-190, -156.5], [-143.5, -112.5], [-99.5, -68.5], [-55.5, 3], [
 // district of each block, north row first; '.' is the hand-built core
 const PLAN = [
   'ITTLTI',
-  'ITSHTR',
-  'RHPSHI',
+  'ITDDTR',
+  'RHPQHI',
   'HS..SI',
   'RH..TL',
   'MPSMPM',
@@ -55,12 +56,19 @@ export function expand(seed = 0x5EA17) {
   for (const [, x, z] of NOTES) claim(x, z, 1.4);
   for (const e of MAP_ENEMIES[2].entries) for (const [x,z] of [[e.x,e.z], ...(e.patrol||[])]) claim(x,z,1.0);
   const foot = cityBuildingFootprint;
+  const reserves=[[-63.9,4.75,2.5],[-77.19,30.72,2.5],[14.67,81.54,2.5],[125,47,2.5],[-32,-114.6,1.8],[-17.1,-114.6,1.8],[16.6,-114.6,1.8]];
+  for(const [x,z,pad] of reserves)claim(x,z,pad);
+  for(const x of[-32,-17.1,16.6])claim(x,-110.5,1.15,4.5);
+  claim(-110,28.5,8,2.1);
+  for(const e of MAP_ENEMIES[2].entries){const pts=e.patrol||[];for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[c,d]=pts[i];const n=Math.ceil(Math.hypot(c-a,d-b)/1.4);for(let j=0;j<=n;j++)claim(a+(c-a)*j/Math.max(1,n),b+(d-b)*j/Math.max(1,n),1,1);}}
+  for(const [k,X,Z,f] of AUTHORED_BUILDINGS){const q=foot(k,!!f),x=typeof X==='string'?+X.slice(1)+(X[0]==='e'?-q.a/2:q.a/2):X,z=typeof Z==='string'?+Z.slice(1)+(Z[0]==='s'?-q.b/2:q.b/2):Z;claim(x,z,q.a/2,q.b/2);}
+
 
   function scatter(list, x0, z0, x1, z1, n, add, pad = .8) {
     for (let i = 0, got = 0; i < n * 8 && got < n; i++) {
       const x = +rr(x0, x1).toFixed(2), z = +rr(z0, z1).toFixed(2);
       if (!free(x, z, pad)) continue;
-      add(pick(list), x, z); claim(x, z, pad * .6); got++;
+      add(pick(list), x, z); claim(x, z, pad); got++;
     }
   }
   const prop = (k, x, z) => out.props.push([k, x, z]);
@@ -82,27 +90,34 @@ export function expand(seed = 0x5EA17) {
   CELLS_Z.forEach(([z0, z1], j) => CELLS_X.forEach(([x0, x1], i) => {
     const kind = PLAN[j][i]; if (kind === '.') return;
     out.blocks.push({ x0, z0, x1, z1, kind });
+    if(kind==='D'||kind==='Q'){
+      // Deliberate groups in courtyards/plaza; clear pedestrian approaches.
+      const points=kind==='D'?(i===2?[['p58',-27,-127],['p56',-20,-127],['p56',-43,-128]]:[['p58',25,-127],['p56',19,-127],['p56',41,-127]]):[['p58',31,-96],['p56',31,-92],['p58',13,-73],['p56',16,-75]];
+      for(const[k,x,z]of points)if(free(x,z,1.2)){prop(k,x,z);claim(x,z,1.2);}
+      if(kind==='Q')for(const[x,z]of[[12,-95],[12,-80],[31,-97],[32,-72]])if(free(x,z,2)){green('fol_round_canopy_tree',x,z,7.4);claim(x,z,2);}
+      return;
+    }
     if (kind === 'P') {                               // park: a cross of paths, trees, benches
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
       out.paving.push([x0, mz - 2, x1, mz + 2], [mx - 2, z0, mx + 2, z1]);
       claim(mx, mz, (x1 - x0) / 2, 2.4); claim(mx, mz, 2.4, (z1 - z0) / 2);
-      scatter(TREES, x0 + 3, z0 + 3, x1 - 3, z1 - 3, 16, (k, x, z) => green(k, x, z, rr(7, 12)), 2.6);
-      scatter(SCRUB, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 34, (k, x, z) => green(k, x, z, rr(1.8, 3.4)), 1);
-      scatter(CLUTTER.P, x0 + 2, mz - 4.5, x1 - 2, mz + 4.5, 5, prop);
+      scatter(TREES, x0 + 3, z0 + 3, x1 - 3, z1 - 3, 9, (k, x, z) => green(k, x, z, rr(7, 12)), 2.8);
+      scatter(SCRUB, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 12, (k, x, z) => green(k, x, z, rr(1.8, 3.4)), 1.25);
+      scatter(CLUTTER.P, x0 + 2, mz - 4.5, x1 - 2, mz + 4.5, 3, prop, 1.2);
       return;
     }
     if (kind === 'L') {                               // fenced vehicle yard, gate gaps in the south run
       out.yards.push([x0 + 1, z0 + 1, x1 - 1, z1 - 1]);
       for (let x = x0 + 2; x + 8 < x1 - 2; x += 11) out.fences.push([pick(FENCE), x, z1 - 1.5, 'x', 2]);
       for (let z = z0 + 2; z + 8 < z1 - 4; z += 9) { out.fences.push(['p34', x0 + 1.5, z, 'z', 2]); out.fences.push(['p34', x1 - 1.5, z, 'z', 2]); }
-      scatter(CLUTTER.L, x0 + 4, z0 + 4, x1 - 4, z1 - 4, 26, prop, 1.4);
+      scatter(CLUTTER.L, x0 + 4, z0 + 4, x1 - 4, z1 - 4, 9, prop, 1.6);
       scatter(['p20', 'p41'], x0 + 8, z0 + 8, x1 - 8, z0 + 14, 1, (k, x, z) => { out.buildings.push([k, x, z, 0]); const f = foot(k); claim(x, z, f.a / 2, f.b / 2); }, 5);
       return;
     }
     // rows of buildings, each row sharing a south frontage, filled from the south edge of the block northwards
-    let zs = z1 - .8, last = '';
-    for (let row = 0; row < 8; row++) {
-      let x = x0 + .8 + rr(0, 1.5), depth = 0; const line = [];
+    let zs = z1 - 2.1, last = '';
+    for (let row = 0; row < 5; row++) {
+      let x = x0 + 1.4 + rr(0, 1.2), depth = 0; const line = [];
       for (let tries = 0; tries < 24; tries++) {
         let k = pick(KINDS[kind]); if (k === last) k = pick(KINDS[kind]);
         const f = foot(k);
@@ -114,16 +129,16 @@ export function expand(seed = 0x5EA17) {
         const lit = R() < .07 ? [[+rr(.28, .72).toFixed(2), +rr(.45, .68).toFixed(2)]] : null;
         out.buildings.push([k, cx, cz, flip ? 1 : 0, lit]); claim(cx, cz, fa / 2, fb / 2); last = k;
         line.push({ b: out.buildings[out.buildings.length - 1], t: taken[taken.length - 1] });
-        x += fa + (kind === 'R' ? rr(2.5, 6) : rr(.5, 1.6)); depth = Math.max(depth, fb);
+        x += fa + (kind === 'R' ? rr(3.4, 6.5) : rr(1.65, 3.2)); depth = Math.max(depth, fb);
       }
       if (!depth) { zs -= 2; if (zs < z0 + 5) break; continue; }
-      square(line, x1 - .8);
-      zs -= depth + (kind === 'R' ? rr(4, 6) : rr(3.4, 4.8));      // back lanes wide enough to be seen in
+      square(line, x1 - 1.4);
+      zs -= depth + (kind === 'R' ? rr(5.2, 7.2) : rr(5.0, 6.6));      // back lanes wide enough to be seen in
     }
-    scatter(CLUTTER[kind], x0, z0, x1, z1, kind === 'R' ? 16 : 9, prop);
-    scatter(WEEDS, x0, z0, x1, z1, 10, (k, x, z) => green(k, x, z, rr(.9, 1.9)), .7);
-    if (kind === 'R') scatter(ROCKS, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 12, (k, x, z) => out.rubble.push([k, x, z, +rr(.014, .024).toFixed(3)]), 1.3);
-    if (kind === 'H') scatter(TREES, x0, z0, x1, z1, 3, (k, x, z) => green(k, x, z, rr(6, 9)), 1.8);
+    scatter(CLUTTER[kind], x0, z0, x1, z1, kind === 'R' ? 6 : 3, prop, 1.3);
+    scatter(WEEDS, x0, z0, x1, z1, 4, (k, x, z) => green(k, x, z, rr(.9, 1.9)), 1.05);
+    if (kind === 'R') scatter(ROCKS, x0 + 1, z0 + 1, x1 - 1, z1 - 1, 6, (k, x, z) => out.rubble.push([k, x, z, +rr(.014, .024).toFixed(3)]), 1.3);
+    if (kind === 'H') scatter(TREES, x0, z0, x1, z1, 2, (k, x, z) => green(k, x, z, rr(6, 9)), 2.0);
   }));
 
   // ---------- street lamps along every new street, alternating kerbs ----------
@@ -134,10 +149,10 @@ export function expand(seed = 0x5EA17) {
   for (const rz of [...ROADS_Z, 9.5]) for (let x = -143, i = 0; x < 148; x += 21, i++) if (!nearX(x)) lamp(x, rz + (i % 2 ? 5.2 : -5.2), i);
 
   // Keep the junction circuit live without changing the seeded scatter sequence.
-  for (const lamp of out.lamps) if (Math.hypot(lamp[0],lamp[1]+150)<20) lamp[2]=0;
+  for (const lamp of out.lamps) if (Math.hypot(lamp[0],lamp[1]+150)<20 || Math.hypot(lamp[0],lamp[1]+106)<22) lamp[2]=0;
 
   // ---------- abandoned things on the pavements ----------
-  for (const rz of ROADS_Z) scatter(['p74', 'p71', 'p69', 'p73', 'p55'], -148, rz + 4.2, 148, rz + 6, 9, (k, x, z) => { if (!inCore(x, z) && !nearX(x)) prop(k, x, z); });
+  for (const rz of ROADS_Z) scatter(['p74', 'p71', 'p69', 'p73', 'p55'], -148, rz + 4.2, 148, rz + 6, 3, (k, x, z) => { if (!inCore(x, z) && !nearX(x)) prop(k, x, z); });
 
   // ---------- the south shore ----------
   for (let x = -146; x < 148; x += 19) lamp(x + (Math.abs(x) < 12 ? 14 : 0), 113.4, 0);

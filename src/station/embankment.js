@@ -1,5 +1,6 @@
 // ===== THE EMBANKMENT ROAD: a gravel track on a grass dike over open green country =====
 // Same low perspective shot and interface as rainroad.js. A scenic place: no story hooks.
+import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
@@ -141,7 +142,7 @@ vec3 floodplainMood(vec3 c,float d,vec3 w,float foliage,float leafDay){
  return mix(original,mix(grade,fog,mist),zone);
 }`;
 
-export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
+export async function buildEmbankment({ T, sc, IM, ren }, progress = () => {}) {
   const wait = () => new Promise(r => setTimeout(r, 0));
   const R = mulberry(0x5EED), rr = (a, b) => a + R() * (b - a), pick = a => a[R() * a.length | 0];
   progress(.1, 'Climbing the embankment…'); await wait();
@@ -191,7 +192,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
     'attribute float road,shore,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz,shor;void main(){rd=road;shor=shore;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr,uRoadWet,uRoadPond;varying vec3 w;varying float d,rd,sx,sz,shor;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}${WATER_MOTION_GLSL}
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet,uRoadPond;varying vec3 w;varying float d,rd,sx,sz,shor;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}${WATER_MOTION_GLSL}${SOFT_GROUND_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  vec3 g=mix(vec3(.235,.345,.145),vec3(.44,.53,.245),fb(p*.07));g=mix(g,vec3(.58,.58,.29),smoothstep(.52,.75,fb(p*.19+4.))*.55);
@@ -214,22 +215,23 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  float rut=1.-smoothstep(.09,.47,track+.16*(grit-.5));
  float fines=n(p*vec2(12.,3.));
  float micro=1.-smoothstep(11.,30.,d);
- vec3 gr=mix(vec3(.38,.31,.25),vec3(.60,.51,.40),fb(p*.8));
- gr*=1.+(grit-.5)*.46*fade+(fines-.5)*.24*fade;
+ vec3 gr=mineralGround(p,d,uRoadWet*.37,0.);
+ gr=mix(gr,vec3(.48,.41,.32),.23+.13*fb(p*.8));
+ gr*=1.+(grit-.5)*.15*fade+(fines-.5)*.14*fade;
  float stone=smoothstep(.63,.85,n(p*17.));
  vec2 grainSun=normalize(uLightW.xz+vec2(.001,0.));
  float shade=smoothstep(.63,.85,n(p*17.+mix(vec2(.31,.48),grainSun*.43,dayK*(1.-uDull))));
- gr+=vec3(.12,.11,.10)*(stone-shade)*micro*(1.-.72*rut);
- gr*=1.-(.10+.18*uRoadWet)*rut*fade-.09*uRoadWet;
- float edge=(fb(p*1.7)-.5)*1.35+.25*(grit-.5);
+ gr+=vec3(.046,.043,.038)*(stone-shade)*micro*(1.-.72*rut);
+ gr*=1.-(.07+.14*uRoadWet)*rut*fade-.055*uRoadWet;
+ float edge=(fb(p*1.7)-.5)*1.15+.25*(grit-.5)+soilEdge(p);
  float onr=1.-smoothstep(${RW}-.45,${RW}+.26,a+edge);
  float crown=(1.-smoothstep(.06,.65,abs(rd+wander)))*smoothstep(.45,.7,fines*.32+.68*swath);
  float bankMask=clamp(shor*(.84+.25*fb(p*.91)+.14*(grit-.5)),0.,1.)*(1.-onr);
  float wetSoil=1.-smoothstep(.05,.75,w.y-(${CHANNEL_WATER_Y}));
- vec3 wornBank=mix(vec3(.29,.245,.19),vec3(.47,.40,.30),fb(p*.88));
+ vec3 wornBank=mineralGround(p,d,wetSoil*.6,0.);
  wornBank*=mix(vec3(1.),vec3(.60,.67,.72),wetSoil*.78);
- wornBank*=1.+(n(p*14.)-.5)*.32*fade;
- wornBank+=vec3(.075,.065,.051)*stone*micro*(1.-wetSoil*.55);
+ wornBank*=1.+(n(p*14.)-.5)*.12*fade;
+ wornBank+=vec3(.032,.028,.023)*stone*micro*(1.-wetSoil*.55);
  g=mix(g,wornBank,bankMask);
  vec3 c=mix(g,gr,onr);c=mix(c,g*.81,crown*.68*onr);
  float flood=1.-smoothstep(-148.,-112.,p.y);
@@ -274,7 +276,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
      lit=mix(lit,reflectedSky,min(.64,puddle*(.28+.54*slick)));
    }
  }
- gl_FragColor=vec4(floodplainMood(lit,d,w,.92-.63*onr,0.),1.);}`)));
+ gl_FragColor=vec4(floodplainMood(lit,d,w,.92-.63*onr,0.),1.);}`,{uSoil:{value:softGroundTexture(T,IM,'soil',ren)}})));
   // Shallow water follows the actual carved channel. Shared sky reflection at
   // grazing angles, fine broken ripples and muted submerged silt at the edges.
   const mirrorScene = new T.Scene(), mirrorCards = new T.Group();
@@ -544,7 +546,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     renderReflections,
     surfaceAt(x, z) {
       const d = Math.abs(x - OX - roadX(z - OZ));
-      return d < RW - .24 ? 'gravel' : d < RW + .26 ? 'earth' : 'grass';
+      return d < RW + .26 ? 'earth' : 'grass';
     },
     elev(x, z) { return groundY(x - OX, z - OZ); },
     col(o) { const c = OX + roadX(o.z - OZ); o.x = Math.max(c - WALK, Math.min(c + WALK, o.x)); },

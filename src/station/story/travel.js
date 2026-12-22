@@ -1,3 +1,4 @@
+import {cityInteriorDoor} from '../city_interiors.js';
 import {CITY_COLLAPSE} from '../city_underground.js';
 import { baseDoorPosition } from '../base_interiors_layout.js';
 // Chapter gates are for a player choosing a road, never for loading a saved area.
@@ -34,7 +35,7 @@ export function savedWorldPosition(q, loadedMap, {stationExit, cabinEntrance}) {
   if (q.map === 3) return null;
   if (q.room >= 0 && q.map === 5) return {x:cabinEntrance.x+.48,z:cabinEntrance.z};
   if (q.room >= 0 && q.map === 0) return {x:stationExit.x,z:stationExit.z};
-  if(q.room>=0&&q.map===2)return CITY_COLLAPSE.returnAt;
+  if(q.room>=0&&q.map===2)return cityInteriorDoor(q.building)||CITY_COLLAPSE.returnAt;
   if (q.room >= 0 && q.map === 7) return baseDoorPosition(q.building) || {x:6000,z:6020}; // legacy/invalid indoor save never strands at the shared room coordinate
   return {x:q.x,z:q.z};
 }

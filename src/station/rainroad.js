@@ -12,6 +12,7 @@
 //   RR.setVisible(bool)
 //
 // Tweakables: the BEND and CLIMB constants (shader and JS read the same numbers), RW (road half-width), the rows below.
+import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL, DAY_SURFACE_GLSL } from './wet.js';
@@ -88,9 +89,9 @@ export async function buildRainRoad({ T, sc, IM, ren, enterCabin = () => {} }, p
   gtex.anisotropy = ren ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 1; gtex.needsUpdate = true;
   const land = new T.PlaneGeometry(280, 440, 140, 220).rotateX(-Math.PI / 2).translate(0, 0, -130);
   const ground = new T.Mesh(land, new T.ShaderMaterial({
-    uniforms: { ...u, ...wx.uniforms, ...lit, uSky: { value: skyInv }, map: { value: gtex } },
+    uniforms: { ...u, ...wx.uniforms, ...lit, uSky: { value: skyInv }, map: { value: gtex }, uSoil: { value: softGroundTexture(T,IM,'soil',ren) } },
     vertexShader: `${GLSL_H}varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);p.y+=gYg(position.x,position.z);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${GLSL_H}${LIGHT_GLSL}${DAY_SURFACE_GLSL}
+    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${GLSL_H}${LIGHT_GLSL}${DAY_SURFACE_GLSL}${SOFT_GROUND_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float cx=rXg(p.y),sd=p.x-cx,dx=abs(sd),rd=dx-${RW.toFixed(2)};
  // verge: deep wet green, mossy near the curb, darker down the valley wall
@@ -116,7 +117,12 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float cr=smoothstep(.035,.008,abs(fb(p*.55+wr*.35)-.5))+smoothstep(.03,.008,abs(fb(p*1.35+7.+wr*.2)-.5))*smoothstep(.45,.65,fb(p*.16+3.));
  c*=1.-.6*clamp(cr,0.,1.)*road;
  float dirt=smoothstep(.5,.72,fb(p*.33+11.)+smoothstep(-1.8,0.,rd)*.22);
- c=mix(c,vec3(.085,.072,.05)*(.7+.6*n(p*17.)),dirt*.7*(road+curb));
+ vec3 soil=mineralGround(p,d,uWet,0.)*mix(.53,.78,uDay);
+ // Washed-in soil settles as loose grit over the asphalt and soft, ragged shoulders,
+ // leaving the yellow markings and concrete curb intact.
+ float shoulder=smoothstep(.59,.82,rd)*(1.-smoothstep(1.2,2.05,rd+soilEdge(p)));
+ c=mix(c,soil,shoulder*(.48+.45*n(p*1.8)));
+ c=mix(c,soil*.66,dirt*.36*road);
  float moss=smoothstep(.5,.68,fb(p*.8+23.)+smoothstep(-1.5,.4,rd)*.24+clamp(cr,0.,1.)*.2);
  c=mix(c,g*(.75+.7*n(p*11.)),moss*.85*max(road,curb));
  { vec2 cell=floor(p*4.2),f=fract(p*4.2)-.5;float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453),an=h*40.;
@@ -284,7 +290,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     reset() {},
     surfaceAt(x, z) {
       const d = Math.abs(x - OX - roadX(z - OZ));
-      return cabinDeckContains(x,z)?'wood':d < RW ? 'wet' : d < RW + .55 ? 'gravel' : 'grass';
+      return cabinDeckContains(x,z)?'wood':d < RW ? 'wet' : d < RW + .55 ? 'concrete' : d < RW + 1.45 ? 'earth' : 'grass';
     },
     elev(x, z) { return cabinDeckContains(x,z)?cabin.y:groundY(x - OX, z - OZ); },
     col(o,r=.38) { cabinClamp(o,OX+roadX(o.z-OZ),WALK,r); },

@@ -12,6 +12,7 @@
 // Everything is drawn from images already loaded into IM (assets/game): fol_* foliage, rok_* boulders, tile_grass*
 // for the ground, and the four-frame grass_* strips for the animated grass. Foliage sways with the same vertex wind
 // the overlook uses; the grass also steps through its wind frames.
+import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
@@ -75,8 +76,8 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const land = new T.PlaneGeometry(700, 560, 175, 140).rotateX(-Math.PI / 2).translate(0, 0, -140);
   { const p = land.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hill(p.getX(i), p.getZ(i))); }
   const ground = new T.Mesh(land, new T.ShaderMaterial({
-    uniforms: { ...u, ...wx.uniforms, ...moonS.uniforms, uSky: { value: skyInv }, map: { value: gtex } }, vertexShader: vs,
-    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${MOON_GLSL}${DAY_SURFACE_GLSL}
+    uniforms: { ...u, ...wx.uniforms, ...moonS.uniforms, uSky: { value: skyInv }, map: { value: gtex }, uSoil: { value: softGroundTexture(T,IM,'soil',ren) } }, vertexShader: vs,
+    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${MOON_GLSL}${DAY_SURFACE_GLSL}${SOFT_GROUND_GLSL}
 float halfW(float z){return 40.+7.*sin(z*.045+1.)+4.*sin(z*.13);}
 float zFront(float x){return -110.-5.*sin(x*.06+.5)-3.*sin(x*.17);}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
@@ -86,12 +87,13 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  c*=grassTint;
  float open=smoothstep(-2.,7.,halfW(p.y)-abs(p.x))*smoothstep(-2.,7.,p.y-zFront(p.x));
  c*=mix(.42,1.,open);
- float tx=sin(p.y*.035)*3.2,wide=mix(1.7,3.4,smoothstep(-90.,-125.,p.y));
- float tr=smoothstep(wide,wide*.35,abs(p.x-tx))*mix(.22,1.,smoothstep(-5.,-105.,p.y))*(.65+.35*n(p*.9));
- vec3 pathCol=mix(vec3(.19,.15,.11),vec3(.36,.28,.20),uDay)*(.75+.5*n(p*2.6));
- c=mix(c,pathCol,tr*.85);
+ float tx=sin(p.y*.035)*3.2,wide=mix(1.7,3.4,1.-smoothstep(-125.,-90.,p.y));
+ float tr=(1.-smoothstep(wide*.37,wide,abs(p.x-tx)+soilEdge(p)))*mix(.55,1.,1.-smoothstep(-105.,-5.,p.y));
+ float wear=.8+.2*n(p*.9);
+ vec3 pathCol=mineralGround(p,d,uWet*.55,0.)*mix(.53,.96,uDay);
+ c=mix(c,pathCol,tr*wear);
  c=dayMaterial(c,surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y)*.65,1.-tr);
- c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d,w.xz);   // water stands on the worn path, much less in the turf
+ c=wet(c,p,.10+.32*tr,d,w.xz);   // absorbent dirt, not a sealed pavement; only shallow muddy spots gleam
  float vis=mix(.65,moonVis(w),uMoon);
  vec3 nLit=mix(vec3(.42,.52,.68)*mix(.80,1.05,uMoonLight),vec3(1.15,1.35,1.78)*mix(.72,1.08,uMoonLight),vis);
  vec3 dLit=mix(vec3(.74,.80,.88),vec3(1.62,1.56,1.38),vis);

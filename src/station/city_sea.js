@@ -1,3 +1,4 @@
+import { buildDistantShip } from './city_distant_ship.js';
 import { ENV, setCloudDensityFn } from '../env/env.js';
 import { CLOUD_PARAMS, CLOUD_FIELD_GLSL, cloudDensity, octavesForTier } from '../env/cloud_field.js';
 import { rotateDomeDir } from './day_night.js';
@@ -840,12 +841,14 @@ void main(){
   // drawn after the painted sand (-100) and before the pier, starting a little way up the beach
   sea.position.set(ox, -.02, oz + water - 5 + 450); sea.renderOrder = -99.5; sea.frustumCulled = false; grp.add(sea);
 
+  const ship = buildDistantShip(T, grp, {ox,oz,water,skyUniforms:u,skyGLSL:SKY_GLSL});
   const pierObj = pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso });
   return {
     update(t, cam, view, fog, rain, flash, cloud = 0, tod = null, black = 0, starlight = 0) {
       sky.visible = view > .001; sky.position.copy(cam);
       syncSkyUniforms(u, tod, { rain, cloud, flash, black, starlight }, t, fog);
       waterMotion.update({rain,black,windNow:ENV.wind.speed,wdx:ENV.wind.dirx,wdz:ENV.wind.dirz},t);
+      ship.update(t, cam, view, waterMotion.uniforms);
       pierObj.update(t, tod, rain, cloud, black);
     },
   };
