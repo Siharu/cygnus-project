@@ -1,4 +1,4 @@
-import {createStrikeTextures,strikePose} from './strike_vfx.js';
+import {createStrikeRefraction,strikePose,STRIKE_REFRACTION_GLSL} from './strike_vfx.js';
 import {createInteriorActorMaterial,applyInteriorActorMaterial} from './interior_actor.js';
 import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
 import { updateSunFlare, SUN_FLARE_DECL_GLSL, SUN_FLARE_GLSL } from '../env/sun_flare.js';
@@ -170,9 +170,9 @@ const rt=new T.WebGLRenderTarget(4,4,{stencilBuffer:true,samples:Math.min(4,ren.
 rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;
 rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
-const impact=createImpact(T);
-const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
-pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
+const impact=createImpact(T),strikeRefraction=createStrikeRefraction(T);
+const pu={...impact.uniforms,...strikeRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact,uStrikeLens,uStrikeArc;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 ${SUN_FLARE_DECL_GLSL}
 ${OBJECT_SHADOW_GLSL}
@@ -180,6 +180,7 @@ float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
 ${IMPACT_GLSL}
+${STRIKE_REFRACTION_GLSL}
 ${FOCUS_GLSL}
 vec3 wg=vec3(0.);if(uAir.x==1.)for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=lampSample(s1)+lampSample(s2);}
 float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);if(defocus<.04){c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)+splitOffset).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)-splitOffset).b,.8);}
@@ -905,11 +906,6 @@ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.tar
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 const hasCrowbar=()=>!!(G&&G.story.S.bag.some(i=>i.id==='crowbar'));
 const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx,hitSfx:SND.hitSfx});
-const swingArcTex=createStrikeTextures(T);
-const swingArc=new T.Sprite(new T.SpriteMaterial({map:swingArcTex[0][0],transparent:true,opacity:0,depthWrite:false,fog:false}));
-const strikeRight=new T.Vector3(),strikeUp=new T.Vector3();
-swingArc.renderOrder=3;swingArc.visible=false;sc.add(swingArc);
-
 const proficiency=createProgression(()=>G.story.S,toast);
 const MELEE=createMeleeState(),LAMP=createLampState();
 function takeTool(q){
@@ -936,7 +932,7 @@ function pryCrate(q){
  toast(got.length?('Took '+got.join(', ')+'.'+(left?' Some supplies are still inside.':'')):left?'The contents are still here. Make room in the bag.':'Nothing left inside.');
 }
 function normalCityCombat(){return isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
-function clearCombatActions(){P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();}
+function clearCombatActions(){strikeRefraction.clear();P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();}
 function startReleasedSwing(rel){
  if(!rel||isFainted())return;
  P.swingWindup=rel.spec.windup;P.swingStart=clock;
@@ -1536,7 +1532,15 @@ function anim(dt,t){
      pose=poseTexture(T,FR.idle[P.dr][0],P.dr,walking?'sneak':'crouch',walking?fr:Math.round(crouch*4));
    }
  }
- const fa=FR[an][P.dr];const dtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
+ const fa=FR[an][P.dr];const rawtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);
+ // Weapon follows the real painted hand; stow for two-handed gestures,
+ // crouching, rolling, climbing, resting and the arrival cinematic.
+ const dtex=rawtex&&hasCrowbar()&&!pose&&!CINE&&['idle','walking','running','swinging'].includes(an)
+   ?PSPR.crowbarFrame(rawtex,an,P.dr,fr%fa.length):rawtex;
+ const armedFrame=!!dtex?.userData?.crowbar;
+ const armedAspect=armedFrame?dtex.image.width/dtex.image.height:PSPR.aspectOf(an);
+ const weaponShadowWidth=armedFrame?armedAspect/PSPR.aspectOf(an):1;
+ if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  IMOOD.applyScene(dt,ENV,_imoodRefs);
  const low=view>0,artRoom=IN===9&&!caveCamera;ps.material=artRoom?imat:low?cmat:pmat;
@@ -1544,11 +1548,11 @@ function anim(dt,t){
  if(low&&!artRoom){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
- pls.material.map=pmat.map;
+ pls.material.map=pmat.map;pls.scale.x=weaponShadowWidth;
  pls.material.opacity=outd?.44*castStr:0;
  pls.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
  pls.position.set(P.x,.05+EL,P.z);
@@ -1576,7 +1580,7 @@ function anim(dt,t){
   const L=hit.l,dx=P.x-L.x,dz=P.z-L.z,ly=Math.max(1.8,L.y||2.6);
   const op=Math.min(.36,hit.s*.44*lampK);
   if(op<.025){m.visible=false;continue}
-  m.visible=true;m.material.map=pmat.map;m.material.opacity=op;
+  m.visible=true;m.material.map=pmat.map;m.material.opacity=op;m.scale.x=weaponShadowWidth;
   m.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
   m.position.set(P.x,.048+EL+i*.001,P.z);
   m.rotation.y=Math.atan2(-dz,dx)-Math.PI/2;
@@ -1603,24 +1607,12 @@ function anim(dt,t){
  updateSunFlare(pu.uSunFlare.value,{env:ENV,cam,view,outdoors:outd,hang,reduced:calm||!setCfg.fxSway||!setCfg.fxFlash||!!CINE,halos:setCfg.qHalos,quality:setCfg.qWeather});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart-(P.swingWindup||.22),heavyStrike=P.swingWindup>.3;
- const strike=hasCrowbar()&&P.swingUntil>clock&&!hang&&!busy&&!open&&!G.open&&!isFainted()
+ const strike=hasCrowbar()&&P.swingUntil>clock&&!hang&&!busy&&!open&&!G.open&&!isFainted()&&G.ui.screen!=='map'&&!CINE
   ?strikePose(swAge,heavyStrike,calm||!setCfg.fxSway||!setCfg.fxFlash):null;
- swingArc.visible=!!strike;
  if(strike){
   const dx=normalCityCombat()?(P.swingDx||0):(P.hx||0),dz=normalCityCombat()?(P.swingDz??1):(P.hz??1);
-  // The actor is a camera-facing sprite too. Project its world heading into
-  // the view, so the motion ribbon reads along the painted arm rather than
-  // flattening into a nearly invisible stripe on the ground in iso mode.
-  strikeRight.set(1,0,0).applyQuaternion(cam.quaternion);
-  strikeUp.set(0,1,0).applyQuaternion(cam.quaternion);
-  const sx=dx*strikeRight.x+dz*strikeRight.z,sy=dx*strikeUp.x+dz*strikeUp.z;
-  const heading=Math.atan2(sy,sx);
-  swingArc.position.set(P.x+dx*.47,.98+EL,P.z+dz*.47);
-  swingArc.material.rotation=heading-.52+.72-1.38*strike.u;
-  swingArc.scale.set(2.5*strike.scale,2.5*strike.scale,1);
-  swingArc.material.map=swingArcTex[heavyStrike?1:0][strike.frame];
-  swingArc.material.opacity=strike.opacity*(normalCityCombat()?.93:1);
- }
+  strikeRefraction.update(cam,pu.px.value,{x:P.x,y:EL+.98,z:P.z,dx,dz,pose:strike});
+ }else strikeRefraction.clear();
  const mev=stepMelee(MELEE,open||G.open||busy?0:dt,{running:run,rolling:P.rollUntil>clock,coldPenalty:(G.story.S.vit.wound==='Bruised'?.7:1)*(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)*(normalCityCombat()?Math.max(.5,1-.32*(P.exhaust||0)):1)});
  if(mev.released)startReleasedSwing(mev.released);
  if(mev.enterActive&&IN<0){
@@ -1927,9 +1919,10 @@ function renderPuddleReflections(){
 // r187 itself restores the stencil write mask before a clear. Retain this
 // explicit reset as a safeguard for the game's test-only stencil materials.
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
-function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
+function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){strikeRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
  touchInput.sync();
- if(travelOccluded)return;
+ if(travelOccluded){strikeRefraction.clear();return;}
+ if(busy||open||G.open||st!==1||CINE?.inFlight()||G.ui.screen==='map')strikeRefraction.clear();
  if(busy||G.open||st!==1||CINE?.inFlight())impact.clear();
  const worldDt=impact.advance(dt);
  if(worldDt===0 && dt>0){

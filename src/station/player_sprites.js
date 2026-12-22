@@ -2,6 +2,7 @@
 // Splits sprite atlas baking out of main.js (T1/T5). Supports per-animation cell sizes and toggling
 // a crisp 1 px dark outline without shaders or extra dependencies.
 import { createDrifterWind } from './drifter_wind.js';
+import { createCrowbarFrame } from './drifter_crowbar.js';
 import { disposePoseTextures } from './drifter_poses.js';
 import { composeWardrobeAtlas, cellWardrobeSlots, resolveOutfit } from './drifter_wardrobe.js';
 
@@ -274,6 +275,7 @@ export function createPlayerSprites(T, IM, { outline = true, outfit = 'default' 
   return {
     FR,
     windFrame: createDrifterWind(T),
+    crowbarFrame: createCrowbarFrame(T),
     setOutline(on) { if (!!on !== curOutline) apply(on); },
     get outline() { return curOutline; },
     get outfit() { return selected; },

@@ -1,65 +1,81 @@
-// Pixel-authored physical motion trails. Cosmetic only: no combat state or
-// hitbox changes. A finite, reused atlas avoids allocations in the frame loop.
-const SIZE=96, FRAMES=6;
+// Attack pressure is a local optical distortion in the existing scene colour
+// pass. No painted slash, emissive geometry, additive particles, or new pass.
 const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x));
-const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
-const noise=(x,y,seed)=>{let n=Math.imul(x+seed*41,374761393)^Math.imul(y+seed*9,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295};
-export const STRIKE_FRAMES=FRAMES, STRIKE_SIZE=SIZE;
-
-// A quick crowbar stroke is a narrow steel smear; a charged stroke has a
-// broader, irregular wake. No full-white pixels or additive glow.
-export function strikePixels(heavy, frame) {
-  frame=clamp(Math.floor(frame),0,FRAMES-1);
-  const out=new Uint8Array(SIZE*SIZE*4), t=frame/(FRAMES-1);
-  const head=-.05+.38*smooth(t), span=(heavy?2.02:1.72)*(.72+.28*smooth(t));
-  const tail=head-span, seed=heavy?29:11;
-  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
-    const dx=x+.5-48,dy=y+.5-48,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
-    const u=(a-tail)/span;if(u<=0||u>=1)continue;
-    const n=noise(x,y,seed), roll=Math.sin(a*11+seed)*.65+Math.sin(a*23)*.35;
-    const taper=Math.pow(Math.sin(Math.PI*u),.61), w=(heavy?12.0:8.9)*taper;
-    const mid=39.5+3.0*u+roll;
-    const off=r-mid, edge=Math.abs(off)/Math.max(.5,w*.5);
-    const end=smooth(u*4.4)*smooth((1-u)*7.1);
-    let alpha=0, col;
-    if(edge<1.25){
-      const grain=.70+.30*n;
-      alpha=(1-smooth((edge-.42)/.83))*end*grain;
-      // Shadowed inner root, smoky mid-body, fine cool edge at the actual
-      // moving iron. The highlight breaks rather than tracing a uniform line.
-      col=off>0.5*w-1.75&&edge<1.09&&n>.18?[211,213,207]:
-        off>-.8?[164+Math.floor(n*24),170+Math.floor(n*20),168+Math.floor(n*20)]:
-        [79+Math.floor(n*21),85+Math.floor(n*24),86+Math.floor(n*25)];
-      if(edge>1.02&&n<.38)alpha*=.2;
-    } else if(off<-w*.55-1.2 && off>-w*.55-4.0 && u<.81 && u>.16 && n>.53){
-      // Sparse, discontinuous trailing filament. Never a second solid arc.
-      alpha=.22*end*(.65+.35*n);col=[131,139,140];
-    } else if(heavy&&off>w*.65&&off<w*.65+3&&u>.26&&u<.79&&n>.94){
-      alpha=.16*end;col=[139,132,111];
-    }
-    if(!alpha)continue;
-    // Final pose breaks up into faint isolated flecks rather than lingering.
-    if(t>.70)alpha*=1-smooth((t-.70)/.55)*(.70+.30*n);
-    const k=(y*SIZE+x)*4;out[k]=col[0];out[k+1]=col[1];out[k+2]=col[2];out[k+3]=Math.round(242*clamp(alpha));
-  }
-  return out;
-}
+const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
+const rotate=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
 
 export function strikePose(age,heavy,reduced=false){
-  // Keep the old quick timing and just a little longer charged follow-through.
-  const start=-.12,end=heavy?.19:.15;
-  if(!Number.isFinite(age)||age<start||age>=end)return null;
-  const u=clamp((age-start)/(end-start));
-  return {frame:Math.min(FRAMES-1,Math.floor(u*FRAMES)),u,
-    opacity:(reduced?.30:heavy?.92:.87)*Math.sin(Math.PI*u),
-    scale:heavy?1.48:1.20};
+  // Only around the actual release, not while the crowbar is held back.
+  const start=-.055,end=heavy?.215:.17;
+  if(reduced||!Number.isFinite(age)||age<start||age>=end)return null;
+  const u=clamp((age-start)/(end-start)), envelope=Math.pow(Math.sin(Math.PI*u),.82);
+  return {u, radiusWorld:(heavy?1.04:.91)+(heavy?1.17:.92)*u,
+    strength:(heavy?.25:.22)*envelope, sweep:.70-1.4*u,
+    width:heavy?.24:.21};
 }
 
-export function createStrikeTextures(T){
-  return [false,true].map(heavy=>Array.from({length:FRAMES},(_,frame)=>{
-    const tex=new T.DataTexture(strikePixels(heavy,frame),SIZE,SIZE,T.RGBAFormat);
-    tex.flipY=true;tex.colorSpace=T.SRGBColorSpace;
-    tex.magFilter=tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;
-    tex.needsUpdate=true;return tex;
-  }));
+// Head height normalized coordinates: x is already multiplied by aspect.
+// Pure counterpart of the shader, used for numerical locality tests.
+export function strikeOffset(x,y,lens,arc){
+  const radius=lens[2],amp=lens[3];
+  if(!(radius>0&&amp>0))return [0,0];
+  const d=Math.hypot(x,y);if(d<1e-6)return [0,0];
+  const ax=x/d,ay=y/d,n=(d-radius)/Math.max(.003,radius*arc[3]);
+  const angular=smooth(.02,.68,ax*arc[0]+ay*arc[1]);
+  const band=(1-smooth(.13,1.3,Math.abs(n)))*(.66+.34*Math.cos(n*1.75));
+  const inner=(1-smooth(.0,.84,Math.abs(n+1.12)))*.28;
+  const ripple=(band-inner)*angular;
+  const variation=.88+.12*Math.sin(Math.atan2(ay,ax)*9+arc[2]*7);
+  const shift=amp*ripple*variation,tangent=shift*.13*Math.sin(arc[2]*3.14159265);
+  return [ax*shift-ay*tangent,ay*shift+ax*tangent];
+}
+
+export const STRIKE_REFRACTION_GLSL=`
+if(uStrikeLens.w>0.){
+  vec2 strikeRatio=vec2(px.y/px.x,1.);
+  vec2 strikeP=(u-uStrikeLens.xy)*strikeRatio;
+  float strikeD=length(strikeP);
+  vec2 strikeAxis=strikeP/max(strikeD,.000001);
+  float strikeN=(strikeD-uStrikeLens.z)/max(.003,uStrikeLens.z*uStrikeArc.w);
+  float strikeFacing=smoothstep(.02,.68,dot(strikeAxis,uStrikeArc.xy));
+  float strikeBand=(1.-smoothstep(.13,1.3,abs(strikeN)))*(.66+.34*cos(strikeN*1.75));
+  float strikeInner=(1.-smoothstep(0.,.84,abs(strikeN+1.12)))*.28;
+  float strikeGrain=.88+.12*sin(atan(strikeAxis.y,strikeAxis.x+.000001)*9.+uStrikeArc.z*7.);
+  float strikeShift=uStrikeLens.w*(strikeBand-strikeInner)*strikeFacing*strikeGrain;
+  vec2 strikeTangent=vec2(-strikeAxis.y,strikeAxis.x);
+  vec2 strikeDelta=(strikeAxis*strikeShift+strikeTangent*strikeShift*.13*sin(uStrikeArc.z*3.14159265))/strikeRatio;
+  if(abs(strikeShift)>.00000001)uv=clamp(uv+strikeDelta,px*.5,1.-px*.5);
+}
+`;
+
+export function createStrikeRefraction(T){
+  const lens=new T.Vector4(.5,.5,0,0),arc=new T.Vector4(1,0,0,.21);
+  const center=new T.Vector3(),forward=new T.Vector3(),side=new T.Vector3(),right=new T.Vector3();
+  return {
+    uniforms:{uStrikeLens:{value:lens},uStrikeArc:{value:arc}},
+    clear(){lens.w=0;},
+    update(cam,px,{x,y,z,dx,dz,pose}){
+      lens.w=0;
+      if(!pose||!cam||!px||!(px.x>0&&px.y>0))return false;
+      const len=Math.hypot(dx,dz);if(len<.00001)return false;
+      dx/=len;dz/=len;
+      cam.updateMatrixWorld();
+      const ax=x+dx*.34,az=z+dz*.34;
+      center.set(ax,y,az).project(cam);
+      if(![center.x,center.y,center.z].every(Number.isFinite)||Math.abs(center.z)>1||Math.abs(center.x)>1.25||Math.abs(center.y)>1.25)return false;
+      forward.set(ax+dx,y,az+dz).project(cam);
+      right.set(1,0,0).applyQuaternion(cam.quaternion).multiplyScalar(pose.radiusWorld);
+      side.set(ax+right.x,y+right.y,az+right.z).project(cam);
+      const aspect=px.y/px.x;
+      const r=Math.hypot((side.x-center.x)*aspect,side.y-center.y)*.5;
+      if(!Number.isFinite(r)||r<.001)return false;
+      const vx=(forward.x-center.x)*aspect,vy=forward.y-center.y,n=Math.hypot(vx,vy);
+      const dir=n>.00001?rotate(vx/n,vy/n,pose.sweep):rotate(1,0,pose.sweep);
+      const radius=clamp(r,.007,.17),amp=Math.min(.014,radius*pose.strength);
+      if(!Number.isFinite(amp)||amp<=0)return false;
+      lens.set(.5+.5*center.x,.5+.5*center.y,radius,amp);
+      arc.set(dir[0],dir[1],pose.u,pose.width);
+      return true;
+    },
+  };
 }
