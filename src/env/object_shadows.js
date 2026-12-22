@@ -3,6 +3,7 @@
 // group of rigid meshes. Use a rigid proxy for skinned or instanced geometry.
 const casters = new Map();
 let revision = 0;
+export function invalidateStaticShadows(){revision++;}
 export function registerShadowCaster(owner, { proxy = owner, dynamic = true } = {}) {
   const entry = { proxy, dynamic };
   casters.set(owner, entry);
@@ -150,11 +151,12 @@ export function createObjectShadows(T,world) {
       if(map!==lastMap){
         buildings.length=0;
         world?.traverseVisible(o=>{
-          if(o.isMesh && o.userData.modularType && o.geometry?.attributes.position) buildings.push(o);
+          if((o.isMesh && o.userData.modularType && o.geometry?.attributes.position) || o.userData.cityPropWrap) buildings.push(o);
         });
       }
       for(const shell of buildings) {
         const {wx,wz,a,b}=shell.userData;
+        if(shell.userData.cityPropWrap && (shell.position.x-P.x)**2+(shell.position.z-P.z)**2>38**2) continue;
         if(Number.isFinite(wx) && Number.isFinite(wz) &&
            (wx-P.x)**2+(wz-P.z)**2>(48+Math.max(a||0,b||0))**2) continue;
         if(!casters.has(shell)) fixed.model(shell,shell,true);

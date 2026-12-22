@@ -1,3 +1,4 @@
+import { createPhysicalAudio } from './physical_audio.js';
 // Procedural sound effects: one-shot calls (SFX table), footsteps by surface, breath, drips.
 // Split out of main.js (Wave 3). Pure Web Audio; nothing here knows about the map or the player.
 //   const S = createSfx({ ctx: () => AC, out: () => bus, amb: () => ambBus, live: () => playing, quiet: () => !muted });
@@ -50,6 +51,15 @@ export const DETAIL_SFX={
  ]
 };
 
+// Dedicated physical sources (not generic wildlife rustle or enemy clicks).
+const PHYSICAL_FALLBACK={
+ rustyDoor:[band(0,.045,1300,2,.024),ring(.035,.24,365,220,.027,'triangle',.012),band(.07,.26,940,2.3,.036,.04),ring(.20,.27,137,75,.044,'sine',.015),band(.23,.13,540,1.3,.028,.012),band(.33,.055,1750,2.4,.013)],
+ radioClick:[band(0,.035,2500,2.2,.036,.003),ring(.004,.065,590,430,.014,'triangle',.003),band(.043,.03,1500,1.5,.019,.003)],
+ clothing:[band(0,.15,960,1.1,.019,.027),band(.07,.11,2400,1.0,.023,.02),band(.16,.11,670,1.2,.016,.02),band(.23,.048,2200,2.1,.009,.008)],
+ wetFootstep:[band(0,.085,690,.75,.024,.009),band(.009,.12,2100,.6,.036,.014),band(.064,.07,3600,.85,.014,.01)],
+};
+const SAMPLE_EVENT={distantDoor:'distant_metal',strangerDetail:'clothing',relayCheck:'radio_click',paperInspect:'paper',page:'paper',rustyDoor:'rusty_door',radioClick:'radio_click',clothing:'clothing'};
+
 // which floor is under the Drifter: s = { room (-1 outside, 9 = a hub building), building, map, zone: [grass, paving, road] weights, cityZ }
 export function pickSurface(s){
  if(s.room>=0)return s.room==9?ROOM_FLOOR[s.building]||'concrete':'concrete';      // relay rooms are poured concrete
@@ -76,12 +86,11 @@ export const COMBAT_SFX_CFG = {
   bareHitGain: 0.12,
 };
 
-export function createSfx({ctx,out,amb,live,quiet}){
+export function createSfx({ctx,out,amb,radio=out,live,quiet,physical=createPhysicalAudio()}){
 // A detail layer is short and bounded. Noise is off-centred so successive
 // inspections do not replay the identical piece of the shared noise buffer.
 // All parts use the Effects destination and leave ambience/settings untouched.
-function detailSfx(AC,layers,v){
- const dst=out();if(!dst||!Number.isFinite(v))return;
+function detailSfx(AC,layers,v,dst=out()){if(!dst||!Number.isFinite(v))return;
  const gainScale=Math.max(0,Math.min(1,v)),sfxBuf=noise(AC),now=AC.currentTime;
  for(const layer of layers){
   const {at,len,hz,q,to,level,shape,attack}=layer;
@@ -107,7 +116,12 @@ function detailSfx(AC,layers,v){
  }
 }
 function sfx(kind,v){const AC=ctx();if(!AC||!live()||v<=.02)return;try{
- if(Object.hasOwn(DETAIL_SFX,kind)){detailSfx(AC,DETAIL_SFX[kind],v);return;}
+ const dst=kind==='radioClick'?radio():out();
+ const sample=SAMPLE_EVENT[kind];
+ if(sample&&physical.play(AC,dst,sample,v,{lp:kind==='distantDoor'?850:undefined,pitch:kind==='page'?1.09:1}))return;
+ if(kind==='page'){detailSfx(AC,DETAIL_SFX.paperInspect,v*.82,dst);return;}
+ if(Object.hasOwn(PHYSICAL_FALLBACK,kind)){detailSfx(AC,PHYSICAL_FALLBACK[kind],v,dst);return;}
+ if(Object.hasOwn(DETAIL_SFX,kind)){detailSfx(AC,DETAIL_SFX[kind],v,dst);return;}
  const sfxBuf=noise(AC);
  for(const[at,len,f,f1]of SFX[kind]){const t=AC.currentTime+at,g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*(f1?.05:.07),t+.012);g.gain.exponentialRampToValueAtTime(.0005,t+len);
   const fl=AC.createBiquadFilter();let s;if(f1){s=AC.createOscillator();s.type='square';s.frequency.setValueAtTime(f,t);s.frequency.linearRampToValueAtTime(f1,t+len);fl.type='lowpass';fl.frequency.value=900}
@@ -134,10 +148,13 @@ function footstep(run,sneak,o){const AC=ctx();if(!AC||!live())return;try{
  if(o.indoor&&!body){const s3=AC.createBufferSource(),f3=AC.createBiquadFilter(),g3=AC.createGain(),t3=t+.07;   // hard rooms answer back
   s3.buffer=sfxBuf;f3.type='bandpass';f3.frequency.value=f*.8;f3.Q.value=q;g3.gain.setValueAtTime(.0001,t3);g3.gain.linearRampToValueAtTime(amp*.28,t3+.01);g3.gain.exponentialRampToValueAtTime(.0003,t3+len*1.6);
   s3.connect(f3);f3.connect(g3);g3.connect(dst);s3.start(t3,Math.random()*.5);s3.stop(t3+len*1.6+.02)}
- if(!o.indoor&&o.wet&&!sneak){const ws=AC.createBufferSource(),wf=AC.createBiquadFilter(),wg=AC.createGain();
-  ws.buffer=sfxBuf;wf.type='highpass';wf.frequency.value=2800;
-  wg.gain.setValueAtTime(.0001,t);wg.gain.linearRampToValueAtTime(amp*.45,t+.01);wg.gain.exponentialRampToValueAtTime(.0004,t+.075);
-  ws.connect(wf);wf.connect(wg);wg.connect(dst);ws.start(t,Math.random()*.5);ws.stop(t+.09)}
+ // Preserve the actual ground contact; replace only the wet surface layer.
+ // Sneak remains much quieter, while standing in wet grass/soil still sounds wet.
+ if(!o.indoor&&(o.wet||sf==='wet')){
+  const wetV=(sneak?.18:run?.82:.52)*(sf==='grass'?.72:1);
+  if(!physical.play(AC,dst,'wet_footstep',wetV,{pitch:run?1.12:sneak?.9:1,lp:sf==='earth'?3600:undefined}))
+    detailSfx(AC,PHYSICAL_FALLBACK.wetFootstep,wetV,dst);
+ }
 }catch(e){/* optional */}}
 // soft exhausted breath at zero vitals (never intrusive)
 function breathSfx(){const AC=ctx();if(!AC||!live())return;try{
@@ -198,4 +215,4 @@ function hitSfx(hasCrowbar,heavy=false){const AC=ctx();if(!AC||!live())return;tr
  }
 }catch(e){/* optional */}}
 
-return{sfx,footstep,breathSfx,dripSfx,swingSfx,hitSfx}}
+return{sfx,footstep,breathSfx,dripSfx,swingSfx,hitSfx,prepare:()=>physical.prepare(ctx())}}

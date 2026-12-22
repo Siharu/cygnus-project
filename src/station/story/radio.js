@@ -70,7 +70,7 @@ function noise() {
   g.putImageData(d, 0, 0); return c;
 }
 
-export function createRadio({ handover, story, audio, connected, signal = () => netSignal(), calm, onChange }) {
+export function createRadio({ handover, story, audio, connected, signal = () => netSignal(), calm, onChange, cue = () => {} }) {
   let stopCall = null;
   let box = null, id = null, face = null, raf = 0, shown = 0, last = 0, drawn = 0, sound = null, art = null, lost = 0;
   const find = () => story.S.msgs.find(m => m.id === id);
@@ -210,7 +210,8 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
 
   function open(msgId, conversation = null) {
     const m = story.S.msgs.find(m => m.id === msgId); if (!m) return false;
-    close();
+    close(false);
+    cue(.68);
     id = msgId; shown = 0; lost = 0;
     box = document.createElement('div'); box.id = 'radio'; document.body.appendChild(box);
     if (handover && (conversation || (m.dir === 'in' && (id === 'hq_missing' || id.startsWith('hq_missing_'))))) {
@@ -233,8 +234,9 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
     last = drawn = performance.now(); raf = requestAnimationFrame(frame);
     return true;
   }
-  function close() {
+  function close(click=true) {
     if (!box) return;
+    if(click)cue(.46);
     stopCall?.(); stopCall = null;
     cancelAnimationFrame(raf); sound?.stop(); sound = null; box.remove(); box = null; id = null;
     document.body.classList.remove('radio-on'); tone(520, 0, .08, .04); tone(330, .1, .14, .04);

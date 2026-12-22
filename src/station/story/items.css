@@ -3,7 +3,7 @@
 #sui.s-inspect,#sui.s-bag{
   --grain:url('../../../assets/game/tile_asphalt0.jpg');
   --boards:url('../../../assets/game/interior_hub/wtch_s_floor_panel.png');
-  --sheet:url('../../../assets/game/journal/book_spread.png');
+  --sheet:url('../../../assets/game/journal/inspection_slip.png');
   --thread:#77775c;
   width:min(650px,calc(100vw - 28px));
   max-height:min(88dvh,720px);
@@ -72,32 +72,21 @@
   width:min(100%,260px);aspect-ratio:auto;transform:rotate(-3deg);
 }
 
-/* A torn, weathered note sitting alongside the specimen. The source paper
- * is cropped from the real Blender-rendered local journal. */
+/* Physically rendered paper and old adhesive, from Blender geometry.
+ * Nine-slice preserves the curled edges and the taped corner at all sizes,
+ * allowing long live descriptions to grow without stretching the damage. */
 #sui.s-inspect .inspect-slip{
   position:relative;filter:drop-shadow(3px 6px 3px #080b07a8);
-  transform:rotate(.65deg);
+  transform:rotate(.45deg);
 }
 #sui.s-inspect .inspect-text{
-  position:relative;min-height:190px;padding:23px 22px 24px 25px;
-  background-color:#c4b498;
-  background-image:
-    linear-gradient(106deg,#85735155,transparent 33%,#5c513e35),
-    var(--sheet);
-  background-position:center,21% 46%;
-  background-size:100% 100%,310% 164%;
-  background-blend-mode:multiply,multiply;
-  clip-path:polygon(0 2%,14% 0,26% 1%,37% .5%,50% 1%,61% 0,76% 1%,88% 0,98% 1%,100% 8%,99% 24%,100% 36%,99% 47%,100% 65%,98.5% 80%,99% 96%,94% 100%,81% 98.8%,67% 100%,56% 99%,42% 100%,30% 98.4%,17% 99.7%,3% 98.4%,0 92%,1% 79%,0 64%,.8% 46%,0 31%,1% 14%);
+  position:relative;min-height:215px;padding:43px 32px 34px 32px;
+  border:1px solid transparent;
+  border-image-source:var(--sheet);
+  border-image-slice:90 78 87 180 fill;
+  border-image-width:51px 45px 49px 100px;
+  border-image-repeat:stretch;
   color:#2a2018;
-}
-#sui.s-inspect .inspect-slip:before{
-  content:"";position:absolute;z-index:2;top:-7px;left:21%;width:65px;height:17px;
-  transform:rotate(-7deg);
-  background:
-    repeating-linear-gradient(90deg,#4b3c2525 0 1px,transparent 1px 3px),
-    linear-gradient(#b4a281e8,#9c8964c9);
-  clip-path:polygon(0 5%,100% 0,98% 21%,100% 43%,97% 67%,100% 94%,1% 100%,3% 78%,0 61%,2% 41%);
-  box-shadow:0 2px 2px #0005;
 }
 #sui.s-inspect .inspect-text .specimen-kind{
   display:block;margin:0 0 8px;color:#55472e;letter-spacing:.12em;
@@ -176,7 +165,7 @@
   #sui.s-inspect .inspect-art img{max-height:142px;width:auto;max-width:90%}
   #sui.s-inspect .inspect-art:before{background-size:100% 100%,155% 210%;inset:1px 15px}
   #sui.s-inspect .mat-seam{inset:9px 25px}
-  #sui.s-inspect .inspect-text{min-height:0;padding:17px 19px}
+  #sui.s-inspect .inspect-text{min-height:0;padding:42px 29px 32px}
   #sui.s-inspect .specimen-note{font-size:calc(22px * var(--text))}
   #sui.s-inspect .inspect-actions{margin-top:10px}
   #sui.s-bag .slots{grid-template-columns:repeat(3,minmax(0,1fr))}

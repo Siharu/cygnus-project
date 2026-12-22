@@ -96,6 +96,7 @@ export function computeDoorwayOpenness(desc, localX, localZ, out = _doorOut, fla
 // mentioned in its observation. No base / ruin electrical power is invented.
 const NO_PRACTICAL={key:0,accent:0,practical:0,glow:0,emergency:false};
 const ROOM_PRACTICALS={
+  city_underground:{key:0,accent:.75,practical:.35,glow:0,emergency:false},
   relay0:{key:1,accent:1,practical:1,glow:1,emergency:true},
   relay1:{key:.88,accent:1,practical:.92,glow:1,emergency:true},
   relay2:{key:1,accent:1,practical:1,glow:1,emergency:true},
@@ -1273,7 +1274,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
       }
 
       const id = env.interior.id;
-      const desc = getInteriorEnv(isBaseInterior(id)?7:id==='rain_cabin'?5:0, id);
+      const desc = getInteriorEnv(isBaseInterior(id)?7:id==='city_underground'?2:id==='rain_cabin'?5:0, id);
       const lx = player && Number.isFinite(player.x) ? player.x - IX : 0;
       const lz = player && Number.isFinite(player.z) ? player.z - IZ : 0;
       const doorRes = computeDoorwayOpenness(desc, lx, lz, _doorOut, flags);

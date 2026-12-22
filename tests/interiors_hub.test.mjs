@@ -8,7 +8,7 @@ import { PENS } from '../src/station/story/guide.js';
 // considering that a closer object wins the interaction prompt.
 for (const [id, room] of Object.entries(HUB.ROOMS)) {
   test(id + ' has a clear spawn and a walking route to every prompt', () => {
-    const solids = [...room.items, ...(room.partitions || []), ...FURN[id]].filter(i => i.solid);
+    const solids = [...room.items, ...(room.partitions || []), ...(FURN[id]||[])].filter(i => i.solid);
     const free = (x,z) => Math.abs(x) <= room.irx && Math.abs(z) <= room.irz &&
       !solids.some(it => Math.abs(x-it.x) < it.solid[0]+.4 && Math.abs(z-it.z) < it.solid[1]+.4);
     const [x0,z0] = room.spawn;

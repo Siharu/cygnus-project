@@ -17,6 +17,7 @@ import { getMapEnv, getInteriorEnv } from './maps_env.js';
 import { sampleRoofZones } from './exposure.js';
 import { computeDoorwayOpenness } from './interior_mood.js';
 import { createMicrolifeAudio } from './microlife_audio.js';
+import { createWithdrawalDirector, withdrawalMix } from './ambience_cues.js';
 
 export const SPEED_OF_SOUND_MPS = 343;
 export const OPENNESS_RAMP_SEC = 0.8;
@@ -704,7 +705,14 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
   duckGain.gain.value = 0; // fades in smoothly once active (stays silent on title screen)
   duckLP.connect(duckGain);
   duckGain.connect(amb);
-  const microlife = createMicrolifeAudio(AC, duckLP);
+  // Contextual withdrawal independent of radio ducking. Keep low weather,
+  // physical drips, thunder, footsteps and speech outside these stages.
+  const withdrawalAirLP=AC.createBiquadFilter();withdrawalAirLP.type='lowpass';withdrawalAirLP.frequency.value=18000;withdrawalAirLP.Q.value=.7;
+  const withdrawalAir=AC.createGain(),withdrawalNature=AC.createGain(),withdrawalPresence=AC.createGain();
+  withdrawalAir.gain.value=withdrawalNature.gain.value=withdrawalPresence.gain.value=1;
+  withdrawalAirLP.connect(withdrawalAir);withdrawalAir.connect(duckLP);withdrawalNature.connect(duckLP);withdrawalPresence.connect(duckLP);
+  const director=createWithdrawalDirector(),wdMix=withdrawalMix(0);let wdWeight=0;
+  const microlife = createMicrolifeAudio(AC, duckLP, withdrawalNature);
 
   const mkLoop = (buf, type, freq, Q = 0.7, dest = duckLP) => {
     const src = AC.createBufferSource();
@@ -738,7 +746,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
   rainHissSrc.connect(rainHissHP);
   rainHissHP.connect(rainHissLP);
   rainHissLP.connect(rainHissGain);
-  rainHissGain.connect(duckLP);
+  rainHissGain.connect(withdrawalAirLP);
   rainHissSrc.start(0, Math.random() * whiteBuf.duration);
 
   const rainBody = mkLoop(whiteBuf, 'bandpass', 1080, 0.65);
@@ -746,18 +754,18 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
 
   // Wind layers: body + foliage rustle + resonant gap moan / canyon howl
   const windBody = mkLoop(brownBuf, 'lowpass', 410, 0.7);
-  const windRustle = mkLoop(whiteBuf, 'bandpass', 2250, 0.85);
-  const windMoan = mkLoop(whiteBuf, 'bandpass', 340, 5.5);
+  const windRustle = mkLoop(whiteBuf, 'bandpass', 2250, 0.85, withdrawalAirLP);
+  const windMoan = mkLoop(whiteBuf, 'bandpass', 340, 5.5, withdrawalAirLP);
 
   // Location & room beds
-  const roomTone = mkLoop(brownBuf, 'lowpass', 120, 0.7);
-  const riverBed = mkLoop(brownBuf, 'lowpass', 1100, 0.7);
-  const cityBed = mkLoop(brownBuf, 'lowpass', 170, 0.7);
+  const roomTone = mkLoop(brownBuf, 'lowpass', 120, 0.7, withdrawalPresence);
+  const riverBed = mkLoop(brownBuf, 'lowpass', 1100, 0.7, withdrawalPresence);
+  const cityBed = mkLoop(brownBuf, 'lowpass', 170, 0.7, withdrawalAirLP);
 
   // Station relay mast hum (50 / 100 / 150 Hz)
   const mastHum = AC.createGain();
   mastHum.gain.value = 0;
-  mastHum.connect(duckLP);
+  mastHum.connect(withdrawalPresence);
   [50, 100, 150].forEach((f, i) => {
     const o = AC.createOscillator();
     o.type = i ? 'sine' : 'sawtooth';
@@ -877,7 +885,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
   const cricketGain = AC.createGain();
   cricketGain.gain.value = 0;
   cricketOsc.connect(cricketGain);
-  cricketGain.connect(duckLP);
+  cricketGain.connect(withdrawalNature);
   cricketOsc.start();
 
   // Mutable controller state (zero per-frame allocations)
@@ -1013,11 +1021,21 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     rampParam(statGain.gain, Math.max(0, level || 0), AC.currentTime, 0.04);
   }
 
+  function applyWithdrawal(w,now,tau=.10){
+    wdWeight=w;withdrawalMix(w,wdMix);
+    rampParam(withdrawalNature.gain,wdMix.nature,now,tau);
+    rampParam(withdrawalAir.gain,wdMix.air,now,tau);
+    rampParam(withdrawalAirLP.frequency,wdMix.airLP,now,tau);
+    rampParam(withdrawalPresence.gain,wdMix.presence,now,tau);
+  }
+  function clearWithdrawal(){director.clear();applyWithdrawal(0,AC.currentTime,.15);}
+  function cueWithdrawal(name,at,scope){return active&&director.cue(name,at,scope);}
   function setActive(on) {
     active = !!on;
     if (!AC) return;
     const now = AC.currentTime;
     if (!active) {
+      clearWithdrawal();
       rampParam(duckGain.gain, 0, now, 0.08);
     }
   }
@@ -1102,6 +1120,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     smoothDuckLP = stepDucking(smoothDuckLP, mixState.duckLP, dt, DUCK_ATTACK_SEC, DUCK_RELEASE_SEC);
 
     const effActive = active && !muted;
+    applyWithdrawal(director.weight(t,ctx.withdrawalScope,!!ctx.withdrawalBlocked||!effActive),now);
     ambienceStats.activeBeds = 0;
     if (effActive && AC.state === 'running')
       for (const key of beds) if (mixState[key] > .0001) ambienceStats.activeBeds++;
@@ -1161,12 +1180,12 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
         triggerRattle(now, mixState.roofKind, 0.4 + 0.6 * clamp01(env.wind?.gust ?? 0));
         nextRattleAt = now + 1.4 + Math.random() * 2.8;
       }
-      if (mixState.cricketRate > 0 && now >= nextCricketAt && Math.random() < dt * mixState.cricketRate) {
+      if (mixState.cricketRate > 0 && now >= nextCricketAt && Math.random() < dt * mixState.cricketRate * wdMix.nature) {
         triggerCricket(now);
         nextCricketAt = now + 0.8 + Math.random() * 1.4;
       }
     }
-    microlife.update(dt, now, { map: ctx.map ?? 0, indoors: mixState.indoors, env, history, active: effActive });
+    microlife.update(dt, now, { map: ctx.map ?? 0, indoors: mixState.indoors, env, history, active: effActive, wildlife: wdMix.nature });
 
     return mixState;
   }
@@ -1176,6 +1195,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     triggerThunder,
     setRadioStatic,
     setActive,
+    cueWithdrawal,clearWithdrawal,getWithdrawal:()=>wdWeight,
     getState: () => mixState,
   };
 }

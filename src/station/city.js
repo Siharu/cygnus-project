@@ -21,6 +21,10 @@ import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js'
 import { loadImage } from './safe_img.js';
 import { bakeRoofs, showRoofs } from '../env/roof_height.js';
 import { loadModularArchitecture, resolveModularType, buildUtilityWires, cityBuildingFootprint } from './city_modular.js';
+import {createCityPropWraps,WRAPPED_CITY_PROPS,wrappedPropRadius} from './city_prop_wrap.js';
+import {invalidateStaticShadows} from '../env/object_shadows.js';
+import {citySearchPoint} from './story/city_search.js';
+import {buildCityCollapse} from './city_underground.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -52,7 +56,8 @@ export async function buildCity(ctx, progress = () => {}) {
     ...keys.map(async k => { img[k] = await load(url(files[k]), k); progress(.05 + .55 * ++done / keys.length, 'Reading the streets…'); }),
   ]);
   // everything that can fail has loaded: only now is anything added to the world
-  for (const k in CAT) { img[k] = straighten(retouch(img[k], k), k); if (++done % 12 === 0) await frame(); }
+  const wrapSources={};
+  for (const k in CAT) { const touched=retouch(img[k],k); if(WRAPPED_CITY_PROPS.has(k)&&!img[k].missing)wrapSources[k]=touched; img[k]=straighten(touched,k); if (++done % 12 === 0) await frame(); }
   progress(.64, 'Drawing the shadows in…');
   const TX = {};
   const tex = (k, flip) => {
@@ -68,6 +73,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const spr0 = SPR.length, lt0 = LT.length;
   const grp = new T.Group(); grp.visible = false; sc.add(grp);   // ground and light effects
   const architecture = new T.Group(); architecture.visible = false; sc.add(architecture);
+  const makePropWrap=createCityPropWraps(T,wrapSources);
   const flares = [];
   const shadows = [], windows = [];
   const fadeable = s => {           // tall things dither out when they cover the player (same trick as forest.js)
@@ -225,15 +231,18 @@ export async function buildCity(ctx, progress = () => {}) {
   }
   const utilityPoles = [];
   for (const [k, x, z] of [...L.PROPS, ...E.props]) {
-    const { w, h } = dims(k), r = (L.SOLID[k] || 0) * w, pad=Math.max(.15,r);
+    const { w, h } = dims(k), baseR = (L.SOLID[k] || 0) * w, r=wrapSources[k]?wrappedPropRadius(k,w,baseR):baseR, pad=Math.max(.15,r);
     if (blocked(x,z,pad) || reserves(x,z,pad)) continue;
     const c = Math.min(.2, w * .16 / h), s = sprite(k, x, z, h, w, .5, c, 0, false);
+    const wrap=makePropWrap(k,w,h,r);
+    if(wrap){wrap.position.set(OX+x,0,OZ+z);architecture.add(wrap);s.userData.hide=true;s.visible=false;}
     if (h >= 3.5) fadeable(s);
     glare(s, k, c, false);
     if (r) {
       const obstacle = { x: OX+x, z: OZ+z, r };
       // Street furniture can be bitten apart. Preserve utility infrastructure.
       if (k !== 'p61' && !GLARE[k]) obstacle.chew = () => {
+        if(wrap){wrap.visible=false;s.userData.hide=false;invalidateStaticShadows();}
         const width=Math.min(w,2.5);
         s.material.map=scrap();
         s.scale.set(width,width*.29,1);
@@ -316,6 +325,23 @@ export async function buildCity(ctx, progress = () => {}) {
 
   // ---------- examine points and supplies ----------
   const objects = [], notes = [];
+  // Searchable district caches, beside native structures. Anchor the actual
+  // crate/cupboard beside a walkable marker; never spawn a find inside a wall.
+  for(const [id,x,z,k] of [['shop',-63.90,4.75,'p49'],['housing',-77.19,30.72,'p62'],['market',14.67,81.54,'p50'],['yard',125,47,'p52']]){
+    const point=citySearchPoint(id,OX+x,OZ+z);
+    if(!point)continue;
+    const spots=[[1.3,0],[-1.3,0],[0,1.3],[0,-1.3]];
+    const {w,h}=dims(k),r=Math.min(.62,w*.30);
+    const at=spots.find(([dx,dz])=>!blocked(x+dx,z+dz,r+.12)&&Math.hypot(dx,dz)>r+.42);
+    if(!at)continue;
+    const [dx,dz]=at,px=x+dx,pz=z+dz;
+    sprite(k,px,pz,h,w,.5,Math.min(.2,w*.16/h),0,false);
+    circ.push({x:OX+px,z:OZ+pz,r});shadows.push({x:px,z:pz,rx:r*1.1,rz:r,ht:h});
+    // Existing object position is the accessible side, not the solid centre.
+    objects.push(point);
+  }
+  const collapsePoint=buildCityCollapse(T,grp);objects.push(collapsePoint);
+
   for (const [name, x, z, note] of [...L.NOTES, ...SHORE_NOTES]) { const q = { x: OX + x, z: OZ + z, n: name, note }; objects.push(q); notes.push(q); }
   const exit = { x: OX + L.EXIT.x, z: OZ + L.EXIT.z };
   cliffFoot({ T, grp, ox: OX, oz: OZ, ropeX: L.EXIT.x, IM });
@@ -503,7 +529,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const _tc = new T.Color(), _tc2 = new T.Color(), _lk = { fogHex: 0, fogD: 0, amb: [0, 0, 0], fogT: [0, 0, 0] };
   return {
     reflectionGround: grp, architecture,
-    objects, notes, habitat, exit, ground: null, origin: { x: OX, z: OZ }, urban: 0,
+    objects, notes, habitat, exit, collapsePoint, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
     view(P, now) { return P.z - OZ > (now ? 121 : 123.5) ? 1 : 0; },
     sign: { x: OX + L.SIGN.x + 3.2, z: OZ + L.SIGN.z + .6 },

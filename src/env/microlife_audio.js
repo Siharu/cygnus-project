@@ -46,7 +46,7 @@ export function shouldTriggerTrainBell({ map = 0, indoors = false, windSpeed = 0
 /**
  * Create procedural micro-life audio synthesizer routed into the ambience ducking bus.
  */
-export function createMicrolifeAudio(AC, dest) {
+export function createMicrolifeAudio(AC, dest, wildlifeDest=dest) {
   // Continuous snapped guy-wire oscillators (fundamental + -12 dB 2nd harmonic)
   const wireGain = AC.createGain();
   wireGain.gain.value = 0.0001;
@@ -136,7 +136,7 @@ export function createMicrolifeAudio(AC, dest) {
 
       car.connect(bp);
       bp.connect(envG);
-      envG.connect(dest);
+      envG.connect(wildlifeDest);
       car.start(t0);
       mod.start(t0);
       car.stop(t0 + dur + 0.02);
@@ -171,7 +171,7 @@ export function createMicrolifeAudio(AC, dest) {
     }
   }
 
-  function update(dt, now, { map = 0, indoors = false, env = null, history = null, active = false } = {}) {
+  function update(dt, now, { map = 0, indoors = false, env = null, history = null, active = false, wildlife = 1 } = {}) {
     const windSpeed = env?.wind?.speed ?? 0;
     const gust = env?.wind?.gust ?? 0;
     const rain = env?.wx?.rain ?? 0;
@@ -193,8 +193,8 @@ export function createMicrolifeAudio(AC, dest) {
       nextBellAt = now + 38 + Math.random() * 36;
     }
     if ((!history || Math.max(history.disturbance, history.climate.alarm) < .45) && shouldTriggerCrow({ map, indoors, storm, daylight }) && now >= nextCrowAt) {
-      triggerWetCrow(now, rain);
-      nextCrowAt = now + 28 + Math.random() * 34;
+      if (wildlife > .35) { triggerWetCrow(now, rain); nextCrowAt = now + 28 + Math.random() * 34; }
+      else nextCrowAt = now + 3.5; // do not queue crows behind silence
     }
     if (!indoors && (wet > 0.25 || rain > 0.12) && (map === 1 || map === 2 || map === 5) && now >= nextDropAt) {
       triggerFoliageOrTinDrip(now, map === 1);

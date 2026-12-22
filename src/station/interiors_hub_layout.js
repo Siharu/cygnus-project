@@ -3,6 +3,7 @@
 // Coordinates are LOCAL to the interior origin: x runs toward the camera's right-down, z toward left-down, y is height.
 // item   k = sprite (assets/game/interior_hub/<k>.png)  x,z[,y]  flip = mirror  scale = per-prop multiplier  layer = floor|wall
 // glows  [kind, x, z, y, size, [r,g,b], opacity]   kind: lantern | mon | led
+import {CITY_UNDERGROUND_ID,CITY_UNDERGROUND_ROOM} from './city_underground.js';
 import { BASE_INTERIORS, BASE_LOCATION_DEFS, BASE_RELAY_TEXTURES } from './base_interiors_layout.js';
 import { FURN_DEFS } from './furniture.js';
 import { LAYOUT } from './interior_layout.js';
@@ -90,6 +91,7 @@ export const HUB = {
  },
  ROOMS: {
   ...BASE_INTERIORS,
+  [CITY_UNDERGROUND_ID]:CITY_UNDERGROUND_ROOM,
   "cottage": {
    name: "Operators’ cottage",
    partitions: [

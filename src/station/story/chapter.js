@@ -200,6 +200,7 @@ export function traceSignal(story, api, id, mark) {
   const text = radio
     ? 'I unplug the headset. Two knocks come through the speaker. A pause. Two more. That’s how I knocked at the cottage. The receiver reads 44367.'
     : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the control-room desk. That chair was empty when I checked.';
+  if(radio)api.ambientBeat?.('receiverKnock');
   api.sfx(radio ? 'receiverKnock' : 'relayCheck', radio ? .72 : .55);
   api.prompt(title, text, radio ? 'Copy the call sign' : 'File the discrepancy', () => {
     if (traceStep(story.S) !== id) return;

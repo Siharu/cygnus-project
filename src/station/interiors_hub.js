@@ -8,6 +8,7 @@
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
 import { HUB, hubAssetPath } from './interiors_hub_layout.js';
+import {CITY_UNDERGROUND_ID,UNDERGROUND_TRUNK,buildUndergroundGrowth} from './city_underground.js';
 import { isBaseInterior } from './base_interiors_layout.js';
 import { createBaseIndoorRain } from './base_room_rain.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
@@ -147,7 +148,8 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
-    const desc=getInteriorEnv(isBaseInterior(id)?7:id==='rain_cabin'?5:0,id);
+    if(id===CITY_UNDERGROUND_ID){e.underground=buildUndergroundGrowth(T,g);const o=UNDERGROUND_TRUNK;e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.rx,rz:o.rz});}
+    const desc=getInteriorEnv(isBaseInterior(id)?7:id===CITY_UNDERGROUND_ID?2:id==='rain_cabin'?5:0,id);
     e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,isBaseInterior(id)?null:yard);
     if(isBaseInterior(id))e.baseRain=createBaseIndoorRain(T,g,desc);
   };
@@ -196,7 +198,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
     },
     update(t, imood, flags, player, rainEffects=true) {
       if (!cur) return;
-      const e = room(cur);
+      const e = room(cur);e.underground?.update(t);
       for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
         const show=stockKey?(flags?.[stockKey]||0)<stockBefore:!!flags?.[flag];
         sprite.visible = show && !!sprite.material.map.image;

@@ -14,6 +14,8 @@ import { loadDepot } from './depot.js';
 import { buildCottage } from './cottage.js';
 import { CABIN } from './rain_cabin.js';
 import { inQuarters } from './interiors_hub_layout.js';
+import {citySearchDestinations} from './story/city_search.js';
+import {CITY_UNDERGROUND_ID,CITY_COLLAPSE,shouldFallInCity,undergroundRestore} from './city_underground.js';
 import { createInteractionFocus } from './interaction_focus.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
@@ -581,8 +583,17 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
 // sound effects live in sfx.js; these route them through the Effects bus under master gain
-const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,live:()=>!muted&&st==1,quiet:()=>!muted});
+const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,radio:()=>aud.radio||aud.mg,live:()=>!muted&&st==1,quiet:()=>!muted});
 const{sfx,breathSfx}=SND;
+const ambientScope=()=>`${MAP}:${IN}:${IN>=0?(BQ||''):''}`;
+const quietOnlyCues=new Set(['stranger','streetSteps','streetDoor','cornerLook','behind','receiverKnock','undergroundFall','mushroomReveal']);
+function ambientBeat(name){
+ if(st!==1||muted)return false;
+ if(quietOnlyCues.has(name)&&!G?.pursuit())aud.score?.stop();
+ return aud.env?.cueWithdrawal(name,performance.now()/1000,ambientScope())||false;
+}
+function ambientRelease(){aud.env?.clearWithdrawal();}
+const wildlifeSfx=(kind,v)=>sfx(kind,kind==='croak'?v*(1-.94*(aud.env?.getWithdrawal()||0)):v);
 const surface=()=>(IN<0&&zone(MAP)?.surfaceAt?.(P.x,P.z))||pickSurface({room:IN,building:BQ,map:MAP,zone:MAP==0&&IN<0?zoneW(P.x,P.z,0):null,cityZ:CITY?P.z-CITY.origin.z:null});
 const steps=createFootfalls(T,sc),footstep=(run,sneak)=>steps.contact(P,MAP,IN,zone(MAP),surface(),run,sneak,ENV,SND);
 const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
@@ -594,7 +605,7 @@ const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  for(let k=0;k<2000&&H.eyes.length<9;k++){const x=q(-38,38),z=q(-38,38);if(Math.hypot(x+10,z+8)>31&&!onHard(x,z)&&!H.eyes.some(e=>Math.hypot(e.x-x,e.z-z)<11))H.eyes.push({x,y:q(.8,1.8),z})}
  H.perches=roofPerches({T,IM,BLD,viewPt,rnd:r});
  return H})();
-const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx}),null,null]; // [station, forest, city]
+const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx:wildlifeSfx}),null,null]; // [station, forest, city]
 // ---------- 7. UI ----------
 let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBASE=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
 const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:null,hill=()=>MAP==5?RR:MAP==6?EMB:null;
@@ -641,7 +652,7 @@ function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';c
  p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+klist.filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
  $('wp-close').onclick=closeP}
 $('help-btn').addEventListener('click',e=>{e.currentTarget.blur();help()});
-function bc(){open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div>';aud.env?.setRadioStatic(.05)}
+function bc(){sfx('radioClick',.52);open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div>';aud.env?.setRadioStatic(.05)}
 function lg(tab){open='l';const p=$('pn');p.classList.remove('hide');p.classList.add('log');const T2=['DISCOVERIES','BROADCASTS','NOTES'],L=[found.map(f=>f.n+' — '+f.note),bcs,['Station 01 still answers.','Both ends of the road are sealed.','Someone is keeping the lights on. Find out who.']][tab];
  p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div>'}
 window.__lg=lg;
@@ -953,6 +964,7 @@ function toggleLamp(){
 function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
  if(open){closeP();return}if(!near)return;
  if(near.pal)return palMenu(near.pal);
+ if(near.undergroundReveal&&!G.story.S.flags.cityMushroomSeen){G.story.flag('cityMushroomSeen');G.mark();ambientBeat('mushroomReveal');}
  const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note);return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note)}
@@ -968,7 +980,7 @@ function tryRoll(){
  const c=Math.cos(camAz),s=Math.sin(camAz);
  P.dr=(Math.round(Math.atan2(P.hx*c-P.hz*s,-(P.hx*s+P.hz*c)*(view>0?1:.577))/(Math.PI/4))+8)%8;
  P.rollX=P.x;P.rollZ=P.z;P.rollStart=clock;P.rollUntil=clock+MELEE_CFG.rollDuration;P.resting=false;P.swingUntil=-99;
- sfx('rustle',.35);return true;
+ sfx('clothing',.35);return true;
 }
 addEventListener('keydown',e=>{K[e.code]=1;
  if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE'))act();
@@ -985,7 +997,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>{K[e.code]=0;if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}});
-function start(){if(st)return;st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
+function start(){if(st)return;st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y),roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;}}});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
@@ -995,7 +1007,7 @@ const UNLOCK=['pointerdown','keydown','touchend'];
 function endTitle(){document.body.classList.remove('titling');TSND?.stop();TSND=null;if(unlock){for(const ev of UNLOCK)removeEventListener(ev,unlock,true);unlock=null}if(TITLE){TITLE.dispose();TITLE=null;ren.renderLists.dispose()}}
 async function openTitle(){
  // sound starts at once where the browser allows it; otherwise the first click, key or touch anywhere wakes it
- audioStart();if(AC){unlock=()=>{if(AC.state=='suspended')AC.resume().catch(()=>{})};for(const ev of UNLOCK)addEventListener(ev,unlock,true);unlock()}
+ audioStart();if(AC){unlock=e=>{if(AC.state=='suspended')AC.resume().catch(()=>{});if(e?.isTrusted)SND.prepare()};for(const ev of UNLOCK)addEventListener(ev,unlock,true);unlock()}
  try{const [mod,snd]=await Promise.all([import('./title.js'),import('./title_audio.js')]);
   if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.amb||aud.mg);aud.env?.setActive(false)}
   const t=await mod.buildTitle({T,IM,META});if(st){t.dispose();return}TITLE=t;document.body.classList.add('titling')
@@ -1051,7 +1063,7 @@ function updateDrifterLight(){
  pmat.emissive.setHex(0x201a14);
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
 }
-function go(to){if(busy)return;busy=true;fd.style.opacity=1;setTimeout(()=>{
+function go(to){if(busy)return;ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
  const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);
@@ -1065,7 +1077,7 @@ function go(to){if(busy)return;busy=true;fd.style.opacity=1;setTimeout(()=>{
 window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
-async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7))return;busy=true;fd.style.opacity=1;
+async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||(id===CITY_UNDERGROUND_ID&&MAP!==2))return;ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
  if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
    G.story.flag('knocked');G.mark();
    sfx('cottageKnock',.84);
@@ -1073,10 +1085,11 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7))return;busy=true
  if(id)BI.preload(id);
  await sleep(380);
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
- const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin');
+ const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin'),underCity=id===CITY_UNDERGROUND_ID||BQ===CITY_UNDERGROUND_ID;
+ if(underCity){CITY?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  const armyRoom=isBaseInterior(id)||isBaseInterior(BQ);if(armyRoom){EXBASE?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  if(roadCabin){RR?.setVisible(out);view=out?1:0;dip=0;veil.style.opacity=0;P.resting=false;}
- if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||(b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
+ if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||(b0===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
   BI.hide();BQ=null;IN=-1;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
   P.x=bd.x;P.z=bd.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Back outside.')}
  else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
@@ -1089,17 +1102,24 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7))return;busy=true
     const q=Object.assign({x:IX+e.dx,z:IZ+e.dz},e);
     if(e.t==='c'&&e.propId)q.take=()=>{BI.hideProp(id,e.propId);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1);};
     if(e.cabinAction==='rest')q.fn=()=>{P.resting=true;toast('Dry shelter. I can rest here without the rain.');};
-    if(e.cabinAction==='note')q.fn=()=>{const line='Rainfall tallies and a few names. The final space beside the lamp check is blank.';G.story.record({id:'rain-cabin-log',title:'Rain Road shelter log',text:line,cat:'Field notes'});toast(line);};
+    if(e.cabinAction==='note')q.fn=()=>{sfx('paperInspect',.55);const line='Rainfall tallies and a few names. The final space beside the lamp check is blank.';G.story.record({id:'rain-cabin-log',title:'Rain Road shelter log',text:line,cat:'Field notes'});toast(line);};
     return q;
   }).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
   P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=IX-ICX;cp.z=IZ-ICZ;
-  const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name)}
+  const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name);
+  if(id===CITY_UNDERGROUND_ID&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
  updateDrifterLight();
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
  ff.visible=!inn&&!armyRoom;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
- if(armyRoom)G.mark();
+ if(armyRoom||underCity)G.mark();
  fd.style.opacity=0;setTimeout(()=>busy=false,350)}
 window.__goB=goB;
+function enterCityUnderground(fall){
+ if(MAP!==2||IN>=0||busy||open||G.open||G.pursuit())return;
+ BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;
+ if(fall){sfx('distantDoor',.68);toast('The ground gives way—');}
+ return goB(CITY_UNDERGROUND_ID,{fall,note:fall?'A long drop. The air feels colder below.':'Beneath the ruined city'});
+}
 // every note in the game, counted up front so the total never changes mid-run
 const SILVAN_NOTES=8; // examinable landmarks built by forest.js (checked after it loads)
 const CITY_NOTES=13; // examine points in city_layout.js and city_expand.js (checked after it loads)
@@ -1132,6 +1152,7 @@ function destinations(){
  if(!G||G.story.placeState('city')=='unknown')return out;
  out.push({id:'city',group:'???',name:'??? city limits',map:2,x:CITY&&CITY.sign.x,z:CITY&&CITY.sign.z});
  if(CITY)CITY.notes.forEach((q,i)=>{if(i)out.push({id:'c'+i,group:'???',name:q.n,map:2,x:q.x,z:q.z})});
+ if(CITY){out.push(...citySearchDestinations(G.story.placeState('city'),G.story.S,CITY.objects));if(G.story.S.flags.cityUndergroundFound)out.push({id:'city-collapse',group:'???',name:'Western collapse · ladder',map:2,...CITY_COLLAPSE.returnAt});}
  return out}
 function route(id){
  const w=destinations().find(q=>q.id==id);if(!w)return null;
@@ -1208,15 +1229,15 @@ function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]|
  const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
 async function travel(to){
  if(MAP===7&&IN>=0){toast('Step outside first.');return;}
- if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to))return;busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
+ if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to))return;ambientRelease();busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
  travelOccluded=true;
  let swapped=false;
  try{
   if(to!=from){swapWorld(from,to);swapped=true}
-  if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren,PUD},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
-  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
+  if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren,PUD},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx:wildlifeSfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
+  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CITY.collapsePoint.fn=()=>enterCityUnderground(false);CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx:wildlifeSfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren,enterCabin:()=>{BDOOR.rain_cabin={x:CABIN.entrance.x+.48,z:CABIN.entrance.z};goB('rain_cabin');}},(p,m)=>LD.set(p,m))}
@@ -1258,8 +1279,8 @@ const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between yo
 // so the camera has somewhere stable to return to when the player walks away.
 let reactionAt=-Infinity, reactionFrame=0;
 function startStoryReaction(){
- reactionAt=performance.now();
- if(!muted&&VOL_BUS.music>0)playReactionTension(AC,aud.music,aud.ambDuck);
+ reactionAt=performance.now();ambientBeat('erina');
+ if(!muted&&VOL_BUS.music>0)playReactionTension(AC,aud.music,null);
 }
 function frameMeeting(dt){
  const previous=animalFrame, previousReaction=reactionFrame;
@@ -1361,7 +1382,9 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
  if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
- if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB;
+ if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);if(CITY?.collapsePoint&&MAP===2)CITY.collapsePoint.n=G.story.S.flags.cityUndergroundFound?'Climb down into the collapse':'Crumbling pavement';
+ if(shouldFallInCity(P,G.story.S.flags,{map:MAP,room:IN,blocked:busy||!!open||G.open||isFainted(),pursuit:G.pursuit()})){enterCityUnderground(true);return;}
+ const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB;
  const focus=interactionFocus.update(objects,P,{scene:MAP+':'+IN+':'+(BQ||''),eligible:q=>(!fleeing||q.t==='f')&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
  near=focus.target;let bd=Math.min(3,focus.distance);
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
@@ -1421,7 +1444,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1436,7 +1459,7 @@ function anim(dt,t){
  PUD.update(WX,0,rt.width,rt.height,reflActive,TOD,sc.fog.color);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
- if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
+ if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
  if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/MELEE_CFG.rollDuration*8));P.lastStep=-1}
  else if(P.swingUntil>clock){an='swinging';const spec=MELEE_CFG[MELEE.tier]||MELEE_CFG.quick;
@@ -1548,7 +1571,7 @@ function anim(dt,t){
   pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:disrupted(ENEMIES.blackout,P)?'off':LAMP.mode,glitch:setCfg.fxGlitch,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,surface:surface(),rolling:P.rollUntil>clock,fighting:MELEE.phase==='active'||(MELEE.phase==='recovery'&&MELEE.phaseT<.12),
   isPlayerEvading:age=>normalCityCombat()&&Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock-age),
-  onPlayerEvade:()=>sfx('rustle',.32),daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
+  onPlayerEvade:()=>sfx('clothing',.32),daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   reduced:calm||!setCfg.fxSway,
   onBlast:a=>impact.strike(cam,a.x,shuElev(a.x,a.z)+1,a.z,.86,0),
@@ -1744,7 +1767,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  photographRecord,
  dogDistance:(x=P.x,z=P.z)=>BIMO ? Math.hypot(x-BIMO.state.x,z-BIMO.state.z) : Infinity,
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=Infinity;for(const a of c){if(!['bird','squirrel','frog','fox','hare'].includes(a.kind)||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z),range=a.kind==='fox'||a.kind==='hare'?9:7,score=d+(G.story.S.notes.some(n=>n.id==='animal-'+a.kind)?20:0);if(d<range&&score<b){b=score;k=a.kind}}return k},boxes:sol,
- audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1;VOL_BUS.music=bus.music??.65}
+ audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(muted)ambientRelease();if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1;VOL_BUS.music=bus.music??.65}
   const now=AC?AC.currentTime:0;
   if(aud.mg)aud.mg.gain.setTargetAtTime(muted?0:VOL,now,.03);
   if(aud.amb)aud.amb.gain.setTargetAtTime(VOL_BUS.amb,now,.03);
@@ -1752,7 +1775,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(aud.sfx)aud.sfx.gain.setTargetAtTime(VOL_BUS.sfx,now,.03);
   if(aud.music)aud.music.gain.setTargetAtTime(VOL_BUS.music,now,.03);
   if(aud.ambDuck&&VOL_BUS.music<=0){aud.ambDuck.gain.cancelScheduledValues(now);aud.ambDuck.gain.setTargetAtTime(1,now,.12)}},
- sfx:(k,v)=>sfx(k,v),storyReaction:startStoryReaction,storyScore:name=>{if(!muted&&VOL_BUS.music>0)aud.score?.cue(name)},res:setRes,retreat:()=>travel(3),
+ sfx:(k,v)=>sfx(k,v),storyReaction:startStoryReaction,ambientBeat,ambientRelease,storyScore:name=>{ambientBeat(name);if(name!=='stranger'&&!muted&&VOL_BUS.music>0)aud.score?.cue(name)},res:setRes,retreat:()=>travel(3),
  calm:v=>{calm=!!v;pu.kn.value=calm?0:FXK.kn;pu.kb.value=calm?FXK.kb*.4:FXK.kb},
  settings:t=>{
   setCfg.bright=Math.max(.75,Math.min(1.35,t.bright??1));
@@ -1776,6 +1799,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(q.map!==MAP)await travel(q.map);
   const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
+ const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
  const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);if(IN===9&&BQ===br.id){P.x=br.x;P.z=br.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
   if(pos){P.x=pos.x;P.z=pos.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
@@ -1793,7 +1817,7 @@ function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeig
  let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1])&&!overlapsMessage(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1])&&!overlapsMessage(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
  prMode=pick[0];el.style.bottom=(H-pick[1]-h)+'px'}
 let FT=16,tabPaused=false;
-document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ambientRelease();if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 const _reflCC=new T.Color();
 function livePuddles(){
  if(puddleMirrorFailed||IN>=0||view>0||!setCfg.qShadows)return false;
