@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BASE_INTERIORS, BASE_INTERIOR_ENV, baseDoorObjects, baseDoorPosition, baseRoomRestore, isBaseInterior } from '../src/station/base_interiors_layout.js';
 import { getInteriorEnv } from '../src/env/maps_env.js';
 import { createInteriorMood } from '../src/env/interior_mood.js';
-import { HUB } from '../src/station/interiors_hub_layout.js';
+import { HUB, hubAssetPath } from '../src/station/interiors_hub_layout.js';
 import { FURN_DEFS } from '../src/station/furniture.js';
 import { stationPositionClear, moveStationPlayer } from '../src/station/station_collision.js';
 import { savedWorldPosition } from '../src/station/story/travel.js';
@@ -33,7 +33,7 @@ test('the HUB renderer uses actual existing painted assets and unpowered room li
     assert.ok(r.io.length>=3 && r.io.every(q=>q.t==='n'&&q.note));
     for(const i of r.items){
       assert.ok(i.k in HUB.DEFS || i.k in FURN_DEFS,id+' unknown asset '+i.k);
-      assert.ok(existsSync(new URL('../assets/game/'+(i.k in FURN_DEFS?'furniture/':'interior_hub/')+i.k+'.png',import.meta.url)),id+' missing '+i.k);
+      assert.ok(existsSync(new URL('../'+hubAssetPath(i.k,i.prop),import.meta.url)),id+' missing '+i.k);
       assert.ok(!/_on$/.test(i.k),id+' energized piece '+i.k);
     }
     assert.ok(clear(r,...r.spawn),id+' spawn');

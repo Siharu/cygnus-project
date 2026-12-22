@@ -23,108 +23,117 @@ export function baseDoorObjects(origin=6000){
   });
 }
 
-// Same square-tile dimensions as the original HUB cutaway renderer.
-const S=5.54,H=S/2;
-function shell(cols,rows,floor,backs,lefts){
+// Named art from the existing location kit, with its published ground anchors
+// and pixels/metre in assets/game/locations/sprites/anchors.json. Match the
+// Drifter's indoor scale (1.4); the native kit is a 2.5m square grid.
+const native=(w,h,ax,ay,ppm)=>({w,h,ax:ax/w,c:1-ay/h,W:w/ppm*1.4});
+export const BASE_LOCATION_DEFS={
+  army_floor:native(146,93,73,44,37.540942),
+  army_wall:native(84,147,42,119,37.688206),
+  army_window:native(86,148,43,120,37.944588),
+  camp_floor:native(146,93,73,44,37.540942),
+  camp_wall:native(84,147,42,119,37.688206),
+  camp_window:native(86,148,43,120,37.944588),
+  bunk:native(96,118,48,88,38.387647),
+  mess_table:native(99,89,50,59,38.923309),
+  kit_lockers:native(60,99,30,80,39.437223),
+  log_bench:native(66,65,33,47,42.661042),
+  aid_chest:native(72,68,36,47,41.696715),
+};
+export const BASE_RELAY_TEXTURES=['desk_phone'];
+const S=3.5,H=S/2;
+function shell(cols,rows,style,backWindows=[],leftWindows=[]){
   const out=[],w=cols*S/2,d=rows*S/2;
   for(let i=0;i<cols;i++){
     const x=(i-(cols-1)/2)*S;
-    for(let j=0;j<rows;j++)out.push({k:floor,x,z:(j-(rows-1)/2)*S,layer:'floor'});
-    out.push({k:backs[i%backs.length],x,z:-d,layer:'wall'});
+    for(let j=0;j<rows;j++)out.push({k:style+'_floor',x,z:(j-(rows-1)/2)*S,layer:'floor'});
+    out.push({k:style+(backWindows.includes(i)?'_window':'_wall'),x,z:-d,layer:'wall'});
   }
-  for(let j=0;j<rows;j++)out.push({k:lefts[j%lefts.length],x:-w,z:(j-(rows-1)/2)*S,layer:'wall'});
+  // Same native wall mesh mirrored at exactly the same anchor/pitch.
+  // No mismatched corner, free-floating partition, or fake side door.
+  for(let j=0;j<rows;j++)out.push({k:style+(leftWindows.includes(j)?'_window':'_wall'),x:-w,z:(j-(rows-1)/2)*S,layer:'wall',flip:true});
   return out;
 }
 const prop=(k,x,z,solid,o={})=>({k,x,z,solid,...o});
-const wall=(k,x,z,y,o={})=>({k,x,z,y,layer:'wallart',...o});
 const read=(dx,dz,n,note)=>({dx,dz,n,note,t:'n'});
 const room=(cols,rows,config)=>({
   flatFloor:S,icx:2.86,icz:2.86,irx:cols*S/2-.40,irz:rows*S/2-.40,
-  zm:cols===3?.63:cols===2?.59:.48,exitLabel:'Step out into the yard',glows:[],...config
+  zm:cols===4?.60:cols===3?.58:.49,exitLabel:'Step out into the yard',glows:[],...config
 });
 
 export const BASE_INTERIORS={
-  // Concrete administration wing: no WNCORE terminal, only a dead wired
-  // telephone and a ruined local duty desk, long stripped of useful records.
-  army_command:room(3,2,{
-    name:'Abandoned command post',spawn:[.4,3.45],exit:[.4,4.85],
-    tint:0xb9b8ae,key:[0xc4c2b5,.66,2.6,5,.5],acc:[0x8296ab,.48,-4.5,2.6,-3.5],
+  // Plain, aligned concrete administration wing. A dead duty office;
+  // neither the old cottage nor a functioning WNCORE operations room.
+  army_command:room(4,3,{
+    name:'Abandoned command post',spawn:[.4,3.55],exit:[.4,4.55],
+    tint:0xc0c0b4,key:[0xc4c2b5,.76,2.6,4.5,.5],acc:[0x8296ab,.51,-4.5,2.6,-3.5],
     items:[
-      ...shell(3,2,'depot_s_floor_panel',['booth_s_right_wall_bulletin','booth_s_right_wall_ajar','booth_s_right_wall_bulletin'],['booth_s_left_wall_service']),
-      prop('booth_p_guard_desk',-5.3,-.9,[1,1.87],{wash:0xb3af9a}),
-      prop('booth_p_swivel_stool',-2.85,-.2,[.54,.54],{W:1.95,wash:0xb9a99b}),
-      prop('cabinet_wood_sw_closed',-5.7,-4.35,[.85,.73],{wash:0x969c8b}),
-      prop('cottage_p_table',2.65,-2.7,[1.08,1.95],{wash:0x9f9b88}),
-      prop('chair_wood_ne',.8,-2.4,[.52,.52],{wash:0xa2a499}),
-      prop('drawer_unit_sw_closed',6.35,-3.9,[.66,.66],{wash:0x97988b}),
-      prop('box_card_closed',-6.45,2.8,[.54,.54],{wash:0x8e8677}),
-      prop('crate_wood_closed',6.25,1.9,[.82,.82],{wash:0x9a998c}),
-      wall('booth_p_field_telephone',-8.1,-3.15,2.15,{W:2.5,flip:true,wash:0x999f95}),
-      wall('wtch_p_pinned_map',2.75,-5.17,1.9,{W:2.9,wash:0xb7ab8a}),
-      {k:'ledger',x:-5.2,z:-1.28,y:1.3,top:1,W:.62,wash:0xaaa69a},
-      {k:'papers_loose',x:1.5,z:1.9,W:.66,wash:0x9b9580},
+      ...shell(4,3,'army',[1,3],[1]),
+      prop('booth_p_guard_desk',-4.45,-2.1,[1,1.87],{wash:0xbfbba9}),
+      prop('booth_p_swivel_stool',-2.6,-.95,[.54,.54],{W:1.95,wash:0xb9ada0}),
+      prop('cabinet_wood_sw_closed',-5.65,-4.05,[.8,.72],{W:2.3,wash:0xa3a89a}),
+      prop('desk_phone',3.40,-2.8,[1.88,.92],{W:3.58,wash:0xa9ac9e}),
+      prop('crate_wood_closed',5.1,2.65,[.72,.72],{W:2.2,wash:0xa9a699}),
     ],
     io:[
-      read(-4.15,-.1,'Old duty desk','The drawer sticks. Rain marks have spread through the blank pages.'),
-      read(-6.7,-2.85,'Dead field telephone','The cable ends in a cut, tarnished wire. Nothing answers.'),
-      read(2.75,-.75,'Weathered chart','The ink has run beyond the paper. Only a corner of the grid survives.'),
-      read(5.5,1.5,'Empty transit crate','The wood still bears an old stencil, too worn to read.'),
+      read(-3.19,-1.12,'Old duty desk','The drawer sticks. Rain marks have spread through the blank pages.'),
+      read(4.58,-1.48,'Dead field telephone','The cable ends in a cut, tarnished wire. Nothing answers.'),
+      read(2.15,-1.44,'Weathered chart','The ink has run beyond the paper. Only a corner of the grid survives.'),
+      read(4.4,2.35,'Empty transit crate','The wood still bears an old stencil, too worn to read.'),
     ],
   }),
-  // Barracks and mess room: much smaller and mostly empty. The iron
-  // camp beds and cracked communal table are not surviving operators' furniture.
-  army_mess:room(2,2,{
-    name:'Abandoned mess and sleeping hut',spawn:[.65,3.35],exit:[.65,4.85],
-    tint:0xc0b9a9,key:[0xc9b494,.64,2.7,4.6,1.6],acc:[0x849aaf,.42,-3.4,2.2,-3.5],
+  // Native camp kit: two rusted bunks, a shared wooden bench and
+  // plain field table. Empty aisle kept deliberately wide.
+  army_mess:room(3,3,{
+    name:'Abandoned mess and sleeping hut',spawn:[.1,3.6],exit:[.1,4.55],
+    tint:0xc4bca9,key:[0xc9b494,.70,2.7,4.2,1.6],acc:[0x849aaf,.45,-3.4,2.2,-3.5],
     items:[
-      ...shell(2,2,'cottage_s_floor',['cottage_s_right_wall','cottage_s_right_wall'],['cottage_s_left_wall']),
-      prop('ruin_p_rusted_bed',-3.35,-3.18,[.9,1.50],{W:3.8,wash:0x969f94}),
-      prop('ruin_p_rusted_bed',-.55,-3.18,[.9,1.50],{W:3.8,wash:0xa59c87}),
-      prop('cottage_p_table',2.75,-1.32,[.91,1.63],{W:3.55,wash:0xada696}),
-      prop('bench_wood_sw',2.67,1.18,[1.12,.34],{W:2.17,wash:0x999181}),
-      prop('cottage_p_wardrobe',-4.25,.6,[.65,.84],{W:2.12,wash:0x9d9e90}),
-      prop('box_card_open',-3.6,3.5,[.50,.46],{W:1.45,wash:0x9c9788}),
-      {k:'cup_tin',x:2.72,z:-1.65,y:1.3,top:1,wash:0xc0b8a2},
-      {k:'bowl',x:2.94,z:-.95,y:1.3,top:1,wash:0x988e7c},
-      wall('lamp_wall_back_off',3.8,-5.2,2.65,{W:.67,wash:0xb3ac9e}),
+      ...shell(3,3,'camp',[0,2],[1]),
+      prop('bunk',-3.35,-3.15,[.76,1.46],{wash:0xa9ac96}),
+      prop('bunk',-1,-3.15,[.76,1.46],{wash:0xb2a998}),
+      prop('kit_lockers',-3.85,.2,[.88,.46],{wash:0xb3b29e}),
+      prop('mess_table',2.18,-1.35,[1.63,.71],{wash:0xb5a890}),
+      prop('log_bench',2.18,.37,[1.04,.39],{wash:0xb2a38d}),
     ],
     io:[
-      read(-2,-1.05,'Rusted camp beds','The springs have rusted through. They would have been cold even when this place was occupied.'),
-      read(2.9,.34,'Mess table','An old cup, an empty bowl. Just dirt in both now.'),
-      read(-3.2,.8,'Empty kit cupboard','The shelves are bare, apart from paper stuck to the back.'),
+      read(-2.15,-1.1,'Rusted camp beds','Cold iron bunks, stained blankets. The hinges have seized with rust.'),
+      read(2.17,-.15,'Mess table','The rain-swollen boards are rough. Nobody has set a place for a long time.'),
+      read(-2.8,.30,'Empty kit cupboard','The locker doors are dented and rust has sealed their hinges.'),
     ],
   }),
-  // A narrow roofed store: shelf and containers sized so the central
-  // aisle and exterior door cannot be blocked by their art or colliders.
-  army_stores:room(1,2,{
-    name:'Abandoned stores hut',spawn:[1.25,3.2],exit:[1.25,4.85],
-    tint:0xb6b8a7,key:[0xb9b79b,.53,1.6,4.9,2.1],acc:[0x84989b,.32,-1.2,2.3,-3.6],
+  // Separate storage hut. Containers line the wall, not the walking
+  // aisle. Nothing is usable; no new rations or inventory objects.
+  army_stores:room(2,2,{
+    name:'Abandoned stores hut',spawn:[.8,1.85],exit:[.8,2.85],
+    tint:0xbdbdac,key:[0xb9b79b,.60,1.4,4.3,1.8],acc:[0x84989b,.36,-1.2,2.3,-2.4],
     items:[
-      ...shell(1,2,'shed_s_floor_panel',['shed_s_right_corrugated'],['shed_s_left_corrugated']),
-      prop('depot_p_relay_parts',-1.27,-3.55,[.65,.70],{W:2.72,wash:0x929d90}),
-      prop('crate_stack',-1.45,-.25,[.64,.72],{W:2.18,wash:0xa4a18e}),
-      prop('pallet',-1.30,3.25,[.67,.70],{W:2.05,wash:0xa09c89}),
-      prop('barrel_metal_olive',1.25,-3.83,[.39,.39],{W:1.05,wash:0xa4a797}),
-      {k:'extension_cord_coil',x:-1.25,z:1.6,W:.83,wash:0x999d91},
+      ...shell(2,2,'camp',[],[0]),
+      prop('depot_p_relay_parts',-1.85,-2.05,[.65,.75],{W:2.72,wash:0xa0a698}),
+      prop('crate_stack',-2.03,.05,[.70,.72],{W:2.18,wash:0xa9a592}),
+      prop('barrel_metal_olive',1.4,-2.12,[.39,.39],{W:1.05,wash:0xa4a797}),
+      prop('aid_chest',-1.95,1.93,[.98,.60],{wash:0xa7ac9b}),
     ],
     io:[
-      read(-.12,-3.55,'Collapsed store shelf','Loose bolts and spent cable. No useful supplies remain.'),
-      read(-.32,-.25,'Waterlogged cases','The insides have turned to grey pulp.'),
-      read(.45,-3.92,'Dry metal drum','It sounds hollow when I tap it.'),
+      read(-.72,-2.05,'Collapsed store shelf','Loose bolts and spent cable. No useful supplies remain.'),
+      read(-.9,.05,'Waterlogged cases','The insides have turned to grey pulp.'),
+      read(.85,-1.55,'Dry metal drum','It sounds hollow when I tap it.'),
     ],
   }),
 };
 
 const door=(x,z)=>({pos:[x,0,z],facing:[0,0,1],exterior:true,ajar:.78});
-const win=(x,y,z,sx,sy,facing,card=false)=>({pos:[x,y,z],size:[sx,sy],facing,kind:'glass',hasGlass:true,card, ...(card?{cardStyle:'wood',artNote:'Small timber window light card in the painted hut wall.'}:{})});
+// Match the actual four-pane native window opening (1.38×1.17m at
+// 1.12m floor height), scaled with the room, not a card on the wall.
+const win=(x,z,axis)=>({pos:[x,2.39,z],size:[1.93,1.64],facing:axis==='x'?[-1,0,0]:[0,0,-1],kind:'glass',hasGlass:true,card:false});
 export const BASE_INTERIOR_ENV=[
-  {id:'army_command',name:BASE_INTERIORS.army_command.name,roofKind:'concrete',baseOpenness:.34,
-   windows:[win(-3*S/2,2.9,-H,3.8,1.65,[-1,0,0]),win(-3*S/2,2.9,H,3.8,1.65,[-1,0,0])],
-   leaks:[{pos:[4.7,-3.9],rate:.13}],door:door(.4,2*H)},
+  {id:'army_command',name:BASE_INTERIORS.army_command.name,roofKind:'concrete',baseOpenness:.32,
+   windows:[win(-H,-1.5*S,'z'),win(3*H,-1.5*S,'z'),win(-2*S,0,'x')],
+   leaks:[{pos:[.4,-2.5],rate:.24},{pos:[-4.6,2.3],rate:.14}],door:door(.4,1.5*S)},
   {id:'army_mess',name:BASE_INTERIORS.army_mess.name,roofKind:'tin',baseOpenness:.24,
-   windows:[win(H,2.55,-S,1.75,1.4,[0,0,-1],true)],leaks:[{pos:[3.85,-3.5],rate:.20}],door:door(.65,S)},
-  {id:'army_stores',name:BASE_INTERIORS.army_stores.name,roofKind:'tin',baseOpenness:.13,
-   windows:[],leaks:[{pos:[-1.2,-1.9],rate:.22}],door:door(1.25,S)},
+   windows:[win(-S,-1.5*S,'z'),win(S,-1.5*S,'z'),win(-1.5*S,0,'x')],
+   leaks:[{pos:[.57,1.9],rate:.24},{pos:[-4.1,2.4],rate:.19}],door:door(.1,1.5*S)},
+  {id:'army_stores',name:BASE_INTERIORS.army_stores.name,roofKind:'tin',baseOpenness:.16,
+   windows:[win(-S,-H,'x')],leaks:[{pos:[.2,-.85],rate:.26},{pos:[1.7,1.4],rate:.16}],door:door(.8,S)},
 ];
 
 // Resume a recognized Map 7 room at its exact valid local coordinates. If

@@ -7,7 +7,7 @@ import { CAT } from '../src/station/city_catalog.js';
 import { SUPPLIES } from '../src/station/city_layout.js';
 import { ARCH_TYPES, FACE_NAMES } from '../src/station/city_modular.js';
 import { FURN_DEFS } from '../src/station/furniture.js';
-import { HUB } from '../src/station/interiors_hub_layout.js';
+import { HUB, hubAssetPath } from '../src/station/interiors_hub_layout.js';
 import { LAYOUT } from '../src/station/interior_layout.js';
 import { ART } from '../src/station/story/items.js';
 import { ENEMY_SHEETS } from '../src/station/enemy_roster.js';
@@ -41,7 +41,7 @@ test('all declared runtime terrain, prop, building and enemy art exists locally'
   for (const k of Object.keys(ARCH_TYPES)) for (const face of FACE_NAMES)
     present('assets/game/architecture/' + k + '/' + face + '.png');
   for (const k of Object.keys(FURN_DEFS)) present('assets/game/furniture/' + k + '.png');
-  for (const k of Object.keys(HUB.DEFS)) present('assets/game/interior_hub/' + k + '.png');
+  for (const k of Object.keys(HUB.DEFS)) present(hubAssetPath(k));
   for (const k of Object.keys(LAYOUT.DEFS)) {
     // Two sprite definitions are kept as layout anchors; the equipment room renders actual
     // relay-atlas geometry, so these archived individual PNGs are not requested at runtime.
@@ -51,7 +51,7 @@ test('all declared runtime terrain, prop, building and enemy art exists locally'
     } else present('assets/game/interior/' + k + '.png');
   }
   for (const r of Object.values(HUB.ROOMS)) for (const it of r.items)
-    present('assets/game/' + (it.prop ? 'props/' : FURN_DEFS[it.k] ? 'furniture/' : 'interior_hub/') + it.k + '.png');
+    present(hubAssetPath(it.k,it.prop));
   for (const k of ART) present('assets/game/props/' + k + '.png');
   for (const sheets of Object.values(ENEMY_SHEETS)) for (const {file} of Object.values(sheets))
     present('assets/enemies/spritesheets/' + file);

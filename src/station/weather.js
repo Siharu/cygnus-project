@@ -62,7 +62,7 @@ bool rainBlocked(vec3 p,vec2 slope){
 const DROP_V = `
 ${RAIN_COVER_GLSL}
 attribute vec4 aSeed;
-uniform float uT,uFall,uLen,uH,uDens,uPersp,uBase;
+uniform float uT,uFall,uLen,uH,uDens,uPersp,uBase,uReadPixels,uRainPPU;
 uniform vec2 uWind,uWindDir,uC,uW;
 uniform vec3 uCamR;
 uniform vec3 uLamp[${NLAMP}],uLCol[${NLAMP}];
@@ -88,6 +88,13 @@ void main(){
   vec3 streakDir=normalize(vec3(gustJit.x,1.,gustJit.y));
   float len=uLen*mix(.78,1.72,tier)*(.85+.3*fract(aSeed.w*53.1))*(1.+uStorm*.22*gw);
   float wid=mix(.044,.092,tier*tier)*(uPersp>.5?.72:1.);
+  // Keep rain below the art's pixel scale from vanishing at reduced render
+  // resolution. Experimental exterior only; cap physical width in depth.
+  if(uReadPixels>0.){
+    float depth=max(1.,-(viewMatrix*vec4(baseP,1.)).z);
+    float pixelsPerUnit=uPersp>.5?uRainPPU*projectionMatrix[1][1]/depth:uRainPPU;
+    wid=max(wid,min(.185,uReadPixels/max(1.,pixelsPerUnit)*mix(.82,1.22,tier)));
+  }
   // uv.y = 0 at leading bottom drop head, uv.y = 1 at trailing top tail
   vec3 p=baseP+streakDir*(uv.y*len)+uCamR*((uv.x-.5)*wid);
   // Accumulate warm scatter from nearby street/window/beacon lights
@@ -454,6 +461,20 @@ function rainSlant(speed, storm = 0) {
   return response * (.055 + .095 * speed + .065 * storm);
 }
 
+// Rain profile localized to the experiment. The finite physical cap means
+// far drops remain slender; only the close/mid-range become reliably visible.
+export function experimentalRainReadability(map, perspective, rain, daylight = 1, black = 0) {
+  const local = map === 6 || map === 7;
+  const r = Math.max(0,Math.min(1,rain||0));
+  const d = Math.max(0,Math.min(1,daylight??1));
+  const b = Math.max(0,Math.min(1,black||0));
+  if(!local) return {pixels:0,alpha:1,splashAlpha:1,wetFloor:0,len:1};
+  return {pixels:(perspective?1.18:1.42)*(1-.5*b),
+    alpha:1+(.09+.15*r)*(.56+.44*d)*(1-b),
+    splashAlpha:1+.27*r*(.65+.35*d),
+    wetFloor:r*.50,len:1-(perspective?.20:.37)*(1-b)+.09*r*(1-b)};
+}
+
 // ctx: { T, sc, FXK }
 export function createWeather({ T, sc, FXK, search = globalThis.location?.search || '' }) {
   const H = 22, UPH = .8165;
@@ -514,7 +535,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     g.setAttribute('aSeed', new T.InstancedBufferAttribute(seed, 4));
     const u = {
       uT: { value: 0 }, uFall: { value: 26.5 }, uLen: { value: 1.55 }, uH: { value: H }, uDens: { value: 0 }, uAlpha: { value: .65 },
-      uPersp: { value: 0 }, uBase: { value: 0 }, uCamR: { value: camRight },
+      uPersp: { value: 0 }, uBase: { value: 0 }, uCamR: { value: camRight }, uReadPixels: { value:0 }, uRainPPU:{value:40},
       uWind: { value: new T.Vector2() }, uWindDir: { value: new T.Vector2(1, 0) },
       uGustOrigin: windUniforms.uGustOrigin, uGustPhase: { value: 0 }, uGustEnv: { value: 0.25 }, uStorm: { value: 0 },
       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) },
@@ -775,14 +796,17 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       camRight.set(Math.SQRT1_2, 0, -Math.SQRT1_2);
     }
     const slant = rainSlant(opts.sway ? W.windNow : 0);
+    const readable=experimentalRainReadability(ctx.map,!!pc,rn,ctx.daylight,W.black);
     if (drops) {
       drops.m.visible = on;
       if (on) {
         const u = drops.u, h = pc ? H : H * UPH;
         u.uT.value = t % 997; u.uH.value = h; u.uDens.value = Math.min(1, rn * 1.22);
-        u.uAlpha.value = (pc ? .68 : .86) * (.48 + .52 * rn) * (1 + W.flash * .55);
-        u.uColor.value.setHex(0xbfd4ea).lerp(oil, W.black);
-        u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.85 + .95 * rn) * (pc ? .65 : 1);
+        u.uAlpha.value = (pc ? .68 : .86) * (.48 + .52 * rn) * (1 + W.flash * .55)*readable.alpha;
+        if(readable.pixels>0)u.uAlpha.value=Math.min(1,u.uAlpha.value);
+        u.uReadPixels.value=readable.pixels;u.uRainPPU.value=pc?pc.ppu:ctx.ppu;
+        u.uColor.value.setHex(readable.pixels>0?0xaabdd0:0xbfd4ea).lerp(oil, W.black);
+        u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.85 + .95 * rn) * (pc ? .65 : 1)*readable.len;
         u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? Math.min(floor, pc.cam.position.y - 12) : 0;
         u.uC.value.set(cu, pc ? cv : cv - h * .5);
         if (pc) u.uW.value.set(34, 34); else u.uW.value.set(2 * ctx.hw + 6, 2 * ctx.hh + h + 6);
@@ -802,10 +826,11 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       }
     }
     if (splash) {
-      splash.m.visible = on && W.wet > .18 && !(pc && !pc.ground);
+      const surfaceWet=Math.max(W.wet,readable.wetFloor);
+      splash.m.visible = on && surfaceWet > .18 && !(pc && !pc.ground);
       if (splash.m.visible) {
         const u = splash.u, c = pc && to.splash;
-        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.12); u.uAlpha.value = (pc ? .44 : .52) * Math.min(1, W.wet);
+        u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * 1.12); u.uAlpha.value = Math.min(1,(pc ? .44 : .52)*Math.min(1,surfaceWet)*readable.splashAlpha);
         u.uColor.value.setHex(0xc4daf0).lerp(ink, W.black); u.uBlack.value = W.black; u.uAlpha.value = Math.min(1, u.uAlpha.value * (1 + W.black));
         u.uPersp.value = pc ? 1 : 0; u.uPPU.value = pc ? pc.ppu : ctx.ppu; u.uSquash.value = pc ? .34 : .577;
         u.uSize.value = pc ? .48 : 1.04; u.uC.value.set(cu, cv);

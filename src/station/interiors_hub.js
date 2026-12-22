@@ -7,14 +7,15 @@
 
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
-import { HUB } from './interiors_hub_layout.js';
+import { HUB, hubAssetPath } from './interiors_hub_layout.js';
 import { isBaseInterior } from './base_interiors_layout.js';
+import { createBaseIndoorRain } from './base_room_rain.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
 import { getInteriorEnv } from '../env/maps_env.js';
 import { buildInteriorMoodRig, updateInteriorMoodRig, computeLampFlicker } from '../env/interior_mood.js';
-const url = (k, prop) => new URL('../../assets/game/' + (prop ? 'props/' : FURN_DEFS[k] ? 'furniture/' : 'interior_hub/') + k + '.png', import.meta.url).href;
+const url = (k, prop) => new URL('../../'+hubAssetPath(k,prop), import.meta.url).href;
 
 export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
   const { DEFS, ROOMS } = HUB;
@@ -141,12 +142,14 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
         const sprite = mkSprite(g, it, r.tint, e.byId, e.mats);
         if (it.flag) e.changes.push({ sprite, flag: it.flag });
         if (it.stockKey) e.changes.push({sprite,stockKey:it.stockKey,stockBefore:it.stockBefore});
-        if (it.k === 'cottage_p_table') e.dress = dressCottage(T, g, sprite);
+        if (id==='cottage' && it.k === 'cottage_p_table') e.dress = dressCottage(T, g, sprite);
       }
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
-    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(isBaseInterior(id)?7:id==='rain_cabin'?5:0, id), r.irx, r.irz, isBaseInterior(id)?null:yard);
+    const desc=getInteriorEnv(isBaseInterior(id)?7:id==='rain_cabin'?5:0,id);
+    e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,isBaseInterior(id)?null:yard);
+    if(isBaseInterior(id))e.baseRain=createBaseIndoorRain(T,g,desc);
   };
   const setSolids = id => {
     for (let k = sol.length - 1; k >= 0; k--) if (sol[k].interior) sol.splice(k, 1);
@@ -191,7 +194,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
         { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
       ];
     },
-    update(t, imood, flags, player) {
+    update(t, imood, flags, player, rainEffects=true) {
       if (!cur) return;
       const e = room(cur);
       for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
@@ -201,6 +204,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       }
       const env = imood && imood.env;
       const mood = imood && imood.mood;
+      e.baseRain?.update(t,env,rainEffects);
       for (const f of e.fx) {
         const k = f.kind;
         if (env) {
