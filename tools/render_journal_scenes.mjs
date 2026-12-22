@@ -1,6 +1,6 @@
 // Offline journal scene renderer. Requires the same Playwright/Chromium tooling
 // as env_check.mjs. No game runtime, build step, or source changes.
-// node tools/render_journal_scenes.mjs [station silvan city relay sighting]
+// node tools/render_journal_scenes.mjs [station silvan relay sighting]
 // Optional CHROMIUM_PATH and JOURNAL_OUT environment variables.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -8,8 +8,10 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const names = ['station','silvan','city','relay','sighting'];
+const names = ['station','silvan','relay','sighting'];
+// city.png now comes from the actual built city; never overwrite with the legacy vignette.
 const selected = process.argv.slice(2).length ? process.argv.slice(2) : names;
+if (selected.includes('city')) throw Error('city.png is a real field capture; see tools/JOURNAL_SCENES.md.');
 if (selected.some(n => !names.includes(n))) throw Error('Unknown scene: '+selected.join(', '));
 const out = path.resolve(process.env.JOURNAL_OUT || path.join(root,'assets/game/journal'));
 let pw;

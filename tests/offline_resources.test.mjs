@@ -27,3 +27,16 @@ test('VT323 is the original licensed TrueType file, not an Internet font referen
   assert.equal(hash, 'afa69098f15bf64849d397f133d9467486904053');
   assert.match(await text(base + 'LICENSE-vt323.txt'), /SIL OPEN FONT LICENSE Version 1\.1/);
 });
+
+test('field journal handwriting is locally licensed and uses no external font requests', async () => {
+  const base = 'src/station/story/fonts/';
+  const css = await text('src/station/story/story.css');
+  for (const name of ['Caveat-Regular.ttf','Caveat-Bold.ttf']) {
+    const bytes = await readFile(new URL(base + name, root));
+    assert.equal(bytes.readUInt32BE(0), 0x00010000);
+    assert.ok(css.includes('url(fonts/'+name+')'));
+  }
+  assert.match(await text(base + 'LICENSE-caveat.txt'), /SIL OPEN FONT LICENSE Version 1\.1/);
+  assert.match(css, /\.paper-hand/);
+  assert.match(css, /\.paper-radio/);
+});

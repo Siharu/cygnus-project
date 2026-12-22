@@ -330,3 +330,25 @@ body.on-chart #h-unlock{visibility:hidden}
 #sui .book.single .book-more span{display:none}
 #sui .book.spread figure{width:min(96%,240px)}
 #sui .book.single>button.x{min-width:68px}
+
+/* Ink on paper. Radio logs remain recorded transcripts; controls stay pixel UI. */
+@font-face{font-family:DrifterInk;src:url(fonts/Caveat-Regular.ttf) format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:DrifterInk;src:url(fonts/Caveat-Bold.ttf) format('truetype');font-style:normal;font-weight:700;font-display:swap}
+#sui .book{--hand:DrifterInk,'Segoe Print','Bradley Hand',cursive;--ink:#34312b;--ink-blue:#29424d}
+#sui .book.paper-hand :is(.assignment h2,.assignment p,.list h2,.entry-name,.page,.page h4,.trail li,.memo,.book-empty,.book-editor .txt),#sui .book figcaption{font-family:var(--hand);font-variant-ligatures:normal!important;-webkit-font-smoothing:antialiased;color:var(--ink)}
+#sui .book.paper-hand .page{font-size:calc(25px * var(--text,1));line-height:1.16}
+#sui .book.paper-hand .page h4{font-size:calc(32px * var(--text,1));font-weight:700;line-height:1.03;letter-spacing:0;margin-bottom:11px;border-color:#8d796b66}
+#sui .book.paper-hand .assignment h2,#sui .book.paper-hand .list h2{font-size:calc(29px * var(--text,1));font-weight:700;line-height:1.05;letter-spacing:0}
+#sui .book.paper-hand .assignment p,#sui .book.paper-hand .trail li,#sui .book.paper-hand .book-empty{font-size:calc(24px * var(--text,1));line-height:1.15;font-style:normal}
+#sui .book.paper-hand .entry-name{font-size:calc(25px * var(--text,1));line-height:1.05;font-weight:700}
+#sui .book.paper-hand .page>p:not(.memo):not(.book-empty){color:var(--ink)}
+#sui .book.paper-hand .memo,#sui .book.paper-hand .book-editor .txt{color:var(--ink-blue);font-style:normal;font-size:calc(25px * var(--text,1));line-height:1.16}
+#sui .book.paper-hand .book-related li{font-size:calc(23px * var(--text,1));line-height:1.15}
+#sui .book figcaption{font-size:22px;line-height:1.04;font-weight:700;color:#51463a}
+#sui .book.paper-hand .intel{font:calc(22px * var(--text,1))/1.16 var(--hand);color:var(--ink-blue);background:#dfd1af22;border-block:1px dashed #927e6688}
+#sui .book.paper-hand .intel>b{font:11px/1.25 Silk,monospace;color:var(--pencil)}
+#sui .book.paper-radio .page{font-family:Pix,monospace;font-size:calc(17px * var(--text,1));line-height:1.48}
+#sui .book.paper-radio .page h4,#sui .book.paper-radio .list h2{font-family:Pix,monospace;font-weight:700;letter-spacing:0}
+#sui .book.single.paper-hand .page h4{font-size:calc(30px * var(--text,1))}
+#sui .book.single.paper-hand .assignment h2{font-size:calc(27px * var(--text,1))}
+#sui .book.single.paper-hand .entry-name{font-size:calc(24px * var(--text,1))}

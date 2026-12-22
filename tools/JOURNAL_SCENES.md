@@ -1,7 +1,7 @@
-# Asset-first journal vignette renderer
+# Journal imagery
 
-Run `node tools/render_journal_scenes.mjs` from the repo root with Playwright/Chromium (same tooling as smoke tests). Optional scene names: station silvan city relay sighting. JOURNAL_OUT overrides output; CHROMIUM_PATH selects browser.
+City is an actual in-game capture, not the older staged street vignette. `assets/game/journal/city.png` (432×270) was rendered in the r187 runtime from the existing built city, near the central residential/cross-street district (camera at -21, 1.78, 1009, looking toward -14, 3.2, 1048), at late afternoon in mist. Native geometry, sprites, painted ground and the existing Polaroid filter were used. The other existing photos are unchanged. Preserve the city photograph when regenerating the older vignettes.
 
-Outputs five 432×270 perspective PNGs, with no HUD or text. Reuses Three.js r128 and actual game assets: fol_* trees/plants, rok_* rocks, bld_relay_station and station buildings, city POI sprites, interior rack/door/wall/floor/transmitter sprites and furniture. Trees and mast are original art billboards; the city building and rack faces are rectified directly from painted sprites onto perspective surfaces. Only basic support surfaces, fence, lamps and terrain geometry are procedural. Real shared sky/fog/lighting snippets and the production applyPolaroidFilter provide the photographic grade. No replacement low-poly trees, tower or rack art. These remain art-directed compositions, not exact map screenshots; the rendered border is left to the Logbook UI.
+Run `node tools/render_journal_scenes.mjs` from the repo root with Playwright/Chromium for the remaining four archive compositions. Optional scenes: station silvan relay sighting. JOURNAL_OUT overrides output; CHROMIUM_PATH selects browser.
 
-Lane B owns src/station/story/art.js; no gameplay source edits.
+These four archive vignettes share the game's r187 renderer, real game assets and palette, but are art-directed compositions rather than live map screenshots. City is deliberately excluded from this generator.

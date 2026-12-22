@@ -1,48 +1,185 @@
-/* Field bag and in-world inspection only. Keep the existing HUD/menus intact. */
+/* Field equipment: worn natural materials from the same local game art.
+ * No separate mock-up imagery, runtime art generation or remote textures. */
 #sui.s-inspect,#sui.s-bag{
-  width:min(620px,calc(100vw - 28px));
-  max-height:min(88dvh,680px);
-  background:linear-gradient(135deg,#232920,#14191a 55%,#101416);
+  --grain:url('../../../assets/game/tile_asphalt0.jpg');
+  --boards:url('../../../assets/game/interior_hub/wtch_s_floor_panel.png');
+  --sheet:url('../../../assets/game/journal/book_spread.png');
+  --thread:#77775c;
+  width:min(650px,calc(100vw - 28px));
+  max-height:min(88dvh,720px);
   color:#e4dcc9;
-  border:1px solid #796b50;
-  box-shadow:0 18px 55px #000b,inset 0 0 0 3px #111711;
+  background:
+    repeating-linear-gradient(0deg,#0002 0 1px,transparent 1px 4px),
+    linear-gradient(110deg,#33392bf2,#1e241ef0 68%,#181e19f7),
+    var(--grain) 0 0/290px 290px;
+  background-blend-mode:normal,normal,multiply;
+  border:2px solid #494b37;
+  box-shadow:0 5px 0 #0c0e0b,0 22px 38px #000b,inset 0 0 0 2px #0b100d,inset 0 0 18px #050805;
+  border-radius:3px 7px 3px 5px;
 }
-#sui.s-inspect header,#sui.s-bag header{background:#171d17;border-bottom:1px solid #665943;letter-spacing:.06em}
+#sui.s-inspect:before,#sui.s-bag:before{
+  content:"";position:absolute;inset:5px;pointer-events:none;
+  border:1px dashed #78765b7a;border-radius:2px 5px 2px 4px;z-index:-1;
+}
+#sui.s-inspect header,#sui.s-bag header{
+  position:relative;min-height:44px;margin:5px 6px 0;padding:7px 9px 7px 15px;
+  background:linear-gradient(0deg,#11170fe8,#34382daa),var(--grain) 0 0/180px;
+  border:0;border-bottom:1px solid #7a78596e;
+  box-shadow:0 2px 0 #0a0e0980;
+}
+#sui.s-inspect header b,#sui.s-bag header b{
+  font-size:11px;color:#b9b49b;letter-spacing:.14em;
+  text-shadow:1px 2px #151a15;
+}
 #sui.s-inspect main,#sui.s-bag main{padding:clamp(12px,2vw,22px)}
 #sui.s-inspect h4,#sui.s-bag h4{font-size:clamp(16px,2vw,20px);line-height:1.35}
-#sui.s-inspect p,#sui.s-bag p{line-height:1.5}
-#sui.s-inspect .inspect-detail{display:grid;grid-template-columns:1fr;gap:16px;border:0;margin:0}
-#sui.s-inspect .inspect-detail.with-art{grid-template-columns:minmax(100px,.85fr) minmax(0,1fr);align-items:center}
-#sui.s-inspect .inspect-art,#sui.s-bag .det>.big{
-  display:grid;place-items:center;min-height:140px;overflow:hidden;
-  border:1px solid #555244;background:radial-gradient(ellipse at 45% 42%,#4b4a38,#242922 58%,#151a16);
-  box-shadow:inset 0 0 22px #0007;
+#sui.s-inspect p,#sui.s-bag p{line-height:1.45}
+
+/* The item rests directly on the rough work mat, not inside a clean frame. */
+#sui.s-inspect .inspect-detail{
+  display:grid;grid-template-columns:1fr;gap:20px;border:0;margin:0;padding:3px 2px 0;
 }
-#sui.s-inspect .inspect-art img{display:block;width:min(100%,160px);height:auto;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(4px 7px 7px #000a)}
-#sui.s-inspect .inspect-art .keepsake-image{width:min(100%,240px);aspect-ratio:auto}
-#sui.s-inspect .inspect-text small,#sui.s-bag .det small{display:block;margin:0 0 8px;color:#b2ae97}
-#sui.s-inspect .inspect-actions{justify-content:flex-end;border-top:1px solid #665943;padding-top:12px}
-#sui.s-inspect button.primary,#sui.s-bag button.primary{background:#596247;color:#f3ebd9;border-color:#89966e #303a2a #303a2a #89966e}
+#sui.s-inspect .inspect-detail.with-art{
+  grid-template-columns:minmax(145px,.92fr) minmax(0,1.15fr);
+  align-items:center;gap:17px;
+}
+#sui.s-inspect .inspect-art{
+  position:relative;display:grid;place-items:center;min-height:246px;
+  padding:10px 2px;overflow:hidden;isolation:isolate;
+}
+#sui.s-inspect .inspect-art:before{
+  content:"";position:absolute;z-index:-1;inset:8px 4px 11px 1px;
+  background:
+    linear-gradient(120deg,#1b2318bf,#121914a8 48%,#101611f0),
+    var(--boards) center/215% 200%;
+  clip-path:polygon(2% 1%,96% 0,100% 5%,99% 95%,96% 99%,2% 100%,0 96%,0 4%);
+  box-shadow:inset 0 0 0 3px #10160d, inset 0 0 25px #000;
+  border:1px solid #605b41;
+  filter:drop-shadow(2px 4px 2px #080b08);
+}
+#sui.s-inspect .mat-seam{
+  position:absolute;pointer-events:none;inset:17px 14px 21px 9px;
+  border:1px dashed #8c866448;
+  box-shadow:0 1px 0 #06080680;
+}
+#sui.s-inspect .inspect-art img{
+  position:relative;display:block;width:min(100%,204px);height:auto;aspect-ratio:1;
+  object-fit:contain;image-rendering:pixelated;
+  filter:drop-shadow(4px 9px 2px #000b) drop-shadow(7px 16px 11px #0009);
+  transform:rotate(-4deg);z-index:1;
+}
+#sui.s-inspect .inspect-art .keepsake-image{
+  width:min(100%,260px);aspect-ratio:auto;transform:rotate(-3deg);
+}
+
+/* A torn, weathered note sitting alongside the specimen. The source paper
+ * is cropped from the real Blender-rendered local journal. */
+#sui.s-inspect .inspect-slip{
+  position:relative;filter:drop-shadow(3px 6px 3px #080b07a8);
+  transform:rotate(.65deg);
+}
+#sui.s-inspect .inspect-text{
+  position:relative;min-height:190px;padding:23px 22px 24px 25px;
+  background-color:#c4b498;
+  background-image:
+    linear-gradient(106deg,#85735155,transparent 33%,#5c513e35),
+    var(--sheet);
+  background-position:center,21% 46%;
+  background-size:100% 100%,310% 164%;
+  background-blend-mode:multiply,multiply;
+  clip-path:polygon(0 2%,14% 0,26% 1%,37% .5%,50% 1%,61% 0,76% 1%,88% 0,98% 1%,100% 8%,99% 24%,100% 36%,99% 47%,100% 65%,98.5% 80%,99% 96%,94% 100%,81% 98.8%,67% 100%,56% 99%,42% 100%,30% 98.4%,17% 99.7%,3% 98.4%,0 92%,1% 79%,0 64%,.8% 46%,0 31%,1% 14%);
+  color:#2a2018;
+}
+#sui.s-inspect .inspect-slip:before{
+  content:"";position:absolute;z-index:2;top:-7px;left:21%;width:65px;height:17px;
+  transform:rotate(-7deg);
+  background:
+    repeating-linear-gradient(90deg,#4b3c2525 0 1px,transparent 1px 3px),
+    linear-gradient(#b4a281e8,#9c8964c9);
+  clip-path:polygon(0 5%,100% 0,98% 21%,100% 43%,97% 67%,100% 94%,1% 100%,3% 78%,0 61%,2% 41%);
+  box-shadow:0 2px 2px #0005;
+}
+#sui.s-inspect .inspect-text .specimen-kind{
+  display:block;margin:0 0 8px;color:#55472e;letter-spacing:.12em;
+  font:10px Silk,monospace;text-transform:uppercase;
+}
+#sui.s-inspect .inspect-text h4{
+  color:#282119;letter-spacing:.035em;font:700 clamp(17px,2vw,21px)/1.25 Silk,monospace;
+  margin-bottom:13px;padding-bottom:8px;border-bottom:1px solid #67574299;
+}
+#sui.s-inspect .specimen-note{
+  color:#30251c;font:700 calc(23px * var(--text))/1.2 DrifterInk,Pix,monospace;
+  margin:0 0 12px;white-space:pre-line;
+}
+#sui.s-inspect .specimen-data{
+  color:#443829;font-size:calc(14px * var(--text));border-top:1px dotted #65563e;padding-top:8px;gap:3px 12px;
+}
+#sui.s-inspect .specimen-data dd{font-weight:700;color:#393222}
+#sui.s-inspect .specimen-stow{font-size:calc(13px * var(--text));color:#514330;margin:10px 0 0}
+#sui.s-inspect .read-only{max-width:480px;margin:5px auto 0}
+#sui.s-inspect .read-only .inspect-text{min-height:0}
+#sui.s-inspect .inspect-actions{
+  position:relative;justify-content:flex-end;gap:8px;
+  border-top:1px solid #65654b80;margin:18px 0 0;padding:13px 0 0;
+}
+#sui.s-inspect .inspect-actions:before{
+  content:"";position:absolute;left:1px;top:-1px;width:37%;height:1px;background:#9c8e655e;
+}
+#sui.s-inspect button,#sui.s-bag button{
+  border:1px solid #625e48;
+  background:linear-gradient(#35362bd9,#20251ebf),var(--grain) 0 0/140px;
+  box-shadow:1px 2px 0 #0b100b, inset 0 1px 0 #9b977b34;
+  color:#d9d2bb;min-height:33px;
+}
+#sui.s-inspect button.primary,#sui.s-bag button.primary{
+  background:linear-gradient(#6c6e4fbf,#3f4834e8),var(--grain) 0 0/145px;
+  color:#f3ead4;border-color:#89896a #444a34 #444a34 #89896a;
+  padding:7px 15px;
+}
+#sui.s-inspect button:hover:not(:disabled),#sui.s-bag button:hover:not(:disabled){border-color:#aea176;color:#fff4d8}
 #sui.s-inspect button:disabled,#sui.s-bag button:disabled{opacity:.55;cursor:default}
-#sui.s-inspect button:focus-visible,#sui.s-bag button:focus-visible{outline:2px solid #e9c278;outline-offset:3px}
-#sui.s-bag .slots{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin:14px 0}
-#sui.s-bag .slot{min-height:90px;text-align:center}
+#sui.s-inspect button:focus-visible,#sui.s-bag button:focus-visible{outline:2px solid #ddd09e;outline-offset:3px}
+
+/* Bag pockets share the same scuffed canvas, stitch seams and worn trim. */
+#sui.s-bag .tabs{border:0;gap:6px;padding:8px 15px 2px}
+#sui.s-bag .tabs button{font-size:14px;min-height:30px;box-shadow:inset 0 -3px #131810}
+#sui.s-bag .tabs button.on{background:#6b6042;color:#fff0d2;border-color:#96836a}
+#sui.s-bag .slots{grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:8px;margin:14px 0}
+#sui.s-bag .slot{
+  position:relative;min-height:93px;text-align:center;border:1px solid #5f6048;
+  background:linear-gradient(#2f362ad4,#1b241bd9),var(--grain) 0 0/125px;
+  box-shadow:inset 0 -3px 0 #090f09a0,inset 0 1px 0 #a39b6b4b,1px 2px #080d08;
+  border-radius:2px 2px 5px 4px;
+}
+#sui.s-bag .slot:after{content:"";position:absolute;inset:4px 3px 3px;pointer-events:none;border:1px dashed #78765b65;border-top:0;border-radius:0 0 4px 4px}
+#sui.s-bag .slot.on{background:linear-gradient(#665f3cc9,#403e28db),var(--grain) 0 0/125px;color:#fff0d0;border-color:#a08d61}
 #sui.s-bag .slot .nm{background:none;border:none;overflow-wrap:anywhere}
-#sui.s-bag .det{border-top:1px solid #665943;border-bottom:0;padding:15px 0 0;margin:0}
+#sui.s-bag .slot img{filter:drop-shadow(2px 3px 2px #000a)}
+#sui.s-bag .det{border-top:1px dashed #7d78558c;border-bottom:0;padding:16px 1px 0;margin:0;}
+#sui.s-bag .det:not(.field-kit){display:grid;grid-template-columns:116px minmax(0,1fr);align-items:start;gap:14px}
+#sui.s-bag .det>.big{
+  display:grid;place-items:center;width:100%;min-height:116px;overflow:hidden;
+  background:linear-gradient(135deg,#363c2fb9,#1e281dbf),var(--boards) center/190% 180%;
+  border:1px solid #5e6048;box-shadow:inset 0 0 13px #0008;
+}
+#sui.s-bag .det>.big .ico{width:min(90px,100%);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(3px 5px 3px #000a)}
+#sui.s-bag .det small{display:block;margin:0 0 8px;color:#b2ae97}
+#sui.s-bag .det h4{color:#d8c6a0}
 #sui.s-bag .det .acts{gap:7px}
 #sui.s-bag .discard-warning{width:100%;color:#e6b77e;font-size:14px}
-#sui.s-bag .bag-vitals{color:#ccc3a9;border-bottom:1px solid #665943;padding-bottom:8px}
+#sui.s-bag button.warn{background:#673825;border-color:#a66e49}
+#sui.s-bag .bag-vitals{color:#ccc3a9;border-bottom:1px dashed #7d78558c;padding-bottom:8px}
+
 @media(max-width:500px){
-  #sui.s-inspect .inspect-detail.with-art{grid-template-columns:1fr}
-  #sui.s-inspect .inspect-art{min-height:96px}
-  #sui.s-inspect .inspect-art img{max-height:120px}
+  #sui.s-inspect .inspect-detail.with-art{grid-template-columns:1fr;gap:8px}
+  #sui.s-inspect .inspect-art{min-height:110px;padding:9px 0}
+  #sui.s-inspect .inspect-art img{max-height:142px;width:auto;max-width:90%}
+  #sui.s-inspect .inspect-art:before{background-size:100% 100%,155% 210%;inset:1px 15px}
+  #sui.s-inspect .mat-seam{inset:9px 25px}
+  #sui.s-inspect .inspect-text{min-height:0;padding:17px 19px}
+  #sui.s-inspect .specimen-note{font-size:calc(22px * var(--text))}
+  #sui.s-inspect .inspect-actions{margin-top:10px}
   #sui.s-bag .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-/* A discard confirmation must not squeeze or clip the selected item art. */
-#sui.s-bag .det:not(.field-kit){display:grid;grid-template-columns:116px minmax(0,1fr);align-items:start;gap:14px}
-#sui.s-bag .det>.big{width:100%;min-height:116px}
-#sui.s-bag .det>.big .ico{width:min(90px,100%);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(3px 5px 6px #0009)}
-@media(max-width:500px){
   #sui.s-bag .det:not(.field-kit){grid-template-columns:90px minmax(0,1fr);gap:10px}
   #sui.s-bag .det>.big{min-height:90px}
 }

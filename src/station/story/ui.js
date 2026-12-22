@@ -271,7 +271,7 @@ export function createUI(game) {
       const prevBtn=idx>0?bookBtn('pg:prev','‹ Prev','pg-nav prev'):'';
       const nextBtn=idx>=0&&idx<list.length-1?bookBtn('pg:next','Next ›','pg-nav next'):'';
       const detail=sel?page(sel):journal?timeline(S):`<span class="book-kicker">${tab==='Radio'?'Radio log':'Field records'}</span><h4>${all.length?'Choose an entry':'A blank page'}</h4><p class="book-empty">${all.length?'Select a record from the index to read it here.':tab==='Radio'?'Incoming and outgoing messages will appear here.':'Observations and discoveries will be written here as you explore.'}</p>`;
-      return `<div class="book ${narrow()?'single':'spread'}${reading?' reading':''}" role="region" aria-label="Field Logbook">
+      return `<div class="book ${narrow()?'single':'spread'}${reading?' reading':''} ${tab==='Radio'?'paper-radio':'paper-hand'}" role="region" aria-label="Field Logbook">
         <nav class="tabs" aria-label="Logbook sections">${tabs}</nav>
         <section class="pg left" aria-label="Entry index"><div class="list">${heading}${journalIndex}${filter}${report}<div class="entry-index">${index}</div></div>
           <div class="pg-foot"><span class="num">${journal?'Field journal':list.length+' '+(list.length===1?'entry':'entries')}</span><span class="num">${journal?'':Math.ceil(story.book().used)+' / '+story.book().notePages+' pages'}</span></div></section>
@@ -284,13 +284,16 @@ export function createUI(game) {
       const label=supply?'Found item':keepsake?'Keepsake':arg.type==='evidence'?'Evidence':'Observation';
       const art=supply?itemIcon(arg.id,d,'lg'):keepsake?'<img class="keepsake-image" alt="" src="'+keepsakeArt(arg.shift).c.toDataURL()+'">':'';
       const stow=supply&&arg.canTake?.(), eff=supply?effects(d):[];
-      return frame(label.toUpperCase(), '', `<article class="inspect-detail ${art?'with-art':''}">
-        ${art?'<div class="inspect-art">'+art+'</div>':''}
-        <div class="inspect-text"><h4>${esc(arg.title)}</h4>${supply?'<small>'+esc(kindOf(d))+' · 1 item</small>':''}
-        ${arg.text?'<p>'+esc(arg.text)+'</p>':''}
-        ${eff.length?'<dl><dt>One serving</dt><dd>'+eff.join(' · ')+'</dd></dl>':''}
-        ${supply?'<p class="dim">'+(stow?'Store it for later. Taking it will not consume it.':'There is no room left in the field bag.')+'</p>':''}
-        </div></article><div class="acts inspect-actions">${supply?(stow?btn('inspect-take','Take into bag','primary'):'<button type="button" disabled>Bag full</button>')+btn('close','Leave it here'):btn('close',keepsake?'Put it down':'Continue','primary')}</div>`);
+      return frame(label.toUpperCase(), '', `<article class="inspect-detail ${art?'with-art':'read-only'} ${keepsake?'keepsake':''}">
+        ${art?'<div class="inspect-art"><i class="mat-seam" aria-hidden="true"></i>'+art+'</div>':''}
+        <div class="inspect-slip"><div class="inspect-text">
+        <small class="specimen-kind">${supply?esc(kindOf(d))+' / 1 item':esc(label)}</small>
+        <h4>${esc(arg.title)}</h4>
+        ${arg.text?'<p class="specimen-note">'+esc(arg.text)+'</p>':''}
+        ${eff.length?'<dl class="specimen-data"><dt>One serving</dt><dd>'+eff.join(' · ')+'</dd></dl>':''}
+        ${supply?'<p class="specimen-stow">'+(stow?'Stow for later. You will not consume it.':'No room in the field bag.')+'</p>':''}
+        </div></div></article>
+        <div class="acts inspect-actions">${supply?(stow?btn('inspect-take','Take into bag','primary'):'<button type="button" disabled>Bag full</button>')+btn('close','Leave it here'):btn('close',keepsake?'Put it down':'Continue','primary')}</div>`);
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -429,7 +432,7 @@ export function createUI(game) {
     if (f && arg.pic) { f.append(arg.pic.el); const c = document.createElement('figcaption'); c.textContent = arg.pic.caption; f.append(c); } else f?.remove();
     const rd=b.querySelector('.pg.right .page'),more=b.querySelector('.book-more');
     const checkMore=()=>{if(!rd||!more)return;more.hidden=!(rd.clientHeight>0&&rd.scrollHeight-rd.scrollTop-rd.clientHeight>5);};
-    b._checkMore=checkMore;rd?.addEventListener('scroll',checkMore,{passive:true});rd?.querySelector('img')?.addEventListener('load',checkMore,{once:true});requestAnimationFrame(checkMore);
+    b._checkMore=checkMore;rd?.addEventListener('scroll',checkMore,{passive:true});rd?.querySelector('img')?.addEventListener('load',checkMore,{once:true});requestAnimationFrame(checkMore);document.fonts?.ready.then(checkMore);
     fit();
     if (pendingFlip) { const d = pendingFlip; pendingFlip = 0; playFlip(d); }
   }
