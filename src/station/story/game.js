@@ -101,7 +101,7 @@ export function createGame(api) {
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { story.flag('logbookOpened'); if ('OP-04' in S().done) story.flag('logbookReviewed'); },
-    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },
@@ -310,7 +310,7 @@ export function createGame(api) {
         actions };
     },
     canTravel(to) {
-      if (S().settings.dev) return true;
+      if (S().settings.dev || (loading && to === 7)) return true;
       if (!loading && S().flags.chapterOne && S().flags.escaped && !S().flags.cityCall && to !== 0) { api.toast('I need to send that report to HQ.'); return false; }
       if (S().flags.chapterOne && atBase() && to !== 0 && !S().flags.relayChecked) { api.toast('I need to finish the station assignment first.'); return false; }
       if (!atBase() || to === 0 || to === 6) return true;   // 6: the embankment, a scenic walk open from the start
@@ -322,7 +322,7 @@ export function createGame(api) {
       const photoKey = to >= 3 ? MAP_PHOTO_KEY[to] : null;
       if (photoKey && !S().photos?.[photoKey]) queueFieldPhoto(photoKey, { style: 'polaroid', delayMs: 1200 });
       if (S().settings.dev) return;   // dev jumps leave story progress alone
-      if (to === 6 || from === 6) { dirty = true; return; }   // not an expedition
+      if (to === 6 || from === 6 || to === 7 || from === 7) { dirty = true; return; }   // not an expedition
       if (from === 0 && to !== 0) { story.depart(); ui.notify(S().companion ? 'Expedition started with ' + S().companion + '.' : 'Leaving the station alone.'); }
       if (to === 0 && from !== 0) {
         const tr = completeTrip(S());

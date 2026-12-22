@@ -457,11 +457,11 @@ createCompanion({T,sc,pmat}).then(c=>{SHU=c}).catch(e=>console.warn('companion',
 const shuElev=(x,z)=>MAP==1&&FST?FST.elev(x,z):hill()?hill().elev(x,z):0;
 function shuClamp(o){ // same walk limits as the player: current room, Silvan / city bounds, or the station
  if(IN>=0){o.x=Math.max(IX-IRX,Math.min(IX+IRX,o.x));o.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,o.z))}
- else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o)}
+ else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,.28)}
  else{o.x=Math.max(-BOUND,Math.min(BOUND,o.x));o.z=Math.max(-BOUND,Math.min(BOUND,o.z))}}
 function col(o,r){for(const s of sol){const dx=o.x-s.x,dz=o.z-s.z,hx=s.rx+r,hz=s.rz+r;if(Math.abs(dx)<hx&&Math.abs(dz)<hz){const px=hx-Math.abs(dx),pz=hz-Math.abs(dz);if(px<pz)o.x+=dx<0?-px:px;else o.z+=dz<0?-pz:pz}}
  for(const c of circ){const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m){if(d===0)o.x+=m;else{o.x+=dx/d*(m-d);o.z+=dz/d*(m-d)}}}
- if(MAP==1&&FST)FST.col(o,r);if(hill())hill().col(o)}
+ if(MAP==1&&FST)FST.col(o,r);if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,r)}
 // colliders for trees etc. were pushed via circ in place(); building footprints in sol
 // ---------- 4c. bake ground, lights, glows ----------
 await new Promise(r=>requestAnimationFrame(r));
@@ -575,8 +575,9 @@ const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  return H})();
 const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx}),null,null]; // [station, forest, city]
 // ---------- 7. UI ----------
-let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
-const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:null,hill=()=>MAP==5?RR:MAP==6?EMB:null;
+let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBASE=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
+const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:null,hill=()=>MAP==5?RR:MAP==6?EMB:null;
+const lowCamera=m=>m>=3&&m<=6;
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
 const BTXT=['...this is WNCORE.\nThe signal reaches those who are still listening.\nStay safe, Drifter.','...station check. All relays answering.\nAll relays answering\nexcept one.','WNCORE registry update.\nIdentified Ghuuls: one hundred and seventy-three.\nA logbook page says two hundred and seventy-three.\nSomeone is rewriting logbooks. Check the hand.','Field advisory: Skoth sightings on urban side streets.\nHuman silhouette, unstable gait.\nDo not run past them. Keep quiet or carry iron.','Field advisory: Glowbubs reported beneath working streetlamps.\nThey stay still while the light holds.\nDo not step into the pool. Do not cut the lamp without a way out.','Field advisory: Noire reported in the outer blocks after dark.\nCheck the direction of every shadow.\nThey will not cross into lamplight. Stand in it.','Field advisory: a Bloater at the western crossings.\nIt hears long before it sees.\nIf it stops and swells, you have two seconds. Leave the street.','Weather desk. Black rain reported.\nSome call it moon rain. Some, starfall.\nIf you are under it, do not rely on your eyes.','Ground reports: ants, moving north.\nThen birds. Then larger things.\nNobody has reported what is up there.','No traffic from Australia.\nWe are not calling it silence.\nThe carrier is still on.','Archive reading. A cleaning products firm,\na structure on the Moon, the year 2012.\nThe rest of the page is torn off.','Archive reading. Detected 2007. Decoded 2011.\n"They lied to us. Send help."\nThe record does not say who answered.','Notice: counterfeit logbooks in circulation.\nAn owl over a lizard is not proof.\nCheck what you read against what you see.'];
 const o=(id,dx,dz,n,note,t)=>OB.push({x:BLD[id].x+dx,z:BLD[id].z+dz,n,note,t});
@@ -915,7 +916,7 @@ function act(){if(st!=1||busy||G.open||approach)return;if(open==='lines')return 
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
- if(st!=1||open||G?.open||busy||IN>=0||MAP<3||(MAP==3&&CLIFF&&CLIFF.climb))return;
+ if(st!=1||open||G?.open||busy||IN>=0||!lowCamera(MAP)||(MAP==3&&CLIFF&&CLIFF.climb))return;
  if(!PSPR.has('rolling')||clock<P.rollUntil+.35)return;
  if(!cancelToRoll(MELEE))return;
  const l=Math.hypot(P.hx||0,P.hz===undefined?1:P.hz)||1;
@@ -1067,7 +1068,7 @@ function route(id){
  if(MAP==0)return w.map==2?via(CG.x,CG.z,'UNMARKED ROAD'):via(TH.x,TH.z,'SILVAN ENTRANCE');
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const q=FIELD.objects[w.map==1?1:0];return via(q.x,q.z,w.map==1?'FOREST TRAIL':'BACK TO STATION')}
- if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
+ if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
 function markAt(t){
@@ -1109,7 +1110,8 @@ const SEC=[
  {name:'THE OVERLOOK',sub:'Above Section 03',walk:'Following the unmarked road…',card:'THE OVERLOOK<small>something out there is still lit</small>'},
  {name:'THE MEADOW',sub:'Between the station and Silvan',walk:'Crossing the grass…',card:'THE MEADOW<small>the trees are waiting</small>'},
  {name:'THE WET ROAD',sub:'Beyond Section 02',walk:'Pushing through the roots…',card:'THE WET ROAD<small>the rain has been here a long time</small>'},
- {name:'THE EMBANKMENT',sub:'Open country',walk:'Walking out to the dike…',card:'THE EMBANKMENT<small>one tree, still standing</small>'}];
+ {name:'THE EMBANKMENT',sub:'Open country',walk:'Walking out to the dike…',card:'THE EMBANKMENT<small>one tree, still standing</small>'},
+ {name:'ABANDONED MILITARY BASE',sub:'Beyond the embankment',walk:'Through the old perimeter…',card:'ABANDONED MILITARY BASE<small>the yard has gone quiet</small>'}];
 // Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
 // leaving a map stashes its entries here (sprites hidden, station lamps dimmed) and arriving restores or starts them.
 const WORLD={},ARR={SPR,LT,sol,circ};
@@ -1130,14 +1132,15 @@ async function travel(to){
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM},(p,m)=>LD.set(p,m))}
+  else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
   MAP=to;P.vx=P.vz=0;pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
-  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
+  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
   const Z=zone(to);
-  if(Z){const at=to==4&&from==1?Z.spawnEnd:Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=from==2||from==3?CG:TH;P.x=g.x;P.z=g.z-3.8}
+  if(Z){const at=((to==4&&from==1)||(to==6&&from==7))?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=from==2||from==3?CG:TH;P.x=g.x;P.z=g.z-3.8}
   if(ropeUp){P.x=CLIFF.rope.x;P.z=CLIFF.rope.z;CLIFF.grabBottom()}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
-  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=to>=3?1:0;dip=0;veil.style.opacity=0;if(to>=3){P.hx=0;P.hz=to==4&&from==1?1:-1;P.dr=0}
+  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
   if(to===3)CLIFF.haulUp(G.story.S.flags.escaped&&!G.story.S.flags.cityCall);
   G.arrived(from,to);
   await sleep(450);LD.hide();await sleep(500);
@@ -1182,7 +1185,7 @@ function frameMeeting(dt){
 }
 const meetingCenter=new T.Vector3();
 function aim(){ // the isometric camera, a low perspective look south over the water, or one of the overlook's two shots
- if(MAP>=3&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
+ if(lowCamera(MAP)&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
  tgt.set(cp.x,0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
  if(animalFrame)tgt.lerp(meetingCenter,animalFrame);
@@ -1190,7 +1193,7 @@ function aim(){ // the isometric camera, a low perspective look south over the w
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
  perspective()}
-function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=MAP>=3&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
+function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=lowCamera(MAP)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
 function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyDown('up')?1:0),fast=dir>0&&keyDown('run'),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
@@ -1275,7 +1278,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);
+ INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color);
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1358,7 +1361,7 @@ function anim(dt,t){
  // camera: follow + headroom, frame the mast near the station
  const fz=sm(24,10,dm)*3.2/.816+BIAS;const tx=IN>=0?IX-ICX:P.x-fz,tz=IN>=0?IZ-ICZ:P.z-fz;cp.x+=(tx-cp.x)*Math.min(1,dt*4);cp.z+=(tz-cp.z)*Math.min(1,dt*4);
  if(!!hang!==wasHang){wasHang=!!hang;dip=1} // fade in on the new shot
- const wantView=MAP>=3?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
+ const wantView=lowCamera(MAP)?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
  if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}

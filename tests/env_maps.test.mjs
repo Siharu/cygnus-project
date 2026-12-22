@@ -50,8 +50,8 @@ function zoneInsideBounds(zone, b) {
   return false;
 }
 
-test('MAP_ENV has complete, valid descriptors for all maps 0..6', () => {
-  assert.deepEqual(MAP_IDS, [0, 1, 2, 3, 4, 5, 6]);
+test('MAP_ENV has complete, valid descriptors for all maps 0..7', () => {
+  assert.deepEqual(MAP_IDS, [0, 1, 2, 3, 4, 5, 6, 7]);
   for (const id of MAP_IDS) {
     const m = MAP_ENV[id];
     assert.ok(m, `MAP_ENV[${id}] exists`);
@@ -99,8 +99,8 @@ test('MAP_ENV has complete, valid descriptors for all maps 0..6', () => {
     assert.equal(typeof m.ambienceBed, 'string');
   }
 
-  // Maps 0-2 iso with skyYaw 0, maps 3-6 persp with skyYaw PI
-  for (const id of [0, 1, 2]) {
+  // Maps 0-2 and 7 iso with skyYaw 0, maps 3-6 persp with skyYaw PI
+  for (const id of [0, 1, 2, 7]) {
     assert.equal(MAP_ENV[id].camera, 'iso');
     assert.equal(MAP_ENV[id].skyYaw, 0);
   }

@@ -13,6 +13,8 @@ test('experimental extension builds with the real Three.js r128 mesh and existin
   assert.equal(T.REVISION,'128');
   assert.deepEqual(zone.bounds,MAP_ENV[6].bounds);
   assert.equal(zone.objects[0].to,0);
+  assert.equal(zone.objects[1].to,7);
+  assert.ok(zone.spawnEnd.z > zone.bounds.z0 && zone.spawnEnd.z < zone.bounds.z0 + 15);
   assert.equal(zone.bounds.z0,OZ-265);
   assert.ok(zone.spawn.z > OZ);
   let meshes=0, water=0;
@@ -22,7 +24,28 @@ test('experimental extension builds with the real Three.js r128 mesh and existin
     const p=o.geometry.attributes.position;
     assert.ok(p.count>0);
     assert.ok(p.array.every(Number.isFinite));
-    if(o.material.fragmentShader?.includes('float fres=pow'))water++;
+    if(o.material.fragmentShader?.includes('float fres=pow')) {
+      water++;
+      assert.ok(o.material.uniforms.uMirror.value.isTexture);
+      assert.ok(o.material.uniforms.uMirrorVP.value.isMatrix4);
+      assert.equal(o.material.uniforms.uDropRain.value,0);
+      zone.update(2,new T.Vector3(OX,7,OZ),{rain:.78,wet:.95,cloud:.92},null,new T.Color(zone.fog));
+      assert.equal(o.material.uniforms.uDropRain.value,.78);
+      assert.equal(o.material.uniforms.uRoadWet.value,.95);
+      const c=new T.PerspectiveCamera(57,16/9,.5,900);
+      c.position.set(OX,7,OZ-150);c.lookAt(OX,3,OZ-180);c.updateMatrixWorld();
+      let renderCalls=0, active={name:'main target'}, clear=new T.Color(.2,.3,.4),alpha=1;
+      const originalTarget=active;
+      const renderer={xr:{enabled:true},shadowMap:{autoUpdate:true},
+        getRenderTarget:()=>active,setRenderTarget:v=>active=v,
+        getClearAlpha:()=>alpha,getClearColor:v=>v.copy(clear),
+        setClearColor:(v,a)=>{clear.set(v);alpha=a;},clear:()=>{},
+        render:(scene,cam)=>{renderCalls++;assert.notEqual(scene,sc);assert.ok(cam.position.y<0);}};
+      o.onBeforeRender(renderer,sc,c);
+      assert.equal(renderCalls,1);assert.equal(active,originalTarget);
+      assert.equal(renderer.xr.enabled,true);assert.equal(renderer.shadowMap.autoUpdate,true);
+      assert.equal(alpha,1);
+    }
   });
   assert.ok(meshes>=18);
   assert.equal(water,1);

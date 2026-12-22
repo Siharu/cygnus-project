@@ -16,6 +16,7 @@ export const REGION = { // where each playable section sits on the chart (chart 
   3: { at: [24, 19], c: null, half: [8, 8] },
   2: { at: [38, 44], c: null, half: [22, 22] },
   6: { at: [6, 22], c: null, half: [11, 11] },
+  7: { at: [12, 34], c: null, half: [8, 8] },
 };
 const S = .42, R = Math.SQRT1_2;
 // world X/Z -> north-up chart axes (the field compass's north is world (.866,-.5))

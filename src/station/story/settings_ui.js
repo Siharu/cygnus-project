@@ -72,7 +72,7 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<p class="row">${toggleBtn('pauseBlur', 'Pause on tab switch', t.pauseBlur !== false)}</p>` +
     `<p class="row"><button type="button" data-set-act="reset" class="${confirmReset ? 'warn' : ''}">${confirmReset ? 'Press again to reset' : 'Reset all settings'}</button></p>` +
     `<details class="devbox"${t.dev ? ' open' : ''}><summary aria-label="Developer options"><span class="pen"></span></summary><p class="row">${toggleBtn('dev', 'Dev mode', !!t.dev)}</p>` +
-    (t.dev ? `<p class="row">${['Station', 'Silvan', 'City', 'Overlook', 'Meadow', 'Rain Road', 'Embankment'].map((n, i) => `<button type="button" data-set-act="go:${i}">${n}</button>`).join('')}</p><p class="dim">Pick a place in game, then close this menu.</p>` : '') + `</details>`
+    (t.dev ? `<p class="row">${['Station', 'Silvan', 'City', 'Overlook', 'Meadow', 'Rain Road', 'Embankment', 'Military Base'].map((n, i) => `<button type="button" data-set-act="go:${i}">${n}</button>`).join('')}</p><p class="dim">Pick a place in game, then close this menu.</p>` : '') + `</details>`
   );
 }
 

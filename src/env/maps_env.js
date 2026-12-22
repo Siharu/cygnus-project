@@ -384,6 +384,23 @@ export const MAP_ENV = {
     fogBase: 0.0030,
     ambienceBed: 'road',
   },
+  7: {
+    id: 7,
+    name: 'Abandoned military base',
+    skyYaw: 0,
+    camera: 'iso',
+    biome: 'station',
+    bounds: { x0: 5971, x1: 6029, z0: 5971, z1: 6027 },
+    debris: { kinds: ['leaf', 'grass', 'paper'], tint: [[.32,.34,.25],[.44,.45,.40]], density: .58 },
+    windShelter: [],
+    roofZones: [],
+    interiors: [],
+    water: null,
+    rainFloor: 0,
+    groundWet: .72,
+    fogBase: .009,
+    ambienceBed: 'road',
+  },
 };
 
 export const MAP_IDS = Object.values(MAP_ENV).map(entry => entry.id);

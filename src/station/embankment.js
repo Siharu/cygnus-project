@@ -48,6 +48,29 @@ vec3 haze(vec3 c,float d,vec3 wp){
  return mix(c,hCol,smoothstep(80.,520.,d)*.84);
 }`;
 
+// Color separation and low river mist fade in beyond the old route. The
+// same grade is applied to the reflected foliage, so it belongs to the scene.
+const FLOODPLAIN_MOOD = `
+vec3 floodplainMood(vec3 c,float d,vec3 w,float foliage){
+ float zone=1.-smoothstep(-148.,-112.,w.z-${OZ}.);
+ if(zone<=.001)return haze(c,d,w);
+ float lum=dot(c,vec3(.28,.62,.10));
+ float shade=1.-smoothstep(.13,.49,lum);
+ vec3 grade=mix(c,vec3(lum),.18+.29*foliage);
+ grade*=mix(vec3(.99,.98,.95),vec3(.76,.88,.99),shade*(.58+.37*foliage));
+ grade+=vec3(.037,.021,.004)*smoothstep(.26,.63,lum)*uTwil;
+ vec3 v=normalize(w-cameraPosition);
+ float depth=smoothstep(19.,130.,d);
+ float low=1.-smoothstep(.35,10.,w.y);
+ float streak=fb((w.xz-vec2(${OX}.,${OZ}.))*vec2(.023,.070)+vec2(uT*.032,0.));
+ vec3 fog=skyCol(uSky*normalize(vec3(v.x,.04,v.z)),uFog,uRain,uT);
+ float far=smoothstep(80.,520.,d)*.84;
+ vec3 original=mix(c,fog,far);grade=mix(grade,fog,far);
+ fog=mix(fog,vec3(.32,.40,.43),(.55+.20*uRain)*uDay*(1.-uBlack));
+ float mist=depth*(.075+low*(.12+.13*streak))*(.71+.29*uTwil+.28*uRain);
+ return mix(original,mix(grade,fog,mist),zone);
+}`;
+
 export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   const wait = () => new Promise(r => setTimeout(r, 0));
   const R = mulberry(0x5EED), rr = (a, b) => a + R() * (b - a), pick = a => a[R() * a.length | 0];
@@ -57,6 +80,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   // shared atmospheric sky dome (level horizon, facing -Z)
   const u = createSkyUniforms(T, {
     uRoadWet: { value: 0 },
+    uDropRain: { value: 0 },
     uDull: { value: 0 },
     uSky: { value: new T.Matrix3() },
     uLightW: { value: new T.Vector3(0.45, 0.35, -0.82) },
@@ -85,7 +109,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
     'attribute float road,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz;void main(){rd=road;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
  vec3 g=mix(vec3(.2,.43,.05),vec3(.52,.7,.09),fb(p*.07));g=mix(g,vec3(.66,.68,.16),smoothstep(.52,.75,fb(p*.19+4.))*.55);
  g*=1.+(n(p*vec2(11.,5.))-.5)*.55*fade+(n(p*2.3)-.5)*.22;
@@ -113,6 +137,12 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  float onr=1.-smoothstep(${RW}-.45,${RW}+.26,a+edge);
  float crown=(1.-smoothstep(.06,.65,abs(rd+wander)))*smoothstep(.45,.7,fines*.32+.68*swath);
  vec3 c=mix(g,gr,onr);c=mix(c,g*.81,crown*.68*onr);
+ float flood=1.-smoothstep(-148.,-112.,p.y);
+ float damp=(1.-smoothstep(.05,.9,w.y))*flood;
+ c=mix(c,c*vec3(.55,.67,.68),damp*.64*(1.-onr));
+ // Darker broken road ruts and a subtle cool wet margin after the bend.
+ float wetp=smoothstep(.59,.78,fb(p*vec2(.45,.19)+16.));
+ c*=1.-flood*onr*(.09+.14*wetp)*rut;
  // Slope shading follows the live light direction
  vec3 N=normalize(vec3(-sx,1.,-sz));
  float slopeLit=clamp(dot(N,normalize(uLightW)),0.,1.);
@@ -126,9 +156,26 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  float along=dot(rel,shDir),across=dot(rel,vec2(-shDir.y,shDir.x));
  float ts=(1.-smoothstep(.52,1.08,length(vec2(along/(len*.65),across/3.6))+(fb(p*1.2)-.5)*.65))*uShStr;
  c*=mix(vec3(1.),vec3(.48,.54,.64),clamp(ts,0.,1.));
- gl_FragColor=vec4(haze(sunlight(c,p),d,w),1.);}`)));
+ vec3 lit=sunlight(c,p);
+ float wet=clamp(uRoadWet,0.,1.)*flood*onr;
+ if(wet>.001){
+   float catchment=fb(p*vec2(.44,.16)+13.);
+   float puddle=wet*rut*smoothstep(.51,.72,catchment)*(1.-smoothstep(27.,95.,d));
+   vec3 eye=normalize(cameraPosition-w);
+   float slick=pow(1.-max(eye.y,0.),3.);
+   vec3 reflectedSky=skyCol(uSky*reflect(-eye,vec3(0.,1.,0.)),uFog,uRain,uT);
+   lit*=1.-wet*.18;
+   lit=mix(lit,reflectedSky,min(.58,puddle*(.25+.47*slick)));
+ }
+ gl_FragColor=vec4(floodplainMood(lit,d,w,.92-.63*onr),1.);}`)));
   // Shallow water follows the actual carved channel. Shared sky reflection at
   // grazing angles, fine broken ripples and muted submerged silt at the edges.
+  const mirrorScene = new T.Scene(), mirrorCards = new T.Group();
+  mirrorCards.position.set(OX,0,OZ); mirrorScene.add(mirrorCards);
+  const mirrorCam = new T.PerspectiveCamera();
+  const mirrorRT = new T.WebGLRenderTarget(480,270,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,format:T.RGBAFormat,depthBuffer:true,stencilBuffer:false});
+  const mirrorVP = new T.Matrix4(), mirrorDir = new T.Vector3(), mirrorUp = new T.Vector3(), mirrorTarget = new T.Vector3();
+  const mirrorQ = new T.Quaternion(), oldClear = new T.Color();
   const waterPos = [], waterUv = [], waterIx = [];
   for (let i = 0; i <= 400; i++) {
     const z = -110 - i * .505, w = Math.max(.01, channelW(z)) + 2.65, x = channelX(z);
@@ -140,43 +187,82 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
   waterG.setIndex(waterIx);
   waterG.setAttribute('position', new T.Float32BufferAttribute(waterPos, 3));
   waterG.setAttribute('uv', new T.Float32BufferAttribute(waterUv, 2));
-  grp.add(new T.Mesh(waterG, mat(
+  const water = new T.Mesh(waterG, mat(
     'varying vec3 w;varying vec2 q;varying float d;void main(){q=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(w-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}
+    `uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uDropRain;varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
 void main(){
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 view=normalize(cameraPosition-w);
  float ripple=fb(p*vec2(.9,2.6)+vec2(uT*.13,-uT*.22));
- vec3 norm=normalize(vec3((ripple-.5)*.18,1.,(n(p*vec2(1.2,5.)+uT*.3)-.5)*.14));
+ // Rain rings are fixed to the water surface in world coordinates.
+ float rainRing=0.; vec2 q0=p*2.7;
+ for(int j=0;j<2;j++){
+   vec2 g=q0+float(j)*vec2(.49,.37),cell=floor(g),rel=fract(g)-vec2(.5);
+   float seed=h(cell+float(j)*13.31),life=fract(uT*1.18+seed),r=length(rel);
+   float band=r-life*.42;
+   rainRing+=sin(band*93.)*exp(-abs(band)*44.)*(1.-life)*smoothstep(0.,.08,life)*step(seed,.22+.58*uDropRain);
+ }
+ rainRing*=smoothstep(.06,.72,uDropRain)*(1.-smoothstep(20.,80.,d));
+ vec3 norm=normalize(vec3((ripple-.5)*.18+rainRing*.095,1.,(n(p*vec2(1.2,5.)+uT*.3)-.5)*.14-rainRing*.070));
  vec3 reflected=reflect(-view,norm);
  vec3 sky=skyCol(uSky*reflected,uFog,uRain,uT);
+ vec4 mp=uMirrorVP*vec4(w,1.);
+ vec2 uv=mp.xy/max(.001,mp.w)*.5+.5;
+ // Long low ripples skew the reflected tree trunks rather than blurring the whole channel.
+ uv+=vec2(norm.x,norm.z)*.095+vec2((n(p*vec2(.38,7.)+uT*.16)-.5)*.010,0.);
+ vec4 mr=texture2D(uMirror,uv);
+ float inside=step(0.,uv.x)*step(0.,uv.y)*step(uv.x,1.)*step(uv.y,1.)*step(.001,mp.w);
+ sky=mix(sky,mr.rgb*vec3(.72,.82,.86),mr.a*inside*.91*(1.-.34*uDropRain));
  float fres=pow(1.-max(dot(view,norm),0.),3.);
  float bank=smoothstep(.32,.49,abs(q.x-.5));
  vec3 silt=sunlight(vec3(.15,.24,.17)*(1.+(ripple-.5)*.36),p);
- vec3 col=mix(silt,sky,.48+.44*fres);
+ vec3 col=mix(silt*.80,sky,.57+.38*fres);
  col=mix(col,silt,bank*.48);
- float glint=pow(max(dot(normalize(uSun),uSky*reflected),0.),42.)*uDay*(1.-uDull);
+ float glint=pow(max(dot(normalize(uSun),uSky*reflected),0.),42.)*uDay*(1.-uDull)*(1.-.8*uDropRain);
  col+=vec3(.50,.32,.15)*glint*.65;
- col+=vec3(.10,.12,.10)*smoothstep(.57,.75,ripple)*(1.-bank)*(.22+.48*uDay);
- gl_FragColor=vec4(haze(col,d,w),1.);
-}`, {}, { side:T.DoubleSide })));
+ col+=vec3(.065,.082,.080)*smoothstep(.57,.75,ripple)*(1.-bank)*(.19+.30*uDay);
+ col+=rainRing*vec3(.035,.04,.043);
+ col=mix(col,col*vec3(.78,.84,.91),uDropRain*.45);
+ gl_FragColor=vec4(floodplainMood(col,d,w,.25),1.);
+}`, {uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP}}, { side:T.DoubleSide }));
+  grp.add(water);
+  let lastMirror=-Infinity;
+  water.onBeforeRender=(renderer,scene,camera)=>{
+    if(scene!==sc || camera.position.y<=-.12 || performance.now()-lastMirror<50)return;
+    lastMirror=performance.now();
+    camera.getWorldPosition(mirrorCam.position); mirrorCam.position.y=-.24-mirrorCam.position.y;
+    camera.getWorldDirection(mirrorDir);mirrorDir.y*=-1;
+    camera.getWorldQuaternion(mirrorQ);mirrorUp.set(0,1,0).applyQuaternion(mirrorQ);mirrorUp.y*=-1;
+    mirrorCam.up.copy(mirrorUp);mirrorTarget.copy(mirrorCam.position).add(mirrorDir);mirrorCam.lookAt(mirrorTarget);
+    mirrorCam.updateMatrixWorld();mirrorCam.projectionMatrix.copy(camera.projectionMatrix);
+    mirrorVP.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
+    const target=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
+    renderer.getClearColor(oldClear);
+    try {
+      renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;
+      renderer.setRenderTarget(mirrorRT);renderer.setClearColor(0,0);renderer.clear();renderer.render(mirrorScene,mirrorCam);
+    } finally {
+      renderer.setRenderTarget(target);renderer.setClearColor(oldClear,alpha);renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
+    }
+  };
   progress(.5, 'Letting the grass grow…'); await wait();
 
   // upright cut-outs, one mesh per picture
   const TX = {}, tex = k => TX[k] || (TX[k] = Object.assign(new T.Texture(IM[k]), { needsUpdate: true }));
   const shCast = [];   // bushes and the second tree cast a sun or moon shadow (the lone tree already has one painted into the ground shader)
-  const cards = (key, list, tint, sway, casts = false) => {
+  const cards = (key, list, tint, sway, casts = false, mirror = false) => {
     const pos = [], uv = [], ix = [];
     list.forEach(([x, z, h, dy = -.12], i) => { const w = h * IM[key].width / IM[key].height, y = groundY(x, z) + dy, f = R() < .5 ? 1 : 0, b = i * 4;
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     const m = new T.Mesh(g, mat(
       CARD_WIND_GLSL + 'varying vec2 q;varying vec3 w;varying float d;void main(){q=uv;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      `uniform sampler2D map;uniform vec3 tint;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}
+      `uniform sampler2D map;uniform vec3 tint;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.55*q.y);c+=vec3(.14,.11,.03)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
- gl_FragColor=vec4(haze(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w),1.);}`,
+ gl_FragColor=vec4(floodplainMood(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w,1.),1.);}`,
       { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway }, ...windUniforms }, { side: T.DoubleSide }));
     m.frustumCulled = false; grp.add(m);
+    if(mirror)mirrorCards.add(m.clone());
     if (casts) for (const [x, z, h, dy = -.12] of list) shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02 }, material: { map: tex(key) }, position: { x: OX + x, y: groundY(x, z), z: OZ + z }, scale: { x: h * IM[key].width / IM[key].height, y: h } });
   };
   const tufts = [], edge = [];
@@ -238,13 +324,39 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
   for(const [key,items] of Object.entries(growth)){
     items.sort((a,b)=>a[1]-b[1]);
     const tree=key.includes('tree'), reed=key.includes('reeds')||key.includes('cattails');
-    cards(key,items,tree?[.91,1.14,.82]:reed?[1.02,1.15,.78]:[1.15,1.33,.76],tree?.18:reed?.07:.045,tree);
+    cards(key,items,tree?[.91,1.14,.82]:reed?[1.02,1.15,.78]:[1.15,1.33,.76],tree?.18:reed?.07:.045,tree,tree||reed||key==='fol_dense_bush'||key==='fol_low_wide_bush');
+  }
+  // Old access-road markers: concrete footings and rusted, non-blocking gate posts.
+  // This marks the entrance visually instead of hiding it behind an invisible boundary.
+  const gateZ=Z_END+2, gateX=roadX(gateZ);
+  for(const side of [-1,1]){
+    const gx=gateX+side*4.6, gy=groundY(gx,gateZ);
+    const foot=new T.Mesh(new T.BoxGeometry(.85,.44,.85), new T.MeshStandardMaterial({color:0x646764,roughness:.95}));
+    foot.position.set(gx,gy+.22,gateZ);grp.add(foot);
+    const pole=new T.Mesh(new T.BoxGeometry(.19,2.45,.19),new T.MeshStandardMaterial({color:0x514943,roughness:.88,metalness:.36}));
+    pole.position.set(gx,gy+1.65,gateZ);grp.add(pole);
+    const cap=new T.Mesh(new T.BoxGeometry(.28,.18,.28),new T.MeshStandardMaterial({color:0x65605a,roughness:.95}));
+    cap.position.set(gx,gy+2.96,gateZ);grp.add(cap);
+  }
+  // Weathered signage with game-world texture, away from the walking corridor.
+  const signCanvas=typeof document!=='undefined'?document.createElement('canvas'):null;
+  if(signCanvas){
+    signCanvas.width=128;signCanvas.height=64;
+    const g=signCanvas.getContext('2d');g.fillStyle='#343b38';g.fillRect(0,0,128,64);
+    g.strokeStyle='#686e59';g.lineWidth=3;g.strokeRect(3,3,122,58);
+    g.fillStyle='#aeaf91';g.font='bold 13px monospace';g.textAlign='center';g.fillText('RESTRICTED',64,24);g.fillText('ACCESS',64,43);
+    const tex=new T.CanvasTexture(signCanvas);tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;
+    const sign=new T.Mesh(new T.PlaneGeometry(2.15,1.08),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}));
+    const gx=gateX+5.75;sign.position.set(gx,groundY(gx,gateZ)+1.67,gateZ);grp.add(sign);
   }
   sc.add(grp); progress(1, 'The country opens out.');
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };
+  const end = { x: OX + roadX(Z_END+2), z: OZ + Z_END+2 };
   return {
-    objects: [{ x: back.x, z: back.z, n: 'Back to WNCORE Station', t: 'f', to: 0 }],
+    objects: [{ x: back.x, z: back.z, n: 'Back to WNCORE Station', t: 'f', to: 0 },
+      { x: end.x, z: end.z, n: 'Enter the abandoned military base', t:'f', to:7 }],
+    spawnEnd: {x:OX+roadX(Z_END+9),z:OZ+Z_END+9},
     spawn: { x: OX + roadX(Z_START - 8), z: OZ + Z_START - 8 },
     bounds: { x0: OX - 65, x1: OX + 24, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [1.58, 1.46, 1.22], fog: 0x94b8d6, fogD: .002,
@@ -265,6 +377,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
     update(t, cam, W, tod = null, fog = null) {
       syncSkyUniforms(u, tod, W, t, fog);
       u.uRoadWet.value = W.wet ?? W.rain;
+    u.uDropRain.value = W.rain || 0;
       u.uDull.value = Math.min(1, Math.max(0, (W.cloud - .55) * 1.8, W.rain));
       if (tod) {
         tod.dirForYaw(tod.lightDir, SKY_YAW, u.uLightW.value);

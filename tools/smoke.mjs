@@ -1,4 +1,4 @@
-// Multi-map smoke test: loads maps 0–6 and all 10 interiors in headless Chromium and fails on any
+// Multi-map smoke test: loads maps 0–7 and all 10 interiors in headless Chromium and fails on any
 // page error, console error, WebGL error, or local asset that failed to load.
 //
 //   node tools/smoke.mjs                # serves the repo itself on a free port
@@ -20,7 +20,7 @@ const SHOTS = opt('--shots');
 const BLOCK = opt('--block');   // glob on the file name
 const blockRe = BLOCK ? new RegExp('/' + BLOCK.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '(\\?|$)') : null;
 const blocked = u => blockRe && blockRe.test(u);
-const MAPS = [0, 1, 2, 3, 4, 5, 6];
+const MAPS = [0, 1, 2, 3, 4, 5, 6, 7];
 const RELAY_ROOMS = [0, 1, 2];
 const HUB_ROOMS = ['cottage', 'booth', 'wtower', 'shed', 'depot', 'wtch', 'ruin'];
 // hosts the game may reach for but does not need (fonts); failures there are not errors

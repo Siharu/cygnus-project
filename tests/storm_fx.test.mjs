@@ -343,7 +343,7 @@ test('weather and storm share the actual Three.js pool, wind and motion settings
       assert.ok(Math.abs(spray / count - u.uSprayFrac.value) < .02, 'spray ratio holds at each quality tier');
     }
   }
-  assert.ok(Math.abs(u.uStormTime.value - 21 * .016) < 1e-6);
+  assert.ok(Math.abs(u.uStormTime.value - MAP_IDS.length * 3 * .016) < 1e-6);
   frame(0, 2, { rain: false });
   assert.equal(u.uSprayFrac.value, 0);
   frame(0, 2, { sway: false });
