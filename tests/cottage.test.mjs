@@ -1,9 +1,8 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
 import {buildCottage} from '../src/station/cottage.js';
 
-const T = createRequire(import.meta.url)('../lib/three.min.js');
 
 test('the station cottage keeps its atlas and lighting and has four ascending steps', () => {
   const s = new T.Sprite(new T.SpriteMaterial({map:new T.Texture()}));

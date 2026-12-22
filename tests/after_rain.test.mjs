@@ -1,3 +1,4 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clearsToStars, clearingStrength } from '../src/station/after_rain.js';
@@ -22,12 +23,11 @@ test('stars and power share a fade bounded by cloud, residual rain, dawn and tim
   assert.equal(clearingStrength(0,0,.1,-.5),0);
 });
 
-import { createRequire } from 'node:module';
 import { createDayNight } from '../src/station/day_night.js';
 import { createWeather } from '../src/station/weather.js';
 
 test('midnight rain clears, holds through reload and restores power before the next weather', t => {
-  const T = createRequire(import.meta.url)('../lib/three.min.js');
+
   const wx = createWeather({T, sc:new T.Scene(), FXK:{rn:100, sp:10, ff:44, mist:22}, search:''});
   const tod = createDayNight({search:''});
   tod.setHour(0);

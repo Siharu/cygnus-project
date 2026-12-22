@@ -1,12 +1,9 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { loadDepot } from '../src/station/depot.js';
 
-const require = createRequire(import.meta.url);
-const T = globalThis.THREE = require('../lib/three.min.js');
-require('../lib/GLTFLoader.js');
 
 test('depot uses one atlas mesh with grounded walls, clear approach and a recessed shutter', async () => {
   class LocalLoader extends T.GLTFLoader {

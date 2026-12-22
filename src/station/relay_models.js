@@ -181,14 +181,13 @@ export function relayGeometry(T,name,flip=false,equipment=false){
 // from the room lights, evaluated at the vertices of the rigid, unscaled mesh.
 export function relayMaterial(T,map,color,keyPos,keyPower,accentPos,accentPower,equipment=false){
   const mat=new T.MeshBasicMaterial({map,color,vertexColors:true,alphaTest:.4,fog:false});
-  if(equipment) mat.extensions={derivatives:true};
   mat.customProgramCacheKey=()=>equipment?'relay-equipment':'relay-control';
   mat.onBeforeCompile=shader=>{
     if(equipment) shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       // Inset ink line and a chipped lit lip, measured in render pixels.
       // Thin legs and small controls should not collapse to solid black.
-      vec2 tileUV=vUv*vec2(8.,4.);
+      vec2 tileUV=vMapUv*vec2(8.,4.);
       vec2 size=1./max(fwidth(tileUV),vec2(.0001));
       vec2 margin=(.5-abs(fract(tileUV)-.5)-1.5/64.)*size;
       float edge=min(margin.x,margin.y);

@@ -1,10 +1,9 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { moveLeaf, createLeafLitter } from '../src/env/leaf_litter.js';
 import { addSway, updateWalker } from '../src/station/wind.js';
 
-const T = createRequire(import.meta.url)('../lib/three.min.js');
 const context = () => ({
   map: 1, P: {x:0,z:0}, spr: [],
   env: {wind:{dirx:1,dirz:0},wx:{wet:0,rain:0,storm:1}}

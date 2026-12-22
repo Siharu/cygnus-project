@@ -1,3 +1,4 @@
+import T from '../lib/three-r187/bootstrap.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {poseAt} from '../src/station/drifter_poses.js';
@@ -13,8 +14,7 @@ test('gestures finish and petting holds a longer kneel than a floor pickup',()=>
 
 test('the bundled Three texture needs no custom fields for pose caching',async t=>{
   const {poseTexture}=await import('../src/station/drifter_poses.js');
-  const {createRequire}=await import('node:module');
-  const T=createRequire(import.meta.url)('../lib/three.min.js');
+
   const ctx={translate(){},drawImage(){}};
   globalThis.document={createElement:()=>({getContext:()=>ctx})};
   t.after(()=>{delete globalThis.document});

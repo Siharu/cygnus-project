@@ -18,7 +18,7 @@ const FADE = 0.22;   // seconds of cross-fade between clips
 
 export function loadGLB(T, url) {
   const Loader = T.GLTFLoader || (typeof THREE !== 'undefined' && THREE.GLTFLoader);
-  if (!Loader) return Promise.reject(new Error('GLTFLoader missing (lib/GLTFLoader.js)'));
+  if (!Loader) return Promise.reject(new Error('GLTFLoader missing (r187 local loader)'));
   return new Promise((res, rej) => new Loader().load(url, res, undefined, e => rej(e instanceof Error ? e : new Error('glb ' + url))));
 }
 
@@ -55,13 +55,13 @@ export function createRig({ T, sc, gltf, height, pmat, speeds = {} }) {
     const conv = m => {
       const l = new T.MeshLambertMaterial({
         map: m.map || null, color: m.color ? m.color.clone() : new T.Color(1, 1, 1),
-        emissive: 0x1c1814, emissiveIntensity: 0.55, skinning: !!o.isSkinnedMesh,
+        emissive: 0x1c1814, emissiveIntensity: 0.55,
         // the coat colours and markings live in the vertex colours; the fur texture is a near-white detail map
         vertexColors: !!(o.geometry && o.geometry.attributes.color),
         transparent: !!m.transparent, opacity: m.opacity ?? 1, alphaTest: m.alphaTest || 0,
         side: T.DoubleSide, fog: false,   // double-sided: the puddle reflection mirrors the body
       });
-      if (l.map) l.map.encoding = T.sRGBEncoding;
+      if (l.map) l.map.colorSpace = T.SRGBColorSpace;
       l.stencilWrite = true; l.stencilRef = 1; l.stencilZPass = T.ReplaceStencilOp;   // the cast shadow skips the body
       tints.push({ m: l, base: l.color.clone() });
       return l;
@@ -71,14 +71,14 @@ export function createRig({ T, sc, gltf, height, pmat, speeds = {} }) {
   });
 
   // cast shadow: the same skinned geometry and skeleton, flattened by a projection matrix every frame
-  const shMat = new T.MeshBasicMaterial({ color: SHADOW_RGB, transparent: true, opacity: 0, depthWrite: false, fog: true, skinning: true });
+  const shMat = new T.MeshBasicMaterial({ color: SHADOW_RGB, transparent: true, opacity: 0, depthWrite: false, fog: true });
   shMat.stencilWrite = true; shMat.stencilRef = 1; shMat.stencilFunc = T.NotEqualStencilFunc; shMat.stencilZPass = T.ReplaceStencilOp;
   const castG = new T.Group();   // one switch for every cast piece (the puddle reflection hides it)
   castG.visible = false;
   const casts = skinned.map(o => {
     const m = new T.SkinnedMesh(o.geometry, shMat);
     m.bind(o.skeleton, o.bindMatrix);
-    // matrices are written by hand below: the flattening matrix cannot be inverted, which r128's own
+    // matrices are written by hand below: the flattening matrix cannot be inverted, which Three.js's own
     // SkinnedMesh.updateMatrixWorld would try to do for its bind inverse
     m.matrixAutoUpdate = false;
     m.updateMatrixWorld = () => {};

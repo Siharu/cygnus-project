@@ -1,9 +1,9 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {briefingChair,relayGeometry,relayMaterial} from '../src/station/relay_models.js';
-const T=createRequire(import.meta.url)('../lib/three.min.js');
+
 
 test('relay atlas has eight columns and four rows of 64px tiles',()=>{
   const png=readFileSync(new URL('../assets/game/interior/relay_atlas.png',import.meta.url));

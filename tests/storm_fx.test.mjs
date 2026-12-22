@@ -1,5 +1,5 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
-import { createRequire } from 'node:module';
 import { createWeather } from '../src/station/weather.js';
 import assert from 'node:assert/strict';
 import {
@@ -300,7 +300,7 @@ test('cloud strikes stay in the forward half of each map’s rotated sky', () =>
 });
 
 test('weather and storm share the actual Three.js pool, wind and motion settings', () => {
-  const T = createRequire(import.meta.url)('../lib/three.min.js');
+
   const sc = new T.Scene(), FXK = { rn: 100, sp: 10, ff: 44, mist: 22 };
   const wx = createWeather({ T, sc, FXK, search: '?weather=storm' });
   const storm = createStormFx({ T, sc, FXK, weather: wx });

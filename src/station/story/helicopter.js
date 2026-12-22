@@ -213,7 +213,7 @@ export function createHelicopter({ T, ren }) {
   const cabinLamp = box(.54, .05, .07, new T.MeshBasicMaterial({ color: 0xe6ad60 }), -.15, .555, 1.09);
 
   // warm spill from the open cabin, like the station's lit windows
-  const glow = new T.PointLight(0xffb060, 1.05, 5.5); glow.position.set(-.2, 0, 1.7); body.add(glow);
+  const glow = new T.PointLight(0xffb060, 1.05, 5.5, 1); glow.position.set(-.2, 0, 1.7); body.add(glow);
 
   let retired = false;
   const slides = [], riders = [];

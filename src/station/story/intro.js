@@ -95,7 +95,11 @@ export function playIntro(w, done) {
     ps.scale.set(1, 1, 1); pL.intensity = .8;
     ui.remove(); document.body.classList.remove('cine');
     setWash(0, 0, 1, 0); sound.stop();
-    ps.material.transparent = wasTransparent; ps.material.opacity = 1;
+    if (ps.material.transparent !== wasTransparent) {
+      ps.material.transparent = wasTransparent;
+      ps.material.needsUpdate = true;
+    }
+    ps.material.opacity = 1;
     if (cast) { sc.remove(cast); cast.material.dispose(); }
     sc.remove(shaft,flare); shaft.geometry.dispose(); shaft.material.dispose(); flare.material.dispose();
     beam.material.map.dispose(); beam.material.dispose(); beam.geometry.dispose();
@@ -139,7 +143,13 @@ export function playIntro(w, done) {
     // the drifter: unseen, then in the doorway, down the line, a moment to find his feet
     const rx = drop.x, rz = drop.z;
     // Render the descending cutout after the transparent airframe, including its skids.
-    ps.material.transparent = wasTransparent || (t >= T_DOOR && t < T_LAND);
+    const descending = wasTransparent || (t >= T_DOOR && t < T_LAND);
+    // r187 enables the OPAQUE shader branch for nontransparent materials.
+    // Recompile only on the entry/exit of the rope animation, not each frame.
+    if (ps.material.transparent !== descending) {
+      ps.material.transparent = descending;
+      ps.material.needsUpdate = true;
+    }
     const step = ease((t - T_DOOR) / (T_ROPE - T_DOOR));
     ps.material.opacity = ease((t - T_DOOR) / .45);
     if (t < T_DOOR) { ps.visible = psh.visible = false; pL.intensity = 0; }

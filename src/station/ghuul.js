@@ -31,10 +31,10 @@ export function phaseMaterial(mat) {
       #include <map_fragment>
       #ifdef USE_MAP
         if (phaseAmount>0.) {
-          float band=floor(vUv.y*28.);
+          float band=floor(vMapUv.y*28.);
           float noise=fract(sin(band*53.7+phaseTick*14.1)*438.73);
           float shift=phaseAmount*step(.68,noise)*floor((noise-.83)*38.);
-          vec2 uvPhase=vUv+vec2(shift/96.,0.);
+          vec2 uvPhase=vMapUv+vec2(shift/96.,0.);
           vec2 split=vec2(phaseAmount*(1.+step(.82,noise)*2.)/96.,0.);
           vec4 red=texture2D(map,uvPhase-split);
           vec4 cyan=texture2D(map,uvPhase+split);

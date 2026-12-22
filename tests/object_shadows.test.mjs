@@ -1,10 +1,9 @@
+import T from '../lib/three-r187/bootstrap.js';
 import {buildGableGeometry} from '../src/station/city_modular.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
 import {createObjectShadows,registerShadowCaster} from '../src/env/object_shadows.js';
 
-const T=createRequire(import.meta.url)('../lib/three.min.js');
 function setup(world){
   const pass=createObjectShadows(T,world), cam=new T.OrthographicCamera();
   const P={x:0,z:0}, light={dir:new T.Vector3(.6,.8,0),castStr:.8};

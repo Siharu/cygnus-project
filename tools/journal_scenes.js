@@ -1,15 +1,17 @@
 // Asset-first eye-height vignettes, not screenshots of the isometric world.
 // Shares the game's sky, day/night palette, cloud field, mist/shaft art and
 // post-process snippets. Uses real game tiles and foliage textures; buildings and racks use rectified faces from original game art; mast and trees use actual sprites. No production runtime or HUD imports.
+import T from '../lib/three-r187/bootstrap.js';
 import { createSky, createSkyUniforms, syncSkyUniforms } from '../src/station/city_sea.js';
 import { sampleDayNight } from '../src/station/day_night.js';
 import { CLOUD_SHADOW_GLSL, FOCUS_GLSL, ATMOSPHERE_GLSL } from '../src/env/light.js';
 import { createAtmosFx } from '../src/station/atmos_fx.js';
 import { cfFbm } from '../src/env/cloud_field.js';
 import { applyPolaroidFilter } from '../src/station/story/field_photo.js';
-const T=window.THREE, W=432,H=270,S=2;
-if(!T||T.REVISION!=='128')throw Error('Expected vendored Three.js r128');
+const W=432,H=270,S=2;
+if(!T||T.REVISION!=='187')throw Error('Expected vendored Three.js r187');
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.outputColorSpace=T.LinearSRGBColorSpace;
 renderer.setPixelRatio(1);renderer.setSize(W*S,H*S);
 renderer.setClearColor(0x101821);document.body.appendChild(renderer.domElement);
 const output=document.createElement('canvas');output.width=W;output.height=H;
@@ -326,7 +328,7 @@ window.renderJournalScene=async function(name){
   const water=waterSystem(s,camera);setups[name](s,camera,r,water);atmosphere(s,camera,cfg,r,tod);
   s.updateMatrixWorld(true);water.render();
   const target=new T.WebGLRenderTarget(W*S,H*S,{minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true});
-  if(renderer.capabilities.isWebGL2){target.depthTexture=new T.DepthTexture(W*S,H*S,T.UnsignedIntType);}
+  target.depthTexture=new T.DepthTexture(W*S,H*S,T.UnsignedIntType);
   renderer.setRenderTarget(target);renderer.render(s,camera);post(s,camera,target,cfg,tod);
   const ctx=output.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(renderer.domElement,0,0,W,H);
   const frame=ctx.getImageData(0,0,W,H);applyPolaroidFilter(frame.data,W,H,cfg.seed);ctx.putImageData(frame,0,0);const pixels=frame.data;let lo=255,hi=0;for(let i=0;i<pixels.length;i+=4){const v=(pixels[i]+pixels[i+1]+pixels[i+2])/3;lo=Math.min(lo,v);hi=Math.max(hi,v);}

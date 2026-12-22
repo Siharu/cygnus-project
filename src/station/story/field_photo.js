@@ -171,7 +171,7 @@ export function flushFieldPhoto(glCanvas, storyState, nowMs = (typeof performanc
       const frame = fpCtx.frame;
       const originalMap = frame && subject.material.map;
       const originalScale = frame && subject.scale.clone();
-      const flash = pet ? new THREE.PointLight(0xffe1b4, frame ? .85 : 3.6, height * 5) : null;
+      const flash = pet ? new THREE.PointLight(0xffe1b4, frame ? .85 : 3.6, height * 5, 1) : null;
       const hidden = (fpCtx.glows || []).filter(g => g.s.visible);
       try {
         if (hideMesh) hideMesh.visible = false;

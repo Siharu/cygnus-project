@@ -1,16 +1,16 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { META } from '../src/station/meta.js';
 import { MAP_ENV } from '../src/env/maps_env.js';
 import { buildEmbankment, OX, OZ } from '../src/station/embankment.js';
-const T = createRequire(import.meta.url)('../lib/three.min.js');
+
 const IM = Object.fromEntries(Object.entries(META).map(([k,m]) => [k,{width:m.w,height:m.h}]));
 
-test('experimental extension builds with the real Three.js r128 mesh and existing texture dimensions', async () => {
+test('experimental extension builds with the real Three.js r187 mesh and existing texture dimensions', async () => {
   const sc = new T.Scene();
   const zone = await buildEmbankment({T,sc,IM});
-  assert.equal(T.REVISION,'128');
+  assert.equal(T.REVISION,'187');
   assert.deepEqual(zone.bounds,MAP_ENV[6].bounds);
   assert.equal(zone.objects[0].to,0);
   assert.equal(zone.objects[1].to,7);

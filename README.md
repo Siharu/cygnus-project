@@ -7,7 +7,7 @@
 * A quiet station. A road sealed at both ends. A signal that keeps answering. *
 
 [![ENTER THE STATION](https://img.shields.io/badge/ENTER_THE_STATION-PLAY_THE_FIELD_BUILD-9b7047?style=for-the-badge&logo=gamepad&logoColor=white)](https://drifter-tale.vercel.app)
-[![Three.js](https://img.shields.io/badge/ENGINE-THREE.js_r128-171717?style=flat-square&logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![Three.js](https://img.shields.io/badge/ENGINE-THREE.js_r187-171717?style=flat-square&logo=threedotjs&logoColor=white)](https://threejs.org/)
 [![Deployment](https://img.shields.io/badge/DEPLOYMENT-VERCEL-000000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com/)
 
 <br>
@@ -133,7 +133,7 @@ The development build covers **Chapter 1**. Search for four missing operators, c
 
 ## ▸ SYSTEMS ONLINE
 
-- **Isometric world:** A sprite-based world rendered with Three.js r128 and a shared isometric camera.
+- **Isometric world:** A sprite-based world rendered with locally vendored Three.js r187 (WebGL2) and a shared isometric camera.
 - **Environmental animation:** Grass cycles through sprite frames and responds to layered wind sway. Vegetation is flattened around the player to keep movement readable.
 - **Weather and environment:** shared weather, cloud field, key lighting, local moisture, shelter, storm effects, wind, pooled leaf litter and sound across maps (`src/env/`).
 - **Walk-in interiors:** Room layouts use camera-facing sprites, dedicated collision, lighting, and interaction points.

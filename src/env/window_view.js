@@ -40,7 +40,7 @@ function glaze(material, view, bounds, flip, split) {
       aperture:{value:[w,h,x0,x1]}, edges:{value:[y0,y1,height]},
     });
     shader.fragmentShader = glass + shader.fragmentShader.replace('#include <fog_fragment>', `
-      vec2 pixel=vec2(vUv.x,1.-vUv.y)*aperture.xy;
+      vec2 pixel=vec2(vMapUv.x,1.-vMapUv.y)*aperture.xy;
       float u=(pixel.x-aperture.z)/(aperture.w-aperture.z);
       float v=1.-(pixel.y-mix(edges.x,edges.y,u))/edges.z;
       if(u>=0. && u<=1. && v>=0. && v<=1. ${split ? '&& abs(u-.5)>.046' : ''})

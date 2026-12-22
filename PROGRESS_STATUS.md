@@ -1,4 +1,10 @@
-# Current handoff — feature/env-bundle
+# Current handoff — experiment/area
+
+## Experimental renderer migration to locally vendored Three.js r187
+
+This checkpoint is for experimentation only; never transfer changes to main or feature/env-bundle. The active browser entry now loads the matching r187 WebGL runtime and glTF loader from `lib/three-r187/`, with a pinned import map and no runtime engine CDN. WebGL2 is required. The numerical RGB and artistic light falloff are intentionally retained while testing the engine change. See [migration notes](docs/EXPERIMENT_THREE_R187.md). Chapter 1 gameplay, story cues, and save format are unchanged.
+
+## Historical feature/env-bundle handoff
 
 ## Local Chapter 1 review after 79ec9e1
 

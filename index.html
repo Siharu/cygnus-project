@@ -33,7 +33,12 @@
     Acquiring signal
   </div>
 </div><p id="foot"><span>Haru Nexis Studio</span><span id="build-version">Ver. 0.0.1</span></p></div>
-<script src="/lib/three.min.js"></script>
-<script src="/lib/GLTFLoader.js"></script><!-- three r128 examples/js, for the 3D Shu and Bimo -->
-<script type="module" src="/src/station/main.js"></script>
+<!-- All Three.js r187 modules are served from the experimental branch. -->
+<script type="importmap">
+{"imports":{"three":"/lib/three-r187/build/three.module.js","three/addons/":"/lib/three-r187/examples/jsm/"}}
+</script>
+<script type="module">
+  import '/lib/three-r187/bootstrap.js';
+  await import('/src/station/main.js');
+</script>
 </body></html>

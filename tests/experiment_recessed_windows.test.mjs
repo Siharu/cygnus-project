@@ -1,9 +1,9 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
 import {recessExperimentWindows} from '../src/station/experiment_windows.js';
 import {reflectedCameraState} from '../src/station/experiment_glass.js';
-const T=createRequire(import.meta.url)('../lib/three.min.js');
+
 
 test('actual window planes sit behind the exterior wall with sheltered door panes',()=>{
  for(const [key,w,d,material,count] of [['command_post',10,8,'paint_807261',18],['mess_hut',6,6,'paint_946944',12]]){

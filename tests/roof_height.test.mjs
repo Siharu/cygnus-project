@@ -1,10 +1,9 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRequire} from 'node:module';
 import {buildGableGeometry} from '../src/station/city_modular.js';
 import {bakeRoofs,showRoofs,roofUniforms} from '../src/env/roof_height.js';
 
-const T=createRequire(import.meta.url)('../lib/three.min.js');
 test('rotated roof shelters the eaves, preserves the ridge and clears on exit',()=>{
   const root=new T.Group();
   root.rotation.y=Math.PI/2;

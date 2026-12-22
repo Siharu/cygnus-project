@@ -18,7 +18,8 @@ export function inkPass(T,renderer,scene,camera,canvas,icon) {
   for(let i=0;i<z.length;i++){
     const j=4*((h-1-Math.floor(i/w))*w+i%w);
     pixels[i*4+3]=pixels[i*4+3]>=128 ? 255 : 0;
-    z[i]=pixels[i*4+3] ? scale*(bytes[j+3]+bytes[j+2]/256+bytes[j+1]/65536)/256 : Infinity;
+    // r187 packs most-significant depth into red, not alpha (r128 order).
+    z[i]=pixels[i*4+3] ? scale*(bytes[j]+bytes[j+1]/256+bytes[j+2]/65536+bytes[j+3]/16711680)/256 : Infinity;
     tone[i]=(pixels[4*i]+2*pixels[4*i+1]+pixels[4*i+2])/4;
   }
   const near=[-1,1,-w,w], around=[...near,-w-1,-w+1,w-1,w+1];

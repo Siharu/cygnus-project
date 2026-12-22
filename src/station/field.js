@@ -202,14 +202,14 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       sh.uniforms.uDew = dew;
       sh.fragmentShader = 'varying float vBead; uniform vec3 uDew;\n' +
         sh.fragmentShader.replace('#include <fog_fragment>', `
-          float tip=smoothstep(.36,.87,vUv.y);
+          float tip=smoothstep(.36,.87,vMapUv.y);
           float pale=smoothstep(.085,.32,gl_FragColor.g);
           gl_FragColor.rgb+=uDew*vBead*tip*pale;
           #include <fog_fragment>`);
       sh.uniforms.uWalker=windUniforms.uWalker; sh.uniforms.uT = gTime; sh.uniforms.uWd = gWind; sh.uniforms.uP = walker; sh.uniforms.uC = camL; sh.uniforms.uH = { value: h };
       sh.uniforms.uWindDir = windUniforms.uWindDir; sh.uniforms.uGustOrigin = windUniforms.uGustOrigin; sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
       sh.vertexShader = 'varying float vBead;\nattribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec4 uWalker; uniform vec2 uP,uC,uWindDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
-        `#include <uv_vertex>\n vUv.x = (vUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
+        `#include <uv_vertex>\n vMapUv.x = (vMapUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
  vec2 wp = instanceMatrix[3].xz;
  float gw = gustWaveAt(wp + vec2(${OX}.0, ${OZ}.0), uWindDir, uGustPhase, uGustEnv);

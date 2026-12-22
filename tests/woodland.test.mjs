@@ -1,3 +1,4 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WOODLAND_ART,WOODLAND_SPEC,routeClear,woodlandRoute,woodlandActor,stepWoodland} from '../src/station/woodland.js';
@@ -56,8 +57,7 @@ for(const kind of ['fox','hare']){
 }
 
 test('native critter renderer creates and updates both mammals with real Three sprites',async()=>{
-  const { createRequire }=await import('node:module');
-  const T=createRequire(import.meta.url)('../lib/three.min.js');
+
   const old=globalThis.document;
   globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>({fillRect(){},createRadialGradient:()=>({addColorStop(){}}),beginPath(){},ellipse(){},fill(){},moveTo(){},lineTo(){},closePath(){},stroke(){},arc(){}})})};
   try{

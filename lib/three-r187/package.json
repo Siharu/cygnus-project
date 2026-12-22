@@ -1,0 +1,12 @@
+{
+  "name": "three",
+  "version": "0.187.0",
+  "description": "Vendored Three.js r187 WebGL runtime subset for experiment/area",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./build/three.module.js",
+    "./addons/*": "./examples/jsm/*"
+  },
+  "license": "MIT"
+}

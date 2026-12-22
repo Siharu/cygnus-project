@@ -1,3 +1,4 @@
+import T from '../lib/three-r187/bootstrap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fitGlass, windowView} from '../src/env/window_view.js';
@@ -24,7 +25,7 @@ test('painted glass uses exactly one wall per opening and no overlay on the map'
 });
 
 test('an exterior pass tolerates mixed yard objects and restores the render target', async () => {
-  const {default:T} = await import('../lib/three.min.js');
+
   const ground = new T.Mesh();
   const prop = new T.Sprite();
   prop.userData = {key:'tree',w:2,x:0,z:-10};

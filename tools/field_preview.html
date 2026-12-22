@@ -6,13 +6,14 @@ canvas{width:100%;image-rendering:pixelated}h3{margin:0;color:#d6ac6f;font-size:
 @media(max-width:660px){main{grid-template-columns:1fr}}
 </style>
 <header>STATION 01　 /　 SITE STUDIES <button>Rotate ↻</button></header><main></main>
-<script src="../lib/three.min.js"></script><script src="../lib/GLTFLoader.js"></script>
+<script type="importmap">{"imports":{"three":"../lib/three-r187/build/three.module.js","three/addons/":"../lib/three-r187/examples/jsm/"}}</script>
 <script type="module">
+import T from '../lib/three-r187/bootstrap.js';
 import {inkPass} from './field_ink.js';
 import {locations,loadLocations} from '../src/station/locations.js';
-const T=THREE, library=await loadLocations(T);
+const library=await loadLocations(T);
 const ren=new T.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true});
-ren.outputEncoding=T.sRGBEncoding;ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.outputColorSpace=T.SRGBColorSpace;ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;
 const sc=new T.Scene(),key=new T.DirectionalLight(0xffdfa7,2.45);
 sc.add(new T.HemisphereLight(0xc5d9ff,0x7d6559,.86),key,key.target);
 key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.00035;key.shadow.normalBias=.008;

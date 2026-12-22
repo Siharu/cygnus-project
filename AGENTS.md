@@ -65,7 +65,7 @@ Read [ENVIRONMENT_2.0.md](ENVIRONMENT_2.0.md) for the living world plan, worker 
 - Part of the **Cygnus Signal Series** (novel, games, ARG; 88.7 FM runs through all of them).
 - Author: Siharu, solo dev, Haru Nexis Studio.
 - Tone: quiet, post-collapse, lived-in then left. Atmosphere over gameplay systems.
-- Three.js r128 (`lib/three.min.js`, global `THREE`), plain ES modules, **no build step**, no root `package.json`, no new dependencies.
+- Three.js r187 (local modules in `lib/three-r187/`, global `THREE` facade), plain ES modules, **no build step**. The archived r128 tools remain isolated; the live game requires WebGL2.
 - Live: https://drifter-tale.vercel.app (Vercel project `drifter-tale`; pushed branches get previews).
 
 ## How to work with Siharu

@@ -133,10 +133,10 @@ export function addSway(mat, key) {
       sh.uniforms.uLeafLoss = mat.userData.leafLoss;
       sh.fragmentShader = 'uniform float uLeafLoss;\n' + sh.fragmentShader.replace('#include <alphatest_fragment>', `
         #include <alphatest_fragment>
-        if (uLeafLoss > 0. && vUv.y > .48) {
-          vec2 cell = floor(vUv * 52.);
+        if (uLeafLoss > 0. && vMapUv.y > .48) {
+          vec2 cell = floor(vMapUv * 52.);
           float patchId = fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
-          if (patchId < uLeafLoss * .17 * smoothstep(.48,.8,vUv.y)) discard;
+          if (patchId < uLeafLoss * .17 * smoothstep(.48,.8,vMapUv.y)) discard;
         }`);
     }
     sh.uniforms.uWalker = walker;

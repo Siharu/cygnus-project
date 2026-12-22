@@ -65,7 +65,7 @@ import { createStormFx } from '../env/storm.js';
 import { createAmbience } from '../env/ambience.js';
 import { createInteriorMood } from '../env/interior_mood.js';
 import { tickExposureVitals, shiverOffset, createBreathPuff, sneezeSfx } from '../env/exposure.js';
-// THREE comes from the <script> tag in index.html (global).
+// The local r187 bootstrap provides the shared THREE namespace before importing this module.
 /* ===== DRIFTER — WNCORE STATION 01 (HD-2D field build) =====
    Sections: 0 config/layout · 1 core · 2 assets · 3 ground bake · 4 world · 5 player (+ Shu, the companion) · 6 fx · 7 ui · 8 loop
    Assets (sprites / terrain tiles / player atlas) live in the final <script> block, one per line. */
@@ -141,11 +141,14 @@ function zoneW(x,z,noise){ // -> [soil,asphalt,pave]
  return [cur.s,cur.a,cur.p]}
 // ---------- 1. CORE ----------
 const ren=new T.WebGLRenderer({antialias:false});
+// The authored pixel-art grade expects the original numeric RGB workflow.
+ren.outputColorSpace=T.LinearSRGBColorSpace;
 ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);
 const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
-const rt=new T.WebGLMultisampleRenderTarget(4,4,{stencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
-if(ren.capabilities.isWebGL2){rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;}
+const rt=new T.WebGLRenderTarget(4,4,{stencilBuffer:true,samples:Math.min(4,ren.capabilities.maxSamples),resolveDepthBuffer:true,resolveStencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
+// r187 WebGLRenderer requires WebGL2. Preserve the resolved depth-stencil receiver pass.
+rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T);
 const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
@@ -240,7 +243,7 @@ function applyWindowGlass(mat){
     float gWarm=diffuseColor.r-diffuseColor.b;
     float gMask=clamp(smoothstep(.19,.40,gWarm)*smoothstep(.44,.66,diffuseColor.r)*smoothstep(.24,.46,diffuseColor.g)+smoothstep(.12,.26,gWarm)*smoothstep(.66,.84,gLum),0.,1.);
     if(gMask>0.01){
-      float glint=smoothstep(.52,.92,sin((vUv.x*1.5+vUv.y*.85)*28.))*.20;
+      float glint=smoothstep(.52,.92,sin((vMapUv.x*1.5+vMapUv.y*.85)*28.))*.20;
       vec3 glassCol=mix(vec3(.09,.14,.19),uGlassSky*.68,.46)+vec3(glint)*.10;
       diffuseColor.rgb=mix(diffuseColor.rgb,glassCol,gMask*uGlassDay*.94);
     }

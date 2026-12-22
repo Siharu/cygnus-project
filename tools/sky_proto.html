@@ -182,8 +182,9 @@
   <div id="caption"></div>
   <div id="telemetry"></div>
 
-  <script src="../lib/three.min.js"></script>
+  <script type="importmap">{"imports":{"three":"../lib/three-r187/build/three.module.js","three/addons/":"../lib/three-r187/examples/jsm/"}}</script>
   <script type="module">
+    import T from '../lib/three-r187/bootstrap.js';
     import {
       cloudDensity,
       cloudProjectUV,
@@ -191,9 +192,8 @@
     } from '../src/env/cloud_field.js';
 
     import { SKY_FRAG } from '../src/station/city_sea.js';
-    const T = window.THREE;
     if (!T) {
-      document.body.innerHTML = '<p style="padding:20px;color:#f88">Three.js r128 failed to load from ../lib/three.min.js</p>';
+      document.body.innerHTML = '<p style="padding:20px;color:#f88">Three.js r187 failed to load from the local engine</p>';
       throw new Error('THREE missing');
     }
 
@@ -260,6 +260,7 @@
     // ---- Three.js r128 Scene Setup ----
     const wrap = document.getElementById('canvas-wrap');
     const renderer = new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+    renderer.outputColorSpace = T.LinearSRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     wrap.appendChild(renderer.domElement);

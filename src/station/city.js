@@ -425,8 +425,7 @@ export async function buildCity(ctx, progress = () => {}) {
     } else blot(s.x + Math.min(3, s.ht * .12), s.z, Math.max(.7, s.rx * 1.9), 'rgba(2,4,8,.6)');
   }
 
-  const roofs=bakeRoofs(T,architecture,{x0:OX+GX0,x1:OX+GX1,z0:OZ+GZ0,z1:OZ+GZ1},1536,2048,
-    ren.capabilities.isWebGL2 ? T.RedFormat : T.LuminanceFormat);
+  const roofs=bakeRoofs(T,architecture,{x0:OX+GX0,x1:OX+GX1,z0:OZ+GZ0,z1:OZ+GZ1},1536,2048,T.RedFormat);
   const chunks = new Map(), chunkGeo = new T.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2);
   const aniso = Math.min(8, ren.capabilities.getMaxAnisotropy());
   function makeChunk(i, j) {
