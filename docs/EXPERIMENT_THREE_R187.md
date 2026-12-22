@@ -36,6 +36,10 @@ Run from the repository root:
 node --test --test-concurrency=2 tests/*.test.mjs
 ```
 
+Migration verification on 2026-12-22: **500/500 automated tests passed**,
+with no failures or skips. The serial low-priority run completed in 66.55 seconds
+while browser QA was also running; this is not a game-performance benchmark.
+
 Thirteen existing engine-backed test files now import the r187 bootstrap instead of
 the old r128 bundle. Their checks exercise the real geometry, collider intersections,
 vegetation, object shadows, roof texture, windows, weather, and GLTF asset loading.
@@ -46,6 +50,14 @@ and the legacy palette and lighting contract. Focused suites can be run with:
 ```sh
 node --test tests/r187*.test.mjs
 ```
+
+Browser smoke on 2026-12-22: loaded the actual entry point and selected New Game,
+confirmed real keyboard movement at Station, then used the existing staged-travel
+tool to load the military base (map 7) and embankment (map 6) in rain at 16:00.
+No runtime, asset-request or shader compilation errors were reported at those
+stops. A native map 7 game screenshot confirms visible terrain, foliage, Drifter,
+rain and HUD. Software WebGL was very slow (title and station capture timed out),
+so this is not a hardware performance measurement or complete art-parity review.
 
 Node tests check construction and math, not GPU shader compilation or visual
 parity. Verify real browser rendering for title/startup, Station, Silvan, city,
