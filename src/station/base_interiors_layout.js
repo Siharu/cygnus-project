@@ -124,7 +124,7 @@ export const BASE_INTERIORS={
 const door=(x,z)=>({pos:[x,0,z],facing:[0,0,1],exterior:true,ajar:.78});
 // Match the actual four-pane native window opening (1.38×1.17m at
 // 1.12m floor height), scaled with the room, not a card on the wall.
-const win=(x,z,axis)=>({pos:[x,2.39,z],size:[1.93,1.64],facing:axis==='x'?[-1,0,0]:[0,0,-1],kind:'glass',hasGlass:true,card:false});
+const win=(x,z,axis)=>({pos:[x,2.39,z],size:[1.93,1.64],facing:axis==='x'?[-1,0,0]:[0,0,-1],kind:'glass',hasGlass:true,nativeGlazing:true,card:false});
 export const BASE_INTERIOR_ENV=[
   {id:'army_command',name:BASE_INTERIORS.army_command.name,roofKind:'concrete',baseOpenness:.32,
    windows:[win(-H,-1.5*S,'z'),win(3*H,-1.5*S,'z'),win(-2*S,0,'x')],

@@ -9,7 +9,7 @@ const smooth = (a,b,x) => {const f=clamp01((x-a)/(b-a));return f*f*(3-2*f);};
 
 // Each vec4 is (x, world-up pane y, trailing length, coverage).
 // Two lanes per pane; no motion ever travels through a mullion.
-export const glassGrid = (win, native=false) => native || win.cardStyle==='wood' ? [2,2] :
+export const glassGrid = (win, native=false) => native || win.nativeGlazing || win.cardStyle==='wood' ? [2,2] :
   win.cardStyle==='metal' ? [3,1] : win.kind==='slit' || win.kind==='boarded' ? [1,1] :
   win.size?.[0]/win.size?.[1]>2 ? [2,1] : [1,1];
 

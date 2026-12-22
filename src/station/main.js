@@ -1,3 +1,4 @@
+import {createInteriorActorMaterial,applyInteriorActorMaterial} from './interior_actor.js';
 import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
 import { updateSunFlare, SUN_FLARE_DECL_GLSL, SUN_FLARE_GLSL } from '../env/sun_flare.js';
 import { withPuddleReflection } from './puddle_reflection_state.js';
@@ -458,6 +459,7 @@ pmat.stencilWrite=true;pmat.stencilRef=1;pmat.stencilZPass=T.ReplaceStencilOp;
 // the overlook's drifter: lit mostly by the sprite art itself, so outlines stay dark (a flat emissive lift greys them out).
 // Its own material, because the companions copy pmat's tint.
 const cmat=pmat.clone();cmat.color.setHex(0x303030);cmat.emissive.setHex(0xd8d4d0);cmat.emissiveIntensity=.62;cmat.map=cmat.emissiveMap=bt0;
+const imat=createInteriorActorMaterial(T,bt0),roomActorColor=new T.Color();
 const PH=2.215,PW=PH*64/96;
 const ps=new T.Mesh(new T.PlaneGeometry(PW,PH),pmat);ps.frustumCulled=false;ps.renderOrder=2;
 const psc=document.createElement('canvas');psc.width=psc.height=64;{const g=psc.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(1,3,7,.52)');gr.addColorStop(.38,'rgba(1,3,7,.34)');gr.addColorStop(.72,'rgba(1,3,7,.12)');gr.addColorStop(1,'rgba(1,3,7,0)');g.fillStyle=gr;g.fillRect(0,0,64,64)}
@@ -1030,7 +1032,19 @@ const IO=LAYOUT.ROOMS.map(r=>r.io); // interaction points live in interior_layou
 let IN=-1,busy=false,IOB=[],ICX=3.7,ICZ=3.7,IRX=6.9,IRZ=6.9,BQ=null;
 const EX={x:bs.x+4.15,z:bs.z-1.07};
 const fd=document.createElement('div');fd.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:5';document.body.appendChild(fd);
-const yard={buildings:BLD,sprites:SPR,ground,ren,player:P,ix:IX,iz:IZ};
+const yard={buildings:BLD,sprites:SPR,ground,ren,player:P,ix:IX,iz:IZ,
+ windowSite(id){
+  if(isCityInterior(id)&&CITY){
+   const door=CITY_INTERIOR_DOORS[id],score=b=>Math.abs(b.x-door.x)+Math.abs(b.z+b.rz-door.z);
+   const b=sol.filter(b=>!b.interior&&b.rx>2&&b.rz>2&&b.z<door.z&&Math.abs(b.x-door.x)<b.rx+1.5).sort((a,b)=>score(a)-score(b))[0];
+   if(b&&score(b)<15)return {building:{...b,rx:b.rx/.94,rz:b.rz/.94},groups:[CITY.reflectionGround,CITY.architecture],sprites:SPR,eyeBase:0,rotation:0};
+  }else if(isBaseInterior(id)&&EXBASE){
+   const pose={army_command:[-9,-14,0],army_mess:[12,1,1],army_stores:[-15,11,2]}[id];
+   const obj=EXBASE.reflectionActors.find(o=>Math.hypot(o.position.x-pose[0],o.position.z-pose[1])<.25);
+   if(obj){obj.updateWorldMatrix(true,false);const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());return {building:{x:c.x,z:c.z,rx:d.x/2,rz:d.z/2},groups:[EXBASE.reflectionGround,...EXBASE.reflectionActors],sprites:EXBASE.reflectionSprites,eyeBase:0,rotation:pose[2]*Math.PI/2};}
+  }
+  return null;
+ }};
 const INT=createInterior(T,sc,IX,IZ,sol,yard);
 const BI=createBuildingInterior(T,sc,IX,IZ,sol,yard,IM); // src/station/interiors_hub.js // sprite-kit rooms (src/station/interior.js + interior_layout.js)
 const iL=PL(IX,4,IZ,0x7fa8ff,0,22);
@@ -1488,7 +1502,7 @@ function anim(dt,t){
  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
  const reflActive=livePuddles();
  PUD.update(WX,0,rt.width,rt.height,reflActive,TOD,sc.fog.color);
- LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
+ LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=outd?.82*LGT.shade:.88;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
  if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.cave=IN===9&&BQ===CITY_UNDERGROUND_ID;_ambCtx.caveRightX=cam.matrixWorld.elements[0];_ambCtx.caveRightZ=cam.matrixWorld.elements[2];_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
@@ -1513,10 +1527,12 @@ function anim(dt,t){
  const fa=FR[an][P.dr];const dtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  IMOOD.applyScene(dt,ENV,_imoodRefs);
- const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
+ const low=view>0,artRoom=IN===9&&!caveCamera;ps.material=artRoom?imat:low?cmat:pmat;
+ if(artRoom){roomActorColor.setHex(BI.layout(BQ)?.tint??0xffffff);applyInteriorActorMaterial(imat,roomActorColor.toArray(),IMOOD.mood.spriteTintMul,pmat.map,IMOOD.state.windowLight);}
+ if(low&&!artRoom){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2+(caveCamera?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground

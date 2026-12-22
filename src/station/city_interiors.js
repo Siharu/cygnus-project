@@ -118,7 +118,7 @@ export const CITY_INTERIOR_ENV=Object.entries(CITY_INTERIORS).map(([id,r])=>({
  // The flat has a card-mounted window on its solid wallpaper; modular
  // shop/office tiles already contain the window and need no duplicate card.
  windows:[{pos:[id===flat?2.2:0,id===flat?2.18:2.39,-(id===flat?5.54:S*1.5)+.08],size:id===flat?[1.65,1.16]:[1.93,1.64],facing:[0,0,-1],
- kind:'glass',hasGlass:true,card:id===flat,cardStyle:id===flat?'wood':'industrial'}],
+ kind:'glass',hasGlass:true,nativeGlazing:id!==flat,card:id===flat,cardStyle:id===flat?'wood':'industrial'}],
  leaks:[],door:{pos:[r.exit[0],0,r.exit[1]],facing:[0,0,1],exterior:true,ajar:.12},
 }));
 

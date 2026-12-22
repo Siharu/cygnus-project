@@ -873,7 +873,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
     }
 
     // 2. Normal-blended pane tint (cools/darkens daytime-painted windows at night/rain, warms at sunset)
-    const view = yard && windowView(T, yard, desc.id, w);
+    const view = windowView(T, yard, desc.id, w);
     const paneTex = w.kind === 'boarded' ? A.paneBoarded : A.paneGlass;
     const tintMat = new T.MeshBasicMaterial({
       map: view ? view.map : paneTex,
@@ -896,7 +896,8 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
     }
     tintMesh.frustumCulled = false;
     group.add(tintMesh);
-    if (view) fitGlass(group, w, view, tintMesh, cardMesh);
+    const glazing=!!view&&fitGlass(group,w,view,tintMesh,cardMesh);
+    if(w.nativeGlazing&&!glazing)tintMesh.visible=false;
 
     // 3. Additive pane glow (sun/moon/lightning luminosity through window opening)
     const glowMat = new T.MeshBasicMaterial({
@@ -916,13 +917,13 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
     glowMesh.renderOrder = -6.48;
     glowMesh.frustumCulled = false;
     group.add(glowMesh);
-    if (view) glowMesh.visible = false;
+    if (view||w.nativeGlazing) glowMesh.visible = false;
 
     // 4. Rain streaks on glass (only when hasGlass !== false; hidden at quality tier 0)
     let rainMesh = null;
     let rainUniforms = null;
     const rainGrid=glassGrid(w,isBaseInterior(desc.id));
-    if (!view && w.hasGlass !== false) {
+    if (!view && w.hasGlass !== false && !w.nativeGlazing) {
       rainUniforms = {
         uDrops: { value: new Float32Array(GLASS_RIVULET_COUNT*4) },
         uGrid: { value: new T.Vector2(...rainGrid) },
@@ -1098,6 +1099,31 @@ export function floorBeamReach(win, wallHalfWidth, { beamLength, beamShear }) {
   return clamp(clearance / Math.abs(beamShear), 0, beamLength);
 }
 
+// Player-local sample of precisely the same sheared window footprint used
+// by the floor/air rig. Lighting follows the Drifter's position, not a global
+// blue tint. Independent of the visual rain-effect toggle.
+export function sampleInteriorWindowLight(env,desc,x,z,t,out={strength:0,color:[1,1,1]}){
+  let sum=0,r=0,g=0,b=0;
+  if(!env){out.strength=0;out.color[0]=out.color[1]=out.color[2]=1;return out;}
+  for(const w of desc?.windows||[]){
+    const wl=computeWindowLight(env,w,t,_winOut);
+    const [wx,,wz]=w.pos,[nx,,nz]=w.facing;
+    const back=Math.abs(nz)>Math.abs(nx);
+    const depth=-(x-wx)*nx-(z-wz)*nz-.22;
+    const lateral=(back?x-wx:z-wz)-wl.beamShear*depth;
+    if(depth<0||depth>wl.beamLength)continue;
+    const along=depth/Math.max(.01,wl.beamLength);
+    const half=w.size[0]*(.52+.094*along);
+    const beam=(1-smoothstep(half*.65,half*1.3+.12,Math.abs(lateral)))*(1-along*.65);
+    const near=(1-smoothstep(.1,2.5,depth))*(1-smoothstep(half,half*2.0,Math.abs(lateral)));
+    const weight=clamp01(beam*wl.beamIntensity*.8+near*wl.intensity*.20);
+    sum+=weight;r+=weight*wl.color[0];g+=weight*wl.color[1];b+=weight*wl.color[2];
+  }
+  out.strength=clamp01(sum);
+  out.color[0]=sum>0?r/sum:1;out.color[1]=sum>0?g/sum:1;out.color[2]=sum>0?b/sum:1;
+  return out;
+}
+
 /**
  * Updates one active room's window/doorway/roof/mote visuals in place (zero allocations).
  */
@@ -1121,7 +1147,7 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
     wr.tintMat.color.setRGB(wl.paneTint[0], wl.paneTint[1], wl.paneTint[2]);
     wr.tintMat.opacity = wl.paneTintAlpha;
     if (wr.view) {
-      wr.view.paint(env,t,rainEffects,wl.rainStreaks);
+      try{wr.view.paint(env,t,rainEffects,wl.rainStreaks);}catch(e){if(!wr.view.captureWarned){wr.view.captureWarned=true;console.warn('Window exterior fallback',e.message);}}
       wr.tintMat.color.setRGB(1,1,1);
       wr.tintMat.opacity = 1;
     }
@@ -1251,6 +1277,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
     roomId: null,
     desc: null,
     env: null,
+    windowLight:{strength:0,color:[1,1,1]},
     mood: _moodOut,
   };
 
@@ -1271,6 +1298,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
         _state.roomId = null;
         _state.desc = null;
         _lastRoomId = null;
+        _state.windowLight.strength=0;
         return _state;
       }
 
@@ -1292,6 +1320,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
       // Publish live openness & windowView back into ENV.interior for Agent 4 & other readers
       env.interior.openness = _smoothOpenness;
       computeRoomMood(env, desc, _smoothOpenness, t, _moodOut, flags);
+      sampleInteriorWindowLight(env,desc,lx,lz,t,_state.windowLight);
       _moodOut.doorProximity = doorRes.doorProximity;
       env.interior.windowView = _moodOut.windowView;
 

@@ -7,6 +7,7 @@ import {
   INTERIOR_ART_NOTES,
   computeDoorwayOpenness,
   computeWindowLight,
+  sampleInteriorWindowLight,
   floorBeamReach,
   computeLampFlicker,
   computeRoomMood,
@@ -249,4 +250,19 @@ test('cottage shafts follow window exposure and fade in rain', () => {
   assert.ok(morning > 0.015);
   assert.equal(opacity(12, 'clear'), 0);
   assert.ok(opacity(7, 'rain') < morning);
+});
+
+
+test('player window light follows the local aperture and beam, stronger in a nearby flash',()=>{
+ const desc={windows:[{pos:[0,2.4,-4],size:[1.93,1.64],facing:[0,0,-1],kind:'glass',hasGlass:true}]};
+ const env=makeEnv(12,'clear');
+ const near=sampleInteriorWindowLight(env,desc,0,-3.5,10);
+ const off=sampleInteriorWindowLight(env,desc,4,-3.5,10);
+ const behind=sampleInteriorWindowLight(env,desc,0,-4.5,10);
+ assert.ok(near.strength>off.strength,'near window lights player more than dark corner');
+ assert.equal(behind.strength,0);
+ const dark=sampleInteriorWindowLight(makeEnv(0,'storm'),desc,0,-3.5,10);
+ const flash=sampleInteriorWindowLight(makeEnv(0,'flash'),desc,0,-3.5,10);
+ assert.ok(flash.strength>dark.strength);
+ assert.ok(flash.color.every(Number.isFinite));
 });

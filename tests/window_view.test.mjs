@@ -27,7 +27,7 @@ test('painted glass uses exactly one wall per opening and no overlay on the map'
 test('an exterior pass tolerates mixed yard objects and restores the render target', async () => {
 
   const ground = new T.Mesh();
-  const prop = new T.Sprite();
+  const prop = new T.Sprite(new T.SpriteMaterial({map:new T.Texture()}));
   prop.userData = {key:'tree',w:2,x:0,z:-10};
   const mesh = new T.Mesh();
   mesh.userData = {...prop.userData};
@@ -90,4 +90,54 @@ test('live view water follows rain preference and quality separately from outsid
  view.paint(env,2,true,.75);
  assert.equal(view.weather.z,.8);
  assert.equal(view.water.uRain.value,0);
+});
+
+test('city and base native glazing fills only original alpha holes before alpha discard',()=>{
+ for(const [map,id] of [[2,'city_shop'],[2,'city_office'],[7,'army_command'],[7,'army_mess'],[7,'army_stores']]){
+  const children=HUB.ROOMS[id].items.map(it=>({name:it.k,position:it,material:{map:{repeat:{x:it.flip?-1:1}}}}));
+  const wins=getInteriorEnv(map,id).windows;
+  for(const win of wins){
+   const pane={visible:true};const view=windowView(T,null,id,win);
+   assert.equal(fitGlass({children},win,view,pane),true,id);
+   assert.equal(pane.visible,false);
+   assert.deepEqual(view.water.uGrid.value.toArray(),[2,2]);
+   assert.equal(view.sceneReady.value,0);
+  }
+  const bound=children.filter(c=>c.material.onBeforeCompile);
+  assert.equal(bound.length,wins.length);
+  for(const c of bound){
+   const shader={uniforms:{},fragmentShader:'#include <map_fragment>\n#include <alphatest_fragment>\n#include <fog_fragment>'};
+   c.material.onBeforeCompile(shader);
+   assert.deepEqual(shader.uniforms.aperture.value,[86,148,30,56]);
+   assert.match(shader.fragmentShader,/diffuseColor\.a<\.50/);
+   assert.match(shader.fragmentShader,/diffuseColor\.a=1\./);
+   assert.ok(shader.fragmentShader.indexOf('diffuseColor.a=1.')<shader.fragmentShader.indexOf('#include <alphatest_fragment>'));
+   assert.match(shader.fragmentShader,/glassWater/);
+  }
+ }
+});
+test('weather-only native fallback updates sky, runoff and lightning even without exterior geometry',()=>{
+ const win=getInteriorEnv(2,'city_shop').windows[0],view=windowView(T,null,'city_shop',win);
+ const env={wx:{rain:.82,flashExterior:0},sky:{horizon:[.2,.25,.3]},sun:{dir:{y:-.5}},quality:{tier:1}};
+ view.paint(env,3,true,.8);assert.equal(view.water.uRain.value,.8);
+ const night=view.skyView.value.clone();
+ env.sun.dir.y=.8;env.wx.flashExterior=.7;env.sky.horizon=[.7,.7,.8];
+ view.paint(env,4,false,.8);
+ assert.equal(view.water.uRain.value,0);
+ assert.equal(view.weather.z,.7);
+ assert.ok(view.skyView.value.r>night.r*2);
+ assert.equal(view.sceneReady.value,0);
+});
+test('scene-backed city windows copy nearby geometry with correct world transform and restore render target',()=>{
+ const group=new T.Group(),ground=new T.Mesh(new T.BoxGeometry(12,.1,20),new T.MeshBasicMaterial({color:0x888888}));
+ group.position.set(1000,0,1000);group.add(ground);ground.position.z=-10;ground.renderOrder=-100;
+ const near=new T.Mesh(new T.BoxGeometry(4,4,3),new T.MeshBasicMaterial({color:0x777777}));near.position.set(4,2,-12);group.add(near);
+ const far=new T.Mesh(new T.BoxGeometry(3,2,3),new T.MeshBasicMaterial({color:0x888888}));far.position.z=100;group.add(far);
+ group.visible=false;
+ let active=null,renders=0;
+ const yard={windowSite:()=>({building:{x:1000,z:1000,rx:3,rz:3},groups:[group],sprites:[],rotation:0}),player:{x:300,z:300},ix:300,iz:300,ren:{getRenderTarget:()=>active,setRenderTarget:t=>{active=t;},render(scene,cam){renders++;assert.equal(scene.children.length,2);assert.ok(scene.children.every(o=>o.geometry!==far.geometry));assert.ok(cam.position.z<997);assert.ok(cam.position.x>999&&cam.position.x<1001);assert.equal(scene.children.find(o=>o.geometry===near.geometry).matrix.elements[12],1004);assert.equal(group.visible,false);}}};
+ const win=getInteriorEnv(2,'city_shop').windows[0],view=windowView(T,yard,'city_shop',win);
+ const env={wx:{rain:.2},sky:{horizon:[.5,.5,.5]},sun:{dir:{y:.5}},quality:{tier:1},wind:{speed:0}};
+ view.paint(env,1,true,.2);assert.equal(view.sceneReady.value,1);assert.equal(active,null);assert.equal(renders,1);
+ view.paint(env,1.02,true,.2);assert.equal(renders,1,'capture rate limited');
 });

@@ -12,10 +12,12 @@ test('one nearby listener searches the disturbance, then must warn independently
   tick([a,c,b],2,.1,{});
   a.x=1;
   tick([a,c,b],2,.1,{});
+  assert.equal(b.mem.alert,'idle'); // reaction is deliberately delayed
+  tick([a,c,b],2,.65,{});
   assert.equal(b.mem.alert,'search');
   assert.equal(b.mem.lastX,0);
   assert.equal(c.mem.alert,'idle');
-  stepAlert(b.mem,{sensed:true,seen:false},ENEMY_PROFILES.jawie,.1,
+  stepAlert(b.mem,{sensed:true,seen:false,heard:true},ENEMY_PROFILES.jawie,.1,
     {actorX:6,actorZ:0,playerX:7,playerZ:0,homeX:6,homeZ:0,safeZones:[]});
   assert.equal(b.mem.alert,'notice');
   assert.ok(b.mem.noticeT>=1.5);
@@ -24,7 +26,9 @@ test('rain masks distant sound and deaf watchers need a visual cue',()=>{
   for(const [kind,rain,hx,expected] of [['disabled_blind',1,-1,'idle'],['disabled_blind',0,1,'search'],
     ['disabled_deaf',0,1,'idle'],['disabled_deaf',0,-1,'search']]){
     const b=actor(kind,10);b.hx=hx;
-    createEcosystem()([hunter(),b],2,.1,{wx:{rain},key:{body:'sun',intensity:1}});
+    const a=hunter(),tick=createEcosystem(),env={wx:{rain},key:{body:'sun',intensity:1}};
+    tick([a,b],2,.1,env);assert.equal(b.mem.alert,'idle');
+    tick([a,b],2,.7,env);
     assert.equal(b.mem.alert,expected);
   }
 });
@@ -32,7 +36,8 @@ test('packmate impact sends Jawie on an offset sweep, then cooldown prevents rep
   const a=actor('jawie',0), b=actor('jawie',7);
   a.pack=b.pack='east';a.stun=1;
   const tick=createEcosystem();
-  tick([a,b],2,.1,{});
+  tick([a,b],2,.1,{});assert.equal(b.mem.alert,'idle');
+  tick([a,b],2,.7,{});
   assert.equal(b.mem.sweepIdx,1);
   b.mem.alert='idle';a.stun=0;tick([a,b],2,10,{});
   a.stun=1;tick([a,b],2,.1,{});

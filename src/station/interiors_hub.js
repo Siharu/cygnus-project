@@ -159,7 +159,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       for(const o of CAVE_SOLIDS)e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.r,rz:o.r});
     }
     const desc=getInteriorEnv(isBaseInterior(id)?7:(id===CITY_UNDERGROUND_ID||isCityInterior(id))?2:id==='rain_cabin'?5:0,id);
-    if(id!==CITY_UNDERGROUND_ID)e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,isBaseInterior(id)?null:yard);
+    if(id!==CITY_UNDERGROUND_ID)e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,yard);
     if(isBaseInterior(id))e.baseRain=createBaseIndoorRain(T,g,desc);
   };
   const setSolids = id => {
