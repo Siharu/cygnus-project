@@ -10,13 +10,14 @@ test('roof openings obey daylight, cloud and storm; groundwater does not',()=>{
 });
 test('local cave spots and shafts switch off at night and beyond corridor',()=>{
  let dist=0;const fx=buildCavernFX(T,new T.Group(),CAVE_LAYOUT,{pathDistance:()=>dist});
+ const roof=fx.group.children.find(o=>o.name==='high irregular vaulted roof cavities');assert.ok(roof);assert.equal(roof.visible,false);fx.update(1,{x:60,z:-8},day,1,{cinematic:true});assert.equal(roof.visible,true);
  const spot=fx.group.children.filter(o=>o.isSpotLight),shaft=fx.group.children.filter(o=>o.name==='skylight dust volume');
  assert.equal(spot.length,2);assert.equal(shaft.length,2);
  for(let i=0;i<30;i++)fx.update(i*.1,{x:40,z:-8},day,1);
  assert.ok(spot.every(o=>o.visible&&o.intensity>0));assert.ok(shaft.every(o=>o.visible));
  for(let i=0;i<45;i++)fx.update(i*.13,{x:40,z:-8},{sun:{dir:{y:-.2}}},1);
  assert.ok(spot.every(o=>!o.visible));assert.ok(shaft.every(o=>!o.visible));
- dist=48;fx.update(10,{x:40,z:-8},day,1);assert.equal(fx.group.visible,false);
+ dist=90;fx.update(10,{x:60,z:-8},day,1);assert.equal(fx.group.visible,false);
 });
 
 test('passage drips are scattered, independently timed and culled behind rock',()=>{

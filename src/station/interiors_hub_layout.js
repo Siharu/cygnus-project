@@ -3,15 +3,17 @@
 // Coordinates are LOCAL to the interior origin: x runs toward the camera's right-down, z toward left-down, y is height.
 // item   k = sprite (assets/game/interior_hub/<k>.png)  x,z[,y]  flip = mirror  scale = per-prop multiplier  layer = floor|wall
 // glows  [kind, x, z, y, size, [r,g,b], opacity]   kind: lantern | mon | led
-import { CITY_INTERIORS } from './city_interiors.js';
+import { CITY_INTERIORS,CITY_LOCATION_DEFS,CITY_RELAY_TEXTURES } from './city_interiors.js';
 import {CITY_UNDERGROUND_ID,CITY_UNDERGROUND_ROOM} from './city_underground.js';
 import { BASE_INTERIORS, BASE_LOCATION_DEFS, BASE_RELAY_TEXTURES } from './base_interiors_layout.js';
 import { FURN_DEFS } from './furniture.js';
 import { LAYOUT } from './interior_layout.js';
-export const hubAssetPath=(key,prop=false)=>'assets/game/'+(prop?'props/':FURN_DEFS[key]?'furniture/':Object.hasOwn(BASE_LOCATION_DEFS,key)?'locations/sprites/':BASE_RELAY_TEXTURES.includes(key)?'interior/':'interior_hub/')+key+'.png';
+export const hubAssetPath=(key,prop=false)=>'assets/game/'+(prop?'props/':FURN_DEFS[key]?'furniture/':(Object.hasOwn(BASE_LOCATION_DEFS,key)||Object.hasOwn(CITY_LOCATION_DEFS,key))?'locations/sprites/':(BASE_RELAY_TEXTURES.includes(key)||CITY_RELAY_TEXTURES.includes(key))?'interior/':'interior_hub/')+key+'.png';
 export const HUB = {
  DEFS: {
   ...BASE_LOCATION_DEFS,
+  ...CITY_LOCATION_DEFS,
+  ...Object.fromEntries(CITY_RELAY_TEXTURES.map(k=>[k,{...LAYOUT.DEFS[k]}])),
   desk_phone: {...LAYOUT.DEFS.desk_phone},
   "cottage_s_floor": {"w":307,"h":176,"ax":0.5,"c":0.5511,"W":7.84},
   "cottage_s_left_wall": {"w":206,"h":262,"ax":0.5097,"c":0.1412,"W":4.078},

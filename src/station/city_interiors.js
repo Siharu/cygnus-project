@@ -2,93 +2,122 @@
 // Gameplay positions are relative to the existing interior origin.
 const shop='city_shop',flat='city_flat',office='city_office';
 export function isCityInterior(id){return id===shop||id===flat||id===office;}
-const floor=(k,step,cols=2)=>Array.from({length:cols*2},(_,i)=>({
- k,x:(i%cols-(cols-1)/2)*step,z:(i<cols?-.5:.5)*step,layer:'floor',
+// School and clinic architecture share the native location kit's calibrated
+// 2.5m module at the Drifter's 1.4× indoor scale. Reuse the plain civilian
+// surfaces only (no school/hospital signage, refrigeration or military plant).
+const native=(w,h,ax,ay,ppm)=>({w,h,ax:ax/w,c:1-ay/h,W:w/ppm*1.4});
+export const CITY_LOCATION_DEFS={
+  school_floor:native(146,93,73,44,37.540942),
+  school_wall:native(84,147,42,119,37.688206),
+  school_window:native(86,148,43,120,37.944588),
+  hospital_floor:native(146,93,73,44,37.540942),
+  hospital_wall:native(84,147,42,119,37.688206),
+  hospital_window:native(86,148,43,120,37.944588),
+  bookcase:native(64,106,32,86,38.822654),
+};
+export const CITY_RELAY_TEXTURES=['filing_cabinet','shelf_archive'];
+const S=3.5;
+function shell(cols,rows,floor,wall,backWindows=[]){
+  const out=[],w=cols*S/2,d=rows*S/2;
+  for(let i=0;i<cols;i++){
+    const x=(i-(cols-1)/2)*S;
+    for(let j=0;j<rows;j++)out.push({k:floor,x,z:(j-(rows-1)/2)*S,layer:'floor'});
+    out.push({k:wall+(backWindows.includes(i)?'_window':'_wall'),x,z:-d,layer:'wall'});
+  }
+  // Every left return mirrors the same calibrated panel around its ground anchor.
+  // Both halves meet at (-w,-d); the front and right are cut away for the camera.
+  for(let j=0;j<rows;j++)out.push({k:wall+'_wall',x:-w,z:(j-(rows-1)/2)*S,layer:'wall',flip:true});
+  return out;
+}
+const cottageFloor=(step)=>Array.from({length:4},(_,i)=>({
+  k:'cottage_s_floor',x:(i%2-.5)*step,z:(i<2?-.5:.5)*step,layer:'floor',
 }));
 const wall=(k,x,z,flip=false)=>({k,x,z,flip,layer:'wall'});
-const prop=(k,x,z,W,solid,y=0)=>({k,x,z,W,...(solid?{solid}:{}),...(y?{y}:{})});
+const prop=(k,x,z,W,solid,y=0,opts={})=>({k,x,z,...(W?{W}:{}),...(solid?{solid}:{}),...(y?{y}:{}),...opts});
 const note=(dx,dz,n,note)=>({dx,dz,n,note,t:'n'});
 const supply=(dx,dz,id,n,food,water)=>({
  dx,dz,n,t:'c',propId:'city-supply-'+id,takeKey:'city-room:'+id,
  p:{id,n,food,water,msg:'Still sealed when I found it.'},
 });
-const base=(name,step,tint)=>({
- name, flatFloor:step, icx:2.05,icz:2.05,irx:step-.17,irz:step-.17,zm:.55,
- spawn:[.05,3.15],exit:[.05,4.35],exitLabel:'Step back onto the street',
+const base=(name,step,tint,half=step*1.5)=>({
+ name,flatFloor:step,icx:2.05,icz:2.05,irx:half-.24,irz:half-.24,zm:.55,
+ // The entrance lies on the cutaway front wall. No painted false exit competes.
+ spawn:[.05,half-1.65],exit:[.05,half-.55],exitLabel:'Step back onto the street',
  tint,key:[0xb6c9cf,.83,1.4,4.2,-3],acc:[0xb6a288,.23,-3,2.5,2],glows:[],
 });
 export const CITY_INTERIORS = {
  [shop]:{
-  ...base('Abandoned corner shop',4.94,0xcdd1c2),
+  ...base('Abandoned corner shop',S,0xd1c8ba),
   items:[
-   ...floor('shed_s_floor_panel',4.94),
-   wall('depot_s_open_personnel',-2.47,-4.94,true),
-   wall('depot_s_closed_roller',2.47,-4.94,true),
-   wall('depot_s_left_wall',-4.94,-2.47,true),wall('depot_s_left_wall',-4.94,2.47,true),
-   prop('booth_p_guard_desk',-2.84,1.05,3.28,[1.01,.69]),
-   prop('cabinet_wood_se_closed',2.94,-3.7,1.8,[.67,.45]),
-   prop('cabinet_wood_se_closed',1.03,-3.7,1.8,[.67,.45]),
-   prop('crate_stack',3.48,1.65,1.65,[.6,.66]),
-   prop('box_card_open',2.94,2.75,1.16,[.4,.44]),
-   prop('drawer_unit_sw_open',-3.67,-2.8,1.54,[.69,.5]),
-   prop('ledger',-2.69,1.04,.54,null,.94),
-   { ...prop('tinned_food',2.94,2.73,.55,null,.26),prop:true,id:'city-supply-tinned_food' },
+   ...shell(3,3,'hospital_floor','school',[1]),
+   // Back-wall dry goods display. Open cabinets face inward; the smaller
+   // footprint of this native shelf leaves space for walking and stock boxes.
+   prop('cabinet_wood_sw_open',-3.32,-4.28,2.05,[.94,.73]),
+   prop('bookcase',3.38,-4.4,null,[1.07,.58]),
+   prop('drawer_unit_se_closed',-4.37,-1.85,1.54,[.53,.73]),
+   // The abandoned till/desk is the counter, with no duplicate tabletop art.
+   prop('booth_p_guard_desk',-4.21,1.17,3.38,[.71,1.32]),
+   prop('crate_stack',3.78,1.4,1.75,[.66,.66]),
+   prop('box_card_open',3.71,3.23,1.24,[.48,.46]),
+   {...prop('tinned_food',2.82,3.26,.55,null),prop:true,id:'city-supply-tinned_food'},
   ],
   io:[
-   note(-1.46,1.05,'Shop counter','The laminate has lifted at the corners. There are no coins left in the open drawer.'),
-   note(2.94,-2.8,'High shelves','The low shelves are swollen and crooked. Up here the wood stayed dry.'),
-   supply(2.34,2.72,'tinned_food','Tinned food',.35,0),
+   note(-3.02,1.17,'Shop counter','The laminate has lifted at the corners. There are no coins left in the open drawer.'),
+   note(3.38,-3.3,'High shelves','The low shelves are swollen and crooked. Up here the wood stayed dry.'),
+   supply(2.82,3.26,'tinned_food','Tinned food',.35,0),
   ],
  },
  [flat]:{
-  ...base('Street-level flat',5.54,0xdfcfbd),irx:5.36,irz:5.36,
+  ...base('Street-level flat',5.54,0xdfcfbd,5.54),
   spawn:[.14,3.6],exit:[.14,4.85],key:[0xe2cf9e,.8,-1.9,4.2,-2.6],acc:[0xa3b1bc,.22,2.5,2.5,-.8],
   items:[
-   ...floor('cottage_s_floor',5.54),
+   ...cottageFloor(5.54),
    wall('cottage_s_right_wall',-2.77,-5.54),wall('cottage_s_right_wall',2.77,-5.54),
-   wall('cottage_s_left_wall',-5.54,-2.77),wall('cottage_s_door_wall',-5.54,2.77,true),
-   prop('cottage_p_bed',-3.25,-2.39,3.62,[1.08,1.25]),
-   prop('cottage_p_armchair',2.3,-1.3,2.28,[.78,.85]),
-   prop('cottage_p_wardrobe',-4.41,.42,1.8,[.64,.58]),
-   prop('cottage_p_table',2.86,2.23,2.85,[.84,.77]),
-   prop('chair_wood_nw',3.75,2.72,1.0,[.29,.28]),
-   prop('crockery_set',3.1,2.23,.67,null,.95),prop('book_open',2.5,2.08,.52,null,.95),
-   prop('box_card_open',-3.8,2.3,1.0,[.42,.38]),
-   { ...prop('water_bottle',-3.75,2.31,.54,null,.26),prop:true,id:'city-supply-water_bottle' },
+   wall('cottage_s_left_wall',-5.54,-2.77),wall('cottage_s_left_wall',-5.54,2.77),
+   // Beds are anchored by the mattress footprint, with headboard against
+   // the far wall. The armchair and its baked side table sit against the wall
+   // opposite the cupboard instead of floating in the room centre.
+   prop('cottage_p_bed',-3.22,-3.66,3.62,[1.08,1.58]),
+   prop('cottage_p_armchair',2.95,-4.34,2.66,[1.10,.74]),
+   prop('cottage_p_wardrobe',-4.80,.35,1.86,[.55,.78],0,{flip:true}),
+   // This native table already contains chairs, crockery and a book.
+   prop('cottage_p_table',3.17,2.35,3.34,[.86,1.55]),
+   prop('box_card_open',-4,2.97,1.0,[.42,.38]),
+   {...prop('water_bottle',-3.14,3.04,.54,null),prop:true,id:'city-supply-water_bottle'},
   ],
   io:[
-   note(-1.74,-2.63,'Folded bedspread','The covers are folded back. A stripe of window dust runs across the fabric.'),
-   note(1.61,2.04,'Kitchen table','One bowl is turned up to catch the dust; the others were put away.'),
-   supply(-3.14,2.31,'water_bottle','Water bottle',0,.35),
+   note(-1.69,-3.62,'Folded bedspread','The covers are folded back. A stripe of window dust runs across the fabric.'),
+   note(1.54,2.35,'Kitchen table','One bowl is turned up to catch the dust; the others were put away.'),
+   supply(-3.14,3.04,'water_bottle','Water bottle',0,.35),
   ],
  },
  [office]:{
-  ...base('Downtown records office',5.2,0xc0ccd0),irx:5.0,irz:5.0,
-  key:[0xa8c5db,.84,2.1,4.35,-3.2],acc:[0xa49077,.16,-3,2,1.5],
+  ...base('Downtown records office',S,0xcad1c8),
+  key:[0xbac9cc,.84,2.1,4.35,-3.2],acc:[0xb0a48f,.16,-3,2,1.5],
   items:[
-   ...floor('depot_s_floor_panel',5.2),
-   wall('booth_s_right_wall_bulletin',-2.6,-5.2,true),wall('booth_s_right_wall_ajar',2.6,-5.2,true),
-   wall('booth_s_left_wall_service',-5.2,-2.6,true),wall('booth_s_left_wall_service',-5.2,2.6,true),
-   prop('booth_p_guard_desk',2.76,-.58,3.38,[1.03,.71]),
-   prop('desk_phone',2.8,-.78,.75,null,.88),
-   prop('papers_loose',2.48,-.36,.85,null,.89),
-   prop('office_chair_ne',3.1,-1.89,1.14,[.38,.39]),
-   prop('booth_p_guard_desk',-2.74,-2.36,3.18,[.99,.72]),
-   prop('binder_stack',-2.81,-2.24,.64,null,.9),
-   prop('cabinet_wood_sw_open',-4.1,.47,1.79,[.58,.60]),
-   prop('bench_wood_se',-3.20,3.04,2.02,[.83,.46]),
+   ...shell(3,3,'school_floor','hospital',[1]),
+   // desk_phone is a complete authored desk with phone, ledger and shelf,
+   // not a tiny loose telephone. Place it at full furniture scale.
+   prop('desk_phone',2.77,-3.9,3.86,[2.03,.965]),
+   prop('office_chair_nw',2.88,-2.10,1.26,[.41,.43]),
+   prop('booth_p_guard_desk',-4.17,-.43,3.24,[.675,1.26]),
+   prop('filing_cabinet',-4.48,-4.0,1.42,[.55,.58]),
+   prop('shelf_archive',-4.45,2.45,1.86,[.64,.76]),
+   prop('bench_wood_se',3.24,3.55,2.06,[.82,.47]),
   ],
   io:[
-    note(1.27,-.44,'Telephone','The cable runs beneath the desk. It has been pulled out of its socket.'),
-    note(-1.22,-2.24,'Water-stained files','The top few pages curled in the damp. Most of the writing ran into the paper.'),
-    note(-3.16,1.08,'Filing cabinet','The bottom drawer has rusted shut. There is nothing inside the open one.'),
+    note(.12,-3.90,'Telephone','The cable runs beneath the desk. It has been pulled out of its socket.'),
+    note(-2.95,-.43,'Water-stained files','The top few pages curled in the damp. Most of the writing ran into the paper.'),
+    note(-3.45,-4.0,'Filing cabinet','The bottom drawer has rusted shut. There is nothing inside the open one.'),
   ],
  },
 };
 
 export const CITY_INTERIOR_ENV=Object.entries(CITY_INTERIORS).map(([id,r])=>({
  id,name:r.name,roofKind:id===flat?'wood':'concrete',baseOpenness:.18,
- windows:[{pos:[id===flat?-1.8:2.2,2.18,-r.flatFloor+.08],size:[1.65,1.16],facing:[0,0,-1],
+ // The flat has a card-mounted window on its solid wallpaper; modular
+ // shop/office tiles already contain the window and need no duplicate card.
+ windows:[{pos:[id===flat?2.2:0,id===flat?2.18:2.39,-(id===flat?5.54:S*1.5)+.08],size:id===flat?[1.65,1.16]:[1.93,1.64],facing:[0,0,-1],
  kind:'glass',hasGlass:true,card:id===flat,cardStyle:id===flat?'wood':'industrial'}],
  leaks:[],door:{pos:[r.exit[0],0,r.exit[1]],facing:[0,0,1],exterior:true,ajar:.12},
 }));

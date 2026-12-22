@@ -16,7 +16,9 @@ import { CABIN } from './rain_cabin.js';
 import { inQuarters } from './interiors_hub_layout.js';
 import {citySearchDestinations} from './story/city_search.js';
 import {CITY_UNDERGROUND_ID,CITY_COLLAPSE,shouldFallInCity,undergroundRestore} from './city_underground.js';
-import {CAVE_LAYOUT,caveRouteToExit,moveCavePlayer,caveCanStand} from './cave_layout.js';
+import {CAVE_LAYOUT,CAVE_FUNGI,caveRouteToExit,moveCavePlayer,caveCanStand} from './cave_layout.js';
+import {caveFloorHeight} from './cave_terrain.js';
+import {caveRevealFrame,caveRevealWeight,caveCinematicPose,canRevealCavern,CAVE_REVEAL_DURATION} from './cave_camera.js';
 import {isCityInterior,CITY_INTERIOR_DOORS,cityInteriorDoor,cityInteriorRestore} from './city_interiors.js';
 import { createInteractionFocus } from './interaction_focus.js';
 import { createEmissionMap } from '../env/emission.js';
@@ -1288,9 +1290,21 @@ function startStoryReaction(){
  reactionAt=performance.now();ambientBeat('erina');
  if(!muted&&VOL_BUS.music>0)playReactionTension(AC,aud.music,null);
 }
-let caveRevealZoom=0;
+let caveRevealZoom=0,caveShot=-1,caveShotPose=null;
+const caveCut=document.createElement('div');caveCut.style.cssText='position:fixed;inset:0;background:#05070a;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(caveCut);
+const heroFungus=CAVE_FUNGI.find(f=>f.kind==='tower');
+function advanceCaveReveal(dt){
+ if(!caveCamera||calm||!setCfg.fxSway||busy||open||G.open||isFainted()){caveShot=-1;caveShotPose=null;caveCut.style.opacity=0;return;}
+ if(caveShot<0){
+  if(!G.story.S.flags.cavePanoramaSeen&&canRevealCavern(P.x-IX,P.z-IZ)){
+    G.story.flag('cavePanoramaSeen');G.mark();ambientBeat('mushroomReveal');
+    caveShot=0;P.vx=P.vz=0;P.hx=1;P.hz=0;caveShotPose=caveCinematicPose(P.x-IX,P.z-IZ,heroFungus);
+  }
+ }else{caveShot+=dt;if(caveShot>=CAVE_REVEAL_DURATION){caveShot=-1;caveShotPose=null;}}
+ caveCut.style.opacity=caveRevealFrame(caveShot).veil;
+}
 function frameMeeting(dt){
- if(caveCamera){const target=sm(27,39,P.x-IX)*(1-sm(0,12,Math.abs(P.z-IZ+4)));caveRevealZoom+=(target-caveRevealZoom)*Math.min(1,dt*2.2);cam.zoom=1-.18*caveRevealZoom;cam.updateProjectionMatrix();return;}
+ if(caveCamera){const target=caveRevealWeight(P.x-IX,P.z-IZ);caveRevealZoom+=(target-caveRevealZoom)*(1-Math.exp(-2.2*dt));cam.zoom=1-(innerWidth<innerHeight?.28:.48)*caveRevealZoom;cam.updateProjectionMatrix();return;}
  if(caveRevealZoom>0){caveRevealZoom=0;cam.zoom=1;cam.updateProjectionMatrix();}
  const previous=animalFrame, previousReaction=reactionFrame;
  reactionFrame=calm||!setCfg.fxSway||busy||open||G.open?0:reactionWeight((performance.now()-reactionAt)/1000);
@@ -1311,12 +1325,17 @@ function frameMeeting(dt){
 }
 const meetingCenter=new T.Vector3(), reactionCenter=new T.Vector3();
 function aim(){ // the isometric camera, a low perspective look south over the water, or one of the overlook's two shots
+ if(caveCamera&&caveShotPose&&caveRevealFrame(caveShot).perspective){
+   const q=caveShotPose;camAz=q.azimuth;cam.position.set(IX+q.position.x,q.position.y,IZ+q.position.z);tgt.set(IX+q.target.x,q.target.y,IZ+q.target.z);cam.lookAt(tgt);
+   cam.userData.sea=true;pv.far=300;pv.fov=q.fov;pv.aspect=innerWidth/innerHeight;pv.zoom=1;pv.updateProjectionMatrix();cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert();return;
+ }
  if(lowCamera(MAP)&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
- tgt.set(cp.x,0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
+ tgt.set(cp.x,caveCamera?5.6*caveRevealZoom:0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
+ if(caveCamera&&caveRevealZoom>0)tgt.lerp(look.set(IX+heroFungus.x,5.6*caveRevealZoom,IZ+heroFungus.z),.18*caveRevealZoom);
  if(animalFrame)tgt.lerp(meetingCenter,animalFrame);
  if(reactionFrame)tgt.lerp(reactionCenter.set(P.x,PH*.36,P.z),reactionFrame*.65);
- const D=mix(OFF.length(),29),el=mix(Math.atan(Math.SQRT1_2),.075),h=Math.cos(el)*D;
+ const D=mix(OFF.length()+(caveCamera?25*caveRevealZoom:0),29),el=mix(Math.atan(Math.SQRT1_2),.075),h=Math.cos(el)*D;
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
  perspective()}
@@ -1369,7 +1388,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
  if((open||G.open||busy||isFainted())&&(P.rollUntil>clock||P.swingUntil>clock||MELEE.phase!=='idle'))clearCombatActions();
  const rolling=clock<P.rollUntil;
- if(!rope&&!rolling&&!open&&!G.open&&!busy&&!isFainted()){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
+ if(!rope&&!rolling&&!open&&!G.open&&!busy&&!isFainted()&&caveShot<0){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
  const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
  if(ix||iz||rolling||rope||busy||P.swingUntil>clock){motion=null;approach=null}
@@ -1378,7 +1397,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(stepToPet)[ix,iz]=stepToPet;
  const il=Math.hypot(ix,iz),committed=normalCityCombat()&&['windup','active','recovery'].includes(MELEE.phase);
  if(il){ix/=il;iz/=il;P.resting=false;if(!committed){P.hx=ix;P.hz=iz}}
- if(il||motion||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
+ if(il||motion||view>0||inView||caveShot>=0){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
  const wantRun=keyDown('run')&&!G.sneak&&il>0&&(!normalCityCombat()||MELEE.phase==='idle');
  const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
  if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul*proficiency.recovery(1));   // hungry, thirsty or cold: breath comes back slower
@@ -1456,7 +1475,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1497,7 +1516,7 @@ function anim(dt,t){
  const low=view>0;ps.material=low?cmat:pmat;if(low){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2,P.z);EXP_FX.update(dt,ENV.wind);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS,IS,1);pL.position.set(P.x,2+(caveCamera?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
@@ -1550,7 +1569,7 @@ function anim(dt,t){
  else if(P.faintUntil){P.faintUntil=0;if(!dip)veil.style.opacity=0;}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  aud.score?.update(G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
- frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
+ advanceCaveReveal(dt);frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
  updateSunFlare(pu.uSunFlare.value,{env:ENV,cam,view,outdoors:outd,hang,reduced:calm||!setCfg.fxSway||!setCfg.fxFlash||!!CINE,halos:setCfg.qHalos,quality:setCfg.qWeather});

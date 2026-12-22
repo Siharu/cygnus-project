@@ -22,12 +22,24 @@ rect(24,-14,32,-4); rect(22,-8,30,-2);
 rect(30,-14,36,2); rect(34,-12,50,4); rect(36,-16,46,-12);
 rect(38,4,46,8); rect(48,-10,52,2); rect(54,-6,54,0);
 rect(32,-12,32,0); rect(48,4,50,6);
+// Beyond the surviving low shelf, the terminal volume opens right to its
+// scalloped rim. All existing passages and save coordinates stay on the floor.
+rect(38,-18,96,12);
+rect(42,-26,92,18);
+rect(48,-30,88,-26);
+rect(54,-34,78,-30);
+rect(82,-32,88,-28);
+rect(96,-14,100,8);
+rect(92,10,96,16);
+rect(50,18,84,22);
+rect(56,22,72,24);
+rect(80,20,88,24);
 
 export const CAVE_CHAMBERS=Object.freeze([
   {id:'gallery',x:-10,z:-16,title:'Limestone gallery',floor:'dry'},
   {id:'seep',x:-26,z:-14,title:'Western seep',floor:'damp'},
   {id:'grotto',x:18,z:-23,title:'Glass-cup grotto',floor:'wet'},
-  {id:'canopy',x:40,z:-8,title:'Dripping mycelium cavern',floor:'loam',bounds:{x0:29,x1:55,z0:-17,z1:9}},
+  {id:'canopy',x:63,z:-10.5,title:'Dripping mycelium cavern',floor:'loam',bounds:{x0:33,x1:101,z0:-35,z1:25}},
 ]);
 const floorTiles=[...tiles.values()];
 const bounds={
@@ -45,8 +57,10 @@ export const CAVE_FUNGI=Object.freeze([
   {id:'coral',x:-18,z:-26,kind:'coral',size:1.15,inspect:{x:-16,z:-26.3},title:'Pale coral fungi',note:'Pale branches keep close to the thin seam of running water.'},
   {id:'cups',x:18,z:-26,kind:'cups',size:1.1,inspect:{x:17,z:-24.5},title:'Glass-cup fungi',note:'Each translucent cup holds a bead of water.'},
   {id:'veil',x:21,z:-19,kind:'veil',size:1.0,inspect:{x:20.2,z:-20.5},title:'Threadveil mushrooms',note:'Fine threads are stretched across the little bell-shaped caps.'},
-  {id:'tower',x:42,z:-4.7,kind:'tower',size:7.6,inspect:{x:38.9,z:-6.7},title:'Giant mushroom',note:'Pale gills fan out above my head. Water beads along the rim and falls into the dark beyond it.'},
-  {id:'satellites',x:49,z:-10,kind:'ink',size:1.3,inspect:{x:47.5,z:-8.6},title:'Inkcaps below the canopy',note:'Small caps have taken root at the edge of the older mycelium.'},
+  {id:'tower',x:69,z:-7,kind:'tower',size:22.5,inspect:{x:63.5,z:-9},title:'Giant mushroom',note:'Pale gills fan out above my head. Water beads along the rim and falls into the dark beyond it.'},
+  {id:'spire-north',x:81,z:-22,kind:'spire',size:8.6,inspect:{x:78.5,z:-20},title:'Violet fruiting body',note:'A smaller crown bends toward the oldest growth; its light follows a moment later.'},
+  {id:'spire-south',x:80,z:8,kind:'spire',size:6.7,inspect:{x:77.5,z:9.5},title:'Bent fungal spire',note:'A tall, twisted stem rises out of the wet rock.'},
+  {id:'satellites',x:78,z:-22,kind:'ink',size:2.2,inspect:{x:76,z:-20.7},title:'Inkcaps below the canopy',note:'Small caps have taken root at the edge of the older mycelium.'},
 ]);
 const occupied=(x,z)=>tiles.has(key(Math.floor((x+1)/2)*2,Math.floor((z+1)/2)*2));
 export function caveWalkable(x,z,pad=0){
@@ -65,7 +79,7 @@ export function caveWallEdges(){
  }
  return out;
 }
-export const CAVE_SOLIDS=Object.freeze(CAVE_FUNGI.filter(f=>f.kind==='tower').flatMap(f=>[{x:f.x,z:f.z,r:1.45},{x:f.x-.77,z:f.z+.57,r:.68}]));
+export const CAVE_SOLIDS=Object.freeze([{x:58,z:-23,r:2.2},{x:90,z:13,r:2.3},{x:91,z:-21,r:1.7},{x:81,z:-22,r:1.2},{x:80,z:8,r:1.0},...CAVE_FUNGI.filter(f=>f.kind==='tower').flatMap(f=>[{x:f.x,z:f.z,r:3.25},...[.15,1.58,2.84,4.21,5.32].map(a=>({x:f.x+3.65*Math.cos(a),z:f.z+3.65*Math.sin(a),r:1.2}))])]);
 export function caveCanStand(x,z,pad=.36){
  return caveWalkable(x,z,pad)&&!CAVE_SOLIDS.some(s=>Math.hypot(x-s.x,z-s.z)<s.r+pad);
 }
@@ -124,9 +138,14 @@ export const CAVE_DECOR=Object.freeze([
  {x:2,z:-17,kind:'pinheads',size:.75},{x:7,z:-23.4,kind:'veil',size:.82},
  {x:15.4,z:-26.7,kind:'cups',size:1.0},{x:20.6,z:-24.9,kind:'coral',size:.9},
  {x:22.2,z:-11,kind:'pinheads',size:1.2},{x:25.1,z:-12.9,kind:'veil',size:.95},
- {x:54.56,z:-5.3,kind:'shelf',size:1.1,angle:-Math.PI*.5,y:.5},
+ {x:100.56,z:-5.3,kind:'shelf',size:2.5,angle:-Math.PI*.5,y:1.25},
  {x:24.1,z:-5.7,kind:'cups',size:.85},{x:27.5,z:-3.6,kind:'pinheads',size:1.18},
  {x:36,z:-8.7,kind:'pinheads',size:1.35},{x:44,z:.8,kind:'coral',size:1.22},
  {x:48.7,z:-5,kind:'cups',size:.92},{x:39.5,z:-13.7,kind:'veil',size:1.13},
  {x:49.7,z:4.9,kind:'mycelium',size:1.18},{x:44.7,z:7.1,kind:'pinheads',size:.88},
+ {x:86,z:-20,kind:'cups',size:2.15},{x:87,z:10,kind:'veil',size:2.75},
+ {x:82,z:13,kind:'mycelium',size:3.5},{x:92,z:2.5,kind:'coral',size:2.3},
+ {x:57,z:16.2,kind:'ink',size:1.8},{x:46,z:12,kind:'pinheads',size:1.35},
+ {x:55,z:-23.5,kind:'coral',size:2.4},{x:62.5,z:-28,kind:'veil',size:2.0},
+ {x:70,z:20,kind:'cups',size:1.7},{x:56,z:-15,kind:'mycelium',size:2.7},
 ].filter(f=>caveWalkable(f.x,f.z,.10)&&caveCanStand(f.x,f.z,.05)).map(f=>({...f,decorative:true})));

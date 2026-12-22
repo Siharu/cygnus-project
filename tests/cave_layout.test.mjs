@@ -35,3 +35,14 @@ test('substepped movement cannot tunnel through cave walls or the giant stem',()
  o={x:1000+x-3,z:1000+z};moveCavePlayer(o,8,0,1000,1000);
  assert.ok(o.x<1000+x-1.4);
 });
+test('the terminal cavern expands well past the preserved approach',()=>{
+ const big=CAVE_CHAMBERS.find(c=>c.id==='canopy'), h=CAVE_FUNGI.find(f=>f.kind==='tower');
+ assert.ok(big.bounds.x1-big.bounds.x0>=65);
+ assert.ok(big.bounds.z1-big.bounds.z0>=55);
+ assert.ok(h.size>=20);
+ assert.ok(caveCanStand(52,-9,.4));
+ assert.ok(caveCanStand(h.inspect.x,h.inspect.z,.4));
+ assert.ok(caveCanStand(42,-7,.4),'old viewing positions remain safe');
+ for(const [x,z] of [[57,-15],[83,-19],[87,10],[50,14],[92,-9]])
+  assert.ok(caveCanStand(x,z,1.25),`spacious peripheral lane at ${x},${z}`);
+});

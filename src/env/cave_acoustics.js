@@ -15,7 +15,9 @@ function field(x,z){
  }
  return {x,z,steps,next,start};
 }
-const sources=[['seep',10.5,.48,.46,.022],['grotto',13,.70,.70,.028],['canopy',28,.55,.96,.026]].map(([id,range,rate,tail,gain])=>{const c=CAVE_CHAMBERS.find(v=>v.id===id);return c?{id,range,rate,tail,gain,...field(c.x,c.z)}:null;}).filter(Boolean);
+const sources=[['seep',10.5,.48,.46,.022],['grotto',13,.70,.70,.028],['canopy',33,.46,.96,.023]].map(([id,range,rate,tail,gain])=>{const c=CAVE_CHAMBERS.find(v=>v.id===id);return c?{id,range,rate,tail,gain,...field(c.x,c.z)}:null;}).filter(Boolean);
+// A separate ceiling seep is audible only along connected open floor.
+sources.push({id:'canopy-aperture',range:26,rate:.58,tail:1,gain:.027,...field(83,-19)});
 const entrance=field(...CAVE_LAYOUT.entrance);
 const clamp=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;
 const smooth=x=>{const t=clamp(x);return t*t*(3-2*t);};

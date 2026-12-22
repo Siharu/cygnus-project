@@ -1,7 +1,6 @@
 // ===== soft contact shadows under standing furniture in the interiors =====
-// A flat patch on the floor, sized from the piece's solid footprint (or its drawn width). It is drawn after the
-// floor and rugs and before the walls and furniture, so it can never darken a sprite: kept in the opaque pass
-// (transparent, ordered by renderOrder).
+// A flat patch on the floor, sized from the piece's solid footprint (or its drawn width). The transparent shadow sits just above the floor and depth-tests solid furniture
+// so the darkening cannot overlay the furniture itself.
 const SKIP = /stair|rug|floor|cable|power_strip|door|window|vine|ladder|beam/;
 let tex = null;
 function texture(T) {
@@ -15,8 +14,8 @@ function texture(T) {
 }
 export function contactShadow(T, group, it, def) {
   if (it.layer || it.y || SKIP.test(it.k)) return null;
-  const s = it.scale || 1, [rx, rz] = it.solid || [def.W * s * .22, def.W * s * .22];
-  const m = new T.Mesh(new T.PlaneGeometry(rx * 2.6, rz * 2.6), new T.MeshBasicMaterial({ map: texture(T), transparent: true, opacity: .5, depthTest: false, depthWrite: false, fog: false }));
+  const s = it.scale || 1, W=it.W || def.W, [rx, rz] = it.solid || [W * s * .22, W * s * .22];
+  const m = new T.Mesh(new T.PlaneGeometry(rx * 2.6, rz * 2.6), new T.MeshBasicMaterial({ map: texture(T), transparent: true, opacity: .5, depthTest: true, depthWrite: false, fog: false }));
   m.rotation.x = -Math.PI / 2; m.position.set(it.x, .02, it.z); m.renderOrder = -8;
   group.add(m); return m;
 }

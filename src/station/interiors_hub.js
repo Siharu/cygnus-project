@@ -11,7 +11,7 @@ import { HUB, hubAssetPath } from './interiors_hub_layout.js';
 import {isCityInterior} from './city_interiors.js';
 import {CITY_UNDERGROUND_ID} from './city_underground.js';
 import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,CAVE_DECOR} from './cave_layout.js';
-import {buildCaveTerrain} from './cave_terrain.js';
+import {buildCaveTerrain,caveFloorHeight} from './cave_terrain.js';
 import {buildCaveFungi} from './cave_fungi.js';
 import { isBaseInterior } from './base_interiors_layout.js';
 import { createBaseIndoorRain } from './base_room_rain.js';
@@ -107,7 +107,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       // shared edges so grain, gaps and lighting meet at the exact same texel.
       if (boards) {
         for (const [i,[x,z]] of [[-1,-1],[1,-1],[1,1],[-1,1]].entries()) {
-          const u = it.x === 0 ? -x : x, v = it.z > 0 ? -z : z;
+          const u = (it.x === 0 || Math.abs(it.x-size/2)<.001) ? -x : x, v = it.z > 0 ? -z : z;
           uv.setXY(i, (153 + 67*(u-v))/307, 1-(82 + 35*(u+v))/176);
         }
       } else corners(m.map.image).forEach((p, i) => uv.setXY(i, p[0], p[1]));
@@ -154,7 +154,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
     if(id===CITY_UNDERGROUND_ID){
       e.terrain=buildCaveTerrain(T,g,CAVE_LAYOUT,IM);
-      e.underground=buildCaveFungi(T,g,[...CAVE_FUNGI,...CAVE_DECOR]);
+      e.underground=buildCaveFungi(T,g,[...CAVE_FUNGI,...CAVE_DECOR].map(f=>({...f,groundY:caveFloorHeight(f.x,f.z)})),caveFloorHeight);
       e.underground.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
       for(const o of CAVE_SOLIDS)e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.r,rz:o.r});
     }
@@ -205,10 +205,10 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
         { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
       ];
     },
-    update(t, imood, flags, player, rainEffects=true,reducedMotion=false) {
+    update(t, imood, flags, player, rainEffects=true,reducedMotion=false,view={}) {
       if (!cur) return;
       const e = room(cur);
-      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p,imood?.env?.quality?.tier??1,imood?.env);e.underground.update(t,p,e.terrain?.pathDistance,reducedMotion);}
+      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p,imood?.env?.quality?.tier??1,imood?.env,view);e.underground.update(t,p,e.terrain?.pathDistance,reducedMotion);}
       for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
         const show=stockKey?(flags?.[stockKey]||0)<stockBefore:!!flags?.[flag];
         sprite.visible = show && !!sprite.material.map.image;
