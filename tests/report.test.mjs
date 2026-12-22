@@ -7,7 +7,7 @@ const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base6
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
 const content = url(read('content.js'));
 const C = await import(content);
-const core = await import(url(read('core.js').replace("'./content.js'", JSON.stringify(content))));
+const core = await import(url(read('core.js').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
 const run = (s, sec) => { for (let i = 0; i < sec * 2; i++) s.tick(.5); };
 const F = (o = {}) => ({ count: 'one', where: 'city', did: 'still', sense: 'seen', away: 'hid', ...o });
 const asked = st => st.S.msgs.filter(m => m.dir === 'in' && /^husk_q_[a-z]+(#|$)/.test(m.id));

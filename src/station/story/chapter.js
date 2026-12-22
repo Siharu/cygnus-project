@@ -110,15 +110,13 @@ export function homeAction(story, api, name) {
       api.sfx('click', .6);
       api.say('Cottage door', f.bolted ? 'I slide the bolt across. Safe to sleep.' : 'I draw back the bolt.');
       break;
+    // Real stove and water-tower interactions are routed to the finite resource
+    // actions in game.js. This fallback must never refill survival meters for free.
     case 'Stove':
-      vit.food = 1;
-      story.flag('meal');
-      api.say('Stove', 'A hot meal. I set two small bowls aside.');
+      api.say('Stove', 'I need food from my bag before making a meal.');
       break;
     case 'Pump station':
-      vit.water = 1;
-      story.flag('waterStored');
-      api.say('Pump', 'The line runs clear. I fill my bottle and a spare canister.');
+      api.say('Pump', 'The bottle-filling valve uses a limited drinking-water reserve.');
       break;
     case 'Diesel generator':
       story.flag('backup');

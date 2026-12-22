@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
 const contentUrl = url(read('content.js'));
-const coreUrl = url(read('core.js').replace("'./content.js'", JSON.stringify(contentUrl)));
+const coreUrl = url(read('core.js').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(contentUrl)));
 const controlsUrl = url(read('controls.js').replace("'./core.js'", JSON.stringify(coreUrl)));
 const settingsUiUrl = url(
   read('settings_ui.js')

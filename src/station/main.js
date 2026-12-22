@@ -19,7 +19,7 @@ import { createStationFences, clearScenery } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
 import { createAtmosFx } from './atmos_fx.js';
 import { installTouch } from './touch.js';
-import { drainVitals, exhaustion } from './vitals.js';
+import { stepSurvival, exhaustion } from './vitals.js';
 import { createGrass, MEADOW } from './grassland.js';
 import { createBuildingInterior } from './interiors_hub.js';
 import { HUB } from './interiors_hub_layout.js';
@@ -627,8 +627,23 @@ function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had
  if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
  if(!had)gesture(q,p.y>0?'reach':'gather');
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
+const isFainted=()=>clock<(P.faintUntil||0);
+const worldClockRuns=()=>st===1&&!open&&!G.open&&!busy&&!CINE&&!isFainted();
+function survivalClock(hours,hourChanged){
+ if(!(hours>0))return;
+ const v=G.story.S.vit;
+ const result=stepSurvival(v,hours,{canFaint:!(MAP===3&&CLIFF?.climb)});
+ if(hourChanged||result.warn.length)G.mark();
+ if(result.faint.length){
+  P.faintUntil=clock+4;P.resting=true;P.vx=P.vz=0;P.swingUntil=P.rollUntil=-99;
+  motion=null;approach=null;near=null;
+  v.hp=Math.min(70,v.hp??100);v.wound||='Exhausted';
+  G.mark();
+  toast(result.faint.includes('water')?'I passed out from thirst.':'I passed out from hunger.');
+ }else if(result.warn.includes('food'))toast('Drifter: I am losing energy.');
+ else if(result.warn.includes('water'))toast('My mouth is dry.');
+}
 function vitTick(dt){const VIT=G.story.S.vit;
- for(const k of drainVitals(VIT,dt,G.obsedia.drain))toast(k=='food'?'Your stomach is empty. There was food in the station.':'Your mouth is dry. There were drinks in the station.');
  tickExposureVitals(VIT,ENV,dt,{P,resting:P.resting,drain:G.obsedia.drain,active:st==1&&!open&&!G.open&&!busy,calm:calm||!setCfg.fxSway,elev:IN<0?(MAP==1&&FST?FST.elev(P.x,P.z):hill()?hill().elev(P.x,P.z):0):0,PH,IS:IN>=0?1.4:1,fx:EXP_FX,toast,sneeze:()=>sneezeSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,live:()=>!muted&&st==1}),msgEl:$('msg')});
  // soft survival consequences (no death; respects calm/reduced effects)
  const ex=exhaustion(VIT);
@@ -886,7 +901,7 @@ function pryCrate(q){
  toast(got.length?'Pried open with the crowbar: '+got.join(', ')+'.':'Pried open — bag is full.');
 }
 function startReleasedSwing(rel){
- if(!rel)return;
+ if(!rel||isFainted())return;
  P.swingWindup=rel.spec.windup;P.swingStart=clock;P.swingUntil=clock+(rel.tier==='heavy'?.92:.62);P.resting=false;
  const cb=hasCrowbar();
  SND.swingSfx(cb);
@@ -896,7 +911,7 @@ function startReleasedSwing(rel){
  }
 }
 function doSwing(){
- if(st!=1||open||G?.open||busy||clock<P.rollUntil)return;
+ if(st!=1||open||G?.open||busy||clock<P.rollUntil||isFainted())return;
  const cb=hasCrowbar();
  if(beginCharge(MELEE,cb)&&!cb){startReleasedSwing(releaseCharge(MELEE));}
 }
@@ -909,13 +924,14 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open||approach)return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
+function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
  if(open){closeP();return}if(!near)return;
  if(near.pal)return palMenu(near.pal);
- const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+ const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
+ if(isFainted())return;
  if(st!=1||open||G?.open||busy||IN>=0||!lowCamera(MAP)||(MAP==3&&CLIFF&&CLIFF.climb))return;
  if(!PSPR.has('rolling')||clock<P.rollUntil+.35)return;
  if(!cancelToRoll(MELEE))return;
@@ -931,7 +947,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(!e.repeat)doSwing()}
  if(codeMatches(e.code,keyBind('roll')||'KeyV')&&!e.repeat)tryRoll();
  if(e.code=='KeyL'&&!e.repeat)toggleLamp();
- if(codeMatches(e.code,keyBind('rest')||'KeyR')&&st==1&&!open&&!e.repeat){P.resting=!P.resting;P.vx=0;P.vz=0}
+ if(codeMatches(e.code,keyBind('rest')||'KeyR')&&st==1&&!open&&!e.repeat&&!isFainted()){P.resting=!P.resting;P.vx=0;P.vz=0}
  if(codeMatches(e.code,keyBind('compass')||'KeyN')&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
  if(codeMatches(e.code,keyBind('help')||'KeyH')&&!e.repeat)help();
  if(codeMatches(e.code,keyBind('log')||'Tab')){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}
@@ -1206,7 +1222,7 @@ const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
  const rolling=clock<P.rollUntil;
- if(!rope&&!rolling&&!open&&!G.open&&!busy){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
+ if(!rope&&!rolling&&!open&&!G.open&&!busy&&!isFainted()){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
  const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
  if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
  if(ix||iz||rolling||rope||busy||P.swingUntil>clock){motion=null;approach=null}
@@ -1260,7 +1276,10 @@ function anim(dt,t){
   persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
  // the 24h clock waits for the player: it stays at the opening dusk through the title screen and the arrival cinematic
- TOD.update(CINE?0:dt,WX);
+ const oldHour=TOD.day*24+TOD.hour;
+ TOD.update(worldClockRuns()?dt:0,WX);
+ const newHour=TOD.day*24+TOD.hour;
+ survivalClock(newHour-oldHour,Math.floor(newHour)!==Math.floor(oldHour));
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg});
  updateGroundAir(T,st===1&&G.ui.screen!=='map'?dt:0,ENV,MAP);
  steps.update(st===1?dt:0,MAP,IN);
@@ -1365,6 +1384,8 @@ function anim(dt,t){
  if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
+ if(isFainted())veil.style.opacity=+setCfg.fxSway*.92*Math.min(1,(P.faintUntil-clock)*1.8,(4-P.faintUntil+clock)*2.8);
+ else if(P.faintUntil){P.faintUntil=0;if(!dip)veil.style.opacity=0;}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
@@ -1549,7 +1570,7 @@ function anim(dt,t){
   m.s.material.color.setRGB(Math.min(1.4,mr),Math.min(1.4,mg),Math.min(1.4,mb));
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
- state:()=>({started:st==1,busy,map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
+ state:()=>({started:st==1,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
  prompt(title,text,label,action){
   this.say(title,text);
@@ -1561,6 +1582,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  say:(n,text,shift)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
  if(shift){const art=picture(shift).c;art.className='shift-item';el.querySelector('p').before(art)}
  $('wp-close').onclick=closeP},
+ resourceGesture:(q,action)=>gesture(q,action),
  consume:action=>{
    gesture(P,action);
    sfx(action==='drink'?'splash':'rustle',.3);

@@ -136,6 +136,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint, e.mats); else {
         const sprite = mkSprite(g, it, r.tint, e.byId, e.mats);
         if (it.flag) e.changes.push({ sprite, flag: it.flag });
+        if (it.stockKey) e.changes.push({sprite,stockKey:it.stockKey,stockBefore:it.stockBefore});
         if (it.k === 'cottage_p_table') e.dress = dressCottage(T, g, sprite);
       }
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
@@ -188,8 +189,9 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
     update(t, imood, flags, player) {
       if (!cur) return;
       const e = room(cur);
-      for (const { sprite, flag } of e.changes) {
-        sprite.visible = !!flags?.[flag] && !!sprite.material.map.image;
+      for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
+        const show=stockKey?(flags?.[stockKey]||0)<stockBefore:!!flags?.[flag];
+        sprite.visible = show && !!sprite.material.map.image;
         if (sprite.userData.shadow) sprite.userData.shadow.visible = sprite.visible;
       }
       const env = imood && imood.env;

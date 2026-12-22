@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
 const content = url(read('content.js'));
-const core = await import(url(read('core.js').replace("'./content.js'", JSON.stringify(content))));
+const core = await import(url(read('core.js').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
 const run = (s, sec) => { for (let i = 0; i < sec * 2; i++) s.tick(.5); };
 
 test('the first named thread is the Unknown Man (m3); the styles are open, selective and silent', () => {

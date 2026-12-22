@@ -1,4 +1,5 @@
 // ===== STORY CORE — state, rules and saves. No DOM, no Three.js (tested with node).
+import { normalizeSurvival, restoreSurvival } from '../vitals.js';
 import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS, SUBJECTS, FORUM, huskText, visibleThreads, onlineOperators } from './content.js';
 
 export const SAVE_VERSION = 4, BUILD = 'act1-2026.11.30';
@@ -16,6 +17,8 @@ export const pagesUsed = notes => r6(notes.reduce((a, n) => a + (Number.isFinite
 export const bookState = S => { const used = pagesUsed(S.notes); return { total: BOOK_PAGES, own: OWN_PAGES, notePages: NOTE_PAGES, used, left: Math.max(0, r6(NOTE_PAGES - used)), full: used >= NOTE_PAGES }; };
 export const BAG_SLOTS = 12, STACK = 5, SLOTS = ['slot1', 'slot2', 'slot3'];
 export const BIMO_EXP_AREAS = ['meadow', 'silvan', 'overlook', 'city'];
+// Packed rations and sealed drinks do not respawn. A cleared area can still be scouted.
+export const BIMO_SCAVENGE_TRIPS = 2;
 export const BIMO_SCAVENGE_POOL = [
   { id: 'tinned_food', n: 'Tinned food', cat: 'Supplies', d: 'Dented tin brought back by Bimo.', use: { food: 0.32, water: 0 } },
   { id: 'snack_bar', n: 'Ration bar', cat: 'Supplies', d: 'Foil-wrapped bar, dry and intact.', use: { food: 0.24, water: 0 } },
@@ -169,6 +172,8 @@ export function ensureV4(s) {
     ...(Number.isFinite(v.coldExposure) && v.coldExposure > 0 ? { coldExposure: v.coldExposure } : {}),
     ...(Number.isFinite(v.coldRest) && v.coldRest > 0 ? { coldRest: c01(v.coldRest, 0) } : {}),
     ...(warn ? { warn } : {}),
+    // Optional v4 fields: legacy saves begin at zero rather than inheriting an unknown fasting duration.
+    ...(v.survival ? { survival: normalizeSurvival(v.survival) } : {}),
     ...(Number.isFinite(v.hp) ? { hp: Math.max(1, Math.min(100, v.hp)) } : {}),
     ...(Number.isFinite(v.hp) && v.hp < 100 &&
       ['Bruised', 'Sprained', 'Injured arm', 'Bleeding', 'Exhausted'].includes(v.wound)
@@ -309,7 +314,7 @@ export function createStory(state = fresh(), on = () => {}) {
     const i = S.bag.find(i => i.id === id), u = i && itemDef(i).use;
     if (!u) return null;
     const d = itemDef(i);
-    S.vit.food = Math.min(1, S.vit.food + (u.food || 0)); S.vit.water = Math.min(1, S.vit.water + (u.water || 0));
+    restoreSurvival(S.vit, u);
     removeItem(id); return d;
   }
 
@@ -341,13 +346,18 @@ export function createStory(state = fresh(), on = () => {}) {
     place(area, 'scouted', { source: 'Bimo (expedition — unverified)', dx: (rnd() - 0.5) * 9, dy: (rnd() - 0.5) * 9 });
     const foods = BIMO_SCAVENGE_POOL.filter(x => x.use.food > x.use.water);
     const drinks = BIMO_SCAVENGE_POOL.filter(x => x.use.water >= x.use.food);
-    const picks = [foods[Math.floor(rnd() * foods.length) % foods.length], drinks[Math.floor(rnd() * drinks.length) % drinks.length]];
+    const stockKey = 'bimoScavenge_' + area;
+    const used = Math.max(0, Math.floor(Number(S.flags[stockKey]) || 0));
+    const exhausted = used >= BIMO_SCAVENGE_TRIPS;
+    const picks = exhausted ? [] : [foods[Math.floor(rnd() * foods.length) % foods.length], drinks[Math.floor(rnd() * drinks.length) % drinks.length]];
     const found = [], dropped = [];
     for (const it of picks) {
       if (addItem(it.id, it)) found.push(it);
       else dropped.push(it);
     }
-    const itemsText = found.length ? found.map(x => x.n).join(' and ') : 'nothing the bag could hold';
+    // Each completed supply sweep clears a small cache. A repeat scout yields no fresh tins.
+    if (!exhausted) flag(stockKey, used + 1);
+    const itemsText = found.length ? found.map(x => x.n).join(' and ') : exhausted ? 'no supplies left to scavenge' : 'nothing the bag could hold';
     const mapText = (prevState === 'visited' || prevState === 'verified') ? 'No new ground beyond what I already saw.' : 'Marked an approximate route on the chart — needs verification on foot.';
     record({
       id: 'bimo-exp-' + Math.floor(S.play) + '-' + (++S.seq),
@@ -360,7 +370,7 @@ export function createStory(state = fresh(), on = () => {}) {
       threads: area === 'city' ? ['m2'] : [],
     });
     emit('companion');
-    return { area, placeName: info.n, found, dropped, prevState };
+    return { area, placeName: info.n, found, dropped, prevState, exhausted };
   }
   function depart() { if (!S.companion) return false; S.locked = true; return true; }
   function returnToBase() { S.locked = false; flushQueue(false); }

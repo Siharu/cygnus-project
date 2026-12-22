@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const brain = await import(url(readFileSync(new URL('../assets/companion/brain.js', import.meta.url), 'utf8')));
 const contentUrl = url(readFileSync(new URL('../src/station/story/content.js', import.meta.url), 'utf8'));
-const core = await import(url(readFileSync(new URL('../src/station/story/core.js', import.meta.url), 'utf8').replace("'./content.js'", JSON.stringify(contentUrl))));
+const core = await import(url(readFileSync(new URL('../src/station/story/core.js', import.meta.url), 'utf8').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(contentUrl))));
 
 function seeded(seed) {
   let a = seed >>> 0;
@@ -169,6 +169,25 @@ test('Bimo solo expedition scavenges supplies and updates chart as unverified sc
   assert.equal(st.sendBimoExpedition('meadow', 15).ok, true);
   st.completeBimoExpedition(seeded(8));
   assert.equal(st.placeState('meadow'), 'verified');
+});
+
+test('Bimo cannot turn repeat expeditions into an unlimited supply cache', () => {
+  let st = core.createStory();
+  st.S.done['OP-06'] = 10;
+  for (let i = 0; i < core.BIMO_SCAVENGE_TRIPS; i++) {
+    assert.equal(st.sendBimoExpedition('silvan').ok, true);
+    assert.equal(st.completeBimoExpedition(seeded(i + 1)).found.length, 2);
+  }
+  const saved = JSON.parse(JSON.stringify(st.S));
+  st = core.createStory(); st.load(saved);
+  const before = st.S.bag.reduce((n, item) => n + item.qty, 0);
+  assert.equal(st.sendBimoExpedition('silvan').ok, true);
+  const res = st.completeBimoExpedition(seeded(3));
+  assert.equal(res.exhausted, true);
+  assert.deepEqual(res.found, []);
+  assert.equal(st.S.bag.reduce((n, item) => n + item.qty, 0), before);
+  assert.equal(st.sendBimoExpedition('meadow').ok, true);
+  assert.equal(st.completeBimoExpedition(seeded(4)).found.length, 2);
 });
 
 for (const kind of ['shu','bimo']) test(kind+' seeks nearby cover during a storm',()=>{

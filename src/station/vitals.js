@@ -90,6 +90,52 @@ export function drainVitals(vit, dt, drain = 1) {
   return warn;
 }
 
+// In-game hours since the last actual intake, independent of the displayed
+// reserves. A small meal still breaks the fasting clock without filling it.
+export const FAINT_RETRY_HOURS = 6;
+export const SURVIVAL_HOURS = Object.freeze({ food: 7 * 24, water: 3 * 24 });
+export function normalizeSurvival(state) {
+  const out = {};
+  for (const k of ['food', 'water']) {
+    const h = state?.[k];
+    out[k] = {
+      hours: Number.isFinite(h?.hours) ? Math.max(0, Math.min(SURVIVAL_HOURS[k], h.hours)) : 0,
+      fainted: !!h?.fainted && h.hours >= SURVIVAL_HOURS[k],
+      sinceFaint: Number.isFinite(h?.sinceFaint) ? Math.max(0, Math.min(FAINT_RETRY_HOURS, h.sinceFaint)) : 0,
+    };
+  }
+  return out;
+}
+
+export function restoreSurvival(vit, intake) {
+  for (const k of ['food', 'water']) {
+    if (!(intake?.[k] > 0) || !Number.isFinite(intake[k])) continue;
+    vit[k] = clamp01((vit[k] || 0) + intake[k]);
+    (vit.survival ||= normalizeSurvival())[k] = { hours: 0, fainted: false, sinceFaint: 0 };
+    if (vit.warn) vit.warn[k] = 0;
+  }
+}
+
+export function stepSurvival(vit, hours, { canFaint = true } = {}) {
+  const events = { warn: [], faint: [] };
+  if (!(hours > 0) || !Number.isFinite(hours)) return events;
+  const survival = vit.survival ||= normalizeSurvival();
+  const flags = vit.warn ||= {};
+  for (const k of ['food', 'water']) {
+    const f = survival[k], limit = SURVIVAL_HOURS[k];
+    if (f.fainted) f.sinceFaint = Math.min(FAINT_RETRY_HOURS, (f.sinceFaint || 0) + hours);
+    f.hours = Math.min(limit, f.hours + hours);
+    vit[k] = clamp01((vit[k] || 0) - hours / limit);
+    if (vit[k] >= WARN_BELOW) flags[k] = 0;
+    else if (!flags[k]) { flags[k] = 1; events.warn.push(k); }
+    // Tolerance only compensates for fractional frame arithmetic.
+    if (canFaint && f.hours >= limit - 1e-8 && (!f.fainted || f.sinceFaint >= FAINT_RETRY_HOURS - 1e-8)) {
+      f.hours = limit; f.fainted = true; f.sinceFaint = 0; events.faint.push(k);
+    }
+  }
+  return events;
+}
+
 // 0 (fine) .. 1 (both empty): half from each stat, so both low is twice as heavy as one
 export function exhaustion(vit) {
   const crit = v => Math.max(0, Math.min(1, (CRIT_BELOW - v) / 0.1)) * 0.5;

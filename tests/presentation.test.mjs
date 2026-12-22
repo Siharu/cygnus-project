@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
 const content = url(read('content.js'));
-const link = f => url(read(f).replace("'./content.js'", JSON.stringify(content)));
+const link = f => url(read(f).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content)));
 const C = await import(content), core = await import(link('core.js')), F = await import(link('forum.js'));
 const R = await import(url(read('radio.js')));
 const stub = url('export const setWash=()=>{},createHelicopter=()=>0,createRotorAudio=()=>0;');

@@ -121,7 +121,7 @@ export const HUB = {
    io: [
     {dx:-3.83,dz:2.58,n:'Kitchen table',t:'n',note:'Two cups on the table. Both full. Both still warm.'},
     {dx:-5.93,dz:-2.47,n:'Opened cat food',t:'n',shift:'ration'},
-    {dx:-6.35,dz:-3.6,n:'Stove',t:'n',note:'The fire is banked to last the night. The kettle has not boiled dry.'},
+    {dx:-6.35,dz:-3.6,n:'Stove',t:'n',kind:'resource',resource:'stove',note:'The fire is banked to last the night. The kettle has not boiled dry.'},
     {dx:-6.45,dz:-.85,n:'Wardrobe',t:'n',note:'Coats still on their hangers. Nobody packed.'},
     {dx:-4.3,dz:-4,n:'Shelf radio',t:'n',note:'Switched on, turned low. Tuned to the station’s own channel.'},
     {quarters:'west',dx:.35,dz:-1.56,n:'Bed',t:'n',note:'Four beds. Three made up tight. One quilt pulled back at the corner.'},
@@ -208,7 +208,7 @@ export const HUB = {
     {"k":"wtower_p_electrical_panel","flip":true,"W":2.15,"y":1.05,"x":0.0,"z":-4.7},
    ],
    io: [
-    {"dx":3.08,"dz":-2.85,"n":"Pump station","t":"n","note":"Dry, but the gauge needle trembles as if water were moving somewhere above you."},
+    {"dx":3.08,"dz":-2.85,"n":"Pump station","t":"n","kind":"resource","resource":"tower","note":"The main line is dry. A separate drinking-water circuit still has pressure."},
     {"dx":-3.65,"dz":-1.69,"n":"Vertical ladder","t":"n","note":"The rungs are polished by hands. Recent hands."},
     {"dx":-0.41,"dz":4.38,"n":"Bucket and mop","t":"n","note":"The mop is wet."},
     {"dx":-3.05,"dz":0.0,"n":"Tank hatch","t":"n","note":"Something taps inside the tank. Slow. Even."},
@@ -296,10 +296,19 @@ export const HUB = {
     {"k":"depot_p_tool_chest","x":-7.02,"z":3.02,"flip":true,"solid":[.91,1.6]},
     {"k":"depot_p_engine_on_rolling","x":2.26,"z":.6,"solid":[1.39,1.39]},
     {"k":"depot_p_engine_hoist","x":-1.65,"z":1.1,"solid":[0.98,0.98]},
+    // The existing crate stack/pallet is the stockroom corner. Show native, edible
+    // ration props inside and beside an open case, with the packages disappearing
+    // in groups as the saved stock is taken.
+    {k:'box_card_open',x:5.5,z:3.3,W:1.45},
+    {k:'tinned_food',prop:true,x:5.25,z:3.15,y:.35,W:.68,stockKey:'stock:pantry:tinned_food',stockBefore:12},
+    {k:'tinned_food',prop:true,x:5.67,z:3.32,y:.36,W:.66,stockKey:'stock:pantry:tinned_food',stockBefore:6},
+    {k:'oat_crackers',prop:true,x:5.88,z:2.99,y:.26,W:.8,stockKey:'stock:pantry:oat_crackers',stockBefore:8},
+    {k:'dried_apples',prop:true,x:6.18,z:3.52,y:.19,W:.74,stockKey:'stock:pantry:dried_apples',stockBefore:4},
    ],
    io: [
     {"dx":-4.49,"dz":-3.54,"n":"Relay parts","t":"n","note":"Spare tubes, still boxed. Every box is stamped with the same date."},
     {"dx":6.28,"dz":-3.83,"n":"Cold locker","t":"n","note":"Frost on the door. From the inside."},
+     {"dx":5.08,"dz":1.6,"n":"Operators’ ration stock","kind":"resource","resource":"pantry","note":"Four inventory columns. The remaining sealed rations are stacked here."},
     {"dx":-6.23,"dz":-1.87,"n":"Tyre rack","t":"n","note":"Sized for a vehicle that is not here."},
     {"dx":-6.3,"dz":3.75,"n":"Tool chest","t":"n","note":"Drawers labelled in two different hands."},
     {"dx":3.32,"dz":1.39,"n":"Engine on stand","t":"n","note":"Half rebuilt, parts laid out in order. Whoever worked here meant to come back."},

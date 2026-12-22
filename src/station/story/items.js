@@ -31,7 +31,8 @@ export function effects(def) {
   if (u?.water) out.push('Water +' + pct(u.water) + '%');
   return out;
 }
-export const hasArt = id => ART.includes(id);
+// Fresh/cooked fish use a frame from the native river wildlife sprite, not a tinned food icon.
+export const hasArt = id => ART.includes(id) || id === 'raw_river_fish' || id === 'cooked_river_fish';
 export const kindsPresent = (bag, defOf) => KINDS.filter(k => bag.some(i => kindOf(defOf(i)) === k));
 
 // ---------- pickup feed: a short queue of recent pickups, identical ones merged ----------

@@ -199,6 +199,15 @@ export async function buildForest(ctx, progress) {
     FOB.push({ x: OX + p[0] + 2.8, z: OZ + p[1] - .6, n: 'Wet road beyond the roots', t: 'f', to: 5 }); }   // the way on: a gap where the roots part (rainroad.js)
   BR.forEach((b, i) => FOB.push({ x: OX + b.cx, z: OZ + b.cz, n: ['Plank bridge', 'Rope bridge', 'Old crossing'][i], note: ['The planks were mended recently. The nails are still bright.', 'The rail is worn smooth on one side only. Someone crosses here every day.', 'It holds. It should not hold. You decide not to look down.'][i] }));
 
+  // Fish the existing Silvan river from level, walkable banks near the old line and
+  // the wide pool. The world-space points are derived from the actual river geometry.
+  const fishingBanks = [-78, 40].map(x=>{
+    const side=SIDE(x), z=zc(x)+side*(hw(x)+1.5)/cs(x);
+    const q={x:OX+x,z:OZ+z,n:'Fishing spot',kind:'resource',resource:'fish',t:'resource'};
+    FOB.push(q);
+    return {x:OX+x,z:OZ+z,endZ:OZ+zc(x)+side*hw(x)*.50/cs(x)};
+  });
+
   // ---------- trail markers: a small amber lamp every few paces, from the cairn to the wet road ----------
   const marks = new T.Group(); sc.add(marks);
   const microLandmarks = buildSilvanLandmarks({ T, grp: marks, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced, spots: microSpots });
@@ -292,6 +301,20 @@ export async function buildForest(ctx, progress) {
 
   // ---------- scene objects ----------
   const grp = new T.Group(); sc.add(grp);
+  // Weathered bank rods with a fine leader into the shallows (no synthetic markers).
+  const rodMat=new T.MeshStandardMaterial({color:0x524c37,roughness:.88});
+  const lineMat=new T.LineBasicMaterial({color:0xa0a69d,transparent:true,opacity:.73});
+  for(const b of fishingBanks){
+    const a=new T.Vector3(b.x,.08,b.z), tip=new T.Vector3(b.x+.13,1.3,b.z+(b.endZ-b.z)*.30);
+    const rod=new T.Mesh(new T.CylinderGeometry(.018,.039,a.distanceTo(tip),5),rodMat);
+    rod.position.copy(a).add(tip).multiplyScalar(.5);
+    rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),tip.clone().sub(a).normalize());
+    const line=new T.Line(new T.BufferGeometry().setFromPoints([tip,new T.Vector3(b.x+.2,.055,b.endZ)]),lineMat);
+    const bobber=new T.Mesh(new T.SphereGeometry(.07,6,4),new T.MeshStandardMaterial({color:0x9a5a3b,roughness:.55}));
+    bobber.position.set(b.x+.2,.08,b.endZ);
+    grp.add(rod,line,bobber);
+  }
+
   const gtex = new T.CanvasTexture(cv); gtex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); gtex.minFilter = T.LinearMipmapLinearFilter; gtex.magFilter = T.LinearFilter;
   const ground = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: gtex, roughness: 1, depthWrite: false, depthTest: false }));
   if (ctx.PUD) ctx.PUD.patch(ground.material, [OX, OZ]);

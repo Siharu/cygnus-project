@@ -8,6 +8,7 @@ import { queueFieldPhoto, MAP_PHOTO_KEY } from './field_photo.js';
 import { codeMatches } from './controls.js';
 import { kindOf, effects, serving, supplyAction } from './items.js';
 import { inspectMorning } from './morning.js';
+import { remainingStock, claimStock, createFishing, fishRemaining, catchFish, prepareFish, COOKED_FISH } from './resources.js';
 import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
 import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
@@ -54,6 +55,9 @@ export function createGame(api) {
   const locOf = a => a.room >= 0 ? 'station' : a.map === 2 ? 'city' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
   const dayNow = () => isDayHour(api.tod?.save ? api.tod.save().hour : S().time?.hour);
   const obsedia = createObsedia();
+  const fishing = createFishing();
+  const resourceDay = () => api.tod?.save?.().day ?? S().time?.day ?? 0;
+  const gathered = (id,def) => { if(!story.addItem(id,def))return false; ui.pickup(id,def,1);dirty=true;return true; };
   // the dark that closes over the eyes in black rain
   function blackRain(dt, a) {
     const black = api.weather?.black ?? 0, change = obsedia.update(a.open ? 0 : dt, black, a.room >= 0);
@@ -106,6 +110,7 @@ export function createGame(api) {
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },
     use(id) {
+      if (A().fainted) return false;
       const item=S().bag.find(it=>it.id===id);
       if (!item) return false;
       const d=story.itemDef(item), verb=supplyAction(d);
@@ -146,7 +151,60 @@ export function createGame(api) {
     },
 
     // ---------- the world asks the story ----------
-    interactionLabel: q => traceAction(S(), q.id) || (q.shift || q.kind === 'obs' ? q.n : 'Use: ' + q.n),
+    interactionLabel(q) {
+      if(q.resource==='pantry')return 'Take a ration ('+remainingStock(S(),'pantry')+' left)';
+      if(q.resource==='tower')return 'Fill bottle ('+remainingStock(S(),'tower')+' draws left)';
+      if(q.resource==='fish')return fishing.cast?.bitten?'Reel in the fish':fishing.cast?'Wait for a bite':'Cast the fishing line';
+      if(q.resource==='stove')return 'Prepare a meal';
+      return traceAction(S(), q.id) || (q.shift || q.kind === 'obs' ? q.n : 'Use: ' + q.n);
+    },
+    resourceAction(q) {
+      const source=q.resource, s=S();
+      if(source==='pantry'||source==='tower'){
+        const out=claimStock(s,source,gathered);
+        if(out.status==='empty')api.toast(source==='pantry'?'The operators’ ration stock is empty.':'The drinking-water reserve is exhausted.');
+        else if(out.status==='full')api.toast('The bag is full. Leave something behind first.');
+        else {
+          api.resourceGesture?.(q,'gather');
+          api.sfx(source==='tower'?'splash':'rustle',.5);
+          if(source==='tower')story.flag('waterStored');
+          api.toast(source==='tower'?'Filled a bottle from the tower. '+out.left+' draws left.':'Took one ration. '+out.left+' portions remain.');
+        }
+        return true;
+      }
+      if(source==='fish'){
+        if(fishing.cast){
+          if(Math.hypot(q.x-fishing.cast.x,q.z-fishing.cast.z)>.2){fishing.cancel();}
+          else {
+            const action=fishing.reel();
+            if(action==='wait'){api.toast('Not yet. Wait until something bites.');return true;}
+            const result=catchFish(s,resourceDay(),gathered);
+            if(result==='caught'){api.resourceGesture?.(q,'gather');api.sfx('splash',.55);api.toast('A fish! I can cook it at the station.');}
+            else api.toast(result==='full'?'No room to keep it. I let it go.':'The fish have moved on for today.');
+            return true;
+          }
+        }
+        if(!fishRemaining(s,resourceDay())){api.toast('No bites here today. I’ll let the river settle until tomorrow.');return true;}
+        if((api.weather?.black||0)>.25){api.toast('I can’t fish in black rain. I need to see the line.');return true;}
+        fishing.begin({...q,map:A().map});
+        api.resourceGesture?.(q,'reach');api.sfx('splash',.22);
+        api.toast('Line cast. Stay close and wait for a bite.');
+        return true;
+      }
+      if(source==='stove'){
+        const cooked=prepareFish(story);
+        if(cooked==='cooked'){
+          ui.pickup(COOKED_FISH.id,COOKED_FISH.def,1);story.flag('meal');dirty=true;
+          api.resourceGesture?.(q,'gather');api.toast('I cooked the fish. It’s in my bag.');return true;
+        }
+        if(cooked==='full'){api.toast('Make room in the bag for the cooked fish first.');return true;}
+        const food=s.bag.find(it=>(story.itemDef(it).use?.food||0)>(story.itemDef(it).use?.water||0));
+        if(!food){api.toast('I need some food first. The operators kept supplies in the maintenance depot.');return true;}
+        if(game.use(food.id)){story.flag('meal');dirty=true;}
+        return true;
+      }
+      return false;
+    },
     roomPoints: i => ROOM_POINTS.filter(p => p.room === i),
     leadTime() { return scouting?.intro ? 7 - scouting.t : 7; },
     leadWaiting() { return !!scouting?.waiting; },
@@ -216,6 +274,7 @@ export function createGame(api) {
       story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); api.say(q.n, q.text);
     },
     inspect(q) {
+      if(q.resource&&game.resourceAction(q))return true;
       if(q.shift){
         const item=inspectMorning(story,q.shift);
         dirty=true;
@@ -376,6 +435,12 @@ export function createGame(api) {
       blackRain(dt, a);
       const f = S().flags;
       const free = !a.busy && !a.open && !ui.screen && !radio.isOpen && !introEnd;
+      if(fishing.cast&&(api.weather?.black||0)>.25){fishing.cancel();api.toast('The rain has gone black. I put the line away.');}
+      const fishCue=fishing.advance(free?dt:0,a);
+      if(fishCue==='bite'){api.sfx('splash',.45);api.toast('A bite! Reel in with the interact key.');}
+      if(fishCue==='missed')api.toast('The fish slipped the hook. Cast again.');
+      if(fishCue==='left')api.toast('I reeled in the line before leaving.');
+
       if (f.chapterOne && free) {
         if (a.map===0 && 'OP-01' in S().done && !f.stationReport && !f.beat_empty) {
           beat('empty','Four names on the board. Four empty posts. Time to call HQ.');
@@ -440,7 +505,7 @@ export function createGame(api) {
           if (res) {
             for (const it of res.found) ui.pickup(it.id, it, 1);
             if (res.found.length) api.sfx('rustle', .5);
-            const got = res.found.length ? ' Brought back ' + res.found.map(x => x.n).join(', ') + '.' : ' Bag is full.';
+            const got = res.found.length ? ' Brought back ' + res.found.map(x => x.n).join(', ') + '.' : res.exhausted ? ' Nothing left to scavenge.' : ' Bag is full.';
             const chart = (res.prevState === 'visited' || res.prevState === 'verified') ? '' : ' Chart marked (unverified).';
             api.toast('Bimo returned from ' + res.placeName + '.' + got + chart);
           }

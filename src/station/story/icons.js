@@ -114,11 +114,14 @@ export function icon(name) { return `<img class="px" src="${iconUrl(name)}" alt=
 
 // ---------- item art: the world's own prop sprites, cropped to the object and cached once ----------
 const art = {}, listeners = new Set(), warned = new Set();
-const SRC = id => new URL('../../../assets/game/props/' + id + '.png', import.meta.url).href;
+const riverFish = id => id === 'raw_river_fish' || id === 'cooked_river_fish';
+const SRC = id => new URL('../../../assets/game/'+(riverFish(id)?'critters/fish.png':'props/'+id+'.png'), import.meta.url).href;
 export const onArt = f => (listeners.add(f), () => listeners.delete(f));
-function crop(im) {
-  const S = 64, pad = 3, a = document.createElement('canvas'); a.width = im.naturalWidth; a.height = im.naturalHeight;
-  const g = a.getContext('2d'); g.drawImage(im, 0, 0);
+function crop(im,id) {
+  const S = 64, pad = 3, a = document.createElement('canvas'); a.width = riverFish(id)?Math.floor(im.naturalWidth/3):im.naturalWidth; a.height = im.naturalHeight;
+  const g = a.getContext('2d');
+  g.drawImage(im, 0, 0, a.width, a.height, 0, 0, a.width, a.height);
+  if(id==='cooked_river_fish'){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(157,112,65,.53)';g.fillRect(0,0,a.width,a.height);g.globalCompositeOperation='source-over';}
   let x0 = a.width, y0 = a.height, x1 = 0, y1 = 0;
   try {
     const d = g.getImageData(0, 0, a.width, a.height).data;
@@ -126,7 +129,7 @@ function crop(im) {
   } catch { x0 = 0; y0 = 0; x1 = a.width - 1; y1 = a.height - 1; }
   if (x1 < x0) { x0 = 0; y0 = 0; x1 = a.width - 1; y1 = a.height - 1; }
   const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min((S - pad * 2) / w, (S - pad * 2) / h);
-  const o = document.createElement('canvas'); o.width = o.height = S; const t = o.getContext('2d'); t.imageSmoothingQuality = 'high';
+  const o = document.createElement('canvas'); o.width = o.height = S; const t = o.getContext('2d'); t.imageSmoothingEnabled=!riverFish(id); t.imageSmoothingQuality = 'high';
   t.drawImage(a, x0, y0, w, h, (S - w * k) / 2, (S - h * k) / 2, w * k, h * k);
   return o.toDataURL();
 }
@@ -137,7 +140,7 @@ export function loadArt(id) {
   const rec = art[id] = { url: null };
   rec.p = new Promise(res => {
     const im = new Image();
-    im.onload = () => { try { rec.url = crop(im); } catch { rec.url = null; } res(rec.url); if (rec.url) listeners.forEach(f => f(id)); };
+    im.onload = () => { try { rec.url = crop(im,id); } catch { rec.url = null; } res(rec.url); if (rec.url) listeners.forEach(f => f(id)); };
     im.onerror = () => { console.warn('[icons] art failed to load for "' + id + '"'); res(null); };
     im.src = SRC(id);
   });
