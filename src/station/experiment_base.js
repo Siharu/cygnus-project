@@ -43,7 +43,8 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   const put=(key,x,z,turn=0,solid=true,scale=1)=>{
     const obj=source.model(key);obj.position.set(x,0,z);obj.rotation.y=turn*Math.PI/2;
     obj.scale.setScalar(scale);
-    const baked=spriteSet.get(key+'_'+((turn%4+4)%4));
+    // Keep the original painted GLB hut: its rust and roof variation read better.
+    const baked=key==='mess_hut'?null:spriteSet.get(key+'_'+((turn%4+4)%4));
     if(baked){
       const m=baked.meta,mat=new T.SpriteMaterial({map:baked.tex,alphaTest:.4,transparent:false,fog:true});
       mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
