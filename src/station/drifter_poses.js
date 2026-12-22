@@ -1,3 +1,4 @@
+import { garmentColor } from './drifter_wardrobe.js';
 // Joint positions are in padded idle-cell pixels. The foot line stays at 92.
 const frames = {
   crouch: [0,.25,.5,.75,1],
@@ -26,7 +27,7 @@ export function armJoints(sx,sy,x,y,side){
     ex:sx+ux*length*.5-uy*offset,ey:sy+uy*length*.5+ux*offset};
 }
 
-export function drawPose(source, dir, action, frame) {
+export function drawPose(source, dir, action, frame, outfit) {
   const cv=document.createElement('canvas');
   cv.width=cv.height=98;
   const g=cv.getContext('2d');
@@ -64,8 +65,8 @@ export function drawPose(source, dir, action, frame) {
     const kneel=low&&side<0;
     const knee=lateral+dx*(step*.4+a*(kneel?9:13));
     const ky=kneel?76+13*a:76+dy*step*.32-(low?2*a:0);
-    limb(lateral,hip,knee,ky,10,'#454436','#615e49');
-    limb(knee,ky,foot,sole-5,8,'#383a30','#535341');
+    limb(lateral,hip,knee,ky,10,garmentColor('#454436','trousers',outfit),garmentColor('#615e49','trousers',outfit));
+    limb(knee,ky,foot,sole-5,8,garmentColor('#383a30','trousers',outfit),garmentColor('#535341','trousers',outfit));
     const bx=Math.abs(dx)>.95?25:side<0?19:33;
     g.drawImage(source,bx,82,14,11,Math.round(foot)-7,Math.round(sole)-10,14,11);
   }
@@ -89,8 +90,8 @@ export function drawPose(source, dir, action, frame) {
     const x=hold?dx*11:consuming?sx+(dx*12-sx+side*3)*a:sx+dx*a*(15+stroke);
     const y=hold?sy+9:consuming?sy+19-a*(sip?27:26):Math.min(87,sy+17+a*(dy*4+(action==='reach'?-13:action==='gather'?1:-6)+stroke));
     const {ex,ey,tx,ty}=armJoints(sx,sy,x,y,side);
-    limb(sx,sy,ex,ey,9,'#354954','#49616a');
-    limb(ex,ey,tx,ty,8,'#324653','#516976');
+    limb(sx,sy,ex,ey,9,garmentColor('#354954','jacket',outfit),garmentColor('#49616a','jacket',outfit));
+    limb(ex,ey,tx,ty,8,garmentColor('#324653','jacket',outfit),garmentColor('#516976','jacket',outfit));
     if(consuming && dir!==0){
       g.save();g.translate(Math.round(tx),Math.round(ty));
       g.rotate(sip?dx*a*1.13:dx*.28);
@@ -107,12 +108,17 @@ export function drawPose(source, dir, action, frame) {
 }
 
 const poses=new WeakMap();
+export function disposePoseTextures(source){
+  const cache=poses.get(source);if(!cache)return;
+  for(const texture of cache.values())texture.dispose();
+  poses.delete(source);
+}
 export function poseTexture(T, source, dir, action, frame) {
   if(!poses.has(source))poses.set(source,new Map());
   const cache=poses.get(source);
   const key=action+frame;
   if(!cache.has(key)){
-    const tex=new T.CanvasTexture(drawPose(source.image,dir,action,frame));
+    const tex=new T.CanvasTexture(drawPose(source.image,dir,action,frame,source.userData?.outfit));
     tex.magFilter=tex.minFilter=T.NearestFilter;
     tex.generateMipmaps=false;
     cache.set(key,tex);

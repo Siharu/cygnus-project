@@ -2,6 +2,8 @@
 // Splits sprite atlas baking out of main.js (T1/T5). Supports per-animation cell sizes and toggling
 // a crisp 1 px dark outline without shaders or extra dependencies.
 import { createDrifterWind } from './drifter_wind.js';
+import { disposePoseTextures } from './drifter_poses.js';
+import { composeWardrobeAtlas, cellWardrobeSlots, resolveOutfit } from './drifter_wardrobe.js';
 
 const OUTLINE_RGBA = [11, 14, 19, 255]; // crisp dark outline matching the pixel-art brief
 
@@ -174,28 +176,39 @@ export function bakeCleanSheet(img, cols, rows, outline = true) {
   return sheet;
 }
 
-export function createPlayerSprites(T, IM, { outline = true } = {}) {
+export function createPlayerSprites(T, IM, { outline = true, outfit = 'default' } = {}) {
   const defaultFw = 64, defaultFh = 96;
   const specs = {
-    idle:     { img: IM.player_idle,  cols: 6, outline: true },
-    walking:  { img: IM.player,       cols: 8, outline: true },
-    running:  { img: IM.player_run,   cols: 8, outline: true },
-    swinging: { img: IM.player_swing, cols: 6, outline: true },
-    resting:  { img: IM.player_idle,  cols: 6, outline: true },
+    idle:     { img: IM.player_idle,  cols: 6, outline: true, wardrobe:'idle' },
+    walking:  { img: IM.player,       cols: 8, outline: true, wardrobe:'walk' },
+    running:  { img: IM.player_run,   cols: 8, outline: true, wardrobe:'run' },
+    swinging: { img: IM.player_swing, cols: 6, outline: true, wardrobe:'swing' },
+    resting:  { img: IM.player_idle,  cols: 6, outline: true, wardrobe:'idle' },
   };
   if (IM.player_roll && IM.player_roll.width >= 64) {
-    specs.rolling = { img: IM.player_roll, cols: 8, outline: true };
+    specs.rolling = { img: IM.player_roll, cols: 8, outline: true, wardrobe:'roll' };
   }
 
-  const cache = { raw: null, out: null };
+  let selected=resolveOutfit(outfit);
+  let cache = { raw: null, out: null };
+  let composed=new Map(),climbCache=null;
+  function dressed(img,animation){
+    if(!composed.has(animation))composed.set(animation,composeWardrobeAtlas(img,IM['wardrobe_'+animation+'_mask'],IM['wardrobe_'+animation+'_underlayer'],selected,animation));
+    return composed.get(animation);
+  }
+  function stamp(texture,atlas,sx,sy,fw,fh,pad=1){
+    texture.userData.outfit=selected;
+    texture.userData.wardrobeSlots=cellWardrobeSlots(atlas.slots,atlas.image.width,sx,sy,fw,fh,pad);
+  }
   const aspect = {};
   const FR = {};
 
   function buildSet(withOutline) {
     const out = {};
     for (const s in specs) {
-      const sp = specs[s], img = sp.img;
-      if (!img || !img.width) continue;
+      const sp = specs[s];
+      if (!sp.img || !sp.img.width) continue;
+      const atlas=dressed(sp.img,sp.wardrobe),img=atlas.image;
       const fw = Math.round(img.width / sp.cols) || defaultFw;
       const fh = Math.round(img.height / 8) || defaultFh;
       aspect[s] = (fw + 2) / (fh + 2);
@@ -209,17 +222,21 @@ export function createPlayerSprites(T, IM, { outline = true } = {}) {
           const t = new T.CanvasTexture(cv);
           t.magFilter = t.minFilter = T.NearestFilter;
           t.generateMipmaps = false;
+          stamp(t,atlas,c*fw,d*fh,fw,fh);
           row.push(t);
         }
         out[s].push(row);
       }
     }
+    Object.assign(out,climbCache??=buildClimb());
     return out;
   }
 
   // rope climb / slide: older art kept on purpose, no outline added
+  function buildClimb(){
   const climbSets = {};
   if (IM.player_climb && IM.player_climb.width >= 64) {
+    const atlas=dressed(IM.player_climb,'climb');
     const fw = Math.round(IM.player_climb.width / 8) || defaultFw;
     const fh = Math.round(IM.player_climb.height / 2) || defaultFh;
     ['climbing', 'sliding'].forEach((s, row) => {
@@ -230,14 +247,18 @@ export function createPlayerSprites(T, IM, { outline = true } = {}) {
         cv.width = fw; cv.height = fh;
         const g = cv.getContext('2d');
         g.imageSmoothingEnabled = false;
-        g.drawImage(IM.player_climb, c * fw, row * fh, fw, fh, 0, 0, fw, fh);
+        g.drawImage(atlas.image, c * fw, row * fh, fw, fh, 0, 0, fw, fh);
         const t = new T.CanvasTexture(cv);
         t.magFilter = t.minFilter = T.NearestFilter;
         t.generateMipmaps = false;
+        stamp(t,atlas,c*fw,row*fh,fw,fh,0);
         set.push(t);
       }
       climbSets[s] = Array(8).fill(set);
     });
+  }
+
+  return climbSets;
   }
 
   let curOutline = !!outline;
@@ -246,7 +267,7 @@ export function createPlayerSprites(T, IM, { outline = true } = {}) {
     const key = curOutline ? 'out' : 'raw';
     if (!cache[key]) cache[key] = buildSet(curOutline);
     for (const k in cache[key]) FR[k] = cache[key][k];
-    for (const k in climbSets) FR[k] = climbSets[k];
+
   }
   apply(curOutline);
 
@@ -255,6 +276,21 @@ export function createPlayerSprites(T, IM, { outline = true } = {}) {
     windFrame: createDrifterWind(T),
     setOutline(on) { if (!!on !== curOutline) apply(on); },
     get outline() { return curOutline; },
+    get outfit() { return selected; },
+    setOutfit(next){
+      next=resolveOutfit(next);if(next===selected)return;
+      const old=cache,oldSelection=selected,oldComposed=composed,oldClimb=climbCache;
+      selected=next;cache={raw:null,out:null};composed=new Map();climbCache=null;
+      try{
+        // Validate and compose all registered atlases before allocating any
+        // sprite textures. A malformed custom outfit leaves the live one intact.
+        for(const sp of Object.values(specs))if(sp.img?.width)dressed(sp.img,sp.wardrobe);
+        if(IM.player_climb?.width>=64)dressed(IM.player_climb,'climb');
+        apply(curOutline);
+      }catch(error){selected=oldSelection;cache=old;composed=oldComposed;climbCache=oldClimb;throw error;}
+      const stale=new Set();for(const set of Object.values(old))if(set)for(const rows of Object.values(set))for(const row of rows)for(const texture of row)stale.add(texture);
+      for(const texture of stale){disposePoseTextures(texture);texture.dispose();}
+    },
     aspectOf(state) { return aspect[state] || (defaultFw / defaultFh); },
     has(state) { return !!FR[state]; },
   };

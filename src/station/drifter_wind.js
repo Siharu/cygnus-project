@@ -1,5 +1,6 @@
 // Use the existing sprite pixels for the hair tips and scarf. Integer offsets
 // keep the effect sharp at the same scale as the walk and run frames.
+import { SLOT_INDEX } from './drifter_wardrobe.js';
 export function createDrifterWind(T) {
   const masks = new WeakMap();
   let canvas, context, texture, pixels, lastSource, lastHair, lastScarf, lastCloth;
@@ -11,12 +12,20 @@ export function createDrifterWind(T) {
     const { data } = cell.getContext('2d').getImageData(0, 0, width, height);
     let top = height;
     const scarf = [], jacket = [], trousers = [];
+    const slots=source.userData?.outfit?.id!=='default'?source.userData?.wardrobeSlots:null;
     for (let y = 0; y < height * .87; y++) {
       for (let x = 0; x < width; x++) {
         const i = (y * width + x) * 4;
         if (data[i + 3] < 128) continue;
         top = Math.min(top, y);
         const r = data[i], g = data[i + 1], b = data[i + 2];
+        if(slots){
+          const slot=slots[y*width+x];
+          if(slot===SLOT_INDEX.scarf)scarf.push({x,y,i});
+          else if(slot===SLOT_INDEX.jacket)jacket.push({x,y,i});
+          else if(slot===SLOT_INDEX.trousers)trousers.push({x,y,i});
+          continue;
+        }
         // The scarf is deep red. Exclude warm skin and tan pack pixels.
         if (y < height*.61 && y > height * .36 && r > 45 && r > g * 1.65 && r > b * 1.45 && g < 70)
           scarf.push({ x, y, i });

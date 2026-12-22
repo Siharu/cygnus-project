@@ -480,7 +480,8 @@ const plsExtra=[mkPlayerShadow(),mkPlayerShadow(),mkPlayerShadow()];
 const _nearL=[{l:null,d:0,s:0},{l:null,d:0,s:0},{l:null,d:0,s:0}];
 const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3();
 const pL=PL(0,2,0,0xffd6a0,.8,8);
-const PSPR=createPlayerSprites(T,IM,{outline:true}),FR=PSPR.FR;
+// Experimental wardrobe preview is opt-in; normal sessions retain the original outfit.
+const PSPR=createPlayerSprites(T,IM,{outline:true,outfit:new URLSearchParams(location.search).get('outfit')==='winter-test'?'winter-test':'default'}),FR=PSPR.FR;
 const EXP_FX=createBreathPuff({T,sc});
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
