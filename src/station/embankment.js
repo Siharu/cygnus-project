@@ -11,7 +11,7 @@ const Z_START = 30, Z_END = -265, RW = 2.9, WALK = 4.4, H = 3.4;
 const TREE = { x: 11.5, z: -9 };
 // The original route is untouched to the old end. A broad bend opens into the
 // experimental floodplain beyond it, without a loading screen or a new map ID.
-const roadX = z => 6 * Math.sin((z - 6) * .028) * Math.min(1, Math.max(0, (10 - z) / 40)) - Math.max(0, -z - 30) * .17
+export const roadX = z => 6 * Math.sin((z - 6) * .028) * Math.min(1, Math.max(0, (10 - z) / 40)) - Math.max(0, -z - 30) * .17
   + 40 * (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, (-z - 120) / 145)))) * .5;
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // A slow, reed-lined side channel curves parallel to the walk.
@@ -49,6 +49,49 @@ export const groundY = (x, z) => {
   return y;
 };
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// Meadow succession: wind-swept grass, flower-rich clearings, scrub and
+// occasional young trees. Stratified patch centres keep open lanes in the
+// field, with independent random streams so old route/trees never relocate.
+export function meadowUnderstory(seed=0xD1F7E2){
+ const rng=mulberry(seed), rr=(a,b)=>a+(b-a)*rng(), plants=[];
+ function place(key,x,z,h){
+   // All objects are decorative and outside the traversable eight-metre strip.
+   const margin=Math.max(1.15,h*1.12);
+   if(Math.abs(x-roadX(z))<WALK+margin||z< -315||z> 28)return;
+   if(channelW(z)>.001&&channelShoreDistance(x,z)<margin+.45)return;
+   plants.push({key,x,z,h,dy:-.10});
+ }
+ const flowers=['fol_white_wildflower_patch','fol_yellow_flower_patch'];
+ // Three broken belts per side: near verge, mid-meadow and outer meadow.
+ for(const side of [-1,1])for(const [n,lo,hi] of [[29,11,24],[25,23,44],[20,43,72]]){
+   for(let i=0;i<n;i++){
+     const z=12-(i+.18+rng()*.70)*306/n;
+     // Open breaks in the sward create long views between textured clusters.
+     if(rng()<.16)continue;
+     const x=roadX(z)+side*rr(lo,hi), radius=rr(2.8,6.6);
+     const kind=rng(), count=16+Math.floor(rng()*15);
+     for(let j=0;j<count;j++){
+       const a=rr(0,Math.PI*2),r=Math.sqrt(rng())*radius;
+       const px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r*rr(.72,1.3);
+       const choice=rng();
+       let key='fol_tall_wild_grass',h=rr(.46,1.02);
+       if(kind<.28&&choice<.28){key=flowers[rng()<.74?0:1];h=rr(.34,.75)}
+       else if(kind>.72&&choice<.42){key='fol_fern_clump';h=rr(.46,.94)}
+       else if(choice<.18){key='fol_creeping_groundcover';h=rr(.26,.56)}
+       else if(choice<.32){key='fol_broadleaf_plant';h=rr(.48,.89)}
+       place(key,px,pz,h);
+     }
+     // A few patches become heath/scrub; most remain simply grass and flowers.
+     if(kind>.79){
+       place(kind>.93?'fol_flowering_bush':'fol_thorny_shrub',x+rr(-1.5,1.5),z+rr(-1.2,1.2),rr(.9,1.55));
+       if(rng()<.44) place('fol_sapling',x+rr(-2.4,2.4),z+rr(-2.4,2.4),rr(1.45,2.65));
+     }
+     if(kind<.10&&rng()<.6)place('fol_fallen_leafy_branch',x+rr(-2,2),z+rr(-2,2),rr(.32,.60));
+   }
+ }
+ return plants;
+}
 
 // shared light & horizon haze synced to the shared sky dome
 const SUN = `uniform float uT,uDull,uRain,uFlash,uNaturalDay,uCov;uniform vec3 uFog;uniform mat3 uSky;
@@ -148,6 +191,10 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  vec3 g=mix(vec3(.235,.345,.145),vec3(.44,.53,.245),fb(p*.07));g=mix(g,vec3(.58,.58,.29),smoothstep(.52,.75,fb(p*.19+4.))*.55);
  g*=1.+(n(p*vec2(11.,5.))-.5)*.55*fade+(n(p*2.3)-.5)*.22;
+ // Subtle long swaths of mature seedheads amid shorter green growth.
+ float meadowCover=smoothstep(10.,24.,a)*(1.-shor);
+ float hay=smoothstep(.53,.74,fb(p*vec2(.084,.046)+vec2(7.,13.)));
+ g=mix(g,g*vec3(1.12,1.075,.90)+vec3(.014,.009,.002),meadowCover*hay*.55);
  g=mix(g,vec3(.19,.30,.13),smoothstep(.58,.72,fb(p*vec2(.028,.07)+13.))*smoothstep(14.,30.,a)*.75);
  // Long patches of straw and dark tussocks follow the bank.
  float swath=n(p*vec2(.28,.62)+n(p*.16)*2.);
@@ -323,9 +370,9 @@ void main(){
   const shCast = [];   // bushes and the second tree cast a sun or moon shadow (the lone tree already has one painted into the ground shader)
   const cards = (key, list, tint, sway, casts = false, mirror = false) => {
     const pos = [], uv = [], ix = [], side = [];
-    list.forEach(([x, z, h, dy = -.12], i) => { const w = h * IM[key].width / IM[key].height, y = groundY(x, z) + dy, f = R() < .5 ? 1 : 0, b = i * 4;
+    list.forEach(([x, z, h, dy = -.12, meadow = false], i) => { const w = h * IM[key].width / IM[key].height, y = groundY(x, z) + dy, f = (meadow ? mulberry(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))() : R()) < .5 ? 1 : 0, b = i * 4;
       if(key.includes('tree')&&y>-.25)canopy.add(IM[key],x,z,w,h);
-      if(y>-.25){const large=h>3;contact.stamp(x,z,large?Math.max(.8,w*.23):Math.max(.42,w*.4),large?h*.15:Math.max(.45,h*.34),large?.72:h>1.2?.50:.32);}
+      if(y>-.25){const large=h>3;contact.stamp(x,z,large?Math.max(.8,w*.23):Math.max(.42,w*.4),large?h*.15:Math.max(.45,h*.34),meadow?(large?.50:h>1.2?.29:.13):(large?.72:h>1.2?.50:.32));}
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); side.push(0,1,1,0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));g.setAttribute('cardSide',new T.Float32BufferAttribute(side,1));
     const m = new T.Mesh(g, mat(
@@ -430,6 +477,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     const key=i%3?'rok_01':'rok_05',height=.23+stones()*.42;
     if(IM[key])grow(key,x,z,height,-.06);
   }
+  for(const p of meadowUnderstory())if(IM[p.key])(growth[p.key]??=[]).push([p.x,p.z,p.h,p.dy,true]);
   for(const [key,items] of Object.entries(growth)){
     items.sort((a,b)=>a[1]-b[1]);
     const tree=key.includes('tree'), reed=key.includes('reeds')||key.includes('cattails'),rock=key.startsWith('rok_');
