@@ -23,6 +23,20 @@ export function daylightAdaptation(env) {
     (1 - (env?.wx?.mist ?? 0));
 }
 
+// Directional sunshine trades diffuse fill for a warm key, rather than
+// raising every pixel together. Weather and authored event light stay intact.
+export function clearSunContrast(env, wx) {
+  if(env?.key?.body!=='sun' || env.events?.length) return 0;
+  const elevation=env.sun?.dir?.y ?? env.key.dir?.y ?? 0;
+  const cloud=clamp01(env.cloud?.coverage ?? 0);
+  const rain=clamp01(env.wx?.rain ?? 0);
+  const mist=clamp01(env.wx?.mist ?? 0);
+  const sun=clamp01(wx?.sun ?? 1);
+  return smoothstep(.075,.29,elevation)*(1-smoothstep(.30,.78,cloud))*
+    (1-smoothstep(.02,.65,rain))*(1-.94*smoothstep(.24,.94,mist))*
+    smoothstep(.25,.8,sun)*(1-clamp01(wx?.black ?? 0));
+}
+
 // Project each beam foot and ground pixel onto the same advected layer.
 export const CLOUD_ALT = 18;
 export const CLOUD_UV_SCALE = 1 / 38;
@@ -219,6 +233,18 @@ if (uAir.x > .5) {
     vec3 air=mix(mix(vec3(.105,.145,.155),vec3(.11,.15,.24),smoothstep(0.,.5,uTwil)),vec3(.60,.73,.79),uDay);
     air=mix(air,vec3(.85,.53,.36),.56*uTwil);
     c=mix(c,air*(1.-.39*uAir.z)*mix(.68,1.,airLight),veil);
+    // Thin, warm air near ground at low morning/afternoon sunlight, not a
+    // radial screen flare. The fixed object depth and shelter samples above
+    // constrain scattering below canopy and behind terrain.
+    float sunHeight=uTerrainSun.z;
+    float goldAir=uSunContrast*smoothstep(.075,.145,sunHeight)*(1.-smoothstep(.29,.50,sunHeight));
+    if(goldAir>.001){
+      vec3 sunlightDir=normalize(vec3(uTerrainSun.x,sunHeight,uTerrainSun.y));
+      float forward=.13+.87*pow(max(0.,dot(-towardEye,sunlightDir)),5.);
+      float airAmount=path*goldAir*forward*(.025+.075*uWaterState.w)*
+        smoothstep(.18,.78,bank)*airLight*(1.-keep);
+      c=mix(c,vec3(.90,.72,.47),airAmount);
+    }
     float ribbon=smoothstep(.24,.74,.68*bank+.32*strands);
     float glow=path*lifting*ribbon*(1.-keep);
     vec3 vapor=mix(vec3(.18,.28,.39),vec3(.72,.84,.86),uDay);
@@ -227,7 +253,10 @@ if (uAir.x > .5) {
   }
   if(!room){
     float leafLight=foliage*smoothstep(.24,.73,y)*uDay;
-    c=mix(c, mix(c,vec3(dot(c,vec3(.24,.67,.09))),.23)*vec3(.69,.76,.83),leafLight);
+    // The previous broad daylight desaturation made lit crowns as flat
+    // as shaded grass. Reduce that wash only on already bright foliage.
+    float sunLeaf=smoothstep(.36,.72,y)*uSunContrast;
+    c=mix(c, mix(c,vec3(dot(c,vec3(.24,.67,.09))),.23)*vec3(.69,.76,.83),leafLight*(1.-.68*sunLeaf));
     // Frame the in-focus strip with cool corners and luminous midtones.
     // Preserve lamp colour as daylight gives way to moonlight.
     vec2 frame=(u-vec2(.5,focalY))*vec2(1.38,1.72);
@@ -306,7 +335,7 @@ uniform vec4 uBeam, uAir;
 vec3 lampSample(vec3 rgb){
   return max(rgb-.28,0.)*(.1+.9*smoothstep(-.02,.1,rgb.r-rgb.b));
 }
-uniform float uCldOct, uHighSun, uMoonReach;
+uniform float uCldOct, uHighSun, uMoonReach, uSunContrast;
 
 ${GROUND_AIR_GLSL}
 uniform sampler2D uReceiverDepth;
@@ -406,6 +435,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
     cloudProjX: 0,
     cloudProjZ: 0,
     shaftBase: 0,
+    dayContrast: 0,
   };
 
   const c = opts || {};
@@ -464,14 +494,20 @@ export function computeKeyLightState(env, opts = null, out = null) {
 
   // Scene light intensities (preserves Station 01 relay balance; unified across maps 3-6)
   const keyI = Math.max(0, key && Number.isFinite(key.intensity) ? key.intensity : 0);
+  const dayContrast=outd ? clearSunContrast(env,wx) : 0;
+  o.dayContrast=dayContrast;
+  // Keep the noon key natural cream, become honey-warm at low elevations.
+  const warmth=dayContrast*(1-smoothstep(.30,.63,dy));
+  o.color[1]*=1-.045*warmth;
+  o.color[2]*=1-.17*warmth;
   if (outd) {
     const profile = getMapEnv(mapId);
     const station = profile.biome === 'station';
     const hemiScale = station ? 0.96 : 1.12;
     const dlScale = station ? 1.0 : profile.camera === 'iso' ? 1.26 : 0.96;
     const shade = daylightAdaptation(env) * (moisture.state(mapId)?.profile.canopy ?? 0);
-    o.hemiIntensity = hemiScale * todHemiI * wxHemi * (1-.10*shade) + flash * 1.2;
-    o.dlIntensity = dlScale * keyI * (1-.31*shade) + flash * 1.6;
+    o.hemiIntensity = hemiScale * todHemiI * wxHemi * (1-.10*shade) * (1-.28*dayContrast) + flash * 1.2;
+    o.dlIntensity = dlScale * keyI * (1-.31*shade) * (1+.20*dayContrast) + flash * 1.6;
   } else {
     o.hemiIntensity = 0.5;
     o.dlIntensity = 0.4;
@@ -548,6 +584,12 @@ export function createLightSystem() {
           } else if (env && env.sky) {
             hemi.color.setRGB(env.sky.zenith[0], env.sky.zenith[1], env.sky.zenith[2]);
           }
+          // Skies supply cooler reflected fill; only the direct source gets amber.
+          const cool=state.dayContrast;
+          if(cool>0 && Number.isFinite(hemi.color.r)){
+            hemi.color.r*=1-.085*cool; hemi.color.g*=1-.025*cool;
+            hemi.groundColor.r*=1-.08*cool;
+          }
           dl.color.setRGB(state.color[0], state.color[1], state.color[2]);
           hemi.intensity = state.hemiIntensity;
           dl.intensity = state.dlIntensity;
@@ -613,6 +655,7 @@ export function createLightSystem() {
       // ENV already accounts for phase, altitude and weather attenuation.
       if (pu.uMoonReach) pu.uMoonReach.value = clamp01((env?.moon?.intensity ?? 0) / .58);
       if (pu.uHighSun) pu.uHighSun.value = outd && !hang ? daylightAdaptation(env) : 0;
+      if(pu.uSunContrast)pu.uSunContrast.value=outd&&!hang?state.dayContrast:0;
       if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
         Math.min(1,env.wx.mist+(moisture.state(map)?.climate.haze || 0)), env.wx.storm, env.wx.fog);
       if (pu.uBeam) pu.uBeam.value.set(0,0,0,0);

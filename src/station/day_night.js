@@ -188,7 +188,13 @@ export function sampleDayNight(hour, opts = null) {
   // Shadows fall directly away from the active lighting body
   const shadowAng = Math.atan2(-lZ, -lX);
   const effEl = Math.max(0.14, lY);
-  const shadowLenMul = clamp(0.44 / effEl, 0.62, 2.25);
+  const legacyShadowLenMul = clamp(0.44 / effEl, 0.62, 2.25);
+  // True ground projection is cot(elevation)*height. The billboard shadow
+  // uses a .90-height base, so divide by .90; cap for readable nearby ground.
+  // Never stretch moon shadows or the established horizon transition.
+  const dayLengthWeight = activeBody === 'sun' ? smoothstep(.065,.17,sunY) : 0;
+  const geometricLen = clamp(Math.sqrt(Math.max(0,1-sunY*sunY))/Math.max(.14,sunY)/.90,.75,3.5);
+  const shadowLenMul = lerp(legacyShadowLenMul,geometricLen,dayLengthWeight);
   const shadowSoftness = clamp01(1 - smoothstep(0.08, 0.50, lY)); // soft when low, crisper when high
   const sunYHeight = lerp(10, 36, clamp01(lY / SUN_MAX_SIN));
 
@@ -222,6 +228,7 @@ export function sampleDayNight(hour, opts = null) {
   out.activeBody = activeBody;
   out.shadowAng = shadowAng;
   out.shadowLenMul = shadowLenMul;
+  out.legacyShadowLenMul = legacyShadowLenMul;
   out.shadowStrength = shadowStrength;
   out.shadowSoftness = shadowSoftness;
   out.sunY = sunYHeight;
@@ -291,7 +298,7 @@ export function createDayNight({ T, search } = {}) {
     moonLight: 1.0,
     activeBody: 'sun',
     shadowAng: 0.12,
-    shadowLenMul: 1,
+    shadowLenMul: 1, legacyShadowLenMul: 1,
     shadowStrength: 1,
     shadowSoftness: 0.5,
     sunY: 24,
@@ -400,7 +407,9 @@ export function createDayNight({ T, search } = {}) {
       TOD.moonLight = lerp(MOON_LIGHT_FLOOR, 1.0, TOD.moonBounce);
       TOD.activeBody = s.activeBody;
       TOD.shadowAng = s.shadowAng;
-      TOD.shadowLenMul = s.shadowLenMul;
+      TOD.legacyShadowLenMul = s.legacyShadowLenMul;
+      // Dense cloud and rain retain the original soft, shorter silhouette.
+      TOD.shadowLenMul = lerp(s.shadowLenMul,s.legacyShadowLenMul,smoothstep(.12,.68,wxCover));
       TOD.shadowStrength = s.shadowStrength * (1 - wxCover * 0.85);
       TOD.shadowSoftness = clamp01(s.shadowSoftness + wxCover * 0.5);
       TOD.sunY = s.sunY;

@@ -135,7 +135,7 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     const a = key && key.dir
       ? Math.atan2(-key.dir.z, -key.dir.x)
       : (tod ? tod.shadowAng : (A0 + AMP * Math.sin(t * 2 * Math.PI / PERIOD)));
-    const lenM = tod ? tod.shadowLenMul : 1;
+    const lenM = tod ? (env?.events?.length ? (tod.legacyShadowLenMul ?? tod.shadowLenMul) : tod.shadowLenMul) : 1;
     const soft = tod ? tod.shadowSoftness : 0.4;
     const dirStr = key && Number.isFinite(key.shadowStrength) ? key.shadowStrength : (tod ? tod.shadowStrength : 1);
     const shCol = tod && tod.shadowRGB ? `${tod.shadowRGB[0]},${tod.shadowRGB[1]},${tod.shadowRGB[2]}` : SHADOW;

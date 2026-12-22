@@ -153,7 +153,7 @@ const rt=new T.WebGLRenderTarget(4,4,{stencilBuffer:true,samples:Math.min(4,ren.
 rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T);
-const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uSunContrast:{value:0},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 ${OBJECT_SHADOW_GLSL}
@@ -1364,7 +1364,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl});
+ INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1412,7 +1412,8 @@ function anim(dt,t){
  pls.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
  pls.position.set(P.x,.05+EL,P.z);
  pls.rotation.y=mapShAng2-Math.PI/2;
- pls.scale.z=Math.max(.85,Math.min(2.35,1.25*TOD.shadowLenMul));
+ const castLen=ENV.events.length?TOD.legacyShadowLenMul:TOD.shadowLenMul;
+ pls.scale.z=Math.max(.85,Math.min(2.35+1.65*LS.dayContrast,1.25*castLen));
  // Up to 3 additional practical-light cast shadows (4x realistic multi-source shadows near lamps/buildings)
  _nearL[0].s=_nearL[1].s=_nearL[2].s=0;_nearL[0].l=_nearL[1].l=_nearL[2].l=null;
  const extraOn=setCfg.qShadows&&!hang&&IN<0&&!CINE&&MAP==0&&lampK>.06;
@@ -1441,7 +1442,7 @@ function anim(dt,t){
   m.scale.z=Math.max(.75,Math.min(2.45,.78+(hit.d/ly)*.56));
  }
  {const pz=outd&&MAP>=3?zone(MAP):null,ex=pz&&!hang&&!(MAP==3&&CLIFF.climb)?pz.shadowCasters:null; // the low-camera maps hand over their own foliage and rocks
- SSH.update(dt,{on:setCfg.qShadows&&outd&&(MAP<=2&&!(view>0)||!!ex),SPR:MAP<=2?SPR:[],extra:ex,extraMax:14,P,strength:castStr,ang:mapShAng2,lenMul:TOD.shadowLenMul,shadowRGB:TOD.shadowRGB,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz})}
+ SSH.update(dt,{on:setCfg.qShadows&&outd&&(MAP<=2&&!(view>0)||!!ex),SPR:MAP<=2?SPR:[],extra:ex,extraMax:14,P,strength:castStr,ang:mapShAng2,lenMul:castLen,sunShade:LS.dayContrast,shadowRGB:TOD.shadowRGB,t,wind:effWind,wdx:WX.wdx,wdz:WX.wdz})}
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
@@ -1576,7 +1577,7 @@ function anim(dt,t){
     }
   }
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
-  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:TOD.shadowLenMul,quat:cam.quaternion,others,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
+  Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:castLen,quat:cam.quaternion,others,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   if(outd && p.with && !scoutRun && !busy && st===1){ctx.habitat=moisture.state(MAP);ctx.environment=ENV}
   if(approach?.p===p || (holding && p.n==='Shu'))ctx.scene='waitForPet';
   C.update(t,dt,ctx);

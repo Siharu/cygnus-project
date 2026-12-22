@@ -2,6 +2,7 @@
 // Same low perspective shot and interface as rainroad.js. A scenic place: no story hooks.
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
+import { canopySunWeight, createCanopyShadowField, CANOPY_SHADOW_GLSL } from './day_canopy_shadow.js';
 import { createDayContactField, DAY_CONTACT_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 
 export const OX = 5000, OZ = 5000;
@@ -31,9 +32,11 @@ const groundY = (x, z) => {
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // shared light & horizon haze synced to the shared sky dome
-const SUN = `uniform float uT,uDull,uRain,uFlash;uniform vec3 uFog;uniform mat3 uSky;
+const SUN = `uniform float uT,uDull,uRain,uFlash,uNaturalDay,uCov;uniform vec3 uFog;uniform mat3 uSky;
 vec3 sunlight(vec3 c,vec2 p){
  float cl=smoothstep(.5,.68,fb(p/34.+vec2(uT*.045,uT*.016)))*(1.-uDull)*(.35+.65*uDay);
+ // A clear sky cannot create broad moving cloud shadows on the ground.
+ cl*=1.-uNaturalDay*(1.-smoothstep(.22,.48,uCov));
  c*=mix(vec3(1.),vec3(.64,.72,.84),cl);
  float l=dot(c,vec3(.3,.59,.11));
  vec3 dayC=mix(c,vec3(l)*vec3(.52,.58,.66),uDull*.75);
@@ -81,6 +84,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   // Static footprint shadow field for verge plants and trees. Local coordinates
   // cover the walking corridor and river banks; no extra draw calls per plant.
   const contact=createDayContactField(T,{x0:-110,z0:-340,x1:95,z1:65,width:512,height:768});
+  const canopy=createCanopyShadowField(T);
 
   // shared atmospheric sky dome (level horizon, facing -Z)
   const u = createSkyUniforms(T, {
@@ -90,6 +94,8 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
     uSky: { value: new T.Matrix3() },
     uLightW: { value: new T.Vector3(0.45, 0.35, -0.82) },
     uShStr: { value: 1 },
+    uCanopyShadow:{value:canopy.texture},uCanopyRegion:{value:canopy.bounds},uCanopyWeight:{value:0},
+    uNaturalDay:{value:0},
     uDayContact:{value:contact.texture},uDayContactRegion:{value:contact.region},
   });
   const sky = createSky(T, u);
@@ -115,7 +121,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
     'attribute float road,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz;void main(){rd=road;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  vec3 g=mix(vec3(.2,.43,.05),vec3(.52,.7,.09),fb(p*.07));g=mix(g,vec3(.66,.68,.16),smoothstep(.52,.75,fb(p*.19+4.))*.55);
@@ -171,7 +177,11 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  vec2 rel=p-vec2(${TREE.x.toFixed(2)},${TREE.z.toFixed(2)})-shDir*(len*.55);
  float along=dot(rel,shDir),across=dot(rel,vec2(-shDir.y,shDir.x));
  float ts=(1.-smoothstep(.52,1.08,length(vec2(along/(len*.65),across/3.6))+(fb(p*1.2)-.5)*.65))*uShStr;
- c*=mix(vec3(1.),vec3(.48,.54,.64),clamp(ts,0.,1.));
+ // Replace the old lone-tree blob progressively with actual tree silhouettes.
+ c*=mix(vec3(1.),vec3(.48,.54,.64),clamp(ts*(1.-uCanopyWeight),0.,1.));
+ float treeShade=canopyShade(p);
+ // Diffuse skylight remains in shade, rather than treating it as black ink.
+ c*=mix(vec3(1.)+vec3(.12,.09,.025)*uNaturalDay,vec3(.47,.61,.70),treeShade);
  vec3 lit=sunlight(c,p);
  float wet=clamp(uRoadWet,0.,1.)*flood*onr;
  if(wet>.001){
@@ -282,17 +292,26 @@ void main(){
   const TX = {}, tex = k => TX[k] || (TX[k] = Object.assign(new T.Texture(IM[k]), { needsUpdate: true }));
   const shCast = [];   // bushes and the second tree cast a sun or moon shadow (the lone tree already has one painted into the ground shader)
   const cards = (key, list, tint, sway, casts = false, mirror = false) => {
-    const pos = [], uv = [], ix = [];
+    const pos = [], uv = [], ix = [], side = [];
     list.forEach(([x, z, h, dy = -.12], i) => { const w = h * IM[key].width / IM[key].height, y = groundY(x, z) + dy, f = R() < .5 ? 1 : 0, b = i * 4;
+      if(key.includes('tree')&&y>-.25)canopy.add(IM[key],x,z,w,h);
       if(y>-.25){const large=h>3;contact.stamp(x,z,large?Math.max(.8,w*.23):Math.max(.42,w*.4),large?h*.15:Math.max(.45,h*.34),large?.72:h>1.2?.50:.32);}
-      pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
-    const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); side.push(0,1,1,0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));g.setAttribute('cardSide',new T.Float32BufferAttribute(side,1));
     const m = new T.Mesh(g, mat(
-      CARD_WIND_GLSL + 'varying vec2 q;varying vec3 w;varying float d;void main(){q=uv;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      `uniform sampler2D map;uniform vec3 tint;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_SURFACE_GLSL}
+      CARD_WIND_GLSL + 'attribute float cardSide;varying float vCardSide;varying vec2 q;varying vec3 w;varying float d;void main(){q=uv;vCardSide=cardSide;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+      `uniform sampler2D map;uniform vec3 tint,uLightW;varying float vCardSide;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_SURFACE_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.55*q.y);c+=vec3(.14,.11,.03)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  c=dayMaterial(c,dayK,1.);
+ // The baked leaf texture supplies fine detail. Broad light rolls across
+ // the actual sun-facing crown, and the lower/away crown keeps blue skylight.
+ float facing=clamp(.5+(vCardSide-.5)*uLightW.x*1.15,0.,1.);
+ float crown=smoothstep(.13,.97,q.y);
+ float value=dot(t.rgb,vec3(.28,.62,.10));
+ float direct=clamp(.45*crown+.30*facing+.25*smoothstep(.16,.64,value),0.,1.);
+ vec3 response=mix(vec3(.52,.68,.78),vec3(1.30,1.23,.99),smoothstep(.20,.82,direct));
+ c*=mix(vec3(1.),response,uNaturalDay);
  c*=1.-.13*dayK*(1.-smoothstep(.03,.45,q.y));
  gl_FragColor=vec4(floodplainMood(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w,1.),1.);}`,
       { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway }, ...windUniforms }, { side: T.DoubleSide }));
@@ -308,7 +327,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
         fragmentShader:m.material.fragmentShader.replace('void main(){','void main(){if(w.y<-.12)discard;'),side:m.material.side});
       mirrorCards.add(reflected);
     }
-    if (casts) for (const [x, z, h, dy = -.12] of list) shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02 }, material: { map: tex(key) }, position: { x: OX + x, y: groundY(x, z), z: OZ + z }, scale: { x: h * IM[key].width / IM[key].height, y: h } });
+    if (casts) for (const [x, z, h, dy = -.12] of list) shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02, canopyGround:key.includes('tree'), groundShadowWeight:0 }, material: { map: tex(key) }, position: { x: OX + x, y: groundY(x, z), z: OZ + z }, scale: { x: h * IM[key].width / IM[key].height, y: h } });
   };
   const tufts = [], edge = [];
   for (let i = 0; i < 2600; i++) { const z = Z_START + 8 - Math.pow(R(), 1.6) * 130, side = R() < .5 ? -1 : 1, off = RW + .15 + Math.pow(R(), 1.8) * 9;
@@ -421,7 +440,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
       pos.set(OX + (P.x - OX) * .8 + ahead * .2 + .6, H + 4.3, P.z + 10);
       tgt.set(OX + (P.x - OX) * .5 + ahead * .3 + 1.6, H + 2.2, P.z - 22); return 0;
     },
-    update(t, cam, W, tod = null, fog = null) {
+    update(t, cam, W, tod = null, fog = null, options = null) {
       syncSkyUniforms(u, tod, W, t, fog);
       u.uRoadWet.value = W.wet ?? W.rain;
     u.uDropRain.value = W.rain || 0;
@@ -429,6 +448,12 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
       if (tod) {
         tod.dirForYaw(tod.lightDir, SKY_YAW, u.uLightW.value);
         u.uShStr.value = tod.shadowStrength * (1 - u.uDull.value * .75);
+        const sun=(!options?.specialSky&&tod.activeBody==='sun')?canopySunWeight(tod.sunDir.y,W.cloud,W.rain,W.black):0;
+        u.uNaturalDay.value=sun;
+        const cast=options?.shadows===false?0:sun*tod.shadowStrength;
+        u.uCanopyWeight.value=cast;
+        canopy.update(u.uLightW.value,t,cast);
+        for(const s of shCast)if(s.userData.canopyGround)s.userData.groundShadowWeight=cast;
       }
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
     },

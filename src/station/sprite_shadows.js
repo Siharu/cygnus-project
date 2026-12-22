@@ -12,6 +12,7 @@ export function createSpriteShadows(T, sc) {
   // Centered unit quad [-0.5..0.5] in X and Z (after rotateX(-PI/2): uv.y=0 is local z=0, uv.y=1 is local z=-1;
   // shifting by uAnchor pins uv=(ax,c) directly at the sprite's ground anchor!)
   const geo = new T.PlaneGeometry(1, 1, 1, 6);
+  const uSunShade={value:0};
   const uTime = { value: 0 }, uWind = { value: 1 }, uWDir = { value: new T.Vector2(.82, -.57) };
 
   const pool = Array.from({ length: POOL }, () => {
@@ -22,7 +23,7 @@ export function createSpriteShadows(T, sc) {
     mat.stencilZPass = T.ReplaceStencilOp;
     const swayAmt = { value: 0 }, anchor = { value: new T.Vector2(.5, .03) };
     mat.onBeforeCompile = sh => {
-      sh.uniforms.uShT = uTime; sh.uniforms.uShW = uWind; sh.uniforms.uShWD = uWDir;
+      sh.uniforms.uSunShade=uSunShade; sh.uniforms.uShT = uTime; sh.uniforms.uShW = uWind; sh.uniforms.uShWD = uWDir;
       sh.uniforms.uShB = swayAmt; sh.uniforms.uAnc = anchor;
       sh.vertexShader = 'uniform float uShT,uShW,uShB;uniform vec2 uShWD,uAnc;varying float vShH;\n' +
         sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -37,11 +38,11 @@ export function createSpriteShadows(T, sc) {
     lx += osc * (.55 + .55 * gust) * uShW * uShB * vShH * vShH * 1.35;
   }
   transformed = vec3(lx, 0.0, -lz);`);
-      sh.fragmentShader = 'varying float vShH;\n' +
+      sh.fragmentShader = 'uniform float uSunShade;varying float vShH;\n' +
         sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-  diffuseColor.a *= mix(1.0, 0.16, smoothstep(0.05, 0.98, vShH));`);
+  diffuseColor.a *= mix(1.0, mix(0.16,0.72,uSunShade), smoothstep(0.05, 0.98, vShH));`);
     };
-    mat.customProgramCacheKey = () => 'spr_shadow_v3';
+    mat.customProgramCacheKey = () => 'spr_shadow_v4';
     const m = new T.Mesh(geo, mat);
     m.userData.swayAmt = swayAmt;
     m.userData.anchor = anchor;
@@ -55,16 +56,18 @@ export function createSpriteShadows(T, sc) {
     hideAll() { for (const m of pool) if (m.visible) { m.userData._wasVis = true; m.visible = false; } else m.userData._wasVis = false; },
     restoreAll() { for (const m of pool) if (m.userData._wasVis) m.visible = true; },
     // extra: sprite-like casters a perspective map supplies itself (cards that are not in SPR): { visible, userData:{key,h,ax,c}, material:{map}, position, scale }
-    update(dt, { on, SPR, P, strength, ang = -Math.PI / 2, lenMul = 1, shadowRGB = null, t = 0, wind = 1, wdx = .82, wdz = -.57, extra = null, extraMax = 40, extraRange = 34 }) {
+    update(dt, { on, SPR, P, strength, ang = -Math.PI / 2, lenMul = 1, shadowRGB = null, t = 0, wind = 1, wdx = .82, wdz = -.57, extra = null, extraMax = 40, extraRange = 34, sunShade=0 }) {
       if (!on || strength <= 0.008) { for (const m of pool) m.visible = false; wait = 0; return; }
       uTime.value = t; uWind.value = Math.min(2.6, wind); uWDir.value.set(wdx, wdz);
-      const op = Math.min(.7, .6 * strength);
-      const lm = Math.max(.55, Math.min(1.3, lenMul));
+      uSunShade.value=Math.max(0,Math.min(1,sunShade));
+      const op = Math.min(.78, (.60+.12*uSunShade.value) * strength);
+      const lm = Math.max(.55, Math.min(1.3+2.2*uSunShade.value, lenMul));
+      const casterOpacity=s=>op*(1-(s?.userData?.groundShadowWeight||0));
       const sr = shadowRGB ? shadowRGB[0] / 255 : 4 / 255;
       const sg = shadowRGB ? shadowRGB[1] / 255 : 7 / 255;
       const sb = shadowRGB ? shadowRGB[2] / 255 : 18 / 255;
       for (const m of pool) {
-        m.material.opacity = op;
+        m.material.opacity = casterOpacity(m.userData.caster);
         m.material.color.setRGB(sr, sg, sb);
         m.rotation.y = ang - Math.PI / 2;
         if (m.visible && m.userData._baseZ) m.scale.z = m.userData._baseZ * lm;
@@ -92,6 +95,7 @@ export function createSpriteShadows(T, sc) {
       pool.forEach((m, i) => {
         const hit = near[i], s = hit && hit[1]; m.visible = !!s; if (!s) return;
         const isBld = hit[2], q = s.userData, k = q.key || '';
+        m.userData.caster=s; m.material.opacity=casterOpacity(s);
         if (m.material.map !== s.material.map) { const first = !m.material.map; m.material.map = s.material.map; if (first) m.material.needsUpdate = true; }
         m.userData.anchor.value.set(q.ax ?? .5, q.c ?? .03);
         m.userData.swayAmt.value = /^fol_/.test(k) ? (/tree|sapling/.test(k) ? .012 : /bush|shrub|banana/.test(k) ? .022 : /creeping|fallen/.test(k) ? 0 : .036) : 0;

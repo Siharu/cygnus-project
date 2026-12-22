@@ -5,7 +5,7 @@ import { highDaylight, daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCE
 import { createDayNight } from '../src/station/day_night.js';
 import { daylightAdaptation } from '../src/env/light.js';
 
-test('sprite sun shaping is absent throughout night and golden hour, and fades under rain/cloud',()=>{
+test('sprite sun shaping starts with open daylight, fades under rain/cloud and stays off at night',()=>{
   const env={key:{body:'sun',dir:{x:.6,y:.72,z:.34}},cloud:{coverage:.18}};
   const clear={cloud:.18,rain:0,black:0},right=[1,0,0];
   assert.equal(highDaylight(.25),0);
@@ -13,7 +13,9 @@ test('sprite sun shaping is absent throughout night and golden hour, and fades u
   assert.deepEqual(daylightSpriteState({sunDir:{y:.8}},{key:{body:'moon'}},clear,right),[0,0,0,0]);
   const day=daylightSpriteState({sunDir:{y:.8}},env,clear,right);
   const cloud=daylightSpriteState({sunDir:{y:.8}},env,{cloud:.95,rain:.7,black:0},right);
-  assert.equal(day[0],1); assert.equal(day[1],1); assert.equal(day[2],.6);
+  assert.equal(day[0],1); assert.equal(day[3],1);
+  assert.ok(daylightSpriteState({sunDir:{y:.25}},env,clear,right)[0]>0);
+  assert.equal(daylightSpriteState({sunDir:{y:.25}},{...env,events:[{}]},clear,right)[0],0); assert.equal(day[1],1); assert.equal(day[2],.6);
   assert.ok(cloud[1]<day[1]);
   assert.equal(daylightSpriteState({sunDir:{y:.8}},env,{cloud:.95,rain:1,black:1},right)[1],0);
 });

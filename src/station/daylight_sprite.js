@@ -10,15 +10,21 @@ export function highDaylight(sunY) {
 }
 
 export function daylightSpriteState(tod, env, wx, right) {
-  const gate=highDaylight(tod?.sunDir?.y ?? 0);
-  if(gate<=0 || env?.key?.body!=='sun') return [0,0,0,0];
+  const sunY=tod?.sunDir?.y ?? 0;
+  const high=highDaylight(sunY);
+  if(env?.key?.body!=='sun') return [0,0,0,0];
   const cloud=clamp01(wx?.cloud ?? env?.cloud?.coverage ?? 0);
   const rain=clamp01(wx?.rain ?? 0);
   const black=clamp01(wx?.black ?? 0);
   const direct=(1-.72*sm(.34,.95,cloud))*(1-.8*rain)*(1-black);
+  // A warm side-light in open morning and afternoon, not in twilight or
+  // storm. Keep the earlier high-sun response under diffuse clouds.
+  const low=env?.events?.length?0:sm(.14,.30,sunY)*(1-sm(.35,.70,cloud))*(1-sm(.05,.65,rain))*(1-black);
+  const gate=Math.max(high,low*.85);
+  if(gate<=0)return [0,0,0,0];
   const dir=env.key.dir;
   const side=Math.max(-1,Math.min(1,(dir?.x||0)*right[0]+(dir?.y||0)*right[1]+(dir?.z||0)*right[2]));
-  return [gate*(1-black),direct,side,clamp01(dir?.y??0)];
+  return [gate*(1-black),direct,side,low];
 }
 
 export function installDaylightSprite(material, profile, state, flip=false) {
@@ -41,10 +47,12 @@ export function installDaylightSprite(material, profile, state, flip=false) {
         float lit=smoothstep(.22,.70,value);
         float side=clamp(.5+(vMapUv.x-.5)*uDaySprite.z*uDaySpriteFlip*1.35,0.,1.);
         float upper=smoothstep(.18,.93,vMapUv.y);
-        float shape=clamp(.64*lit+.23*side+.13*upper,0.,1.);
+        float shape=mix(clamp(.64*lit+.23*side+.13*upper,0.,1.),clamp(.52*lit+.29*side+.19*upper,0.,1.),uDaySprite.w);
         float strength=uDaySprite.x*(.32+.68*uDaySprite.y);
-        vec3 cool=vec3(.85,.91,.99);
-        vec3 sun=vec3(1.14,1.09,1.025);
+        vec3 cool=mix(vec3(.85,.91,.99),vec3(.67,.80,.91),uDaySprite.w);
+        vec3 sun=mix(vec3(1.14,1.09,1.025),vec3(1.25,1.18,1.025),uDaySprite.w);
+        // Narrow the transition so bright canopy tips stand out from shade.
+        shape=mix(shape,smoothstep(.21,.83,shape),uDaySprite.w*.65);
         vec3 response=mix(cool,sun,shape);
         painted*=mix(vec3(1.),response,strength);
         ${foliage ? 'float lime=smoothstep(.025,.23,painted.g-max(painted.r,painted.b)); painted=mix(painted,vec3(dot(painted,vec3(.25,.65,.10))),lime*uDaySprite.x*.075);' : ''}
@@ -52,7 +60,7 @@ export function installDaylightSprite(material, profile, state, flip=false) {
       }
       #endif`);
   };
-  material.customProgramCacheKey=()=>key+'|daylight-card-v1-'+profile;
+  material.customProgramCacheKey=()=>key+'|daylight-card-v2-'+profile;
   material.needsUpdate=true;
 }
 
