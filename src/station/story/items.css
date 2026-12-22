@@ -1,0 +1,48 @@
+/* Field bag and in-world inspection only. Keep the existing HUD/menus intact. */
+#sui.s-inspect,#sui.s-bag{
+  width:min(620px,calc(100vw - 28px));
+  max-height:min(88dvh,680px);
+  background:linear-gradient(135deg,#232920,#14191a 55%,#101416);
+  color:#e4dcc9;
+  border:1px solid #796b50;
+  box-shadow:0 18px 55px #000b,inset 0 0 0 3px #111711;
+}
+#sui.s-inspect header,#sui.s-bag header{background:#171d17;border-bottom:1px solid #665943;letter-spacing:.06em}
+#sui.s-inspect main,#sui.s-bag main{padding:clamp(12px,2vw,22px)}
+#sui.s-inspect h4,#sui.s-bag h4{font-size:clamp(16px,2vw,20px);line-height:1.35}
+#sui.s-inspect p,#sui.s-bag p{line-height:1.5}
+#sui.s-inspect .inspect-detail{display:grid;grid-template-columns:1fr;gap:16px;border:0;margin:0}
+#sui.s-inspect .inspect-detail.with-art{grid-template-columns:minmax(100px,.85fr) minmax(0,1fr);align-items:center}
+#sui.s-inspect .inspect-art,#sui.s-bag .det>.big{
+  display:grid;place-items:center;min-height:140px;overflow:hidden;
+  border:1px solid #555244;background:radial-gradient(ellipse at 45% 42%,#4b4a38,#242922 58%,#151a16);
+  box-shadow:inset 0 0 22px #0007;
+}
+#sui.s-inspect .inspect-art img{display:block;width:min(100%,160px);height:auto;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(4px 7px 7px #000a)}
+#sui.s-inspect .inspect-art .keepsake-image{width:min(100%,240px);aspect-ratio:auto}
+#sui.s-inspect .inspect-text small,#sui.s-bag .det small{display:block;margin:0 0 8px;color:#b2ae97}
+#sui.s-inspect .inspect-actions{justify-content:flex-end;border-top:1px solid #665943;padding-top:12px}
+#sui.s-inspect button.primary,#sui.s-bag button.primary{background:#596247;color:#f3ebd9;border-color:#89966e #303a2a #303a2a #89966e}
+#sui.s-inspect button:disabled,#sui.s-bag button:disabled{opacity:.55;cursor:default}
+#sui.s-inspect button:focus-visible,#sui.s-bag button:focus-visible{outline:2px solid #e9c278;outline-offset:3px}
+#sui.s-bag .slots{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin:14px 0}
+#sui.s-bag .slot{min-height:90px;text-align:center}
+#sui.s-bag .slot .nm{background:none;border:none;overflow-wrap:anywhere}
+#sui.s-bag .det{border-top:1px solid #665943;border-bottom:0;padding:15px 0 0;margin:0}
+#sui.s-bag .det .acts{gap:7px}
+#sui.s-bag .discard-warning{width:100%;color:#e6b77e;font-size:14px}
+#sui.s-bag .bag-vitals{color:#ccc3a9;border-bottom:1px solid #665943;padding-bottom:8px}
+@media(max-width:500px){
+  #sui.s-inspect .inspect-detail.with-art{grid-template-columns:1fr}
+  #sui.s-inspect .inspect-art{min-height:96px}
+  #sui.s-inspect .inspect-art img{max-height:120px}
+  #sui.s-bag .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* A discard confirmation must not squeeze or clip the selected item art. */
+#sui.s-bag .det:not(.field-kit){display:grid;grid-template-columns:116px minmax(0,1fr);align-items:start;gap:14px}
+#sui.s-bag .det>.big{width:100%;min-height:116px}
+#sui.s-bag .det>.big .ico{width:min(90px,100%);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(3px 5px 6px #0009)}
+@media(max-width:500px){
+  #sui.s-bag .det:not(.field-kit){grid-template-columns:90px minmax(0,1fr);gap:10px}
+  #sui.s-bag .det>.big{min-height:90px}
+}

@@ -6,11 +6,11 @@ import { isBaseInterior } from '../base_interiors_layout.js';
 import { REACTION_DURATION } from '../story_beat.js';
 import { handover } from './handover.js';
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
-import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
+import { createStory, createSaves, fresh, BAG_SLOTS, STACK, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
 import { completeTrip } from '../companion_trust.js';
 import { queueFieldPhoto, MAP_PHOTO_KEY } from './field_photo.js';
 import { codeMatches } from './controls.js';
-import { kindOf, effects, serving, supplyAction } from './items.js';
+import { kindOf, effects, serving, supplyAction, worldSupply, canStow, itemPrompt, remainingCrateLoot, collectCrateLoot } from './items.js';
 import { inspectMorning } from './morning.js';
 import { remainingStock, claimStock, createFishing, fishRemaining, catchFish, prepareFish, COOKED_FISH, forageType, forageWait, claimForage, prepareMushrooms, COOKED_MUSHROOMS } from './resources.js';
 import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
@@ -26,7 +26,7 @@ import { observeSkyline, observeArmyBase, recordPursuit, erinaReaction, traceAct
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
-  for (const f of ['./radio.css', './forum.css', './intro.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
+  for (const f of ['./radio.css', './forum.css', './intro.css', './items.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
   let storage, persistent = true; try { storage = window.localStorage; storage.getItem('x'); } catch { persistent = false; const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
   const saves = createSaves(storage);
   // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
@@ -117,10 +117,12 @@ export function createGame(api) {
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },
     use(id) {
-      if (A().fainted) return false;
+      const a=A();
+      if (a.fainted || a.busy || a.open || a.rope || a.rolling || a.swinging) return false;
       const item=S().bag.find(it=>it.id===id);
       if (!item) return false;
       const d=story.itemDef(item), verb=supplyAction(d);
+      if(!d.use?.food&&!d.use?.water)return false;
       const gain=serving(d,S().vit);
       if (verb!=='Use' && !gain.food && !gain.water) {
         ui.notify(verb==='Eat' ? 'I’m full. I’ll save it.' : 'I’m not thirsty. I’ll save it.');
@@ -135,8 +137,10 @@ export function createGame(api) {
     savePrefs() { try { storage.setItem(PREFS, JSON.stringify(S().settings)); } catch { /* no storage */ } },
     toggleMute() { const t = S().settings; t.mute = !t.mute; game.applySettings(); game.savePrefs(); ui?.notify(t.mute ? 'Sound off.' : 'Sound on.'); },
     take(p) { // station supplies and city supplies go into the bag
-      const id = p.id || p.n, ok = story.addItem(id, { n: p.n, cat: 'Supplies', d: p.msg || '', use: { food: p.food || 0, water: p.water || 0 } });
-      if (ok) { const d = story.itemDef(S().bag.find(i => i.id === id) || { id }); S().taken.push(p.key); ui.pickup(id, d, 1); api.sfx(kindOf(d) === 'Drink' ? 'splash' : 'rustle', .5); }
+      const id = p.id || p.n;
+      if(p.key && S().taken.includes(p.key)) return false;
+      const ok = story.addItem(id, worldSupply(p));
+      if (ok) { const d = story.itemDef(S().bag.find(i => i.id === id) || { id }); if(p.key)S().taken.push(p.key); dirty=true; ui.pickup(id, d, 1); api.sfx(kindOf(d) === 'Drink' ? 'splash' : 'rustle', .5); }
       else api.toast('The bag is full. Leave something behind first.');
       return ok;
     },
@@ -184,6 +188,31 @@ export function createGame(api) {
     },
 
     // ---------- the world asks the story ----------
+    itemLabel(q) {
+      if(q.t==='pry' && S().flags['pry:'+q.pryId]) return 'Search opened crate';
+      return itemPrompt(q);
+    },
+    crateRemaining(q){return remainingCrateLoot(q,S().taken).length;},
+    collectCrate(q){return collectCrateLoot(q,S().taken,p=>game.take(p));},
+    previewSupply(q,onTake) {
+      if(!q?.p)return false;
+      const a=A(),p=q.p,id=p.id||p.n,def=worldSupply(p);
+      const key=q.takeKey||p.id+'@'+Math.round(q.x)+','+Math.round(q.z);
+      if(S().taken.includes(key)){api.toast('Nothing left here.');return false;}
+      const stow=()=>canStow(S().bag,id,def,BAG_SLOTS,STACK);
+      ui.open('inspect',{type:'supply',title:def.n,text:def.d,id,def,canTake:stow,onTake:()=>{
+        const b=A();
+        if(b.map!==a.map||b.room!==a.room||b.building!==a.building||Math.hypot(b.x-q.x,b.z-q.z)>3.25||b.busy||b.fainted||S().taken.includes(key))return false;
+        return stow()&&onTake();
+      }});
+      api.sfx('rustle',.24);
+      return true;
+    },
+    showObservation(title,text,extra={}) {
+      if(!text||ui.screen)return false;
+      ui.open('inspect',{type:'observation',title,text,...extra});
+      return true;
+    },
     interactionLabel(q) {
       if(q.resource==='camp_rest')return 'Rest under the tarp';
       if(q.resource==='camp_wood')return 'Gather dry kindling';
@@ -196,7 +225,7 @@ export function createGame(api) {
         return wait?'Nothing to gather':'Gather '+type.label.toLowerCase();
       }
       if(q.resource==='stove')return 'Prepare a meal';
-      return traceAction(S(), q.id) || (q.shift || q.kind === 'obs' ? q.n : 'Use: ' + q.n);
+      return traceAction(S(), q.id) || (q.shift || q.kind === 'obs' ? q.n : ({terminal:'Access WNCORE terminal',forum:'Read forum and archive',map:'Study station map',relay:'Check relay racks'}[q.kind] || 'Use: ' + q.n));
     },
     resourceAction(q) {
       const source=q.resource, s=S();
@@ -357,7 +386,7 @@ export function createGame(api) {
         q={...q,text:towerClues[q.area]};
       }
       api.photographRecord(q.id, q.n, q);
-      story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); api.say(q.n, q.text);
+      story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); game.showObservation(q.n,q.text,{type:'evidence'});
     },
     inspect(q) {
       if(q.resource&&game.resourceAction(q))return true;
@@ -365,7 +394,7 @@ export function createGame(api) {
         const item=inspectMorning(story,q.shift);
         dirty=true;
         api.sfx('rustle',.38);
-        api.say(item.title,item.line,q.shift);
+        game.showObservation(item.title,item.line,{type:'keepsake',shift:q.shift});
         return true;
       }
       const f = S().flags;
@@ -387,7 +416,7 @@ export function createGame(api) {
       else story.flag(area);
       api.photographRecord(area,q.n,q);
       story.record({id:area, title:q.n, text, cat:'Evidence', location:'station', threads:['m1']});
-      api.say(q.n,text);
+      game.showObservation(q.n,text,{type:'evidence'});
       dirty = true;
       return true;
     },
@@ -728,10 +757,12 @@ export function createGame(api) {
     if (A().started && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
     if (!A().started) return;
     const kb = S().settings.keys || {};
+    if (['inspect','bag'].includes(ui.screen) && e.code==='Tab') { e.preventDefault(); e.stopImmediatePropagation(); ui.itemFocus(e.shiftKey?-1:1); return; }
     const hit = KEY_ACT.find(([id]) => codeMatches(e.code, kb[id]));
     if (hit) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (hit[0] !== 'sneak' && hit[0] !== 'scout') api.closeOld(); ui.act(hit[1]); } return; }
     if (ui.screen) {
       e.stopImmediatePropagation();
+      if(ui.screen==='log'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){e.preventDefault();ui.focusLog(e.code==='ArrowUp'?-1:1);return;}
       if (ui.screen === 'log' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); if (!e.repeat) ui.act(e.code === 'ArrowLeft' ? 'pg:prev' : 'pg:next'); return; }
       if (e.code === 'Escape' || codeMatches(e.code, kb.act || 'KeyE')) ui.close();
       return;

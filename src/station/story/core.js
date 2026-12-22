@@ -68,7 +68,7 @@ export const REPORT_STYLES = ['open', 'selective', 'silent'];
 export const DEFAULT_KEYS = {
   note: 'KeyT',
   up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD',
-  run: 'ShiftLeft', swing: 'Space', roll: 'KeyV', act: 'KeyE',
+  run: 'ShiftLeft', swing: 'Space', roll: 'KeyV', act: 'KeyE', focus: 'KeyX',
   rest: 'KeyR', log: 'Tab', bag: 'KeyB', map: 'KeyG',
   sneak: 'KeyC', scout: 'KeyF', quick: 'KeyQ', menu: 'KeyO',
   compass: 'KeyN', mute: 'KeyM', help: 'KeyH',
@@ -108,6 +108,12 @@ export function cloneSettings(src) {
   for (const key of Object.keys(DEFAULT_KEYS)) {
     const code = out.keys[key];
     if (typeof code !== 'string' || !code || code === 'Escape') out.keys[key] = DEFAULT_KEYS[key];
+  }
+  // Older settings may already use X for another action. Give the new
+  // focus control an unused fallback without rewriting an existing binding.
+  if (Object.entries(out.keys).some(([id,code])=>id!=='focus'&&code===out.keys.focus)) {
+    const used=new Set(Object.entries(out.keys).filter(([id])=>id!=='focus').map(([,code])=>code));
+    out.keys.focus=['KeyX','KeyZ','KeyJ','KeyK','KeyU','BracketRight','Backquote'].find(c=>!used.has(c))||'F8';
   }
   return out;
 }

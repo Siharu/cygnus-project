@@ -10,20 +10,20 @@ export const CITY_FOOD = [
 ];
 export const PROPS = [
   [ // 0 control room (front edges of desk_radio, crate_blanket, and open floor)
-    { id: 'water_bottle',     x: 1.4,  z: -3.95, y: 0.95, water: .45, n: 'water bottle',  msg: 'Flat, a little warm. Still wet.' },
-    { id: 'instant_noodles',  x: 3.1,  z: 1.05,  y: .75,  food: .4, water: .1, n: 'instant noodles', msg: 'Eaten dry out of the cup. Salt, mostly.' },
+    { id: 'water_bottle',     x: 1.4,  z: -3.95, y: 0.95, water: .45, n: 'water bottle',  msg: 'A half-warm bottle of drinking water. The cap is on.' },
+    { id: 'instant_noodles',  x: 3.1,  z: 1.05,  y: .75,  food: .4, water: .1, n: 'instant noodles', msg: 'A cup of dry noodles. The seasoning packet is still sealed.' },
     { id: 'soda_can',         x: 2.6,  z: 1.9,   y: 0,    water: .2, food: .05, n: 'soda can', msg: 'Warm cola. Somebody was saving it.' },
   ],
   [ // 1 equipment room (front edge of workbench and clear floor spots)
-    { id: 'energy_drink',     x: 0.5,  z: 2.55,  y: 0.9,  water: .25, food: .1, n: 'energy drink', msg: 'Neon and sweet. Your hands stop shaking.' },
-    { id: 'tinned_food',      x: 2.4,  z: -2.2,  y: 0,    food: .5, n: 'tinned food', msg: 'Peaches. The syrup is the best part.' },
+    { id: 'energy_drink',     x: 0.5,  z: 2.55,  y: 0.9,  water: .25, food: .1, n: 'energy drink', msg: 'A bright metal can. Still sealed.' },
+    { id: 'tinned_food',      x: 2.4,  z: -2.2,  y: 0,    food: .5, n: 'tinned food', msg: 'A sealed tin of peaches in syrup.' },
     { id: 'snack_bar',        x: -2.6, z: 3.4,   y: 0,    food: .25, n: 'snack bar', msg: 'Stale, but it is calories.' },
   ],
   [ // 2 briefing office (front edges of briefing_table, clear of the examine point)
-    { id: 'sandwich',         x: -1.6, z: 0.85,  y: 0.95, food: .45, n: 'packaged sandwich', msg: 'Sealed. Date on the label is a guess. You eat it anyway.' },
+    { id: 'sandwich',         x: -1.6, z: 0.85,  y: 0.95, food: .45, n: 'packaged sandwich', msg: 'Sealed sandwich. The date on the label has faded.' },
     { id: 'juice_carton',     x: 2.2,  z: 0.85,  y: 0.95, water: .4, food: .05, n: 'juice carton', msg: 'Apple. Cold from the cellar air up here.' },
-    { id: 'milk_carton',      x: -3.2, z: -4.2,  y: 0,    water: .2, food: .2, n: 'milk carton', msg: 'Shelf-stable. Chalky, filling.' },
-    { id: 'chips_packet',     x: -4.0, z: 3.0,   y: 0,    food: .2, n: 'chips packet', msg: 'Crumbs and salt. Gone in four handfuls.' },
+    { id: 'milk_carton',      x: -3.2, z: -4.2,  y: 0,    water: .2, food: .2, n: 'milk carton', msg: 'Shelf-stable milk. The carton is intact.' },
+    { id: 'chips_packet',     x: -4.0, z: 3.0,   y: 0,    food: .2, n: 'chips packet', msg: 'An intact packet, mostly crumbs and salt.' },
   ],
 ];
 export const PROP_SIZE = 192 * .0068; // sprite cell in world units (art bottom sits at ~95% of the cell)

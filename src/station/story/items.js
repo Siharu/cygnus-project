@@ -52,3 +52,41 @@ export function createFeed(max = 3, ttl = 3.4) {
     prune(now) { const gone = rows.filter(r => now - r.at >= ttl); rows = rows.filter(r => now - r.at < ttl); return gone; },
   };
 }
+
+// A world supply and a carried serving describe the same object. Examining
+// must not eat it; use only occurs when the player deliberately selects it.
+export const worldSupply = p => ({
+  n: p.n, cat: 'Supplies', d: p.msg || '',
+  use: { food: p.food || 0, water: p.water || 0 },
+});
+export function canStow(bag,id,def,slotLimit=12,stackLimit=5) {
+  return bag.length < slotLimit || (!def?.locked && bag.some(i=>i.id===id && i.qty<stackLimit));
+}
+// Display grouped duplicate stacks, but retain the real occupied slot count.
+// The first stack remains the authoritative one consumed by the core.
+export function groupedBag(bag,defOf) {
+  const grouped=new Map();
+  for(const it of bag) {
+    const existing=grouped.get(it.id);
+    if(existing){existing.qty+=it.qty;existing.slots++;}
+    else grouped.set(it.id,{id:it.id,qty:it.qty,slots:1,def:defOf(it)});
+  }
+  return [...grouped.values()];
+}
+export function itemPrompt(q) {
+  if(q?.t==='c')return 'Inspect '+q.n.toLowerCase();
+  if(q?.shift)return q.n;
+  return (/\b(log|letter|document|notice|sign|paperwork|journal|note|manifest|record|report|map|roster|clipboard|instructions?)\b/i.test(q?.n||'')?'Read ':'Examine ')+(q?.n||'object').toLowerCase();
+}
+
+// An opened crate persists independently of whether the player could carry
+// its contents. Untaken contents are still physically there on later visits.
+export const crateKey=(q,it)=>'pry:'+q.pryId+':'+it.id;
+export const remainingCrateLoot=(q,taken)=>(q.loot||[]).filter(it=>!taken.includes(crateKey(q,it)));
+export function collectCrateLoot(q,taken,take) {
+  const got=[];
+  for(const it of remainingCrateLoot(q,taken)){
+    if(take({...it,key:crateKey(q,it)}))got.push(it.n);
+  }
+  return {got,left:remainingCrateLoot(q,taken).length};
+}

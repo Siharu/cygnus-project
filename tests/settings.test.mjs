@@ -62,12 +62,12 @@ test('calm preset sets and restores all four effect switches together', () => {
 
 test('key rebinding detects conflicts, protects Escape, and updates key help table', () => {
   const base = { ...core.DEFAULT_KEYS };
-  const ok = ctrl.rebindKey(base, 'roll', 'KeyX');
+  const ok = ctrl.rebindKey(base, 'roll', 'KeyZ');
   assert.equal(ok.ok, true);
-  assert.equal(ok.bindings.roll, 'KeyX');
+  assert.equal(ok.bindings.roll, 'KeyZ');
   assert.equal(ok.conflict, null);
 
-  const dup = ctrl.rebindKey(ok.bindings, 'sneak', 'KeyX');
+  const dup = ctrl.rebindKey(ok.bindings, 'sneak', 'KeyZ');
   assert.equal(dup.ok, false);
   assert.equal(dup.conflict, 'roll');
   assert.match(dup.error, /already used/);
@@ -76,7 +76,7 @@ test('key rebinding detects conflicts, protects Escape, and updates key help tab
   assert.equal(esc.ok, false);
 
   const list = ctrl.buildKeyList(ok.bindings);
-  assert.ok(list.some(([k, label]) => k === 'X' && /roll/.test(label)));
+  assert.ok(list.some(([k, label]) => k === 'Z' && /roll/.test(label)));
   assert.equal(ctrl.codeMatches('ShiftRight', 'ShiftLeft'), true);
 });
 
@@ -241,4 +241,13 @@ test('a rejected offline save or storage quota failure always removes the stagin
   failAuto = false;
   assert.equal(saves.write('auto', { ...original, play: 30 }), true);
   assert.equal(saves.read('auto').play, 30);
+});
+
+
+test('existing X key preferences are preserved when migrating the new interaction focus key',()=> {
+ const restored=core.cloneSettings({keys:{roll:'KeyX'}});
+ assert.equal(restored.keys.roll,'KeyX');
+ assert.notEqual(restored.keys.focus,'KeyX');
+ assert.equal(core.DEFAULT_KEYS.focus,'KeyX');
+ assert.ok(ctrl.KEY_ACTIONS.some(x=>x.id==='focus'));
 });

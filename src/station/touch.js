@@ -7,7 +7,7 @@ export function installTouch({ K, playing, palClick, roll, swing, releaseSwing, 
  const key=(c,t='keydown')=>document.body.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
  let L=null,Rr=null,lastTap=0;const dirs=['KeyW','KeyA','KeyS','KeyD','ShiftLeft'];
  const clr=()=>dirs.forEach(c=>K[c]=0);
- addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||!playing())return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#shud button,#wx-toggle,#intro'))return;
+ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||!playing())return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#pr button,#shud button,#wx-toggle,#intro'))return;
   if(e.clientX>innerWidth*.7&&e.clientY<innerHeight*.16){key('Tab');return}
   if(e.clientX<innerWidth/2){if(!L)L={id:e.pointerId,ox:e.clientX,oy:e.clientY,t:performance.now(),mv:0}}
   else if(!Rr){Rr={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),sw:false,tm:setTimeout(()=>{if(Rr&&!Rr.sw&&!Rr.mv){Rr.sw=true;if(swing)swing();else key('Space')}},380)}}},{passive:true});
@@ -28,6 +28,7 @@ export function installTouch({ K, playing, palClick, roll, swing, releaseSwing, 
    if(Rr.sw){if(e.type==='pointercancel'&&cancelSwing)cancelSwing();else if(releaseSwing)releaseSwing();else key('Space','keyup')}
    else if(e.type==='pointerup'&&!Rr.mv&&performance.now()-Rr.t<380){key('KeyE')}Rr=null}};
  addEventListener('pointerup',up);addEventListener('pointercancel',up);
- document.body.style.touchAction='none';document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main,.rx-main,.rx-text,.rx-att')))e.preventDefault()},{passive:false}); // the logbook list may scroll
+ document.body.style.touchAction='manipulation';document.querySelector('body > canvas')?.style.setProperty('touch-action','none');
+ document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main,#sui .book .list,#sui .book .page,.rx-main,.rx-text,.rx-att')))e.preventDefault()},{passive:false}); // notebook leaves and modal content scroll naturally
 
 }

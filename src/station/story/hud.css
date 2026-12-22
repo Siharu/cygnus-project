@@ -269,3 +269,10 @@ body.dock-open #log-tip{right:calc(max(10px,env(safe-area-inset-right)) + 84px)}
 
 #sui article.field-kit{align-items:center}
 #sui .field-kit img{width:min(30%,144px);height:auto;image-rendering:pixelated;background:#101615;border-bottom:2px solid #655840}
+
+/* A single focused interaction, never a cloud of floating item labels. */
+#pr{flex-wrap:wrap;justify-content:center}
+#pr .pr-cycle{pointer-events:auto;background:rgba(10,14,16,.76);color:#d1bd9a;border:1px solid #75664a;box-shadow:0 1px 4px #0008;border-radius:2px;padding:2px 6px;font:var(--hud-label)/1.2 Silk,monospace;white-space:nowrap;cursor:pointer}
+#pr .pr-cycle:hover,#pr .pr-cycle:focus-visible{color:#f4d398;border-color:#d1a662;outline:none}
+#interaction-focus-mark{position:fixed;width:7px;height:7px;border:1px solid #d6b17a;box-shadow:0 0 3px #15110e,0 0 5px #b58a4740;transform:translate(-50%,-50%) rotate(45deg);border-radius:1px;pointer-events:none;z-index:3;opacity:.85}
+#interaction-focus-mark[hidden],body.on-screen #interaction-focus-mark,body.on-book #interaction-focus-mark,body.on-chart #interaction-focus-mark,body.radio-on #interaction-focus-mark,body.cine #interaction-focus-mark,body.titling #interaction-focus-mark{display:none!important}

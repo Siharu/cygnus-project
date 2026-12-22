@@ -14,6 +14,7 @@ import { loadDepot } from './depot.js';
 import { buildCottage } from './cottage.js';
 import { CABIN } from './rain_cabin.js';
 import { inQuarters } from './interiors_hub_layout.js';
+import { createInteractionFocus } from './interaction_focus.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
 import { A } from './assets.js';
@@ -599,6 +600,8 @@ let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBAS
 const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:null,hill=()=>MAP==5?RR:MAP==6?EMB:null;
 const lowCamera=m=>m>=3&&m<=6;
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
+const interactionFocus=createInteractionFocus();
+const focusMark=document.createElement('span');focusMark.id='interaction-focus-mark';focusMark.hidden=true;focusMark.setAttribute('aria-hidden','true');document.body.appendChild(focusMark);
 const BTXT=['...this is WNCORE.\nThe signal reaches those who are still listening.\nStay safe, Drifter.','...station check. All relays answering.\nAll relays answering\nexcept one.','WNCORE registry update.\nIdentified Ghuuls: one hundred and seventy-three.\nA logbook page says two hundred and seventy-three.\nSomeone is rewriting logbooks. Check the hand.','Field advisory: Skoth sightings on urban side streets.\nHuman silhouette, unstable gait.\nDo not run past them. Keep quiet or carry iron.','Field advisory: Glowbubs reported beneath working streetlamps.\nThey stay still while the light holds.\nDo not step into the pool. Do not cut the lamp without a way out.','Field advisory: Noire reported in the outer blocks after dark.\nCheck the direction of every shadow.\nThey will not cross into lamplight. Stand in it.','Field advisory: a Bloater at the western crossings.\nIt hears long before it sees.\nIf it stops and swells, you have two seconds. Leave the street.','Weather desk. Black rain reported.\nSome call it moon rain. Some, starfall.\nIf you are under it, do not rely on your eyes.','Ground reports: ants, moving north.\nThen birds. Then larger things.\nNobody has reported what is up there.','No traffic from Australia.\nWe are not calling it silence.\nThe carrier is still on.','Archive reading. A cleaning products firm,\na structure on the Moon, the year 2012.\nThe rest of the page is torn off.','Archive reading. Detected 2007. Decoded 2011.\n"They lied to us. Send help."\nThe record does not say who answered.','Notice: counterfeit logbooks in circulation.\nAn owl over a lizard is not proof.\nCheck what you read against what you see.'];
 const o=(id,dx,dz,n,note,t)=>OB.push({x:BLD[id].x+dx,z:BLD[id].z+dz,n,note,t});
 o('station',3.85,-1.07,'Enter the relay station','','d');
@@ -643,10 +646,13 @@ function lg(tab){open='l';const p=$('pn');p.classList.remove('hide');p.classList
  p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div>'}
 window.__lg=lg;
 // ---- vitals: food & water drain slowly; supplies in the station restore them (one use each)
-function eat(q){const p=q.p,key=q.takeKey||p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
- if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
- if(!had)gesture(q,p.y>0?'reach':'gather');
- if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
+function eat(q){
+ const p=q.p,key=q.takeKey||p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
+ if(!had&&!G.take(Object.assign({key},p)))return false;
+ if(had)toast('Nothing left here.');else gesture(q,p.y>0?'reach':'gather');
+ if(q.take)q.take();else{INT.take(p.id);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1)}
+ near=null;return !had;
+}
 const CAMP_SHELTER={roof:.94,lee:.55};
 const isFainted=()=>clock<(P.faintUntil||0);
 const worldClockRuns=()=>st===1&&!open&&!G.open&&!busy&&!CINE&&!isFainted();
@@ -908,18 +914,12 @@ function takeTool(q){
  if(q.id==='crowbar'&&G.story.S.flags.chapterOne)G.crowbarLine();
 }
 function pryCrate(q){
- const fk='pry:'+q.pryId;
- if(G.story.S.flags[fk]){toast('Already pried open.');return}
- if(!hasCrowbar()){toast('Nailed shut tight. Need a crowbar or prybar — check the utility shed.');return}
- G.story.flag(fk);sfx('pry',.85);
- if(BQ)BI.swapProp(BQ,q.pryId,'crate_wood_open');
- const got=[];
- for(const it of (q.loot||[])){
-  const key=fk+':'+it.id;
-  if(!G.story.S.taken.includes(key)&&G.take(Object.assign({key},it)))got.push(it.n);
- }
- const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;
- toast(got.length?'Pried open with the crowbar: '+got.join(', ')+'.':'Pried open — bag is full.');
+ const fk='pry:'+q.pryId,opened=!!G.story.S.flags[fk];
+ if(!opened){if(!hasCrowbar()){toast('Nailed shut tight. Need a crowbar or prybar — check the utility shed.');return}G.story.flag(fk);G.mark();sfx('pry',.85);if(BQ)BI.swapProp(BQ,q.pryId,'crate_wood_open');}
+ else sfx('rustle',.32);
+ const {got,left}=G.collectCrate(q);
+ if(!left){const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;}
+ toast(got.length?('Took '+got.join(', ')+'.'+(left?' Some supplies are still inside.':'')):left?'The contents are still here. Make room in the bag.':'Nothing left inside.');
 }
 function normalCityCombat(){return isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
 function clearCombatActions(){P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();}
@@ -931,7 +931,7 @@ function startReleasedSwing(rel){
  const cb=hasCrowbar();
  if(!normalCityCombat())SND.swingSfx(cb);
  if(cb&&IN>=0){
-  const pq=IOB.find(q=>q.t=='pry'&&Math.hypot(q.x-P.x,q.z-P.z)<2.7);
+  const pq=IOB.find(q=>q.t=='pry'&&!G.story.S.flags['pry:'+q.pryId]&&Math.hypot(q.x-P.x,q.z-P.z)<2.7);
   if(pq)pryCrate(pq);
  }
 }
@@ -955,7 +955,7 @@ function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='l
  if(near.pal)return palMenu(near.pal);
  const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
- if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
+ if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note);return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note)}
 function tryRoll(){
  if(isFainted())return;
  if(st!=1||open||G?.open||busy||!canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)}))return false;
@@ -972,6 +972,7 @@ function tryRoll(){
 }
 addEventListener('keydown',e=>{K[e.code]=1;
  if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE'))act();
+ if(!e.repeat&&codeMatches(e.code,keyBind('focus')||'KeyX')){if(cycleWorldFocus())e.preventDefault();}
  if(codeMatches(e.code,keyBind('note')||'KeyT')&&st==1&&!e.repeat&&G)G.noteKey();
  if(codeMatches(e.code,keyBind('mute')||'KeyM')&&G)G.toggleMute();
  if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(!e.repeat)doSwing()}
@@ -1082,7 +1083,7 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7))return;busy=true
   IOB=L.io.filter(e=>{
    if(e.t==='c'&&e.propId&&G?.story.S.taken.includes(e.takeKey||e.p.id+'@'+Math.round(IX+e.dx)+','+Math.round(IZ+e.dz))){BI.hideProp(id,e.propId);return false;}
    if(e.t=='tool'&&G?.story.S.taken.includes('tool:'+e.id)){if(e.propId)BI.hideProp(id,e.propId);return false}
-   if(e.t=='pry'&&G?.story.S.flags['pry:'+e.pryId]){BI.swapProp(id,e.pryId,'crate_wood_open');return false}
+   if(e.t=='pry'&&G?.story.S.flags['pry:'+e.pryId]){BI.swapProp(id,e.pryId,'crate_wood_open');return G.crateRemaining(e)>0}
    return true;
   }).map(e=>{
     const q=Object.assign({x:IX+e.dx,z:IZ+e.dz},e);
@@ -1298,7 +1299,42 @@ function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyD
  if(end=='bottom')travel(2)}
 const BIAS=1.6/.816;
 const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}},
- setPr=h=>{if(_h.tpr===h)return;_h.tpr=h;const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;if(k){const c=document.createElement('kbd');c.textContent=TOUCH?'TAP':keyLabel(keyBind('act')||'KeyE');el.prepend(c)}}; // the key (or the tap) is drawn as a keycap
+ setPr=(h,count=0,active=0)=>{
+ const actKey=TOUCH?'TAP':keyLabel(keyBind('act')||'KeyE'),focusKey=TOUCH?'Next':keyLabel(keyBind('focus')||'KeyX');
+ const cache=[h,count,active,actKey,focusKey].join('|');if(_h.tpr===cache)return;_h.tpr=cache;
+ const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;
+ if(k){
+  const c=document.createElement('kbd');c.textContent=actKey;el.prepend(c);
+  if(count>1){const b=document.createElement('button');b.type='button';b.className='pr-cycle';b.textContent=focusKey+' · '+active+'/'+count;b.title='Cycle nearby interactions';b.setAttribute('aria-label','Select next nearby interaction ('+active+' of '+count+')');b.onclick=e=>{e.stopPropagation();e.currentTarget.blur();cycleWorldFocus();};el.append(b);}
+ }
+};
+function worldPrompt(q){
+ if(!q)return '';
+ return q.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':q.kind?G.interactionLabel(q):q.t==='r'?'Tune the radio':q.t==='tool'?'Take '+q.n.toLowerCase():q.t==='pry'?(G.story.S.flags['pry:'+q.pryId]?G.itemLabel(q):hasCrowbar()?'Pry open '+q.n.toLowerCase():'Examine '+q.n.toLowerCase()):['d','g','f','x','b'].includes(q.t)?q.n:q.shift?'Inspect '+q.n.toLowerCase():G.itemLabel(q);
+}
+function cycleWorldFocus(){
+ if(st!==1||!G||busy||open||G.open||approach||isFainted()||G.pursuit()||(MAP===3&&CLIFF?.climb))return false;
+ const count=interactionFocus.state.count;
+ if(!count||(!near?.pal&&count<2))return false;
+ near=(near?.pal?interactionFocus.pin():interactionFocus.cycle()).target;
+ drawWorldPrompt(false);return true;
+}
+const focusProj=new T.Vector3();
+function drawWorldPrompt(rope){
+ const show=!!(near&&!open&&!G.open&&!busy&&!isFainted()&&!rope);
+ const focus=interactionFocus.state, count=show?focus.count+(near.pal?1:0):0;
+ setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):show?'[E] '+worldPrompt(near):'',count,near?.pal?count:focus.index);
+ focusMark.hidden=true;
+ if(show&&!near.pal&&(count>1||focus.manual)){
+   const y=IN<0?(MAP===1&&FST?FST.elev(near.x,near.z):hill()?hill().elev(near.x,near.z):0):0;
+   focusProj.set(near.x,y+.08,near.z).project(cam);
+   if(focusProj.z>=-1&&focusProj.z<=1&&Math.abs(focusProj.x)<.96&&Math.abs(focusProj.y)<.96){
+     focusMark.hidden=false;focusMark.style.left=((focusProj.x+1)*innerWidth/2)+'px';focusMark.style.top=((1-focusProj.y)*innerHeight/2)+'px';
+   }
+ }
+ placePr();
+}
+
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
  if((open||G.open||busy||isFainted())&&(P.rollUntil>clock||P.swingUntil>clock||MELEE.phase!=='idle'))clearCombatActions();
@@ -1325,9 +1361,11 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
  if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
- if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;const fleeing=G.pursuit();let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){if(fleeing && q.t!=='f')continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
+ if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB;
+ const focus=interactionFocus.update(objects,P,{scene:MAP+':'+IN+':'+(BQ||''),eligible:q=>(!fleeing||q.t==='f')&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
+ near=focus.target;let bd=Math.min(3,focus.distance);
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
- if(!open && !approach && MAP===0){
+ if(!open && !approach && MAP===0 && !focus.manual){
    const f=G.story.S.flags;
    const caring=f.chapterOne && f.cityCall && G.story.S.taken.includes('tool:crowbar');
    for(const p of PALS){
@@ -1342,8 +1380,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
    }
  }
  if(rope)near=null;
- setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):(near&&!open&&!G.open&&!busy)?'[E] '+(near.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':near.kind?G.interactionLabel(near):near.t=='r'?'Tune the radio':near.t=='tool'?'Take '+near.n.toLowerCase():near.t=='pry'?(hasCrowbar()?'Pry open '+near.n.toLowerCase():'Examine '+near.n.toLowerCase()):(near.t=='d'||near.t=='g'||near.t=='f'||near.t=='x'||near.t=='b')?near.n:near.t=='c'?'Take '+near.n:'Examine '+near.n.toLowerCase()):'');
- placePr();
+ drawWorldPrompt(rope);
  if(open=='b'){bt+=dt*26;const m=window.__bmsg;$('tx').textContent=m.slice(0,bt|0);const c=$('wv'),g=c.getContext('2d');g.clearRect(0,0,300,44);g.strokeStyle='#6fae5a';g.beginPath();for(let x=0;x<300;x+=3){const a=Math.abs(Math.sin(x*.05+clock*6))*Math.min(1,bt/20)*18*Math.random();g.moveTo(x,22-a);g.lineTo(x,22+a)}g.stroke()}
  const VIT=G.story.S.vit;
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
@@ -1749,9 +1786,11 @@ function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeig
  const py=IN<0&&hill()?hill().elev(P.x,P.z):0;_pf.set(P.x,py,P.z).project(cam);_ph.set(P.x,py+PH,P.z).project(cam);
  const fx=(_pf.x*.5+.5)*W,fy=(1-(_pf.y*.5+.5))*H,hy=(1-(_ph.y*.5+.5))*H,half=Math.max(18,Math.abs(fy-hy)*.35);
  const base=Math.max(H*.16,92),lo=8,hi=H-8,bx=Math.abs(fx-W/2)<w/2+half;
- const fits=(top)=>top>=lo&&top+h<=hi,hit=(top)=>bx&&top<fy+6&&top+h>hy-6;
+ const msg=$('msg'),message=msg?.textContent&&Number(getComputedStyle(msg).opacity)>.08?msg.getBoundingClientRect():null;
+ const fits=(top)=>top>=lo&&top+h<=hi,hit=(top)=>bx&&top<fy+6&&top+h>hy-6,
+  overlapsMessage=top=>!!message&&top<message.bottom+5&&top+h>message.top-5;
  const top0=H-base-h,topA=hy-14-h,topB=fy+14,cand=[[0,top0],[1,topA],[2,topB]];
- let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
+ let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1])&&!overlapsMessage(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1])&&!overlapsMessage(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
  prMode=pick[0];el.style.bottom=(H-pick[1]-h)+'px'}
 let FT=16,tabPaused=false;
 document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
