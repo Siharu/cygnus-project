@@ -1,3 +1,5 @@
+import {isPlayerStaggered,beginPlayerStagger,staggerPace,staggerLean,clearPlayerStagger} from './player_stagger.js';
+import {crowbarSwingPose} from './crowbar_swing.js';
 import {createStrikeRefraction,strikePose,STRIKE_REFRACTION_GLSL} from './strike_vfx.js';
 import {createInteriorActorMaterial,applyInteriorActorMaterial} from './interior_actor.js';
 import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
@@ -10,7 +12,7 @@ import {relayMirror} from './relay_mirror.js';
 import {meetingLines} from './story/animal_lines.js';
 import {fieldSkill,fieldCue,sampleTrail,expeditionLeg} from './companion_field.js';
 import { TREE_LINE } from './story/pace.js';
-import { disrupted } from './ghuul.js';
+import { disrupted,createGhuulRefraction,GHUUL_REFRACTION_GLSL } from './ghuul.js';
 import { createImpact, IMPACT_GLSL } from './impact.js';
 import { loadDepot } from './depot.js';
 import { buildCottage } from './cottage.js';
@@ -170,9 +172,9 @@ const rt=new T.WebGLRenderTarget(4,4,{stencilBuffer:true,samples:Math.min(4,ren.
 rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;
 rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
-const impact=createImpact(T),strikeRefraction=createStrikeRefraction(T);
-const pu={...impact.uniforms,...strikeRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
-pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact,uStrikeLens,uStrikeArc;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
+const impact=createImpact(T),strikeRefraction=createStrikeRefraction(T),ghuulRefraction=createGhuulRefraction(T);
+const pu={...impact.uniforms,...strikeRefraction.uniforms,...ghuulRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact,uStrikeLens,uStrikeArc,uGhuulField,uGhuulAir;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 ${SUN_FLARE_DECL_GLSL}
 ${OBJECT_SHADOW_GLSL}
@@ -181,6 +183,7 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
 ${IMPACT_GLSL}
 ${STRIKE_REFRACTION_GLSL}
+${GHUUL_REFRACTION_GLSL}
 ${FOCUS_GLSL}
 vec3 wg=vec3(0.);if(uAir.x==1.)for(int k=0;k<8;k++){float a=float(k)*.7854;vec2 d=vec2(cos(a),sin(a));vec3 s1=texture2D(t,uv+d*px*18.).rgb,s2=texture2D(t,uv+d*px*40.).rgb;wg+=lampSample(s1)+lampSample(s2);}
 float ca=(.0002+wrong*.004)*(.4+length(u-.5)*2.);if(defocus<.04){c.r=mix(c.r,texture2D(t,uv+vec2(ca,0.)+splitOffset).r,.8);c.b=mix(c.b,texture2D(t,uv-vec2(ca,0.)-splitOffset).b,.8);}
@@ -946,7 +949,7 @@ function startReleasedSwing(rel){
  }
 }
 function doSwing(){
- if(st!=1||open||G?.open||busy||clock<P.rollUntil||isFainted())return;
+ if(st!=1||open||G?.open||busy||clock<P.rollUntil||isPlayerStaggered(P,clock)||isFainted())return;
  const cb=hasCrowbar();
  if(MELEE.phase==='idle'&&MELEE.stamina<MELEE_CFG.quick.staminaCost){toast('I need to catch my breath.');return;}
  if(beginCharge(MELEE,cb)&&!cb){startReleasedSwing(releaseCharge(MELEE));}
@@ -968,7 +971,7 @@ function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='l
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note);return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note)}
 function tryRoll(){
- if(isFainted())return;
+ if(isFainted()||isPlayerStaggered(P,clock))return false;
  if(st!=1||open||G?.open||busy||!canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)}))return false;
  if(!PSPR.has('rolling')||clock<P.rollUntil+MELEE_CFG.rollCooldown)return false;
  if(MELEE.stamina<MELEE_CFG.rollCost){if(normalCityCombat())toast('I need to catch my breath.');return false;}
@@ -997,7 +1000,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
 addEventListener('keyup',e=>{K[e.code]=0;if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}});
 function start(){if(st)return;st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
-function toggleRest(){if(st!==1||busy||open||G?.open||isFainted())return;P.resting=!P.resting;P.vx=P.vz=0;}
+function toggleRest(){if(st!==1||busy||open||G?.open||isFainted()||isPlayerStaggered(P,clock))return;P.resting=!P.resting;P.vx=P.vz=0;}
 const touchInput=installTouch({surface:ren.domElement,playing:()=>st===1&&!busy&&!open&&!!G&&!G.open&&!CINE&&!isFainted()&&caveShot<0,act,palClick,rest:toggleRest,roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}}});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
@@ -1075,7 +1078,7 @@ function updateDrifterLight(){
  pmat.emissive.setHex(0x201a14);
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
 }
-function go(to){if(busy)return;ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
+function go(to){if(busy)return;clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
  const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);
@@ -1089,7 +1092,7 @@ function go(to){if(busy)return;ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.6
 window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
-async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
+async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;clearPlayerStagger(P);ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
  if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
    G.story.flag('knocked');G.mark();
    sfx('cottageKnock',.84);
@@ -1258,7 +1261,7 @@ async function travel(to){
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
-  MAP=to;P.vx=P.vz=0;clearCombatActions();pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
+  MAP=to;P.vx=P.vz=0;clearCombatActions();clearPlayerStagger(P);pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
   FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
   const Z=zone(to),far=entersFarSide(from,to);
   if(Z){const at=far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
@@ -1420,13 +1423,13 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const il=Math.hypot(ix,iz),committed=normalCityCombat()&&['windup','active','recovery'].includes(MELEE.phase);
  if(il){ix/=il;iz/=il;P.resting=false;if(!committed){P.hx=ix;P.hz=iz}}
  if(il||motion||view>0||inView||caveShot>=0){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
- const wantRun=keyDown('run')&&!G.sneak&&il>0&&(!normalCityCombat()||MELEE.phase==='idle');
+ const wantRun=keyDown('run')&&!G.sneak&&!isPlayerStaggered(P,clock)&&il>0&&(!normalCityCombat()||MELEE.phase==='idle');
  const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
  if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul*proficiency.recovery(1));   // hungry, thirsty or cold: breath comes back slower
  const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul*(G.story.S.vit.wound==='Sprained'?.78:1);
  P.sprintCapacity=Math.max(4.8,runSp)*G.obsedia.slow;
  const fightPace=playerCombatPace(MELEE.phase,normalCityCombat());
- const sp=stepToPet?stepToPet[2]:rolling?7.8:(G.sneak?2.2:wantRun?Math.max(4.8,runSp):4.6)*G.obsedia.slow*fightPace;
+ const sp=(stepToPet?stepToPet[2]:rolling?7.8:(G.sneak?2.2:wantRun?Math.max(4.8,runSp):4.6)*G.obsedia.slow*fightPace)*staggerPace(P,clock);
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
@@ -1513,7 +1516,7 @@ function anim(dt,t){
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=outd?.82*LGT.shade:.88;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
  if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.cave=IN===9&&BQ===CITY_UNDERGROUND_ID;_ambCtx.caveRightX=cam.matrixWorld.elements[0];_ambCtx.caveRightZ=cam.matrixWorld.elements[2];_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
- const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
+ const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak&&!isPlayerStaggered(P,clock)&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
  if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/MELEE_CFG.rollDuration*8));P.lastStep=-1}
  else if(P.swingUntil>clock){an='swinging';const spec=MELEE_CFG[MELEE.tier]||MELEE_CFG.quick;
   if(normalCityCombat())fr=MELEE.phase==='windup'?Math.min(1,Math.floor(MELEE.phaseT/spec.windup*2)):MELEE.phase==='active'?2+Math.min(1,Math.floor(MELEE.phaseT/spec.active*2)):4+Math.min(1,Math.floor(MELEE.phaseT/spec.recovery*2));
@@ -1532,11 +1535,15 @@ function anim(dt,t){
      pose=poseTexture(T,FR.idle[P.dr][0],P.dr,walking?'sneak':'crouch',walking?fr:Math.round(crouch*4));
    }
  }
- const fa=FR[an][P.dr];const rawtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);
- // Weapon follows the real painted hand; stow for two-handed gestures,
- // crouching, rolling, climbing, resting and the arrival cinematic.
+ const fa=FR[an][P.dr];let rawtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);
+ // Dedicated armed keyframes turn the painted torso and sweep the rigid
+ // iron across it, rather than attaching it to a forward bare-hand shove.
+ const armedMotion=hasCrowbar()&&!pose&&!CINE&&(an==='swinging'||(MELEE.phase==='charge'&&an==='idle'))
+  ?crowbarSwingPose(P.dr,clock-P.swingStart,P.swingWindup>.3,MELEE.phase==='charge'?MELEE.chargeT:null):null;
+ if(armedMotion)rawtex=FR[armedMotion.state][armedMotion.dir][armedMotion.frame];
  const dtex=rawtex&&hasCrowbar()&&!pose&&!CINE&&['idle','walking','running','swinging'].includes(an)
-   ?PSPR.crowbarFrame(rawtex,an,P.dr,fr%fa.length):rawtex;
+   ?armedMotion?PSPR.crowbarFrame(rawtex,armedMotion.state,armedMotion.dir,armedMotion.frame,armedMotion.weapon)
+      :PSPR.crowbarFrame(rawtex,an,P.dr,fr%fa.length):rawtex;
  const armedFrame=!!dtex?.userData?.crowbar;
  const armedAspect=armedFrame?dtex.image.width/dtex.image.height:PSPR.aspectOf(an);
  const weaponShadowWidth=armedFrame?armedAspect/PSPR.aspectOf(an):1;
@@ -1603,6 +1610,7 @@ function anim(dt,t){
  aud.score?.update(G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
  advanceCaveReveal(dt);frameMeeting(dt);aim();const introPOV=CINE?.applyCamera()||false;STORM.applyShake(cam,view>0||introPOV);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
+ const stumble=staggerLean(P,clock,calm||!setCfg.fxSway);if(stumble){const d=(P.staggerX||0)*Math.cos(camAz)-(P.staggerZ||0)*Math.sin(camAz);ps.rotateZ(-stumble*(d<0?-1:1));}
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
  updateSunFlare(pu.uSunFlare.value,{env:ENV,cam,view,outdoors:outd,hang,reduced:calm||!setCfg.fxSway||!setCfg.fxFlash||!!CINE,halos:setCfg.qHalos,quality:setCfg.qWeather});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
@@ -1634,6 +1642,16 @@ function anim(dt,t){
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   reduced:calm||!setCfg.fxSway,
   onBlast:a=>impact.strike(cam,a.x,shuElev(a.x,a.z)+1,a.z,.86,0),
+  onPlayerStagger:(a,{duration=.72,kind='bloater_pound'}={})=>{
+   if(IN>=0||busy||open||G.open||isFainted())return false;
+   const dx=P.x-a.x,dz=P.z-a.z;
+   if(!beginPlayerStagger(P,clock,duration,dx,dz))return false;
+   clearCombatActions();P.resting=false;motion=null;approach=null;
+   P.vx=(P.staggerX||0)*3.2;P.vz=(P.staggerZ||0)*3.2;
+   sfx('impact',.55);impact.strike(cam,P.x,EL+.4,P.z,.44,0);
+   toast(kind==='bloater_pound'?'The ground bucks beneath me. Keep moving.':'I nearly lost my footing.');
+   return true;
+  },
   onPlayerHit:a=>{
    const result=G.takeHit();
    if(result==='down'){clearCombatActions();return result;}if(!result)return result;
@@ -1646,6 +1664,7 @@ function anim(dt,t){
    toast(ENEMIES.hitMsg?.(a.kind,hasCrowbar())||(hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.'));
   },
  });
+ ghuulRefraction.update(cam,pu.px.value,{actor:ENEMIES.blackout,time:t,enabled:outd&&MAP===2&&!calm&&setCfg.fxGlitch&&setCfg.fxSway&&!CINE&&!busy&&!open&&!G.open&&G.ui.screen!=='map'});
  const partner=G.story.S.companion;
  const liveHusk=partner && outd && !view && !G.pursuit()
    ? ENEMIES.nearestTo(P.x,P.z,42,true,partner==='Bimo'?P:null) : null;
@@ -1919,10 +1938,10 @@ function renderPuddleReflections(){
 // r187 itself restores the stencil write mask before a clear. Retain this
 // explicit reset as a safeguard for the game's test-only stencil materials.
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
-function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){strikeRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
+function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){strikeRefraction.clear();ghuulRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
  touchInput.sync();
- if(travelOccluded){strikeRefraction.clear();return;}
- if(busy||open||G.open||st!==1||CINE?.inFlight()||G.ui.screen==='map')strikeRefraction.clear();
+ if(travelOccluded){strikeRefraction.clear();ghuulRefraction.clear();return;}
+ if(busy||open||G.open||st!==1||CINE?.inFlight()||G.ui.screen==='map'){strikeRefraction.clear();ghuulRefraction.clear();}
  if(busy||G.open||st!==1||CINE?.inFlight())impact.clear();
  const worldDt=impact.advance(dt);
  if(worldDt===0 && dt>0){

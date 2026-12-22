@@ -86,8 +86,8 @@ export function crowbarMetal(width,height,pose){
  }
  return out;
 }
-export function composeCrowbarPixels(source,width,height,state,dir,frame){
- const pose=crowbarPose(state,dir,frame);
+export function composeCrowbarPixels(source,width,height,state,dir,frame,override=null){
+ const pose=override||crowbarPose(state,dir,frame);
  if(!pose||width!==66||height!==98)return null;
  const pad=CROWBAR_SIDE_PAD,w=width+pad*2;
  const grip={...pose,x:pose.x+pad};
@@ -105,13 +105,13 @@ export function composeCrowbarPixels(source,width,height,state,dir,frame){
 }
 export function createCrowbarFrame(T){
  let texture,canvas,ctx,lastSource,lastVersion,lastKey;
- return function crowbarFrame(source,state,dir,frame){
+ return function crowbarFrame(source,state,dir,frame,override=null){
   if(!source?.image||!crowbarPose(state,dir,frame))return source;
-  const {width,height}=source.image,key=state+':'+dir+':'+frame;
+  const {width,height}=source.image,key=state+':'+dir+':'+frame+(override?':'+override.x+':'+override.y+':'+override.angle+':'+override.length+':'+(+override.behind):'');
   if(width!==66||height!==98)return source;
   if(source===lastSource&&source.version===lastVersion&&key===lastKey)return texture;
   const src=source.image.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
-  const result=composeCrowbarPixels(src,width,height,state,dir,frame);if(!result)return source;
+  const result=composeCrowbarPixels(src,width,height,state,dir,frame,override);if(!result)return source;
   if(!texture){
    canvas=document.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
    ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
