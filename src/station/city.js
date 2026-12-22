@@ -20,7 +20,7 @@ import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 import { loadImage } from './safe_img.js';
 import { bakeRoofs, showRoofs } from '../env/roof_height.js';
-import { loadModularArchitecture, resolveModularType, buildUtilityWires } from './city_modular.js';
+import { loadModularArchitecture, resolveModularType, buildUtilityWires, cityBuildingFootprint } from './city_modular.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -106,17 +106,12 @@ export async function buildCity(ctx, progress = () => {}) {
   }
 
   // ---------- buildings ----------
-  const lots = [];
+  const lots = [], occupiedBuildings = [];
   const fixedLights = [];
   function building(k, x, z, flip, lit, forceSprite = false) {
     const modType = forceSprite ? null : resolveModularType(k);
-    const { m, w, h: spriteH } = dims(k);
-    let a = m.a * w, b = m.b * w, h = spriteH;
-    if (modType) {
-      const nat = MOD.getDimensions(modType);
-      a = nat.w; b = nat.d; h = nat.h;
-    }
-    if (flip) [a, b] = [b, a];
+    const { m, w } = dims(k);
+    const { a, b, h } = cityBuildingFootprint(k, flip, forceSprite);
     const frontage = flip ? x : z;
     // lot lines (see city_layout.js): push that side of the footprint against the line
     if (typeof x === 'string') x = +x.slice(1) + (x[0] === 'e' ? -a / 2 : a / 2);
@@ -154,6 +149,7 @@ export async function buildCity(ctx, progress = () => {}) {
     }
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
+    occupiedBuildings.push({ x, z, a, b });
     if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b, h });
     if (lit) fixedLights.push([lightAt(lightX, lightZ, 0xffb060, .65, 9), pool(lightX, lightZ, 8, 0xffa050, .11), .65, .11]);
   }
@@ -182,19 +178,34 @@ export async function buildCity(ctx, progress = () => {}) {
   const length = k => { const { m, unit } = dims(k); return m.run * unit / .7071; };   // of one piece, along its axis
   for (const [k, x, z, axis, n] of [...L.FENCES, ...E.fences]) {
     const len = length(k), dx = axis === 'x' ? 1 : 0, dz = 1 - dx;
-    for (let i = 0; i < n; i++) {                  // post to post; alternate pieces a hair apart so shared posts do not shimmer
-      const o = (i + .5) * len, nudge = (i % 2) * .006;
-      plane(k, x + dx * o + dz * nudge, z + dz * o + dx * nudge, axis);
+    // Collider and shadow runs match surviving fence segments.
+    let start = -1;
+    const flush = end => {
+      if (start < 0) return;
+      const half = (end-start)*len/2, o=(start+end)*len/2, cx=x+dx*o, cz=z+dz*o;
+      sol.push({ x: OX+cx, z: OZ+cz, rx: dx?half:.35, rz: dz?half:.35 });
+      shadows.push({ x:cx, z:cz, rx:dx?half:.3, rz:dz?half:.3, ht:L.HEIGHT[k]*.6, rect:1 });
+      start = -1;
+    };
+    for (let i=0; i<n; i++) {
+      const o=(i+.5)*len, cx=x+dx*o, cz=z+dz*o;
+      if (occupiedBuildings.some(b => Math.abs(cx-b.x)<b.a/2+(dx?len/2:.35)-.04 && Math.abs(cz-b.z)<b.b/2+(dz?len/2:.35)-.04)) { flush(i); continue; }
+      if (start<0) start=i;
+      const nudge=(i%2)*.006;
+      plane(k,cx+dz*nudge,cz+dx*nudge,axis);
     }
-    const half = n * len / 2, cx = x + dx * half, cz = z + dz * half;
-    sol.push({ x: OX + cx, z: OZ + cz, rx: dx ? half : .35, rz: dz ? half : .35 });
-    shadows.push({ x: cx, z: cz, rx: dx ? half : .3, rz: dz ? half : .3, ht: L.HEIGHT[k] * .6, rect: 1 });
+    flush(n);
   }
   { plane('p33', L.SIGN.x, L.SIGN.z);
     const len = length('p33'); for (const o of [-len * .36, len * .36]) circ.push({ x: OX + L.SIGN.x + o, z: OZ + L.SIGN.z, r: .45 }); }
 
   // ---------- street furniture ----------
-  const insideBuilding = (x, z, pad = 0.35) => lots.some(b => Math.abs(x - b.x) < b.a * 0.48 + pad && Math.abs(z - b.z) < b.b * 0.48 + pad);
+  const hitsRect = (x,z,pad,cx,cz,rx,rz) => Math.hypot(Math.max(0,Math.abs(x-cx)-rx),Math.max(0,Math.abs(z-cz)-rz))<pad;
+  const insideBuilding = (x,z,pad=.35) => occupiedBuildings.some(b=>hitsRect(x,z,pad,b.x,b.z,b.a/2,b.b/2));
+  const blocked = (x,z,pad) => insideBuilding(x,z,pad) || sol.some(s=>hitsRect(x,z,pad,s.x-OX,s.z-OZ,s.rx,s.rz)) || circ.some(c=>Math.hypot(OX+x-c.x,OZ+z-c.z)<c.r+pad);
+  const plannedLamps=[...L.LAMPS,...E.lamps];
+  const reserves = (x,z,r) => plannedLamps.some(([lx,lz])=>Math.hypot(x-lx,z-lz)<r+.37) || L.SUPPLIES.some(([,sx,sz])=>Math.hypot(x-sx,z-sz)<r+.25);
+
   // Leave a low scatter over the original baked contact shadow.
   let scrapMap;
   function scrap() {
@@ -214,8 +225,8 @@ export async function buildCity(ctx, progress = () => {}) {
   }
   const utilityPoles = [];
   for (const [k, x, z] of [...L.PROPS, ...E.props]) {
-    if (k !== 'p61' && insideBuilding(x, z, 0.25)) continue;
-    const { w, h } = dims(k), r = (L.SOLID[k] || 0) * w;
+    const { w, h } = dims(k), r = (L.SOLID[k] || 0) * w, pad=Math.max(.15,r);
+    if (blocked(x,z,pad) || reserves(x,z,pad)) continue;
     const c = Math.min(.2, w * .16 / h), s = sprite(k, x, z, h, w, .5, c, 0, false);
     if (h >= 3.5) fadeable(s);
     glare(s, k, c, false);
@@ -242,9 +253,18 @@ export async function buildCity(ctx, progress = () => {}) {
     if (h >= 3.5) fadeable(s);
     shadows.push({ x, z, rx: s.userData.w * .2, rz: s.userData.w * .16, ht: h });
   };
-  for (const [k, x, z, h] of [...L.GREEN, ...E.green]) { green(k, x, z, h); if (h >= 5 && (z > CITY_EDGE || Math.abs(x - trailX(z)) < 12)) circ.push({ x: OX + x, z: OZ + z, r: .6 }); }
-  for (const [k, x, z, s] of [...L.RUBBLE, ...E.rubble]) { const m = META[k]; if (!m) continue; green(k, x, z, m.h * s); circ.push({ x: OX + x, z: OZ + z, r: m.w * s * .28 }); }
-  const blocked = (x, z, pad) => sol.some(s => Math.abs(OX + x - s.x) < s.rx + pad && Math.abs(OZ + z - s.z) < s.rz + pad) || circ.some(c => Math.hypot(OX + x - c.x, OZ + z - c.z) < c.r + pad);
+  for (const [k,x,z,h] of [...L.GREEN,...E.green]) {
+    if (insideBuilding(x,z,.15) || (h>=5 && (blocked(x,z,.4)||reserves(x,z,.4)))) continue;
+    green(k,x,z,h);
+    if (h>=5 && (z>CITY_EDGE || Math.abs(x-trailX(z))<12)) circ.push({x:OX+x,z:OZ+z,r:.6});
+  }
+  for (const [k,x,z,s] of [...L.RUBBLE,...E.rubble]) {
+    const m=META[k]; if (!m) continue;
+    const r=m.w*s*.28;
+    if (blocked(x,z,r) || reserves(x,z,r)) continue;
+    green(k,x,z,m.h*s);
+    circ.push({x:OX+x,z:OZ+z,r});
+  }
   const onRoad = (x, z) => Math.abs(x) < 8.8 && z > -15 || z > 3 && z < 16 || Math.abs(x) < 19 && z > -49 && z < -13 || Math.abs(x) < 8.8 && z < -54 || ROADS_X.some(r => Math.abs(x - r) < 7) || ROADS_Z.some(r => Math.abs(z - r) < 7);
   for (let i = 0, n = 0; i < 1400 && n < 90; i++) {   // weeds in the lots
     const x = rr(-52, 52), z = rr(-56, 57); if (onRoad(x, z) || blocked(x, z, .7)) continue;
@@ -280,8 +300,8 @@ export async function buildCity(ctx, progress = () => {}) {
     return { x: x + dx * t, z: z + dz * t, y };                 // where the lamp head hangs
   }
   const lamps = [];
-  for (const [x, z, dead] of [...L.LAMPS, ...E.lamps]) {
-    if (insideBuilding(x, z, 0.35)) continue;
+  for (const [x, z, dead] of plannedLamps) {
+    if (blocked(x, z, 0.35)) continue;
     const [dx, dz] = roadDir(x, z), hd = lampPost(x, z, dx, dz);
     circ.push({ x: OX + x, z: OZ + z, r: .32 });
     if (dead) continue;

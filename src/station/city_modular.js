@@ -4,6 +4,8 @@
 // Preserves exact city_layout.js / city_expand.js footprints, colliders, shadows, and lighting compatibility.
 
 import { loadImage } from './safe_img.js';
+import { CAT } from './city_catalog.js';
+import { HEIGHT } from './city_layout.js';
 
 export const ARCH_TYPES = {
   apartment: { district: 'H', w: 7.4,  d: 4.8, h: 10.2, roof: 'flat' },
@@ -39,6 +41,14 @@ export const FACE_NAMES = ['front', 'back', 'left', 'right', 'roof'];
 
 export function resolveModularType(spriteKey) {
   return SPRITE_TO_MODULAR[spriteKey] || null;
+}
+
+// Physical footprints shared by renderer and district placement.
+export function cityBuildingFootprint(k, flip = false, forceSprite = false) {
+  const m = CAT[k], unit = HEIGHT[k] / m.h, mod = !forceSprite && ARCH_TYPES[resolveModularType(k)];
+  let a = mod ? mod.w : m.a * m.W * unit, b = mod ? mod.d : m.b * m.W * unit;
+  if (flip) [a, b] = [b, a];
+  return { a, b, h: mod ? mod.h : m.H * unit };
 }
 
 /**

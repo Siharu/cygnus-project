@@ -322,7 +322,7 @@ export const HUB = {
     // The existing crate stack/pallet is the stockroom corner. Show native, edible
     // ration props inside and beside an open case, with the packages disappearing
     // in groups as the saved stock is taken.
-    {k:'box_card_open',x:5.5,z:3.3,W:1.45},
+    {k:'box_card_open',x:5.5,z:3.3,W:1.45,solid:[.36,.36]},
     {k:'tinned_food',prop:true,x:5.25,z:3.15,y:.35,W:.68,stockKey:'stock:pantry:tinned_food',stockBefore:12},
     {k:'tinned_food',prop:true,x:5.67,z:3.32,y:.36,W:.66,stockKey:'stock:pantry:tinned_food',stockBefore:6},
     {k:'oat_crackers',prop:true,x:5.88,z:2.99,y:.26,W:.8,stockKey:'stock:pantry:oat_crackers',stockBefore:8},

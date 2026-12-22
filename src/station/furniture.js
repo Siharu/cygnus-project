@@ -30,17 +30,17 @@ export const FURN = {
   shed: [
     P('crowbar', -.9, -.8, { prop: 1, id: 'shed_crowbar', W: 1.35 }),
     S('barrel_metal_rust', 4.0, .0, .5), P('extension_cord_coil', 1.7, -2.0, {}),
-    P('crate_wood_closed', 3.4, 2.9, { solid: [1.0, 1.0], id: 'shed_crate' }), P('spare_parts_pile', 1.0, 3.6, {}), W('fuse_box_left_open', -4.7, 1.4, 2.3), W('lamp_wall_left_on', -4.7, -.5, 3.0),
+    P('crate_wood_closed', 3.4, 2.9, { solid: [1.0, 1.0], id: 'shed_crate' }), P('spare_parts_pile', 1.0, 3.6, {solid:[.45,.36]}), W('fuse_box_left_open', -4.7, 1.4, 2.3), W('lamp_wall_left_on', -4.7, -.5, 3.0),
   ],
   depot: [
     P('crate_wood_closed', 4.2, -1.8, { solid: [.85, .85], id: 'depot_crate' }), S('crate_stack', 6.6, 1.6, 1.0), S('barrel_metal_rust', 6.9, -1.4, .45), S('barrel_metal_olive', 6.6, -2.5, .45), S('pallet', 4.8, 4.1, 1.0),
-    P('gear_single', 1.1, 2.4, {}), P('spare_parts_pile', .9, -.4, {}), P('toolbox_open', -4.4, .6, {}), W('fuse_box_left_closed', -7.4, .4, 2.4), W('lamp_wall_back_on', -2.6, -5.2, 3.2),
+    P('gear_single', 1.1, 2.4, {}), P('spare_parts_pile', .9, -.4, {solid:[.45,.36]}), P('toolbox_open', -4.4, .6, {solid:[.33,.25]}), W('fuse_box_left_closed', -7.4, .4, 2.4), W('lamp_wall_back_on', -2.6, -5.2, 3.2),
   ],
   wtch: [
-    S('crate_wood_open', 3.6, 3.0, 1.0), P('box_card_open', -3.8, .8, {}), P('binder_stack', -4.4, 1.6, {}), P('cup_tin', 1.3, 1.2, {}), W('lamp_wall_left_off', -5.1, .4, 2.8),
+    S('crate_wood_open', 3.6, 3.0, 1.0), P('box_card_open', -3.8, .8, {solid:[.54,.54]}), P('binder_stack', -4.4, 1.6, {}), P('cup_tin', 1.3, 1.2, {}), W('lamp_wall_left_off', -5.1, .4, 2.8),
   ],
   ruin: [
-    P('chair_wood_ne', -1.1, -3.2, {solid:[.55,.55]}), P('crockery_set', -3.8, 2.4, {}), P('papers_loose', -1.4, -3.8, {}), S('barrel_metal_rust', 4.6, -1.8, .5), P('box_card_open', 1.6, 3.6, {}),
+    P('chair_wood_ne', -1.1, -3.2, {solid:[.55,.55]}), P('crockery_set', -3.8, 2.4, {}), P('papers_loose', -1.4, -3.8, {}), S('barrel_metal_rust', 4.6, -1.8, .5), P('box_card_open', 1.6, 3.6, {solid:[.54,.54]}),
   ],
   // relay tower rooms 0 control, 1 equipment, 2 briefing
   0: [

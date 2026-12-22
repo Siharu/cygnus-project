@@ -35,7 +35,8 @@ export function relayFootprints(items) {
   for (const it of items) {
     const size = fittings[it.k] || it.solid || ({
       office_chair: [.46, .46],
-      folding_chair: [.46, .46],
+      // Actual floor-contact bounds measured from each rendered chair model.
+      folding_chair: ({chair_ladder:[.67,.64], chair_slat:[.56,.56], chair_reader:[.58,.66]})[briefingChair(it)] || [.46,.46],
       lantern: [.22, .22]
     })[it.k];
     if (!size) continue;

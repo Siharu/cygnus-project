@@ -26,12 +26,12 @@ import { observeSkyline, observeArmyBase, recordPursuit, erinaReaction, traceAct
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
   for (const f of ['./radio.css', './forum.css', './intro.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
-  let storage; try { storage = window.localStorage; storage.getItem('x'); } catch { const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
+  let storage, persistent = true; try { storage = window.localStorage; storage.getItem('x'); } catch { persistent = false; const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
   const saves = createSaves(storage);
   // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
   const PREFS = 'drifter.settings';
   const readPrefs = () => { try { const p = JSON.parse(storage.getItem(PREFS)); return p && typeof p === 'object' ? p : null; } catch { return null; } };
-  let ui = null, radio = null, dirty = false, loading = false, restoreFailed = false;
+  let ui = null, radio = null, dirty = false, loading = false, restoreFailed = false, leaving = false;
   const calls = []; let callAt = 0; // important transmissions waiting to be put on screen (this session only; never saved)
   const story = createStory(fresh(), (name, data) => {
     if (!ui || loading) return;
@@ -76,7 +76,7 @@ export function createGame(api) {
   const atBase = () => A().map === 0;
   let sneak = false, scouting = null, scentT = 0, scentAlertT = 0, safeT = 0, introEnd = null, revealAt = 0;
   let knownTools = null, knownQs = null; // what has already been announced (null until the run is loaded)
-  const beat = (k, text) => { if (!S().flags['beat_' + k]) { S().flags['beat_' + k] = true; api.toast(text); } };
+  const beat = (k, text, expression) => { if (!S().flags['beat_' + k]) { S().flags['beat_' + k] = true; api.toast(text,expression); } };
 
   const game = {
     story, saves, map,
@@ -149,6 +149,32 @@ export function createGame(api) {
       api.audio(t.vol, t.mute, { amb: t.volAmb, radio: t.volRadio, sfx: t.volSfx, music: t.volMusic });
       api.res(t.gfx);
       if (api.settings) api.settings(t);
+    },
+    leaveStatus() {
+      const a = A();
+      let reason = '';
+      if (!persistent) reason = 'Browser storage is unavailable. Export a save first if you want to keep this progress.';
+      else if (restoreFailed || loading) reason = 'The current saved section has not been restored safely. Existing saves will be kept.';
+      else if (S().settings.dev) reason = 'Development mode does not autosave.';
+      else if (!a.started || a.busy || a.fainted || a.rope || introEnd) reason = 'Wait until the current action is finished and you are on safe ground.';
+      else if (enc.danger || game.pursuit() || api.exitDanger?.()) reason = 'Get away from the danger before making a new checkpoint.';
+      return { canSave: !reason, reason, hasCheckpoint: persistent && !!saves.latest() };
+    },
+    leaveSession(mode, saveCurrent) {
+      if (leaving || !['title', 'quit'].includes(mode)) return { ok: false, error: 'Already leaving.' };
+      const status = game.leaveStatus();
+      if (saveCurrent) {
+        if (!status.canSave) return { ok: false, error: status.reason };
+        if (!saves.write('auto', game.snapshot())) return { ok: false, error: 'Could not write the save. Stay here or export it first.' };
+      }
+      leaving = true; dirty = false;
+      try { storage.removeItem('drifter.pending'); } catch { /* no storage */ }
+      if (mode === 'quit') {
+        const destination = new URL(location.href); destination.searchParams.set('quit', '1');
+        try { window.close(); } catch { /* normal browser tab */ }
+        setTimeout(() => location.replace(destination.href), 300);
+      } else location.reload();
+      return { ok: true };
     },
     newGame() { try { for (const k of ['auto', 'backup']) storage.removeItem('drifter.' + k); } catch { /* nothing stored */ } location.reload(); },
     load(key) { // loading rebuilds the world, so nothing from the current run leaks into the save
@@ -274,7 +300,7 @@ export function createGame(api) {
         vit.wound = 'Exhausted';
         vit.hp = 35;
         vit.safeUntil = play + 9;
-        api.say('Drifter', 'My legs gave out. I’ve got a few seconds to get clear. I need to rest indoors.');
+        api.say('Drifter', 'My legs gave out. I’ve got a few seconds to get clear. I need to rest indoors.',null,'exhausted');
         return 'down';
       }
       const wounds = ['Bruised','Sprained','Injured arm','Bleeding'];
@@ -449,7 +475,7 @@ export function createGame(api) {
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
       if (to === 3 && S().flags.chapterOne && !S().flags.beyond) {
-        api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.');
+        api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.',null,'concerned');
         api.storyScore?.('overlook');
       }
       if (to === 3) observeSkyline(story, api.weather?.starlight > .5);
@@ -523,7 +549,7 @@ export function createGame(api) {
         if (f.checkedShu && f.checkedBimo && f.cityCall && !S().msgs.some(m => m.id === 'erina')) story.receive('erina');
         // Wait until her reply has been read and the radio/logbook is closed.
         const reaction = erinaReaction(story);
-        if (reaction) { dirty=true; revealAt=Math.max(revealAt,performance.now()+REACTION_DURATION*1000); api.storyReaction?.(); api.toast(reaction); }
+        if (reaction) { dirty=true; revealAt=Math.max(revealAt,performance.now()+REACTION_DURATION*1000); api.storyReaction?.(); api.toast(reaction,'concerned'); }
         if (a.map === 2 && a.room < 0 && !a.rope && !f.encounter && api.cityOrigin()) {
           const cue = streetCue(f,a.z-api.cityOrigin().z,api.weather?.starlight > .5);
           if (cue) {
@@ -544,7 +570,7 @@ export function createGame(api) {
       if (f.chapterOne && f.cityCall && !f.beat_homeHint && a.building === 'cottage') {
         beat('homeHint','Bed to recover. The stove is there if I have food to cook. The door bolt is beside the wardrobe.');
       }
-      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
+      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.','neutral'); }
       if (free && a.map === 0 && a.room === 0 && !('OP-01' in S().done))
         beat('inside', 'The receiver’s warm. Someone left it on.');
       if (scouting && free) {
@@ -613,7 +639,7 @@ export function createGame(api) {
       }
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
-      if (dirty && !loading && !restoreFailed && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.autosaved(); }
+      if (dirty && !leaving && !ui.leaving && !loading && !restoreFailed && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.autosaved(); }
       const hush = performance.now() < revealAt; // quiet opening and private reaction beats stay clean
       const focused = f.chapterOne && a.map===2 && !f.escaped && (f.sighted || f.encounter);
       const tools = unlocks(S()), qs = openQuestions(S());

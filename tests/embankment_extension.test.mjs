@@ -3,8 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { META } from '../src/station/meta.js';
 import { MAP_ENV } from '../src/env/maps_env.js';
-import { buildEmbankment, OX, OZ } from '../src/station/embankment.js';
+import { buildEmbankment, OX, OZ, channelX, channelW, channelHalfWidth, channelShoreDistance, groundY, CHANNEL_WATER_Y } from '../src/station/embankment.js';
 
+// Only the directional canopy's CanvasTexture needs a canvas; the mesh and
+// reflection checks below exercise real Three.js geometry in Node.
+if(typeof document==='undefined')globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>({setTransform(){},clearRect(){},drawImage(){},fillRect(){},strokeRect(){},fillText(){}})})};
 const IM = Object.fromEntries(Object.entries(META).map(([k,m]) => [k,{width:m.w,height:m.h}]));
 
 test('experimental extension builds with the real Three.js r187 mesh and existing texture dimensions', async () => {
@@ -84,4 +87,9 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
   assert.equal(sc.children[0].visible,true);
   zone.setVisible(false);
   assert.equal(sc.children[0].visible,false);
+});
+
+test('canal tips taper and the irregular shoreline shares the bank water height',()=>{
+  for(const z of [-110,-312])assert.equal(channelW(z),0);
+  for(let z=-311.5;z< -110.1;z+=.5){const w=channelW(z);if(w<.01)continue;const c=channelX(z);assert.ok(groundY(c,z)<CHANNEL_WATER_Y);for(const side of [-1,1]){const x=c+side*channelHalfWidth(z,side);assert.ok(Math.abs(groundY(x,z)-CHANNEL_WATER_Y)<1e-8);assert.ok(Math.abs(channelShoreDistance(x,z))<1e-8);assert.ok(groundY(x+side*.35,z)>CHANNEL_WATER_Y);}}
 });

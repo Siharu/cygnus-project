@@ -84,6 +84,7 @@ precision highp float;
 uniform float uT;
 uniform float uCov;
 uniform float uLensSunMask;
+uniform float uTitleOptics;
 uniform vec2 uWindDir;
 uniform float uWindSpeed;
 uniform float uOctaves;
@@ -215,6 +216,8 @@ void main() {
   // Daytime-only cloud refinement, leaving the approved golden/blue hour
   // and lunar passes untouched. Fade in across higher sun elevations.
   float dayClouds = smoothstep(.24,.50,se);
+  float titleClouds=uTitleOptics*smoothstep(-.11,.025,se)*(1.-uBlack)*(1.-.68*uStormAir);
+  float cloudRefine=max(dayClouds,titleClouds);
 
   vec2 sHz = normalize(vec2(sDir.x, sDir.z) + vec2(0.00001, 0.0));
   vec2 vHz = normalize(vec2(v.x, v.z) + vec2(0.00001, 0.0));
@@ -254,7 +257,7 @@ void main() {
       float middleCover=smoothstep(.05,.42,uCov)*banks;
       // Retain the thin sunset filaments; never replace the established
       // twilight silhouette with new daytime noise.
-      if(dayClouds<.999){
+      if(cloudRefine<.999){
         float belt=cfFbm(high*1.4+8.,3.);
         vec2 strand=vec2(high.x+.34*high.y,high.y-.34*high.x);
         strand.y+=.16*belt+.04*cfNoise(high*4.+shear);
@@ -263,7 +266,7 @@ void main() {
         float middle=cfFbm(mid*vec2(1.6,4.7)+vec2(3.,belt)-shear*.65,3.);
         sheet=smoothstep(.69-.33*uCov,.82-.33*uCov,middle)*middleCover;
       }
-      if(dayClouds>.001){
+      if(cloudRefine>.001){
         // Broad, slowly deforming high-altitude vapor, not repeated
         // horizontal combs. An irregular patch envelope and low anisotropy
         // leave open sky between thin translucent veils.
@@ -277,8 +280,8 @@ void main() {
         // rounded gaps rather than narrow aligned bands.
         float middle=cfFbm((mid+bend*.3)*vec2(1.42,2.24)+vec2(3.,5.)-shear*.65,3.);
         float softSheet=smoothstep(.70-.34*uCov,.87-.34*uCov,middle)*middleCover;
-        cirrus=mix(cirrus,hazeCloud,dayClouds);
-        sheet=mix(sheet,softSheet,dayClouds);
+        cirrus=mix(cirrus,hazeCloud,cloudRefine);
+        sheet=mix(sheet,softSheet,cloudRefine);
       }
     }
     // Local updrafts evolve more slowly than the passing cloud fragments.
@@ -322,7 +325,10 @@ void main() {
       // use it to guide visible low cloud masses rather than retime it.
       daylightBody=mix(daylightBody,.78*daylightBody+.22*dRaw,sharedDeck*.70);
       daylightBody=mix(daylightBody,.12+.72*base+.14*(cells-.5)+.09*(detail-.5),layer);
-      towers=mix(towers,daylightBody,dayClouds);
+      towers=mix(towers,daylightBody,cloudRefine);
+      float titleBody=.82*base+.14*cells+.04*detail+.04*(dRaw-.5)+.03*lift;
+      towers=mix(towers,titleBody,titleClouds*.74);
+      cut+=titleClouds*(1.-smoothstep(.70,.99,uCov))*.025;
       // Distant rising heads share a low base. Sample along the horizontal
       // direction so the lobes stand upright instead of receding overhead.
       if(windowLight>.001 && v.y<.55 && uOctaves>1.){
@@ -330,12 +336,13 @@ void main() {
         float towerSeed=cfNoise(column*.84+vec2(4.3,2.1));
         float head=cfNoise(column*2.8+warp*.34);
         float height=.04+.28*towerSeed+.115*head+.055*(billow-.5)+.084*(detail-.5);
+        height=mix(height,.035+.18*towerSeed+.07*head+.02*(billow-.5),titleClouds);
         updraft=windowLight*smoothstep(.26,.72,towerSeed)*smoothstep(.018,.092,v.y)
                 *(1.-smoothstep(.37,.55,v.y));
-        float stack=cut+height-v.y+.035*(erosion-.5);
+        float stack=cut+height-v.y+mix(.035,.012,titleClouds)*(erosion-.5);
         towers=mix(towers,max(towers,stack),updraft);
       }
-      float puff=smoothstep(cut-mix(.042,.063,dayClouds),cut+mix(.101,.115,dayClouds),towers);
+      float puff=smoothstep(cut-mix(.042,.063,cloudRefine),cut+mix(.101,.115,cloudRefine),towers);
       float deck=smoothstep(.69,.96,uCov);
       puff=mix(puff,.72+.28*puff,deck);
       mass=mix(puff*smoothstep(0.,.09,uCov),mass,nightK);
@@ -595,6 +602,18 @@ void main() {
     vec3 forwardGlow=vec3(.99,.96,.88)*edgeLight*(.09+.16*nearSun);
     clCol=mix(clCol,volume,brokenDay);
     sunScatter=mix(sunScatter,forwardGlow,brokenDay);
+    float titleDusk=titleClouds*(1.-dayClouds);
+    float shellLight=clamp(.22+.48*bodySlope+.30*(1.-bodyDepth),0.,1.);
+    vec3 titleCore=mix(vec3(.19,.26,.34),vec3(.39,.43,.48),bodySlope);
+    vec3 titleFace=mix(vec3(.43,.52,.63),vec3(.76,.74,.68),shellLight);
+    vec3 titleVolume=mix(titleFace,titleCore,depthShade*(.67+.33*angularBacklight));
+    float rimPower=contour*(.30+.70*bodySlope)*pow(angularBacklight,.75);
+    vec3 titleRim=mix(vec3(.97,.87,.72),vec3(1.,.96,.87),smoothstep(.12,.32,se));
+    titleVolume=mix(titleVolume,titleRim,rimPower*.78);
+    float titleWet=smoothstep(.74,1.,uCov)*(.4+.6*uStormAir);
+    titleVolume=mix(titleVolume,vec3(.18,.23,.30)+opening*.10,titleWet);
+    clCol=mix(clCol,titleVolume,titleDusk);
+    sunScatter=mix(sunScatter,titleRim*rimPower*(.055+.10*nearSun),titleDusk);
     // Beer-Lambert cloud opacity: thin clouds let sky & phased moon shine through cleanly
     float clAlpha = clamp(1.0 - exp(-dEff * (3.1 + 2.2 * ovC)), 0.0, 0.97) * smoothstep(0.003, 0.04, dEff);
     // Preserve transmitted crisp moon disc where thin cloud overlays it
@@ -641,10 +660,10 @@ void main() {
     float dither = bayer4(px) - 0.46875;
     // Work in perceptual gamma space (~sqrt) so dark night tones & bright sunset bands step evenly
     vec3 g = sqrt(clamp(c, 0.0, 1.0));
-    vec3 q = floor(g * uBands + dither * mix(.85,.65,dayClouds) + 0.5) / uBands;
+    vec3 q = floor(g * uBands + dither * mix(.85,.65,cloudRefine) + 0.5) / uBands;
     // Keep nighttime pixel texture, while softening strong checker patterns
     // across luminous daylight haze (not the opaque world art).
-    g = mix(g, clamp(q, 0.0, 1.0), mix(.86,.56,dayClouds));
+    g = mix(g, clamp(q, 0.0, 1.0), mix(.86,.56,cloudRefine));
     c = g * g;
   } else {
     // Minimal 8-bit anti-banding dither when smooth mode is selected
@@ -658,6 +677,7 @@ void main() {
 export function createSkyUniforms(T, extra = {}) {
   return Object.assign({
     uT: { value: 0 },
+    uTitleOptics: { value: 0 },
     uMistAir: { value: 0 }, uStormAir: { value: 0 },
     uCov: { value: 0 }, uYaw: { value: 0 },
     uWindDir: { value: new T.Vector2(1, 0) }, uWindSpeed: { value: 1 },
@@ -741,6 +761,7 @@ export function createSky(T, u) {
   if (!u.uStarlight) u.uStarlight = { value: 0 };
   if (!u.uStarAngle) u.uStarAngle = { value: 0 };
   if(!u.uLensSunMask)u.uLensSunMask={value:0};
+  if(!u.uTitleOptics)u.uTitleOptics={value:0};
   const sky = new T.Mesh(new T.SphereGeometry(500, 48, 28), new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

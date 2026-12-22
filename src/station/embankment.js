@@ -15,17 +15,36 @@ const roadX = z => 6 * Math.sin((z - 6) * .028) * Math.min(1, Math.max(0, (10 - 
   + 40 * (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, (-z - 120) / 145)))) * .5;
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // A slow, reed-lined side channel curves parallel to the walk.
-const channelX = z => roadX(z) + 20 + 4 * Math.sin((z + 155) * .047);
-const channelW = z => (7.5 + 2.3 * Math.sin(z * .038)) * sstep(110, 145, -z) * (1 - sstep(286, 312, -z));
+export const channelX = z => roadX(z) + 20 + 4 * Math.sin((z + 155) * .047);
+export const channelW = z => (7.5 + 2.3 * Math.sin(z * .038)) * sstep(110, 145, -z) * (1 - sstep(286, 312, -z));
+// A single shore model drives the carved land, water silhouette, and wet bank.
+export const CHANNEL_WATER_Y=-.12;
+export const channelHalfWidth=(z,side,w=channelW(z))=>w*(1+.09*Math.sin(z*.13+side*1.7)+.045*Math.sin(z*.31+side*.8));
+const channelBankWidth=w=>.5+2.1*sstep(.12,3,w);
+export const channelShoreDistance=(x,z,w=channelW(z))=>{
+ const dx=x-channelX(z);
+ return Math.abs(dx)-channelHalfWidth(z,dx<0?-1:1,w);
+};
+const shoreWeight=(x,z)=>{
+ const w=channelW(z),b=channelBankWidth(w);
+ return sstep(0,.8,w)*(1-sstep(.50*b,b+.9,channelShoreDistance(x,z,w)));
+};
 const MOUNDS = [[24, -14, 5, 2.2], [17, -38, 7, 1.4], [38, -52, 10, 1.9], [-30, -44, 11, 1.2], [30, 4, 6, 1.3], [52, -96, 15, 2.4], [-55, -169, 23, 4.2], [-44, -225, 21, 3.1], [55, -231, 25, 2.7], [43, -290, 23, 3.2]];
-const groundY = (x, z) => {
+export const groundY = (x, z) => {
   let y = H * (1 - sstep(4, 11.5, Math.abs(x - roadX(z))));
   for (const [mx, mz, r, h] of MOUNDS) y += h * (1 - sstep(0, 1, Math.hypot(x - mx, (z - mz) * 1.6) / r));
   y += .18 * Math.sin(x * .13 + z * .09) * sstep(9, 16, Math.abs(x - roadX(z)));
   const cw = channelW(z);
-  if (cw > .01) {
-    const basin = 1 - sstep(cw * .74, cw + 2.4, Math.abs(x - channelX(z)));
-    y = y * (1 - basin) - 1.1 * basin;
+  if (cw > .0001) {
+    const dx=x-channelX(z),w=channelHalfWidth(z,dx<0?-1:1,cw),edge=Math.abs(dx)-w;
+    if(edge<=0) return CHANNEL_WATER_Y-Math.min(1.1,cw*.22)*sstep(0,w*.8,-edge);
+    const bank=channelBankWidth(cw);
+    if(edge<bank+1.) {
+      const top=Math.max(y,CHANNEL_WATER_Y+.45);
+      const shoulder=CHANNEL_WATER_Y+(top-CHANNEL_WATER_Y)*sstep(0,Math.min(bank,1.15),edge);
+      const back=sstep(bank*.7,bank+1.,edge);
+      y=shoulder*(1-back)+y*back;
+    }
   }
   return y;
 };
@@ -108,29 +127,31 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
 
   // ground: the height is baked into the mesh; slope shading & lone tree shadow follow the live light direction
   const land = new T.PlaneGeometry(520, 560, 520, 560).rotateX(-Math.PI / 2).translate(0, 0, -220), p = land.attributes.position;
-  const road = new Float32Array(p.count), slopeX = new Float32Array(p.count), slopeZ = new Float32Array(p.count);
+  const road = new Float32Array(p.count), shore = new Float32Array(p.count), slopeX = new Float32Array(p.count), slopeZ = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
     p.setY(i, groundY(x, z));
     road[i] = x - roadX(z);
+    shore[i] = shoreWeight(x,z);
     slopeX[i] = (groundY(x + .6, z) - groundY(x - .6, z)) / 1.2;
     slopeZ[i] = (groundY(x, z + .6) - groundY(x, z - .6)) / 1.2;
   }
   land.setAttribute('road', new T.BufferAttribute(road, 1));
+  land.setAttribute('shore',new T.BufferAttribute(shore,1));
   land.setAttribute('slopeX', new T.BufferAttribute(slopeX, 1));
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
-    'attribute float road,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz;void main(){rd=road;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}
+    'attribute float road,shore,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz,shor;void main(){rd=road;shor=shore;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz,shor;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
- vec3 g=mix(vec3(.2,.43,.05),vec3(.52,.7,.09),fb(p*.07));g=mix(g,vec3(.66,.68,.16),smoothstep(.52,.75,fb(p*.19+4.))*.55);
+ vec3 g=mix(vec3(.235,.345,.145),vec3(.44,.53,.245),fb(p*.07));g=mix(g,vec3(.58,.58,.29),smoothstep(.52,.75,fb(p*.19+4.))*.55);
  g*=1.+(n(p*vec2(11.,5.))-.5)*.55*fade+(n(p*2.3)-.5)*.22;
- g=mix(g,vec3(.17,.34,.06),smoothstep(.58,.72,fb(p*vec2(.028,.07)+13.))*smoothstep(14.,30.,a)*.75);
+ g=mix(g,vec3(.19,.30,.13),smoothstep(.58,.72,fb(p*vec2(.028,.07)+13.))*smoothstep(14.,30.,a)*.75);
  // Long patches of straw and dark tussocks follow the bank.
  float swath=n(p*vec2(.28,.62)+n(p*.16)*2.);
  float straw=smoothstep(.55,.81,swath+.18*(n(p*4.)-.5));
- g=mix(g,vec3(.54,.51,.23),straw*.39);
+ g=mix(g,vec3(.54,.51,.30),straw*.39);
  g*=.85+.25*swath+.13*fade*(n(p*vec2(16.,6.))-.5);
 
  // Compacted wheel paths hold moisture. Loose stones collect between them.
@@ -150,6 +171,13 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  float edge=(fb(p*1.7)-.5)*1.35+.25*(grit-.5);
  float onr=1.-smoothstep(${RW}-.45,${RW}+.26,a+edge);
  float crown=(1.-smoothstep(.06,.65,abs(rd+wander)))*smoothstep(.45,.7,fines*.32+.68*swath);
+ float bankMask=clamp(shor*(.84+.25*fb(p*.91)+.14*(grit-.5)),0.,1.)*(1.-onr);
+ float wetSoil=1.-smoothstep(.05,.75,w.y-(${CHANNEL_WATER_Y}));
+ vec3 wornBank=mix(vec3(.29,.245,.19),vec3(.47,.40,.30),fb(p*.88));
+ wornBank*=mix(vec3(1.),vec3(.60,.67,.72),wetSoil*.78);
+ wornBank*=1.+(n(p*14.)-.5)*.32*fade;
+ wornBank+=vec3(.075,.065,.051)*stone*micro*(1.-wetSoil*.55);
+ g=mix(g,wornBank,bankMask);
  vec3 c=mix(g,gr,onr);c=mix(c,g*.81,crown*.68*onr);
  float flood=1.-smoothstep(-148.,-112.,p.y);
  float damp=(1.-smoothstep(.05,.9,w.y))*flood;
@@ -205,8 +233,9 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
   const mirrorReady = {value:0}, viewFrustum=new T.Frustum(), viewVP=new T.Matrix4();
   const waterPos = [], waterUv = [], waterIx = [];
   for (let i = 0; i <= 400; i++) {
-    const z = -110 - i * .505, w = Math.max(.01, channelW(z)) + 2.65, x = channelX(z);
-    waterPos.push(x - w, -.12, z, x + w, -.12, z);
+    const z=-110-i*.505,w=channelW(z),x=channelX(z);
+    const underlap=Math.min(.48,w*.30);
+    waterPos.push(x-channelHalfWidth(z,-1,w)-underlap,CHANNEL_WATER_Y,z,x+channelHalfWidth(z,1,w)+underlap,CHANNEL_WATER_Y,z);
     waterUv.push(0, z, 1, z);
     if (i) { const a = (i - 1) * 2; waterIx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
@@ -242,7 +271,7 @@ void main(){
  sky=mix(sky,mr.rgb*vec3(.72,.82,.86),mr.a*inside*uMirrorReady*.91*(1.-.34*uDropRain));
  float fres=pow(1.-max(dot(view,norm),0.),3.);
  float bank=smoothstep(.32,.49,abs(q.x-.5));
- vec3 silt=sunlight(vec3(.15,.24,.17)*(1.+(ripple-.5)*.36),p);
+ vec3 silt=sunlight(vec3(.20,.21,.17)*(1.+(ripple-.5)*.36),p);
  vec3 col=mix(silt*.80,sky,.57+.38*fres);
  col=mix(col,silt,bank*.48);
  float glint=pow(max(dot(normalize(uSun),uSky*reflected),0.),42.)*uDay*(1.-uDull)*(1.-.8*uDropRain);
@@ -301,7 +330,7 @@ void main(){
     const m = new T.Mesh(g, mat(
       CARD_WIND_GLSL + 'attribute float cardSide;varying float vCardSide;varying vec2 q;varying vec3 w;varying float d;void main(){q=uv;vCardSide=cardSide;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       `uniform sampler2D map;uniform vec3 tint,uLightW;varying float vCardSide;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_SURFACE_GLSL}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.55*q.y);c+=vec3(.14,.11,.03)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 neutralTint=mix(tint,vec3(dot(tint,vec3(.28,.54,.18))),.39);vec3 c=t.rgb*neutralTint*(.62+.55*q.y);c+=vec3(.10,.09,.055)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  c=dayMaterial(c,dayK,1.);
  // The baked leaf texture supplies fine detail. Broad light rolls across
@@ -310,7 +339,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
  float crown=smoothstep(.13,.97,q.y);
  float value=dot(t.rgb,vec3(.28,.62,.10));
  float direct=clamp(.45*crown+.30*facing+.25*smoothstep(.16,.64,value),0.,1.);
- vec3 response=mix(vec3(.52,.68,.78),vec3(1.30,1.23,.99),smoothstep(.20,.82,direct));
+ vec3 response=mix(vec3(.56,.68,.78),vec3(1.27,1.20,1.06),smoothstep(.20,.82,direct));
  c*=mix(vec3(1.),response,uNaturalDay);
  c*=1.-.13*dayK*(1.-smoothstep(.03,.45,q.y));
  gl_FragColor=vec4(floodplainMood(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w,1.),1.);}`,
@@ -358,14 +387,15 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
   for (let i = 0; i < 3200; i++) {
     const z = range(-280, -108), side = wetland() < .5 ? -1 : 1;
     const off = RW + .20 + wetland() ** 2 * 12, x = roadX(z) + side * off;
-    if (Math.abs(x-channelX(z)) < channelW(z)*.9) continue;
+    if(channelW(z)>.01 && channelShoreDistance(x,z)<.65) continue;
     grow('fol_tall_wild_grass',x,z,range(.32,.82));
     if (i%13===0) grow(i%3?'fol_white_wildflower_patch':'fol_yellow_flower_patch',x,z,range(.47,.85));
   }
   for(let i=0;i<520;i++){
     const z=range(-297,-137), sign=wetland()<.5?-1:1;
-    const x=channelX(z)+sign*(channelW(z)+range(.0,2.8));
-    grow(i%3?'fol_marsh_reeds':'fol_cattails',x,z,range(.8,2.1),-.04);
+    const x=channelX(z)+sign*(channelHalfWidth(z,sign)+range(.32,2.6)),h=range(.8,2.1);
+    if(Math.sin(z*.19+sign*1.2)+.55*Math.sin(z*.43)<-.78)continue;
+    grow(i%3?'fol_marsh_reeds':'fol_cattails',x,z,h,-.04);
   }
   // Tall banyan at the bend, a grove beyond it and a low forested far bank.
   for(const [key,z,offset,h] of [
@@ -382,13 +412,19 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
   }
   for(let i=0;i<175;i++){
     const z=range(-275,-110), x=roadX(z)+(wetland()<.5?-1:1)*range(5.5,12.5);
-    if(Math.abs(x-channelX(z))<channelW(z)+.5)continue;
+    if(channelW(z)>.01 && channelShoreDistance(x,z)<.7)continue;
     grow(i%3?'fol_fern_clump':'fol_low_wide_bush',x,z,range(.55,1.6));
+  }
+  const stones=mulberry(0x5A71);
+  for(let i=0;i<84;i++){
+    const z=-138-stones()*158,sign=stones()<.5?-1:1;
+    const x=channelX(z)+sign*(channelHalfWidth(z,sign)+.30+stones()*1.4);
+    grow(i%3?'rok_01':'rok_05',x,z,.23+stones()*.42,-.06);
   }
   for(const [key,items] of Object.entries(growth)){
     items.sort((a,b)=>a[1]-b[1]);
-    const tree=key.includes('tree'), reed=key.includes('reeds')||key.includes('cattails');
-    cards(key,items,tree?[.91,1.14,.82]:reed?[1.02,1.15,.78]:[1.15,1.33,.76],tree?.18:reed?.07:.045,tree,tree||reed||key==='fol_dense_bush'||key==='fol_low_wide_bush');
+    const tree=key.includes('tree'), reed=key.includes('reeds')||key.includes('cattails'),rock=key.startsWith('rok_');
+    cards(key,items,tree?[.91,1.14,.82]:reed?[1.02,1.15,.78]:rock?[1.02,.99,.94]:[1.15,1.33,.76],tree?.18:reed?.07:rock?0:.045,tree,tree||reed||rock||key==='fol_dense_bush'||key==='fol_low_wide_bush');
   }
   // Old access-road markers: concrete footings and rusted, non-blocking gate posts.
   // This marks the entrance visually instead of hiding it behind an invisible boundary.

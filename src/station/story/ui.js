@@ -352,6 +352,12 @@ export function createUI(game) {
     menu() {
       const t = story.S.settings, tab = MENU_TABS.includes(arg.tab) ? arg.tab : 'Saves';
       const tabs = MENU_TABS.map(n => btn('mtab:' + n, icon(MENU_ICON[n]) + n, n === tab ? 'on' : '')).join('');
+      if (arg.exit) {
+        const quit = arg.exit === 'quit', status = game.leaveStatus();
+        const verb = quit ? 'quit' : 'return to title';
+        const body = `<article><h4>${quit ? 'Quit game?' : 'Return to title?'}</h4><p>Leaving without saving may lose progress since the last checkpoint. Your manual save slots will be kept.</p>${status.hasCheckpoint ? '' : '<p class="dim">No saved checkpoint is available for Continue.</p>'}${status.canSave ? '' : `<p class="dim">${esc(status.reason)}</p>`}${quit ? '<p class="dim">If the browser blocks closing the tab, you will return to the title screen and can close it yourself.</p>' : ''}${arg.exitError ? `<p role="alert">${esc(arg.exitError)}</p>` : ''}</article><div class="acts col">${btn('leave-cancel', 'Cancel')}${status.canSave ? btn('leave-confirm:save', 'Save &amp; ' + verb) : ''}${btn('leave-confirm:discard', (quit ? 'Quit' : 'Return to title') + ' without saving', 'warn')}</div>`;
+        return frame('LEAVE SESSION', null, body, 'menu');
+      }
       let body;
       if (tab === 'Audio') body = renderAudioSection(t);
       else if (tab === 'Display') body = renderDisplaySection(t, { confirmReset: !!arg.rs });
@@ -364,7 +370,8 @@ export function createUI(game) {
           saves.list().map(row).join('') +
           `<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`;
       }
-      return frame('SAVE AND SETTINGS', tabs, body, 'menu');
+      const session = `<article><h4>Session</h4><div class="acts">${btn('close', 'Resume')}${btn('leave:title', 'Return to title')}${btn('leave:quit', 'Quit game')}</div></article>`;
+      return frame('SAVE AND SETTINGS', tabs, session + body, 'menu');
     },
   };
 
@@ -490,6 +497,9 @@ export function createUI(game) {
     else if (k === 'item') { arg.item = v; arg.drop = null; }
     else if (k === 'cat') { arg.cat = v; arg.drop = null; }
     else if (k === 'mtab') { arg.tab = v; arg.confirm = arg.rs = false; arg.listening = null; arg.rebindMsg = ''; }
+    else if (k === 'leave' && ['title','quit'].includes(v)) { arg.exit = v; arg.exitError = ''; arg.listening = null; draw(); root.querySelector('[data-a="leave-cancel"]')?.focus(); return; }
+    else if (k === 'leave-cancel') { const mode = arg.exit; arg.exit = null; arg.exitError = ''; draw(); root.querySelector(`[data-a="leave:${mode}"]`)?.focus(); return; }
+    else if (k === 'leave-confirm' && arg.exit && ['save','discard'].includes(v)) { const res = game.leaveSession(arg.exit, v === 'save'); if (!res.ok) { arg.exitError = res.error; draw(); root.querySelector('[data-a="leave-cancel"]')?.focus(); } else for (const b of root.querySelectorAll('button')) b.disabled = true; return; }
     else if (k === 'export') {
       try {
         const blob = new Blob([exportSaveData(game.snapshot())], { type: 'application/json' });
@@ -697,5 +707,5 @@ export function createUI(game) {
     if (res.ok) { game.applySettings(); game.savePrefs(); }
     draw(); return true;
   }
-  return { open, close, draw, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
+  return { open, close, draw, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
 }

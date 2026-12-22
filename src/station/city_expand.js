@@ -1,8 +1,8 @@
 // ===== DRIFTER — "???" CITY: THE OUTER DISTRICTS AND THE SOUTH SHORE =====
 // The hand-placed core (city_layout.js) stays as it was. This grows a street grid round it, seeded so the city
 // is the same on every visit, and lays out the beach and pier along the southern (+z) edge.
-import { CAT } from './city_catalog.js';
-import * as L from './city_layout.js';
+import { cityBuildingFootprint } from './city_modular.js';
+import { MAP_ENEMIES } from './enemy_spawns.js';
 
 export const SHORE = { prom: 112, sand: 119, water: 133, pierW: 4.2, pierEnd: 170 };
 export const ROADS_X = [-104, -54, 54, 104];          // north-south streets (plus the avenue at x = 0)
@@ -50,10 +50,11 @@ export function expand(seed = 0x5EA17) {
   const rr = (a, b) => a + R() * (b - a), pick = l => l[R() * l.length | 0];
   const out = { buildings: [], props: [], fences: [], lamps: [], green: [], rubble: [], backdrop: [], paving: [], yards: [], blocks: [] };
   const taken = [];                                   // footprints, so nothing is dropped inside anything else
-  const free = (x, z, pad) => !taken.some(t => Math.abs(x - t.x) < t.rx + pad && Math.abs(z - t.z) < t.rz + pad);
+  const free = (x, z, rx, rz = rx) => !taken.some(t => Math.abs(x - t.x) < t.rx + rx && Math.abs(z - t.z) < t.rz + rz);
   const claim = (x, z, rx, rz = rx) => taken.push({ x, z, rx, rz });
   for (const [, x, z] of NOTES) claim(x, z, 1.4);
-  const foot = k => { const m = CAT[k], w = m.W * L.HEIGHT[k] / m.h; return { a: m.a * w, b: m.b * w }; };
+  for (const e of MAP_ENEMIES[2].entries) for (const [x,z] of [[e.x,e.z], ...(e.patrol||[])]) claim(x,z,1.0);
+  const foot = cityBuildingFootprint;
 
   function scatter(list, x0, z0, x1, z1, n, add, pad = .8) {
     for (let i = 0, got = 0; i < n * 8 && got < n; i++) {
@@ -72,7 +73,8 @@ export function expand(seed = 0x5EA17) {
     const end = line[n - 1].t, extra = edge - (end.x + end.rx);
     if (extra < .2 || extra > 9) return;                      // a big hole is a hole: leave it
     const dx = i => extra * i / (n - 1);
-    if (line.some(({ t }, i) => NOTES.some(([, x, z]) => Math.abs(x - t.x - dx(i)) < t.rx + 1.4 && Math.abs(z - t.z) < t.rz + 1.4))) return;
+    const rowTaken = new Set(line.map(({t}) => t));
+    if (line.some(({t},i) => taken.some(q => !rowTaken.has(q) && Math.abs(q.x-t.x-dx(i)) < q.rx+t.rx+.1 && Math.abs(q.z-t.z) < q.rz+t.rz+.1))) return;
     line.forEach(({ b, t }, i) => { b[1] = +(b[1] + dx(i)).toFixed(2); t.x = b[1]; });
   }
 
@@ -108,7 +110,7 @@ export function expand(seed = 0x5EA17) {
         const flip = MIRROR.has(k) && R() < .45, fa = flip ? f.b : f.a, fb = flip ? f.a : f.b;
         if (x + fa > x1 - .6 || zs - fb < z0 + .4) continue;
         const cx = +(x + fa / 2).toFixed(2), cz = +(zs - fb / 2).toFixed(2);
-        if (!free(cx, cz, Math.min(fa, fb) * .3)) { x += 2; continue; }
+        if (!free(cx, cz, fa/2+.1, fb/2+.1)) { x += 2; continue; }
         const lit = R() < .07 ? [[+rr(.28, .72).toFixed(2), +rr(.45, .68).toFixed(2)]] : null;
         out.buildings.push([k, cx, cz, flip ? 1 : 0, lit]); claim(cx, cz, fa / 2, fb / 2); last = k;
         line.push({ b: out.buildings[out.buildings.length - 1], t: taken[taken.length - 1] });

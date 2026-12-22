@@ -12,17 +12,24 @@ const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a
 const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
-const HAZE = `uniform mat3 uSky;
+const TITLE_AIR = `vec3 titleAir(vec3 d,vec3 fog,float rain,float t){
+ vec3 c=skyCol(d,fog,rain,t);
+ float sunset=smoothstep(-.08,.035,uSun.y)*(1.-smoothstep(.20,.40,uSun.y));
+ float facing=pow(max(0.,dot(normalize(vec3(d.x,.08,d.z)),normalize(vec3(uSun.x,.08,uSun.z)))),7.);
+ float l=dot(c,vec3(.22,.55,.23));
+ return mix(c,mix(vec3(l)*vec3(.90,1.01,1.12),c,.35+.45*facing),sunset*.48);
+}`;
+const HAZE = `uniform mat3 uSky;${TITLE_AIR}
 float hh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
 vec3 haze(vec3 c,float d,vec3 w){
  c*=.74+.52*smoothstep(.3,.75,hn(w.xz*.017+vec2(uT*.018,uT*.007)));
  c*=mix(.62,1.,smoothstep(30.,120.,d));
  float far=smoothstep(70.,430.,d);
  vec3 farTint=mix(vec3(.8,.95,1.35),vec3(.96,1.02,1.10),uDay);
- farTint=mix(farTint,vec3(1.12,.88,.94),uTwil*.7);
+ farTint=mix(farTint,vec3(1.02,.96,1.08),uTwil*.7);
  c=mix(c,vec3(dot(c,vec3(.3,.55,.15)))*farTint,far*.75);
  vec3 vd=normalize(w-cameraPosition);
- vec3 airFar=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
+ vec3 airFar=titleAir(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
  vec3 airNear=mix(airFar*.60,airFar*.88,uDay);
  vec3 air=mix(airNear,airFar,smoothstep(140.,500.,d));
  c=mix(c,air,max(1.-exp(-max(d-45.,0.)/215.),smoothstep(14.,90.,d)*.2)*.94);
@@ -35,7 +42,7 @@ export async function buildTitle({ T, IM, META }) {
   const R = mulberry(0x7171), rr = (a, b) => a + R() * (b - a), pick = a => a[R() * a.length | 0];
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(52, 16 / 9, .5, 1400);
   const owned = [], keep = o => (owned.push(o), o);
-  const u = createSkyUniforms(T, { uWind: { value: 1 }, uSky: { value: new T.Matrix3() } });
+  const u = createSkyUniforms(T, { uTitleOptics: { value: 1 }, uBands: { value: 36 }, uWind: { value: 1 }, uSky: { value: new T.Matrix3() } });
   const tex = (src, near, wrap) => { const t = keep(new T.Texture(src)); t.magFilter = near ? T.NearestFilter : T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
   const mesh = (g, m) => { const o = new T.Mesh(keep(g), keep(m)); o.frustumCulled = false; scene.add(o); return o; };
 
@@ -83,9 +90,9 @@ void main(){vec2 p=w.xz;float a=vn(p*.08),b=vn(p*.5);
     g.computeVertexNormals();
     mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...u, body: { value: new T.Color().fromArray(body) } },
       vertexShader: 'varying vec3 ridgeN,w;void main(){ridgeN=normal;w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);} ',
-      fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,body;varying vec3 ridgeN;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${NOISE}void main(){float up=clamp((w.y-(${FLOOR}.))/${H}.,0.,1.);
+      fragmentShader: `uniform float uT,uRain,uFlash;uniform vec3 uFog,body;varying vec3 ridgeN;uniform mat3 uSky;varying vec3 w;${SKY_GLSL}${NOISE}${TITLE_AIR}void main(){float up=clamp((w.y-(${FLOOR}.))/${H}.,0.,1.);
  vec3 vd=normalize(w-cameraPosition);
- vec3 mistC=skyCol(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
+ vec3 mistC=titleAir(uSky*normalize(vec3(vd.x,.04,vd.z)),uFog,uRain,uT);
  vec3 nB=body*mix(.75,1.08,uMoonLight);
  vec3 dBody=body*vec3(1.6,1.9,1.9)+vec3(.14,.22,.30),tBody=mix(body*vec3(1.5,1.15,1.25),mistC*.65,.45);
  vec3 b=mix(nB,dBody,uDay);b=mix(b,tBody,uTwil*.75);

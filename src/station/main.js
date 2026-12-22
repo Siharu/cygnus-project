@@ -22,6 +22,7 @@ import { createInterior } from './interior.js';
 import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { bakeStationApproaches, hidesCottageSteps } from './station_yard.js';
+import { moveStationPlayer } from './station_collision.js';
 import { createStationFences, clearScenery } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
 import { createAtmosFx } from './atmos_fx.js';
@@ -399,14 +400,14 @@ for(let k=0,n=0;k<800&&n<30;k++){const x=rr(-46,46),z=rr(22.8,28);if(!free(x,z,1
  place('fol_'+pick(['marsh_reeds','cattails','cattails','tall_wild_grass']),x,z,rr(3.6,5),{flip:RN()<.5,sp:1.6});n++}
 // rocks: boulders at the forest edge, stones near paths, road rubble
 const ROCKB=['rok_01','rok_02','rok_03','rok_04','rok_05'],ROCKC=['rok_08','rok_09','rok_10','rok_12','rok_14','rok_16','rok_17','rok_18','rok_20','rok_22'],ROCKS=['rok_35','rok_37','rok_45','rok_47','rok_44','rok_43','rok_41','rok_40'];
-function rock(k,x,z,s,o={}){const m=META[k],h=m.h*s;const sp=place(k,x,z,h,Object.assign({flip:RN()<.5,sh:.3,sa:.4,sp:m.w*s*.3},o));return sp}
+function rock(k,x,z,s,o={}){const m=META[k],h=m.h*s,w=m.w*s,r=o.r??(h>=2.15&&w>=2?.20*w:0);return place(k,x,z,h,Object.assign({flip:RN()<.5,sh:.3,sa:.4,sp:w*.3,r,fit:.72,band:.17},o))}
 for(const sx of[-34,34])for(let z=12.4;z<=20.8;z+=1.9){const b=pick(ROCKB);rock(b,sx+rr(-1.5,1.5),z+rr(-.4,.4),.026,{r:META[b].w*.026*.3});
  if(RN()<.7)rock(pick(['rok_41','rok_43','rok_42'].filter(k=>META[k])),sx+rr(-3,-1)*Math.sign(sx),z,.02)}
 let nR=0;for(let k=0;k<3000&&nR<22;k++){const x=rr(-46,46),z=rr(-46,46),d=Math.hypot(x+10,z+8);if(d<27||onHard(x,z)||!free(x,z,2.5,1.5))continue;
  const b=pick(ROCKB.concat(ROCKC.slice(0,5)));rock(b,x,z,rr(.02,.028),{r:META[b].w*.02*.3});nR++}
 let nS=0;for(let k=0;k<3000&&nS<46;k++){const x=rr(-44,44),z=rr(-44,44);const w=zoneW(x,z,0);if(w[1]>.04||w[2]>.5||!free(x,z,.8,.4))continue;
  rock(pick(ROCKS.concat(ROCKC.slice(5))),x,z,rr(.014,.022));nS++}
-rock('rok_41',TH.x-.9,TH.z+.3,.022,{});rock('rok_43',TH.x+.7,TH.z-.2,.02,{});rock('rok_42',TH.x,TH.z-1,.02,{});
+rock('rok_41',TH.x-.9,TH.z+.3,.022,{r:0});rock('rok_43',TH.x+.7,TH.z-.2,.02,{r:0});rock('rok_42',TH.x,TH.z-1,.02,{r:0});
 rock('rok_28',BLD.wtower.x-1,BLD.wtower.z+4.5,.02,{r:META.rok_28.w*.02*.3});rock('rok_23',-28,-22,.026,{r:.7});rock('rok_31',33,-4,.02,{r:META.rok_31.w*.02*.3});rock('rok_33',37,-7,.019,{r:META.rok_33.w*.019*.3});
 // the unmarked road to the "???" city: cleared after planting, so the rest of the station stays exactly as it was
 const CG={x:32,z:33.5};
@@ -625,7 +626,19 @@ const keyBind=id=>G?.story?.S?.settings?.keys?.[id];
 const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;return c=='ShiftLeft'&&!!K.ShiftRight};
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
-function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
+const expressionArt=Object.freeze({
+ neutral:new URL('../../assets/game/reactions/drifter_head_neutral.png',import.meta.url).href,
+ concerned:new URL('../../assets/game/reactions/drifter_head_concerned.png',import.meta.url).href,
+ exhausted:new URL('../../assets/game/reactions/drifter_head_exhausted.png',import.meta.url).href,
+ faint_smile:new URL('../../assets/game/reactions/drifter_head_faint_smile.png',import.meta.url).href
+});
+const expressionNames=new Set(Object.keys(expressionArt));
+const portraitURL=expression=>expressionArt[expression];
+function reactionPortrait(expression){if(!expressionNames.has(expression))return null;const im=new Image();im.className='drifter-expression';im.src=portraitURL(expression);im.alt='';im.setAttribute('aria-hidden','true');return im}
+function toast(t,expression){const m=$('msg'),line=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')'),face=reactionPortrait(expression);
+ m.classList.toggle('with-expression',!!face);m.textContent='';
+ if(face){const copy=document.createElement('span');copy.className='drifter-thought';const name=document.createElement('small');name.textContent='DRIFTER';copy.append(name,document.createTextNode(line.replace(/^Drifter:\s*/i,'')));m.append(face,copy)}else m.textContent=line;
+ m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>{m.style.opacity=0},4200)}
 function closeP(){talkingTo=null;if(open==='lines' && motion?.action==='lift')motion=null;$('field-lines')?.remove();open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
 // the controls live behind the "?" button instead of on screen
 
@@ -658,9 +671,9 @@ function survivalClock(hours,hourChanged){
   motion=null;approach=null;near=null;
   v.hp=Math.min(70,v.hp??100);v.wound||='Exhausted';
   G.mark();
-  toast(result.faint.includes('water')?'I passed out from thirst.':'I passed out from hunger.');
- }else if(result.warn.includes('food'))toast('Drifter: I am losing energy.');
- else if(result.warn.includes('water'))toast('My mouth is dry.');
+  toast(result.faint.includes('water')?'I passed out from thirst.':'I passed out from hunger.','exhausted');
+ }else if(result.warn.includes('food'))toast('Drifter: I am losing energy.','exhausted');
+ else if(result.warn.includes('water'))toast('My mouth is dry.','exhausted');
 }
 function vitTick(dt){const VIT=G.story.S.vit;
  tickExposureVitals(VIT,ENV,dt,{P,resting:P.resting,drain:G.obsedia.drain,active:st==1&&!open&&!G.open&&!busy,calm:calm||!setCfg.fxSway,elev:IN<0?(MAP==1&&FST?FST.elev(P.x,P.z):hill()?hill().elev(P.x,P.z):0):0,PH,IS:IN>=0?1.4:1,fx:EXP_FX,toast,sneeze:()=>sneezeSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,live:()=>!muted&&st==1}),msgEl:$('msg')});
@@ -1318,9 +1331,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
- const slices=Math.max(1,Math.ceil(v0*dt/.24));
- for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}
- col(P,.4);
+ if(MAP===0){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;const fleeing=G.pursuit();let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){if(fleeing && q.t!=='f')continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
@@ -1666,6 +1677,7 @@ function anim(dt,t){
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
  state:()=>({started:st==1,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
+ exitDanger:()=>MAP===2&&IN<0&&ENEMIES.actors.some(a=>!a.departed&&!a.burst&&a.state!=='spent'&&Math.hypot(a.x-P.x,a.z-P.z)<24&&(a.mem?.alert==='chase'||a.mem?.alert==='notice'||(a.mesh?.visible&&Math.hypot(a.x-P.x,a.z-P.z)<7))),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,exteriorPos:()=>BQ==='rain_cabin'?{map:5,...CABIN.entrance}:null,
  prompt(title,text,label,action){
   this.say(title,text);
@@ -1674,8 +1686,9 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   button.onclick=()=>{closeP();action()};
   row.append(button);$('pn').append(row);
  },
- say:(n,text,shift)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
+ say:(n,text,shift,expression)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
  if(shift){const art=picture(shift).c;art.className='shift-item';el.querySelector('p').before(art)}
+ else if(n==='Drifter'&&expressionNames.has(expression)){const face=reactionPortrait(expression);face.classList.add('dialogue-expression');el.querySelector('p').before(face)}
  $('wp-close').onclick=closeP},
  campRest:()=>{if(MAP!==1||!FST?.campAt(P.x,P.z)||isFainted())return false;P.resting=true;P.vx=P.vz=0;return true;},
  campFire:()=>FST?.lightCampfire(),

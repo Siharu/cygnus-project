@@ -13,7 +13,7 @@ for (const [i,room] of LAYOUT.ROOMS.entries()) {
   test(room.name + ': arrivals connect to all clues, doors and supplies', () => {
     const items = room.items.concat(FURN[i]);
     const walls = relayFootprints(items);
-    const free = (x,z) => Math.abs(x) < 6.9 && Math.abs(z) < 6.9 &&
+    const free = (x,z) => Math.abs(x) <= 6.6 && Math.abs(z) <= 6.6 &&
       !walls.some(b => Math.abs(x - b.x) < b.rx + .4 && Math.abs(z - b.z) < b.rz + .4);
     for (const it of items.filter(it => /chair|lantern/.test(it.k))) {
       assert.ok(!free(it.x,it.z), it.k + ' should block movement');
