@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepEcosystem, ECO_CFG } from '../src/station/enemy_ecosystem.js';
+import { createEcosystem, stepEcosystem, ECO_CFG } from '../src/station/enemy_ecosystem.js';
 
 test('Oldbones exerts territorial yield push on smaller roaming creatures', () => {
   const oldbones = { kind: 'oldbones', x: 0, z: 0, state: 'idle', mem: { alert: 'idle' } };
@@ -24,8 +24,11 @@ test('Glowbub bioluminescence repels Noire and triggers recoilFromLight', () => 
 test('Jawie pack rallies nearby packmate and spreads flank angles when 2+ hunt', () => {
   const j1 = { kind: 'jawie', x: 0, z: 0, state: 'chase', mem: { alert: 'chase', lastX: 10, lastZ: 5 } };
   const j2 = { kind: 'jawie', x: 6, z: 0, state: 'idle', mem: { alert: 'idle' } };
-  const res1 = stepEcosystem([j1, j2], 0.016);
-  assert.deepEqual(res1.get(j2).rallyTarget, { x: 10, z: 5 });
+  assert.equal(stepEcosystem([j1,j2],.016).get(j2).rallyTarget,null);
+  const res1 = stepEcosystem([j1, j2], .8);
+  assert.deepEqual(res1.get(j2).rallyTarget, { x: 0, z: 0 });
+  assert.equal(j2.mem.alert, 'search');
+  assert.equal(j2.mem.warned, false);
 
   // Once both hunt, they split flank angles symmetrically
   j2.state = 'chase';
@@ -35,10 +38,26 @@ test('Jawie pack rallies nearby packmate and spreads flank angles when 2+ hunt',
   assert.equal(res2.get(j2).flankAngle, ECO_CFG.jawieFlankRad);
 });
 
+test('one local visible disturbance recruits one listener and never shares the Drifter target', () => {
+  const react = createEcosystem();
+  const source = {kind:'jawie', pack:'p', x:0,z:0, mem:{alert:'chase',hasLast:true,lastX:18,lastZ:9}};
+  const quiet = (x,z) => ({kind:'jawie',pack:'p',x,z,hx:-1,hz:0,mem:{alert:'idle'}});
+  const quietA = quiet(15,0), quietB = quiet(0,3), quietC = quiet(0,-4);
+  const actors = [source,quietA,quietB,quietC];
+  const out = new Map(actors.map(a=>[a,{}]));
+  react(actors,2,.1,{daylight:1},out,{boxes:[{x:7,z:0,rx:.5,rz:2}]});
+  assert.equal(out.get(quietB).rallyTarget,undefined);
+  react(actors,2,.8,{daylight:1},out,{boxes:[{x:7,z:0,rx:.5,rz:2}]});
+  assert.deepEqual(out.get(quietB).rallyTarget,{x:0,z:0});
+  assert.equal(quietA.mem.alert,'idle');
+  assert.equal(quietC.mem.alert,'idle');
+});
+
 test('Blind Disabled is distracted by nearby loud commotion from hunting Deaf Disabled', () => {
   const blind = { kind: 'disabled_blind', x: 0, z: 0, state: 'idle', mem: { alert: 'idle' } };
   const deaf = { kind: 'disabled_deaf', x: 5, z: 2, state: 'chase', mem: { alert: 'chase' } };
-  const res = stepEcosystem([blind, deaf], 0.016);
+  stepEcosystem([blind, deaf], 0.016);
+  const res = stepEcosystem([blind, deaf], .8);
   assert.deepEqual(res.get(blind).distractPos, { x: 5, z: 2 });
   assert.equal(res.get(blind).ecoTag, 'heard_commotion');
 });

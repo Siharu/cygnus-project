@@ -1,3 +1,4 @@
+import { heardEstimate } from './enemy_individual.js';
 import { clearContact } from './enemy_contact.js';
 // ===== CYGNUS — SHARED ENEMY SENSES, MEMORY & SAFE-ZONE GEOMETRY (E1) =====
 // Pure ES module (no Three.js / DOM) so every rule is unit-testable in Node.
@@ -56,7 +57,7 @@ export function litAt(x, z, lights, lampFactor = 1, r = 4.6) {
     const effI = (l.I ?? 1) * (l.dyn ? (l.cur ?? 1) : (l.fm ?? 1));
     if (effI < 0.5) continue;
     const dx = l.x - x, dz = l.z - z;
-    if (dx * dx + dz * dz < r2) return true;
+    if (dx * dx + dz * dz < r2 && (!l.occlusion?.visible || l.occlusion.visible(x,z,1.2))) return true;
   }
   return false;
 }
@@ -70,7 +71,7 @@ export function lightLevelAt(x, z, lights, lampFactor = 1, daylight = 0) {
     if (effI < 0.2) continue;
     const R = Math.max(4.5, l.R ?? 14);
     const d = Math.hypot(l.x - x, l.z - z);
-    if (d >= R) continue;
+    if (d >= R || (l.occlusion?.visible && !l.occlusion.visible(x,z,1.2))) continue;
     const f = 1 - d / R;
     lv = Math.max(lv, clamp01(effI * f * (0.45 + 0.55 * f)));
   }
@@ -87,7 +88,7 @@ export function biggestLightNear(x, z, lights, lampFactor = 1, maxDist = 26, min
     if (effI < 0.45) continue;
     const dist = Math.hypot(l.x - x, l.z - z);
     const reach = Math.min(maxDist, Math.max(10, (l.R ?? 15) * 1.45));
-    if (dist > reach) continue;
+    if (dist > reach || (l.occlusion?.visible && !l.occlusion.visible(x,z,1.2))) continue;
     // Bigger lights (higher I and R) win; proximity breaks ties smoothly.
     const strength = effI * (1 - (dist / (reach * 1.15)));
     if (strength < minStrength) continue;
@@ -242,7 +243,7 @@ export function playerFacingActor(px, pz, phx, phz, ax, az, cosThresh = 0.788) {
 // Combined sense evaluation for one actor against the player.
 // Hysteresis: when already chasing, effective sight & hearing expand by `hysteresisMul` (default 1.6x).
 export function evaluateSenses({ actor, player, env, lights, profile, world, obsediaNotice = 1, lampMode = 'low' }) {
-  const chasing = actor.alert === 'chase';
+  const chasing = (actor.mem?.alert ?? actor.alert) === 'chase';
   const hyst = chasing ? (profile.hysteresisMul ?? 1.6) : 1.0;
   const mul = hyst * Math.max(0.5, obsediaNotice);
   const darkness = 1 - clamp01(env.daylight ?? 0);
@@ -305,9 +306,20 @@ export function evaluateSenses({ actor, player, env, lights, profile, world, obs
 
 // ---------- Shared Alert Ladder & Memory ----------
 // States: 'idle' -> 'notice' (>= 1.5s tell) -> 'chase' -> 'search' (~8s at last known pos) -> 'return'
-export function createMemory(homeX = 0, homeZ = 0) {
+export function createMemory(homeX = 0, homeZ = 0, temperament = null) {
   return {
     alert: 'idle',
+    temperament,
+    seenNow: false,
+    heardNow: false,
+    visualWarned: false,
+    heardOnlyChase: false,
+    visualTellT: 0,
+    evidence: 'none',
+    noiseT: 0,
+    noiseSerial: 0,
+    noisePoint: {x:homeX,z:homeZ},
+    cadence: {clock:0,hold:false,speedMul:1},
     noticeT: 0,
     warned: false,
     loseT: 0,
@@ -322,19 +334,58 @@ export function createMemory(homeX = 0, homeZ = 0) {
   };
 }
 
+// Sight records the actual visible point. Sound alone updates a fallible
+// bearing at listening intervals, not the Drifter's exact position every
+// tick. Old callsites that only supplied "sensed" remain compatible.
+export function rememberEvidence(mem,sense,dt,{
+ actorX,actorZ,playerX,playerZ,safeZones=null,forceLost=false,
+}={}){
+ const eligible=!forceLost&&!inSafeZones(playerX,playerZ,safeZones)&&!!sense?.sensed;
+ const wasSeen=!!mem.seenNow,wasHeard=!!mem.heardNow;
+ mem.seenNow=eligible&&(!!sense.seen||!!sense.forcedTracking||(sense.seen===undefined&&sense.heard===undefined));
+ mem.heardNow=eligible&&!!sense.heard;
+ mem.noiseT=Math.max(0,(mem.noiseT||0)-Math.max(0,Number.isFinite(dt)?dt:0));
+ if(mem.seenNow){
+  const safe=clampOutsideSafeZones(playerX,playerZ,safeZones,.85);
+  mem.lastX=safe.x;mem.lastZ=safe.z;mem.hasLast=true;mem.evidence=sense.forcedTracking?'tether':'sight';
+  // Hold a previously visible point briefly if the victim ducks behind
+  // cover but their footsteps continue. Hearing doesn't snap it elsewhere.
+  mem.noiseT=.34;
+ }else if(mem.heardNow){
+  if(!wasHeard&&!wasSeen)mem.noiseT=0;
+  if(mem.noiseT<=0||!mem.hasLast){
+   const tr=mem.temperament,seq=mem.noiseSerial=(mem.noiseSerial||0)+1;
+   const p=heardEstimate(tr,seq,actorX,actorZ,playerX,playerZ,sense.confidence??.65,!!sense.covered,mem.noisePoint||(mem.noisePoint={}));
+   const safe=clampOutsideSafeZones(p.x,p.z,safeZones,.85);
+   mem.lastX=safe.x;mem.lastZ=safe.z;mem.hasLast=true;mem.evidence='hearing';
+   mem.noiseT=tr?.listenEvery??.88;
+  }
+ }else{
+  // No fresh evidence: retain the last observation, never update it to
+  // the actual player position as the victim walks away.
+ }
+ return mem;
+}
+
 // Build a widening 3-point search arc around (lx, lz) respecting safe zones.
-export function buildSearchArc(lx, lz, hx, hz, safeZones) {
-  const baseAng = Math.atan2(hz || 1, hx || 0);
+export function buildSearchArc(lx, lz, hx, hz, safeZones, temperament=null) {
+  const baseAng = Math.atan2(hz || 1, hx || 0)+(temperament?.searchAngle??0);
+  const side=temperament?.side??1,spread=temperament?.patience??1;
   const offsets = [
     [0, 0],
-    [Math.cos(baseAng + 0.7) * 2.6, Math.sin(baseAng + 0.7) * 2.6],
-    [Math.cos(baseAng - 0.8) * 3.8, Math.sin(baseAng - 0.8) * 3.8],
-    [Math.cos(baseAng + 0.15) * 4.6, Math.sin(baseAng + 0.15) * 4.6],
+    [Math.cos(baseAng + 0.7*side) * 2.6*spread, Math.sin(baseAng + 0.7*side) * 2.6*spread],
+    [Math.cos(baseAng - 0.8*side) * 3.8*spread, Math.sin(baseAng - 0.8*side) * 3.8*spread],
+    [Math.cos(baseAng + 0.15*side) * 4.6*spread, Math.sin(baseAng + 0.15*side) * 4.6*spread],
   ];
   return offsets.map(([ox, oz]) => {
     const c = clampOutsideSafeZones(lx + ox, lz + oz, safeZones, 0.9);
     return [c.x, c.z];
   });
+}
+
+function resetNotice(mem,tellSec){
+ mem.alert='notice';mem.noticeT=tellSec;mem.warned=false;mem.loseT=0;
+ mem.visualTellT=0;mem.visualWarned=false;mem.heardOnlyChase=false;
 }
 
 // Advance the shared alert ladder for one tick.
@@ -351,6 +402,12 @@ export function stepAlert(mem, sense, profile, dt, {
 
   const playerInSafe = inSafeZones(playerX, playerZ, safeZones);
   const sensed = !forceLost && !playerInSafe && !!sense.sensed;
+  rememberEvidence(mem,sense,dt,{actorX,actorZ,playerX,playerZ,safeZones,forceLost});
+  // A sighted hunter may investigate audible danger, but hearing-only
+  // suspicion cannot grant immediate melee on first rounding a corner.
+  // A truly blind species gets the complete audible tell instead.
+  const requiresVisual=(profile.sight??0)>0;
+  const needsVisualTell=requiresVisual&&mem.seenNow&&!!mem.heardOnlyChase&&!mem.visualWarned;
 
   // Menace Pacing Valve (anti-camping): if an active hunter lingers within 12 m without visual confirmation
   // for 10.0 s, force a retreat so tight interiors never stalemate at doorways.
@@ -367,21 +424,12 @@ export function stepAlert(mem, sense, profile, dt, {
     mem.lingerNoLosT = 0;
   }
 
-  if (sensed) {
-    const safeGoal = clampOutsideSafeZones(playerX, playerZ, safeZones, 0.85);
-    mem.lastX = safeGoal.x;
-    mem.lastZ = safeGoal.z;
-    mem.hasLast = true;
-  }
 
   const homeDist = Math.hypot(actorX - homeX, actorZ - homeZ);
 
   if (mem.alert === 'idle' || mem.alert === 'return') {
     if (sensed) {
-      mem.alert = 'notice';
-      mem.noticeT = tellSec;
-      mem.warned = false;
-      mem.loseT = 0;
+      resetNotice(mem,tellSec);
     } else if (mem.alert === 'return' && homeDist < 0.9) {
       mem.alert = 'idle';
     }
@@ -389,7 +437,7 @@ export function stepAlert(mem, sense, profile, dt, {
     if (playerInSafe || forceLost) {
       mem.alert = mem.hasLast ? 'search' : 'return';
       mem.searchT = Math.min(3.5, searchSec * 0.45);
-      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
+      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones, mem.temperament);
       mem.sweepIdx = 0;
     } else if (!sensed) {
       mem.loseT += dt;
@@ -400,15 +448,21 @@ export function stepAlert(mem, sense, profile, dt, {
         // Player slipped away before tell completed -> inspect last known point briefly instead of snapping to chase
         mem.alert = 'search';
         mem.searchT = Math.min(4.5, searchSec * 0.55);
-        mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
+        mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones, mem.temperament);
         mem.sweepIdx = 0;
       }
     } else {
       mem.loseT = 0;
       mem.noticeT = Math.max(0, mem.noticeT - dt * Math.max(.35, clamp01(sense.confidence ?? 1)));
+      if(mem.seenNow){
+        mem.visualTellT=(mem.visualTellT||0)+dt;
+        if(mem.visualTellT>=1.5)mem.visualWarned=true;
+        else if(requiresVisual)mem.noticeT=Math.max(mem.noticeT,1.5-mem.visualTellT);
+      }
       if (mem.noticeT <= 0) {
         mem.alert = 'chase';
         mem.warned = true;
+        mem.heardOnlyChase=requiresVisual&&!mem.visualWarned;
         mem.loseT = 0;
       }
     }
@@ -417,11 +471,12 @@ export function stepAlert(mem, sense, profile, dt, {
       // Safe zone edge or hard leash reached: search at boundary / last known spot, then go home
       mem.alert = 'search';
       mem.searchT = playerInSafe ? Math.min(3.0, searchSec * 0.4) : searchSec;
-      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
+      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones, mem.temperament);
       mem.sweepIdx = 0;
       mem.loseT = 0;
     } else if (sensed) {
-      mem.loseT = 0;
+      if(needsVisualTell)resetNotice(mem,tellSec);
+      else mem.loseT = 0;
     } else {
       // Soft leash: if dragged past softLeash and sight breaks, drop to search faster; otherwise wait loseSightSec
       const dropDelay = homeDist > softLeash ? Math.min(0.6, loseSightSec) : loseSightSec;
@@ -429,7 +484,7 @@ export function stepAlert(mem, sense, profile, dt, {
       if (mem.loseT >= dropDelay) {
         mem.alert = 'search';
         mem.searchT = searchSec;
-        mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
+        mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones, mem.temperament);
         mem.sweepIdx = 0;
         mem.loseT = 0;
       }
@@ -438,9 +493,8 @@ export function stepAlert(mem, sense, profile, dt, {
     if (sensed) {
       // Only skip the tell after a chase. A scream may alert an idle actor
       // and a player may have slipped away before the first tell finished.
-      mem.alert = mem.warned ? 'chase' : 'notice';
-      if (!mem.warned) mem.noticeT = tellSec;
-      mem.loseT = 0;
+      if(mem.warned&&!needsVisualTell){mem.alert='chase';mem.loseT=0;}
+      else resetNotice(mem,tellSec);
       mem.sweeps = null;
     } else {
       mem.searchT = Math.max(0, mem.searchT - dt);
@@ -454,6 +508,7 @@ export function stepAlert(mem, sense, profile, dt, {
       if (mem.searchT <= 0) {
         mem.alert = 'return';
         mem.warned = false;
+        mem.visualWarned=false;mem.visualTellT=0;mem.heardOnlyChase=false;
         mem.sweeps = null;
       }
     }

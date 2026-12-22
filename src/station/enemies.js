@@ -25,8 +25,10 @@ import {
   evaluateSenses,
   createMemory,
   buildSearchArc,
+  rememberEvidence,
   stepAlert,
 } from './enemy_senses.js';
+import { createTemperament, individualProfile, chaseCadence } from './enemy_individual.js';
 import { ENEMY_SHEETS, ENEMY_PROFILES, resolveClip } from './enemy_roster.js';
 import { MAP_ENEMIES, MAX_ACTIVE_PER_MAP, buildMapSpawns, isSpawnEligible, isMapEnemiesUnlocked } from './enemy_spawns.js';
 import { MELEE_CFG, recordHeavyStagger } from './combat_melee.js';
@@ -49,6 +51,27 @@ export const COMBAT_FEEL = {
 };
 
 export { litAt, hearR, ENEMY_SHEETS, ENEMY_PROFILES, MAP_ENEMIES };
+
+export function canCommitHuskSwing(a, scripted = false) {
+  return scripted || !!(a.mem.warned && (a.kind === 'disabled_blind'
+    ? a.mem.heardNow : a.mem.seenNow && a.mem.visualWarned));
+}
+
+export function screamListener(actors, source, radius, world, env) {
+  let best = null, nearest = Infinity;
+  for (const a of actors) {
+    const p = a.profile || ENEMY_PROFILES[a.kind];
+    if (!p || a === source || a.mesh?.visible === false || a.burst || a.stun || a.retreat ||
+        a.atkT || a.kind === 'glowbub' || a.kind === 'bloater' || p.presenceOnly || p.sightingOnly ||
+        (a.mem?.alert !== 'idle' && a.mem?.alert !== 'return')) continue;
+    const distance = Math.hypot(a.x - source.x, a.z - source.z);
+    const audible = Math.min(radius, 2.4 * hearR(p.hear, {
+      moving:true,run:true,rain:env.rain,wind:env.windSpeed,thunder:env.flash,
+    })) * (clearContact(a, source, world) ? 1 : .6);
+    if (audible > 0 && distance <= audible && distance < nearest) { best = a; nearest = distance; }
+  }
+  return best;
+}
 
 const assetUrl = rel => new URL('../../assets/enemies/spritesheets/' + rel, import.meta.url).href;
 
@@ -238,7 +261,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   const _elig = []; // reused every frame to enforce MAX_ACTIVE_PER_MAP with zero allocations
 
   function mkActor(spec, mapId) {
-    const prof = ENEMY_PROFILES[spec.kind];
+    const base = ENEMY_PROFILES[spec.kind];
+    const trait = base.category === 'husk' && !spec.scripted ? createTemperament(spec.id, spec.kind) : null;
+    const prof = trait ? individualProfile(base, trait) : base;
     const mat = new T.MeshLambertMaterial({
       color: 0xd8dce4,
       emissive: 0x161920,
@@ -277,11 +302,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       sc.add(ripple);
     }
 
-    const mem = createMemory(spec.x, spec.z);
+    const mem = createMemory(spec.x, spec.z, trait);
     return {
       id: spec.id,
       kind: spec.kind,
       mapId,
+      trait,
+      profile: prof,
       phase: prof.category === "ghuul" ? phaseMaterial(mat) : null,
       homeX: spec.x, homeZ: spec.z,
       x: spec.x, z: spec.z, vx: 0, vz: 0,
@@ -363,7 +390,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const stop = stopPoint(origin, i);
       const p = ctx.treeLine ? stop : entrance(i, origin, ctx.P, ctx.col, slots);
       slots.push(p);
-      if (!pack[i]) pack.push(mkActor({ id:'pursuit-' + i, kind:'skoth', w:prof.w, h:prof.h, ...p }, 2));
+      if (!pack[i]) pack.push(mkActor({ id:'pursuit-' + i, kind:'skoth', w:prof.w, h:prof.h, ...p, scripted:true }, 2));
       // Reuse the pool across retries without carrying over combat state.
       Object.assign(pack[i], p, {
         homeX:p.x, homeZ:p.z, stop, mem:createMemory(p.x,p.z), hp:prof.hp, cool:2,
@@ -398,31 +425,31 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     return arr;
   }
 
-  // A Bloater's scream: every nearby non-passive Husk within R enters search toward the Drifter's spot.
-  function alert(src, x, z, R) {
-    const desc = MAP_ENEMIES[activeMap];
-    const safeZones = desc?.safeZones || [];
-    const safePt = clampOutsideSafeZones(x, z, safeZones, 0.9);
-    for (const a of list) {
-      const prof = ENEMY_PROFILES[a.kind];
-      if (!prof || a === src || a.kind === 'glowbub' || a.kind === 'bloater' || prof.presenceOnly || prof.sightingOnly) continue;
-      if (Math.hypot(a.x - src.x, a.z - src.z) > R) continue;
-      const gx = safePt.x + (Math.random() - 0.5) * 3;
-      const gz = safePt.z + (Math.random() - 0.5) * 3;
-      const clamped = clampOutsideSafeZones(gx, gz, safeZones, 0.9);
-      a.inv = { x: clamped.x, z: clamped.z, t: 9 };
-      if (a.kind === 'noire' && a.state === 'fold') a.state = 'lose';
-      else if (a.mem.alert === 'idle' || a.mem.alert === 'return') {
-        a.mem.lastX = clamped.x;
-        a.mem.lastZ = clamped.z;
-        a.mem.hasLast = true;
-        a.mem.alert = 'search';
-        a.mem.warned = false;
-        a.mem.searchT = prof.searchSec ?? 8.0;
-        a.mem.sweeps = buildSearchArc(clamped.x, clamped.z, clamped.x - a.x, clamped.z - a.z, safeZones);
-        a.mem.sweepIdx = 0;
-      }
+  // A scream is a disturbance at the Bloater, not a report of the Drifter.
+  // Only the closest eligible listener investigates and must sense the player independently.
+  function alert(src, R, ctx, env, safeZones) {
+    const a = screamListener(list, src, R, ctx, env);
+    if (!a) return;
+    const {x,z} = clampOutsideSafeZones(src.x, src.z, safeZones, .9);
+    a.screamCue = {x,z,t:.3+(a.trait?.reaction ?? .24)};
+  }
+
+  function advanceScreamCue(a, dt, safeZones) {
+    const q = a.screamCue;
+    if (!q || (q.t -= dt) > 0) return;
+    a.screamCue = null;
+    if (a.stun || a.retreat || a.atkT || a.mem.seenNow || a.mem.heardNow ||
+        (a.mem.alert !== 'idle' && a.mem.alert !== 'return')) return;
+    const {x,z} = q;
+    const searchT = Math.min(a.profile.searchSec ?? 8, 6);
+    if (a.kind === 'noire') {
+      a.inv = {x,z,t:searchT};
+      a.state = 'lose';
     }
+    Object.assign(a.mem, {
+      lastX:x, lastZ:z, hasLast:true, alert:'search', warned:false, searchT, searchPhase:0,
+      sweeps:buildSearchArc(x,z,x-a.x,z-a.z,safeZones,a.trait), sweepIdx:0,
+    });
   }
 
   // Walk an actor toward a target point; respects safe zones and optional light avoidance (Noire/White).
@@ -449,22 +476,20 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     return rl;
   }
 
-  function alertPack(a, P) {
-    if (!a.pack) return;
-    let i = 0;
-    for (const b of list) {
-      if (b === a || b.pack !== a.pack || b.kind !== a.kind) continue;
-      if (b.kind === 'noire' && b.state === 'fold') {
-        b.state = 'notice';
-        b.timer = 1.6 + 0.18 * (++i);
-      } else if (b.mem.alert === 'idle' || b.mem.alert === 'return') {
-        b.mem.alert = 'notice';
-        b.mem.noticeT = (ENEMY_PROFILES[b.kind]?.tellSec ?? 1.6) + 0.15 * (++i);
-        b.mem.lastX = P.x;
-        b.mem.lastZ = P.z;
-        b.mem.hasLast = true;
-      }
+  function sweep(a, tr, prof, dt, ctx, opts) {
+    const m = a.mem;
+    const before = Math.hypot(tr.targetX-a.x,tr.targetZ-a.z);
+    const r = step(a,tr.targetX,tr.targetZ,prof.searchSpeed,dt,ctx,opts);
+    const progress = before - Math.hypot(tr.targetX-a.x,tr.targetZ-a.z);
+    // Footprint collision may prevent progress without flagging "blocked".
+    // Wait, look, then try the next waypoint instead of running into the wall.
+    m.sweepStall = before > .8 && progress < prof.searchSpeed*dt*.18 ? (m.sweepStall||0)+dt : 0;
+    if (m.sweepStall > .5 + (a.trait?.reaction ?? .2) && m.sweeps?.length > 1) {
+      m.sweepIdx = (m.sweepIdx+1)%m.sweeps.length;
+      m.sweepStall = 0;
+      return 0;
     }
+    return m.sweepStall > .24 ? 0 : r;
   }
 
   function pickAttack(a, prof) {
@@ -693,12 +718,12 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const activeCount = Math.min(_elig.length, maxActive);
     const activeActors = [];
     for (let i = 0; i < activeCount; i++) activeActors.push(_elig[i].a);
-    const ecoMap = stepEcosystem(activeActors, dt, { player: P, playerInSafe });
+    const ecoMap = stepEcosystem(activeActors, dt, { player: P, playerInSafe, env:ctx.env, world:ctx, scripted:!!ctx.pursuit });
 
     for (let idx = 0; idx < activeCount; idx++) {
       const a = _elig[idx].a;
       const eco = ecoMap.get(a);
-      const prof = ENEMY_PROFILES[a.kind];
+      const prof = a.profile;
       const pack = loaded[a.kind];
       if (!pack || !pack.ready) {
         a.mesh.visible = false;
@@ -719,13 +744,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           a.atkT = 0;
         }
         if (eco.rallyTarget && !a.inv && a.mem.alert !== 'chase') {
-          a.inv = { x: eco.rallyTarget.x, z: eco.rallyTarget.z };
+          if (a.kind === 'noire') a.inv = { ...eco.rallyTarget, t:4 };
           a.mem.lastX = eco.rallyTarget.x;
           a.mem.lastZ = eco.rallyTarget.z;
           a.mem.alert = 'search';
         }
         if (eco.distractPos && a.mem.alert !== 'chase') {
-          a.inv = { x: eco.distractPos.x, z: eco.distractPos.z };
+          if (a.kind === 'noire') a.inv = { ...eco.distractPos, t:4 };
           a.mem.alert = 'search';
         }
         if (eco.retreatPatrol) {
@@ -761,6 +786,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       a.t += dt;
       a.cool = Math.max(0, a.cool - dt);
       a.flash = Math.max(0, a.flash - dt);
+      advanceScreamCue(a,dt,safeZones);
 
       const dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz);
       const fromX = a.x, fromZ = a.z;
@@ -926,14 +952,15 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
           // While unanchored (no big light nearby), it CANNOT give up and stays stuck following the player
           // Allow the player to walk away instead of immediately triggering another notice.
-          if (a.reanchorT > 0) sense.sensed = false;
-          else if (a.unanchored && !playerInSafe) { sense.sensed = true; sense.confidence = 1; }
+          if (a.unanchored && !playerInSafe && a.reanchorT <= 0) {
+            sense.sensed = true; sense.confidence = 1; sense.forcedTracking = true;
+          }
 
           const tr = stepAlert(a.mem, sense, prof, dt, {
             actorX: a.x, actorZ: a.z,
             homeX: a.homeX, homeZ: a.homeZ,
             playerX: P.x, playerZ: P.z,
-            safeZones,
+            safeZones, forceLost:a.reanchorT > 0,
           });
 
           if (tr.entered && tr.alert === 'notice') {
@@ -956,7 +983,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             }
             if(d<16 && clearContact(a,P,ctx))doSight(a,prof,ctx);
             a.hx = tr.targetX-a.x; a.hz = tr.targetZ-a.z;
-            if (sense.sensed && d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
+            if ((a.mem.seenNow || sense.forcedTracking) && d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
+              a.hx = dx; a.hz = dz;
               a.atkClip = pickAttack(a, prof);
               a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
             } else if (Math.hypot(tr.targetX-a.x,tr.targetZ-a.z)>1.7) {
@@ -971,7 +999,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               a.mem.alert = 'chase';
               if (!a.unanchorWarned) { a.unanchorWarned = true; if (say) say(prof.unanchorMsg); }
             }
-            const r = step(a, tr.targetX, tr.targetZ, prof.searchSpeed, dt, ctx, stepOpts);
+            const r = sweep(a,tr,prof,dt,ctx,stepOpts);
             anim = r > 0.6 ? 'walk' : 'special';
           } else {
             // Anchored idle / return: always gravitates to the biggest nearby working light source
@@ -997,8 +1025,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         // Noire can sense nearby shadows, but a wall is not a shadow it can
         // see through. It otherwise tracks real sound, not hidden coordinates.
         const shadowNear = d<3.2 && clearContact(a,P,ctx);
-        const tracked = env.night && !pLit && !playerInSafe && (sense.heard||shadowNear);
-        if(tracked){a.mem.lastX=P.x;a.mem.lastZ=P.z;a.mem.hasLast=true;a.mem.loseT=0;}
+        const concealed = !env.night || pLit || playerInSafe;
+        rememberEvidence(a.mem, {seen:shadowNear, heard:sense.heard, sensed:shadowNear||sense.heard,
+          confidence:shadowNear ? 1 : sense.confidence, covered:sense.covered}, dt, {
+          actorX:a.x, actorZ:a.z, playerX:P.x, playerZ:P.z, safeZones, forceLost:concealed,
+        });
+        const tracked = a.mem.seenNow || a.mem.heardNow;
+        if(tracked)a.mem.loseT=0;
         else a.mem.loseT+=dt;
         const lookX=a.mem.lastX-a.x,lookZ=a.mem.lastZ-a.z;
         const nOpts = { ...stepOpts, avoidLight: true };
@@ -1012,12 +1045,16 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             a.state = 'notice';
             a.mem.alert = 'notice';
             a.timer = prof.tellSec;
-            alertPack(a, P);
+            a.shadowTellVisible = shadowNear;
             if(d<16 && clearContact(a,P,ctx))doSight(a, prof, ctx);
             playTellSfx(prof, d);
           }
           anim = 'idle';
         } else if (a.state === 'notice') {
+          if (a.mem.seenNow && !a.shadowTellVisible) {
+            a.shadowTellVisible = true;
+            a.timer = prof.tellSec;
+          }
           a.t = 0; if(tracked)a.timer-=dt; a.hx=lookX;a.hz=lookZ;
           const k = Math.min(1, (prof.tellSec - a.timer) / 1.2);
           a.sh.rotation.z = Math.atan2(-lookZ, lookX);
@@ -1036,7 +1073,11 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             a.mem.alert = 'search';
             a.inv = { x: a.mem.lastX, z: a.mem.lastZ, t: 5.5 };
             anim = 'walk';
-          } else if (tracked && d < prof.attackRange && a.cool <= 0 && clearContact(a, P, ctx)) {
+          } else if (a.mem.seenNow && !a.shadowTellVisible) {
+            a.state = 'notice'; a.mem.alert = 'notice'; a.timer = prof.tellSec;
+            a.shadowTellVisible = true;
+            playTellSfx(prof, d);
+          } else if (a.mem.seenNow && d < prof.attackRange && a.cool <= 0 && clearContact(a, P, ctx)) {
             a.hx = dx; a.hz = dz;
             a.atkClip = pickAttack(a, prof);
             a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
@@ -1054,6 +1095,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             if (a.inv.t <= 0 || r < 0) a.inv = null;
             if (tracked) {
               a.state = 'notice'; a.mem.alert = 'notice'; a.timer = prof.tellSec; a.inv = null;
+              a.shadowTellVisible = shadowNear;
               playTellSfx(prof, d);
             }
           } else {
@@ -1068,8 +1110,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       // ---------- 6. Bloater (slow, half-blind, huge hearing, 1.8s swell tell -> screams calling Husks) ----------
       else if (a.kind === 'bloater') {
         const sense = evaluateSenses({world:ctx,actor:a,player:playerState,env,lights:ctx.lights,profile:prof,obsediaNotice:obsNotice,lampMode});
-        const tracked = !playerInSafe && (sense.sensed || (d<3.2&&clearContact(a,P,ctx)));
-        if(tracked){a.mem.lastX=P.x;a.mem.lastZ=P.z;a.mem.hasLast=true;a.mem.loseT=0;}
+        sense.seen ||= d < 3.2 && clearContact(a,P,ctx);
+        sense.sensed = sense.seen || sense.heard;
+        rememberEvidence(a.mem, sense, dt, {
+          actorX:a.x, actorZ:a.z, playerX:P.x, playerZ:P.z, safeZones,
+        });
+        const tracked = a.mem.seenNow || a.mem.heardNow;
+        if(tracked)a.mem.loseT=0;
         else a.mem.loseT+=dt;
         a.scream = Math.max(0, a.scream - dt);
         a.growth = Math.max(0,(a.growth || 0)-dt);
@@ -1085,7 +1132,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           a.timer -= dt; anim = 'special';
           if (!a.screamed && a.timer < 1.8) {
             a.screamed = true; a.scream = prof.screamCooldown;
-            alert(a, a.mem.lastX, a.mem.lastZ, prof.screamRadius);
+            alert(a, prof.screamRadius, ctx, env, safeZones);
             if (sfx) sfx('scream', Math.max(0.25, 1 - d / 40));
             if (say) say('Its ribs are splitting. Get behind something!');
             if (ctx.onScream) ctx.onScream(a);
@@ -1105,7 +1152,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           a.atkClip = pickAttack(a, prof);
           a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
         } else if (tracked && a.scream <= 0) {
-          a.state = 'notice'; a.mem.alert = 'notice'; a.timer = prof.tellSec; a.hx = dx; a.hz = dz; anim = 'idle';
+          a.state = 'notice'; a.mem.alert = 'notice'; a.timer = prof.tellSec;
+          a.hx = a.mem.lastX-a.x; a.hz = a.mem.lastZ-a.z; anim = 'idle';
           if(d<16 && clearContact(a,P,ctx))doSight(a, prof, ctx);
           if (sfx) sfx('swell', Math.max(0.25, 1 - d / 30));
         } else if (tracked && d < 8 && a.scream > 0 && Math.hypot(a.x - a.homeX, a.z - a.homeZ) < 12) {
@@ -1164,7 +1212,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             anim = prof.tellAnim || 'special';
           } else if (tr.alert === 'chase') {
             a.hx = tr.targetX-a.x; a.hz = tr.targetZ-a.z;
-            if (sense.sensed && d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
+            if (a.mem.seenNow && d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
+              a.hx = dx; a.hz = dz;
               a.atkClip = pickAttack(a, prof);
               a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
             } else if (Math.hypot(tr.targetX-a.x,tr.targetZ-a.z)>1.65) {
@@ -1172,7 +1221,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               anim = prof.chaseAnim || 'walk';
             }
           } else if (tr.alert === 'search') {
-            const r = step(a, tr.targetX, tr.targetZ, prof.searchSpeed, dt, ctx, stepOpts);
+            const r = sweep(a,tr,prof,dt,ctx,stepOpts);
             if (r > 0.6) anim = prof.moveAnim || 'walk';
             else { a.hx = Math.sin(a.t * 0.9); a.hz = Math.cos(a.t * 0.9); anim = prof.tellAnim || 'idle'; }
           } else if (tr.alert === 'return') {
@@ -1222,19 +1271,29 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           if (tr.entered && tr.alert === 'notice') {
             // A heard footstep behind a building may turn an unseen Husk,
             // but cannot disclose its identity in the Drifter's logbook.
-            if(d<16 && sense.sensed && !sense.covered)doSight(a,prof,ctx);
+            if(d<16 && a.mem.seenNow)doSight(a,prof,ctx);
             playTellSfx(prof, d);
-            if (prof.packAlert) alertPack(a, {x:tr.targetX,z:tr.targetZ});
           }
 
           if (tr.alert === 'notice') {
-            if(d<16 && sense.sensed && !sense.covered)doSight(a,prof,ctx);
+            if(d<16 && a.mem.seenNow)doSight(a,prof,ctx);
             a.hx=tr.targetX-a.x;a.hz=tr.targetZ-a.z;
             anim = resolveClip(a.kind, prof.noticeAnim || 'idle');
           } else if (tr.alert === 'chase') {
-            if(d<16 && sense.sensed && !sense.covered)doSight(a,prof,ctx);
-            a.hx=ctx.pursuit||sense.sensed?dx:tr.targetX-a.x;
-            a.hz=ctx.pursuit||sense.sensed?dz:tr.targetZ-a.z;
+            if(d<16 && a.mem.seenNow)doSight(a,prof,ctx);
+            a.hx=ctx.pursuit||a.mem.seenNow?dx:tr.targetX-a.x;
+            a.hz=ctx.pursuit||a.mem.seenNow?dz:tr.targetZ-a.z;
+            let chew = false;
+            if (!ctx.pursuit && a.kind === 'jawie' && a.cool <= 0 && a.mem.warned && !playerInSafe) {
+              const dist = Math.hypot(a.hx,a.hz);
+              if (dist > .05 && dist < prof.attackRange+1.1) {
+                const props = [];
+                const p = {x:a.x+a.hx/dist*prof.attackRange,z:a.z+a.hz/dist*prof.attackRange};
+                // Jawie may bite an obstruction on its own remembered bearing,
+                // not acquire the hidden Drifter through it.
+                chew = clearContact(a,p,ctx,props) && props.length > 0;
+              }
+            }
             // Skoth: freezes when watched directly (±38° standard, ±52° High Beam)
             const exposed = d < 14.5 && clearContact(a, P, ctx, a.kind === 'jawie' ? [] : null);
             const frozen = exposed && !!(prof.freezeWhenFaced && d > 2.4 && playerFacingActor(P.x, P.z, playerState.hx, playerState.hz, a.x, a.z, lampCfg.skothFreezeCos));
@@ -1244,12 +1303,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             } else if (heldByLight) {
               // White waits crouched at the light's edge
               anim = resolveClip(a.kind, 'special');
-            } else if ((ctx.pursuit||sense.sensed) && exposed && d < prof.attackRange && a.cool <= 0 && !playerInSafe) {
+            } else if (chew || (canCommitHuskSwing(a, ctx.pursuit) && exposed && d < prof.attackRange && a.cool <= 0 && !playerInSafe)) {
               // Offset the pack's wind-ups so a single dodge has value.
               if (ctx.pursuit && swingGap > 0) {
                 anim = 'idle';
               } else {
                 if (ctx.pursuit) swingGap = .55;
+                if (ctx.pursuit || a.mem.seenNow) { a.hx = dx; a.hz = dz; }
                 a.atkClip = pickAttack(a, prof);
                 a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
               }
@@ -1266,11 +1326,14 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
                 }
               }
               const moveOpts = prof.edgeOfLight ? { ...stepOpts, avoidLight: true } : stepOpts;
-              const r = step(a, tr.targetX, tr.targetZ, sp, dt, ctx, moveOpts);
+              const cadence = a.trait && chaseCadence(a.trait,a.mem,dt,{
+                distance:d,visible:a.mem.seenNow,attackRange:prof.attackRange,scripted:ctx.pursuit,calm:obsCalm,
+              });
+              const r = cadence?.hold ? -1 : step(a, tr.targetX, tr.targetZ, sp * (cadence?.speedMul ?? 1), dt, ctx, moveOpts);
               anim = r < 0 ? resolveClip(a.kind, 'special') : resolveClip(a.kind, prof.chaseAnim || 'walk');
             }
           } else if (tr.alert === 'search') {
-            const r = step(a, tr.targetX, tr.targetZ, prof.searchSpeed, dt, ctx, stepOpts);
+            const r = sweep(a,tr,prof,dt,ctx,stepOpts);
             if (r > 0.7) {
               anim = resolveClip(a.kind, prof.moveAnim || 'walk');
             } else {

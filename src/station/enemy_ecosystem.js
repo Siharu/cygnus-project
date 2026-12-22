@@ -9,15 +9,33 @@ import { ENV } from '../env/env.js';
 import { ENEMY_PROFILES } from './enemy_roster.js';
 import { MAP_ENEMIES } from './enemy_spawns.js';
 import { buildSearchArc, hearR, inSafeZones, inSightCone, readEnv, sightRange } from './enemy_senses.js';
+import { clearContact } from './enemy_contact.js';
 
 const listeners = new Set(['skoth','jawie','disabled_blind','disabled_deaf','disabled_crippled']);
 export function createEcosystem() {
   const history = new WeakMap();
   let clock = 0;
-  return function update(actors, map, dt, environment, directives) {
+  return function update(actors, map, dt, environment, directives, world) {
     if (!(dt > 0) || map !== 2) return;
     clock += dt;
     const zones = MAP_ENEMIES[map].safeZones;
+    for (const a of actors) {
+      const s = history.get(a);
+      const q = s?.pending;
+      if (!q || clock < q.at) continue;
+      s.pending = null;
+      // A delayed response is superseded by own evidence, injury, or a safe-zone crossing.
+      if (a.mesh?.visible === false || a.mem?.alert !== 'idle' || a.stun || a.atkT || a.retreat ||
+          a.mem.seenNow || a.mem.heardNow || inSafeZones(a.x,a.z,zones)) continue;
+      const dir = directives?.get(a);
+      if (dir) {
+        dir[q.rally ? 'rallyTarget' : 'distractPos']={x:q.x,z:q.z};
+        dir.ecoTag = q.rally ? 'pack_rally' : 'heard_commotion';
+      }
+      const sweeps = buildSearchArc(q.x,q.z,q.x-a.x,q.z-a.z,zones,a.trait);
+      Object.assign(a.mem,{alert:'search',warned:false,hasLast:true,lastX:q.x,lastZ:q.z,
+        searchT:q.impact ? 6 : 4,searchPhase:0,sweeps,sweepIdx:q.flank ? 1 : 0,lingerNoLosT:0});
+    }
     let weather;
     for (const source of actors) {
       const profile = ENEMY_PROFILES[source.kind];
@@ -48,10 +66,11 @@ export function createEcosystem() {
         const range = mates ? ECO_CFG.jawieRallyRadius :
           other.kind==='disabled_blind' && isLoudCommotion(source) ? ECO_CFG.commotionRadius : Infinity;
         if (distance>range) continue;
+        const clear = clearContact(other,source,world);
         const audible = hearR(p.hear,{moving:true,run:true,rain:weather.rain,
-          wind:weather.windSpeed,thunder:weather.flash}) * (impact ? 1.65 : 1.25);
+          wind:weather.windSpeed,thunder:weather.flash,muffled:!clear}) * (impact ? 1.65 : 1.25);
         const visible = sightRange(p.sight,weather,{nightVision:p.nightVision});
-        if (distance > audible && !(visible > 0 && inSightCone(other.x,other.z,other.hx,other.hz,
+        if (distance > audible && !(clear && visible > 0 && inSightCone(other.x,other.z,other.hx,other.hz,
           source.x,source.z,visible,p.fovHalf).seen)) continue;
         best = other;
         nearest = distance;
@@ -62,19 +81,11 @@ export function createEcosystem() {
       history.set(best,receiver);
       // One responder per disturbance. A wounded packmate draws a wider
       // sweep on the far side of the noise, away from the direct approach.
-      const rally = !impact && source.kind==='jawie' && best.kind==='jawie' &&
-        source.mem?.hasLast!==false && Number.isFinite(source.mem?.lastX) && Number.isFinite(source.mem?.lastZ);
-      const x = rally ? source.mem.lastX : source.x, z = rally ? source.mem.lastZ : source.z;
+      const rally = !impact && source.kind==='jawie' && best.kind==='jawie';
+      const {x,z} = source;  // It can notice its packmate, not inherit its senses.
       if (inSafeZones(x,z,zones)) continue;
-      const dir = directives?.get(best);
-      if (dir) {
-        dir[rally ? 'rallyTarget' : 'distractPos']={x,z};
-        dir.ecoTag = rally ? 'pack_rally' : 'heard_commotion';
-      }
-      const sweeps = buildSearchArc(x,z,x-best.x,z-best.z,zones);
-      const flank = impact && best.pack && source.pack === best.pack;
-      Object.assign(best.mem,{alert:'search',warned:false,hasLast:true,lastX:x,lastZ:z,
-        searchT:impact ? 6 : 4,searchPhase:0,sweeps,sweepIdx:flank ? 1 : 0,lingerNoLosT:0});
+      receiver.pending = {x,z,rally,impact,flank:impact && best.pack && source.pack === best.pack,
+        at:clock+.3+(best.trait?.reaction ?? .3)};
     }
   };
 }
@@ -269,7 +280,7 @@ export function stepEcosystem(actors, dt = 0.016, ctx = {}) {
     }
 
     // Standard actors already use the sensory ladder's confirmation timer.
-    if (P && !playerInSafe && isHuntingState(a) && a.mem?.seenNow != null && !(a._retreatCd>0)) {
+    if (!ctx.scripted && P && !playerInSafe && isHuntingState(a) && a.mem?.seenNow != null && !(a._retreatCd>0)) {
       const pd = Math.hypot(P.x - a.x, P.z - a.z);
       const hasLos = !!(a.mem?.seenNow || a.mem?.heardNow);
       if (pd <= ECO_CFG.lingerDist && !hasLos) {
@@ -292,6 +303,6 @@ export function stepEcosystem(actors, dt = 0.016, ctx = {}) {
     }
   }
 
-  if (!playerInSafe) respond(active,active[0]?.mapId ?? 2,dt,ctx.env ?? ENV,out);
+  if (!ctx.scripted && !playerInSafe) respond(active,active[0]?.mapId ?? 2,dt,ctx.env ?? ENV,out,ctx.world);
   return out;
 }
