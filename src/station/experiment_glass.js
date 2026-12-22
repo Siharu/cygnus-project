@@ -1,11 +1,12 @@
-// Base-only, view-dependent window reflection. The command post keeps its
-// Blender-painted sprite, with a geometry-derived pane/normal mask; huts use
-// the actual pane geometry. Local cube probes render real trees and ground.
+// Base-only true planar reflections for recessed 3D window assemblies.
+// Each visible facade renders a reflected camera with a wall-plane clip.
+// The building shell, reveals and overhangs are present in the mirror scene.
 import { SKY_GLSL, createSkyUniforms, createSky, syncSkyUniforms } from './city_sea.js';
 
 const GLASS_SHADER = `
-uniform samplerCube uGlassEnv;
-uniform float uGlassReady,uGlassRain,uGlassScale,uT,uRain;
+uniform sampler2D uGlassMirror;
+uniform mat4 uGlassVP;
+uniform float uGlassReady,uGlassRain,uGlassScale,uGlassShelter,uT,uRain;
 uniform vec3 uFog,uGlassView,uGlassOrigin;
 uniform float uCloud;
 ${SKY_GLSL}
@@ -15,9 +16,7 @@ vec3 baseGlass(vec3 normal,vec3 view,vec3 world,vec2 detail,float paneEdge){
  float cosV=clamp(dot(N,V),0.,1.);
  float fres=.04+.96*pow(1.-cosV,5.);
  vec3 R=reflect(-V,N);
- // Project each ray from the actual pane location. The finite capture
- // volume makes adjacent panes reflect different portions of the yard,
- // rather than applying a single flat material color to every window.
+ // World-fixed weathering is applied over the projected planar reflection.
  vec3 offset=world-uGlassOrigin;
  // Weathering is painted in pane-local metres, on a stable pixel-art grid.
  // It is not attached to the camera or to the changing reflection.
@@ -31,46 +30,44 @@ vec3 baseGlass(vec3 normal,vec3 view,vec3 world,vec2 detail,float paneEdge){
  float chips=smoothstep(.80,.96,n(paint*25.+seed*9.));
  float edgeDirt=paneEdge*(.60+.40*n(paint*7.));
  float grime=clamp(.11+.20*seed+runoff*.48+hazeDirt*.40+edgeDirt*.46+chips*.17,0.,1.);
- float rough=.018+.045*uGlassRain+.055*grime;
- vec3 roughness=vec3((n(detail*24.)-.5)*rough,.012,(n(detail*27.+8.)-.5)*rough);
- vec3 q=normalize(offset+R*8.+roughness);
- vec4 lower=textureCube(uGlassEnv,q);
- // Old, imperfect glazing has a slightly lifted horizon lobe. This preserves
- // the downward ground reflection and adds sky/nearby tree silhouettes at
- // the game's steep isometric camera angle.
- vec3 H=normalize(vec3(R.x,R.y*.12+.40,R.z));
- vec3 qh=normalize(offset+H*9.+roughness*3.);
- vec4 horizon=textureCube(uGlassEnv,qh);
+ // Sample the actual view reflected at this recessed wall plane. A
+ // reflected camera sees the roof/slab, reveal, trees and yard. It is
+ // clipped to the exterior side of the plane so solid walls do not mask
+ // the whole reflection. No upward-tilted sky cheat is used.
+ vec4 proj=uGlassVP*vec4(world,1.);
+ vec2 uv=proj.xy/max(abs(proj.w),.001)*.5+.5;
+ float rough=.0007+.0027*grime+.0016*uGlassRain;
+ vec2 warp=vec2(n(paint*19.)-.5,n(paint*21.+8.)-.5)*rough;
+ vec3 actual=texture2D(uGlassMirror,uv+warp).rgb;
+ actual=mix(actual,texture2D(uGlassMirror,uv+vec2(rough,0.)).rgb,.23*grime);
+ actual=mix(actual,texture2D(uGlassMirror,uv-vec2(0.,rough)).rgb,.23*grime);
+ float inView=step(0.,uv.x)*step(0.,uv.y)*step(uv.x,1.)*step(uv.y,1.);
  float daylight=clamp(uDay+uTwil*.48,0.,1.);
- vec3 sky=skyCol(normalize(vec3(qh.x,max(.11,qh.y),qh.z)),uFog,uRain,uT);
- float cloud=smoothstep(.48,.75,fb(qh.xz*7.2+vec2(qh.y*15.,uT*.011)));
- sky=mix(sky,vec3(.62,.69,.73)*daylight,cloud*(.18+.37*uCloud)*daylight);
- vec3 trueReflection=mix(sky,lower.rgb,lower.a*uGlassReady*.84);
- vec3 horizonReflection=mix(sky,horizon.rgb,horizon.a*uGlassReady*.82);
- float upper=smoothstep(.95,2.35,world.y);
- vec3 outside=mix(trueReflection,horizonReflection,.36+.50*upper);
+ vec3 fallback=skyCol(normalize(vec3(R.x,max(.02,R.y),R.z)),uFog,uRain,uT)*(.68-.30*uGlassShelter);
+ // While waiting for next mirror update, retain the previous correctly
+ // projected reflection; the analytic sky only covers initial/edge pixels.
+ vec3 outside=mix(fallback,actual,uGlassReady*inView);
  vec3 darkInterior=mix(vec3(.012,.021,.029),vec3(.043,.058,.062),daylight);
  vec3 tint=vec3(.91,.95,.91);
  float strength=(.63+.27*fres)*(1.-.36*grime);
  vec3 col=mix(darkInterior,outside*tint,strength);
  col*=mix(.56,1.,daylight+.33*uMoonLight*(1.-daylight));
- // Subtle sun / moon glints belong only to the exterior reflection,
- // never to an emissive interior. Light haze and grime break up the edges.
- float sunGlint=pow(max(dot(qh,normalize(uSun)),0.),58.)*daylight*(1.-uRain);
- float moonGlint=pow(max(dot(qh,normalize(uMoonDir)),0.),75.)*uMoonLight*(1.-daylight);
- col+=vec3(.17,.14,.09)*sunGlint+vec3(.09,.12,.16)*moonGlint;
+ // The sheltered pane's diffuse dirt and internal light receive less
+ // skylight. The mirror radiance itself comes from the actual scene;
+ // a bright object may still be reflected beneath an awning.
+ col*=1.-.19*uGlassShelter;
  // Dust and oxidation mute the glass's clean blue saturation while the
  // reflected yard and clouds remain legible in the surviving clear patches.
  float luma=dot(col,vec3(.30,.59,.11));
  col=mix(col,vec3(luma)*vec3(1.01,1.015,.92),.35+grime*.35);
  vec3 dust=mix(vec3(.025,.028,.023),mix(vec3(.167,.157,.124),vec3(.139,.151,.123),seed),daylight);
- dust*=.78+.38*hazeDirt;
+ dust*=(.78+.38*hazeDirt)*(1.-.55*uGlassShelter);
  col=mix(col,dust,grime*.51);
  col*=1.-.30*edgeDirt;
  // Pale dried mineral tracks, tiny abrasions and occasional hairline marks.
  // None are emissive: they vanish into the night along with the reflections.
  float mineral=runoff*smoothstep(.45,.70,n(paint*vec2(3.,8.)+seed));
- col+=vec3(.084,.071,.046)*mineral*daylight*(1.-.47*uGlassRain);
+ col+=vec3(.084,.071,.046)*mineral*daylight*(1.-.47*uGlassRain)*(1.-.5*uGlassShelter);
  float oxide=edgeDirt*smoothstep(.53,.78,n(paint*vec2(9.,3.)+seed*7.));
  col+=vec3(.047,.025,.009)*oxide*daylight;
  col+=vec3(.035,.034,.028)*chips*daylight;
@@ -85,13 +82,16 @@ vec3 baseGlass(vec3 normal,vec3 view,vec3 world,vec2 detail,float paneEdge){
 }
 `;
 
-export async function loadCommandGlassMask(T){
- try{
-   const im=new Image();im.src=new URL('../../assets/game/locations/experiment/command_post_glass.png',import.meta.url).href;
-   await im.decode();
-   const tex=new T.Texture(im);tex.magFilter=tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
-   return tex;
- }catch(e){console.warn('Command post glass mask unavailable',e.message);return null;}
+// Reflection camera and clip helpers are deliberately testable without WebGL.
+export function reflectedCameraState(T,camera,point,normal){
+  const p=camera.getWorldPosition(new T.Vector3());
+  const d=camera.getWorldDirection(new T.Vector3());
+  const q=camera.getWorldQuaternion(new T.Quaternion());
+  const up=new T.Vector3(0,1,0).applyQuaternion(q);
+  const reflect=v=>v.addScaledVector(normal,-2*v.dot(normal));
+  p.addScaledVector(normal,-2*p.clone().sub(point).dot(normal));
+  reflect(d);reflect(up);
+  return {position:p,direction:d,up};
 }
 
 export function createExperimentGlass(T,sc,origin){
@@ -99,122 +99,118 @@ export function createExperimentGlass(T,sc,origin){
  const reflectionScene=new T.Scene(), reflectionGroup=new T.Group();
  reflectionGroup.position.set(origin,0,origin);reflectionScene.add(reflectionGroup);
  const reflectionSky=createSky(T,sky);reflectionScene.add(reflectionSky);
- const models=[],probes=[];
+ const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();
+ sun.target.position.set(origin,0,origin);reflectionScene.add(hemi,sun,sun.target);
+ const buildings=[],allPlanes=[];
  let time=0,revision=0,weatherKey='',ready=false,lastCaptureTime=-Infinity;
- const glassMaterials=new Set(['paint_314449','paint_192b36','paint_365569','paint_668694','paint_eb9b45','paint_f8cf76']);
- function makeProbe(x,z){
-   // Very small probes; separate captures stagger naturally across visible
-   // buildings. Main scene/UI/sprite shadow passes are never recursively drawn.
-   const rt=new T.WebGLCubeRenderTarget(128,{format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,depthBuffer:true});
-   const cube=new T.CubeCamera(.25,110,rt);cube.position.set(origin+x,1.75,origin+z);
-   const uniforms={...sky,uGlassEnv:{value:rt.texture},uGlassReady:{value:0},uGlassView:{value:new T.Vector3(1,1,1).normalize()},uGlassOrigin:{value:cube.position.clone()},uGlassScale:{value:1}};
-   const clear=new T.Color(); let last=-Infinity,lastRevision=-1,failed=false;
-   const before=(renderer,scene,camera)=>{
-     if(scene!==sc)return;
+ function makePlane(obj,localPoint,localNormal){
+   const rt=new T.WebGLRenderTarget(640,360,{format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,depthBuffer:true});
+   const cam=new T.OrthographicCamera(),point=new T.Vector3(),normal=new T.Vector3(),clip=new T.Plane();
+   const uniforms={...sky,uGlassMirror:{value:rt.texture},uGlassVP:{value:new T.Matrix4()},uGlassReady:{value:0},uGlassView:{value:new T.Vector3(1,1,1).normalize()},uGlassOrigin:{value:new T.Vector3(origin+obj.position.x,0,origin+obj.position.z)},uGlassScale:{value:obj.scale.x}};
+   const clear=new T.Color(),lastCam=new T.Vector3(Infinity,0,0),lastDir=new T.Vector3();
+   let last=-Infinity,lastRevision=-1,failed=false;
+   const capture=(renderer,camera)=>{
      camera.getWorldDirection(uniforms.uGlassView.value).negate();
-     if(!ready||failed||lastCaptureTime===time||(lastRevision===revision&&Math.abs(time-last)<10))return;
-     last=time;lastRevision=revision;lastCaptureTime=time;
+     obj.updateWorldMatrix(true,false);
+     point.copy(localPoint).applyMatrix4(obj.matrixWorld);
+     normal.copy(localNormal).transformDirection(obj.matrixWorld);
+     // An invisible/back-facing facade must never consume a mirror pass.
+     if(normal.dot(uniforms.uGlassView.value)<.05||!ready||failed||lastCaptureTime===time)return false;
+     const cameraP=camera.getWorldPosition(new T.Vector3());
+     if(lastRevision===revision&&Math.abs(time-last)<5&&cameraP.distanceTo(lastCam)<.75&&lastDir.dot(uniforms.uGlassView.value)>.9995)return false;
+     last=time;lastRevision=revision;lastCaptureTime=time;lastCam.copy(cameraP);lastDir.copy(uniforms.uGlassView.value);
+     const reflected=reflectedCameraState(T,camera,point,normal);
+     cam.copy(camera,false);cam.position.copy(reflected.position);cam.up.copy(reflected.up);
+     cam.lookAt(reflected.position.clone().add(reflected.direction));cam.updateMatrixWorld(true);
+     cam.projectionMatrix.copy(camera.projectionMatrix);cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+     uniforms.uGlassVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+     // Keep only geometry out in front of the actual recessed glass. The
+     // roof, side jambs and slab remain geometrically present in the capture.
+     clip.setFromNormalAndCoplanarPoint(normal,point).constant-=.005;
      const target=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),xr=renderer.xr.enabled,shadows=renderer.shadowMap.autoUpdate;
+     const oldClip=renderer.clippingPlanes,oldLocal=renderer.localClippingEnabled;
      renderer.getClearColor(clear);
-     const hidden=[];
-     for(const m of models)if(Math.hypot(m.position.x-x,m.position.z-z)<1){hidden.push(m);m.visible=false;}
      try{
-       renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;
-       renderer.setClearColor(0,0);reflectionSky.position.copy(cube.position);
-       cube.update(renderer,reflectionScene);
+       renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.clippingPlanes=[clip];renderer.localClippingEnabled=true;
+       renderer.setClearColor(0,0);reflectionSky.position.copy(cam.position);
+       renderer.setRenderTarget(rt);renderer.clear();renderer.render(reflectionScene,cam);
        uniforms.uGlassReady.value=1;
-     }catch(e){failed=true;console.warn('Local window probe fallback to sky',e.message);}
+     }catch(e){failed=true;console.warn('Planar glass fallback to sky',e.message);}
      finally{
-       for(const m of hidden)m.visible=true;
        renderer.setRenderTarget(target);renderer.setClearColor(clear,alpha);
+       renderer.clippingPlanes=oldClip;renderer.localClippingEnabled=oldLocal;
        renderer.xr.enabled=xr;renderer.shadowMap.autoUpdate=shadows;
      }
+     return true;
    };
-   const p={uniforms,before};probes.push(p);return p;
+   return {uniforms,capture,point,normal};
  }
- function hut(obj,x,z){
-   const probe=makeProbe(x,z);probe.uniforms.uGlassScale.value=obj.scale.x;
-   obj.traverse(o=>{
-     if(!o.isMesh||!glassMaterials.has(o.material?.name))return;
+ function building(obj,panes){
+   const planes=new Map();
+   buildings.push(obj);
+   for(const o of panes){
+     const localN=new T.Vector3(...o.userData.windowNormal),localP=new T.Vector3(...o.userData.windowPoint);
+     const key=localN.toArray().map(x=>x.toFixed(3)).join(',')+':'+localN.dot(localP).toFixed(3);
+     let p=planes.get(key);
+     if(!p){p=makePlane(obj,localP,localN);planes.set(key,p);allPlanes.push(p);}
+     // A separate pane uniform keeps under-slab diffuse dirt and backing
+     // darker without changing the exact reflected image for other panes.
      const mat=new T.ShaderMaterial({
-       uniforms:{...T.UniformsLib.fog,...probe.uniforms},fog:true,side:T.DoubleSide,
-       vertexShader:`varying vec3 vGlassNormal,vGlassWorld,vGlassLocal,vGlassLocalNormal;
+       uniforms:{...T.UniformsLib.fog,...p.uniforms,uGlassShelter:{value:o.userData.sheltered?1:0}},
+       fog:true,side:T.FrontSide,
+       vertexShader:`varying vec3 vGlassNormal,vGlassWorld;varying vec2 vPaneUV;
        #include <fog_pars_vertex>
        void main(){
          vec4 wp=modelMatrix*vec4(position,1.);vGlassWorld=wp.xyz;
-         vGlassNormal=normalize(mat3(modelMatrix)*normal);vGlassLocal=position;vGlassLocalNormal=normal;
+         vGlassNormal=normalize(mat3(modelMatrix)*normal);vPaneUV=uv;
          vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
          #include <fog_vertex>
        }`,
-       fragmentShader:`varying vec3 vGlassNormal,vGlassWorld,vGlassLocal,vGlassLocalNormal;
+       fragmentShader:`varying vec3 vGlassNormal,vGlassWorld;varying vec2 vPaneUV;
        #include <fog_pars_fragment>
        ${GLASS_SHADER}
        void main(){
-         float localU=abs(vGlassLocalNormal.x)>.5?vGlassLocal.z:vGlassLocal.x;
-         float halfU=abs(mod(localU+1.,2.)-1.);
-         float de=min(abs(halfU-.035),abs(halfU-.61));
-         float dy=min(abs(vGlassLocal.y-.99),min(abs(vGlassLocal.y-2.27),abs(vGlassLocal.y-1.84)));
-         float edge=1.-smoothstep(.025,.18,min(de,dy));
+         float edge=1.-smoothstep(.025,.18,min(min(vPaneUV.x,1.-vPaneUV.x),min(vPaneUV.y,1.-vPaneUV.y)));
          vec3 col=baseGlass(vGlassNormal,uGlassView,vGlassWorld,vGlassWorld.xz*.27+vec2(0.,vGlassWorld.y*.52),edge);
          gl_FragColor=vec4(col,1.);
          #include <fog_fragment>
        }`
      });
-     mat.name='experiment_reflective_glass';o.material=mat;o.onBeforeRender=probe.before;
-   });
- }
- function command(sprite,mask,x,z){
-   if(!mask)return;
-   const probe=makeProbe(x,z),mat=sprite.material;
-   mat.onBeforeCompile=shader=>{
-     Object.assign(shader.uniforms,probe.uniforms,{uPaneMask:{value:mask},uGlassSpan:{value:new T.Vector2(sprite.scale.x,sprite.scale.y)},uGlassAnchor:{value:sprite.center.clone()},uPaneTexel:{value:new T.Vector2(1/mask.image.width,1/mask.image.height)}});
-     shader.fragmentShader='uniform sampler2D uPaneMask;uniform vec2 uGlassSpan,uGlassAnchor,uPaneTexel;\n'+GLASS_SHADER+'\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-       #include <map_fragment>
-       vec3 pane=texture2D(uPaneMask,vUv).rgb;
-       // Blender's Z-up normal map is decoded to Three.js Y-up. Only the
-       // geometry-derived mask affects glazing; frames and paint are intact.
-       bool xface=pane.g>pane.r*.25;
-       if((xface&&pane.r>.64)||(!xface&&pane.r>.31)){
-         // Classify the two geometric wall normals rather than decoding
-         // partially covered antialiased texels as spurious tilted glass.
-         vec3 N=xface?vec3(1.,0.,0.):vec3(0.,0.,1.);
-         // Reconstruct the original wall position from the exact sprite
-         // origin and projected metre scale. The two wall planes of the
-         // native command-post mesh are x=+/-5 and z=+/-4.
-         vec3 origin=uGlassOrigin-vec3(0.,1.75,0.);
-         vec3 right=vec3(.7071068,0.,-.7071068);
-         vec3 up=vec3(-.4082483,.8164966,-.4082483);
-         vec2 d=(vUv-uGlassAnchor)*uGlassSpan;
-         vec3 world=origin+right*d.x+up*d.y;
-         float plane=dot(N,origin)+abs(N.x)*5.12+abs(N.z)*4.12;
-         float dv=dot(N,uGlassView);
-         if(abs(dv)>.1)world+=uGlassView*((plane-dot(N,world))/dv);
-         vec2 texel=uPaneTexel*2.;
-         // The mask was rendered from the original panes, so its edges
-         // identify dirt against real mullions, not an arbitrary blue box.
-         float nearEdge=1.-min(
-           min(step(.30,texture2D(uPaneMask,vUv+vec2(texel.x,0.)).r),step(.30,texture2D(uPaneMask,vUv-vec2(texel.x,0.)).r)),
-           min(step(.30,texture2D(uPaneMask,vUv+vec2(0.,texel.y)).r),step(.30,texture2D(uPaneMask,vUv-vec2(0.,texel.y)).r)));
-         diffuseColor.rgb=baseGlass(N,uGlassView,world,world.xz*.27+vec2(0.,world.y*.52),nearEdge);
-       }`);
-   };
-   mat.customProgramCacheKey=()=> 'experimental-base-command-glass-v1';
-   sprite.onBeforeRender=probe.before;
+     mat.name='experiment_planar_recessed_glass';o.material=mat;
+   }
  }
  function sources(ground,foliage,props){
    const floor=ground.clone();reflectionGroup.add(floor);
    for(const s of foliage)if(s.scale.y>2.6){const q=s.clone();q.frustumCulled=true;reflectionGroup.add(q);}
-   for(const s of props)if(s.scale.y>2.3){
-     // Do not reuse reflective shaders while rendering into their cube target.
-     const q=s.clone();q.material=new T.SpriteMaterial({map:s.material.map,alphaTest:.4,color:0x82938c,transparent:false});
-     q.frustumCulled=true;reflectionGroup.add(q);models.push(q);
+   for(const s of props)if(s.scale.y>1.5){const q=s.clone();q.frustumCulled=true;reflectionGroup.add(q);}
+   for(const obj of buildings){
+     const q=obj.clone(true);q.traverse(o=>{if(o.userData.experimentGlass)o.visible=false;});
+     // Actual owner buildings are deliberately included. Only the panes are
+     // hidden, not the awning or frame that occludes the ray.
+     reflectionGroup.add(q);
    }
    ready=true;
  }
+ // Render before the regular scene pass, never recursively from a mesh
+ // callback. This keeps global clipping/state out of ordinary scenery.
+ let next=0;
+ function render(renderer,camera){
+   if(!ready||!allPlanes.length)return;
+   for(const p of allPlanes)camera.getWorldDirection(p.uniforms.uGlassView.value).negate();
+   for(let i=0;i<allPlanes.length;i++){
+     const index=(next+i)%allPlanes.length;
+     if(allPlanes[index].capture(renderer,camera)){next=(index+1)%allPlanes.length;break;}
+   }
+ }
  function update(t,W,tod,fog){
    time=t;sky.uGlassRain.value=W.rain||0;syncSkyUniforms(sky,tod,W,t,fog);
+   if(tod){
+     hemi.color.setHex(tod.skyHex);hemi.groundColor.setHex(tod.gndHex);hemi.intensity=tod.hemiI;
+     sun.color.setHex(tod.sunHex);sun.intensity=tod.sunI;sun.position.copy(sun.target.position).addScaledVector(tod.sunDir,80);
+   }
+   if(fog){if(!reflectionScene.fog)reflectionScene.fog=new T.FogExp2(fog,.012);else reflectionScene.fog.color.copy(fog);}
    const key=[Math.round((tod?.hour??17)*4),Math.round((W.cloud??0)*4),Math.round((W.rain??0)*4)].join(':');
    if(key!==weatherKey){weatherKey=key;revision++;}
  }
- return {hut,command,sources,update};
+ return {building,sources,update,render};
 }

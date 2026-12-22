@@ -1,7 +1,8 @@
 // Isolated experimental destination beyond map 6. Native GLB location kit,
 // weather-driven yard surface, no story state or external assets.
 import {loadLocations} from './locations.js';
-import {createExperimentGlass,loadCommandGlassMask} from './experiment_glass.js';
+import {createExperimentGlass} from './experiment_glass.js';
+import {recessExperimentWindows} from './experiment_windows.js';
 
 export const BASE_ORIGIN=6000;
 export const BASE_BOUNDS={x0:5971,x1:6029,z0:5971,z1:6027};
@@ -37,7 +38,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   // isometric camera uses Blender-rendered, inked and graded sprite bakes
   // matching the existing station building treatment, isolated to this map.
   const spriteSet=await loadArmyStyle(T);
-  const glass=createExperimentGlass(T,sc,O),commandMask=await loadCommandGlassMask(T);
+  const glass=createExperimentGlass(T,sc,O);
   const modelSprites=[], shadowCasters=[];
   group.position.set(O,0,O);group.visible=false;
   const solids=[];
@@ -45,8 +46,11 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   const put=(key,x,z,turn=0,solid=true,scale=1)=>{
     const obj=source.model(key);obj.position.set(x,0,z);obj.rotation.y=turn*Math.PI/2;
     obj.scale.setScalar(scale);
-    // Keep the original painted GLB hut: its rust and roof variation read better.
-    const baked=key==='mess_hut'||(key==='command_post'&&!commandMask)?null:spriteSet.get(key+'_'+((turn%4+4)%4));
+    // Both building shells need real geometry for recessed windows and actual
+    // slab occlusion in the planar mirrors; props keep the painted bakes.
+    const isBuilding=key==='mess_hut'||key==='command_post';
+    const panes=isBuilding?recessExperimentWindows(T,obj,key):[];
+    const baked=isBuilding?null:spriteSet.get(key+'_'+((turn%4+4)%4));
     if(baked){
       const m=baked.meta,mat=new T.SpriteMaterial({map:baked.tex,alphaTest:.4,transparent:false,fog:true});
       mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
@@ -54,9 +58,8 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
       const ax=m.anchor[0],c=1-m.anchor[1];
       sprite.scale.set(w,h,1);sprite.center.set(ax,c);sprite.position.set(x,0,z);sprite.frustumCulled=false;
       group.add(sprite);modelSprites.push(sprite);
-      if(key==='command_post')glass.command(sprite,commandMask,x,z);
       if(h>1.2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,0,O+z),scale:new T.Vector3(w,h,1),userData:{key:'army_'+key,h,ax,c}});
-    }else {group.add(obj);if(key==='mess_hut'||key==='command_post')glass.hut(obj,x,z);}
+    }else {group.add(obj);if(isBuilding)glass.building(obj,panes);}
     if(solid){
       const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
       collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47));
@@ -247,6 +250,7 @@ void main(){
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
     setVisible(v){group.visible=v;for(const caster of shadowCasters)caster.visible=v;},
+    renderReflections(renderer,camera){if(group.visible)glass.render(renderer,camera);},
     surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<19&&lz>-13&&lz<11?'paving':lx<6.2?'earth':'grass';},
     col(o,r=.4){
       let x=o.x-O,z=o.z-O;
