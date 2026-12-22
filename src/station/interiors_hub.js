@@ -14,6 +14,7 @@ import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,CAVE_DECOR} from './cave_layout.js';
 import {buildCaveTerrain,caveFloorHeight} from './cave_terrain.js';
 import {buildCaveFungi} from './cave_fungi.js';
 import {buildCaveGrowth} from './cave_growth.js';
+import {buildCaveGrove} from './cave_grove.js';
 import {buildCaveCreature} from './cave_creature.js';
 import {buildCaveInsects} from './cave_insects.js';
 import {createCaveReflections} from './cave_reflections.js';
@@ -164,6 +165,8 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       e.underground.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
       e.growth=buildCaveGrowth(T,g,{ground:caveFloorHeight,IM});
       e.growth.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
+      e.grove=buildCaveGrove(T,g,{ground:caveFloorHeight});
+      e.grove.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
       e.creature=buildCaveCreature(T,g,{floorHeight:caveFloorHeight});
       e.insects=buildCaveInsects(T,g,{ground:caveFloorHeight});
       e.mirror=createCaveReflections(T,{room:g,pools:e.terrain.group.getObjectByName('standing seep water'),pathDistance:e.terrain.pathDistance});
@@ -220,7 +223,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     update(t, imood, flags, player, rainEffects=true,reducedMotion=false,view={}) {
       if (!cur) return;
       const e = room(cur);
-      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p,imood?.env?.quality?.tier??1,imood?.env,view);e.underground.update(t,p,e.terrain?.pathDistance,reducedMotion);e.growth?.update(t,p,imood?.env?.quality?.tier??1,reducedMotion);e.insects?.update(t,p,imood?.env?.quality?.tier??1,reducedMotion);e.creature?.update(view.dt??.016,t,{player:p,camera:view.camera,reducedMotion,paused:view.paused});const cue=e.creature?.takeCue();if(cue)view.onCreatureCue?.(cue);}
+      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p,imood?.env?.quality?.tier??1,imood?.env,view);e.underground.update(t,p,e.terrain?.pathDistance,reducedMotion);e.growth?.update(t,p,imood?.env?.quality?.tier??1,reducedMotion);e.grove?.update(t,p,imood?.env?.quality?.tier??1,reducedMotion);e.insects?.update(t,p,imood?.env?.quality?.tier??1,reducedMotion);e.creature?.update(view.dt??.016,t,{player:p,camera:view.camera,reducedMotion,paused:view.paused});const cue=e.creature?.takeCue();if(cue)view.onCreatureCue?.(cue);}
       for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
         const show=stockKey?(flags?.[stockKey]||0)<stockBefore:!!flags?.[flag];
         sprite.visible = show && !!sprite.material.map.image;

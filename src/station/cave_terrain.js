@@ -1,6 +1,8 @@
 import {CAVERN_DRIPS,cavernRoofHeight,buildCavernFX,buildPassageSeeps} from './cave_cavern_fx.js';
 import {CAVE_ROCKS,CAVE_FUNGI,CAVE_DECOR,CAVE_SOLIDS,caveWalkable} from './cave_layout.js';
 import {CAVE_GROWTH_PATCHES} from './cave_ecosystem.js';
+import {CAVERN_CREVICE_RUNS,groveGroundCover,groveSites} from './cave_grove_plan.js';
+export {CAVERN_CREVICE_RUNS} from './cave_grove_plan.js';
 // Carved limestone passage geometry. Collision follows cave_layout's walkable grid.
 const hash=(x,z)=>{const n=Math.sin(x*127.1+z*311.7)*43758.5453;return n-Math.floor(n);};
 const lerp=(a,b,t)=>a+(b-a)*t,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -10,7 +12,6 @@ export const CAVERN_SHELVES=[
  [48,9,7,3.4,1.1,-.22],[60,17,8,4,1.25,.32],[76,21,9,4,1.15,.1],
  [96,4,5,7,1.14,.25],[92,-23,6,5,1.4,.32],[64,-30,9,4,1.3,.1],[49,-25,6.8,4,1.0,-.2]
 ];
-export const CAVERN_CREVICE_RUNS=[[[52,-19],[49.5,-18.5],[47.5,-20.5]],[[78,-24],[75.5,-26],[74,-29]],[[83,-19],[86,-17],[88,-15]],[[91,-3],[93.5,-4.5],[95,-2]],[[83,13],[80.5,15.5],[78,17]]];
 function shelfLift(x,z){let h=0;for(const [px,pz,rx,rz,high,angle] of CAVERN_SHELVES){const dx=x-px,dz=z-pz;if(Math.abs(dx)>Math.max(rx,rz)*1.3||Math.abs(dz)>Math.max(rx,rz)*1.3)continue;const u=dx*Math.cos(angle)+dz*Math.sin(angle),v=-dx*Math.sin(angle)+dz*Math.cos(angle),a=Math.atan2(v/rz,u/rx),d=Math.hypot(u/rx,v/rz)/(1+.07*Math.sin(5*a+px)+.045*Math.cos(9*a+pz));const terraces=.45*smooth((1.08-d)/.34)+.36*smooth((.76-d)/.29)+.19*smooth((.46-d)/.25);h=Math.max(h,high*terraces);}return h;}
 function creviceDistance(x,z){let near=99;for(const run of CAVERN_CREVICE_RUNS)for(let i=1;i<run.length;i++){const [a,b]=run[i-1],[c,d]=run[i],t=clamp(((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2),0,1);near=Math.min(near,Math.hypot(x-lerp(a,c,t),z-lerp(b,d,t)));}return near;}
 export const CAVERN_OUTCROPS=[{x:58,z:-23,r:2.2,h:4.9},{x:90,z:13,r:2.3,h:5.5},{x:91,z:-21,r:1.7,h:4.1}];
@@ -67,7 +68,7 @@ export function buildCaveTerrain(T,parent,layout,IM={}){
  // Adjacent triangles reuse the same actual sampled point, avoiding both
  // divergent edges and repeated geological/nearest-wall computation.
  const floorCache=new Map();
- function fv(x,z){const id=k(x,z),cached=floorCache.get(id);if(cached)return cached;const d=edgeDistance(x,z),n=field(x*.95,z*.95),wet=inCavern(x,z)?(.32+.60*field(x*.36,z*.36)):0,v=(.56+.27*clamp(d/1.65,0,1))*(.86+.18*n)*(1-.15*wet);const soil=1-smooth((Math.hypot(x-69,z+7)-3.2)/6),q=[x,floorY(x,z),z,x/3.7,z/3.7,v*(.91-.10*wet+.06*soil),v*(.99+.03*wet-.19*soil),v*(.98+.10*wet-.23*soil),[x,z]];floorCache.set(id,q);return q;}
+ function fv(x,z){const id=k(x,z),cached=floorCache.get(id);if(cached)return cached;const d=edgeDistance(x,z),n=field(x*.95,z*.95),wet=inCavern(x,z)?(.32+.60*field(x*.36,z*.36)):0,v=(.56+.27*clamp(d/1.65,0,1))*(.86+.18*n)*(1-.15*wet);const soil=1-smooth((Math.hypot(x-69,z+7)-3.2)/6),growth=inCavern(x,z)?groveGroundCover(x,z):0,q=[x,floorY(x,z),z,x/3.7,z/3.7,v*(.91-.10*wet+.06*soil)*(1-.10*growth),v*(.99+.03*wet-.19*soil)*(1+.075*growth),v*(.98+.10*wet-.23*soil)*(1+.055*growth),[x,z]];floorCache.set(id,q);return q;}
  for(const[x,z]of layout.tiles){const cavern=inCavern(x,z),n=4;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const a=x-H+S*i/n,b=z-H+S*j/n,s=S/n;const q=[fv(a,b),fv(a,b+s),fv(a+s,b+s),fv(a+s,b)],y=q.map(v=>v[1]),lift=cavern?shelfLift(a+s*.5,b+s*.5):0,slope=(Math.max(...y)-Math.min(...y))/s;
   const exposed=cavern&&lift>.12&&(slope>.19||(lift>.5&&field((a+s)*.62,(b+s)*.62)>.43));quad(exposed?geology:cavern?loam:floor,...q,[x,z]);}}
  floorCache.clear();
@@ -101,7 +102,7 @@ export function buildCaveTerrain(T,parent,layout,IM={}){
  CAVE_ROCKS.forEach((o,i)=>{const a=hash(i,88)*Math.PI*2,h=1.35+1.75*hash(i,35);fractureBlock(o.x,o.z,o.r*.71,h,.76+hash(i,4)*.20,a,i+400);for(let j=0;j<4;j++){const t=a+j*Math.PI*.5+(hash(i,j)-.5)*.42,off=o.r*(.48+.09*hash(j,i));fractureBlock(o.x+Math.cos(t)*off,o.z+Math.sin(t)*off,o.r*(.25+.09*hash(i+3,j)),h*(.25+.19*hash(j,i+6)),.58+.32*hash(j,i+1),t+1.1,440+i*8+j);}});
  // Walk-over scree is grouped on weathered strata, never scattered across the
  // main apron or into fungi, water, major stems or solid outcrops.
- const occupiedArt=[...CAVE_SOLIDS,...CAVE_FUNGI.map(q=>({x:q.x,z:q.z,r:q.kind==='tower'?12:Math.max(1.3,q.size*.52)})),...CAVE_DECOR.map(q=>({x:q.x,z:q.z,r:Math.max(.9,q.size*.52)})),...CAVE_GROWTH_PATCHES];
+ const occupiedArt=[...CAVE_SOLIDS,...CAVE_FUNGI.map(q=>({x:q.x,z:q.z,r:q.kind==='tower'?12:Math.max(1.3,q.size*.52)})),...CAVE_DECOR.map(q=>({x:q.x,z:q.z,r:Math.max(.9,q.size*.52)})),...CAVE_GROWTH_PATCHES,...groveSites().filter(p=>p.kind!=='moss')];
  const avoid=(x,z,r)=>!caveWalkable(x,z,r+.23)||(x<=63&&z>=-15&&z<=4)||Math.hypot(x-69,z+7)<12||occupiedArt.some(q=>Math.hypot(x-q.x,z-q.z)<r+(q.r||1)+.29)||CAVERN_DRIPS.some(q=>Math.hypot(x-q.x,(z-q.z)/.83)<q.r+r+.35)||creviceDistance(x,z)<r+.35;
  const loose=[];const cells=layout.tiles.filter(([x,z])=>x>43&&Math.abs(z)<35&&(shelfLift(x,z)>.08||CAVE_ROCKS.some(q=>Math.hypot(x-q.x,z-q.z)<5.5))).sort((a,b)=>hash(a[0]+4,a[1]-9)-hash(b[0]+4,b[1]-9));
  let groups=0;for(const[x,z]of cells){if(groups>=85)break;const seed=Math.round((x+127)*93+(z+61)*17),cx=x+(hash(seed,2)-.5)*.8,cz=z+(hash(seed,3)-.5)*.8;if(avoid(cx,cz,.48)||loose.some(q=>Math.hypot(cx-q.x,cz-q.z)<1.6))continue;loose.push({x:cx,z:cz});groups++;const a=hash(seed,7)*Math.PI*2;for(let j=0;j<4;j++){const ang=a+j*1.7,d=j===0?0:.28+.48*hash(seed,j+31),xx=cx+Math.cos(ang)*d,zz=cz+Math.sin(ang)*d,r=j===0?.43+.35*hash(seed,j+8):.16+.28*hash(seed,j+8);if(!avoid(xx,zz,r))fractureBlock(xx,zz,r,.055+.095*hash(seed,j+21),.50+.48*hash(j,seed),ang,seed+j);}}
