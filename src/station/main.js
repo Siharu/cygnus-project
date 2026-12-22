@@ -1,3 +1,4 @@
+import {createStrikeTextures,strikePose} from './strike_vfx.js';
 import {createInteriorActorMaterial,applyInteriorActorMaterial} from './interior_actor.js';
 import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
 import { updateSunFlare, SUN_FLARE_DECL_GLSL, SUN_FLARE_GLSL } from '../env/sun_flare.js';
@@ -904,24 +905,9 @@ addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.tar
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 const hasCrowbar=()=>!!(G&&G.story.S.bag.some(i=>i.id==='crowbar'));
 const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx,hitSfx:SND.hitSfx});
-const swingArcTex=(()=>{
- const c=document.createElement('canvas');c.width=c.height=96;
- const g=c.getContext('2d');
- // A tapered leading edge and two broken, cooler trailing filaments.
- for(let i=0;i<120;i++){
-  const u=i/119, angle=-1.4+1.7*u;
-  for(let k=0;k<3;k++){
-   if(k && (i<k*12 || i>112-k*8 || (i+13*k)%38<7))continue;
-   const r=41-4*k;
-   g.globalAlpha=u*(k ? .42 : .94);
-   g.fillStyle=k?'#a2bbca':'#fff2cf';
-   const w=k?1:1+Math.floor(u*2.9);
-   g.fillRect(Math.round(48+r*Math.cos(angle)),Math.round(48+r*Math.sin(angle)),w,w);
-  }
- }
- const tex=new T.CanvasTexture(c);tex.magFilter=T.NearestFilter;return tex;
-})();
-const swingArc=new T.Mesh(new T.PlaneGeometry(2.5,2.5).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:swingArcTex,transparent:true,opacity:0,depthWrite:false,fog:false}));
+const swingArcTex=createStrikeTextures(T);
+const swingArc=new T.Sprite(new T.SpriteMaterial({map:swingArcTex[0][0],transparent:true,opacity:0,depthWrite:false,fog:false}));
+const strikeRight=new T.Vector3(),strikeUp=new T.Vector3();
 swingArc.renderOrder=3;swingArc.visible=false;sc.add(swingArc);
 
 const proficiency=createProgression(()=>G.story.S,toast);
@@ -1616,16 +1602,24 @@ function anim(dt,t){
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
  updateSunFlare(pu.uSunFlare.value,{env:ENV,cam,view,outdoors:outd,hang,reduced:calm||!setCfg.fxSway||!setCfg.fxFlash||!!CINE,halos:setCfg.qHalos,quality:setCfg.qWeather});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
- const swAge=clock-P.swingStart-(P.swingWindup||.22);
- const swShow=hasCrowbar()&&P.swingUntil>clock&&swAge>=-.12&&swAge<.15&&!hang;
- swingArc.visible=swShow;
- if(swShow){
+ const swAge=clock-P.swingStart-(P.swingWindup||.22),heavyStrike=P.swingWindup>.3;
+ const strike=hasCrowbar()&&P.swingUntil>clock&&!hang&&!busy&&!open&&!G.open&&!isFainted()
+  ?strikePose(swAge,heavyStrike,calm||!setCfg.fxSway||!setCfg.fxFlash):null;
+ swingArc.visible=!!strike;
+ if(strike){
   const dx=normalCityCombat()?(P.swingDx||0):(P.hx||0),dz=normalCityCombat()?(P.swingDz??1):(P.hz??1);
-  const u=(swAge+.12)/.27,ang=Math.atan2(-dz,dx);
-  swingArc.position.set(P.x+dx*.55,.95+EL,P.z+dz*.55);
-  swingArc.rotation.y=ang-u*1.5+.98;
-  swingArc.scale.setScalar(P.swingWindup>.3?1.46:1.14);
-  swingArc.material.opacity=Math.sin(u*Math.PI)*(calm ? .25 : normalCityCombat()?.54:.87);
+  // The actor is a camera-facing sprite too. Project its world heading into
+  // the view, so the motion ribbon reads along the painted arm rather than
+  // flattening into a nearly invisible stripe on the ground in iso mode.
+  strikeRight.set(1,0,0).applyQuaternion(cam.quaternion);
+  strikeUp.set(0,1,0).applyQuaternion(cam.quaternion);
+  const sx=dx*strikeRight.x+dz*strikeRight.z,sy=dx*strikeUp.x+dz*strikeUp.z;
+  const heading=Math.atan2(sy,sx);
+  swingArc.position.set(P.x+dx*.47,.98+EL,P.z+dz*.47);
+  swingArc.material.rotation=heading-.52+.72-1.38*strike.u;
+  swingArc.scale.set(2.5*strike.scale,2.5*strike.scale,1);
+  swingArc.material.map=swingArcTex[heavyStrike?1:0][strike.frame];
+  swingArc.material.opacity=strike.opacity*(normalCityCombat()?.93:1);
  }
  const mev=stepMelee(MELEE,open||G.open||busy?0:dt,{running:run,rolling:P.rollUntil>clock,coldPenalty:(G.story.S.vit.wound==='Bruised'?.7:1)*(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)*(normalCityCombat()?Math.max(.5,1-.32*(P.exhaust||0)):1)});
  if(mev.released)startReleasedSwing(mev.released);

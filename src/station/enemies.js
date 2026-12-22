@@ -47,7 +47,7 @@ export const COMBAT_FEEL = {
   recoilBare: 3.4,        // knockback velocity on bare-hand hit
   flashDur: 0.34,         // s crisp white impact flash on struck enemy
   joltDur: 0.22,          // s squash/recoil wobble on struck enemy
-  sparkCount: 8,          // impact spark particles burst per hit
+  sparkCount: 4,          // small physical debris burst per hit
 };
 
 export { litAt, hearR, ENEMY_SHEETS, ENEMY_PROFILES, MAP_ENEMIES };
@@ -115,8 +115,8 @@ function makeSparkTex(T) {
   c.width = c.height = 32;
   const g = c.getContext('2d');
   const gr = g.createRadialGradient(16, 16, 1, 16, 16, 14);
-  gr.addColorStop(0, 'rgba(255,248,225,1)');
-  gr.addColorStop(0.4, 'rgba(248,205,130,0.85)');
+  gr.addColorStop(0, 'rgba(211,201,182,0.92)');
+  gr.addColorStop(0.4, 'rgba(163,145,115,0.68)');
   gr.addColorStop(1, 'rgba(220,140,70,0)');
   g.fillStyle = gr;
   g.fillRect(0, 0, 32, 32);
@@ -144,11 +144,11 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         const mat = new T.SpriteMaterial({
           map: sparkTex,
           color: 0xffe4b5,
-          blending: T.AdditiveBlending,
+          blending: T.NormalBlending,
           transparent: true,
           depthWrite: false,
           opacity: 0,
-          fog: false,
+          fog: true,
         });
         const sp = new T.Sprite(mat);
         sp.visible = false;
@@ -174,7 +174,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       p.vz = dz * spd;
       p.max = (hasCrowbar ? 0.24 : 0.16) + Math.random() * 0.08;
       p.life = p.max;
-      p.sz = (hasCrowbar ? 0.34 : 0.22) + Math.random() * 0.14;
+      p.sz = (hasCrowbar ? 0.19 : 0.13) + Math.random() * 0.09;
       p.mat.color.setHex(colHex);
       p.mat.opacity = 1;
       p.sp.scale.set(p.sz, p.sz, 1);
@@ -196,7 +196,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       p.vx *= Math.max(0, 1 - dt * 4.5);
       p.vz *= Math.max(0, 1 - dt * 4.5);
       const k = p.life / p.max;
-      p.mat.opacity = k * 0.95;
+      p.mat.opacity = k * 0.68;
       const s = p.sz * (0.45 + 0.55 * k);
       p.sp.scale.set(s, s, 1);
     }
