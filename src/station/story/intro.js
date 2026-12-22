@@ -340,7 +340,7 @@ export function playIntro(w, done) {
   }
   function renderPov() {
     if(ended||!pov.perspective||!povSet)return false;
-    povSet.render(sc,[povSky?.object,rig.group,rope,dust,...(w.weatherMeshes?.()||[])],()=>ren.render(sc,cam));
+    povSet.render(sc,[povSky?.object,rig.group,rope,shaft,flare,dust,...(w.weatherMeshes?.()||[])],()=>ren.render(sc,cam));
     return true;
   }
   return { update, skip, applyCamera, renderPov, firstPerson: () => !ended && pov.perspective, inFlight: () => !ended && t < T_CUT, renderApproach: () => heli.renderApproach(t,innerWidth/innerHeight,w.calm) };

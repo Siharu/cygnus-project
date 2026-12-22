@@ -437,7 +437,7 @@ export function buildArrivalSet({T,ground,images={},buildings,trees=[],depot=nul
   }
   return {group,stats:{instances,triangles,batches:batches.size,trees:used.length},
     render(scene,keep,draw){return withArrivalSet(scene,group,keep,draw);},
-    light(from,to,power){spotlight.position.copy(from);spotlight.target.position.copy(to);spotlight.intensity=power*12;},
+    light(from,to,power){spotlight.position.copy(from);spotlight.target.position.copy(to);spotlight.intensity=power*30;},
     dispose(){for(const g of ownedG)g.dispose();for(const m of ownedM)m.dispose();for(const t of ownedT)t.dispose();group.clear();},
   };
 }
