@@ -2,8 +2,10 @@
 // Same low perspective shot and interface as rainroad.js. A scenic place: no story hooks.
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
-import { canopySunWeight, createCanopyShadowField, CANOPY_SHADOW_GLSL } from './day_canopy_shadow.js';
+import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
+import { canopySunWeight, canopyLightState, isCanopyTree, createCanopyShadowField, CANOPY_SHADOW_GLSL } from './day_canopy_shadow.js';
 import { createDayContactField, DAY_CONTACT_GLSL, DAY_SURFACE_GLSL } from './wet.js';
+import { registerShadowCaster } from '../env/object_shadows.js';
 
 export const OX = 5000, OZ = 5000;
 const SKY_YAW = Math.PI;
@@ -246,15 +248,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
    c=dayMaterial(c,dayK,1.-onr);
    c*=1.-dayContact(p)*dayK*(.32+.12*(1.-uDull))*(1.-smoothstep(90.,180.,d));
  }
- // Lone tree shadow cast away from the active light body, lengthening when low
- vec2 lHz=normalize(vec2(uLightW.x,uLightW.z)+vec2(1e-5,0.));
- vec2 shDir=-lHz;
- float len=clamp(4.2/max(.22,uLightW.y),3.5,14.5);
- vec2 rel=p-vec2(${TREE.x.toFixed(2)},${TREE.z.toFixed(2)})-shDir*(len*.55);
- float along=dot(rel,shDir),across=dot(rel,vec2(-shDir.y,shDir.x));
- float ts=(1.-smoothstep(.52,1.08,length(vec2(along/(len*.65),across/3.6))+(fb(p*1.2)-.5)*.65))*uShStr;
- // Replace the old lone-tree blob progressively with actual tree silhouettes.
- c*=mix(vec3(1.),vec3(.48,.54,.64),clamp(ts*(1.-uCanopyWeight),0.,1.));
+ // Native silhouette field conforms to the full terrain, including the lone tree.
  float treeShade=canopyShade(p);
  // Diffuse skylight remains in shade, rather than treating it as black ink.
  c*=mix(vec3(1.)+vec3(.12,.09,.025)*uNaturalDay,vec3(.47,.61,.70),treeShade);
@@ -272,6 +266,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  gl_FragColor=vec4(floodplainMood(lit,d,w,.92-.63*onr,0.),1.);}`)));
   // Shallow water follows the actual carved channel. Shared sky reflection at
   // grazing angles, fine broken ripples and muted submerged silt at the edges.
+  const waterMotion=createWaterMotion(T);
   const mirrorScene = new T.Scene(), mirrorCards = new T.Group();
   mirrorCards.position.set(OX,0,OZ); mirrorScene.add(mirrorCards);
   const mirrorCam = new T.PerspectiveCamera();
@@ -293,42 +288,42 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
   waterG.setAttribute('uv', new T.Float32BufferAttribute(waterUv, 2));
   const water = new T.Mesh(waterG, mat(
     'varying vec3 w;varying vec2 q;varying float d;void main(){q=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(w-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uDropRain,uMirrorReady;varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
+    `uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uDropRain,uMirrorReady;varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${WATER_MOTION_GLSL}
 void main(){
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 view=normalize(cameraPosition-w);
  float ripple=fb(p*vec2(.9,2.6)+vec2(uT*.13,-uT*.22));
- // Rain rings are fixed to the water surface in world coordinates.
- float rainRing=0.; vec2 q0=p*2.7;
- for(int j=0;j<2;j++){
-   vec2 g=q0+float(j)*vec2(.49,.37),cell=floor(g),rel=fract(g)-vec2(.5);
-   float seed=h(cell+float(j)*13.31),life=fract(uT*1.18+seed),r=length(rel);
-   float band=r-life*.42;
-   rainRing+=sin(band*93.)*exp(-abs(band)*44.)*(1.-life)*smoothstep(0.,.08,life)*step(seed,.22+.58*uDropRain);
- }
- rainRing*=smoothstep(.06,.72,uDropRain)*(1.-smoothstep(20.,80.,d));
- vec3 norm=normalize(vec3((ripple-.5)*.18+rainRing*.095,1.,(n(p*vec2(1.2,5.)+uT*.3)-.5)*.14-rainRing*.070));
+ // Wind and short capillary waves follow actual wind. Rain adds circular slopes.
+ vec3 chop=waterChop(p,1.03),impact=waterRain(p,uT,1.-smoothstep(18.,80.,d));
+ float rainRing=impact.z,rough=uWaterMotion.z;
+ vec3 norm=normalize(vec3((ripple-.5)*.18+chop.x*.22+impact.x*.12,1.,(n(p*vec2(1.2,5.)+uT*.3)-.5)*.14+chop.y*.22+impact.y*.12));
  vec3 reflected=reflect(-view,norm);
  vec3 sky=skyCol(uSky*reflected,uFog,uRain,uT);
  vec4 mp=uMirrorVP*vec4(w,1.);
  vec2 uv=mp.xy/max(.001,mp.w)*.5+.5;
  // Long low ripples skew the reflected tree trunks rather than blurring the whole channel.
- uv+=vec2(norm.x,norm.z)*.095+vec2((n(p*vec2(.38,7.)+uT*.16)-.5)*.010,0.);
+ uv+=vec2(norm.x,norm.z)*.095+vec2((n(p*vec2(.38,7.)+uT*.16)-.5)*.010,0.)+chop.xy*.021+impact.xy*.013;
  vec4 mr=texture2D(uMirror,uv);
+ if(rough>.12&&uMirrorReady>.5){
+   vec2 blur=vec2(.0021,.0037)*(1.+3.*rough);
+   vec4 soft=.5*(texture2D(uMirror,clamp(uv+blur,.001,.999))+texture2D(uMirror,clamp(uv-blur,.001,.999)));
+   mr=mix(mr,soft,rough*.52);
+ }
  float inside=step(0.,uv.x)*step(0.,uv.y)*step(uv.x,1.)*step(uv.y,1.)*step(.001,mp.w);
- sky=mix(sky,mr.rgb*vec3(.72,.82,.86),mr.a*inside*uMirrorReady*.91*(1.-.34*uDropRain));
+ sky=mix(sky,mr.rgb*vec3(.72,.82,.86),mr.a*inside*uMirrorReady*.91*(1.-.34*uDropRain)*(1.-.23*rough));
  float fres=pow(1.-max(dot(view,norm),0.),3.);
  float bank=smoothstep(.32,.49,abs(q.x-.5));
  vec3 silt=sunlight(vec3(.20,.21,.17)*(1.+(ripple-.5)*.36),p);
  vec3 col=mix(silt*.80,sky,.57+.38*fres);
  col=mix(col,silt,bank*.48);
- float glint=pow(max(dot(normalize(uSun),uSky*reflected),0.),42.)*uDay*(1.-uDull)*(1.-.8*uDropRain);
- col+=vec3(.50,.32,.15)*glint*.65;
+ float glint=pow(max(dot(normalize(uSun),uSky*reflected),0.),mix(42.,22.,rough))*uDay*(1.-uDull)*(1.-.8*uDropRain);
+ col+=vec3(.50,.32,.15)*glint*.65*(1.-.46*rough);
  col+=vec3(.065,.082,.080)*smoothstep(.57,.75,ripple)*(1.-bank)*(.19+.30*uDay);
- col+=rainRing*vec3(.035,.04,.043);
+ col+=rainRing*vec3(.045,.052,.055)*(1.-.7*uWaterMotion.w);
+ col+=vec3(.055,.062,.066)*chop.z*smoothstep(.65,.98,uWaterMotion.x)*(1.-bank)*(1.-smoothstep(55.,145.,d))*(1.-uWaterMotion.w);
  col=mix(col,col*vec3(.78,.84,.91),uDropRain*.45);
  gl_FragColor=vec4(floodplainMood(col,d,w,.25,0.),1.);
-}`, {uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady}, { side:T.DoubleSide }));
+}`, {uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady,...waterMotion.uniforms}, { side:T.DoubleSide }));
   grp.add(water);
   let lastMirror=-Infinity;
   // Like the recessed glass, capture before the main render, never in a
@@ -367,12 +362,14 @@ void main(){
 
   // upright cut-outs, one mesh per picture
   const TX = {}, tex = k => TX[k] || (TX[k] = Object.assign(new T.Texture(IM[k]), { needsUpdate: true }));
-  const shCast = [];   // bushes and the second tree cast a sun or moon shadow (the lone tree already has one painted into the ground shader)
+  const shCast = []; // native alpha casters
   const cards = (key, list, tint, sway, casts = false, mirror = false) => {
     const pos = [], uv = [], ix = [], side = [];
     list.forEach(([x, z, h, dy = -.12, meadow = false], i) => { const w = h * IM[key].width / IM[key].height, y = groundY(x, z) + dy, f = (meadow ? mulberry(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))() : R()) < .5 ? 1 : 0, b = i * 4;
-      if(key.includes('tree')&&y>-.25)canopy.add(IM[key],x,z,w,h);
-      if(y>-.25){const large=h>3;contact.stamp(x,z,large?Math.max(.8,w*.23):Math.max(.42,w*.4),large?h*.15:Math.max(.45,h*.34),meadow?(large?.50:h>1.2?.29:.13):(large?.72:h>1.2?.50:.32));}
+      const tree=isCanopyTree(key,h),rooted=channelW(z)<.001||channelShoreDistance(x,z)>=-.02;
+      const canopyGround=tree&&rooted&&canopy.add(IM[key],x,z,w,Math.max(.25,h+Math.min(0,dy)),!!f);
+      if((casts||canopyGround)&&(!tree||rooted))shCast.push({visible:true,userData:{key,h,ax:.5,c:.02,canopyGround,groundShadowWeight:0},material:{map:tex(key)},position:{x:OX+x,y:groundY(x,z),z:OZ+z},scale:{x:w,y:h}});
+      if((tree&&rooted)||y>-.25){const large=h>3;contact.stamp(x,z,large?Math.max(.8,w*.23):Math.max(.42,w*.4),large?h*.15:Math.max(.45,h*.34),meadow?(large?.50:h>1.2?.29:.13):(large?.72:h>1.2?.50:.32));}
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); side.push(0,1,1,0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));g.setAttribute('cardSide',new T.Float32BufferAttribute(side,1));
     const m = new T.Mesh(g, mat(
@@ -411,7 +408,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
         fragmentShader:m.material.fragmentShader.replace('void main(){','void main(){if(w.y<-.12)discard;'),side:m.material.side});
       mirrorCards.add(reflected);
     }
-    if (casts) for (const [x, z, h, dy = -.12] of list) shCast.push({ visible: true, userData: { key, h, ax: .5, c: .02, canopyGround:key.includes('tree'), groundShadowWeight:0 }, material: { map: tex(key) }, position: { x: OX + x, y: groundY(x, z), z: OZ + z }, scale: { x: h * IM[key].width / IM[key].height, y: h } });
+
   };
   const tufts = [], edge = [];
   for (let i = 0; i < 2600; i++) { const z = Z_START + 8 - Math.pow(R(), 1.6) * 130, side = R() < .5 ? -1 : 1, off = RW + .15 + Math.pow(R(), 1.8) * 9;
@@ -495,17 +492,29 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     const cap=new T.Mesh(new T.BoxGeometry(.28,.18,.28),new T.MeshStandardMaterial({color:0x65605a,roughness:.95}));
     cap.position.set(gx,gy+2.96,gateZ);grp.add(cap);
   }
-  // Weathered signage with game-world texture, away from the walking corridor.
-  const signCanvas=typeof document!=='undefined'?document.createElement('canvas'):null;
-  if(signCanvas){
-    signCanvas.width=128;signCanvas.height=64;
-    const g=signCanvas.getContext('2d');g.fillStyle='#343b38';g.fillRect(0,0,128,64);
-    g.strokeStyle='#686e59';g.lineWidth=3;g.strokeRect(3,3,122,58);
-    g.fillStyle='#aeaf91';g.font='bold 13px monospace';g.textAlign='center';g.fillText('RESTRICTED',64,24);g.fillText('ACCESS',64,43);
-    const tex=new T.CanvasTexture(signCanvas);tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;
-    const sign=new T.Mesh(new T.PlaneGeometry(2.15,1.08),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}));
-    const gx=gateX+5.75;sign.position.set(gx,groundY(gx,gateZ)+1.67,gateZ);grp.add(sign);
+  // A real steel warning sign. Its former place-name has been scraped away.
+  const gz=gateZ+1.25,gx=roadX(gz)+6.3,gy=groundY(gx,gz);
+  let sign;
+  try{
+    if(typeof window==='undefined')throw Error('headless geometry-only test');
+    const model=await new T.GLTFLoader().loadAsync(new URL('../../assets/game/locations/experiment/perimeter_sign.glb',import.meta.url).href);
+    sign=model.scene;
+    sign.traverse(o=>{if(o.isMesh&&o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const m of materials){if(m.map){m.map.magFilter=T.NearestFilter;m.map.minFilter=T.NearestMipmapLinearFilter;m.map.needsUpdate=true;}}}});
+  }catch(e){
+    // If the local asset cannot load, use an unlettered solid plate.
+    if(typeof window!=='undefined')console.warn('Perimeter sign unavailable',e.message);
+    sign=new T.Group();
+    const add=(x,y,z,w,h,d,col)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:col,roughness:.95}));m.position.set(x,y,z);sign.add(m);};
+    add(0,.10,0,.79,.60,.84,0x64695f);add(0,1.18,-.20,.22,2.03,.22,0x514943);add(0,1.89,0,2.4,1.08,.13,0x485043);
   }
+  sign.name='Weathered perimeter warning sign';sign.position.set(gx,gy-.10,gz);sign.rotation.y=-.13;grp.add(sign);
+  registerShadowCaster(sign,{dynamic:false});
+  contact.stamp(gx,gz,.64,.66,.72);
+  const silhouette=document.createElement('canvas');silhouette.width=96;silhouette.height=100;
+  const si=silhouette.getContext('2d');si.fillStyle='#000';si.fillRect(0,0,96,45);si.fillRect(43,45,10,43);si.fillRect(32,88,32,12);
+  const signCanopy=canopy.add(silhouette,gx,gz,2.44,2.43);
+  const signMask=new T.CanvasTexture(silhouette);
+  shCast.push({visible:true,material:{map:signMask},position:{x:OX+gx,y:gy,z:OZ+gz},scale:{x:2.44,y:2.43},userData:{key:'perimeter_sign',h:2.43,ax:.5,c:.02,canopyGround:signCanopy,groundShadowWeight:0}});
   contact.finish();
   sc.add(grp); progress(1, 'The country opens out.');
 
@@ -513,13 +522,14 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   const end = { x: OX + roadX(Z_END+2), z: OZ + Z_END+2 };
   return {
     objects: [{ x: back.x, z: back.z, n: 'Back to WNCORE Station', t: 'f', to: 0 },
-      { x: end.x, z: end.z, n: 'Enter the abandoned military base', t:'f', to:7 }],
+      { x: end.x, z: end.z, n: 'Continue through the broken perimeter', t:'f', to:7 }],
     spawnEnd: {x:OX+roadX(Z_END+9),z:OZ+Z_END+9},
     spawn: { x: OX + roadX(Z_START - 8), z: OZ + Z_START - 8 },
     bounds: { x0: OX - 65, x1: OX + 24, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [1.58, 1.46, 1.22], fog: 0x94b8d6, fogD: .002,
     skyYaw: SKY_YAW,
     shadowCasters: shCast,
+    get canopyCasterCount(){return canopy.count;},
     reset() {lastMirror=-Infinity;mirrorReady.value=0;},
     renderReflections,
     surfaceAt(x, z) {
@@ -535,6 +545,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     },
     update(t, cam, W, tod = null, fog = null, options = null) {
       syncSkyUniforms(u, tod, W, t, fog);
+      waterMotion.update(W,t);
       u.uRoadWet.value = W.wet ?? W.rain;
     u.uDropRain.value = W.rain || 0;
       u.uDull.value = Math.min(1, Math.max(0, (W.cloud - .55) * 1.8, W.rain));
@@ -543,10 +554,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
         u.uShStr.value = tod.shadowStrength * (1 - u.uDull.value * .75);
         const sun=(!options?.specialSky&&tod.activeBody==='sun')?canopySunWeight(tod.sunDir.y,W.cloud,W.rain,W.black):0;
         u.uNaturalDay.value=sun;
-        const cast=options?.shadows===false?0:sun*tod.shadowStrength;
-        u.uCanopyWeight.value=cast;
-        canopy.update(u.uLightW.value,t,cast);
-        for(const s of shCast)if(s.userData.canopyGround)s.userData.groundShadowWeight=cast;
+        const cast=canopyLightState(tod,u.uLightW.value,W,options);
+        u.uCanopyWeight.value=cast.weight;
+        canopy.update(u.uLightW.value,t,cast.weight);
+        for(const s of shCast)if(s.userData.canopyGround)s.userData.groundShadowWeight=cast.blend;
       }
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
     },

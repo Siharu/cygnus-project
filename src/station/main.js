@@ -23,6 +23,7 @@ import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { bakeStationApproaches, hidesCottageSteps } from './station_yard.js';
 import { moveStationPlayer } from './station_collision.js';
+import {isBaseInterior,baseDoorPosition,baseRoomRestore} from './base_interiors_layout.js';
 import { createStationFences, clearScenery } from './fences.js';
 import { createSfx, pickSurface } from './sfx.js';
 import { createAtmosFx } from './atmos_fx.js';
@@ -157,7 +158,7 @@ rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.for
 rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T);
-const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 ${SUN_FLARE_DECL_GLSL}
@@ -954,7 +955,7 @@ function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='l
  if(near.pal)return palMenu(near.pal);
  const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near))return;if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
- if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
+ if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
  if(isFainted())return;
  if(st!=1||open||G?.open||busy||!canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)}))return false;
@@ -1063,7 +1064,7 @@ function go(to){if(busy)return;busy=true;fd.style.opacity=1;setTimeout(()=>{
 window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
-async function goB(id,q){if(busy)return;busy=true;fd.style.opacity=1;
+async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7))return;busy=true;fd.style.opacity=1;
  if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
    G.story.flag('knocked');G.mark();
    sfx('cottageKnock',.84);
@@ -1072,8 +1073,9 @@ async function goB(id,q){if(busy)return;busy=true;fd.style.opacity=1;
  await sleep(380);
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
  const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin');
+ const armyRoom=isBaseInterior(id)||isBaseInterior(BQ);if(armyRoom){EXBASE?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  if(roadCabin){RR?.setVisible(out);view=out?1:0;dip=0;veil.style.opacity=0;P.resting=false;}
- if(out){const b0=BQ,bd=BDOOR[b0]||(b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
+ if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||(b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
   BI.hide();BQ=null;IN=-1;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
   P.x=bd.x;P.z=bd.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Back outside.')}
  else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
@@ -1093,7 +1095,8 @@ async function goB(id,q){if(busy)return;busy=true;fd.style.opacity=1;
   const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name)}
  updateDrifterLight();
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
- ff.visible=!inn;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
+ ff.visible=!inn&&!armyRoom;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
+ if(armyRoom)G.mark();
  fd.style.opacity=0;setTimeout(()=>busy=false,350)}
 window.__goB=goB;
 // every note in the game, counted up front so the total never changes mid-run
@@ -1194,7 +1197,7 @@ const SEC=[
  {name:'THE MEADOW',sub:'Between the station and Silvan',walk:'Crossing the grass…',card:'THE MEADOW<small>the trees are waiting</small>'},
  {name:'THE WET ROAD',sub:'Beyond Section 02',walk:'Pushing through the roots…',card:'THE WET ROAD<small>the rain has been here a long time</small>'},
  {name:'THE EMBANKMENT',sub:'Open country',walk:'Walking out to the dike…',card:'THE EMBANKMENT<small>one tree, still standing</small>'},
- {name:'ABANDONED MILITARY BASE',sub:'Beyond the embankment',walk:'Through the old perimeter…',card:'ABANDONED MILITARY BASE<small>the yard has gone quiet</small>'}];
+ {name:'UNMARKED COMPOUND',sub:'Beyond the embankment',walk:'Through the old perimeter…',card:'UNMARKED COMPOUND<small>the yard has gone quiet</small>'}];
 // Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
 // leaving a map stashes its entries here (sprites hidden, station lamps dimmed) and arriving restores or starts them.
 const WORLD={},ARR={SPR,LT,sol,circ};
@@ -1203,6 +1206,7 @@ function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]|
  for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl){l.pl.intensity=0;l.pl.visible=false;}
  const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
 async function travel(to){
+ if(MAP===7&&IN>=0){toast('Step outside first.');return;}
  if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to))return;busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
@@ -1319,7 +1323,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
- if(MAP===0){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
+ if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);near=null;const fleeing=G.pursuit();let bd=3;for(const q of (IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB)){if(fleeing && q.t!=='f')continue;const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd&&inQuarters(q.quarters,P.x-IX,P.z-IZ)){bd=d;near=q}}
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
@@ -1372,7 +1376,7 @@ function anim(dt,t){
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;}
  LIGHT.updateLights(dt,t,{env:ENV,tod:TOD,wx:WX,map:MAP,outd,dl,hemi});
  const cameraRight=cam.matrixWorld.elements;
- if(outd)uDaySprite.value.set(...daylightSpriteState(TOD,ENV,WX,cameraRight));else uDaySprite.value.set(0,0,0,0);
+ if(outd)uDaySprite.value.set(...daylightSpriteState(TOD,ENV,WX,cameraRight,MAP));else uDaySprite.value.set(0,0,0,0);
  const sprAmb=outd?look.amb:AMB;
  const wild=[sprAmb[0]*WX.amb[0]+WX.flash*.55,sprAmb[1]*WX.amb[1]+WX.flash*.58,sprAmb[2]*WX.amb[2]+WX.flash*.66];
  const livePals=PALS.filter(palHere).map(p=>p.get().state);
@@ -1380,7 +1384,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl});
+ INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1666,7 +1670,7 @@ function anim(dt,t){
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
  state:()=>({started:st==1,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  exitDanger:()=>MAP===2&&IN<0&&ENEMIES.actors.some(a=>!a.departed&&!a.burst&&a.state!=='spent'&&Math.hypot(a.x-P.x,a.z-P.z)<24&&(a.mem?.alert==='chase'||a.mem?.alert==='notice'||(a.mesh?.visible&&Math.hypot(a.x-P.x,a.z-P.z)<7))),
- bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,exteriorPos:()=>BQ==='rain_cabin'?{map:5,...CABIN.entrance}:null,
+ bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,exteriorPos:()=>isBaseInterior(BQ)?{map:7,...baseDoorPosition(BQ),indoors:true}:BQ==='rain_cabin'?{map:5,...CABIN.entrance}:null,
  prompt(title,text,label,action){
   this.say(title,text);
   const row=document.createElement('div'),button=document.createElement('button');
@@ -1735,6 +1739,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(q.map!==MAP)await travel(q.map);
   const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
+ const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);if(IN===9&&BQ===br.id){P.x=br.x;P.z=br.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
   if(pos){P.x=pos.x;P.z=pos.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);

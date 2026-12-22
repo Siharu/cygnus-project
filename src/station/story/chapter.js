@@ -219,10 +219,10 @@ export function observeArmyBase(story) {
   const f = story.S.flags;
   if (!f.chapterOne || f.baseSeen) return null;
   const text = f.mapSeen
-    ? 'An abandoned military base beyond the embankment. There is no mark for it on the station map.'
-    : 'An abandoned military base beyond the embankment. I should compare this with the station map.';
+    ? 'Looks like an old military compound. Someone scraped the name off the sign. There is no mark on the station map.'
+    : 'Looks like an old military compound. The name on the sign is worn away. I should compare this with the station map.';
   story.flag('baseSeen');
-  story.record({id:'army-base-sighting', cat:'Places', title:'Abandoned military base', text, threads:['m2']});
+  story.record({id:'army-base-sighting', cat:'Places', title:'Unmarked compound', text, threads:['m2']});
   return text;
 }
 

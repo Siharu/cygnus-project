@@ -16,6 +16,7 @@ import { CLOUD_FIELD_GLSL } from '../env/cloud_field.js';
 import { CLOUD_ALT, CLOUD_UV_SCALE } from '../env/light.js';
 import { ENV } from '../env/env.js';
 import { createWet } from './wet.js';
+import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
 import { retouch, straighten } from './city_shade.js';
@@ -138,15 +139,18 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
   }));
   ground0.frustumCulled = false; grp.add(ground0);
 
+  const waterMotion=createWaterMotion(T);
   // the sea: the sky thrown back off moving water, with sun/moon road matching the sky dome
   const water = new T.Mesh(new T.PlaneGeometry(7200, 3060).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { ...u, uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
-    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}
+    uniforms: { ...u, ...waterMotion.uniforms, uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}${WATER_MOTION_GLSL}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);vec3 v=normalize(w-cameraPosition);
  float a=n(p*vec2(.07,.23)+vec2(uT*.16,-uT*.4)),b=n(p*vec2(.2,.62)+vec2(-uT*.3,-uT*.65)),s=n(p*vec2(.018,.05)+vec2(0.,-uT*.06));
- vec3 r=reflect(v,normalize(vec3((a-.5)*.14,1.,(a+b-1.)*.15)));r.y=abs(r.y);
+ float rough=uWaterMotion.z;
+ vec3 chop=waterChop(p,.21)*(1.-smoothstep(900.,2650.,d));
+ vec3 r=reflect(v,normalize(vec3((a-.5)*.14+chop.x*.26,1.,(a+b-1.)*.15+chop.y*.26)));r.y=abs(r.y);
  float fr=.16+.84*pow(1.-clamp(-v.y,0.,1.),4.);
  vec3 ws=uSkyMat*normalize(uSun),wm=uSkyMat*normalize(uMoonDir);
  float se=ws.y;
@@ -155,23 +159,25 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  vec3 deep=mix(vec3(.012,.062,.115)*mix(.72,1.12,uMoonLight),vec3(.035,.235,.36),dayK);
  deep=mix(deep,vec3(.015,.012,.025),uBlack*.82);
  vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.76,.92,dayK),fr*.72);
- c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7)*mix(vec3(.06,.075,.12),vec3(.10,.16,.22),dayK);
- float wide=.05+.11*smoothstep(620.,280.,d);
+ c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7+dot(chop.xy,vec2(.40,.60))*.42)*mix(vec3(.06,.075,.12),vec3(.10,.16,.22),dayK);
+ float wide=(.05+.11*smoothstep(620.,280.,d))*(1.+.30*rough);
  float gl=smoothstep(.47,.8,n(p*vec2(.22,.5)+vec2(uT*.7,-uT*1.1))*.55+a*.25+b*.25);
  // Phased moon path (absent on new moon or when moon is below horizon)
  float mIllum=.5*(1.-cos(uMoonPhase*6.2831853));
  float mUp=smoothstep(0.,.10,wm.y)*mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
  float mAng=atan(v.x,-v.z)-atan(wm.x,-wm.z);
  float mRoad=exp(-pow(mAng/wide,2.));
- c+=vec3(.84,.86,.98)*mRoad*(gl*1.15+.20)*mUp;
+ c+=vec3(.84,.86,.98)*mRoad*(gl*1.15+.20)*mUp*(1.-.37*rough);
  // Sun path (fades cleanly as sun sets below horizon)
  float sUp=smoothstep(-.02,.08,ws.y)*(1.-cv*.88)*(1.-uBlack*.92);
  float sAng=atan(v.x,-v.z)-atan(ws.x,-ws.z);
  float sRoad=exp(-pow(sAng/(wide*1.35),2.));
  vec3 sPathCol=mix(vec3(.98,.58,.36),vec3(1.,.95,.82),smoothstep(.02,.30,se));
- c+=sPathCol*sRoad*(gl*1.2+.24)*sUp;
+ c+=sPathCol*sRoad*(gl*1.2+.24)*sUp*(1.-.37*rough);
  float off=coast(p.x)-p.y;
- float foam=(smoothstep(5.,0.,off)+smoothstep(2.2,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
+ float foam=(smoothstep(5.+rough*2.,0.,off)+smoothstep(2.2+rough*.7,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
+ float cap=chop.z*smoothstep(.69,.98,uWaterMotion.x)*smoothstep(13.,28.,off)*(1.-uWaterMotion.w);
+ c+=mix(vec3(.08,.095,.13),vec3(.25,.29,.32),dayK)*cap*.66;
  c=mix(c,mix(vec3(.48,.52,.68),vec3(.86,.90,.94),dayK),clamp(foam,0.,1.)*.75);
  // Fade into the actual dome before the camera clips the sea plane.
  vec3 waterAir=haze(c,d,w);
@@ -659,6 +665,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       bend();
       syncSkyUniforms(u, tod, W, t, fog);
+      waterMotion.update(W,t);
       u.uKeyDir.value.copy(ENV.key.dir);
       const cover = ENV.cloud.coverage;
       u.uScatter.value = ENV.key.shadowStrength * (ENV.key.shaftScale ?? 1) * smooth(.14,.46,cover) *

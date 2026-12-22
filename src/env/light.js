@@ -43,6 +43,15 @@ export const CLOUD_UV_SCALE = 1 / 38;
 export const CLOUD_GAP_STEP = 0.28;
 export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
 
+// The experimental landscape alone receives extra colour accents. Physical
+// key strength/geometry, weather response and cloud shadows remain shared.
+export const experimentDayGrade = map => map === 6 || map === 7;
+export function cloudOpticalDayWeight(env) {
+  if (env?.key?.body !== 'sun' || env.events?.length) return 0;
+  return smoothstep(.075,.32,env.sun?.dir?.y ?? env.key.dir?.y ?? 0) *
+    (1-smoothstep(.68,.84,env.cloud?.coverage ?? 0));
+}
+
 // Keep the dusk and moon direction/grade untouched while repairing high sun.
 export function highDayShaftWeight(env) {
   return env?.key?.body === 'sun' ? smoothstep(.28,.55,env.sun?.dir?.y ?? env.key.dir?.y ?? 0) : 0;
@@ -335,11 +344,36 @@ uniform vec4 uBeam, uAir;
 vec3 lampSample(vec3 rgb){
   return max(rgb-.28,0.)*(.1+.9*smoothstep(-.02,.1,rgb.r-rgb.b));
 }
-uniform float uCldOct, uHighSun, uMoonReach, uSunContrast;
+uniform float uCldOct, uHighSun, uMoonReach, uSunContrast, uCldOptics, uExperimentGrade;
+uniform vec2 uCldOrigin;
 
 ${GROUND_AIR_GLSL}
 uniform sampler2D uReceiverDepth;
 uniform bool uHasDepth;
+// Low-deck optical body from the visible-sky field (city_sea.js).
+// Use broad density and contour only, not noisy fine rim erosion. The
+// atlas is referenced to the world section origin, and advected by the
+// same wind-integrated offsets as the clouds. No screen-space patterns.
+float cloudOpticalFootprint(vec2 ground) {
+  float sy=clamp(uTerrainSun.z,0.,1.);
+  vec2 radial=uTerrainSun.xy;
+  vec2 plane=(ground-uCldOrigin)*${CLOUD_UV_SCALE}
+             +radial*(3.25/(.49+sy));
+  vec2 p=plane-uCldOff*2.1;
+  vec2 shear=vec2(.006,-.0035)*time;
+  float lift=smoothstep(.39,.76,cfNoise(p*.68+vec2(.004,-.002)*time))*smoothstep(.14,.58,uCldCov);
+  p+=radial*.40*lift*smoothstep(.02,.3,sy);
+  float oct=clamp(uCldOct+1.,2.,4.);
+  vec2 warp=vec2(cfFbm(p*1.46+3.5+shear,min(3.,uCldOct)),
+                 cfFbm(p*1.62-9.2-shear.yx,min(3.,uCldOct)))-.5;
+  vec2 q=p+warp*.18;
+  float base=cfFbm(q,oct),cells=cfFbm(q*3.6+warp*.21,oct);
+  float bodyCut=.566-.155*uCldCov;
+  float optical=.82*base+.18*cells+.05*lift;
+  float body=smoothstep(bodyCut-.115,bodyCut+.175,optical);
+  // Thin wisps barely interrupt diffuse sky; opaque cores remove the key.
+  return body*smoothstep(bodyCut-.06,bodyCut+.11,optical);
+}
 vec3 cloudTransmission(vec2 ground, float lit, float warmPixel, vec2 screen, float fade) {
   // Alpha-tested sprites and opaque meshes write depth. Terrain decals and
   // clear depth retain the plane intersection and sky rejection from main.
@@ -357,15 +391,19 @@ vec3 cloudTransmission(vec2 ground, float lit, float warmPixel, vec2 screen, flo
   }
   if (fade<=0.) return vec3(0.);
   vec2 uv = (ground + uCldKey) * ${CLOUD_UV_SCALE} - uCldOff;
-  float cloud=cfCloudDensity(uv, 0.0, uCldCov, vec2(1.0, 0.0), 0.0, uCldOct);
-  // Bright dirt and grass still receive shadows. Protect warm lamps at night.
+  // Bright dirt and grass still receive shadows; warm lamps retain
+  // their original nighttime protection. At full daylight skip the legacy
+  // fine cloud evaluator altogether to keep the receiver pass bounded.
   float litMask=mix(lit*.8, .22*warmPixel, uDay);
-  float occlusion=mix(cloud,smoothstep(.07,.79,cloud),uDay);
-  float highDay=smoothstep(.28,.55,uTerrainSun.z);
-  // A broken moving cloud should noticeably interrupt direct sunlight
-  // without crushing the diffuse skylight or painting a hard stencil.
-  occlusion=mix(occlusion,smoothstep(.15,.69,cloud),highDay*.72*(1.-smoothstep(.68,.84,uCldCov)));
-  return fade*(1.-litMask)*occlusion*vec3(1.,.91,.76);
+  float occlusion=0.;
+  if(uCldOptics<.999) {
+    float cloud=cfCloudDensity(uv,0.,uCldCov,vec2(1.,0.),0.,uCldOct);
+    occlusion=mix(cloud,smoothstep(.07,.79,cloud),uDay);
+    float highDay=smoothstep(.28,.55,uTerrainSun.z);
+    occlusion=mix(occlusion,smoothstep(.15,.69,cloud),highDay*.72*(1.-smoothstep(.68,.84,uCldCov)));
+  }
+  if(uCldOptics>.001) occlusion=mix(occlusion,cloudOpticalFootprint(ground),uCldOptics);
+  return fade*(1.-litMask)*occlusion*mix(vec3(1.,.91,.76),vec3(1.,.97,.92),uCldOptics);
 }
 `;
 
@@ -435,7 +473,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
     cloudProjX: 0,
     cloudProjZ: 0,
     shaftBase: 0,
-    dayContrast: 0,
+    dayContrast: 0, gradeContrast: 0, cloudOptics: 0,
   };
 
   const c = opts || {};
@@ -496,8 +534,10 @@ export function computeKeyLightState(env, opts = null, out = null) {
   const keyI = Math.max(0, key && Number.isFinite(key.intensity) ? key.intensity : 0);
   const dayContrast=outd ? clearSunContrast(env,wx) : 0;
   o.dayContrast=dayContrast;
-  // Keep the noon key natural cream, become honey-warm at low elevations.
-  const warmth=dayContrast*(1-smoothstep(.30,.63,dy));
+  o.gradeContrast=experimentDayGrade(mapId)?dayContrast:0;
+  // Keep physical sun/fill contrast shared; only the experiment gets an
+  // extra honey-warm source beyond the authored TOD colour.
+  const warmth=o.gradeContrast*(1-smoothstep(.30,.63,dy));
   o.color[1]*=1-.045*warmth;
   o.color[2]*=1-.17*warmth;
   if (outd) {
@@ -521,7 +561,15 @@ export function computeKeyLightState(env, opts = null, out = null) {
   const clSolid = 1 - smoothstep(0.72, 0.96, cov);
   const clBody = isMoon ? 0.26 : (0.45 + .11 * highDayShaftWeight(env) * (1-smoothstep(.68,.84,cov))) * (1 - .72 * mist);
   const clRain = 1 - rain * 0.75;
-  o.cloudShadowStrength = outd ? clBody * clClear * clSolid * clRain * handoverK : 0;
+  const legacyShadow=clBody * clClear * clSolid * clRain * handoverK;
+  o.cloudOptics=outd?cloudOpticalDayWeight(env):0;
+  // WX 'clear' is not literally cloudless (coverage .10); the visible sky
+  // still has sparse cumulus. Permit opaque bodies to interrupt direct
+  // light, while cloudless/overcast, mist/storm and night stay honest.
+  const sparse=smoothstep(.025,.28,cov);
+  const opticalShadow=(.22+.47*sparse)*smoothstep(.025,.105,cov)*clSolid*
+    (1-.84*mist)*(1-.80*rain)*handoverK;
+  o.cloudShadowStrength=outd ? legacyShadow+(opticalShadow-legacyShadow)*o.cloudOptics : 0;
 
   // Cloud shadow horizontal projection along key light direction (capped to avoid horizon stretch)
   const projScale = CLOUD_ALT / Math.max(0.25, dy);
@@ -585,7 +633,7 @@ export function createLightSystem() {
             hemi.color.setRGB(env.sky.zenith[0], env.sky.zenith[1], env.sky.zenith[2]);
           }
           // Skies supply cooler reflected fill; only the direct source gets amber.
-          const cool=state.dayContrast;
+          const cool=state.gradeContrast;
           if(cool>0 && Number.isFinite(hemi.color.r)){
             hemi.color.r*=1-.085*cool; hemi.color.g*=1-.025*cool;
             hemi.groundColor.r*=1-.08*cool;
@@ -655,7 +703,8 @@ export function createLightSystem() {
       // ENV already accounts for phase, altitude and weather attenuation.
       if (pu.uMoonReach) pu.uMoonReach.value = clamp01((env?.moon?.intensity ?? 0) / .58);
       if (pu.uHighSun) pu.uHighSun.value = outd && !hang ? daylightAdaptation(env) : 0;
-      if(pu.uSunContrast)pu.uSunContrast.value=outd&&!hang?state.dayContrast:0;
+      if(pu.uSunContrast)pu.uSunContrast.value=outd&&!hang?state.gradeContrast:0;
+      if(pu.uExperimentGrade)pu.uExperimentGrade.value=outd&&!hang&&experimentDayGrade(map)?1:0;
       if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
         Math.min(1,env.wx.mist+(moisture.state(map)?.climate.haze || 0)), env.wx.storm, env.wx.fog);
       if (pu.uBeam) pu.uBeam.value.set(0,0,0,0);
@@ -665,6 +714,13 @@ export function createLightSystem() {
       if (pu.uCldOff) pu.uCldOff.value.set(env.cloud.offsetX, env.cloud.offsetZ);
       if (pu.uCldOct) pu.uCldOct.value = octavesForTier(env.quality?.tier);
       if (pu.uCldKey) pu.uCldKey.value.set(state.cloudProjX, state.cloudProjZ);
+      if(pu.uCldOptics)pu.uCldOptics.value=on?state.cloudOptics:0;
+      if(pu.uCldOrigin){
+        // Section coordinates have artificial 1000-unit translations;
+        // remove those offsets, never receiver or camera movement.
+        const b=getMapEnv(map)?.bounds;
+        pu.uCldOrigin.value.set(b?Math.round((b.x0+b.x1)/2000)*1000:0,b?Math.round((b.z0+b.z1)/2000)*1000:0);
+      }
       if (pu.uCldCov) pu.uCldCov.value = env && env.cloud ? clamp01(env.cloud.coverage) : 0.1;
       if (pu.uGndY) pu.uGndY.value = Number.isFinite(el) ? el : 0;
       if (!on) return;

@@ -1,3 +1,4 @@
+import { baseDoorPosition } from '../base_interiors_layout.js';
 // Chapter gates are for a player choosing a road, never for loading a saved area.
 // The physical section graph is a set of branches leading back to WNCORE.
 const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6};
@@ -32,5 +33,6 @@ export function savedWorldPosition(q, loadedMap, {stationExit, cabinEntrance}) {
   if (q.map === 3) return null;
   if (q.room >= 0 && q.map === 5) return {x:cabinEntrance.x+.48,z:cabinEntrance.z};
   if (q.room >= 0 && q.map === 0) return {x:stationExit.x,z:stationExit.z};
+  if (q.room >= 0 && q.map === 7) return baseDoorPosition(q.building) || {x:6000,z:6020}; // legacy/invalid indoor save never strands at the shared room coordinate
   return {x:q.x,z:q.z};
 }

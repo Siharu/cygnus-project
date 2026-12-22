@@ -4,6 +4,7 @@
 // Pure ES module (no Three.js dependency). Adding a new map = adding one entry here.
 
 import { CABIN, CABIN_ENV } from '../station/rain_cabin.js';
+import { BASE_INTERIOR_ENV } from '../station/base_interiors_layout.js';
 
 export const VALID_CAMERAS = ['iso', 'persp'];
 export const VALID_BIOMES = ['meadow', 'forest', 'city', 'coast', 'road', 'station', 'cliff'];
@@ -389,7 +390,7 @@ export const MAP_ENV = {
   },
   7: {
     id: 7,
-    name: 'Abandoned military base',
+    name: 'Unmarked compound',
     skyYaw: 0,
     camera: 'iso',
     biome: 'station',
@@ -397,7 +398,7 @@ export const MAP_ENV = {
     debris: { kinds: ['leaf', 'grass', 'paper'], tint: [[.32,.34,.25],[.44,.45,.40]], density: .58 },
     windShelter: [],
     roofZones: [],
-    interiors: [],
+    interiors: BASE_INTERIOR_ENV,
     water: null,
     rainFloor: 0,
     groundWet: .72,

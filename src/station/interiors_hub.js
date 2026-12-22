@@ -8,6 +8,7 @@
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
 import { HUB } from './interiors_hub_layout.js';
+import { isBaseInterior } from './base_interiors_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
@@ -145,7 +146,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
-    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(id==='rain_cabin'?5:0, id), r.irx, r.irz, yard);
+    e.rig = buildInteriorMoodRig(T, g, getInteriorEnv(isBaseInterior(id)?7:id==='rain_cabin'?5:0, id), r.irx, r.irz, isBaseInterior(id)?null:yard);
   };
   const setSolids = id => {
     for (let k = sol.length - 1; k >= 0; k--) if (sol[k].interior) sol.splice(k, 1);

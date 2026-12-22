@@ -3,6 +3,7 @@
 // Coordinates are LOCAL to the interior origin: x runs toward the camera's right-down, z toward left-down, y is height.
 // item   k = sprite (assets/game/interior_hub/<k>.png)  x,z[,y]  flip = mirror  scale = per-prop multiplier  layer = floor|wall
 // glows  [kind, x, z, y, size, [r,g,b], opacity]   kind: lantern | mon | led
+import { BASE_INTERIORS } from './base_interiors_layout.js';
 export const HUB = {
  DEFS: {
   "cottage_s_floor": {"w":307,"h":176,"ax":0.5,"c":0.5511,"W":7.84},
@@ -83,6 +84,7 @@ export const HUB = {
   "ruin_p_hanging_vine": {"w":359,"h":477,"ax":0.5,"c":1.0,"W":3.583},
  },
  ROOMS: {
+  ...BASE_INTERIORS,
   "cottage": {
    name: "Operators’ cottage",
    partitions: [

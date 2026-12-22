@@ -4,6 +4,8 @@ import {loadLocations} from './locations.js';
 import {createExperimentGlass} from './experiment_glass.js';
 import {recessExperimentWindows} from './experiment_windows.js';
 import {createDayContactField,DAY_CONTACT_GLSL,DAY_SURFACE_GLSL} from './wet.js';
+import {baseDoorObjects} from './base_interiors_layout.js';
+import {isCanopyTree,canopyLightState,createCanopyShadowField,CANOPY_SHADOW_GLSL} from './day_canopy_shadow.js';
 
 export const BASE_ORIGIN=6000;
 export const BASE_BOUNDS={x0:5971,x1:6029,z0:5971,z1:6027};
@@ -44,6 +46,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   group.position.set(O,0,O);group.visible=false;
   const solids=[];
   const contact=createDayContactField(T,{x0:-60,z0:-60,x1:60,z1:60,width:384,height:384});
+  const canopy=createCanopyShadowField(T,{x0:-60,z0:-60,x1:60,z1:60,width:768,height:768});
   const collider=(x,z,rx,rz)=>{
     solids.push({x,z,rx,rz});
     // Light spills into gaps between props, but their bases remain grounded.
@@ -73,25 +76,23 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
     }
     return obj;
   };
-  // Low buildings to either side let the player discover the yard as they
-  // come through the gap, with the command post offset beyond the crossroads.
+  // Deliberate groups: guarded road, canvas quarters, cold mess and unloading bay.
   put('command_post',-9,-14);
   put('mess_hut',12,1,1);
-  put('ridge_tent',16,-15,1);
-  put('ridge_tent',21,-16,1);
+  put('ridge_tent',14,-15.3,1);
+  put('ridge_tent',20.6,-15.3,1);
   put('sandbags',-4,17,1);put('sandbags',4,17,1);
-  put('sandbags',-12,-7);put('sandbags',-9,-7);put('sandbags',-6,-7);
-  put('fuel_drums',16,5);put('fuel_drums',17,5);
-  put('fuel_drums',19,-8);
-  put('log_bench',-15,6);put('log_bench',-12,6);put('fire_ring',-13.5,4);
-  put('kit_lockers',-17,-9,1);put('camp_cot',21,-18,1);
-  // A separate stores shed and a half-cleared unloading area.
+  put('sandbags',-12.4,-7);put('sandbags',-5.6,-7);put('sandbags',-15.5,-8.5,1);
+  put('fuel_drums',15.8,5.8);put('fuel_drums',17.1,6.1);
+  put('fuel_drums',20.2,-9.7);
+  put('log_bench',-14.4,2.1);put('log_bench',-10,3.7);put('fire_ring',-12,2.2);
   put('mess_hut',-15,11,2,true,.78);
-  put('fuel_drums',-19,9);put('fuel_drums',-20,9.6);
-  put('sandbags',-20,12,1);put('sandbags',-20,14,1);
-  put('aid_chest',-18,8,1);put('munitions_case',-17,8,3);
-  put('kit_lockers',17,-3,2);put('munitions_case',18,-3,1);
-  put('sandbags',19,-6,1);put('sandbags',20,-7,2);
+  put('kit_lockers',-18.45,11.6,1);
+  put('fuel_drums',-19.2,9.9);put('fuel_drums',-20.5,10);
+  put('sandbags',-20.65,12.4,1);put('sandbags',-20.65,15.2,1);
+  put('aid_chest',-18.7,8.1,1);put('munitions_case',-20,8.1,3);
+  put('kit_lockers',17,-3.8,2);put('munitions_case',18.6,-3.8,1);
+  put('sandbags',20.4,-6.4);put('sandbags',17.25,-7.3);
   // A broken timber-and-wire perimeter. Rails stop at visible breaks;
   // the ground collider tracks the visible stretches, not a hidden gate.
   const rusty=new T.MeshStandardMaterial({color:0x42382c,roughness:.93});
@@ -99,11 +100,12 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   const box=(x,y,z,w,h,d,mat)=>{
     const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);group.add(m);return m;
   };
+  const fencePosts=new Set();
   const fence=(x,z,steps,dx,dz,skip=[])=>{
     for(let i=0;i<=steps;i++){
       const a=x+i*dx,b=z+i*dz,lean=(hash(97+i*31+x*7)-.5)*.24;
       if(skip.includes(i))continue;
-      box(a,.81,b,.18,1.62,.18,rusty).rotation.z=lean;
+      const postKey=a+','+b; if(!fencePosts.has(postKey)){fencePosts.add(postKey);box(a,.81,b,.18,1.62,.18,rusty).rotation.z=lean;}
       if(i===steps || skip.includes(i+1))continue;
       const mx=a+dx*.5,mz=b+dz*.5;
       for(const h of [.46,1.08]){
@@ -137,16 +139,18 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
     grassMap:{value:terrainAtlas('grass')},soilMap:{value:terrainAtlas('soil')},
     asphaltMap:{value:terrainAtlas('asphalt')},paveMap:{value:terrainAtlas('pave')}
   };
-  const u={...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0},
+  const u={...T.UniformsUtils.clone(T.UniformsLib.fog),...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0},
     dayRaw:{value:0},dayTwil:{value:0},dayBlack:{value:0},daySunY:{value:0},directDay:{value:0},dayLightDir:{value:new T.Vector2(.5,.5)},
-    uDayContact:{value:contact.texture},uDayContactRegion:{value:contact.region}};
+    uDayContact:{value:contact.texture},uDayContactRegion:{value:contact.region},
+    uCanopyShadow:{value:canopy.texture},uCanopyRegion:{value:canopy.bounds},uCanopyWeight:{value:0}};
   const ground=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),new T.ShaderMaterial({
-    uniforms:u,depthWrite:false,depthTest:false,
-    vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    uniforms:u,depthWrite:false,depthTest:false,fog:true,
+    vertexShader:'varying vec2 p;varying float yardDepth;void main(){p=position.xz;yardDepth=-(modelViewMatrix*vec4(position,1.)).z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`
 uniform sampler2D grassMap,soilMap,asphaltMap,paveMap;
+varying float yardDepth;uniform vec3 fogColor;uniform float fogDensity;
 uniform float wet,rain,time,day,flash,dayRaw,dayTwil,dayBlack,daySunY,directDay;uniform vec2 dayLightDir;varying vec2 p;
-${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}
+${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 // Atlas selection is world-locked and decorrelated by material.
@@ -182,8 +186,8 @@ void main(){
  vec2 tileCoord=p/7.;
  vec3 grass=groundTile(grassMap,tileCoord,1.)*vec3(.94,1.,.96);
  vec3 soil=groundTile(soilMap,tileCoord,7.)*vec3(.80,.85,.83);
- vec3 asphalt=groundTile(asphaltMap,tileCoord,13.)*1.10;
- vec3 pave=groundTile(paveMap,tileCoord,21.)*1.09;
+ vec3 asphalt=groundTile(asphaltMap,tileCoord,13.)*.98;
+ vec3 pave=groundTile(paveMap,tileCoord,21.)*1.00;
  float shoulder=(1.-smoothstep(4.72,6.2,edge))*smoothstep(3.65,4.5,edge);
  float exposed=smoothstep(.58,.74,field)*.52+shoulder*.70;
  vec3 vergeColor=mix(grass,soil,clamp(exposed,0.,1.));
@@ -191,6 +195,15 @@ void main(){
  vec3 worn=mix(soil,grass,.42+sh*.4);
  stone=mix(stone,worn,crumble*.75+wornPatch*.16);
  vec3 c=mix(vergeColor,stone,concrete);
+ float treads=(1.-smoothstep(.14,.43,abs(abs(q.x)-1.48)))*road*smoothstep(.24,.68,n(q*vec2(.37,.13)));
+ float silt=(1.-smoothstep(.13,.66,abs(abs(q.x)-4.20)))*concrete*smoothstep(.30,.67,n(q*.51+6.));
+ c*=1.-treads*.13;
+ c=mix(c,soil*.82,silt*.28);
+ float smudge=n(q*2.7+9.)*.65;
+ float stain=1.-smoothstep(.5,1.5,length((q-vec2(-19.6,9.8))*vec2(.65,1.3))+smudge);
+ stain=max(stain,1.-smoothstep(.5,1.6,length((q-vec2(16.4,6.0))*vec2(.75,1.15))+smudge));
+ float ash=1.-smoothstep(.44,1.8,length(q-vec2(-12.,2.2))+smudge);
+ c=mix(c,c*vec3(.57,.60,.61),max(stain,ash)*.31);
  c*=.91+.13*sh;
  float moss=smoothstep(.53,.72,n(q*.66+13.))*broken*apron;
  c=mix(c,grass*.85,moss*.36);
@@ -206,6 +219,7 @@ void main(){
    c*=1.+relief*dayK*directDay*(.07+.10*concrete);
    c*=1.-dayContact(p)*dayK*(.42+.10*directDay);
  }
+ c*=mix(vec3(1.),vec3(.54,.65,.72),canopyShade(p));
  float basin=n(q*vec2(.41,.23)+4.)*.69+sh*.31;
  float pool=wet*smoothstep(.57,.74,basin+drains*.13)*(.38+.62*concrete);
  float shore=smoothstep(.50,.67,basin)*wet;
@@ -214,8 +228,12 @@ void main(){
  vec3 water=mix(vec3(.073,.090,.093),vec3(.29,.315,.307),n(q*vec2(.29,.62)+time*.045)*.66+sh*.22)+(ring*.055*rain);
  c=mix(c*(1.-wet*.27-shore*.16),water,pool*.82);
  float verge=smoothstep(19.,42.,max(abs(q.x),abs(q.y)));
- c=mix(c,vec3(.096,.13,.136),verge*.62);
+ c*=1.-verge*.12;
  c*=mix(vec3(.36,.46,.59),vec3(1.),day);
+#ifdef USE_FOG
+ float airFade=1.-exp(-fogDensity*fogDensity*yardDepth*yardDepth);
+ c=mix(c,fogColor,max(airFade,verge*.64));
+#endif
  gl_FragColor=vec4(c+flash*.13,1.);
 }`}));
   ground.position.y=-.025;ground.renderOrder=-100;group.add(ground);
@@ -230,30 +248,46 @@ void main(){
     group.add(s);foliage.push(s);
     const large=height>2.6,span=height*img.width/img.height;
     contact.stamp(x,z,large?Math.max(.75,span*.22):Math.max(.35,span*.35),large?height*.16:Math.max(.35,height*.36),large?.64:.30);
-    if(/tree|sapling/.test(key)&&height>2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,height*.46,O+z),scale:s.scale,userData:{key,h:height,ax:.5,c:.5}});
+    if(isCanopyTree(key,height)){
+      const canopyGround=canopy.add(img,x,z,span,height*.96);
+      shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,height*.46,O+z),scale:s.scale,userData:{key,h:height,ax:.5,c:.5,groundShadowY:0,groundShadowC:.04,canopyGround,groundShadowWeight:0}});
+    }
   }
-  for(let i=0;i<280;i++){
-    const x=(hash(i*3+1)-.5)*87,z=(hash(i*3+2)-.5)*89;
-    if(Math.abs(x)<3.8 && z>12)continue;
-    const outer=Math.abs(x)>22||z<-20||z>24;
-    if(outer && i%3===0){plant(i%2?'fol_banyan_tree':'fol_round_canopy_tree',x,z,5+hash(i*53)*6);continue;}
-    if(yard(x,z)&& hash(i*77)>.17)continue;
-    if(solids.some(b=>Math.abs(x-b.x)<b.rx+.4&&Math.abs(z-b.z)<b.rz+.4))continue;
-    plant(i%4===0?'fol_marsh_reeds':i%5===0?'fol_fern_clump':'fol_tall_wild_grass',x,z,.24+hash(i+900)*1.02);
+  // Layered woodland and old drainage reclaim the cracked perimeter.
+  const entrances=[[-9,-7.3,1.65,1.35],[17.5,1,1.65,1.45],[-15,6.6,1.45,1.2],[-11.8,.9,.75,.8]];
+  const clearRoot=(x,z,r=.35)=>Math.abs(x)>4.45 && !entrances.some(([a,b,rx,rz])=>Math.abs(x-a)<rx+r&&Math.abs(z-b)<rz+r) && !solids.some(b=>Math.abs(x-b.x)<b.rx+r&&Math.abs(z-b.z)<b.rz+r);
+  const trunks=[];
+  const tree=(key,x,z,h)=>{
+    if(!clearRoot(x,z,.55)||trunks.some(p=>Math.hypot(x-p.x,z-p.z)<3.25))return;
+    plant(key,x,z,h);trunks.push({x,z});
+    if(x>=-29&&x<=29&&z>=-29&&z<=27)solids.push({x,z,rx:.34,rz:.34});
+  };
+  const herbs=(x,z,i,h=.3+.72*hash(i+900))=>{
+    if(!clearRoot(x,z,.35))return;
+    const k=i%13===0?'fol_low_wide_bush':i%7===0?'fol_fern_clump':i%4===0?'fol_marsh_reeds':'fol_tall_wild_grass';
+    plant(k,x,z,h);
+  };
+  for(let i=0;i<86;i++){
+    const side=i%2?1:-1,x=side*(25.1+hash(i+150)*17),z=-32+hash(i+880)*61;
+    if(z>17&&Math.abs(x)<28.5&&side>0)continue;
+    tree(i%7===0?'fol_banyan_tree':i%3===0?'fol_slim_canopy_tree':'fol_round_canopy_tree',x,z,4.4+hash(i+980)*5.8);
   }
-  // Self-seeded vegetation follows drainage and long-neglected slabs rather
-  // than an even scatter; keep the entry track and alleyways readable.
-  for(let i=0;i<135;i++){
-    const z=-19+hash(4100+i)*40, side=i%2 ? 1 : -1;
-    const verge=i%3!==0;
-    const x=side*(verge?4.8+hash(i+3190)*1.28:17+hash(i+3190)*4.2);
-    if(solids.some(b=>Math.abs(x-b.x)<b.rx+.35&&Math.abs(z-b.z)<b.rz+.35))continue;
-    const k=i%11===0?'fol_low_wide_bush':i%4===0?'fol_marsh_reeds':i%7===0?'fol_fern_clump':'fol_tall_wild_grass';
-    plant(k,x,z,.26+hash(i+722)*.88);
+  for(let i=0;i<37;i++){
+    const x=(hash(i+5200)-.5)*82,z=-21.8-hash(i+5400)*22;
+    tree(i%4===0?'fol_wide_branching_tree':'fol_round_canopy_tree',x,z,5.2+hash(i+5600)*6);
   }
-  for(let i=0;i<34;i++){
-    const z=-27+hash(i+880)*52,x=(i%2?1:-1)*(24+hash(i+150)*17);
-    plant(i%7===0?'fol_banyan_tree':i%3===0?'fol_slim_canopy_tree':'fol_round_canopy_tree',x,z,4.5+hash(i+980)*6);
+  for(let i=0;i<130;i++){
+    const x=(i%2?1:-1)*(21.3+hash(i*3+2)*13),z=-25+hash(i*3+1)*48;
+    herbs(x,z,i+9000,.42+hash(i+9300)*1.12);
+  }
+  for(let i=0;i<110;i++){
+    const z=-18.5+hash(4100+i)*37.5,side=i%2?1:-1;
+    const x=side*(i%3===0?17.2+hash(i+3190)*3.45:4.85+hash(i+3190)*1.32);
+    herbs(x,z,i+2100,.24+hash(i+722)*.66);
+  }
+  for(const [cx,cz] of [[-19,-16],[-19,-2],[9,-22],[21,9],[-20,16],[13,14]])for(let j=0;j<11;j++){
+    const i=Math.round((cx+30)*31+(cz+30)*7+j),x=cx+(hash(i+260)-.5)*4.4,z=cz+(hash(i+350)-.5)*5.4;
+    herbs(x,z,i,.28+hash(i+700)*.66);
   }
   // Rusted orange marker from the old base, no intact power or personnel.
   box(-2.7,1.2,16.1,.13,2.4,.13,rusty);
@@ -266,12 +300,12 @@ void main(){
   sc.add(group);progress(1,'The yard lies silent.');
   const objects=[
     {x:O,z:O+BACK_Z,n:'Return to the embankment',t:'f',to:6},
-    {x:O-9,z:O-7.6,n:'Command post',note:'The windows are dark. The old boards have swollen in their frames.'},
-    {x:O+8,z:O+1,n:'Mess hut',note:'Rain drips from the broken gutter onto the empty step.'},
-    {x:O-13.5,z:O+3,n:'Fire ring',note:'The ash is grey mud now.'},
+    ...baseDoorObjects(O),
+    {x:O-11.8,z:O+.9,n:'Fire ring',note:'The ash is grey mud now.'},
   ];
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
+    get canopyCasterCount(){return canopy.count;},
     setVisible(v){group.visible=v;for(const caster of shadowCasters)caster.visible=v;},
     renderReflections(renderer,camera){if(group.visible)glass.render(renderer,camera);},
     surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<19&&lz>-13&&lz<11?'paving':lx<6.2?'earth':'grass';},
@@ -295,11 +329,15 @@ void main(){
       u.directDay.value=Math.max(0,1-.80*(W.cloud??0)-.60*(W.rain??0));
       const dir=lighting?.dl?lighting.dl.position.clone().sub(lighting.dl.target.position):tod?.lightDir;
       if(dir)u.dayLightDir.value.set(dir.x,dir.z).normalize();
-      const light=.48+.44*u.day.value+.22*u.flash.value;
-      for(const s of foliage)s.material.color.setRGB(light*.89,light,light*1.01);
+      const keyDir=tod?.lightDir,cast=canopyLightState(tod,keyDir,W,lighting);
+      u.uCanopyWeight.value=cast.weight;
+      if(keyDir)canopy.update(keyDir,t,cast.weight);
+      for(const s of shadowCasters)if(s.userData.canopyGround)s.userData.groundShadowWeight=cast.blend;
+      const light=.33+.60*u.day.value+.22*u.flash.value;
+      for(const s of foliage)s.material.color.setRGB(light*.94,light*.98,light*1.02);
       // Light baked surfaces exactly like the native painted buildings. Dusk
       // warms the upper planes, rain cools the finish and night reduces value.
-      const l=.45+.56*(tod?.daylight??.75)+.18*(tod?.twilight??0)+.24*u.flash.value;
+      const l=.35+.57*(tod?.daylight??.75)*(1-.18*(W.cloud??0))+.12*(tod?.twilight??0)+.24*u.flash.value;
       const damp=1-.12*u.wet.value;
       for(const s of modelSprites)s.material.color.setRGB(l*damp*(1+.08*(tod?.twilight??0)),l*damp*.98,l*damp*(.96+.05*(W.cloud??0)));
     },

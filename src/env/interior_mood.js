@@ -12,6 +12,7 @@ import { windowView, fitGlass } from './window_view.js';
 // Pure math exports run in Node.js without Three.js.
 
 import { MAP_ENV, getInteriorEnv } from './maps_env.js';
+import { isBaseInterior } from '../station/base_interiors_layout.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -30,7 +31,7 @@ function mixRgb(a, b, t, out) {
 // Explicit inventory of added window-light cards for Siharu to replace with painted wall art later
 export const INTERIOR_ART_NOTES = (() => {
   const notes = [];
-  const list = (MAP_ENV[0] && MAP_ENV[0].interiors) || [];
+  const list = [...(MAP_ENV[0]?.interiors||[]), ...(MAP_ENV[7]?.interiors||[])];
   for (let i = 0; i < list.length; i++) {
     const room = list[i];
     const wins = room.windows || [];
@@ -1243,7 +1244,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
       }
 
       const id = env.interior.id;
-      const desc = getInteriorEnv(id==='rain_cabin'?5:0, id);
+      const desc = getInteriorEnv(isBaseInterior(id)?7:id==='rain_cabin'?5:0, id);
       const lx = player && Number.isFinite(player.x) ? player.x - IX : 0;
       const lz = player && Number.isFinite(player.z) ? player.z - IZ : 0;
       const doorRes = computeDoorwayOpenness(desc, lx, lz, _doorOut);

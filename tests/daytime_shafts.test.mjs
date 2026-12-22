@@ -54,7 +54,9 @@ test('day sun post rays require true sun opening and obey quality; no fake ortho
 test('high-day moving cloud shade gains contrast, not overcast, night or rain',()=>{
   const strength=env=>computeKeyLightState(env,{outd:true}).cloudShadowStrength;
   assert.ok(strength(frame())>strength(frame({sunY:.15})));
-  assert.equal(strength(frame({coverage:.1})),0);
+  assert.equal(strength(frame({coverage:0})),0);
+  assert.ok(strength(frame({coverage:.1}))>0,'sparse visible cumulus can cast shade');
+  assert.ok(strength(frame({coverage:.1}))<strength(frame({coverage:.62})));
   assert.equal(strength(frame({coverage:.98})),0);
   assert.equal(strength(frame({coverage:.88})),strength(frame({coverage:.88,sunY:.15})),
     'heavy overcast keeps previously authored shadow envelope');

@@ -9,7 +9,7 @@ export function highDaylight(sunY) {
   return sm(.31,.61,sunY);
 }
 
-export function daylightSpriteState(tod, env, wx, right) {
+export function daylightSpriteState(tod, env, wx, right, map=6) {
   const sunY=tod?.sunDir?.y ?? 0;
   const high=highDaylight(sunY);
   if(env?.key?.body!=='sun') return [0,0,0,0];
@@ -19,7 +19,7 @@ export function daylightSpriteState(tod, env, wx, right) {
   const direct=(1-.72*sm(.34,.95,cloud))*(1-.8*rain)*(1-black);
   // A warm side-light in open morning and afternoon, not in twilight or
   // storm. Keep the earlier high-sun response under diffuse clouds.
-  const low=env?.events?.length?0:sm(.14,.30,sunY)*(1-sm(.35,.70,cloud))*(1-sm(.05,.65,rain))*(1-black);
+  const low=(map!==6&&map!==7)||env?.events?.length?0:sm(.14,.30,sunY)*(1-sm(.35,.70,cloud))*(1-sm(.05,.65,rain))*(1-black);
   const gate=Math.max(high,low*.85);
   if(gate<=0)return [0,0,0,0];
   const dir=env.key.dir;
@@ -68,7 +68,7 @@ export function installDaylightSprite(material, profile, state, flip=false) {
 // and already bright highlights; the sampled scene already contains actual
 // structure and cloud shadow masks, so this lifts illuminated mids only.
 export const DAYLIGHT_ACCENT_GLSL = `
-if(uAir.x==2.){
+if(uAir.x==2. && uExperimentGrade>.5){
   float openDay=smoothstep(.31,.61,uTerrainSun.z)*uHighSun;
   if(openDay>.001){
     float coveredTerrain=1.;

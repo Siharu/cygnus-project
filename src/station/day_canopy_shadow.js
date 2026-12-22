@@ -7,6 +7,14 @@ const smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k);};
 export function canopySunWeight(y,cloud=0,rain=0,black=0) {
   return smooth(.065,.18,y)*(1-smooth(.53,.94,cloud))*(1-smooth(.08,.7,rain))*(1-clamp(black,0,1));
 }
+export const isCanopyTree=(key,h)=>/^fol_.*(?:tree|sapling)/.test(key)&&h>=1.35;
+// Blend owns the transition between legacy stencil and terrain field.
+export function canopyLightState(tod,dir,W={},options={}){
+  const blend=!tod||!dir||options?.shadows===false||options?.specialSky?0:
+    canopySunWeight(dir.y,W.cloud??0,W.rain??0,W.black??0);
+  const strength=clamp(tod?.shadowStrength??0,0,1);
+  return {blend,weight:blend*strength*(tod?.activeBody==='moon'?.55:1)};
+}
 export function canopyProjection(x,z,w,h,dir) {
   const horizontal=Math.hypot(dir.x,dir.z);
   if(horizontal<1e-5||dir.y<=0)return null;
@@ -24,11 +32,11 @@ export function createCanopyShadowField(T,region=CANOPY_REGION) {
   const bounds=new T.Vector4(x0,z0,1/(x1-x0),1/(z1-z0));
   const sx=width/(x1-x0),sz=height/(z1-z0),trees=[];
   let last=null,lastTime=-Infinity;
-  function add(image,x,z,w,h){
+  function add(image,x,z,w,h,flip=false){
     // Ignore horizon-only cards outside the playable region plus the maximum
     // projected length. Preserve original tree placements and sprite silhouettes.
-    if(x<x0-h*3.2-w||x>x1+h*3.2+w||z<z0-h*3.2-w||z>z1+h*3.2+w)return;
-    trees.push({image,x,z,w,h});
+    if(x<x0-h*3.2-w||x>x1+h*3.2+w||z<z0-h*3.2-w||z>z1+h*3.2+w)return false;
+    trees.push({image,x,z,w,h,flip});return true;
   }
   function update(dir,t,weight){
     if(weight<=.001||dir.y<=0){last=null;return;}
@@ -39,12 +47,13 @@ export function createCanopyShadowField(T,region=CANOPY_REGION) {
     for(const q of trees){
       const p=canopyProjection(q.x,q.z,q.w,q.h,dir);
       if(!p)continue;
-      c.setTransform(p[0]*sx,p[1]*sz,p[2]*sx,p[3]*sz,(p[4]-x0)*sx,(p[5]-z0)*sz);
+      const f=q.flip?-1:1, shift=q.flip?1:0;
+      c.setTransform(f*p[0]*sx,f*p[1]*sz,p[2]*sx,p[3]*sz,(p[4]+shift*p[0]-x0)*sx,(p[5]+shift*p[1]-z0)*sz);
       c.drawImage(q.image,0,0,1,1);
     }
     c.setTransform(1,0,0,1,0,0);texture.needsUpdate=true;
   }
-  return {texture,bounds,add,update};
+  return {texture,bounds,add,update,get count(){return trees.length;}};
 }
 export const CANOPY_SHADOW_GLSL=`
 uniform sampler2D uCanopyShadow;

@@ -31,13 +31,14 @@ try {
   const fog = new T.Color(zone.fog);
   scene.background = fog; scene.fog = new T.FogExp2(fog, zone.fogD);
   let clock = 10;
-  window.captureMap = ({ hour=12, rain=0, cloud=null, z=-155, x=5991, baseZ=5986, zoom=9 }={}) => {
+  window.captureMap = ({ hour=12, rain=0, cloud=null, z=-155, x=5991, baseZ=5986, zoom=9, wind=1, windAngle=-.6435011088 }={}) => {
     clock += 12;
     const cover=cloud??(rain>.1?.92:.16);
-    const W = { name:rain?'rain':cover>.4?'cloudy':'clear', rain, wet:rain, cloud:cover,
+    const W = { name:rain>.85?'storm':rain?'rain':cover>.4?'cloudy':'clear', rain, wet:rain, cloud:cover,
       sun:rain>.1?.35:cover>.4?.82:1, hemi:rain>.1?.77:1, mist:rain>.1?1.55:1,
-      fogW:rain>.1?.6:0, black:0, flash:0, wind:1, windNow:1, wdx:.8, wdz:-.6, amb:[1,1,1] };
+      fogW:rain>.1?.6:0, black:0, flash:0, wind, windNow:wind, wdx:Math.cos(windAngle), wdz:Math.sin(windAngle), amb:[1,1,1] };
     tod.setHour(hour);tod.update(0,W);
+    if(map===7){const look=tod.mapLook(7,W);fog.setHex(look.fogHex);scene.fog.color.copy(fog);scene.fog.density=look.fogD*(1+rain*.65);}
     let cam, P;
     if(map===6){
       cam=new T.PerspectiveCamera(57,width/height,.5,900);
@@ -66,7 +67,7 @@ try {
       if(u?.uMirrorReady || u?.uGlassReady) mirrors.push(u.uMirrorReady?.value ?? u.uGlassReady?.value);
     });
     return { image:ren.domElement.toDataURL('image/png'), map,hour,rain,cloud:cover,
-      mirrors, calls:ren.info.render.calls,glError:ren.getContext().getError() };
+      mirrors, wind, canopyCasters:zone.canopyCasterCount??0,calls:ren.info.render.calls,glError:ren.getContext().getError() };
   };
   window.mapProbeReady=true;
 } catch(e) {

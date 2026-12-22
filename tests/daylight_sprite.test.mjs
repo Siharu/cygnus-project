@@ -14,7 +14,8 @@ test('sprite sun shaping starts with open daylight, fades under rain/cloud and s
   const day=daylightSpriteState({sunDir:{y:.8}},env,clear,right);
   const cloud=daylightSpriteState({sunDir:{y:.8}},env,{cloud:.95,rain:.7,black:0},right);
   assert.equal(day[0],1); assert.equal(day[3],1);
-  assert.ok(daylightSpriteState({sunDir:{y:.25}},env,clear,right)[0]>0);
+  assert.ok(daylightSpriteState({sunDir:{y:.25}},env,clear,right,6)[0]>0);
+  assert.deepEqual(daylightSpriteState({sunDir:{y:.25}},env,clear,right,0),[0,0,0,0]);
   assert.equal(daylightSpriteState({sunDir:{y:.25}},{...env,events:[{}]},clear,right)[0],0); assert.equal(day[1],1); assert.equal(day[2],.6);
   assert.ok(cloud[1]<day[1]);
   assert.equal(daylightSpriteState({sunDir:{y:.8}},env,{cloud:.95,rain:1,black:1},right)[1],0);
@@ -41,9 +42,10 @@ test('additional atmospheric distance separation is midday-only and respects moo
   const tod=createDayNight({T});
   const wx={rain:0,black:0,cloud:.15,fogT:[.1,.15,.2]};
   tod.setHour(12);tod.moody=false;tod.update(0,wx);
-  const base=tod.mapLook(0,wx).fogD;
+  const base=tod.mapLook(6,wx).fogD, station=tod.mapLook(0,wx).fogD;
   tod.moody=true;tod.update(0,wx);
-  assert.ok(tod.mapLook(0,wx).fogD>base*1.2);
+  assert.ok(tod.mapLook(6,wx).fogD>base*1.2);
+  assert.equal(tod.mapLook(0,wx).fogD,station*1.2);
   for(const hour of [.5,18.8]){
     tod.setHour(hour);tod.moody=false;tod.update(0,wx);
     const plain=tod.mapLook(0,wx).fogD;
@@ -54,7 +56,7 @@ test('additional atmospheric distance separation is midday-only and respects moo
 
 
 test('high-sun accent excludes indoor and sky pixels and does not lift approved night or golden values',()=>{
-  assert.match(DAYLIGHT_ACCENT_GLSL,/if\(uAir\.x==2\.\)/);
+  assert.match(DAYLIGHT_ACCENT_GLSL,/if\(uAir\.x==2\. && uExperimentGrade>\.5\)/);
   assert.match(DAYLIGHT_ACCENT_GLSL,/smoothstep\(\.31,\.61,uTerrainSun\.z\)\*uHighSun/);
   assert.match(DAYLIGHT_ACCENT_GLSL,/1\.-smoothstep\(\.9975,\.99995,texture2D\(uReceiverDepth,u\)\.r\)/);
   assert.match(DAYLIGHT_ACCENT_GLSL,/smoothstep\(\.13,\.42,lumaDay\)\*\(1\.-smoothstep\(\.61,\.86,lumaDay\)\)/);

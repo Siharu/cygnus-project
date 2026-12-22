@@ -20,6 +20,15 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
   assert.ok(zone.spawnEnd.z > zone.bounds.z0 && zone.spawnEnd.z < zone.bounds.z0 + 15);
   assert.equal(zone.bounds.z0,OZ-265);
   assert.ok(zone.spawn.z > OZ);
+  assert.ok(groundY(11.5,-9)-.6<-.25);
+  const lone=zone.shadowCasters.find(s=>s.position.x===OX+11.5&&s.position.z===OZ-9);
+  assert.ok(lone&&lone.userData.canopyGround,'signature tree registered');
+  const trees=zone.shadowCasters.filter(s=>s.userData.canopyGround);
+  assert.equal(trees.length,zone.canopyCasterCount);
+  assert.ok(trees.length>=100);
+  assert.ok(trees.some(s=>s.userData.key==='fol_sapling'));
+  console.log('Map6 registered alpha casters:',trees.length,'of',zone.shadowCasters.length,'live proxies');
+
   zone.setVisible(true);
   let meshes=0, water=0;
   sc.traverse(o=>{

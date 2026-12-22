@@ -85,6 +85,7 @@ export function createSpriteShadows(T, sc) {
       if (extra && extra.length) {
         const ex = [];
         for (const s of extra) {
+          if (!s.visible || (s.userData?.groundShadowWeight||0)>=.995) continue;
           const d = (s.position.x - P.x) ** 2 + (s.position.z - P.z) ** 2;
           if (d < extraRange * extraRange) ex.push([d, s, false, true]);
         }
@@ -97,9 +98,9 @@ export function createSpriteShadows(T, sc) {
         const isBld = hit[2], q = s.userData, k = q.key || '';
         m.userData.caster=s; m.material.opacity=casterOpacity(s);
         if (m.material.map !== s.material.map) { const first = !m.material.map; m.material.map = s.material.map; if (first) m.material.needsUpdate = true; }
-        m.userData.anchor.value.set(q.ax ?? .5, q.c ?? .03);
+        m.userData.anchor.value.set(q.ax ?? .5, q.groundShadowC ?? q.c ?? .03);
         m.userData.swayAmt.value = /^fol_/.test(k) ? (/tree|sapling/.test(k) ? .012 : /bush|shrub|banana/.test(k) ? .022 : /creeping|fallen/.test(k) ? 0 : .036) : 0;
-        m.position.set(s.position.x, s.position.y + .03, s.position.z);
+        m.position.set(s.position.x, (q.groundShadowY ?? s.position.y) + .03, s.position.z);
         const baseZ = Math.abs(s.scale.y) * (isBld ? .74 : .90);
         m.userData._baseZ = baseZ;
         m.scale.set(s.scale.x, 1, baseZ * lm);

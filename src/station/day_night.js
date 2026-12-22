@@ -66,6 +66,8 @@ const MAP_LOOK = {
   4: { nightFog: 0x161c30, dayFog: 0x86acc4, twilFog: 0x6a5062, nightFogD: 0.0044, dayFogD: 0.0025, nightAmb: [0.50, 0.61, 0.74], dayAmb: [1.05, 1.04, 0.98], twilAmb: [0.90, 0.74, 0.75] },
   5: { nightFog: 0x122036, dayFog: 0x7492a8, twilFog: 0x544a60, nightFogD: 0.0102, dayFogD: 0.0058, nightAmb: [0.66, 0.75, 0.94], dayAmb: [1.02, 1.04, 1.00], twilAmb: [0.88, 0.76, 0.78] },
   6: { nightFog: 0x11182a, dayFog: 0x94b8d6, twilFog: 0x725264, nightFogD: 0.0040, dayFogD: 0.0020, nightAmb: [0.60, 0.66, 0.82], dayAmb: [1.58, 1.46, 1.22], twilAmb: [1.20, 0.92, 0.88] },
+  // The unmarked compound is sheltered by woodland; neutral wet slate haze, not Station 01's brighter profile.
+  7: { nightFog: 0x142127, dayFog: 0x87949b, twilFog: 0x53575b, nightFogD: 0.0165, dayFogD: 0.0105, nightAmb: [0.46,0.54,0.61], dayAmb: [0.98,1.0,1.03], twilAmb: [0.79,0.76,0.75] },
 };
 
 // Kept as a reference export for any external caller inspecting coarse lighting stops
@@ -435,7 +437,7 @@ export function createDayNight({ T, search } = {}) {
       const rain = WX ? (WX.rain || 0) : 0, black = WX ? (WX.black || 0) : 0;
       // Slightly more distance separation in sunlit outdoor air. Do not pile
       // on extra fog under rain or alter the accepted dusk/night palette.
-      if(TOD.moody)fogD*=1+.16*highDaylight(TOD.sunDir.y)*(1-.8*rain)*(1-black);
+      if(TOD.moody&&(mapId===6||mapId===7))fogD*=1+.16*highDaylight(TOD.sunDir.y)*(1-.8*rain)*(1-black);
       const dayFogT0 = lerp(0.54, 0.34, rain), dayFogT1 = lerp(0.64, 0.42, rain), dayFogT2 = lerp(0.75, 0.52, rain);
       const twilFogT0 = lerp(0.42, 0.26, rain), twilFogT1 = lerp(0.30, 0.22, rain), twilFogT2 = lerp(0.36, 0.28, rain);
       const f0 = lerp(nFogT[0] * wn + dayFogT0 * wd + twilFogT0 * wt, nFogT[0], black);
