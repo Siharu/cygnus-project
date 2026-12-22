@@ -14,7 +14,7 @@
 // Tweakables: the BEND and CLIMB constants (shader and JS read the same numbers), RW (road half-width), the rows below.
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
-import { createWet, WET_GLSL } from './wet.js';
+import { createWet, WET_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
 import { CABIN, buildRoadCabin, cabinClamp, cabinDeckContains, isCabinKeepClear } from './rain_cabin.js';
 
@@ -90,7 +90,7 @@ export async function buildRainRoad({ T, sc, IM, ren, enterCabin = () => {} }, p
   const ground = new T.Mesh(land, new T.ShaderMaterial({
     uniforms: { ...u, ...wx.uniforms, ...lit, uSky: { value: skyInv }, map: { value: gtex } },
     vertexShader: `${GLSL_H}varying vec3 w;varying float d;void main(){vec4 p=modelMatrix*vec4(position,1.);p.y+=gYg(position.x,position.z);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${GLSL_H}${LIGHT_GLSL}
+    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${GLSL_H}${LIGHT_GLSL}${DAY_SURFACE_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float cx=rXg(p.y),sd=p.x-cx,dx=abs(sd),rd=dx-${RW.toFixed(2)};
  // verge: deep wet green, mossy near the curb, darker down the valley wall
@@ -123,6 +123,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
    f=mat2(cos(an),-sin(an),sin(an),cos(an))*f;
    float leaf=step(h,.07+.3*smoothstep(.42,.7,fb(p*.5+31.)))*smoothstep(.42,.3,length(f*vec2(1.,2.1)))*(1.-smoothstep(30.,60.,d));
    c=mix(c,mix(vec3(.16,.105,.04),vec3(.1,.13,.05),fract(h*61.)),leaf*(road+curb)); }
+ c=dayMaterial(c,.65*surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y),1.-max(road,curb));
  c=wet(c,p,.12+.88*road,d,w.xz);
  // the rain sheen: the road mirrors the live sky
  vec3 V=normalize(cameraPosition-w);float gr=pow(1.-clamp(V.y,0.,1.),2.2);
@@ -157,7 +158,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
       side: T.DoubleSide,
       uniforms: { ...u, ...lit, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, rimc: { value: new T.Color().fromArray(rimc) }, sway: { value: sway }, ...windUniforms, hzm: { value: hz }, uNear: { value: near } },
       vertexShader: CARD_WIND_GLSL + 'attribute float shade;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=windCard();wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uT,uFlash,uRain,hzm,uNear;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${LIGHT_GLSL}
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uT,uFlash,uRain,hzm,uNear;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${LIGHT_GLSL}${DAY_SURFACE_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  if(uNear>.5&&d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
  vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.04,.03)*q.y*lift;
@@ -166,6 +167,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  vec3 dLit=mix(vec3(.68,.78,.84),vec3(1.12,1.10,1.02),mv);
  c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));
  if(over<.42)c+=mix(rimc*uMoonLight,vec3(.55,.52,.38),uDay+uTwil*.6)*rim*q.y*s*(.15+mv); // moonlit / sunlit rim on exposed leaf edges
+ c=dayMaterial(c,.65*surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y),1.);
  c+=(t.rgb*1.8+.02)*lampLight(wp);
  c*=uAmb;gl_FragColor=vec4(haze(c,d*hzm,wp),1.);}`,
     }));

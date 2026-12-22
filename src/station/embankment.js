@@ -2,6 +2,7 @@
 // Same low perspective shot and interface as rainroad.js. A scenic place: no story hooks.
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
+import { createDayContactField, DAY_CONTACT_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 
 export const OX = 5000, OZ = 5000;
 const SKY_YAW = Math.PI;
@@ -77,6 +78,10 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   progress(.1, 'Climbing the embankment…'); await wait();
   const grp = new T.Group(); grp.position.set(OX, 0, OZ); grp.visible = false;
 
+  // Static footprint shadow field for verge plants and trees. Local coordinates
+  // cover the walking corridor and river banks; no extra draw calls per plant.
+  const contact=createDayContactField(T,{x0:-110,z0:-340,x1:95,z1:65,width:512,height:768});
+
   // shared atmospheric sky dome (level horizon, facing -Z)
   const u = createSkyUniforms(T, {
     uRoadWet: { value: 0 },
@@ -85,6 +90,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
     uSky: { value: new T.Matrix3() },
     uLightW: { value: new T.Vector3(0.45, 0.35, -0.82) },
     uShStr: { value: 1 },
+    uDayContact:{value:contact.texture},uDayContactRegion:{value:contact.region},
   });
   const sky = createSky(T, u);
   sky.rotation.set(0, SKY_YAW, 0);
@@ -109,8 +115,9 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
     'attribute float road,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz;void main(){rd=road;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
+ float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  vec3 g=mix(vec3(.2,.43,.05),vec3(.52,.7,.09),fb(p*.07));g=mix(g,vec3(.66,.68,.16),smoothstep(.52,.75,fb(p*.19+4.))*.55);
  g*=1.+(n(p*vec2(11.,5.))-.5)*.55*fade+(n(p*2.3)-.5)*.22;
  g=mix(g,vec3(.17,.34,.06),smoothstep(.58,.72,fb(p*vec2(.028,.07)+13.))*smoothstep(14.,30.,a)*.75);
@@ -130,7 +137,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  vec3 gr=mix(vec3(.38,.31,.25),vec3(.60,.51,.40),fb(p*.8));
  gr*=1.+(grit-.5)*.46*fade+(fines-.5)*.24*fade;
  float stone=smoothstep(.63,.85,n(p*17.));
- float shade=smoothstep(.63,.85,n(p*17.+vec2(.31,.48)));
+ vec2 grainSun=normalize(uLightW.xz+vec2(.001,0.));
+ float shade=smoothstep(.63,.85,n(p*17.+mix(vec2(.31,.48),grainSun*.43,dayK*(1.-uDull))));
  gr+=vec3(.12,.11,.10)*(stone-shade)*micro*(1.-.72*rut);
  gr*=1.-(.10+.18*uRoadWet)*rut*fade-.09*uRoadWet;
  float edge=(fb(p*1.7)-.5)*1.35+.25*(grit-.5);
@@ -148,6 +156,14 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  float slopeLit=clamp(dot(N,normalize(uLightW)),0.,1.);
  float sh=smoothstep(.65,.12,slopeLit)*uShStr;
  c*=mix(vec3(1.06,1.,.90),vec3(.40,.48,.52),sh*(1.-onr));
+ // Clear daylight reveals the crowned gravel and distinct turf micro-relief.
+ // Only side-facing slopes receive extra contrast, not a blanket exposure boost.
+ float sideLight=clamp((slopeLit-max(.0,uLightW.y))*.50,-.32,.17);
+ if(dayK>.001){
+   c*=1.+sideLight*dayK*(1.-uDull)*(.65+.35*(1.-onr));
+   c=dayMaterial(c,dayK,1.-onr);
+   c*=1.-dayContact(p)*dayK*(.32+.12*(1.-uDull))*(1.-smoothstep(90.,180.,d));
+ }
  // Lone tree shadow cast away from the active light body, lengthening when low
  vec2 lHz=normalize(vec2(uLightW.x,uLightW.z)+vec2(1e-5,0.));
  vec2 shDir=-lHz;
@@ -268,12 +284,16 @@ void main(){
   const cards = (key, list, tint, sway, casts = false, mirror = false) => {
     const pos = [], uv = [], ix = [];
     list.forEach(([x, z, h, dy = -.12], i) => { const w = h * IM[key].width / IM[key].height, y = groundY(x, z) + dy, f = R() < .5 ? 1 : 0, b = i * 4;
+      if(y>-.25){const large=h>3;contact.stamp(x,z,large?Math.max(.8,w*.23):Math.max(.42,w*.4),large?h*.15:Math.max(.45,h*.34),large?.72:h>1.2?.50:.32);}
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z); uv.push(f, 0, 1 - f, 0, 1 - f, 1, f, 1); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     const m = new T.Mesh(g, mat(
       CARD_WIND_GLSL + 'varying vec2 q;varying vec3 w;varying float d;void main(){q=uv;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      `uniform sampler2D map;uniform vec3 tint;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}
+      `uniform sampler2D map;uniform vec3 tint;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_SURFACE_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.55*q.y);c+=vec3(.14,.11,.03)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
+ float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
+ c=dayMaterial(c,dayK,1.);
+ c*=1.-.13*dayK*(1.-smoothstep(.03,.45,q.y));
  gl_FragColor=vec4(floodplainMood(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w,1.),1.);}`,
       { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway }, ...windUniforms }, { side: T.DoubleSide }));
     m.frustumCulled = false; grp.add(m);
@@ -374,6 +394,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
     const sign=new T.Mesh(new T.PlaneGeometry(2.15,1.08),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}));
     const gx=gateX+5.75;sign.position.set(gx,groundY(gx,gateZ)+1.67,gateZ);grp.add(sign);
   }
+  contact.finish();
   sc.add(grp); progress(1, 'The country opens out.');
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };

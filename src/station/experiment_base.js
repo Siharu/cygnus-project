@@ -3,6 +3,7 @@
 import {loadLocations} from './locations.js';
 import {createExperimentGlass} from './experiment_glass.js';
 import {recessExperimentWindows} from './experiment_windows.js';
+import {createDayContactField,DAY_CONTACT_GLSL,DAY_SURFACE_GLSL} from './wet.js';
 
 export const BASE_ORIGIN=6000;
 export const BASE_BOUNDS={x0:5971,x1:6029,z0:5971,z1:6027};
@@ -42,7 +43,13 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   const modelSprites=[], shadowCasters=[];
   group.position.set(O,0,O);group.visible=false;
   const solids=[];
-  const collider=(x,z,rx,rz)=>solids.push({x,z,rx,rz});
+  const contact=createDayContactField(T,{x0:-60,z0:-60,x1:60,z1:60,width:384,height:384});
+  const collider=(x,z,rx,rz)=>{
+    solids.push({x,z,rx,rz});
+    // Light spills into gaps between props, but their bases remain grounded.
+    const large=Math.max(rx,rz)>2;
+    contact.stamp(x,z,rx+(large?1.9:.46),rz+(large?1.9:.46),large?.73:.62,true);
+  };
   const put=(key,x,z,turn=0,solid=true,scale=1)=>{
     const obj=source.model(key);obj.position.set(x,0,z);obj.rotation.y=turn*Math.PI/2;
     obj.scale.setScalar(scale);
@@ -130,13 +137,16 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
     grassMap:{value:terrainAtlas('grass')},soilMap:{value:terrainAtlas('soil')},
     asphaltMap:{value:terrainAtlas('asphalt')},paveMap:{value:terrainAtlas('pave')}
   };
-  const u={...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0}};
+  const u={...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0},
+    dayRaw:{value:0},dayTwil:{value:0},dayBlack:{value:0},daySunY:{value:0},directDay:{value:0},dayLightDir:{value:new T.Vector2(.5,.5)},
+    uDayContact:{value:contact.texture},uDayContactRegion:{value:contact.region}};
   const ground=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),new T.ShaderMaterial({
     uniforms:u,depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`
 uniform sampler2D grassMap,soilMap,asphaltMap,paveMap;
-uniform float wet,rain,time,day,flash;varying vec2 p;
+uniform float wet,rain,time,day,flash,dayRaw,dayTwil,dayBlack,daySunY,directDay;uniform vec2 dayLightDir;varying vec2 p;
+${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 // Atlas selection is world-locked and decorrelated by material.
@@ -186,6 +196,16 @@ void main(){
  c=mix(c,grass*.85,moss*.36);
  float drains=(1.-smoothstep(.09,.31,abs(abs(q.x)-4.58)))*smoothstep(.08,.31,abs(q.y+1.));
  c*=1.-drains*.24;
+ float dayK=surfaceDay(dayRaw,dayTwil,dayBlack,daySunY);
+ if(dayK>.001){
+   c=dayMaterial(c,dayK,1.-concrete);
+   // Tiny raised aggregate and paver grooves catch the actual horizontal key,
+   // rather than stamping hard white glints over every old tile.
+   vec2 slope=dayLightDir*.28;
+   float relief=n(q*5.8+slope)-n(q*5.8-slope);
+   c*=1.+relief*dayK*directDay*(.07+.10*concrete);
+   c*=1.-dayContact(p)*dayK*(.42+.10*directDay);
+ }
  float basin=n(q*vec2(.41,.23)+4.)*.69+sh*.31;
  float pool=wet*smoothstep(.57,.74,basin+drains*.13)*(.38+.62*concrete);
  float shore=smoothstep(.50,.67,basin)*wet;
@@ -208,6 +228,8 @@ void main(){
     const mat=new T.SpriteMaterial({map:tex,alphaTest:.48,transparent:false,color:0xa7b2a0});
     const s=new T.Sprite(mat);s.position.set(x,height*.46,z);s.scale.set(height*img.width/img.height,height,1);
     group.add(s);foliage.push(s);
+    const large=height>2.6,span=height*img.width/img.height;
+    contact.stamp(x,z,large?Math.max(.75,span*.22):Math.max(.35,span*.35),large?height*.16:Math.max(.35,height*.36),large?.64:.30);
     if(/tree|sapling/.test(key)&&height>2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,height*.46,O+z),scale:s.scale,userData:{key,h:height,ax:.5,c:.5}});
   }
   for(let i=0;i<280;i++){
@@ -239,6 +261,7 @@ void main(){
   sign.rotation.z=-.10;
   const board=box(-2.7,2.18,16.155,1.25,.55,.021,new T.MeshStandardMaterial({color:0x67533a,roughness:.96}));
   board.rotation.z=-.10;
+  contact.finish();
   glass.sources(ground,foliage,modelSprites);
   sc.add(group);progress(1,'The yard lies silent.');
   const objects=[
@@ -267,6 +290,11 @@ void main(){
       u.time.value=t;u.wet.value=W.wet??W.rain??0;u.rain.value=W.rain??0;
       u.day.value=(tod?.daylight??.75)*(1-.33*(W.cloud??0));
       u.flash.value=W.flash??0;
+      u.dayRaw.value=tod?.daylight??.75;u.dayTwil.value=tod?.twilight??0;u.dayBlack.value=W.black??0;
+      const solar=tod?.sunDir;u.daySunY.value=solar?(solar.y??solar[1])/(Math.hypot(solar.x??solar[0],solar.y??solar[1],solar.z??solar[2])||1):0;
+      u.directDay.value=Math.max(0,1-.80*(W.cloud??0)-.60*(W.rain??0));
+      const dir=lighting?.dl?lighting.dl.position.clone().sub(lighting.dl.target.position):tod?.lightDir;
+      if(dir)u.dayLightDir.value.set(dir.x,dir.z).normalize();
       const light=.48+.44*u.day.value+.22*u.flash.value;
       for(const s of foliage)s.material.color.setRGB(light*.89,light,light*1.01);
       // Light baked surfaces exactly like the native painted buildings. Dusk

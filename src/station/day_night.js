@@ -1,3 +1,4 @@
+import { highDaylight } from './daylight_sprite.js';
 // ===== DRIFTER — NATURAL DAY & NIGHT MODEL (EPHEMERIS, MOON PHASES, ATMOSPHERE) =====
 // Pure ES module (works with or without Three.js for unit tests).
 // Single source of truth for sunDir, moonDir, moonPhase, moonLight, day counter,
@@ -423,6 +424,9 @@ export function createDayNight({ T, search } = {}) {
       // Weather fog target stays overcast blue-grey in daylight and deep indigo at night; black rain overrides
       const nFogT = (WX && Array.isArray(WX.fogT)) ? WX.fogT : [0.094, 0.157, 0.212];
       const rain = WX ? (WX.rain || 0) : 0, black = WX ? (WX.black || 0) : 0;
+      // Slightly more distance separation in sunlit outdoor air. Do not pile
+      // on extra fog under rain or alter the accepted dusk/night palette.
+      if(TOD.moody)fogD*=1+.16*highDaylight(TOD.sunDir.y)*(1-.8*rain)*(1-black);
       const dayFogT0 = lerp(0.54, 0.34, rain), dayFogT1 = lerp(0.64, 0.42, rain), dayFogT2 = lerp(0.75, 0.52, rain);
       const twilFogT0 = lerp(0.42, 0.26, rain), twilFogT1 = lerp(0.30, 0.22, rain), twilFogT2 = lerp(0.36, 0.28, rain);
       const f0 = lerp(nFogT[0] * wn + dayFogT0 * wd + twilFogT0 * wt, nFogT[0], black);

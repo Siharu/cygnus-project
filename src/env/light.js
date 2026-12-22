@@ -6,7 +6,7 @@
 // Pure ES module with no Three.js import.
 
 import { GROUND_AIR_GLSL } from './ground_air.js';
-import { CLOUD_FIELD_GLSL, octavesForTier } from './cloud_field.js';
+import { CLOUD_FIELD_GLSL, cloudProjectUV, octavesForTier } from './cloud_field.js';
 import { moisture } from './moisture.js';
 import { getMapEnv } from './maps_env.js';
 import { shaftAim, shaftAimOrtho } from '../station/atmos_fx.js';
@@ -28,6 +28,23 @@ export const CLOUD_ALT = 18;
 export const CLOUD_UV_SCALE = 1 / 38;
 export const CLOUD_GAP_STEP = 0.28;
 export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
+
+// Keep the dusk and moon direction/grade untouched while repairing high sun.
+export function highDayShaftWeight(env) {
+  return env?.key?.body === 'sun' ? smoothstep(.28,.55,env.sun?.dir?.y ?? env.key.dir?.y ?? 0) : 0;
+}
+
+// Actual source direction in the same curved-shell base density field as
+// the shared sky. Unlike a bright framebuffer pixel, this cannot create a
+// ray from a sunlit building, pavement or a cloudless sky.
+export function skyCloudGap(env, t) {
+  const coverage = clamp01(env?.cloud?.coverage ?? 0);
+  if (coverage <= CLEAR_SKY_CLOUD_FLOOR || coverage >= .96 || !env?.key?.dir || typeof env.cloud.density !== 'function') return 0;
+  const d = env.key.dir;
+  if (d.y <= .01) return 0;
+  const [u,v] = cloudProjectUV(d.x,d.y,d.z);
+  return cloudGapAt(env.cloud.density,u,v,t,d.x,d.z,.18);
+}
 
 // Central weather response. No map IDs: any camera using the game post pass
 // inherits the same response. The room system owns indoor exposure.
@@ -257,12 +274,21 @@ if (uAir.x > .5) {
     float reach=min(1.,.58/max(.001,length(axis)));
     float energy=0.;
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    float highDay=smoothstep(.28,.55,uTerrainSun.z);
     for(int i=0;i<16;i++){
       float f=(float(i)+jitter)/16.;
       vec2 tap=u+axis*(f*reach);
       if(tap.y>1. || tap.x<0. || tap.x>1.) break;
       vec3 source=texture2D(t,tap).rgb;
       float gap=smoothstep(.58,.94,min(source.r,source.g));
+      // A bright surface isn't a directional light source. Reject opaque
+      // geometry, the horizon and foreground in high daylight. Actual
+      // cloud contours modulate the remaining screen taps.
+      if(highDay>.001){
+        float skySource=(uHasDepth && texture2D(uReceiverDepth,tap).r<.99995)?0.:1.;
+        skySource*=smoothstep(.54,.73,tap.y);
+        gap*=mix(1.,skySource,highDay);
+      }
       energy+=gap*(1.-f)*smoothstep(.48,.78,tap.y);
     }
     vec3 sun=mix(vec3(1.,.94,.8),vec3(1.,.63,.3),uBeam.w);
@@ -306,6 +332,10 @@ vec3 cloudTransmission(vec2 ground, float lit, float warmPixel, vec2 screen, flo
   // Bright dirt and grass still receive shadows. Protect warm lamps at night.
   float litMask=mix(lit*.8, .22*warmPixel, uDay);
   float occlusion=mix(cloud,smoothstep(.07,.79,cloud),uDay);
+  float highDay=smoothstep(.28,.55,uTerrainSun.z);
+  // A broken moving cloud should noticeably interrupt direct sunlight
+  // without crushing the diffuse skylight or painting a hard stencil.
+  occlusion=mix(occlusion,smoothstep(.15,.69,cloud),highDay*.72*(1.-smoothstep(.68,.84,uCldCov)));
   return fade*(1.-litMask)*occlusion*vec3(1.,.91,.76);
 }
 `;
@@ -330,11 +360,14 @@ export function sampleCloudGap(env, worldX, worldZ, t = 0) {
   const u0 = (worldX + dir.x * CLOUD_ALT * invY) * CLOUD_UV_SCALE;
   const v0 = (worldZ + dir.z * CLOUD_ALT * invY) * CLOUD_UV_SCALE;
 
-  // Align sample stencil along & across horizontal key direction
-  const hl = Math.hypot(dir.x, dir.z);
-  const kx = hl > 1e-5 ? dir.x / hl : 1;
-  const kz = hl > 1e-5 ? dir.z / hl : 0;
-  const s = CLOUD_GAP_STEP;
+  return cloudGapAt(densityFn,u0,v0,t,dir.x,dir.z,CLOUD_GAP_STEP);
+}
+
+function cloudGapAt(densityFn,u0,v0,t,dx,dz,s) {
+  // Align the fixed-size stencil along & across horizontal key direction.
+  const hl = Math.hypot(dx, dz);
+  const kx = hl > 1e-5 ? dx / hl : 1;
+  const kz = hl > 1e-5 ? dz / hl : 0;
 
   const d0 = clamp01(densityFn(u0, v0, t));
   const dFwd = clamp01(densityFn(u0 + kx * s, v0 + kz * s, t));
@@ -450,7 +483,7 @@ export function computeKeyLightState(env, opts = null, out = null) {
   // Cloud shadow strength & key-projected offset (zero in clear sky, zero at handover, fades in solid overcast)
   const clClear = smoothstep(CLEAR_SKY_CLOUD_FLOOR, 0.28, cov);
   const clSolid = 1 - smoothstep(0.72, 0.96, cov);
-  const clBody = isMoon ? 0.26 : 0.45 * (1 - .72 * mist);
+  const clBody = isMoon ? 0.26 : (0.45 + .11 * highDayShaftWeight(env) * (1-smoothstep(.68,.84,cov))) * (1 - .72 * mist);
   const clRain = 1 - rain * 0.75;
   o.cloudShadowStrength = outd ? clBody * clClear * clSolid * clRain * handoverK : 0;
 
@@ -486,10 +519,12 @@ export function computeKeyLightState(env, opts = null, out = null) {
   return o;
 }
 
-function shaftOpacity(q, t, base, front, gap) {
+function shaftOpacity(q, t, base, front, gap, dayWeight=0, shaftQuality=1) {
   // Lift partial openings, preserving zero energy at uniform cover and clear sky.
   const pulse = 0.82 + 0.18 * Math.sin(t * 0.5 + q.ph);
-  return Math.min(0.26, q.b * 6.2 * pulse * base * front * Math.sqrt(gap));
+  const legacy=Math.min(0.26, q.b * 6.2 * pulse * base * front * Math.sqrt(gap));
+  const daylight=Math.min(.12, q.b*5.2*base*front*smoothstep(.10,.80,gap))*clamp01(shaftQuality);
+  return legacy+(daylight-legacy)*dayWeight;
 }
 
 export function createLightSystem() {
@@ -553,7 +588,7 @@ export function createLightSystem() {
      * Updates post-shader ground cloud shadow uniforms for BOTH ortho (maps 0-2) and persp (maps 3-6).
      * Call AFTER aim() so camera matrices are current-frame.
      */
-    updatePostCloud({ lights, player, env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt }) {
+    updatePostCloud({ lights, player, env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt, shaftQuality = 1 }) {
       if (!pu || !cam) return;
       const per = (view > 0 || cam.isPerspectiveCamera === true) && !hang;
       if (pu.uRoadLights) {
@@ -602,7 +637,12 @@ export function createLightSystem() {
           if (beam.w > .15) {
             const x = .5 + .5 * beam.x / beam.w, y = .5 + .5 * beam.y / beam.w;
             const fade = 1 - smoothstep(.5,1.1,Math.hypot(x-.5,y-.5));
-            beam.set(x,y,state.shaftBase * fade * pu.uDay.value,state.keyWarmth);
+            const highDay=highDayShaftWeight(env);
+            const quality=octavesForTier(env.quality?.tier)>1?clamp01(shaftQuality):0;
+            const source=highDay>0 && quality>0 ? skyCloudGap(env) : 0;
+            // Only the real open cloud edge may emit a daytime screen ray.
+            const gate=1-highDay+highDay*source*quality;
+            beam.set(x,y,state.shaftBase * fade * pu.uDay.value * gate,state.keyWarmth);
           } else beam.set(0,0,0,0);
         }
       } else if (cdir && cpt) {
@@ -614,7 +654,7 @@ export function createLightSystem() {
           const dy=e[4]*d.x+e[5]*d.y+e[6]*d.z;
           const aspect=(cam.right-cam.left)/(cam.top-cam.bottom);
           pu.uBeam.value.set(.5+4*dx/aspect,.5+4*dy,
-            state.shaftBase*pu.uDay.value*smoothstep(.05,.5,dy),state.keyWarmth);
+            state.shaftBase*pu.uDay.value*smoothstep(.05,.5,dy)*(1-highDayShaftWeight(env)),state.keyWarmth);
         }
         cam.getWorldDirection(cdir);
         const gp = (nx, ny, o) => {
@@ -632,11 +672,14 @@ export function createLightSystem() {
      * Updates all light shafts (persp maps 3-6 via shaftAim, iso maps 0-2 via shaftAimOrtho).
      * Every shaft is modulated by sampleCloudGap(ENV, x, z, t) -> zero shafts in clear sky or solid cloud.
      */
-    updateShafts(dt, t, { env, outd, view, map, cam, pv, P, zn, SHAFT, NATM, cdir }) {
+    updateShafts(dt, t, { env, outd, view, map, cam, pv, P, zn, SHAFT, NATM, cdir, shaftQuality=1 }) {
       if (!SHAFT || !SHAFT.length) return;
       // Ground gaps cannot tell whether the visible moon has a cloud edge.
       // In sky views let the dome alone scatter moonlight through its banks.
       const base = view > 0 && env.key?.body === "moon" ? 0 : state.shaftBase;
+      const dayWeight=highDayShaftWeight(env);
+      const quality=clamp01(shaftQuality);
+      const limit=1.15-.52*dayWeight;
       const lx = state.dir.x, ly = state.dir.y, lz = state.dir.z;
       const sr = state.shaftColor[0], sg = state.shaftColor[1], sb = state.shaftColor[2];
       const ce = cam.matrixWorld.elements;
@@ -688,17 +731,18 @@ export function createLightSystem() {
           q.s.material.color.setRGB(sr, sg, sb);
           q.s.material.rotation = A.ang;
           const gap = (A.ok && base > 0.001) ? sampleCloudGap(env, sp.x, sp.z, t) : 0;
-          q.s.material.opacity = A.ok ? shaftOpacity(q, t, base, A.front, gap) : 0;
+          q.s.material.opacity = A.ok ? shaftOpacity(q, t, base, A.front, gap, dayWeight, quality) : 0;
           totalOpacity += q.s.material.opacity;
         }
         // Additive sprites converge at the key. Limit their combined energy
         // when mist opens many gaps at once, independently of quality preset.
-        if (totalOpacity > 1.15) {
-          for (let i = 0; i < NATM; i++) SHAFT[i].s.material.opacity *= 1.15 / totalOpacity;
+        if(totalOpacity>limit){
+          for(let i=0;i<NATM;i++)SHAFT[i].s.material.opacity*=limit/totalOpacity;
         }
       } else {
         // Isometric / orthographic maps (0-2): project ENV.key.dir into screen space via shaftAimOrtho
         const A = shaftAimOrtho(_shA, ce, lx, ly, lz);
+        let totalOpacity=0;
         for (let i = 0; i < SHAFT.length; i++) {
           const q = SHAFT[i];
           if (!q.s.visible) continue;
@@ -719,8 +763,14 @@ export function createLightSystem() {
             q.s.material.opacity = 0;
           } else {
             const gap = sampleCloudGap(env, sp.x, sp.z, t);
-            q.s.material.opacity = shaftOpacity(q, t, base, A.front, gap);
+            q.s.material.opacity = shaftOpacity(q, t, base, A.front, gap, dayWeight, quality);
           }
+          totalOpacity+=q.s.material.opacity;
+        }
+        if(dayWeight>0 && totalOpacity>limit){
+          // Existing night ortho beams were uncapped; transition smoothly.
+          const scale=1-dayWeight+dayWeight*limit/totalOpacity;
+          for(const q of SHAFT)q.s.material.opacity*=scale;
         }
       }
     },

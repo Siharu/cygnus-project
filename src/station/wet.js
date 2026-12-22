@@ -88,6 +88,53 @@ vec3 wet(vec3 c,vec2 p,float pooling,float dist,vec2 worldXZ){
 `;
 export const WET_GLSL = `uniform float uWet,uPour,uClock;` + GROUND_AIR_GLSL + CORE;
 
+// Static local contact field: rasterize only tiny placement footprints once at
+// map build. Daylight surfaces can sample a single red channel instead of a
+// per-pixel loop over hundreds of props. This never changes rain/shelter maps.
+export function createDayContactField(T,{x0,z0,x1,z1,width=256,height=256}){
+  const data=new Uint8Array(width*height),sx=width/(x1-x0),sz=height/(z1-z0);
+  const texture=new T.DataTexture(data,width,height,T.RedFormat);
+  texture.magFilter=texture.minFilter=T.LinearFilter;
+  texture.unpackAlignment=1;texture.generateMipmaps=false;
+  const region=new T.Vector4(x0,z0,1/(x1-x0),1/(z1-z0));
+  function stamp(x,z,rx,rz,strength=.5,box=false){
+    if(!(rx>0&&rz>0&&strength>0))return;
+    // Centre of each texel, with maximum blending so dense grass cannot blacken the road.
+    const left=Math.max(0,Math.ceil((x-rx-x0)*sx-.5)),right=Math.min(width-1,Math.floor((x+rx-x0)*sx-.5));
+    const top=Math.max(0,Math.ceil((z-rz-z0)*sz-.5)),bottom=Math.min(height-1,Math.floor((z+rz-z0)*sz-.5));
+    for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+      const dx=Math.abs(x0+(i+.5)/sx-x)/rx,dz=Math.abs(z0+(j+.5)/sz-z)/rz;
+      const d=box?Math.max(dx,dz):Math.hypot(dx,dz);
+      if(d>=1)continue;
+      const f=1-d*d*(3-2*d),k=j*width+i;
+      data[k]=Math.max(data[k],Math.round(255*Math.min(1,strength)*f));
+    }
+  }
+  return {texture,region,stamp,finish(){texture.needsUpdate=true;}};
+}
+
+export const DAY_CONTACT_GLSL=`
+uniform sampler2D uDayContact;
+uniform vec4 uDayContactRegion;
+float dayContact(vec2 p){
+  vec2 uv=(p-uDayContactRegion.xy)*uDayContactRegion.zw;
+  if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 0.;
+  return texture2D(uDayContact,uv).r;
+}
+`;
+export const DAY_SURFACE_GLSL=`
+// Exactly zero in dark/dawn/dusk; ease in to stronger definition only in full daylight.
+float surfaceDay(float day,float twil,float black,float sunY){
+  return smoothstep(.48,.88,day)*(1.-smoothstep(.18,.78,twil))*(1.-clamp(black,0.,1.))*smoothstep(.31,.61,sunY);
+}
+vec3 dayMaterial(vec3 c,float amount,float vegetation){
+  float l=dot(c,vec3(.30,.59,.11));
+  vec3 subdued=mix(vec3(l)*vec3(1.01,1.02,.91),c,.76);
+  vec3 soil=mix(c,vec3(l)*vec3(1.025,1.,.95),.09);
+  return mix(c,mix(soil,subdued,clamp(vegetation,0.,1.)),amount);
+}
+`;
+
 export function createWet(T) {
   const emptyC = document.createElement('canvas'); emptyC.width = emptyC.height = 1;
   const emptyTex = new T.CanvasTexture(emptyC);

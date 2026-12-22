@@ -31,10 +31,11 @@ try {
   const fog = new T.Color(zone.fog);
   scene.background = fog; scene.fog = new T.FogExp2(fog, zone.fogD);
   let clock = 10;
-  window.captureMap = ({ hour=12, rain=0, z=-155, x=5991, baseZ=5986, zoom=9 }={}) => {
+  window.captureMap = ({ hour=12, rain=0, cloud=null, z=-155, x=5991, baseZ=5986, zoom=9 }={}) => {
     clock += 12;
-    const W = { name:rain?'rain':'clear', rain, wet:rain, cloud:rain>.1?.92:.16,
-      sun:rain>.1?.35:1, hemi:rain>.1?.77:1, mist:rain>.1?1.55:1,
+    const cover=cloud??(rain>.1?.92:.16);
+    const W = { name:rain?'rain':cover>.4?'cloudy':'clear', rain, wet:rain, cloud:cover,
+      sun:rain>.1?.35:cover>.4?.82:1, hemi:rain>.1?.77:1, mist:rain>.1?1.55:1,
       fogW:rain>.1?.6:0, black:0, flash:0, wind:1, windNow:1, wdx:.8, wdz:-.6, amb:[1,1,1] };
     tod.setHour(hour);tod.update(0,W);
     let cam, P;
@@ -64,7 +65,7 @@ try {
       const u=o.material?.uniforms;
       if(u?.uMirrorReady || u?.uGlassReady) mirrors.push(u.uMirrorReady?.value ?? u.uGlassReady?.value);
     });
-    return { image:ren.domElement.toDataURL('image/png'), map,hour,rain,
+    return { image:ren.domElement.toDataURL('image/png'), map,hour,rain,cloud:cover,
       mirrors, calls:ren.info.render.calls,glError:ren.getContext().getError() };
   };
   window.mapProbeReady=true;

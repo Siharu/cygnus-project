@@ -13,7 +13,7 @@
 // for the ground, and the four-frame grass_* strips for the animated grass. Foliage sways with the same vertex wind
 // the overlook uses; the grass also steps through its wind frames.
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
-import { createWet, WET_GLSL } from './wet.js';
+import { createWet, WET_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
 import { windUniforms, GUST_GLSL, CARD_WIND_GLSL } from './wind.js';
 
@@ -76,7 +76,7 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   { const p = land.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hill(p.getX(i), p.getZ(i))); }
   const ground = new T.Mesh(land, new T.ShaderMaterial({
     uniforms: { ...u, ...wx.uniforms, ...moonS.uniforms, uSky: { value: skyInv }, map: { value: gtex } }, vertexShader: vs,
-    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${MOON_GLSL}
+    fragmentShader: `uniform sampler2D map;uniform float uT,uFlash,uRain;uniform vec3 uFog;varying vec3 w;varying float d;${SKY_GLSL}${WET_GLSL}${HAZE}${MOON_GLSL}${DAY_SURFACE_GLSL}
 float halfW(float z){return 40.+7.*sin(z*.045+1.)+4.*sin(z*.13);}
 float zFront(float x){return -110.-5.*sin(x*.06+.5)-3.*sin(x*.17);}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
@@ -90,6 +90,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  float tr=smoothstep(wide,wide*.35,abs(p.x-tx))*mix(.22,1.,smoothstep(-5.,-105.,p.y))*(.65+.35*n(p*.9));
  vec3 pathCol=mix(vec3(.19,.15,.11),vec3(.36,.28,.20),uDay)*(.75+.5*n(p*2.6));
  c=mix(c,pathCol,tr*.85);
+ c=dayMaterial(c,surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y)*.65,1.-tr);
  c=wet(c,p,.15+.85*clamp(tr*1.4,0.,1.),d,w.xz);   // water stands on the worn path, much less in the turf
  float vis=mix(.65,moonVis(w),uMoon);
  vec3 nLit=mix(vec3(.42,.52,.68)*mix(.80,1.05,uMoonLight),vec3(1.15,1.35,1.78)*mix(.72,1.08,uMoonLight),vis);
@@ -115,8 +116,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
       side: T.DoubleSide,
       uniforms: { ...u, ...moonS.uniforms, uSky: { value: skyInv }, uAmb: wx.uniforms.uAmb, uHaze: wx.uniforms.uHaze, map: { value: texOf(key) }, tint: { value: new T.Color().fromArray(tint) }, lift: { value: lift }, rim: { value: rim }, sway: { value: sway }, ...windUniforms },
       vertexShader: CARD_WIND_GLSL + 'attribute float shade;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=windCard();wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uFlash,uRain;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${MOON_GLSL}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.42,.40,.30),uDay+uTwil*.6)*rim*q.y*s;float mv=mix(.65,moonVis(wp+uShDir*.55),uMoon);vec3 nLit=mix(vec3(.50,.60,.74)*mix(.80,1.05,uMoonLight),vec3(1.04,1.16,1.38)*mix(.74,1.08,uMoonLight),mv);vec3 dLit=mix(vec3(.78,.84,.88),vec3(1.18,1.15,1.02),mv);c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));c*=uAmb;gl_FragColor=vec4(haze(c,d,wp),1.);}`,
+      fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uFlash,uRain;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${MOON_GLSL}${DAY_SURFACE_GLSL}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.42,.40,.30),uDay+uTwil*.6)*rim*q.y*s;float mv=mix(.65,moonVis(wp+uShDir*.55),uMoon);vec3 nLit=mix(vec3(.50,.60,.74)*mix(.80,1.05,uMoonLight),vec3(1.04,1.16,1.38)*mix(.74,1.08,uMoonLight),mv);vec3 dLit=mix(vec3(.78,.84,.88),vec3(1.18,1.15,1.02),mv);c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));c*=uAmb;c=dayMaterial(c,.65*surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y),${key.startsWith('rok_')?'0.':'1.'});gl_FragColor=vec4(haze(c,d,wp),1.);}`,
     }));
     m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
   };

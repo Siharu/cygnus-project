@@ -211,6 +211,9 @@ void main() {
   float lowK   = smoothstep(-0.11, 0.03, se) * (1.0 - smoothstep(0.08, 0.32, se));
   float goldK  = smoothstep(0.01, 0.12, se) * (1.0 - smoothstep(0.20, 0.42, se));
   float nightK = 1.0 - smoothstep(-0.14, 0.02, se);
+  // Daytime-only cloud refinement, leaving the approved golden/blue hour
+  // and lunar passes untouched. Fade in across higher sun elevations.
+  float dayClouds = smoothstep(.24,.50,se);
 
   vec2 sHz = normalize(vec2(sDir.x, sDir.z) + vec2(0.00001, 0.0));
   vec2 vHz = normalize(vec2(v.x, v.z) + vec2(0.00001, 0.0));
@@ -245,14 +248,36 @@ void main() {
     if(nightK<1. && uOctaves>1.){
       vec2 high=radial*(4.8/(.80+v.y))-drift*.74;
       vec2 mid=radial*(4.1/(.63+v.y))-drift*1.31;
-      float belt=cfFbm(high*1.4+8.,3.);
-      vec2 strand=vec2(high.x+.34*high.y,high.y-.34*high.x);
-      strand.y+=.16*belt+.04*cfNoise(high*4.+shear);
-      float ice=cfFbm(strand*vec2(2.1,22.),3.);
-      cirrus=smoothstep(.31,.76,ice)*smoothstep(.3,.69,belt)
-              *(1.-smoothstep(.48,.92,uCov))*smoothstep(0.,.1,uCov)*banks;
-      float middle=cfFbm(mid*vec2(1.6,4.7)+vec2(3.,belt)-shear*.65,3.);
-      sheet=smoothstep(.69-.33*uCov,.82-.33*uCov,middle)*smoothstep(.05,.42,uCov)*banks;
+      float iceCover=(1.-smoothstep(.48,.92,uCov))*smoothstep(0.,.1,uCov)*banks;
+      float middleCover=smoothstep(.05,.42,uCov)*banks;
+      // Retain the thin sunset filaments; never replace the established
+      // twilight silhouette with new daytime noise.
+      if(dayClouds<.999){
+        float belt=cfFbm(high*1.4+8.,3.);
+        vec2 strand=vec2(high.x+.34*high.y,high.y-.34*high.x);
+        strand.y+=.16*belt+.04*cfNoise(high*4.+shear);
+        float ice=cfFbm(strand*vec2(2.1,22.),3.);
+        cirrus=smoothstep(.31,.76,ice)*smoothstep(.3,.69,belt)*iceCover;
+        float middle=cfFbm(mid*vec2(1.6,4.7)+vec2(3.,belt)-shear*.65,3.);
+        sheet=smoothstep(.69-.33*uCov,.82-.33*uCov,middle)*middleCover;
+      }
+      if(dayClouds>.001){
+        // Broad, slowly deforming high-altitude vapor, not repeated
+        // horizontal combs. An irregular patch envelope and low anisotropy
+        // leave open sky between thin translucent veils.
+        float envelope=cfFbm(high*.82+vec2(8.1,4.2)+shear*.40,3.);
+        vec2 bend=vec2(envelope-.5,cfNoise(high*1.8+vec2(17.,2.)-shear)-.5);
+        vec2 veilP=high+bend*.68;
+        float vapor=cfFbm(veilP*vec2(1.42,2.65)+vec2(7.,-4.),3.);
+        float hazeCloud=smoothstep(.41,.76,.70*vapor+.30*envelope)
+                        *smoothstep(.38,.67,envelope)*iceCover*.82;
+        // Mid-altitude sheets advance independently, with softened,
+        // rounded gaps rather than narrow aligned bands.
+        float middle=cfFbm((mid+bend*.3)*vec2(1.42,2.24)+vec2(3.,5.)-shear*.65,3.);
+        float softSheet=smoothstep(.70-.34*uCov,.87-.34*uCov,middle)*middleCover;
+        cirrus=mix(cirrus,hazeCloud,dayClouds);
+        sheet=mix(sheet,softSheet,dayClouds);
+      }
     }
     // Local updrafts evolve more slowly than the passing cloud fragments.
     float cell=cfNoise(p*.68+vec2(.004,-.002)*uT);
@@ -284,6 +309,18 @@ void main() {
       float layer=smoothstep(.62,.97,uCov)*(1.-uStormAir);
       towers+=lift*(.055+.095*crown)-.035*crown*(1.-lift);
       towers=mix(towers,.12+.72*base+.14*(cells-.5)+.09*(detail-.5),layer);
+      // Broader daylight cloud lobes with a slowly varying shared
+      // density envelope. Fine noise erodes the contour but no longer
+      // dominates the body. Clear skies keep sparse, small cumulus.
+      float daylightBody=.70*base+.16*cells+.08*billow+.06*detail
+                         +.10*(dRaw-.5)+.018;
+      daylightBody+=lift*(.045+.070*crown)-.025*crown*(1.-lift);
+      float sharedDeck=smoothstep(.28,.62,uCov);
+      // Preserve the shared CPU/GPU cloud shadow field and its advection;
+      // use it to guide visible low cloud masses rather than retime it.
+      daylightBody=mix(daylightBody,.78*daylightBody+.22*dRaw,sharedDeck*.70);
+      daylightBody=mix(daylightBody,.12+.72*base+.14*(cells-.5)+.09*(detail-.5),layer);
+      towers=mix(towers,daylightBody,dayClouds);
       // Distant rising heads share a low base. Sample along the horizontal
       // direction so the lobes stand upright instead of receding overhead.
       if(windowLight>.001 && v.y<.55 && uOctaves>1.){
@@ -296,7 +333,7 @@ void main() {
         float stack=cut+height-v.y+.035*(erosion-.5);
         towers=mix(towers,max(towers,stack),updraft);
       }
-      float puff=smoothstep(cut-.042,cut+.101,towers);
+      float puff=smoothstep(cut-mix(.042,.063,dayClouds),cut+mix(.101,.115,dayClouds),towers);
       float deck=smoothstep(.69,.96,uCov);
       puff=mix(puff,.72+.28*puff,deck);
       mass=mix(puff*smoothstep(0.,.09,uCov),mass,nightK);
@@ -475,6 +512,16 @@ void main() {
       clCol+=vec3(.46,.19,.04)*hotTop;
       clCol=mix(clCol,vec3(.21,.17,.29)+vec3(.64,.18,.17)*crest*veil,
                 afterglow*.78);
+      // Daytime clouds are volumes, not white cutouts: gently shaded
+      // blue-grey undersides and brighter crests near the light. Limit
+      // silver lining to thin illuminated contour pockets near the sun.
+      float softDay=dayClouds*(1.-smoothstep(.64,.96,uCov))*(1.-uStormAir);
+      float litBody=clamp(.18+.58*crest+.30*relief-.45*mass,0.,1.);
+      vec3 bodyWarm=mix(vec3(.54,.63,.73),vec3(.92,.94,.95),litBody);
+      float sunLip=smoothstep(.08,.38,mass)*(1.-smoothstep(.48,.88,mass))
+                   *smoothstep(.20,.72,crest)*exp(-sAng*3.2);
+      bodyWarm+=vec3(.17,.16,.14)*sunLip;
+      clCol=mix(clCol,bodyWarm,softDay*.84);
       clCol*=mix(vec3(1.),uSunTint,uEvent);
     }
 
@@ -515,7 +562,7 @@ void main() {
     float transmission=thinLip*(.04+.84*scallop)+.44*scallop*opening+.31*updraft*scallop*relief;
     float drama=windowLight*banks*sunSide*sunSide;
     clCol=mix(clCol,umbra+clCol*(.16+.38*relief),drama*.92);
-    sunScatter+=corona*drama*transmission*(.16+1.45*nearSun);
+    sunScatter+=corona*drama*transmission*(.16+1.45*nearSun)*mix(1.,.40+.44*nearSun,dayClouds);
     // Beer-Lambert cloud opacity: thin clouds let sky & phased moon shine through cleanly
     float clAlpha = clamp(1.0 - exp(-dEff * (3.1 + 2.2 * ovC)), 0.0, 0.97) * smoothstep(0.003, 0.04, dEff);
     // Preserve transmitted crisp moon disc where thin cloud overlays it
@@ -562,9 +609,10 @@ void main() {
     float dither = bayer4(px) - 0.46875;
     // Work in perceptual gamma space (~sqrt) so dark night tones & bright sunset bands step evenly
     vec3 g = sqrt(clamp(c, 0.0, 1.0));
-    vec3 q = floor(g * uBands + dither * 0.85 + 0.5) / uBands;
-    // Gentle blend (0.86) preserves crisp stars & lunar maria while giving clear HD-2D banded/dithered texture
-    g = mix(g, clamp(q, 0.0, 1.0), 0.86);
+    vec3 q = floor(g * uBands + dither * mix(.85,.65,dayClouds) + 0.5) / uBands;
+    // Keep nighttime pixel texture, while softening strong checker patterns
+    // across luminous daylight haze (not the opaque world art).
+    g = mix(g, clamp(q, 0.0, 1.0), mix(.86,.56,dayClouds));
     c = g * g;
   } else {
     // Minimal 8-bit anti-banding dither when smooth mode is selected

@@ -1,3 +1,4 @@
+import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
 import { withPuddleReflection } from './puddle_reflection_state.js';
 import { entersFarSide, stationReturnGate, savedWorldPosition } from './story/travel.js';
 import { reactionWeight, REACTION_ZOOM, playReactionTension } from './story_beat.js';
@@ -193,6 +194,7 @@ c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);
 c+=vec3(.022,.008,-.010)*uTwil*.6;
 c=c*.98+vec3(.014,.022,.032)*(1.-uDay*.65);
 ${ATMOSPHERE_GLSL}
+${DAYLIGHT_ACCENT_GLSL}
 c*=1.-uImpact.w*vec3(.04,.34,.39)*smoothstep(.12,.66,length(u-.5));
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
@@ -233,7 +235,7 @@ function ftex(k){if(FLIP[k])return FLIP[k];const t=new T.Texture(IM[k]);t.magFil
 const SPR=[],sol=[],circ=[],SH=[],LT=[],OB=[],FP=[],PLACED=[];
 const RV=new T.Vector3(1,0,-1).multiplyScalar(Math.SQRT1_2),UV=new T.Vector3(-1,2,-1).multiplyScalar(1/Math.sqrt(6)),FV=new T.Vector3(-1,-1,-1).multiplyScalar(1/Math.sqrt(3));
 function viewPt(S,du,dv,eps){const v=new T.Vector3().copy(S).addScaledVector(RV,du).addScaledVector(UV,dv).addScaledVector(FV,-eps);v._dv=dv;return v}
-const uGlassDay={value:0},uGlassSky={value:new T.Color(0x6c8ca8)};
+const uGlassDay={value:0},uGlassSky={value:new T.Color(0x6c8ca8)},uDaySprite={value:new T.Vector4()};
 function applyWindowGlass(mat){
  mat.onBeforeCompile=sh=>{
   sh.uniforms.uGlassDay=uGlassDay;sh.uniforms.uGlassSky=uGlassSky;
@@ -261,6 +263,7 @@ function spr(key,x,z,h,o={}){
  if(bld||key=='chk_booth')applyWindowGlass(mat);
  const s=new T.Sprite(mat);s.scale.set(w,h,1);s.center.set(ax,c);s.position.set(x,0,z);s.frustumCulled=false;
  if(key.startsWith('fol_'))addSway(mat,key);
+ if(/^(fol_|rok_|bld_|chk_booth)/.test(key))installDaylightSprite(mat,key.startsWith('fol_')?'foliage':'solid',uDaySprite,!!o.flip);
  s.userData={x,z,w,h,c,ax,mat,key,flip:!!o.flip};sc.add(s);SPR.push(s);return s}
 function building(id){
  const b=BLD[id],key='bld_'+b.k,m=META[key],h=b.h,c=(b.rx+b.rz)*.4082/h+.02;
@@ -1352,6 +1355,8 @@ function anim(dt,t){
   wxc.r+=(ft[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(ft[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(ft[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;}
  LIGHT.updateLights(dt,t,{env:ENV,tod:TOD,wx:WX,map:MAP,outd,dl,hemi});
+ const cameraRight=cam.matrixWorld.elements;
+ if(outd)uDaySprite.value.set(...daylightSpriteState(TOD,ENV,WX,cameraRight));else uDaySprite.value.set(0,0,0,0);
  const sprAmb=outd?look.amb:AMB;
  const wild=[sprAmb[0]*WX.amb[0]+WX.flash*.55,sprAmb[1]*WX.amb[1]+WX.flash*.58,sprAmb[2]*WX.amb[2]+WX.flash*.66];
  const livePals=PALS.filter(palHere).map(p=>p.get().state);
@@ -1452,7 +1457,7 @@ function anim(dt,t){
  aud.score?.update(G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
  frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
- LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt});
+ LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart-(P.swingWindup||.22);
  const swShow=hasCrowbar()&&P.swingUntil>clock&&swAge>=-.12&&swAge<.15&&!hang;
@@ -1618,7 +1623,7 @@ function anim(dt,t){
  objectShadows.update(ren,cam,P,EL,MAP,Zw?.shadowCasters??SPR,ps,LS,outd&&!hang&&setCfg.qShadows&&ENV.quality.tier>0);
  if(depotMesh)depotMesh.visible=MAP===0&&IN<0&&BLD.depot.s.visible;
  cottageMesh.visible=MAP===0&&IN<0&&BLD.cottage.s.visible;
- LIGHT.updateShafts(dt,t,{env:ENV,outd,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir});
+ LIGHT.updateShafts(dt,t,{env:ENV,outd,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir,shaftQuality:calm?0:setCfg.qWeather});
  updateFireflies(t,dt,MAP,ENV,TOD,P,outd&&!calm&&setCfg.qWeather>0);
  for(const m of MIST){m.s.visible=outd&&!view&&setCfg.qWeather>.25;
   if(!m.s.visible)continue;
