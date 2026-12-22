@@ -225,7 +225,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
           mat.color.setRGB(rr, gg, bb);
           if (mat.userData.wash) mat.color.multiply(mat.userData.wash);
         }
-        if (e.rig && env) updateInteriorMoodRig(e.rig, env, mood, t);
+        if (e.rig && env) updateInteriorMoodRig(e.rig, env, mood, t, rainEffects);
       }
       if(player) e.cutaway?.(player.x-IX,player.z-IZ);
       e.dress?.(t, flags, e.mats[0].color);

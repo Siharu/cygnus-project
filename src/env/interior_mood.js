@@ -13,6 +13,7 @@ import { windowView, fitGlass } from './window_view.js';
 
 import { MAP_ENV, getInteriorEnv } from './maps_env.js';
 import { isBaseInterior } from '../station/base_interiors_layout.js';
+import { baseGlassRunoff, BASE_GLASS_RAIN_FRAG, GLASS_RIVULET_COUNT } from './base_glass_rain.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -899,12 +900,14 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
         uSeed: { value: i * 1.37 + wx * 0.31 + wz * 0.19 },
         uColor: { value: new T.Color(0.7, 0.8, 0.92) },
       };
+      const baseRunoff=isBaseInterior(desc.id);
+      if(baseRunoff)rainUniforms.uDrops={value:new Float32Array(GLASS_RIVULET_COUNT*4)};
       const rainMat = new T.ShaderMaterial({
         uniforms: rainUniforms,
         vertexShader: RAIN_GLASS_VERT,
-        fragmentShader: RAIN_GLASS_FRAG,
+        fragmentShader: baseRunoff ? BASE_GLASS_RAIN_FRAG : RAIN_GLASS_FRAG,
         transparent: true,
-        blending: T.AdditiveBlending,
+        blending: baseRunoff ? T.NormalBlending : T.AdditiveBlending,
         depthWrite: false,
         side: T.DoubleSide,
         forceSinglePass: true,
@@ -1069,7 +1072,7 @@ export function floorBeamReach(win, wallHalfWidth, { beamLength, beamShear }) {
 /**
  * Updates one active room's window/doorway/roof/mote visuals in place (zero allocations).
  */
-export function updateInteriorMoodRig(rig, env, mood, t) {
+export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
   if (!rig || !env || !mood) return;
   const winRigs = rig.winRigs;
   const wind = env.wind || { dirx: 1, dirz: 0, speed: 1 };
@@ -1100,7 +1103,8 @@ export function updateInteriorMoodRig(rig, env, mood, t) {
 
     // 4. Rain streaks on glass (disabled when quality tier == 0)
     if (wr.rainMesh && wr.rainUniforms) {
-      const showRain = wl.rainStreaks > 0.02;
+      const isRunoff=!!wr.rainUniforms.uDrops;
+      const showRain = wl.rainStreaks > 0.02 && (!isRunoff || rainEffects);
       wr.rainMesh.visible = showRain;
       if (showRain) {
         wr.rainUniforms.uTime.value = t;
@@ -1108,6 +1112,7 @@ export function updateInteriorMoodRig(rig, env, mood, t) {
         wr.rainUniforms.uWind.value = (wind.dirx * wr.tx + wind.dirz * wr.tz) * Math.min(3.5, wind.speed || 1);
         wr.rainUniforms.uFlash.value = wl.flash;
         wr.rainUniforms.uColor.value.setRGB(cr, cg, cb);
+        if(isRunoff)baseGlassRunoff(t,wl.rainStreaks,wr.rainUniforms.uSeed.value,wr.rainUniforms.uDrops.value);
       }
     }
 
