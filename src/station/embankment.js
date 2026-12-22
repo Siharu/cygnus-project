@@ -5,15 +5,27 @@ import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 
 export const OX = 5000, OZ = 5000;
 const SKY_YAW = Math.PI;
-const Z_START = 30, Z_END = -120, RW = 2.9, WALK = 4.4, H = 3.4;
+const Z_START = 30, Z_END = -265, RW = 2.9, WALK = 4.4, H = 3.4;
 const TREE = { x: 11.5, z: -9 };
-const roadX = z => 6 * Math.sin((z - 6) * .028) * Math.min(1, Math.max(0, (10 - z) / 40)) - Math.max(0, -z - 30) * .17;   // sweeps away to the left
+// The original route is untouched to the old end. A broad bend opens into the
+// experimental floodplain beyond it, without a loading screen or a new map ID.
+const roadX = z => 6 * Math.sin((z - 6) * .028) * Math.min(1, Math.max(0, (10 - z) / 40)) - Math.max(0, -z - 30) * .17
+  + 40 * (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, (-z - 120) / 145)))) * .5;
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const MOUNDS = [[24, -14, 5, 2.2], [17, -38, 7, 1.4], [38, -52, 10, 1.9], [-30, -44, 11, 1.2], [30, 4, 6, 1.3], [52, -96, 15, 2.4]];
+// A slow, reed-lined side channel curves parallel to the walk.
+const channelX = z => roadX(z) + 20 + 4 * Math.sin((z + 155) * .047);
+const channelW = z => (7.5 + 2.3 * Math.sin(z * .038)) * sstep(110, 145, -z) * (1 - sstep(286, 312, -z));
+const MOUNDS = [[24, -14, 5, 2.2], [17, -38, 7, 1.4], [38, -52, 10, 1.9], [-30, -44, 11, 1.2], [30, 4, 6, 1.3], [52, -96, 15, 2.4], [-55, -169, 23, 4.2], [-44, -225, 21, 3.1], [55, -231, 25, 2.7], [43, -290, 23, 3.2]];
 const groundY = (x, z) => {
   let y = H * (1 - sstep(4, 11.5, Math.abs(x - roadX(z))));
   for (const [mx, mz, r, h] of MOUNDS) y += h * (1 - sstep(0, 1, Math.hypot(x - mx, (z - mz) * 1.6) / r));
-  return y + .18 * Math.sin(x * .13 + z * .09) * sstep(9, 16, Math.abs(x - roadX(z)));
+  y += .18 * Math.sin(x * .13 + z * .09) * sstep(9, 16, Math.abs(x - roadX(z)));
+  const cw = channelW(z);
+  if (cw > .01) {
+    const basin = 1 - sstep(cw * .74, cw + 2.4, Math.abs(x - channelX(z)));
+    y = y * (1 - basin) - 1.1 * basin;
+  }
+  return y;
 };
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -115,6 +127,39 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  float ts=(1.-smoothstep(.52,1.08,length(vec2(along/(len*.65),across/3.6))+(fb(p*1.2)-.5)*.65))*uShStr;
  c*=mix(vec3(1.),vec3(.48,.54,.64),clamp(ts,0.,1.));
  gl_FragColor=vec4(haze(sunlight(c,p),d,w),1.);}`)));
+  // Shallow water follows the actual carved channel. Shared sky reflection at
+  // grazing angles, fine broken ripples and muted submerged silt at the edges.
+  const waterPos = [], waterUv = [], waterIx = [];
+  for (let i = 0; i <= 400; i++) {
+    const z = -110 - i * .505, w = Math.max(.01, channelW(z)) + 2.65, x = channelX(z);
+    waterPos.push(x - w, -.12, z, x + w, -.12, z);
+    waterUv.push(0, z, 1, z);
+    if (i) { const a = (i - 1) * 2; waterIx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const waterG = new T.BufferGeometry();
+  waterG.setIndex(waterIx);
+  waterG.setAttribute('position', new T.Float32BufferAttribute(waterPos, 3));
+  waterG.setAttribute('uv', new T.Float32BufferAttribute(waterUv, 2));
+  grp.add(new T.Mesh(waterG, mat(
+    'varying vec3 w;varying vec2 q;varying float d;void main(){q=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(w-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
+    `varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}
+void main(){
+ vec2 p=w.xz-vec2(${OX}.,${OZ}.);
+ vec3 view=normalize(cameraPosition-w);
+ float ripple=fb(p*vec2(.9,2.6)+vec2(uT*.13,-uT*.22));
+ vec3 norm=normalize(vec3((ripple-.5)*.18,1.,(n(p*vec2(1.2,5.)+uT*.3)-.5)*.14));
+ vec3 reflected=reflect(-view,norm);
+ vec3 sky=skyCol(uSky*reflected,uFog,uRain,uT);
+ float fres=pow(1.-max(dot(view,norm),0.),3.);
+ float bank=smoothstep(.32,.49,abs(q.x-.5));
+ vec3 silt=sunlight(vec3(.15,.24,.17)*(1.+(ripple-.5)*.36),p);
+ vec3 col=mix(silt,sky,.48+.44*fres);
+ col=mix(col,silt,bank*.48);
+ float glint=pow(max(dot(normalize(uSun),uSky*reflected),0.),42.)*uDay*(1.-uDull);
+ col+=vec3(.50,.32,.15)*glint*.65;
+ col+=vec3(.10,.12,.10)*smoothstep(.57,.75,ripple)*(1.-bank)*(.22+.48*uDay);
+ gl_FragColor=vec4(haze(col,d,w),1.);
+}`, {}, { side:T.DoubleSide })));
   progress(.5, 'Letting the grass grow…'); await wait();
 
   // upright cut-outs, one mesh per picture
@@ -155,13 +200,53 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*(.62+.5
   for (const k of ['fol_round_canopy_tree', 'fol_dense_bush']) { const far = [];
     for (let x = -330; x < 330; x += rr(2, 5)) far.push([x, -330 + rr(-14, 14) + (R() < .1 ? 40 : 0), rr(3, 7) * (x < -150 ? 2 : 1), -.6]);
     cards(k, far, [.45, .62, .5], 0); }
+  // Hand-composed silhouettes and seeded groundcover; all art is from the game.
+  const wetland = mulberry(0xEBA6);
+  const range = (a, b) => a + wetland() * (b - a);
+  const growth = {};
+  const grow = (key, x, z, h, dy = -.12) => (growth[key] ??= []).push([x, z, h, dy]);
+  for (let i = 0; i < 3200; i++) {
+    const z = range(-280, -108), side = wetland() < .5 ? -1 : 1;
+    const off = RW + .20 + wetland() ** 2 * 12, x = roadX(z) + side * off;
+    if (Math.abs(x-channelX(z)) < channelW(z)*.9) continue;
+    grow('fol_tall_wild_grass',x,z,range(.32,.82));
+    if (i%13===0) grow(i%3?'fol_white_wildflower_patch':'fol_yellow_flower_patch',x,z,range(.47,.85));
+  }
+  for(let i=0;i<520;i++){
+    const z=range(-297,-137), sign=wetland()<.5?-1:1;
+    const x=channelX(z)+sign*(channelW(z)+range(.0,2.8));
+    grow(i%3?'fol_marsh_reeds':'fol_cattails',x,z,range(.8,2.1),-.04);
+  }
+  // Tall banyan at the bend, a grove beyond it and a low forested far bank.
+  for(const [key,z,offset,h] of [
+    ['fol_banyan_tree',-146,-12,14.5],['fol_wide_branching_tree',-164,-18,10.4],
+    ['fol_round_canopy_tree',-186,-14,9.2],['fol_slim_canopy_tree',-205,-10,10.7],
+    ['fol_wide_branching_tree',-232,13,9.5],['fol_banyan_tree',-249,-15,13.5],
+    ['fol_round_canopy_tree',-266,-26,12.2]
+  ]) grow(key,roadX(z)+offset,z,h,-.28);
+  for(let i=0;i<107;i++){
+    const z=range(-315,-130), side=wetland()<.64?-1:1;
+    const x=side<0?roadX(z)-range(19,62):channelX(z)+range(12,39);
+    grow(i%3?'fol_round_canopy_tree':'fol_slim_canopy_tree',x,z,range(4.8,11),-.24);
+    if(i%2===0) grow('fol_dense_bush',x+range(-2,2),z+range(-2,2),range(.9,2.4));
+  }
+  for(let i=0;i<175;i++){
+    const z=range(-275,-110), x=roadX(z)+(wetland()<.5?-1:1)*range(5.5,12.5);
+    if(Math.abs(x-channelX(z))<channelW(z)+.5)continue;
+    grow(i%3?'fol_fern_clump':'fol_low_wide_bush',x,z,range(.55,1.6));
+  }
+  for(const [key,items] of Object.entries(growth)){
+    items.sort((a,b)=>a[1]-b[1]);
+    const tree=key.includes('tree'), reed=key.includes('reeds')||key.includes('cattails');
+    cards(key,items,tree?[.91,1.14,.82]:reed?[1.02,1.15,.78]:[1.15,1.33,.76],tree?.18:reed?.07:.045,tree);
+  }
   sc.add(grp); progress(1, 'The country opens out.');
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };
   return {
     objects: [{ x: back.x, z: back.z, n: 'Back to WNCORE Station', t: 'f', to: 0 }],
     spawn: { x: OX + roadX(Z_START - 8), z: OZ + Z_START - 8 },
-    bounds: { x0: OX - 40, x1: OX + 20, z0: OZ + Z_END, z1: OZ + Z_START },
+    bounds: { x0: OX - 65, x1: OX + 24, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [1.58, 1.46, 1.22], fog: 0x94b8d6, fogD: .002,
     skyYaw: SKY_YAW,
     shadowCasters: shCast,

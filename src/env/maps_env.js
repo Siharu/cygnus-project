@@ -362,7 +362,7 @@ export const MAP_ENV = {
     skyYaw: Math.PI,
     camera: 'persp',
     biome: 'road',
-    bounds: { x0: 4960, x1: 5020, z0: 4880, z1: 5030 },
+    bounds: { x0: 4935, x1: 5024, z0: 4735, z1: 5030 },
     debris: {
       kinds: ['grass', 'leaf', 'dust'],
       tint: [
