@@ -7,7 +7,7 @@ test('terrain meshes use the exact collision perimeter and local visibility data
  try{
   const p=new T.Group();
   const im={width:64,height:64},r=buildCaveTerrain(T,p,CAVE_LAYOUT,{tile_asphalt2:im,tile_soil0:im,rok_08:im});
-  assert.equal(r.group.children.filter(o=>o.isMesh).length,3);
+  assert.equal(r.group.children.filter(o=>o.isMesh).length,4);
   for(const m of r.group.children){assert.equal(m.geometry.attributes.position.count,m.geometry.attributes.caveCell.count);assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));}
   assert.ok(r.pathDistance(...CAVE_LAYOUT.spawn)<2);
   assert.ok(r.pathDistance(28,-8)>24);

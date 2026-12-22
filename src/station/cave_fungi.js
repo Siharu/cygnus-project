@@ -8,7 +8,8 @@ const C={
  rim:[[.021,.028,.029],[.15,.17,.15]],pin:[[.22,.10,.035],[.58,.35,.095]],
  shelf:[[.12,.20,.22],[.39,.45,.40]],shelfRim:[[.21,.23,.19],[.49,.40,.27]],
  coral:[[.19,.24,.23],[.47,.49,.37]],cup:[[.10,.26,.28],[.31,.45,.43]],
- veil:[[.19,.26,.28],[.46,.49,.43]],tower:[[.16,.20,.15],[.44,.38,.25]],
+ veil:[[.19,.26,.28],[.46,.49,.43]],tower:[[.15,.12,.18],[.42,.29,.33]],
+ mauve:[[.12,.08,.15],[.38,.25,.35]],mauveGill:[[.16,.10,.22],[.43,.30,.47]],
  gill:[[.075,.23,.22],[.31,.54,.44]],fibre:[[.13,.19,.14],[.40,.43,.27]],
 };
 class Patch {
@@ -119,95 +120,164 @@ function radial(T){
  }
  const t=new T.DataTexture(b,n,n,T.RGBAFormat);t.needsUpdate=true;t.minFilter=t.magFilter=T.LinearFilter;return t;
 }
+// A slow living swell, with longer quiet trough and smoothly changing
+// rhythm. Distance is a phase delay, not a separate independent oscillator.
+export const CAVE_PULSE_RADIUS=11.5;
+export function fungalPulse(t,delay=0,reducedMotion=false){
+ if(reducedMotion)return .33;
+ const time=(Number.isFinite(t)?t:0)-(Number.isFinite(delay)?delay:0);
+ const phase=TAU*time/8.2+.22*Math.sin(time*.183)+.10*Math.sin(time*.071);
+ const swell=.5-.5*Math.cos(phase);
+ return .22+.78*swell*swell*(3-2*swell);
+}
+export function fungalPulseDelay(distance){
+ return distance<=CAVE_PULSE_RADIUS?Math.max(0,distance)*.115:null;
+}
+// Three different emissive masks follow actual UV flow: radial branching
+// surface veins, narrow gill ridges and fibrous vertical stem channels.
+function pulseTexture(T,kind){
+ const n=128,buf=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const u=(x-64)/64,v=(y-64)/64,r=Math.hypot(u,v),a=Math.atan2(v,u);
+  let g=.02;
+  if(kind==='cap'){
+   const vein=Math.pow(Math.max(0,Math.cos(a*19+Math.sin(r*12+a*3)*1.2)),15);
+   const branch=Math.pow(Math.max(0,Math.cos(a*38+Math.sin(r*13+a)*1.6)),21)*clamp((r-.36)*2.3,0,1);
+   const edge=Math.exp(-(((r-.92)/.048)**2))*(.2+.8*Math.sin(a*8+r*13)**2);
+   const grain=.78+.22*hash(x*11+y*41);
+   g=(.032+(.48*vein+.21*branch)*clamp(r*1.8,0,1)+.51*edge)*grain;
+  }else if(kind==='gill'){
+   const a=x/n*TAU,grain=.72+.28*hash(x*13+y*29);
+   const stripe=Math.pow(Math.max(0,Math.cos(a*12+Math.sin(y*.04)*.27)),10);
+   g=(.075+.60*stripe)*grain*(.62+.38*Math.sin(y/n*Math.PI));
+  }else{
+   const thread=Math.pow(Math.max(0,Math.cos(x/n*TAU*9+Math.sin(y*.042)*.28)),17);
+   g=.012+.30*thread*(.55+.45*Math.sin(y*.083+x*.03)**2);
+  }
+  const b=Math.round(clamp(g,0,1)*255),j=(x+y*n)*4;buf[j]=buf[j+1]=buf[j+2]=b;buf[j+3]=255;
+ }
+ const t=new T.DataTexture(buf,n,n,T.RGBAFormat);t.magFilter=T.NearestFilter;t.minFilter=T.LinearFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;
+ return t;
+}
 // Placement coordinates local to the cave. Tower size is height in metres;
 // other sizes scale each cluster. Only three point light slots ever exist.
 export function buildCaveFungi(T,parent,placements=[]){
  const group=new T.Group();group.name='cave-fungal-colonies';parent.add(group);
- const P={stems:new Patch(),caps:new Patch(),canopy:new Patch(),dark:new Patch(),gills:new Patch(),cups:new Patch(),amber:new Patch(),fibre:new Patch()};
- const {stems,caps,canopy,dark,gills,cups,amber,fibre}=P;
+ const P={stems:new Patch(),caps:new Patch(),canopy:new Patch(),canopyStem:new Patch(),canopyGills:new Patch(),dark:new Patch(),gills:new Patch(),cups:new Patch(),amber:new Patch(),fibre:new Patch(),canopyFibre:new Patch()};
+ const {stems,caps,canopy,canopyStem,canopyGills,dark,gills,cups,amber,fibre,canopyFibre}=P;
+ const hero=placements.find(p=>p.kind==='tower');
+ const pulseBatches=new Map();
+ function localPatch(kind,bucket){const key='pulse-'+kind+'-'+bucket;if(!P[key]){P[key]=new Patch();pulseBatches.set(key,{kind,delay:bucket*.42});}return P[key];}
  const map=grain(T,91,false),filament=grain(T,112,true),mapGlow=radial(T);
- const capLightData=new Uint8Array(128*128*4);for(let y=0;y<128;y++)for(let x=0;x<128;x++){const u=(x-64)/64,v=(y-64)/64,r=Math.hypot(u,v),a=Math.atan2(v,u),rib=Math.pow(Math.max(0,Math.cos(a*34+Math.sin(r*11)*1.5)),12),edge=Math.exp(-(((r-.92)/.075)**2)),speck=hash(x*7+y*41)>.96?1:0;const g=clamp(.16+.32*rib*r+.54*edge+.12*speck,0,1)*255,j=(x+y*128)*4;capLightData[j]=capLightData[j+1]=capLightData[j+2]=g;capLightData[j+3]=255;}
- const capLight=new T.DataTexture(capLightData,128,128,T.RGBAFormat);capLight.magFilter=T.NearestFilter;capLight.minFilter=T.LinearFilter;capLight.needsUpdate=true;
+ const capLight=pulseTexture(T,'cap'),gillLight=pulseTexture(T,'gill'),stemLight=pulseTexture(T,'stem');
  const spillGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
  const lightsAt=[],glows=[];
- function pool(x,y,z,c,power,range,spread){
-  lightsAt.push({x,y,z,c,power,range});
+ function pool(x,y,z,c,power,range,spread,delay=null){
+  const entry={x,y,z,c,power,range,delay};lightsAt.push(entry);
   const mat=new T.MeshBasicMaterial({map:mapGlow,color:new T.Color(...c),transparent:true,opacity:power>.8?.31:.16,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});
-  const mesh=new T.Mesh(spillGeo,mat);mesh.position.set(x,.027,z);mesh.scale.set(spread,1,spread);mesh.renderOrder=3;group.add(mesh);glows.push(mesh);
+  const mesh=new T.Mesh(spillGeo,mat);mesh.position.set(x,.027,z);mesh.scale.set(spread,1,spread);mesh.renderOrder=3;group.add(mesh);glows.push(mesh);entry.spill=mesh;entry.baseOpacity=mat.opacity;
  }
  for(let k=0;k<placements.length;k++){
   const p=placements[k],x=p.x,z=p.z,seed=30+k*57.71;if(!Number.isFinite(x)||!Number.isFinite(z))continue;
   const s=clamp(Number(p.size)||1,.4,2.3);
+  const distance=hero?Math.hypot(x-hero.x,z-hero.z):Infinity;
+  const delay=p.kind==='tower'?0:fungalPulseDelay(distance),local=delay!==null;
+  const bucket=local?Math.min(3,Math.round(delay/.42)):0;
+  const localCap=local&&p.kind!=='tower'?localPatch('cap',bucket):caps;
+  const localGill=local&&p.kind!=='tower'?localPatch('gill',bucket):gills;
+  const localStems=local&&p.kind!=='tower'?localPatch('stem',bucket):stems;
+  const localFibre=local&&p.kind!=='tower'?localPatch('fibre',bucket):fibre;
+  const localCups=local&&p.kind==='cups'?localPatch('cup',bucket):cups;
+  const poolNear=(x,y,z,c,power,range,spread)=>pool(x,y,z,local?[.47,.22,.53]:c,power*(local?1.40:1),range,spread,local?bucket*.42:null);
   const at=(i,r)=>{const a=i*2.39996+seed,d=r*(.30+.70*hash(seed+i*17));return [x+Math.cos(a)*d,z+Math.sin(a)*d];};
   if(p.kind==='tower'){
-   const h=clamp(Number(p.size)||5.15,3.6,6.3),r=h*.445;
-   const head=stalk(stems,x,z,h*.77,h*.143,seed,{rows:18,cols:32,leanX:.23,leanZ:-.14,palette:[[.11,.14,.12],[.48,.41,.28]]});
-   cap(canopy,gills,head,r,h*.21,seed,C.tower,{rows:18,cols:100,gills:144,ribs:36,wave:.085,thick:r*.19});
-   const small=stalk(stems,x-.77,z+.57,h*.43,h*.068,seed+14,{rows:12,cols:20,leanX:-.35,leanZ:.24});
-   cap(canopy,gills,small,r*.50,h*.095,seed+14,C.tower,{rows:12,cols:60,gills:88,ribs:22,wave:.105,thick:r*.12});
-   veins(fibre,x,z,2.1,seed);pool(head[0],head[1]-.33,head[2],[.20,.75,.61],2.4,8.3,7.4);
-   pool(x-.5,.55,z+.35,[.15,.51,.40],.76,4.0,3.2);
+   const h=clamp(Number(p.size)||7.6,6.8,8.1),r=h*.445;
+   const head=stalk(canopyStem,x,z,h*.77,h*.143,seed,{rows:18,cols:32,leanX:.23,leanZ:-.14,palette:[[.15,.11,.16],[.44,.30,.36]]});
+   cap(canopy,canopyGills,head,r,h*.21,seed,C.tower,{rows:18,cols:100,gills:144,ribs:36,wave:.085,thick:r*.19,gillPalette:C.mauveGill});
+   const small=stalk(canopyStem,x-.77,z+.57,h*.43,h*.068,seed+14,{rows:12,cols:20,leanX:-.35,leanZ:.24});
+   cap(canopy,canopyGills,small,r*.50,h*.095,seed+14,C.tower,{rows:12,cols:60,gills:88,ribs:22,wave:.105,thick:r*.12,gillPalette:C.mauveGill});
+   veins(canopyFibre,x,z,3.4,seed);pool(head[0],head[1]-.38,head[2],[.59,.25,.68],4.2,12.3,10.2,0);
+   pool(x-.5,.55,z+.35,[.45,.19,.53],1.1,6.0,5.0,0);
   }else if(p.kind==='shelf'){
    const a=Number.isFinite(p.angle)?p.angle:Math.PI*.5;
-   for(let i=0;i<5;i++){const v=(i-2)*.25*s;shelf(caps,dark,x+Math.cos(a)*v,(p.y??.44)+i*.22*s,z-Math.sin(a)*v,s*(.4+.27*hash(seed+i)),a,seed+i*3);}
-   veins(fibre,x,z,s*.68,seed);pool(x,.65,z,[.38,.42,.29],.32,2.6,2.5*s);
+   for(let i=0;i<5;i++){const v=(i-2)*.25*s;shelf(localCap,local?localGill:dark,x+Math.cos(a)*v,(p.y??.44)+i*.22*s,z-Math.sin(a)*v,s*(.4+.27*hash(seed+i)),a,seed+i*3);}
+   veins(localFibre,x,z,s*.68,seed);poolNear(x,.65,z,[.38,.42,.29],.32,2.6,2.5*s);
   }else if(p.kind==='coral'){
    for(let i=0;i<(p.decorative?6:12);i++){
     const [px,pz]=at(i,.67*s),h=s*(.33+.62*hash(seed+i*13)),mid=[px+.13*s*(hash(seed+i*6)-.5),h*.51,pz+.14*s*(hash(seed+i*14)-.5)];
-    branch(stems,[px,0,pz],mid,.082*s,seed+i);
+    branch(localStems,[px,0,pz],mid,.082*s,seed+i);
     for(let q=0;q<2+i%2;q++){
      const a=q*TAU/(2+i%2)+i*.8,end=[mid[0]+Math.cos(a)*s*.19,h*(.86+hash(seed+i*11+q)*.24),mid[2]+Math.sin(a)*s*.19];
-     branch(stems,mid,end,.044*s,seed+i*3+q);
-     if((i+q)%3===0)branch(stems,end,[end[0]+Math.cos(a+.8)*s*.12,end[1]+s*.16,end[2]+Math.sin(a+.8)*s*.12],.026*s,seed+q);
+     branch(localStems,mid,end,.044*s,seed+i*3+q);
+     if((i+q)%3===0)branch(localStems,end,[end[0]+Math.cos(a+.8)*s*.12,end[1]+s*.16,end[2]+Math.sin(a+.8)*s*.12],.026*s,seed+q);
     }
    }
-   veins(fibre,x,z,s*.82,seed);pool(x,.35,z,[.23,.54,.46],.48,2.8,2.9*s);
+   veins(localFibre,x,z,s*.82,seed);poolNear(x,.35,z,[.23,.54,.46],.48,2.8,2.9*s);
   }else if(p.kind==='cups'){
-   for(let i=0;i<(p.decorative?5:9);i++){const [px,pz]=at(i,.73*s);cup(cups,stems,px,pz,s*(.25+.49*hash(seed+i*29)),s*(.16+.13*hash(seed+i*33)),seed+i);}
-   veins(fibre,x,z,s*.78,seed);pool(x,.45,z,[.16,.64,.60],.70,3.4,3.1*s);
+   for(let i=0;i<(p.decorative?5:9);i++){const [px,pz]=at(i,.73*s);cup(localCups,localStems,px,pz,s*(.25+.49*hash(seed+i*29)),s*(.16+.13*hash(seed+i*33)),seed+i);}
+   veins(localFibre,x,z,s*.78,seed);poolNear(x,.45,z,[.16,.64,.60],.70,3.4,3.1*s);
   }else if(p.kind==='veil'||p.kind==='stems'){
    for(let i=0;i<(p.decorative?6:12);i++){
     const [px,pz]=at(i,.83*s),h=s*(.48+.76*hash(seed+i*17)),r=s*(.12+.13*hash(seed+i*2.7));
-    const top=stalk(stems,px,pz,h,r*.15,seed+i,{palette:C.veil});
-    cap(caps,gills,top,r,r*.88,seed+i,C.veil,{rows:8,cols:30,wave:.12,thick:r*.10});
+    const top=stalk(localStems,px,pz,h,r*.15,seed+i,{palette:C.veil});
+    cap(localCap,localGill,top,r,r*.88,seed+i,local?C.mauve:C.veil,{rows:8,cols:30,wave:.12,thick:r*.10,gillPalette:local?C.mauveGill:C.gill});
     for(let d=0;d<7;d++){const a=d*TAU/7+seed;
-     branch(stems,[top[0]+Math.cos(a)*r*.97,top[1]-.01,top[2]+Math.sin(a)*r*.97],[top[0]+Math.cos(a)*r*.40,top[1]-r*.59,top[2]+Math.sin(a)*r*.40],r*.026,seed+d,C.veil);}
+     branch(localStems,[top[0]+Math.cos(a)*r*.97,top[1]-.01,top[2]+Math.sin(a)*r*.97],[top[0]+Math.cos(a)*r*.40,top[1]-r*.59,top[2]+Math.sin(a)*r*.40],r*.026,seed+d,C.veil);}
    }
-   veins(fibre,x,z,s,seed);pool(x,.7,z,[.28,.58,.51],.51,3.1,3.0*s);
-  }else if(p.kind==='mycelium')veins(fibre,x,z,s,seed);
+   veins(localFibre,x,z,s,seed);poolNear(x,.7,z,[.28,.58,.51],.51,3.1,3.0*s);
+  }else if(p.kind==='mycelium')veins(localFibre,x,z,s,seed);
   else{
    if(p.kind!=='pinheads')for(let i=0;i<(p.decorative?5:10);i++){
     const [px,pz]=at(i,.78*s),h=s*(.28+.64*hash(seed+i*20)),r=s*(.13+.16*hash(seed+i*29));
-    const top=stalk(stems,px,pz,h,r*.19,seed+i);
-    cap(caps,dark,top,r,r*.59,seed+i,C.ink,{rows:8,cols:36,wave:.13,ink:true,gillPalette:C.rim,thick:r*.14});
+    const top=stalk(localStems,px,pz,h,r*.19,seed+i);
+    cap(localCap,local?localGill:dark,top,r,r*.59,seed+i,local?C.mauve:C.ink,{rows:8,cols:36,wave:.13,ink:true,gillPalette:local?C.mauveGill:C.rim,thick:r*.14});
    }
    for(let i=0;i<(p.decorative?8:18);i++){
     const [px,pz]=at(i+27,.95*s),h=s*(.09+.23*hash(seed+i*21)),r=s*(.055+.075*hash(seed+i*17));
-    const top=stalk(stems,px,pz,h,r*.24,seed+60+i,{rows:5,cols:9});
-    cap(caps,amber,top,r,r*.60,seed+60+i,C.pin,{rows:5,cols:18,wave:.09,gillPalette:C.pin,thick:r*.16});
+    const top=stalk(localStems,px,pz,h,r*.24,seed+60+i,{rows:5,cols:9});
+    cap(localCap,local?localGill:amber,top,r,r*.60,seed+60+i,local?C.mauve:C.pin,{rows:5,cols:18,wave:.09,gillPalette:local?C.mauveGill:C.pin,thick:r*.16});
    }
-   veins(fibre,x,z,1.05*s,seed);pool(x,.22,z,[.63,.35,.10],.57,2.65,2.9*s);
+   veins(localFibre,x,z,1.05*s,seed);poolNear(x,.22,z,[.63,.35,.10],.57,2.65,2.9*s);
   }
  }
  const mat=(map,opts={})=>new T.MeshStandardMaterial({vertexColors:true,map,bumpMap:map,bumpScale:.055,roughness:.91,metalness:0,side:T.DoubleSide,...opts});
  const M={
   stems:mat(filament,{bumpScale:.035}),
   caps:mat(map,{bumpScale:.065}),
-  canopy:mat(map,{bumpScale:.09,emissive:new T.Color(.16,.30,.21),emissiveMap:capLight,emissiveIntensity:.91}),dark:mat(map,{bumpScale:.045}),
+  canopy:mat(map,{bumpScale:.09,emissive:new T.Color(.56,.24,.65),emissiveMap:capLight,emissiveIntensity:.8}),
+  canopyStem:mat(filament,{bumpScale:.035,emissive:new T.Color(.36,.15,.48),emissiveMap:stemLight,emissiveIntensity:.2}),
+  canopyGills:mat(map,{bumpScale:.065,emissive:new T.Color(.52,.25,.60),emissiveMap:gillLight,emissiveIntensity:.8}),
+  canopyFibre:mat(filament,{bumpScale:0,emissive:new T.Color(.34,.13,.42),emissiveIntensity:.2}),dark:mat(map,{bumpScale:.045}),
   gills:mat(map,{emissive:new T.Color(.085,.31,.255),emissiveMap:map,emissiveIntensity:.76,bumpScale:.065}),
   cups:mat(map,{roughness:.42,emissive:new T.Color(.045,.17,.148),emissiveMap:map,emissiveIntensity:.54,transparent:true,opacity:.84,depthWrite:true,forceSinglePass:true,bumpScale:.026}),
   amber:mat(map,{emissive:new T.Color(.32,.125,.025),emissiveMap:map,emissiveIntensity:.52,bumpScale:.035}),
   fibre:mat(filament,{emissive:new T.Color(.033,.061,.036),emissiveIntensity:.58,bumpScale:0}),
  };
+ const dynamic=[];
+ function register(key,kind,delay,hero=false){
+  let m=M[key];
+  if(!m){
+   const opts=kind==='cap'?{emissiveMap:capLight,bumpScale:.065}:kind==='gill'?{emissiveMap:gillLight,bumpScale:.045}:kind==='stem'?{emissiveMap:stemLight,bumpScale:.035}:kind==='cup'?{emissiveMap:gillLight,bumpScale:.026,roughness:.42,transparent:true,opacity:.84,forceSinglePass:true}:{bumpScale:0};
+   m=M[key]=mat(kind==='stem'||kind==='fibre'?filament:map,{...opts,emissive:new T.Color(.39,.16,.46),emissiveIntensity:.32});
+  }
+  const weights=kind==='stem'?[.10,.38]:kind==='fibre'?[.09,.32]:kind==='cup'?[.16,.58]:kind==='gill'?[.19,hero?1.02:.72]:[.19,hero?1.12:.83];
+  dynamic.push({mat:m,delay,base:weights[0],amp:weights[1]});
+ }
+ register('canopy','cap',0,true);register('canopyStem','stem',0,true);register('canopyGills','gill',0,true);register('canopyFibre','fibre',0,true);
+ for(const [key,q] of pulseBatches)register(key,q.kind,q.delay);
+ M.canopy.userData.caveFade={value:1};
  for(const [name,b] of Object.entries(P)){
   if(!b.p.length)continue;const m=new T.Mesh(b.geom(T),M[name]);m.name='cave-fungi-'+name;m.receiveShadow=true;group.add(m);
  }
  const lights=[];
  for(let i=0;i<Math.min(3,lightsAt.length);i++){const l=new T.PointLight(0xffffff,0,1,1.55);l.visible=false;l.castShadow=false;group.add(l);lights.push(l);}
  const picked=new Int32Array(lights.length),dist=new Float32Array(lights.length);
- function update(t,localPlayer,pathDistance){
+ function update(t,localPlayer,pathDistance,reducedMotion=false){
+  for(const q of dynamic)q.mat.emissiveIntensity=q.base+q.amp*fungalPulse(t,q.delay,reducedMotion);
+  for(const q of lightsAt)if(q.delay!==null){const p=fungalPulse(t,q.delay,reducedMotion);q.spill.material.opacity=q.baseOpacity*(.32+.73*p);}
   const px=localPlayer?.x??localPlayer?.[0],pz=localPlayer?.z??localPlayer?.[1];
   if(!Number.isFinite(px)||!Number.isFinite(pz)){for(const l of lights)l.visible=false;return;}
+  if(hero)M.canopy.userData.caveFade.value=Math.hypot(px-hero.x,pz-hero.z)<4.9&&px+pz<hero.x+hero.z+1.8?.43:1;
   picked.fill(-1);dist.fill(Infinity);
   for(let i=0;i<lightsAt.length;i++){
    const c=lightsAt[i],d=pathDistance?Math.max(Math.hypot(px-c.x,pz-c.z),pathDistance(c.x,c.z)):Math.hypot(px-c.x,pz-c.z);if(d>c.range+4.3)continue;const influence=d/(1+c.power*1.6);
@@ -215,11 +285,11 @@ export function buildCaveFungi(T,parent,placements=[]){
   }
   for(let i=0;i<lights.length;i++){
    const l=lights[i],idx=picked[i];l.visible=idx>=0;if(idx<0)continue;
-   const c=lightsAt[idx];l.position.set(c.x,c.y,c.z);l.color.setRGB(...c.c);l.distance=c.range;l.intensity=c.power*(1+.022*Math.sin((Number(t)||0)*.31+idx*2.1));
+   const c=lightsAt[idx];l.position.set(c.x,c.y,c.z);l.color.setRGB(...c.c);l.distance=c.range;l.intensity=c.power*(c.delay!==null?.30+.82*fungalPulse(t,c.delay,reducedMotion):reducedMotion?1:1+.022*Math.sin((Number(t)||0)*.31+idx*2.1));
   }
  }
  return {group,update,lights,colonies:placements.length,dispose(){
   group.removeFromParent();group.traverse(o=>{if(o.isMesh){if(o.geometry!==spillGeo)o.geometry.dispose();if(glows.includes(o))o.material.dispose();}});
-  for(const m of Object.values(M))m.dispose();spillGeo.dispose();map.dispose();mapGlow.dispose();filament.dispose();capLight.dispose();
+  for(const m of Object.values(M))m.dispose();spillGeo.dispose();map.dispose();mapGlow.dispose();filament.dispose();capLight.dispose();gillLight.dispose();stemLight.dispose();
  }};
 }

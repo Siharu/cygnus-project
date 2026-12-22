@@ -1288,7 +1288,10 @@ function startStoryReaction(){
  reactionAt=performance.now();ambientBeat('erina');
  if(!muted&&VOL_BUS.music>0)playReactionTension(AC,aud.music,null);
 }
+let caveRevealZoom=0;
 function frameMeeting(dt){
+ if(caveCamera){const target=sm(27,39,P.x-IX)*(1-sm(0,12,Math.abs(P.z-IZ+4)));caveRevealZoom+=(target-caveRevealZoom)*Math.min(1,dt*2.2);cam.zoom=1-.18*caveRevealZoom;cam.updateProjectionMatrix();return;}
+ if(caveRevealZoom>0){caveRevealZoom=0;cam.zoom=1;cam.updateProjectionMatrix();}
  const previous=animalFrame, previousReaction=reactionFrame;
  reactionFrame=calm||!setCfg.fxSway||busy||open||G.open?0:reactionWeight((performance.now()-reactionAt)/1000);
  const pal=talkingTo || approach?.p;
@@ -1389,6 +1392,9 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(caveCamera&&IN===9){moveCavePlayer(P,P.vx*dt,P.vz*dt,IX,IZ,.4);}else if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);if(CITY?.collapsePoint&&MAP===2)CITY.collapsePoint.n=G.story.S.flags.cityUndergroundFound?'Climb down into the collapse':'Crumbling pavement';
+ if(caveCamera&&!busy&&!open&&!G.open&&!G.story.S.flags.caveMusky&&Math.hypot(P.x-IX-CAVE_LAYOUT.spawn[0],P.z-IZ-CAVE_LAYOUT.spawn[1])>11){
+  G.story.flag('caveMusky');G.mark();toast('Drifter: Hard to breathe down here… The air smells musky.');
+ }
  if(shouldFallInCity(P,G.story.S.flags,{map:MAP,room:IN,blocked:busy||!!open||G.open||isFainted(),pursuit:G.pursuit()})){enterCityUnderground(true);return;}
  const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB;
  const focus=interactionFocus.update(objects,P,{scene:MAP+':'+IN+':'+(BQ||''),eligible:q=>(!fleeing||q.t==='f')&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
@@ -1450,7 +1456,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);

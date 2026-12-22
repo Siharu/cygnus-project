@@ -5,7 +5,7 @@ const seep=CAVE_CHAMBERS.find(x=>x.id==='seep'),grotto=CAVE_CHAMBERS.find(x=>x.i
 test('cave entrance and dry gallery remain quiet, damp chambers have distinct drips',()=>{
  const entrance=sampleCaveAcoustics(...CAVE_LAYOUT.spawn),gallery=CAVE_CHAMBERS.find(x=>x.id==='gallery');
  const dry=sampleCaveAcoustics(gallery.x,gallery.z),a=sampleCaveAcoustics(seep.x,seep.z),b=sampleCaveAcoustics(grotto.x,grotto.z);
- assert.equal(entrance.rate,0);assert.equal(dry.rate,0);assert.equal(a.source,'seep');assert.equal(b.source,'grotto');assert.ok(b.rate>a.rate&&b.tail>a.tail);
+ assert.equal(entrance.rate,0);assert.ok(dry.rate>0&&dry.rate<.10);assert.equal(a.source,'seep');assert.equal(b.source,'grotto');assert.ok(b.rate>a.rate&&b.tail>a.tail);
  assert.ok(entrance.thunderGain>b.thunderGain);assert.equal(sampleCaveAcoustics(NaN,0).active,false);
 });
 test('stone blocks straight-line audio and sound pans along the nearest connected passage',()=>{
@@ -21,3 +21,4 @@ test('water drop scheduler resets on quiet, pause and source changes',()=>{
  const c=createCaveDropClock(()=>0);assert.equal(c.tick(0,.7,true,'seep'),false);assert.equal(c.tick(.7,.7,true,'seep'),true);assert.equal(c.tick(.8,.7,true,'seep'),false);
  assert.equal(c.tick(30,.7,true,'seep'),true);assert.equal(c.tick(30.01,.7,true,'seep'),false);assert.equal(c.tick(31,0,true,'seep'),false);assert.equal(c.tick(40,.7,true,'grotto'),false);assert.equal(c.tick(41,.7,false,'grotto'),false);
 });
+test('terminal cavern has sparse resonant localized drips with bounded tails',()=>{const c=CAVE_CHAMBERS.find(x=>x.id==='canopy'),a=sampleCaveAcoustics(c.x,c.z),b=sampleCaveAcoustics(grotto.x,grotto.z),edge=sampleCaveAcoustics(54,0);assert.equal(a.source,'canopy');assert.ok(a.tail>b.tail&&a.tail<=1);assert.ok(a.rate<b.rate&&a.gain<=.028);assert.equal(edge.source,'canopy');assert.ok(edge.rate<a.rate&&edge.gain<a.gain);assert.equal(a.thunderGain,.018);assert.equal(a.thunderLP,96);const m=applyCaveAcoustics({duckGain:.6},a);assert.equal(m.rainHissGain,0);assert.equal(m.duckGain,.6);});

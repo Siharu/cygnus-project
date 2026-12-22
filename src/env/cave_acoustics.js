@@ -15,7 +15,7 @@ function field(x,z){
  }
  return {x,z,steps,next,start};
 }
-const sources=[['seep',10.5,.48,.46],['grotto',13,.70,.70]].map(([id,range,rate,tail])=>{const c=CAVE_CHAMBERS.find(v=>v.id===id);return c?{id,range,rate,tail,...field(c.x,c.z)}:null;}).filter(Boolean);
+const sources=[['seep',10.5,.48,.46,.022],['grotto',13,.70,.70,.028],['canopy',28,.55,.96,.026]].map(([id,range,rate,tail,gain])=>{const c=CAVE_CHAMBERS.find(v=>v.id===id);return c?{id,range,rate,tail,gain,...field(c.x,c.z)}:null;}).filter(Boolean);
 const entrance=field(...CAVE_LAYOUT.entrance);
 const clamp=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;
 const smooth=x=>{const t=clamp(x);return t*t*(3-2*t);};
@@ -28,8 +28,8 @@ export function sampleCaveAcoustics(x,z,rightX=1,rightZ=0,out={}){
  const mouth=smooth(1-pathDistance(entrance,i,x,z)/9);out.thunderGain+=.105*mouth;out.thunderLP+=100*mouth;
  let best=null,bestScore=0,bestWeight=0,bestDist=Infinity;
  for(const f of sources){const d=pathDistance(f,i,x,z),w=smooth(1-d/f.range),score=w*f.rate;if(score>bestScore){best=f;bestScore=score;bestWeight=w;bestDist=d;}}
- if(!best)return out;
- out.source=best.id;out.distance=bestDist;out.rate=bestScore;out.gain=(best.id==='grotto'?.028:.022)*bestWeight;out.tail=best.tail*(.5+.5*bestWeight);out.roomTone+=.008*bestWeight;
+ if(!best){if(pathDistance(entrance,i,x,z)>6){out.source='passage';out.rate=.065;out.gain=.008;out.tail=.38;}return out;}
+ out.source=best.id;out.distance=bestDist;out.rate=bestScore;out.gain=best.gain*bestWeight;out.tail=best.tail*(.5+.5*bestWeight);out.roomTone+=.008*bestWeight;
  const ni=best.next[i],dx=(ni===i?best.x:cx(ni))-x,dz=(ni===i?best.z:cz(ni))-z,len=Math.hypot(dx,dz),rightLen=Math.hypot(rightX,rightZ);
  if(len>1e-5&&rightLen>1e-5)out.pan=Math.max(-.78,Math.min(.78,(dx*rightX+dz*rightZ)/(len*rightLen)*.78*smooth(bestDist/3)));
  return out;

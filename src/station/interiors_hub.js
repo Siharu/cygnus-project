@@ -205,10 +205,10 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
         { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
       ];
     },
-    update(t, imood, flags, player, rainEffects=true) {
+    update(t, imood, flags, player, rainEffects=true,reducedMotion=false) {
       if (!cur) return;
       const e = room(cur);
-      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p);e.underground.update(t,p,e.terrain?.pathDistance);}
+      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p,imood?.env?.quality?.tier??1,imood?.env);e.underground.update(t,p,e.terrain?.pathDistance,reducedMotion);}
       for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
         const show=stockKey?(flags?.[stockKey]||0)<stockBefore:!!flags?.[flag];
         sprite.visible = show && !!sprite.material.map.image;
