@@ -352,3 +352,25 @@ body.on-chart #h-unlock{visibility:hidden}
 #sui .book.single.paper-hand .page h4{font-size:calc(30px * var(--text,1))}
 #sui .book.single.paper-hand .assignment h2{font-size:calc(27px * var(--text,1))}
 #sui .book.single.paper-hand .entry-name{font-size:calc(24px * var(--text,1))}
+
+/* The chart itself consumes pan/pinch on its canvas, not on its entire panel.
+ * Its toolbar and detail panel must remain native scroll surfaces. */
+#sui.s-map{touch-action:auto}
+#sui.s-map header,#sui.s-map .m-focus{touch-action:pan-x;overscroll-behavior:contain}
+#map-info .m-info-body{touch-action:pan-y;overscroll-behavior:contain}
+#sui main{min-height:0;min-width:0;flex:1 1 auto}
+#sui header,#sui nav.tabs{flex-shrink:0}
+@media(max-width:740px),(max-height:560px){
+ #sui:not(.s-log):not(.s-map),#sui.s-menu:not(.s-log):not(.s-map){
+  max-height:calc(100vh - 24px);
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  top:calc(50% + (env(safe-area-inset-top) - env(safe-area-inset-bottom))/2);
+ }
+ #sui.s-menu:not(.s-log):not(.s-map){width:min(798px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+}
+@media(pointer:coarse){
+ #sui.s-menu button,#sui header .x,#sui .book.single>button.x{min-height:44px}
+ #sui.s-menu nav.tabs button{min-height:44px;min-width:0}
+ #sui .book.single>button.x{top:-8px}
+ #sui.s-map header button{height:auto;min-height:40px}
+}

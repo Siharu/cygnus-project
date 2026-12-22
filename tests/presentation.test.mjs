@@ -58,9 +58,10 @@ test('the flight arrives over the drop point, then leaves and its wash dies away
   assert.equal(I.washAt(gone, I.T_END), 0);
 });
 
-test('touch keys are sent from the body, so one tap cannot open and then close a screen', async () => {
-  const src = (await import('node:fs')).readFileSync(new URL('../src/station/touch.js', import.meta.url), 'utf8');   // moved out of main.js
-  assert.match(src, /const key=\(c,t='keydown'\)=>document\.body\.dispatchEvent/);
+test('touch actions originate on the world canvas and do not synthesize duplicate UI key presses', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/station/touch.js', import.meta.url), 'utf8');
+  assert.match(src, /\[surface,'pointerdown',down\]/);
+  assert.doesNotMatch(src, /dispatchEvent|touchmove/);
 });
 
 test('wide flyby gives way to the empty station before the first line', async () => {

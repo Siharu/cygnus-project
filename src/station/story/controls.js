@@ -26,7 +26,7 @@ export const KEY_ACTIONS = [
 ];
 
 export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','tap repel / hold stagger'],['V','roll / time an evade'],['E','examine / interact'],['X','cycle nearby interaction'],['T','note what I see'],['Click','companion'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
-export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap next','cycle nearby interaction'],['Tap pal','companion'],['Hold right','swing'],['Swipe right side','roll'],['2x tap left','rest'],['Top right','logbook']];
+export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap next','cycle nearby interaction'],['Tap pal','companion'],['Hold right','swing'],['Swipe right side','roll'],['2x tap left','rest'],['Menu → Logbook','logbook']];
 // keys for tools the story has not reached yet stay off the list
 const NEED = { logbook: 'log', 'field bag': 'bag', chart: 'map', sneak: 'sneak', 'Bimo scouts': 'scout', 'use quick item': 'bag', compass: 'compass' };
 export const known = (k, unlocked) => { const need = NEED[k[1]]; return !need || !!unlocked?.[need]; };

@@ -27,3 +27,16 @@ test('cannot cycle to forbidden or out-of-reach objects or stale choices after l
  assert.equal(r.target,newRoom);assert.equal(r.manual,false);
  assert.equal(F.update([],P).target,null);
 });
+
+test('captured displayed selection still acts on the same eligible target after a focus reorder',()=>{
+ const F=createInteractionFocus(),a=q('Relay racks',0,0),b=q('Sign-in log',1.2,0),c=q('Server racks',-1.4,0),p={x:.25,z:1,hx:0,hz:-1};
+ assert.equal(F.update([a,b,c],p,{scene:'0:1'}).target,a);
+ const captured=F.state.target;
+ F.update([a,b,c],{...p,x:1.1},{scene:'0:1'});
+ assert.equal(F.select(captured).target,a);assert.equal(F.state.manual,true);
+ assert.equal(F.update([a,b,c],{...p,x:1.1},{scene:'0:1'}).target,a);
+ assert.notEqual(F.cycle().target,a);
+ F.update([a,b,c],{x:8,z:8},{scene:'0:1'});assert.equal(F.select(captured),null);
+ F.update([q('new room',.25,1)],p,{scene:'0:2'});assert.equal(F.select(captured),null);
+ F.update([a,b,c],p,{scene:'0:1',eligible:o=>o!==a});assert.equal(F.select(captured),null);
+});

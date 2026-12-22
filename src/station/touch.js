@@ -1,34 +1,80 @@
-// Invisible touch controls: left half = floating stick (drag far = run, double-tap = rest),
-// right half = tap examine/close, hold swing, swipe to roll, top-right corner = logbook.
-// Split out of main.js (Wave 3).  installTouch({ K, playing: () => started, palClick })
-export function installTouch({ K, playing, palClick, roll, swing, releaseSwing, cancelSwing }) {
-// sent from the page body, like a real key press, so the story's capture listener sees it before the game does.
- // Sent on window itself, the tap that opened a screen was handed on and closed it again at once.
- const key=(c,t='keydown')=>document.body.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
- let L=null,Rr=null,lastTap=0;const dirs=['KeyW','KeyA','KeyS','KeyD','ShiftLeft'];
- const clr=()=>dirs.forEach(c=>K[c]=0);
- addEventListener('pointerdown',e=>{if(e.pointerType!='touch'||!playing())return;if(e.target.closest&&e.target.closest('#pn,#ov,#nav-hud,#help-btn,#sui,#radio,#pr button,#shud button,#wx-toggle,#intro'))return;
-  if(e.clientX>innerWidth*.7&&e.clientY<innerHeight*.16){key('Tab');return}
-  if(e.clientX<innerWidth/2){if(!L)L={id:e.pointerId,ox:e.clientX,oy:e.clientY,t:performance.now(),mv:0}}
-  else if(!Rr){Rr={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),sw:false,tm:setTimeout(()=>{if(Rr&&!Rr.sw&&!Rr.mv){Rr.sw=true;if(swing)swing();else key('Space')}},380)}}},{passive:true});
- addEventListener('pointermove',e=>{if(e.pointerType!='touch')return;
-  if(L&&e.pointerId==L.id){let dx=e.clientX-L.ox,dy=e.clientY-L.oy,m=Math.hypot(dx,dy);L.mv=Math.max(L.mv,m);
-   if(m>110){L.ox+=dx/m*(m-110);L.oy+=dy/m*(m-110);dx=e.clientX-L.ox;dy=e.clientY-L.oy;m=110}
-   clr();if(m>14){const nx=dx/m,ny=dy/m;K.KeyD=nx>.38;K.KeyA=nx<-.38;K.KeyS=ny>.38;K.KeyW=ny<-.38;K.ShiftLeft=m>80}}
-  if(Rr&&e.pointerId==Rr.id&&!Rr.sw){
-   const d=Math.hypot(e.clientX-Rr.x,e.clientY-Rr.y);
-   if(d>24){Rr.mv=1;clearTimeout(Rr.tm)}
-   if(d>55&&!Rr.rolled){Rr.rolled=true;if(roll)roll();else key('KeyV')}
-  }},{passive:true});
- const up=e=>{if(e.pointerType!='touch')return;
-  {const q=L&&e.pointerId==L.id?L:Rr&&e.pointerId==Rr.id?Rr:null;
-   if(q&&e.type=='pointerup'&&!q.sw&&performance.now()-q.t<300&&!(q==L?L.mv>=12:Rr.mv)&&palClick(e.clientX,e.clientY)){if(q==L){clr();L=null}else{clearTimeout(Rr.tm);Rr=null}return}}
-  if(L&&e.pointerId==L.id){clr();const n=performance.now();if(L.mv<12&&n-L.t<250){if(n-lastTap<350){key('KeyR');lastTap=0}else lastTap=n}L=null}
-  if(Rr&&e.pointerId==Rr.id){clearTimeout(Rr.tm);
-   if(Rr.sw){if(e.type==='pointercancel'&&cancelSwing)cancelSwing();else if(releaseSwing)releaseSwing();else key('Space','keyup')}
-   else if(e.type==='pointerup'&&!Rr.mv&&performance.now()-Rr.t<380){key('KeyE')}Rr=null}};
- addEventListener('pointerup',up);addEventListener('pointercancel',up);
- document.body.style.touchAction='manipulation';document.querySelector('body > canvas')?.style.setProperty('touch-action','none');
- document.addEventListener('touchmove',e=>{if(!(e.target.closest&&e.target.closest('.lg>div,.help,#sui main,#sui .book .list,#sui .book .page,.rx-main,.rx-text,.rx-att')))e.preventDefault()},{passive:false}); // notebook leaves and modal content scroll naturally
-
+// The visible game canvas owns world gestures. Menus, sliders, journal and
+// chart controls are separate DOM surfaces and keep their native scrolling.
+export function isPrimaryTouch(win = globalThis.window) {
+ const media=win?.matchMedia?.bind(win);
+ if(media?.('(pointer: coarse)').matches)return true;
+ if(media?.('(pointer: fine)').matches)return false;
+ return !!(win?.navigator?.maxTouchPoints || (win&&'ontouchstart' in win));
+}
+const DIRECTIONS=['up','down','left','right','run'];
+export function installTouch({surface,playing,act,palClick=()=>false,rest,roll,swing,releaseSwing,cancelSwing,
+ win=globalThis.window,doc=globalThis.document,now=()=>performance.now(),after=setTimeout,cancelTimer=clearTimeout}) {
+ // Action state is independent of keyboard codes: rebinding WASD on a PC must
+ // not break mobile movement or clear a simultaneous hardware keyboard input.
+ const moving=Object.fromEntries(DIRECTIONS.map(k=>[k,false]));
+ let left=null,right=null,lastTap=-Infinity;
+ function clearMove(){for(const d of DIRECTIONS)moving[d]=false;}
+ const capture=id=>{try{surface.setPointerCapture?.(id);}catch{/* Pointer already gone. */}};
+ const release=id=>{try{if(surface.hasPointerCapture?.(id))surface.releasePointerCapture(id);}catch{/* Already released. */}};
+ const active=()=>playing()&&!doc.hidden;
+ function reset(){
+  const a=left,b=right;left=right=null;lastTap=-Infinity;clearMove();
+  if(a)release(a.id);
+  if(b){cancelTimer(b.timer);if(b.swinging)cancelSwing?.();release(b.id);}
+ }
+ function sync(){if(!active())reset();}
+ function down(e){
+  if(e.pointerType!=='touch'||!active())return;
+  const rect=surface.getBoundingClientRect(),mid=rect.left+rect.width/2;
+  if(e.clientX<mid){
+   if(left)return;
+   left={id:e.pointerId,x:e.clientX,y:e.clientY,start:now(),distance:0};capture(e.pointerId);
+  }else{
+   if(right)return;
+   const p=right={id:e.pointerId,x:e.clientX,y:e.clientY,start:now(),moved:false,rolled:false,swinging:false};
+   capture(e.pointerId);
+   p.timer=after(()=>{if(right===p&&!p.moved&&!p.swinging&&active()){p.swinging=true;swing?.();}},380);
+  }
+ }
+ function move(e){
+  if(e.pointerType!=='touch')return;
+  if(!active()){reset();return;}
+  if(left?.id===e.pointerId){
+   let dx=e.clientX-left.x,dy=e.clientY-left.y,m=Math.hypot(dx,dy);left.distance=Math.max(left.distance,m);
+   // A floating stick follows larger movements while maintaining a finite run zone.
+   if(m>110){left.x+=dx/m*(m-110);left.y+=dy/m*(m-110);dx=e.clientX-left.x;dy=e.clientY-left.y;m=110;}
+   clearMove();
+   if(m>14){const nx=dx/m,ny=dy/m;moving.right=nx>.38;moving.left=nx<-.38;moving.down=ny>.38;moving.up=ny<-.38;moving.run=m>80;}
+  }
+  if(right?.id===e.pointerId&&!right.swinging){
+   const d=Math.hypot(e.clientX-right.x,e.clientY-right.y);
+   if(d>24){right.moved=true;cancelTimer(right.timer);}
+   if(d>55&&!right.rolled){right.rolled=true;roll?.();}
+  }
+ }
+ function up(e){
+  if(left?.id!==e.pointerId&&right?.id!==e.pointerId)return;
+  const completed=e.type==='pointerup'&&active();
+  if(left?.id===e.pointerId){
+   const p=left;left=null;clearMove();release(p.id);
+   if(!completed){lastTap=-Infinity;return;}
+   if(p.distance<12&&now()-p.start<250){
+    if(palClick(e.clientX,e.clientY)){lastTap=-Infinity;return;}
+    const n=now();if(n-lastTap<350){lastTap=-Infinity;rest?.();}else lastTap=n;
+   }else lastTap=-Infinity;
+  }
+  if(right?.id===e.pointerId){
+   const p=right;right=null;cancelTimer(p.timer);release(p.id);
+   if(p.swinging){if(completed)releaseSwing?.();else cancelSwing?.();}
+   else if(completed&&!p.moved&&now()-p.start<380){if(!palClick(e.clientX,e.clientY))act?.();}
+  }
+ }
+ // Capture only a pointer that STARTED on the canvas; UI hits never become
+ // a world action, even if the finger drags outside the panel before lifting.
+ const listeners=[[surface,'pointerdown',down],[surface,'pointermove',move],[surface,'pointerup',up],
+  [surface,'pointercancel',up],[surface,'lostpointercapture',up],[win,'blur',reset],[win,'resize',reset],
+  [win,'pagehide',reset],[doc,'visibilitychange',sync]];
+ for(const [target,type,fn] of listeners)target.addEventListener(type,fn,{passive:true});
+ surface.style.touchAction='none';
+ return {isDown:action=>active()&&!!moving[action],sync,reset,destroy(){reset();for(const [target,type,fn] of listeners)target.removeEventListener(type,fn);}};
 }

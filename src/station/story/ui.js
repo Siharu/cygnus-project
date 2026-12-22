@@ -1,3 +1,4 @@
+import { isPrimaryTouch } from '../touch.js';
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
 import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
 import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport } from './core.js';
@@ -40,7 +41,7 @@ export function createUI(game) {
   let screen = null, arg = {};
   hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
   side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
-  const $ = id => document.getElementById(id), note = $('snote'), touch = 'ontouchstart' in window;
+  const $ = id => document.getElementById(id), note = $('snote'), touch = isPrimaryTouch();
   const dockToggle = $('h-dock-toggle');
   const setDockOpen = open => {
     document.body.classList.toggle('dock-open', open);
@@ -538,7 +539,7 @@ export function createUI(game) {
     else if (k === 'hyp') { const cites = [...root.querySelectorAll(`[data-cite="${v}"]:checked`)].map(i => i.value); if (!story.hypothesis(v, root.querySelector('#hy-' + v).value, cites)) return notify('A theory needs words and at least one record.'); arg.theory = false; game.mark(); }
     else if (k === 'item') { arg.item = v; arg.drop = null; }
     else if (k === 'cat') { arg.cat = v; arg.drop = null; }
-    else if (k === 'mtab') { arg.tab = v; arg.confirm = arg.rs = false; arg.listening = null; arg.rebindMsg = ''; }
+    else if (k === 'mtab') { if(arg.tab!==v){const main=root.querySelector('main');if(main)main.scrollTop=0;}arg.tab = v; arg.confirm = arg.rs = false; arg.listening = null; arg.rebindMsg = ''; }
     else if (k === 'leave' && ['title','quit'].includes(v)) { arg.exit = v; arg.exitError = ''; arg.listening = null; draw(); root.querySelector('[data-a="leave-cancel"]')?.focus(); return; }
     else if (k === 'leave-cancel') { const mode = arg.exit; arg.exit = null; arg.exitError = ''; draw(); root.querySelector(`[data-a="leave:${mode}"]`)?.focus(); return; }
     else if (k === 'leave-confirm' && arg.exit && ['save','discard'].includes(v)) { const res = game.leaveSession(arg.exit, v === 'save'); if (!res.ok) { arg.exitError = res.error; draw(); root.querySelector('[data-a="leave-cancel"]')?.focus(); } else for (const b of root.querySelectorAll('button')) b.disabled = true; return; }

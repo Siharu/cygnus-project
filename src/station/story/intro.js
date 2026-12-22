@@ -1,22 +1,26 @@
-// Flight camera cuts to the live station for the descent and handoff.
+// Flight camera cuts to the live station: Drifter’s eyes for the rope descent, then back to HD-2D for the pilot’s farewell.
 import { setWash } from '../wind.js';
 import { createHelicopter } from './helicopter.js';
 import { createRotorAudio } from './rotor_audio.js';
 
 export const LINES = [ // [start s, speaker, line]
   [12, 'PILOT', 'We’re here, Drifter.'],
-  [33, 'DRIFTER', 'Looks quiet.'],
-  [35.3, 'PILOT', 'I was told four guys would be here to show you around.'],
-  [39.4, 'DRIFTER', '…'],
-  [41, 'DRIFTER', 'When will you be back to join me?'],
-  [44.7, 'PILOT', 'Depends. Heading to Base 31 now. Got another assignment.'],
-  [48.7, null, '[radio static]'],
-  [50, 'PILOT', 'Good luck, Drifter.'],
-  [56, null, '…waiting for you…'],
+  [35.2, 'DRIFTER', 'Looks quiet.'],
+  [37.5, 'PILOT', 'I was told four guys would be here to show you around.'],
+  [41.6, 'DRIFTER', '…'],
+  [43.2, 'DRIFTER', 'When will you be back to join me?'],
+  [46.9, 'PILOT', 'Depends. Heading to Base 31 now. Got another assignment.'],
+  [50.9, null, '[radio static]'],
+  [52.2, 'PILOT', 'Good luck, Drifter.'],
+  [58.2, null, '…waiting for you…'],
 ];
-export const T_CUT = 8, T_DOOR = 26, T_ROPE = 27.5, T_LAND = 32, T_LEAVE = 51, T_END = 62;
+export const T_CUT = 8, T_DOOR = 26, T_ROPE = 27.5, T_LAND = 32, T_LEAVE = 53.2, T_END = 64.2;
+export const T_POV_START = T_DOOR, T_POV_END = 34.7;
 const HOVER = 9.4;
 const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// As the eyes descend through the doorway, the near metal framing leaves the
+// lens. Fade it during the step-out to avoid intersecting a strut at the rope.
+export const doorwayRigOpacity = t => 1 - ease((t - T_ROPE + .45) / .55);
 export const doorAt = t => ease((t - T_DOOR + 2) / 2) * (1 - ease((t - T_LEAVE + 2) / 2));
 const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -33,11 +37,71 @@ export function washAt(f, t) {
   return Math.min(1.25, near * low + surge * near);
 }
 
+// One shared trajectory drives the feet of the third-person cutout and the
+// first-person lens. In particular, the POV cannot land before Drifter does.
+export function descentPose(t, drop, f = flight(t)) {
+  const step = ease((t - T_DOOR) / (T_ROPE - T_DOOR));
+  const k = ease((t - T_ROPE) / (T_LAND - T_ROPE));
+  return { x: drop.x + (f.x - .4) * (1-k), z: drop.z + (f.z + .4) * (1-k),
+    y: lerp(f.y - 2.45 - step * .65, 0, k), k, step };
+}
+
+// A quiet pan rather than a free camera orbit. The first glance follows
+// the rope and ground; after touchdown, Drifter scans the forecourt once.
+// Projection changes fall behind a brief blink, so billboard buildings do
+// not visibly change shape as the camera returns to isometric.
+export function arrivalFrame(t, drop, station, calm = false, f = flight(t)) {
+  const perspective = !calm && t >= T_POV_START && t < T_POV_END;
+  const veil = calm ? 0 : Math.max(1 - ease(Math.abs(t-T_POV_START)/.42), 1 - ease(Math.abs(t-T_POV_END)/.4));
+  if (!perspective) return { perspective, veil, phase: 'isometric' };
+  const feet = descentPose(t, drop, f), yaw = Math.atan2(station.x-drop.x, station.z-drop.z);
+  const breath = t-T_LAND, settling = breath >= 0 && breath < .82 ? Math.sin(Math.PI*breath/.82) * .16 : 0;
+  const ground = t >= T_LAND;
+  // Look down on the line first, slowly raise the eyes, then look left and
+  // right. Keep the fixed landing point out of the look-around motion.
+  const lift = ease((t - T_ROPE - .8) / (T_LAND - T_ROPE - .8));
+  const sweep = ground ? -.38*ease(breath/.8) + .78*ease((breath-.8)/1.2) - .4*ease((breath-2)/.65) : -.13*(1-lift);
+  const az = yaw + sweep, pitch = ground ? -.11 + .31*ease(breath/.95) - .11*ease((breath-1.8)/.85) : lerp(-.96, -.11, lift);
+  const back = .68*(1-feet.k);
+  // Keep the near clip safely clear of the rope/cabin. This offset vanishes
+  // as both feet touch down. No roll or simulated head shake is needed.
+  const position = { x: feet.x-Math.sin(yaw)*back, y: feet.y+1.66-settling, z: feet.z-Math.cos(yaw)*back };
+  const target = { x: position.x+Math.sin(az)*10*Math.cos(pitch), y: position.y+Math.sin(pitch)*10, z: position.z+Math.cos(az)*10*Math.cos(pitch) };
+  return { perspective, veil, phase: ground ? 'look' : 'descent', position, target, fov: 64 };
+}
+
+// This only adds the actual metal reference nearest the passenger doorway.
+// The original helicopter billboard is still used by the isometric shots;
+// showing its very large transparent quad inside the first-person lens
+// would obscure the whole screen. The two skids stay above us after landing.
+function createDoorwayRig(T) {
+  const g = new T.Group(), mat = new T.MeshStandardMaterial({ color: 0x394036, roughness: .82, metalness: .18, transparent:true, depthWrite:false });
+  const trim = new T.MeshStandardMaterial({ color: 0x75634a, roughness: .78, transparent:true, depthWrite:false });
+  const geometries = [];
+  const part = (x,y,z,w,h,d,m=mat) => {
+    const geo = new T.BoxGeometry(w,h,d); geometries.push(geo);
+    const mesh = new T.Mesh(geo,m); mesh.position.set(x,y,z); g.add(mesh); return mesh;
+  };
+  for(const z of [-1.15, 1.15]) {
+    part(.18,-2.02,z,3.9,.12,.15);
+    part(2.16,-1.88,z,.42,.12,.15).rotation.z=.58;
+    for(const x of [-.76,1.1]) part(x,-1.58,z,.11,.84,.16).rotation.x=z>0?-.24:.24;
+  }
+  for(const x of [-.76,1.1])part(x,-1.94,0,.12,.12,2.34);
+  part(-.2,-1.02,.85,1.7,.075,.22,trim); // doorway threshold
+  g.name='arrival doorway rig'; g.rotation.y=.62; g.visible=false;
+  return { group:g, opacity(value){mat.opacity=trim.opacity=value;}, dispose:()=>{geometries.forEach(o=>o.dispose()); mat.dispose(); trim.dispose();} };
+}
+
 export function playIntro(w, done) {
   const { T, sc, ren, cam, cp, P, ps, psh, pL, FR, PH, MIST, bias, station } = w;
   const drop = { x: P.x, z: P.z };
   const heli = createHelicopter({ T, ren });
   sc.add(heli.sprite, heli.shadow);
+  const rig = createDoorwayRig(T); sc.add(rig.group);
+  const povLens = new T.PerspectiveCamera(64,1,.12,900);
+  const povSky = !w.calm ? w.makeSky?.() : null;
+  let pov = arrivalFrame(0, drop, station, w.calm);
   const rope = new T.Mesh(new T.CylinderGeometry(.035, .035, 1, 4), new T.MeshBasicMaterial({ color: 0x9a907c, fog: true }));
   rope.visible = false; sc.add(rope);
 
@@ -103,11 +167,13 @@ export function playIntro(w, done) {
     if (cast) { sc.remove(cast); cast.material.dispose(); }
     sc.remove(shaft,flare); shaft.geometry.dispose(); shaft.material.dispose(); flare.material.dispose();
     beam.material.map.dispose(); beam.material.dispose(); beam.geometry.dispose();
-    sc.remove(heli.sprite, heli.shadow, rope, dust, beam); heli.dispose();
+    sc.remove(heli.sprite, heli.shadow, rope, dust, beam, rig.group); heli.dispose(); rig.dispose(); povSky?.dispose();
     rope.geometry.dispose(); rope.material.dispose(); geo.dispose(); dust.material.dispose();
-    cam.zoom = 1; cam.updateProjectionMatrix();
+    cam.userData.sea = false; cam.zoom = 1; cam.updateProjectionMatrix();
     P.x = drop.x; P.z = drop.z; P.vx = P.vz = 0;
     cp.x = drop.x - bias; cp.z = drop.z - bias;
+    ps.position.set(drop.x, PH/2, drop.z); psh.position.set(drop.x,.035,drop.z);
+    pL.position.set(drop.x,2,drop.z);
     ps.visible = psh.visible = true;
     done();
   }
@@ -121,6 +187,11 @@ export function playIntro(w, done) {
     if (t >= T_END) return end();
     ui.dataset.t = t.toFixed(1);
     const f = flight(t), hx = drop.x + f.x, hz = drop.z + f.z, wsh = washAt(f, t);
+    pov = arrivalFrame(t, drop, station, w.calm, f); ui.dataset.shot = pov.phase;
+    heli.sprite.visible = !pov.perspective;
+    if(!pov.perspective) povSky?.hide();
+    const rigFade = doorwayRigOpacity(t);
+    rig.group.visible = pov.perspective && rigFade > .001; rig.opacity(rigFade); rig.group.position.set(hx,f.y,hz);
     const far = ease((t - T_LEAVE - 3) / 5), seen = ease(t / 4) * (1 - far);
     heli.update(t, { x: hx, y: f.y, z: hz, pitch: f.pitch, opacity: seen, approach: t < T_CUT, door: doorAt(t), seated: t < T_DOOR });
     const search = 1 - ease((t-19)/7);
@@ -150,16 +221,16 @@ export function playIntro(w, done) {
       ps.material.transparent = descending;
       ps.material.needsUpdate = true;
     }
-    const step = ease((t - T_DOOR) / (T_ROPE - T_DOOR));
+    const feet = descentPose(t, drop, f), step = feet.step;
     ps.material.opacity = ease((t - T_DOOR) / .45);
     if (t < T_DOOR) { ps.visible = psh.visible = false; pL.intensity = 0; }
     else if (t < T_LAND) {
-      const k = ease((t - T_ROPE) / (T_LAND - T_ROPE)), y = lerp(f.y - 2.45 - step * .65, 0, k);
+      const k = feet.k, y = feet.y;
       const size = .72 + .28 * ease(step * .55 + k);
       ps.scale.set(size, size, 1);
       ps.visible = true; psh.visible = k > .6; pL.intensity = .8;
       const frames = FR.sliding[0]; ps.material.map = frames[t < T_ROPE ? 0 : Math.floor(t * 8) % frames.length];
-      ps.position.set(rx + (f.x - .4) * (1-k), PH * size / 2 + y, rz + (f.z + .4) * (1-k));
+      ps.position.set(feet.x, PH * size / 2 + y, feet.z);
       pL.position.copy(ps.position);
     } else {
       ps.visible = psh.visible = true; pL.intensity = .8;
@@ -167,10 +238,11 @@ export function playIntro(w, done) {
       const idle = FR.idle[t < T_LEAVE ? 1 : 0]; ps.material.map = idle[Math.floor(t * 4) % idle.length];
       ps.scale.set(1 + crouch * .4, 1 - crouch, 1); ps.position.set(rx, PH * (1 - crouch) / 2, rz);
     }
+    if (pov.perspective) ps.visible = psh.visible = false;
     // Keep the landing light's cast distinct from the contact patch until lift-off.
     const light = 1 - ease((t - T_LEAVE) / 3);
     if (cast) {
-      cast.visible = t > T_ROPE && light > 0;
+      cast.visible = !pov.perspective && t > T_ROPE && light > 0;
       cast.material.map = ps.material.map;
       const grounded = ease((t - T_ROPE) / (T_LAND - T_ROPE));
       cast.material.opacity = .72 * grounded * light;
@@ -215,11 +287,23 @@ export function playIntro(w, done) {
     cam.zoom = lerp(lerp(zoom*(tall ? .75 : 1), tall ? .6 : .72, look), 1, settle); cam.updateProjectionMatrix();
     sc.fog.density *= 1 + .38 * (1 - settle);
 
-    veil.style.opacity = Math.max(1-ease(t/2),1-ease(Math.abs(t-T_CUT)/.55));
+    veil.style.opacity = Math.max(1-ease(t/2),1-ease(Math.abs(t-T_CUT)/.55),pov.veil);
     locator.style.opacity = ease((t-8.6)/1.1)*(1-ease((t-13)/1.3));
     ui.style.setProperty('--bar', (8*(1-settle))+'%');
     let k = -1; for (let i = 0; i < LINES.length; i++) if (t >= LINES[i][0] && t < LINES[i][0] + (LINES[i][2].length > 60 ? 4.4 : 3)) k = i;
     if (k !== said) { said = k; const l = LINES[k]; sub.innerHTML = l ? (l[1] ? '<b>' + l[1] + '</b> ' + l[2] : '<i>' + l[2] + '</i>') : ''; sub.className = l ? 'on' : ''; if (l) sound.squelch(l[1] === null ? .8 : .18); }
   }
-  return { update, skip, inFlight: () => !ended && t < T_CUT, renderApproach: () => heli.renderApproach(t,innerWidth/innerHeight,w.calm) };
+  // aim() still runs before this override in main.js, giving the usual
+  // follow camera a current-frame target to return to beneath the blink.
+  function applyCamera() {
+    if (ended || !pov.perspective) return false;
+    const a = pov.position, b = pov.target;
+    cam.position.set(a.x,a.y,a.z); cam.lookAt(b.x,b.y,b.z);
+    povLens.fov = pov.fov; povLens.aspect = Math.max(.2,innerWidth/Math.max(1,innerHeight));
+    povLens.updateProjectionMatrix();
+    cam.projectionMatrix.copy(povLens.projectionMatrix);
+    cam.projectionMatrixInverse.copy(povLens.projectionMatrixInverse);
+    cam.userData.sea = true; cam.updateMatrixWorld(true); povSky?.show(cam,t); return true;
+  }
+  return { update, skip, applyCamera, firstPerson: () => !ended && pov.perspective, inFlight: () => !ended && t < T_CUT, renderApproach: () => heli.renderApproach(t,innerWidth/innerHeight,w.calm) };
 }

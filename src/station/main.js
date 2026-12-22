@@ -37,7 +37,8 @@ import { createSfx, pickSurface } from './sfx.js';
 import {createCityRoadOcclusion} from './city_light_occlusion.js';
 import {softGroundTile} from './soft_ground.js';
 import { createAtmosFx } from './atmos_fx.js';
-import { installTouch } from './touch.js';
+import { installTouch, isPrimaryTouch } from './touch.js';
+import { createWorldPrompt } from './world_prompt.js';
 import { stepSurvival, exhaustion } from './vitals.js';
 import { createGrass, MEADOW } from './grassland.js';
 import { createBuildingInterior } from './interiors_hub.js';
@@ -73,7 +74,7 @@ import { rollEvadesAt } from './enemy_contact.js';
 import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.js';
 import { flushFieldPhoto, queueFieldPhoto } from './story/field_photo.js';
 import { moonHudIcon } from '../env/chart_env.js';
-import { bindGameSky } from './city_sea.js';
+import { bindGameSky, createSky, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { ENV, updateEnv } from '../env/env.js';
 import { createObjectShadows, OBJECT_SHADOW_GLSL } from '../env/object_shadows.js';
 import { createLightSystem, CLOUD_SHADOW_GLSL, ATMOSPHERE_GLSL, FOCUS_GLSL, outdoorDarkness } from '../env/light.js';
@@ -95,7 +96,7 @@ const navCache=createNavCache();
 const brainDbgEl=document.createElement('pre');
 brainDbgEl.style.cssText='position:fixed;left:12px;top:68px;z-index:8;margin:0;padding:6px 8px;background:rgba(6,10,15,.82);border:1px solid #7a6540;color:#d8d0b8;font:12px/1.3 monospace;pointer-events:none;display:none;max-width:340px;white-space:pre-wrap';
 document.body.appendChild(brainDbgEl);
-const TOUCH='ontouchstart' in window;
+const TOUCH=isPrimaryTouch();
 const FXT={off:{kb:0,kg:0,kn:0,kt:0,ff:0,mist:0,shaft:0,rn:0,sp:0},low:{kb:1.1,kg:.5,kn:.03,kt:2.2,ff:44,mist:22,shaft:11,rn:1450,sp:280},full:{kb:2.2,kg:1.5,kn:.055,kt:5,ff:128,mist:38,shaft:18,rn:2600,sp:480}};
 const FXK=FXT[(location.search.match(/[?&]fx=(\w+)/)||[])[1]]||FXT.low;
 // ---------- 0. CONFIG & LAYOUT (edit here) ----------
@@ -652,7 +653,7 @@ const setCfg={bright:1,fxRain:true,fxFlash:true,fxGlitch:true,fxSway:true,qWeath
 const vitVig=document.createElement('div');vitVig.id='vit-vig';document.body.appendChild(vitVig);
 let breathT=0;
 const keyBind=id=>G?.story?.S?.settings?.keys?.[id];
-const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;return c=='ShiftLeft'&&!!K.ShiftRight};
+const keyDown=id=>{if(touchInput.isDown(id))return true;const c=keyBind(id);if(!c)return false;if(K[c])return true;return c=='ShiftLeft'&&!!K.ShiftRight};
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
 function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
@@ -666,9 +667,9 @@ function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';c
  p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+klist.filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
  $('wp-close').onclick=closeP}
 $('help-btn').addEventListener('click',e=>{e.currentTarget.blur();help()});
-function bc(){sfx('radioClick',.52);open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div>';aud.env?.setRadioStatic(.05)}
+function bc(){sfx('radioClick',.52);open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div><button id="wp-close" type="button">Close</button>';$('wp-close').onclick=closeP;aud.env?.setRadioStatic(.05)}
 function lg(tab){open='l';const p=$('pn');p.classList.remove('hide');p.classList.add('log');const T2=['DISCOVERIES','BROADCASTS','NOTES'],L=[found.map(f=>f.n+' — '+f.note),bcs,['Station 01 still answers.','Both ends of the road are sealed.','Someone is keeping the lights on. Find out who.']][tab];
- p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div>'}
+ p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div><button id="wp-close" type="button">Close</button>';$('wp-close').onclick=closeP}
 window.__lg=lg;
 // ---- vitals: food & water drain slowly; supplies in the station restore them (one use each)
 function eat(q){
@@ -1004,7 +1005,7 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(codeMatches(e.code,keyBind('swing')||'Space')){e.preventDefault();if(!e.repeat)doSwing()}
  if(codeMatches(e.code,keyBind('roll')||'KeyV')&&!e.repeat)tryRoll();
  if(e.code=='KeyL'&&!e.repeat)toggleLamp();
- if(codeMatches(e.code,keyBind('rest')||'KeyR')&&st==1&&!open&&!e.repeat&&!isFainted()){P.resting=!P.resting;P.vx=0;P.vz=0}
+ if(codeMatches(e.code,keyBind('rest')||'KeyR')&&!e.repeat)toggleRest();
  if(codeMatches(e.code,keyBind('compass')||'KeyN')&&st==1&&!e.repeat&&G.unlocked().compass)NAV.toggle();
  if(codeMatches(e.code,keyBind('help')||'KeyH')&&!e.repeat)help();
  if(codeMatches(e.code,keyBind('log')||'Tab')){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}
@@ -1012,7 +1013,8 @@ addEventListener('keydown',e=>{K[e.code]=1;
 addEventListener('keyup',e=>{K[e.code]=0;if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
 addEventListener('blur',()=>{for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}});
 function start(){if(st)return;st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
-installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y),roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;}}});
+function toggleRest(){if(st!==1||busy||open||G?.open||isFainted())return;P.resting=!P.resting;P.vx=P.vz=0;}
+const touchInput=installTouch({surface:ren.domElement,playing:()=>st===1&&!busy&&!open&&!!G&&!G.open&&!CINE&&!isFainted()&&caveShot<0,act,palClick,rest:toggleRest,roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}}});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
 let TITLE=null;
@@ -1359,6 +1361,13 @@ function aim(){ // the isometric camera, a low perspective look south over the w
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
  perspective()}
+// The station usually only needs a fog-colour background for its isometric
+// camera. Reuse the map sky dome when the opening puts us at eye level.
+function makeArrivalSky(){
+ const u=createSkyUniforms(T),sky=createSky(T,u);sky.visible=false;sc.add(sky);
+ return {show(camera,t){syncSkyUniforms(u,TOD,WX,t,sc.fog.color);sky.rotation.y=ENV.sky.yaw;sky.position.copy(camera.position);sky.visible=true;},
+  hide(){sky.visible=false;},dispose(){sc.remove(sky);sky.geometry.dispose();sky.material.dispose();}};
+}
 function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=lowCamera(MAP)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.zoom=1+(REACTION_ZOOM-1)*reactionFrame;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
@@ -1367,16 +1376,25 @@ function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyD
  if(end=='top'){G.ropeTop();CLIFF.haulUp(G.story.S.flags.escaped&&!G.story.S.flags.cityCall);P.x=CLIFF.rope.x;P.z=CLIFF.rope.z+.4;P.hx=0;P.hz=-1}
  if(end=='bottom')travel(2)}
 const BIAS=1.6/.816;
-const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}},
- setPr=(h,count=0,active=0)=>{
- const actKey=TOUCH?'TAP':keyLabel(keyBind('act')||'KeyE'),focusKey=TOUCH?'Next':keyLabel(keyBind('focus')||'KeyX');
- const cache=[h,count,active,actKey,focusKey].join('|');if(_h.tpr===cache)return;_h.tpr=cache;
- const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;
- if(k){
-  const c=document.createElement('kbd');c.textContent=actKey;el.prepend(c);
-  if(count>1){const b=document.createElement('button');b.type='button';b.className='pr-cycle';b.textContent=focusKey+' · '+active+'/'+count;b.title='Cycle nearby interactions';b.setAttribute('aria-label','Select next nearby interaction ('+active+' of '+count+')');b.onclick=e=>{e.stopPropagation();e.currentTarget.blur();cycleWorldFocus();};el.append(b);}
- }
-};
+const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}};
+const focusScene=()=>MAP+':'+IN+':'+(BQ||'');
+const capturePrompt=()=>({target:near,scene:focusScene()});
+function choosePromptTarget(captured){
+ if(!captured||captured.scene!==focusScene()||!captured.target||st!==1||!G||busy||open||G.open||approach||isFainted()||caveShot>=0||(MAP===3&&CLIFF?.climb))return false;
+ const q=captured.target;
+ if(q.pal){if(near?.pal!==q.pal)return false;near=q;return true;}
+ if(Math.hypot(P.x-q.x,P.z-q.z)>=3)return false;
+ const selected=interactionFocus.select(q);if(!selected)return false;
+ near=selected.target;return true;
+}
+const promptUI=createWorldPrompt($('pr'),{touch:TOUCH,snapshot:capturePrompt,
+ onBegin:e=>{if(e.pointerType==='touch'){touchInput.reset();P.vx=P.vz=0;}},
+ onAct:captured=>{if(choosePromptTarget(captured))act();},
+ onCycle:captured=>{if(choosePromptTarget(captured))cycleWorldFocus();}});
+function setPr(h,count=0,index=0){
+ const interact=h.startsWith('[E] ');
+ promptUI.update({text:interact?h.slice(4):h,interact,count,index,actionKey:TOUCH?'TAP':keyLabel(keyBind('act')||'KeyE'),cycleKey:TOUCH?'NEXT':keyLabel(keyBind('focus')||'KeyX')});
+}
 function worldPrompt(q){
  if(!q)return '';
  return q.b==='shed'&&G.story.S.flags.chapterOne&&!G.story.S.flags.shedKnown?'Enter the shed':q.kind?G.interactionLabel(q):q.t==='r'?'Tune the radio':q.t==='tool'?'Take '+q.n.toLowerCase():q.t==='pry'?(G.story.S.flags['pry:'+q.pryId]?G.itemLabel(q):hasCrowbar()?'Pry open '+q.n.toLowerCase():'Examine '+q.n.toLowerCase()):['d','g','f','x','b'].includes(q.t)?q.n:q.shift?'Inspect '+q.n.toLowerCase():G.itemLabel(q);
@@ -1436,7 +1454,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  }
  if(shouldFallInCity(P,G.story.S.flags,{map:MAP,room:IN,blocked:busy||!!open||G.open||isFainted(),pursuit:G.pursuit()})){enterCityUnderground(true);return;}
  const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB;
- const focus=interactionFocus.update(objects,P,{scene:MAP+':'+IN+':'+(BQ||''),eligible:q=>(!fleeing||q.t==='f')&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
+ const focus=interactionFocus.update(objects,P,{scene:focusScene(),eligible:q=>(!fleeing||q.t==='f')&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
  near=focus.target;let bd=Math.min(3,focus.distance);
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(!open && !approach && MAP===0 && !focus.manual){
@@ -1461,7 +1479,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const net=G.signal();setH('st','WNCORE NET<br><span class="net b'+net.bars+'" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+moonHudIcon(ENV,TOD)+TOD.phase+' · '+WX.label:'')}
 const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_ambOrigin={x:IX,z:IZ},_ambDuck={radio:false,broadcast:false,story:false,cine:false},_ambCtx={env:ENV,map:0,player:null,interiorOrigin:_ambOrigin,surface:'',air:null,riverDist:999,cityUrban:0,mastDist:999,muted:false,burst:false,duck:_ambDuck};
 function anim(dt,t){
- const outd=IN<0,asp0=innerWidth/innerHeight;
+ const outd=IN<0,asp0=innerWidth/innerHeight,weatherPerspective=view>0||!!CINE?.firstPerson();
  // Do not register off-map and inactive interior lights in r187's
  // per-fragment light loops. Counts stay stable during day/night fades.
  for(const l of LT)if(l.pl)l.pl.visible=outd&&!l.dyn;
@@ -1469,7 +1487,7 @@ function anim(dt,t){
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
  const Zw=outd?zone(MAP):null;
  WX.update(dt,t,{map:MAP,daylight:TOD.daylight,sunY:TOD.sunDir.y,cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
-  persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
+  persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
  // the 24h clock waits for the player: it stays at the opening dusk through the title screen and the arrival cinematic
  const oldHour=TOD.day*24+TOD.hour;
@@ -1494,7 +1512,7 @@ function anim(dt,t){
  uGlassDay.value=Math.max(0,Math.min(1,1-TOD.lampFactor));uGlassSky.value.setHex(TOD.skyHex);
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
- STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
+ STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
  INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
@@ -1591,9 +1609,9 @@ function anim(dt,t){
  else if(P.faintUntil){P.faintUntil=0;if(!dip)veil.style.opacity=0;}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  aud.score?.update(G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
- advanceCaveReveal(dt);frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
+ advanceCaveReveal(dt);frameMeeting(dt);aim();const introPOV=CINE?.applyCamera()||false;STORM.applyShake(cam,view>0||introPOV);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
- LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
+ LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
  updateSunFlare(pu.uSunFlare.value,{env:ENV,cam,view,outdoors:outd,hang,reduced:calm||!setCfg.fxSway||!setCfg.fxFlash||!!CINE,halos:setCfg.qHalos,quality:setCfg.qWeather});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart-(P.swingWindup||.22);
@@ -1847,7 +1865,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   _h.tpr=null;
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
- arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
+ arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){approach=motion=null;crouch=0;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map!==MAP)await travel(q.map);
   const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
@@ -1858,9 +1876,12 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(pos){P.x=pos.x;P.z=pos.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);
-// interaction prompt: sits at its usual spot unless that would cover the drifter; then it moves above his head, or below his feet
+// Desktop text can adapt around the Drifter. Touch interaction buttons use
+// one predictable CSS safe-area slot, not the projected character position.
 const _pf=new T.Vector3(),_ph=new T.Vector3();let prMode=0;
-function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.scrollWidth;
+function placePr(){const el=$('pr');if(!promptUI.visible||promptUI.holding)return;
+ if(el.classList.contains('pr-touch')){if(el.style.bottom)el.style.removeProperty('bottom');prMode=0;return;}
+ const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.scrollWidth;
  const py=IN<0&&hill()?hill().elev(P.x,P.z):0;_pf.set(P.x,py,P.z).project(cam);_ph.set(P.x,py+PH,P.z).project(cam);
  const fx=(_pf.x*.5+.5)*W,fy=(1-(_pf.y*.5+.5))*H,hy=(1-(_ph.y*.5+.5))*H,half=Math.max(18,Math.abs(fy-hy)*.35);
  const base=Math.max(H*.16,92),lo=8,hi=H-8,bx=Math.abs(fx-W/2)<w/2+half;
@@ -1874,7 +1895,7 @@ let FT=16,tabPaused=false;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ambientRelease();if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 const _reflCC=new T.Color();
 function livePuddles(){
- if(puddleMirrorFailed||IN>=0||view>0||!setCfg.qShadows)return false;
+ if(puddleMirrorFailed||IN>=0||view>0||CINE?.firstPerson()||!setCfg.qShadows)return false;
  const water=moisture.state(MAP);
  if(MAP===0)return WX.wet>.08||(water?.pond??0)>.18;
  if(MAP===7)return !!EXBASE&&!!water&&Math.max(water.open[0],water.pond)>.18;
@@ -1911,6 +1932,7 @@ function renderPuddleReflections(){
 // explicit reset as a safeguard for the game's test-only stencil materials.
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
 function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
+ touchInput.sync();
  if(travelOccluded)return;
  if(busy||G.open||st!==1||CINE?.inFlight())impact.clear();
  const worldDt=impact.advance(dt);

@@ -208,3 +208,19 @@ body:has(#field-lines) :is(#msg,#pr,#h-obj,#h-left,#h-mark,#log-tip,#autosave-in
 #field-lines{max-height:76vh;overflow:auto}
 #field-lines div{max-width:36em;margin:auto;text-wrap:balance}
 #field-lines button{min-height:42px}
+
+/* Input ownership: only the world canvas disables native gestures (touch.js).
+ * Every UI scroll container keeps browser panning, including title options. */
+html,body{overscroll-behavior:none}
+#menu,#tp .body,#pn,#pn .help,.lg>div,#field-lines{touch-action:pan-y;overscroll-behavior:contain}
+#tp .body{min-width:0}
+#tp input[type=range]{touch-action:pan-y;min-height:30px;margin:0}
+#pn{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto}
+@media(pointer:coarse){
+ #menu button,#tp button{min-height:44px}
+ #tp input[type=range]{min-height:40px}
+ #pn button,#wp-close{min-height:44px}
+ #pn .hd{flex-wrap:wrap;gap:4px}
+ #pn .hd span{white-space:normal}
+ .ov:has(#tp:not([hidden])){padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}

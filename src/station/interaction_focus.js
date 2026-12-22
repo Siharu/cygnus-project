@@ -40,5 +40,8 @@ export function createInteractionFocus(){
  // A nearby companion may have temporarily taken automatic focus. A manual
  // choice pins the winning object even when it is the sole item nearby.
  function pin(){if(!entries.length)return last;const entry=entries.find(e=>e.q===current)||entries[0];manual=entry.q;manualAt={...position};return result(entry);}
- return {update,cycle,pin,clear,get state(){return last;}};
+ // Explicitly select a captured candidate only if it still belongs to the
+ // latest eligible/range-filtered entries; never revive a stale room object.
+ function select(target){const entry=entries.find(e=>e.q===target);if(!entry)return null;manual=entry.q;manualAt={...position};return result(entry);}
+ return {update,cycle,pin,select,clear,get state(){return last;}};
 }
