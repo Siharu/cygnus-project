@@ -23,3 +23,13 @@ test('army sprite atlas contains anchored Blender bakes for every native model p
  }
  assert.equal(rects.length,16);
 });
+
+test('command-post window normal mask matches its Blender sprite dimensions',()=>{
+ const manifest=JSON.parse(fs.readFileSync(new URL('army_style.json',base),'utf8'));
+ const image=fs.readFileSync(new URL('command_post_glass.png',base));
+ const m=manifest.command_post_0;
+ assert.equal(image.toString('hex',0,8),'89504e470d0a1a0a');
+ assert.equal(image.readUInt32BE(16),m.w);
+ assert.equal(image.readUInt32BE(20),m.h);
+ assert.ok(image.length>1000);
+});

@@ -1,6 +1,7 @@
 // Isolated experimental destination beyond map 6. Native GLB location kit,
 // weather-driven yard surface, no story state or external assets.
 import {loadLocations} from './locations.js';
+import {createExperimentGlass,loadCommandGlassMask} from './experiment_glass.js';
 
 export const BASE_ORIGIN=6000;
 export const BASE_BOUNDS={x0:5971,x1:6029,z0:5971,z1:6027};
@@ -36,6 +37,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   // isometric camera uses Blender-rendered, inked and graded sprite bakes
   // matching the existing station building treatment, isolated to this map.
   const spriteSet=await loadArmyStyle(T);
+  const glass=createExperimentGlass(T,sc,O),commandMask=await loadCommandGlassMask(T);
   const modelSprites=[], shadowCasters=[];
   group.position.set(O,0,O);group.visible=false;
   const solids=[];
@@ -44,7 +46,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
     const obj=source.model(key);obj.position.set(x,0,z);obj.rotation.y=turn*Math.PI/2;
     obj.scale.setScalar(scale);
     // Keep the original painted GLB hut: its rust and roof variation read better.
-    const baked=key==='mess_hut'?null:spriteSet.get(key+'_'+((turn%4+4)%4));
+    const baked=key==='mess_hut'||(key==='command_post'&&!commandMask)?null:spriteSet.get(key+'_'+((turn%4+4)%4));
     if(baked){
       const m=baked.meta,mat=new T.SpriteMaterial({map:baked.tex,alphaTest:.4,transparent:false,fog:true});
       mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
@@ -52,8 +54,9 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
       const ax=m.anchor[0],c=1-m.anchor[1];
       sprite.scale.set(w,h,1);sprite.center.set(ax,c);sprite.position.set(x,0,z);sprite.frustumCulled=false;
       group.add(sprite);modelSprites.push(sprite);
+      if(key==='command_post')glass.command(sprite,commandMask,x,z);
       if(h>1.2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,0,O+z),scale:new T.Vector3(w,h,1),userData:{key:'army_'+key,h,ax,c}});
-    }else group.add(obj);
+    }else {group.add(obj);if(key==='mess_hut'||key==='command_post')glass.hut(obj,x,z);}
     if(solid){
       const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
       collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47));
@@ -233,6 +236,7 @@ void main(){
   sign.rotation.z=-.10;
   const board=box(-2.7,2.18,16.155,1.25,.55,.021,new T.MeshStandardMaterial({color:0x67533a,roughness:.96}));
   board.rotation.z=-.10;
+  glass.sources(ground,foliage,modelSprites);
   sc.add(group);progress(1,'The yard lies silent.');
   const objects=[
     {x:O,z:O+BACK_Z,n:'Return to the embankment',t:'f',to:6},
@@ -254,7 +258,8 @@ void main(){
       }
       o.x=x+O;o.z=z+O;
     },
-    update(t,cam,W,tod){
+    update(t,cam,W,tod,fog=null){
+      glass.update(t,W,tod,fog);
       u.time.value=t;u.wet.value=W.wet??W.rain??0;u.rain.value=W.rain??0;
       u.day.value=(tod?.daylight??.75)*(1-.33*(W.cloud??0));
       u.flash.value=W.flash??0;
