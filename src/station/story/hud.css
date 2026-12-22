@@ -269,12 +269,3 @@ body.dock-open #log-tip{right:calc(max(10px,env(safe-area-inset-right)) + 84px)}
 
 #sui article.field-kit{align-items:center}
 #sui .field-kit img{width:min(30%,144px);height:auto;image-rendering:pixelated;background:#101615;border-bottom:2px solid #655840}
-
-/* Private Drifter thoughts use the original four pixel-art expression sprites.
-   Ordinary environmental prompts and combat notifications remain text only. */
-#msg.with-expression{display:flex;align-items:center;justify-content:center;gap:12px;width:max-content;max-width:min(540px,90vw);margin-inline:auto;text-align:left;padding:6px 16px;bottom:max(21%,114px);background:linear-gradient(90deg,transparent,#090e13c9 17%,#090e13c9 83%,transparent)!important;}
-.drifter-expression{width:65px;height:65px;object-fit:contain;image-rendering:pixelated;flex:none;filter:drop-shadow(2px 3px 1px #030405cf)}
-.drifter-thought{display:flex;flex-direction:column;line-height:1.35;max-width:min(380px,67vw)}
-.drifter-thought small{font:var(--hud-label) Silk,monospace;letter-spacing:.11em;color:var(--hud-amber);margin-bottom:2px}
-#pn .dialogue-expression{float:left;margin:2px 13px 6px 0;width:78px;height:78px}
-@media(max-width:480px){#msg.with-expression{gap:8px;padding:4px 10px}.drifter-expression{width:52px;height:52px}}

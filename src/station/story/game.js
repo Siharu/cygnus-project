@@ -76,7 +76,7 @@ export function createGame(api) {
   const atBase = () => A().map === 0;
   let sneak = false, scouting = null, scentT = 0, scentAlertT = 0, safeT = 0, introEnd = null, revealAt = 0;
   let knownTools = null, knownQs = null; // what has already been announced (null until the run is loaded)
-  const beat = (k, text, expression) => { if (!S().flags['beat_' + k]) { S().flags['beat_' + k] = true; api.toast(text,expression); } };
+  const beat = (k, text) => { if (!S().flags['beat_' + k]) { S().flags['beat_' + k] = true; api.toast(text); } };
 
   const game = {
     story, saves, map,
@@ -300,7 +300,7 @@ export function createGame(api) {
         vit.wound = 'Exhausted';
         vit.hp = 35;
         vit.safeUntil = play + 9;
-        api.say('Drifter', 'My legs gave out. I’ve got a few seconds to get clear. I need to rest indoors.',null,'exhausted');
+        api.say('Drifter', 'My legs gave out. I’ve got a few seconds to get clear. I need to rest indoors.');
         return 'down';
       }
       const wounds = ['Bruised','Sprained','Injured arm','Bleeding'];
@@ -475,7 +475,7 @@ export function createGame(api) {
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
       if (to === 3 && S().flags.chapterOne && !S().flags.beyond) {
-        api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.',null,'concerned');
+        api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.');
         api.storyScore?.('overlook');
       }
       if (to === 3) observeSkyline(story, api.weather?.starlight > .5);
@@ -549,7 +549,7 @@ export function createGame(api) {
         if (f.checkedShu && f.checkedBimo && f.cityCall && !S().msgs.some(m => m.id === 'erina')) story.receive('erina');
         // Wait until her reply has been read and the radio/logbook is closed.
         const reaction = erinaReaction(story);
-        if (reaction) { dirty=true; revealAt=Math.max(revealAt,performance.now()+REACTION_DURATION*1000); api.storyReaction?.(); api.toast(reaction,'concerned'); }
+        if (reaction) { dirty=true; revealAt=Math.max(revealAt,performance.now()+REACTION_DURATION*1000); api.storyReaction?.(); api.toast(reaction); }
         if (a.map === 2 && a.room < 0 && !a.rope && !f.encounter && api.cityOrigin()) {
           const cue = streetCue(f,a.z-api.cityOrigin().z,api.weather?.starlight > .5);
           if (cue) {
@@ -570,7 +570,7 @@ export function createGame(api) {
       if (f.chapterOne && f.cityCall && !f.beat_homeHint && a.building === 'cottage') {
         beat('homeHint','Bed to recover. The stove is there if I have food to cook. The door bolt is beside the wardrobe.');
       }
-      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.','neutral'); }
+      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
       if (free && a.map === 0 && a.room === 0 && !('OP-01' in S().done))
         beat('inside', 'The receiver’s warm. Someone left it on.');
       if (scouting && free) {

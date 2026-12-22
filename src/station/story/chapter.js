@@ -165,7 +165,7 @@ export function careMenu(story, api, name, mark) {
       return careMenu(story,api,name,mark);
     }
     story.flag('checked' + name);
-    api.toast(dog ? 'His breathing slows.' : 'She starts to purr.','faint_smile');
+    api.toast(dog ? 'His breathing slows.' : 'She starts to purr.');
   }]]};
 }
 

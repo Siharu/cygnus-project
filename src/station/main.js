@@ -626,19 +626,7 @@ const keyBind=id=>G?.story?.S?.settings?.keys?.[id];
 const keyDown=id=>{const c=keyBind(id);if(!c)return false;if(K[c])return true;return c=='ShiftLeft'&&!!K.ShiftRight};
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
-const expressionArt=Object.freeze({
- neutral:new URL('../../assets/game/reactions/drifter_head_neutral.png',import.meta.url).href,
- concerned:new URL('../../assets/game/reactions/drifter_head_concerned.png',import.meta.url).href,
- exhausted:new URL('../../assets/game/reactions/drifter_head_exhausted.png',import.meta.url).href,
- faint_smile:new URL('../../assets/game/reactions/drifter_head_faint_smile.png',import.meta.url).href
-});
-const expressionNames=new Set(Object.keys(expressionArt));
-const portraitURL=expression=>expressionArt[expression];
-function reactionPortrait(expression){if(!expressionNames.has(expression))return null;const im=new Image();im.className='drifter-expression';im.src=portraitURL(expression);im.alt='';im.setAttribute('aria-hidden','true');return im}
-function toast(t,expression){const m=$('msg'),line=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')'),face=reactionPortrait(expression);
- m.classList.toggle('with-expression',!!face);m.textContent='';
- if(face){const copy=document.createElement('span');copy.className='drifter-thought';const name=document.createElement('small');name.textContent='DRIFTER';copy.append(name,document.createTextNode(line.replace(/^Drifter:\s*/i,'')));m.append(face,copy)}else m.textContent=line;
- m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>{m.style.opacity=0},4200)}
+function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
 function closeP(){talkingTo=null;if(open==='lines' && motion?.action==='lift')motion=null;$('field-lines')?.remove();open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
 // the controls live behind the "?" button instead of on screen
 
@@ -671,9 +659,9 @@ function survivalClock(hours,hourChanged){
   motion=null;approach=null;near=null;
   v.hp=Math.min(70,v.hp??100);v.wound||='Exhausted';
   G.mark();
-  toast(result.faint.includes('water')?'I passed out from thirst.':'I passed out from hunger.','exhausted');
- }else if(result.warn.includes('food'))toast('Drifter: I am losing energy.','exhausted');
- else if(result.warn.includes('water'))toast('My mouth is dry.','exhausted');
+  toast(result.faint.includes('water')?'I passed out from thirst.':'I passed out from hunger.');
+ }else if(result.warn.includes('food'))toast('Drifter: I am losing energy.');
+ else if(result.warn.includes('water'))toast('My mouth is dry.');
 }
 function vitTick(dt){const VIT=G.story.S.vit;
  tickExposureVitals(VIT,ENV,dt,{P,resting:P.resting,drain:G.obsedia.drain,active:st==1&&!open&&!G.open&&!busy,calm:calm||!setCfg.fxSway,elev:IN<0?(MAP==1&&FST?FST.elev(P.x,P.z):hill()?hill().elev(P.x,P.z):0):0,PH,IS:IN>=0?1.4:1,fx:EXP_FX,toast,sneeze:()=>sneezeSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,live:()=>!muted&&st==1}),msgEl:$('msg')});
@@ -1686,9 +1674,8 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   button.onclick=()=>{closeP();action()};
   row.append(button);$('pn').append(row);
  },
- say:(n,text,shift,expression)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
+ say:(n,text,shift)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
  if(shift){const art=picture(shift).c;art.className='shift-item';el.querySelector('p').before(art)}
- else if(n==='Drifter'&&expressionNames.has(expression)){const face=reactionPortrait(expression);face.classList.add('dialogue-expression');el.querySelector('p').before(face)}
  $('wp-close').onclick=closeP},
  campRest:()=>{if(MAP!==1||!FST?.campAt(P.x,P.z)||isFainted())return false;P.resting=true;P.vx=P.vz=0;return true;},
  campFire:()=>FST?.lightCampfire(),

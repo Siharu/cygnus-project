@@ -74,13 +74,14 @@ vec3 haze(vec3 c,float d,vec3 wp){
 // Color separation and low river mist fade in beyond the old route. The
 // same grade is applied to the reflected foliage, so it belongs to the scene.
 const FLOODPLAIN_MOOD = `
-vec3 floodplainMood(vec3 c,float d,vec3 w,float foliage){
+vec3 floodplainMood(vec3 c,float d,vec3 w,float foliage,float leafDay){
  float zone=1.-smoothstep(-148.,-112.,w.z-${OZ}.);
  if(zone<=.001)return haze(c,d,w);
  float lum=dot(c,vec3(.28,.62,.10));
  float shade=1.-smoothstep(.13,.49,lum);
- vec3 grade=mix(c,vec3(lum),.18+.29*foliage);
- grade*=mix(vec3(.99,.98,.95),vec3(.76,.88,.99),shade*(.58+.37*foliage));
+ // Under daylight, retain the painted foliage palette beyond the old road.
+ vec3 grade=mix(c,vec3(lum),mix(.18+.29*foliage,.065,leafDay));
+ grade*=mix(vec3(.99,.98,.95),vec3(.76,.88,.99),shade*(.58+.37*foliage)*(1.-.84*leafDay));
  grade+=vec3(.037,.021,.004)*smoothstep(.26,.63,lum)*uTwil;
  vec3 v=normalize(w-cameraPosition);
  float depth=smoothstep(19.,130.,d);
@@ -221,7 +222,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
    lit*=1.-wet*.18;
    lit=mix(lit,reflectedSky,min(.58,puddle*(.25+.47*slick)));
  }
- gl_FragColor=vec4(floodplainMood(lit,d,w,.92-.63*onr),1.);}`)));
+ gl_FragColor=vec4(floodplainMood(lit,d,w,.92-.63*onr,0.),1.);}`)));
   // Shallow water follows the actual carved channel. Shared sky reflection at
   // grazing angles, fine broken ripples and muted submerged silt at the edges.
   const mirrorScene = new T.Scene(), mirrorCards = new T.Group();
@@ -279,7 +280,7 @@ void main(){
  col+=vec3(.065,.082,.080)*smoothstep(.57,.75,ripple)*(1.-bank)*(.19+.30*uDay);
  col+=rainRing*vec3(.035,.04,.043);
  col=mix(col,col*vec3(.78,.84,.91),uDropRain*.45);
- gl_FragColor=vec4(floodplainMood(col,d,w,.25),1.);
+ gl_FragColor=vec4(floodplainMood(col,d,w,.25,0.),1.);
 }`, {uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady}, { side:T.DoubleSide }));
   grp.add(water);
   let lastMirror=-Infinity;
@@ -329,8 +330,13 @@ void main(){
     const g = new T.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));g.setAttribute('cardSide',new T.Float32BufferAttribute(side,1));
     const m = new T.Mesh(g, mat(
       CARD_WIND_GLSL + 'attribute float cardSide;varying float vCardSide;varying vec2 q;varying vec3 w;varying float d;void main(){q=uv;vCardSide=cardSide;vec4 p=windCard();w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-      `uniform sampler2D map;uniform vec3 tint,uLightW;varying float vCardSide;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_SURFACE_GLSL}
-void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 neutralTint=mix(tint,vec3(dot(tint,vec3(.28,.54,.18))),.39);vec3 c=t.rgb*neutralTint*(.62+.55*q.y);c+=vec3(.10,.09,.055)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
+      `uniform sampler2D map;uniform vec3 tint,uLightW;uniform float uLeaf;varying float vCardSide;varying vec2 q;varying vec3 w;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_SURFACE_GLSL}
+void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
+  // Painted leaf cards already contain deep occlusion. Add reflected sky/ground
+  // fill only under normal daylight, not a global exposure or weather adjustment.
+  float leafDay=uLeaf*uNaturalDay*smoothstep(.52,.86,uDay)*(1.-smoothstep(.2,.68,uTwil));
+  vec3 neutralTint=mix(tint,vec3(dot(tint,vec3(.28,.54,.18))),.39);
+  vec3 c=t.rgb*mix(neutralTint,mix(neutralTint,vec3(1.),.50),leafDay)*mix(.62+.55*q.y,.83+.34*q.y,leafDay);c+=vec3(.10,.09,.055)*smoothstep(.35,1.,q.x*.5+q.y*.6)*t.g*1.8*(uDay+uTwil*.6);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  c=dayMaterial(c,dayK,1.);
  // The baked leaf texture supplies fine detail. Broad light rolls across
@@ -339,11 +345,13 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 neutralTint=mix(tint
  float crown=smoothstep(.13,.97,q.y);
  float value=dot(t.rgb,vec3(.28,.62,.10));
  float direct=clamp(.45*crown+.30*facing+.25*smoothstep(.16,.64,value),0.,1.);
- vec3 response=mix(vec3(.56,.68,.78),vec3(1.27,1.20,1.06),smoothstep(.20,.82,direct));
+ vec3 shadowFill=mix(vec3(.56,.68,.78),vec3(.84,.91,.98),leafDay);
+  vec3 crownLight=mix(vec3(1.27,1.20,1.06),vec3(1.20,1.15,1.05),leafDay);
+  vec3 response=mix(shadowFill,crownLight,smoothstep(.20,.82,direct));
  c*=mix(vec3(1.),response,uNaturalDay);
- c*=1.-.13*dayK*(1.-smoothstep(.03,.45,q.y));
- gl_FragColor=vec4(floodplainMood(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w,1.),1.);}`,
-      { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, sway: { value: sway }, ...windUniforms }, { side: T.DoubleSide }));
+ c*=1.-mix(.13,.045,leafDay)*dayK*(1.-smoothstep(.03,.45,q.y));
+ gl_FragColor=vec4(floodplainMood(sunlight(c,w.xz-vec2(${OX}.,${OZ}.)),d,w,1.,leafDay),1.);}`,
+      { map: { value: tex(key) }, tint: { value: new T.Vector3(...tint) }, uLeaf:{value:key.startsWith('fol_')&&tint[0]>.6?1:0}, sway: { value: sway }, ...windUniforms }, { side: T.DoubleSide }));
     m.frustumCulled = false; grp.add(m);
     if(mirror){
       const reflected=m.clone();
