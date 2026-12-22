@@ -759,9 +759,11 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     W.wa = .55 + .45 * Math.min(2.2, W.windNow);
     W.scatter = Math.max(0, Math.min(1.25, (W.fogM - 1) * 1.35 + W.rain * .6));
 
-    clockT = t;
-    if (T0.bolt && W.rain > .55) { nextBolt -= dt * T0.bolt; if (nextBolt <= 0) { strike(t, T0.bolt >= 1 && Math.random() < .33); nextBolt = 8 + Math.random() * 22; } }
-    let fl = 0; const age = t - boltAt;
+    // Lightning uses the same bounded simulation clock as the weather
+    // state, so a slow render or tab pause cannot skip an entire strike.
+    clockT += Math.max(0,Math.min(.10,Number.isFinite(dt)?dt:0));
+    if (T0.bolt && W.rain > .55) { nextBolt -= dt * T0.bolt; if (nextBolt <= 0) { strike(clockT, T0.bolt >= 1 && Math.random() < .33); nextBolt = 8 + Math.random() * 22; } }
+    let fl = 0; const age = clockT - boltAt;
     if (age < 2.5) for (const p of pulses) { const d = age - p.at; if (d >= 0) fl += p.a * Math.min(1, d / .025) * (.8 * Math.exp(-d / .09) + .2 * Math.exp(-d / .5)); }
     // Keep the physical sky strike intact. Existing weather consumers keep
     // their attenuated indoor value; architectural apertures use the exterior

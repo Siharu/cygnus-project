@@ -79,3 +79,18 @@ test('bolted cottage and windowless pump doorway respect actual openness through
  const near=mood(pump,0,.95,{},computeDoorwayOpenness(pump,p[0],p[2],{}).openness);
  assert.ok(near.flash>far.flash+.25&&near.doorSpillOpacity>far.doorSpillOpacity);
 });
+
+test('real weather strike remains visible during slow render frames and retains indoor attenuation',async()=>{
+  const {createWeather}=await import('../src/station/weather.js');
+  const {default:T}=await import('../lib/three-r187/bootstrap.js');
+  const W=createWeather({T,sc:new T.Scene(),FXK:{rn:0,sp:0,ff:0},search:'?weather=storm'});
+  const ctx={out:false,cx:0,cz:0,hw:18,hh:11,ppu:20,sunY:.3};
+  W.update(.016,100,ctx);W.strike(true);
+  let peak=0;
+  for(let i=0;i<20;i++){
+    W.update(.05,200+i*3,ctx); // actual graphics time skips seconds
+    peak=Math.max(peak,W.flashExterior);assert.equal(W.flash,W.flashExterior*.25);
+  }
+  assert.ok(peak>.2,'bounded weather clock preserves visible lightning');
+  W.setOpts({flashes:false});W.update(.05,500,ctx);assert.equal(W.flashExterior,0);
+});
