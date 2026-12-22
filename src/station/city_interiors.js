@@ -15,7 +15,7 @@ export const CITY_LOCATION_DEFS={
   hospital_window:native(86,148,43,120,37.944588),
   bookcase:native(64,106,32,86,38.822654),
 };
-export const CITY_RELAY_TEXTURES=['filing_cabinet','shelf_archive'];
+export const CITY_RELAY_TEXTURES=['filing_cabinet','shelf_archive','wall_clock','paper_stack','rug','trash_can','office_chair'];
 const S=3.5;
 function shell(cols,rows,floor,wall,backWindows=[]){
   const out=[],w=cols*S/2,d=rows*S/2;
@@ -53,12 +53,15 @@ export const CITY_INTERIORS = {
    // Back-wall dry goods display. Open cabinets face inward; the smaller
    // footprint of this native shelf leaves space for walking and stock boxes.
    prop('cabinet_wood_sw_open',-3.32,-4.28,2.05,[.94,.73]),
-   prop('bookcase',3.38,-4.4,null,[1.07,.58]),
+   prop('shelf_archive',3.38,-4.4,2.05,[1.07,.58]),
    prop('drawer_unit_se_closed',-4.37,-1.85,1.54,[.53,.73]),
    // The abandoned till/desk is the counter, with no duplicate tabletop art.
    prop('booth_p_guard_desk',-4.21,1.17,3.38,[.71,1.32]),
    prop('crate_stack',3.78,1.4,1.75,[.66,.66]),
    prop('box_card_open',3.71,3.23,1.24,[.48,.46]),
+   prop('wall_clock',-3.50,-5.17,.78,null,3.12,{layer:'wallart'}),
+   prop('trash_can',-4.2,3.45,.88,[.35,.35]),
+   prop('paper_stack',-1.12,-3.35,.75,null,0,{layer:'decal'}),
    {...prop('tinned_food',2.82,3.26,.55,null),prop:true,id:'city-supply-tinned_food'},
   ],
   io:[
@@ -82,6 +85,9 @@ export const CITY_INTERIORS = {
    prop('cottage_p_wardrobe',-4.80,.35,1.86,[.55,.78],0,{flip:true}),
    // This native table already contains chairs, crockery and a book.
    prop('cottage_p_table',3.17,2.35,3.34,[.86,1.55]),
+   prop('rug',-.55,-.25,3.85,null,0,{layer:'decal',wash:0xb7aa98}),
+   prop('lamp_wall_back_off',-0.65,-5.46,.55,null,2.83,{layer:'wallart'}),
+   prop('books_stack',2.77,-2.30,.64,null),
    prop('box_card_open',-4,2.97,1.0,[.42,.38]),
    {...prop('water_bottle',-3.14,3.04,.54,null),prop:true,id:'city-supply-water_bottle'},
   ],
@@ -99,11 +105,14 @@ export const CITY_INTERIORS = {
    // desk_phone is a complete authored desk with phone, ledger and shelf,
    // not a tiny loose telephone. Place it at full furniture scale.
    prop('desk_phone',2.77,-3.9,3.86,[2.03,.965]),
-   prop('office_chair_nw',2.88,-2.10,1.26,[.41,.43]),
+   prop('office_chair',2.88,-2.10,1.32,[.41,.43],0,{flip:true}),
    prop('booth_p_guard_desk',-4.17,-.43,3.24,[.675,1.26]),
    prop('filing_cabinet',-4.48,-4.0,1.42,[.55,.58]),
    prop('shelf_archive',-4.45,2.45,1.86,[.64,.76]),
    prop('bench_wood_se',3.24,3.55,2.06,[.82,.47]),
+   prop('trash_can',4.44,.30,.88,[.37,.37]),
+   prop('paper_stack',-.48,-.92,.90,null,0,{layer:'decal'}),
+   prop('lamp_wall_left_off',-5.17,.68,.60,null,2.95,{layer:'wallart'}),
   ],
   io:[
     note(.12,-3.90,'Telephone','The cable runs beneath the desk. It has been pulled out of its socket.'),

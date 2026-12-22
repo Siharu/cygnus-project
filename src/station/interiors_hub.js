@@ -7,12 +7,16 @@
 
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
-import { HUB, hubAssetPath } from './interiors_hub_layout.js';
+import { HUB, hubAssetPath, interiorTextureVariant } from './interiors_hub_layout.js';
 import {isCityInterior} from './city_interiors.js';
 import {CITY_UNDERGROUND_ID} from './city_underground.js';
 import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,CAVE_DECOR} from './cave_layout.js';
 import {buildCaveTerrain,caveFloorHeight} from './cave_terrain.js';
 import {buildCaveFungi} from './cave_fungi.js';
+import {buildCaveGrowth} from './cave_growth.js';
+import {buildCaveCreature} from './cave_creature.js';
+import {buildCaveInsects} from './cave_insects.js';
+import {createCaveReflections} from './cave_reflections.js';
 import { isBaseInterior } from './base_interiors_layout.js';
 import { createBaseIndoorRain } from './base_room_rain.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
@@ -20,7 +24,7 @@ import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
 import { getInteriorEnv } from '../env/maps_env.js';
 import { buildInteriorMoodRig, updateInteriorMoodRig, computeLampFlicker } from '../env/interior_mood.js';
-const url = (k, prop) => new URL('../../'+hubAssetPath(k,prop), import.meta.url).href;
+const url = (k, prop, variant) => new URL('../../'+hubAssetPath(k,prop,variant), import.meta.url).href;
 
 export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
   const { DEFS, ROOMS } = HUB;
@@ -31,12 +35,13 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
 
   // ---------- textures (lazy; a sprite stays hidden until its image has loaded) ----------
   const TX = {};
-  const tex = (k, flip, onReady, prop) => {
-    const id = (prop ? 'p|' : '') + k + (flip ? '|f' : '');
+  const texId=(k,flip,prop,variant)=>(prop?'p|':'')+k+(flip?'|f':'')+(variant!=null?'|v'+variant:'');
+  const tex = (k, flip, onReady, prop, variant=null) => {
+    const id = texId(k,flip,prop,variant);
     let e = TX[id];
     if (!e) {
       e = TX[id] = { ready: false, cbs: [] };
-      e.t = loader.load(url(k, prop), loaded => { if (!prop && DEFS[k]) fitTexture(loaded, DEFS[k]); e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
+      e.t = loader.load(url(k, prop, variant), loaded => { if (!prop && DEFS[k]) fitTexture(loaded, DEFS[k]); e.ready = true; e.cbs.forEach(f => f()); e.cbs.length = 0; }, undefined,
         () => console.error('interiors_hub: failed to load', k));
       e.t.magFilter = prop ? T.NearestFilter : T.LinearFilter;
       e.t.minFilter = prop ? T.NearestFilter : T.LinearMipmapLinearFilter;
@@ -65,8 +70,8 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
 
   const mkSprite = (g, it, tint, byId, mats) => {
     const d = DEFS[it.k] || { w: 192, h: 192, ax: .5, c: .22, W: it.W || 1.0 };
-    const W = it.W || d.W, H = W * d.h / d.w, flip = !!it.flip, prop = !!it.prop;
-    const m = new T.SpriteMaterial({ map: tex(it.k, flip, null, prop), alphaTest: .4, transparent: false, fog: false, color: tint });
+    const W = it.W || d.W, H = W * d.h / d.w, flip = !!it.flip, prop = !!it.prop, variant=interiorTextureVariant(it);
+    const m = new T.SpriteMaterial({ map: tex(it.k, flip, null, prop,variant), alphaTest: .4, transparent: false, fog: false, color: tint });
     if (it.wash) m.userData.wash = new T.Color(it.wash);
     if (mats) mats.push(m);
     const s = new T.Sprite(m);
@@ -74,9 +79,10 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
     if (it.layer == 'floor') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -10; }
+    else if(it.layer==='decal'){m.depthWrite=false;m.depthTest=false;s.renderOrder=-9;}
     else if (it.layer == 'wall') { m.depthWrite = false; s.renderOrder = -7 + (it.x + it.z) * .001; }
     else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
-    tex(it.k, flip, () => { if (!s.userData.hidden) s.visible = true; }, prop);
+    tex(it.k, flip, () => { if (!s.userData.hidden) s.visible = true; }, prop,variant);
     if (it.top) { s.position.x += 1.6; s.position.y += 1.306; s.position.z += 1.6; }
     s.userData.shadow = contactShadow(T, g, it, d);
     if (it.id && byId) byId[it.id] = s;
@@ -94,11 +100,11 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     return pts.map(([x, y]) => [(x + (mx - x) * .034) / w, 1 - (y + (my - y) * .034) / h]);   // trimmed cleanly past outline notches
   };
   const mkFloor = (g, it, size, tint, mats) => {
-    const boards = it.k === 'cottage_s_floor';
+    const boards = it.k === 'cottage_s_floor',variant=interiorTextureVariant(it);
     const h = size / 2 + (boards ? 0 : .04), geo = new T.BufferGeometry(), uv = new T.Float32BufferAttribute(new Float32Array(8), 2);
     geo.setAttribute('position', new T.Float32BufferAttribute([-h, 0, -h, h, 0, -h, h, 0, h, -h, 0, h], 3));
     geo.setAttribute('uv', uv); geo.setIndex([0, 2, 1, 0, 3, 2]);
-    const m = new T.MeshBasicMaterial({ map: tex(it.k, false), color: tint, side: T.DoubleSide, fog: false, depthTest: false, depthWrite: false });
+    const m = new T.MeshBasicMaterial({ map: tex(it.k, false,null,false,variant), color: tint, side: T.DoubleSide, fog: false, depthTest: false, depthWrite: false });
     if (mats) mats.push(m);
     const q = new T.Mesh(geo, m); q.position.set(it.x, 0, it.z); q.renderOrder = -10; q.frustumCulled = false; q.visible = false; g.add(q);
     tex(it.k, false, () => {
@@ -113,7 +119,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       } else corners(m.map.image).forEach((p, i) => uv.setXY(i, p[0], p[1]));
       uv.needsUpdate = true;
       q.visible = true;
-    });
+    },false,variant);
   };
   const mkGlow = (g, q) => {
     const [kind, x, z, y, size, c, op] = q;
@@ -156,6 +162,11 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       e.terrain=buildCaveTerrain(T,g,CAVE_LAYOUT,IM);
       e.underground=buildCaveFungi(T,g,[...CAVE_FUNGI,...CAVE_DECOR].map(f=>({...f,groundY:caveFloorHeight(f.x,f.z)})),caveFloorHeight);
       e.underground.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
+      e.growth=buildCaveGrowth(T,g,{ground:caveFloorHeight,IM});
+      e.growth.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
+      e.creature=buildCaveCreature(T,g,{floorHeight:caveFloorHeight});
+      e.insects=buildCaveInsects(T,g,{ground:caveFloorHeight});
+      e.mirror=createCaveReflections(T,{room:g,pools:e.terrain.group.getObjectByName('standing seep water'),pathDistance:e.terrain.pathDistance});
       for(const o of CAVE_SOLIDS)e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.r,rz:o.r});
     }
     const desc=getInteriorEnv(isBaseInterior(id)?7:(id===CITY_UNDERGROUND_ID||isCityInterior(id))?2:id==='rain_cabin'?5:0,id);
@@ -169,8 +180,8 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
 
   return {
     layout: id => ROOMS[id],
-    preload(id) { for (const it of ROOMS[id].items) { tex(it.k, !!it.flip, null, !!it.prop); if (it.k === 'crate_wood_closed') tex('crate_wood_open', false); } },
-    ready(id) { return ROOMS[id].items.every(it => { const e = TX[(it.prop ? 'p|' : '') + it.k + (it.flip ? '|f' : '')]; return e && e.ready; }); },
+    preload(id) { for (const it of ROOMS[id].items) { tex(it.k, !!it.flip, null, !!it.prop,interiorTextureVariant(it)); if (it.k === 'crate_wood_closed') tex('crate_wood_open', false); } },
+    ready(id) { return ROOMS[id].items.every(it => { const e = TX[texId(it.k,!!it.flip,!!it.prop,interiorTextureVariant(it))]; return e && e.ready; }); },
     hideProp(id, propId) {
       const s = room(id).byId[propId];
       if (s) {
@@ -186,7 +197,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       s.material.needsUpdate = true;
     },
     show(id) {
-      cur = id; if (!room(id).g) build(id);
+      if(cur&&cur!==id)room(cur).creature?.reset();cur = id; if (!room(id).g) build(id);
       for (const k in R) if (R[k].g) R[k].g.visible = k == id;
       const r = ROOMS[id];
       key.visible = acc.visible = true;
@@ -195,9 +206,10 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       setSolids(id);
     },
     hide() {
-      cur = null; for (const k in R) if (R[k].g) R[k].g.visible = false;
+      if(cur)room(cur).creature?.reset();cur = null; for (const k in R) if (R[k].g) R[k].g.visible = false;
       key.visible = acc.visible = false; key.intensity = acc.intensity = 0; setSolids(null);
     },
+    renderCaveReflections(renderer,camera,opts={}){if(cur===CITY_UNDERGROUND_ID)return room(cur).mirror?.capture(renderer,sc,camera,opts);return false;},
     lights() {
       if (!cur) return [];
       return [
@@ -208,7 +220,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     update(t, imood, flags, player, rainEffects=true,reducedMotion=false,view={}) {
       if (!cur) return;
       const e = room(cur);
-      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p,imood?.env?.quality?.tier??1,imood?.env,view);e.underground.update(t,p,e.terrain?.pathDistance,reducedMotion);}
+      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p,imood?.env?.quality?.tier??1,imood?.env,view);e.underground.update(t,p,e.terrain?.pathDistance,reducedMotion);e.growth?.update(t,p,imood?.env?.quality?.tier??1,reducedMotion);e.insects?.update(t,p,imood?.env?.quality?.tier??1,reducedMotion);e.creature?.update(view.dt??.016,t,{player:p,camera:view.camera,reducedMotion,paused:view.paused});const cue=e.creature?.takeCue();if(cue)view.onCreatureCue?.(cue);}
       for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
         const show=stockKey?(flags?.[stockKey]||0)<stockBefore:!!flags?.[flag];
         sprite.visible = show && !!sprite.material.map.image;

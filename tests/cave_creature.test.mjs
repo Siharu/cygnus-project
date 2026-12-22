@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createCaveCreatureSchedule,CAVE_GLIMPSE_SLOTS} from '../src/station/cave_creature.js';
+import {caveWalkable} from '../src/station/cave_layout.js';
+const p={x:69,z:-7};
+function run(seed){const s=createCaveCreatureSchedule(seed),events=[],cues=[];let started=false;for(let i=0;i<1800;i++){const q=s.tick(.1,p,()=>true);if(q&&!started)events.push([i,q.slot.id]);started=!!q;const c=s.takeCue();if(c)cues.push(c);}return {events,cues,count:s.count};}
+test('all glimpses occupy real peripheral chamber floor',()=>{for(const q of CAVE_GLIMPSE_SLOTS)assert.equal(caveWalkable(q.x,q.z),true)});
+test('seeded sightings are rare, deterministic and emit one local cue each',()=>{const a=run(85),b=run(85);assert.deepEqual(a,b);assert.equal(a.count,2);assert.equal(a.events.length,2);assert.ok(a.events[0][0]>=120&&a.events[0][0]<=250);assert.ok(a.events[1][0]-a.events[0][0]>=500);assert.equal(a.cues.length,2);for(const c of a.cues){assert.ok(c.gain>0&&c.gain<=.65);assert.ok(Math.hypot(p.x-c.x,p.z-c.z)>=22)}});
+test('no visible or nearby slot means no forced encounter, outside quiet',()=>{for(const player of [{x:0,z:0},{x:58,z:-29}]){const s=createCaveCreatureSchedule(123);for(let i=0;i<1800;i++)assert.equal(s.tick(.1,player,q=>q.id==='north-rim'),null);assert.equal(s.count,0)} const s=createCaveCreatureSchedule(123);for(let i=0;i<1800;i++)assert.equal(s.tick(.1,p,()=>false),null);assert.equal(s.takeCue(),null)});
+test('reduced motion aborts and reset allows a new visit without pending cue',()=>{const s=createCaveCreatureSchedule(123);for(let i=0;i<300;i++)s.tick(.1,p,()=>true);assert.equal(s.tick(.1,p,()=>true,false),null);s.reset();assert.equal(s.count,0);assert.equal(s.takeCue(),null);assert.equal(s.tick(.1,p,()=>true),null)});

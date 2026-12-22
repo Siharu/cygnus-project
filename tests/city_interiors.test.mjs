@@ -82,3 +82,15 @@ test('native desk phone is full furniture, not a second miniature desk sitting o
   assert.ok(Math.abs(counter.solid[1]/counter.solid[0]-1.87)<.05,'scale preserves native guard desk axis ratio');
  }
 });
+
+test('each city room has a distinct painted detail group without energized fixtures',()=>{
+ const groups={city_shop:['shelf_archive','wall_clock','paper_stack'],city_flat:['cottage_p_bed','rug','books_stack'],city_office:['filing_cabinet','office_chair','trash_can']};
+ for(const [id,room] of Object.entries(CITY_INTERIORS)){
+  assert.ok(groups[id].every(k=>room.items.some(i=>i.k===k)),id+' art identity');
+  assert.ok(room.items.every(i=>!i.k.endsWith('_on')),id+' no restored power');
+  for(const it of room.items.filter(i=>i.layer==='wallart')){
+   assert.ok(it.y>2.5&&it.y<3.3,id+' mounted at human scale');
+   assert.ok(Math.abs(it.x+room.irx)<.5||Math.abs(it.z+room.irz)<.5,id+' attached to wall');
+  }
+ }
+});

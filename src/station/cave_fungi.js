@@ -46,12 +46,15 @@ function giantSkin(T){
   const cloud=.5+.22*Math.sin(u*17+Math.sin(v*7)*2.4)+.17*Math.cos(v*19+Math.sin(u*12)*2);
   const ring=Math.sin(r*48+Math.sin(a*9)*1.8+Math.sin(a*17+r*6)*.9);
   const scar=Math.pow(Math.max(0,Math.cos(a*31+Math.sin(r*13+a*3)*1.4)),16)*clamp((r-.15)*1.7,0,1);
-  const fine=hash(x*17+y*37),block=hash(Math.floor(x/3)*19+Math.floor(y/4)*11);
-  const value=clamp(.56+.24*cloud+.04*ring-.13*scar+.12*fine+.07*block,0,1),i=(y*n+x)*4;
-  buf[i]=buf[i+1]=buf[i+2]=Math.round(value*255);buf[i+3]=255;
+  // Chunked pigments at texture-pixel scale, clustered flakes and aged
+  // rippling skin. Keep authored veins broken instead of a smooth neon toy.
+  const fine=hash(x*17+y*37),block=hash(Math.floor(x/3)*19+Math.floor(y/4)*11),plate=hash(Math.floor(x/7)*29+Math.floor(y/5)*17);
+  const speck=block>.76?.10:block<.18?-.095:0;
+  const value=Math.round(clamp(.50+.25*cloud+.045*ring-.17*scar+.09*fine+.095*block+.075*plate+speck,0,1)*18)/18,i=(y*n+x)*4;
+  buf[i]=Math.round(value*255);buf[i+1]=Math.round(value*(.92+.065*plate)*255);buf[i+2]=Math.round(value*(.94+.05*block)*255);buf[i+3]=255;
  }
  const t=new T.DataTexture(buf,n,n,T.RGBAFormat);
- t.magFilter=T.NearestFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
+ t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
  return t;
 }
 function cap(dst,under,base,r,h,seed,palette,opt={}){
@@ -226,8 +229,8 @@ function pulseTexture(T,kind){
    const vein=Math.pow(Math.max(0,Math.cos(a*19+Math.sin(r*12+a*3)*1.2)),15);
    const branch=Math.pow(Math.max(0,Math.cos(a*38+Math.sin(r*13+a)*1.6)),21)*clamp((r-.36)*2.3,0,1);
    const edge=Math.exp(-(((r-.92)/.048)**2))*(.2+.8*Math.sin(a*8+r*13)**2);
-   const grain=.78+.22*hash(x*11+y*41);
-   g=(.032+(.48*vein+.21*branch)*clamp(r*1.8,0,1)+.51*edge)*grain;
+   const grain=.55+.45*hash(Math.floor(x/2)*11+Math.floor(y/2)*41);
+   g=(.022+(.44*vein+.27*branch)*clamp(r*1.8,0,1)+.44*edge)*grain;
   }else if(kind==='gill'||kind==='heroGill'){
    const a=x/n*TAU,grain=.72+.28*hash(x*13+y*29);
    const stripe=Math.pow(Math.max(0,Math.cos(a*12+Math.sin(y*.04)*.27)),10);
@@ -245,7 +248,7 @@ function pulseTexture(T,kind){
   }else buf[j]=buf[j+1]=buf[j+2]=b;
   buf[j+3]=255;
  }
- const t=new T.DataTexture(buf,n,n,T.RGBAFormat);t.magFilter=T.NearestFilter;t.minFilter=T.LinearFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;
+ const t=new T.DataTexture(buf,n,n,T.RGBAFormat);t.magFilter=T.NearestFilter;t.minFilter=T.NearestFilter;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;
  return t;
 }
 // Placement coordinates local to the cave. Tower size is height in metres;
@@ -342,7 +345,7 @@ export function buildCaveFungi(T,parent,placements=[],groundAt=null){
  const M={
   stems:mat(filament,{bumpScale:.035}),
   caps:mat(map,{bumpScale:.065}),
-  canopy:mat(heroSkin,{bumpScale:.14,emissive:new T.Color(.56,.24,.65),emissiveMap:capLight,emissiveIntensity:.8}),
+  canopy:mat(heroSkin,{bumpScale:.23,roughness:.86,roughnessMap:heroSkin,emissive:new T.Color(.56,.24,.65),emissiveMap:capLight,emissiveIntensity:.8}),
   canopyStem:mat(filament,{bumpScale:.035,emissive:new T.Color(.36,.15,.48),emissiveMap:stemLight,emissiveIntensity:.2}),
   canopyGills:mat(map,{bumpScale:.065,emissive:new T.Color(.68,.51,.70),emissiveMap:heroGillLight,emissiveIntensity:.8}),
   canopyFibre:mat(filament,{bumpScale:0,emissive:new T.Color(.34,.13,.42),emissiveIntensity:.2}),dark:mat(map,{bumpScale:.045}),

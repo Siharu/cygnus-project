@@ -89,3 +89,21 @@ test('each room’s solid prop prevents a sprint through its centre',()=>{
     }
   }
 });
+
+test('base furnishing groups use detailed worn art, contained solids and reachable observations',()=>{
+  const defining={army_command:['filing_cabinet','shelf_archive','wall_clock'],army_mess:['ruin_p_rusted_bed','crate_blanket','mess_table','bench_wood_se'],army_stores:['depot_p_relay_parts','crate_wood_closed']};
+  for(const [id,r] of Object.entries(BASE_INTERIORS)){
+    assert.ok(defining[id].every(k=>r.items.some(i=>i.k===k)),id+' distinct arrangement');
+    const solid=locals(r);
+    for(const p of solid){assert.ok(Math.abs(p.x)+p.rx<r.irx+.4&&Math.abs(p.z)+p.rz<r.irz+.4,id+' contained');}
+    for(let i=0;i<solid.length;i++)for(let j=i+1;j<solid.length;j++){
+      const a=solid[i],b=solid[j];assert.ok(Math.abs(a.x-b.x)>=a.rx+b.rx||Math.abs(a.z-b.z)>=a.rz+b.rz,id+' non-overlapping solids');
+    }
+    const [sx,sz]=r.spawn,q=[[0,0]],seen=new Set(['0,0']);
+    for(let i=0;i<q.length;i++)for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const x=q[i][0]+dx,z=q[i][1]+dz,k=x+','+z;
+      if(!seen.has(k)&&clear(r,sx+x*.25,sz+z*.25)){seen.add(k);q.push([x,z]);}
+    }
+    for(const o of r.io)assert.ok(q.some(([x,z])=>Math.hypot(sx+x*.25-o.dx,sz+z*.25-o.dz)<.45),id+' reachable '+o.n);
+  }
+});

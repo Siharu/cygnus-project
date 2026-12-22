@@ -7,7 +7,7 @@ export const CAVERN_APERTURES=Object.freeze([
  {x:91,z:-22,y:cavernRoofHeight(91,-22),r:2.0,ex:92,ez:-18,ey:.06,er:5.1},
 ]);
 export const CAVERN_DRIPS=Object.freeze([
- [52,-19,3.9,5.2],[57,12,3.7,7.2],[78,-24,3.2,5.6],[83,-19,4.7,4.35],[91,-3,3.55,6.4],[83,13,4.3,7.8],[67,17,3.0,6.1],[47,-6,2.4,5.8],[95,8,1.65,8.1]
+ [52,-19,3.9,5.2],[57,12,3.7,7.2],[78,-24,3.2,5.6],[83,-19,4.7,4.35],[91,-3,3.55,6.4],[83,13,4.3,7.8],[67,17,3.0,6.1],[47,-6,4.15,5.8],[95,8,1.65,8.1]
 ].map(([x,z,r,period])=>({x,z,y:cavernRoofHeight(x,z)-.25,r,period})));
 export function cavernLightStrength(env){const elev=env?.sun?.dir?.y??0,day=smooth(-.025,.32,elev),cloud=clamp(env?.cloud?.coverage??.35),rain=clamp(env?.wx?.rain??0);return day*(.82-.60*cloud)*(1-.48*rain);}
 export function seepPhase(t,site,i=0){const fall=Math.sqrt(2*site.y/9.81),cycle=Math.max(fall+.7,site.period),phase=((t+i*.713)%cycle+cycle)%cycle;return {fall,phase,y:Math.max(.018,site.y-.5*9.81*phase*phase),impact:phase-fall};}
@@ -57,12 +57,12 @@ function mistBank(T,parent,x,z,rx,rz,h=2.3){
 function lineBuffer(T,parent,max,name){const p=new Float32Array(max*3),c=new Float32Array(max*4),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));g.setAttribute('color',new T.BufferAttribute(c,4).setUsage(T.DynamicDrawUsage));g.setDrawRange(0,0);const mesh=new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false}));mesh.name=name;mesh.frustumCulled=false;mesh.renderOrder=4;parent.add(mesh);let n=0;return {reset(){n=0;},point(x,y,z,alpha){if(n>=max)return;p[3*n]=x;p[3*n+1]=y;p[3*n+2]=z;c[4*n]=.57;c[4*n+1]=.68;c[4*n+2]=.71;c[4*n+3]=alpha;n++;},flush(){g.setDrawRange(0,n);g.attributes.position.needsUpdate=g.attributes.color.needsUpdate=true;mesh.visible=n>0;},mesh};}
 export function buildCavernFX(T,parent,layout,{stone=null,pathDistance=null}={}){
  const group=new T.Group();group.name='cavern skylights and seepages';parent.add(group);const roof=buildRoof(T,group,stone,layout),shafts=CAVERN_APERTURES.map(h=>makeShaft(T,group,h));const drops=lineBuffer(T,group,50,'groundwater droplets'),rings=lineBuffer(T,group,CAVERN_DRIPS.length*2*22*2,'seep impact ripples');
- const bounce=new T.HemisphereLight(0x887e9f,0x28252d,.54);bounce.name='subtle cavern bounced ambient light';group.add(bounce);
+ const bounce=new T.HemisphereLight(0x918d9c,0x28252d,.30);bounce.name='subtle cavern bounced ambient light';group.add(bounce);
  const haze=[mistBank(T,group,68,-4,22,16,2.2),mistBank(T,group,83,-8,13,14,3.5),mistBank(T,group,58,11,12,9,2.0),mistBank(T,group,83,-20,13,9,2.6),mistBank(T,group,88,7,9,10,1.65)];
  let lightNow=0;function update(t,player,env,quality=1,view={}){
   const x=player?.x??0,z=player?.z??0,near=Math.hypot(x-69,z+7)<68&&x>38&&(pathDistance?pathDistance(69,-7)<80:true);group.visible=near;if(!near)return;
   roof.visible=!!view.cinematic;for(const a of haze){a.m.visible=quality!==0;a.u.uTime.value=t;a.u.uPerspective.value=!!view.cinematic;}
-  lightNow+=(cavernLightStrength(env)-lightNow)*.15;const c=env?.sun?.color||[.96,.96,.87];
+  lightNow+=(cavernLightStrength(env)-lightNow)*.15;bounce.intensity=.28+lightNow*.38;const c=env?.sun?.color||[.96,.96,.87];
   for(let i=0;i<shafts.length;i++){
     const s=shafts[i],v=lightNow*(i===1?.74:1);s.uniforms.uStrength.value=v;s.uniforms.uTime.value=t;s.uniforms.uPerspective.value=!!view.cinematic;s.uniforms.uTint.value.setRGB(.80+c[0]*.16,.82+c[1]*.14,.81+c[2]*.14);s.shaft.visible=quality!==0&&v>.012;s.spill.visible=i!==0&&v>.012;s.light.visible=v>.012;s.light.intensity=(i===0?3.6:27)*v;s.light.color.copy(s.uniforms.uTint.value);
   }

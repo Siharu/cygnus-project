@@ -902,6 +902,19 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=cutoff;lp.Q.value=.65;
     const g=AC.createGain();g.gain.value=0;caveHit.connect(delay);delay.connect(lp);lp.connect(g);g.connect(caveBus);caveTaps.push({g,level});
   }
+  // A low dragging scrape from a briefly glimpsed body. Separate pan and
+  // envelope from ordinary water drips; stays on the cave/ambient bus.
+  const slitherPan=AC.createStereoPanner?AC.createStereoPanner():null;
+  if(slitherPan)slitherPan.connect(caveBus);
+  const slither=mkLoop(whiteBuf,'bandpass',260,.88,slitherPan||caveBus);
+  function triggerCaveSlither(a){
+    if(!active||AC.state!=='running')return;
+    try{const now=AC.currentTime,lv=Math.max(.0001,Math.min(.023,(a?.gain||0)*.033)),g=slither.g.gain;
+      if(slitherPan)slitherPan.pan.setValueAtTime(Math.max(-.82,Math.min(.82,a?.pan||0)),now);
+      slither.fl.frequency.setValueAtTime(220,now);slither.fl.frequency.exponentialRampToValueAtTime(510,now+.55);slither.fl.frequency.exponentialRampToValueAtTime(180,now+1.6);
+      g.cancelScheduledValues(now);g.setValueAtTime(.0001,now);g.linearRampToValueAtTime(lv*.48,now+.28);g.linearRampToValueAtTime(lv,now+.59);g.linearRampToValueAtTime(lv*.42,now+.92);g.linearRampToValueAtTime(lv*.64,now+1.13);g.exponentialRampToValueAtTime(.0001,now+1.85);g.setValueAtTime(0,now+1.86);
+    }catch{/* optional audio */}
+  }
   const caveAcoustic={};const caveDropClock=createCaveDropClock();
   function triggerCaveDrop(now,a){
     try{
@@ -1224,6 +1237,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
   return {
     update,
     triggerThunder,
+    triggerCaveSlither,
     setRadioStatic,
     setActive,
     cueWithdrawal,clearWithdrawal,getWithdrawal:()=>wdWeight,

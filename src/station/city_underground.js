@@ -1,4 +1,4 @@
-import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,caveCanStand} from './cave_layout.js';
+import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,caveRecoverStand} from './cave_layout.js';
 // Optional forgotten substructure below the western collapsed district.
 export const CITY_UNDERGROUND_ID='city_underground';
 export const CITY_COLLAPSE={x:-116,z:1028.5,r:1.15,returnAt:{x:-108,z:1028.5}};
@@ -22,9 +22,8 @@ export function shouldFallInCity(p,flags,{map,room,blocked=false,pursuit=false}=
 }
 export function undergroundRestore(q,ix,iz){
  if(q?.map!==2||q.room!==9||q.building!==CITY_UNDERGROUND_ID)return null;
- const r=CITY_UNDERGROUND_ROOM,x=q.x-ix,z=q.z-iz;
- const safe=caveCanStand(x,z,.4);
- return {id:CITY_UNDERGROUND_ID,x:ix+(safe?x:r.spawn[0]),z:iz+(safe?z:r.spawn[1])};
+ const r=CITY_UNDERGROUND_ROOM,safe=caveRecoverStand(q.x-ix,q.z-iz);
+ return {id:CITY_UNDERGROUND_ID,x:ix+(safe?.x??r.spawn[0]),z:iz+(safe?.z??r.spawn[1])};
 }
 // Irregular broken pavement surface. The authored side route is the only fall.
 export function buildCityCollapse(T,grp){

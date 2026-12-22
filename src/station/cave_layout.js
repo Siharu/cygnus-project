@@ -79,7 +79,12 @@ export function caveWallEdges(){
  }
  return out;
 }
-export const CAVE_SOLIDS=Object.freeze([{x:58,z:-23,r:2.2},{x:90,z:13,r:2.3},{x:91,z:-21,r:1.7},{x:81,z:-22,r:1.2},{x:80,z:8,r:1.0},...CAVE_FUNGI.filter(f=>f.kind==='tower').flatMap(f=>[{x:f.x,z:f.z,r:3.25},...[.15,1.58,2.84,4.21,5.32].map(a=>({x:f.x+3.65*Math.cos(a),z:f.z+3.65*Math.sin(a),r:1.2}))])]);
+export const CAVE_ROCKS=Object.freeze([
+ {x:50.5,z:-26.5,r:1.8},{x:59,z:-31.5,r:2.1},{x:85.5,z:-28.5,r:2},
+ {x:96.5,z:-8,r:2.2},{x:75,z:19.5,r:2.2},{x:52,z:17.5,r:1.8},
+ {x:64,z:9.5,r:1.8},{x:84,z:-3,r:1.6},
+]);
+export const CAVE_SOLIDS=Object.freeze([{x:58,z:-23,r:2.2},{x:90,z:13,r:2.3},{x:91,z:-21,r:1.7},{x:81,z:-22,r:1.2},{x:80,z:8,r:1.0},...CAVE_ROCKS,...CAVE_FUNGI.filter(f=>f.kind==='tower').flatMap(f=>[{x:f.x,z:f.z,r:3.25},...[.15,1.58,2.84,4.21,5.32].map(a=>({x:f.x+3.65*Math.cos(a),z:f.z+3.65*Math.sin(a),r:1.2}))])]);
 export function caveCanStand(x,z,pad=.36){
  return caveWalkable(x,z,pad)&&!CAVE_SOLIDS.some(s=>Math.hypot(x-s.x,z-s.z)<s.r+pad);
 }
@@ -95,19 +100,53 @@ export function moveCavePlayer(player,dx,dz,originX,originZ,r=.4){
  player.x=x+originX;player.z=z+originZ;return player;
 }
 const snap=x=>Math.floor((x+1)/2)*2;
+// Existing saves in the exact footprint of a new rock should move to the
+// closest usable spot instead of being sent back through the whole cave.
+export function caveRecoverStand(x,z,pad=.4){
+ if(caveCanStand(x,z,pad))return {x,z};
+ if(!caveWalkable(x,z)||!CAVE_ROCKS.some(s=>Math.hypot(x-s.x,z-s.z)<s.r+pad))return null;
+ for(let distance=.25;distance<=4;distance+=.25){
+   const n=Math.max(12,Math.ceil(distance*18));
+   for(let i=0;i<n;i++){
+     const a=i*2*Math.PI/n,px=x+Math.cos(a)*distance,pz=z+Math.sin(a)*distance;
+     if(caveCanStand(px,pz,pad))return {x:px,z:pz};
+   }
+ }
+ return null;
+}
 function lineClear(ax,az,bx,bz){
  const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/.20));
  for(let i=0;i<=n;i++)if(!caveCanStand(ax+(bx-ax)*i/n,az+(bz-az)*i/n,.37))return false;
  return true;
 }
+function routeAnchors(x,z){
+ const a=snap(x),b=snap(z);
+ if(lineClear(x,z,a,b))return [[a,b]];
+ const out=[];
+ for(let da=-4;da<=4;da+=2)for(let db=-4;db<=4;db+=2)
+   if(lineClear(x,z,a+da,b+db))out.push([a+da,b+db]);
+ return out.sort((p,q)=>Math.hypot(p[0]-x,p[1]-z)-Math.hypot(q[0]-x,q[1]-z));
+}
+const routeNeighbors=new Map();
+function caveNeighbors(a,b,id){
+ let out=routeNeighbors.get(id);
+ if(out)return out;
+ out=[];
+ for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]]){
+   const x=a+dx,z=b+dz,k=key(x,z);
+   if(tiles.has(k)&&lineClear(a,b,x,z))out.push([x,z,k]);
+ }
+ routeNeighbors.set(id,out);
+ return out;
+}
 export function caveRoute(x,z,tx,tz){
  if(!caveCanStand(x,z,.36)||!caveCanStand(tx,tz,.36))return null;
  if(lineClear(x,z,tx,tz))return {x:tx,z:tz,final:true};
- const start=[snap(x),snap(z)], target=key(snap(tx),snap(tz));
- const path=[start], from=new Map([[key(...start),null]]);
+ const path=routeAnchors(x,z),target=new Set(routeAnchors(tx,tz).map(q=>key(...q)));
+ const from=new Map(path.map(q=>[key(...q),null]));
  for(let i=0;i<path.length;i++){
    const [a,b]=path[i],id=key(a,b);
-   if(id===target){
+   if(target.has(id)){
      const chain=[];let k=id;
      while(k){chain.push(k.split(',').map(Number));k=from.get(k);}
      chain.reverse();
@@ -117,9 +156,8 @@ export function caveRoute(x,z,tx,tz){
      }
      return null;
    }
-   for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]]){
-     const nx=a+dx,nz=b+dz,ni=key(nx,nz);
-     if(from.has(ni)||!lineClear(a,b,nx,nz))continue;
+   for(const [nx,nz,ni] of caveNeighbors(a,b,id)){
+     if(from.has(ni))continue;
      from.set(ni,id);path.push([nx,nz]);
    }
  }

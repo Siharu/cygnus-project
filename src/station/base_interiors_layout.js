@@ -40,7 +40,7 @@ export const BASE_LOCATION_DEFS={
   log_bench:native(66,65,33,47,42.661042),
   aid_chest:native(72,68,36,47,41.696715),
 };
-export const BASE_RELAY_TEXTURES=['desk_phone'];
+export const BASE_RELAY_TEXTURES=['desk_phone','filing_cabinet','shelf_archive','wall_clock','paper_stack','trash_can','crate_blanket'];
 const S=3.5,H=S/2;
 function shell(cols,rows,style,backWindows=[],leftWindows=[]){
   const out=[],w=cols*S/2,d=rows*S/2;
@@ -71,34 +71,39 @@ export const BASE_INTERIORS={
       ...shell(4,3,'army',[1,3],[1]),
       prop('booth_p_guard_desk',-4.45,-2.1,[1,1.87],{wash:0xbfbba9}),
       prop('booth_p_swivel_stool',-2.6,-.95,[.54,.54],{W:1.95,wash:0xb9ada0}),
-      prop('cabinet_wood_sw_closed',-5.65,-4.05,[.8,.72],{W:2.3,wash:0xa3a89a}),
+      prop('filing_cabinet',-6.22,-4.35,[.65,.59],{W:1.58,wash:0xc1c4b6}),
       prop('desk_phone',3.40,-2.8,[1.88,.92],{W:3.58,wash:0xa9ac9e}),
       prop('crate_wood_closed',5.1,2.65,[.72,.72],{W:2.2,wash:0xa9a699}),
+      prop('shelf_archive',-5.76,2.75,[.72,.68],{W:1.85,wash:0xc4c4b8}),
+      prop('trash_can',5.85,-.40,[.37,.37],{W:.86,wash:0xbabeb1}),
+      {k:'wall_clock',x:1.75,z:-5.17,y:3.08,W:.78,layer:'wallart',wash:0xc3c0b0},
+      {k:'paper_stack',x:2.15,z:-1.44,W:.85,layer:'decal',wash:0xbcb9ab},
     ],
     io:[
-      read(-3.19,-1.12,'Old duty desk','The drawer sticks. Rain marks have spread through the blank pages.'),
+      read(-2.75,-2.35,'Old duty desk','The drawer sticks. Rain marks have spread through the blank pages.'),
       read(4.58,-1.48,'Dead field telephone','The cable ends in a cut, tarnished wire. Nothing answers.'),
       read(2.15,-1.44,'Weathered chart','The ink has run beyond the paper. Only a corner of the grid survives.'),
-      read(4.4,2.35,'Empty transit crate','The wood still bears an old stencil, too worn to read.'),
+      read(3.8,2.65,'Empty transit crate','The wood still bears an old stencil, too worn to read.'),
     ],
   }),
-  // Native camp kit: two rusted bunks, a shared wooden bench and
+  // Stripped iron frame, blanket crate, a shared wooden bench and
   // plain field table. Empty aisle kept deliberately wide.
   army_mess:room(3,3,{
     name:'Abandoned mess and sleeping hut',spawn:[.1,3.6],exit:[.1,4.55],
     tint:0xc4bca9,key:[0xc9b494,.70,2.7,4.2,1.6],acc:[0x849aaf,.45,-3.4,2.2,-3.5],
     items:[
       ...shell(3,3,'camp',[0,2],[1]),
-      prop('bunk',-3.35,-3.15,[.76,1.46],{wash:0xa9ac96}),
-      prop('bunk',-1,-3.15,[.76,1.46],{wash:0xb2a998}),
-      prop('kit_lockers',-3.85,.2,[.88,.46],{wash:0xb3b29e}),
+      prop('ruin_p_rusted_bed',-3.35,-3.15,[.76,1.46],{W:3.25,wash:0xb4b4a0}),
+      prop('crate_blanket',-1,-3.15,[.60,.62],{W:1.56,wash:0xc4bdaa}),
+      prop('cabinet_wood_sw_closed',-3.85,.2,[.88,.46],{W:2.10,wash:0xb6bca8}),
       prop('mess_table',2.18,-1.35,[1.63,.71],{wash:0xb5a890}),
-      prop('log_bench',2.18,.37,[1.04,.39],{wash:0xb2a38d}),
+      prop('bench_wood_se',2.18,.90,[1.04,.39],{W:2.15,wash:0xb5a890}),
+      {k:'papers_loose',x:-1.7,z:1.5,W:.68,layer:'decal',wash:0xbcb69f},
     ],
     io:[
-      read(-2.15,-1.1,'Rusted camp beds','Cold iron bunks, stained blankets. The hinges have seized with rust.'),
+      read(-2.15,-1.1,'Rusted camp bed','Only the iron frame remains. Someone folded a blanket on the crate nearby.'),
       read(2.17,-.15,'Mess table','The rain-swollen boards are rough. Nobody has set a place for a long time.'),
-      read(-2.8,.30,'Empty kit cupboard','The locker doors are dented and rust has sealed their hinges.'),
+      read(-2.4,.30,'Empty kit cupboard','The swollen wooden doors no longer close. The hinges have rusted through.'),
     ],
   }),
   // Separate storage hut. Containers line the wall, not the walking
@@ -111,7 +116,8 @@ export const BASE_INTERIORS={
       prop('depot_p_relay_parts',-1.85,-2.05,[.65,.75],{W:2.72,wash:0xa0a698}),
       prop('crate_stack',-2.03,.05,[.70,.72],{W:2.18,wash:0xa9a592}),
       prop('barrel_metal_olive',1.4,-2.12,[.39,.39],{W:1.05,wash:0xa4a797}),
-      prop('aid_chest',-1.95,1.93,[.98,.60],{wash:0xa7ac9b}),
+      prop('crate_wood_closed',-1.95,1.93,[.78,.60],{W:2.12,wash:0xb7b5a4}),
+      {k:'lamp_wall_back_off',x:.1,z:-3.43,y:2.92,W:.56,layer:'wallart',wash:0xb9bcac},
     ],
     io:[
       read(-.72,-2.05,'Collapsed store shelf','Loose bolts and spent cable. No useful supplies remain.'),
