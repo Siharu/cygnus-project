@@ -419,7 +419,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 neutralTint=mix(tint
   for(let i=0;i<84;i++){
     const z=-138-stones()*158,sign=stones()<.5?-1:1;
     const x=channelX(z)+sign*(channelHalfWidth(z,sign)+.30+stones()*1.4);
-    grow(i%3?'rok_01':'rok_05',x,z,.23+stones()*.42,-.06);
+    const key=i%3?'rok_01':'rok_05',height=.23+stones()*.42;
+    if(IM[key])grow(key,x,z,height,-.06);
   }
   for(const [key,items] of Object.entries(growth)){
     items.sort((a,b)=>a[1]-b[1]);

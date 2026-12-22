@@ -11,7 +11,7 @@ const map = new URLSearchParams(location.search).get('map') === '7' ? 7 : 6;
 const width = 800, height = 450, scene = new T.Scene(), IM = {};
 try {
   await Promise.all(Object.entries(A).filter(([k]) =>
-    map === 7 ? /^(fol_|rok_|bld_|tile_)/.test(k) : /^(fol_|player)/.test(k)
+    map === 7 ? /^(fol_|rok_|bld_|tile_)/.test(k) : /^(fol_|rok_|player)/.test(k)
   ).map(([k,url]) => new Promise((res,rej) => {
     const im = new Image();
     im.onload = () => { IM[k] = im; res(); }; im.onerror = () => rej(Error(k)); im.src = url;
