@@ -143,7 +143,7 @@ export const HUB = {
     {k:'cottage_s_left_wall',x:-2.77,z:0,layer:'wall'},
     {k:'cottage_s_right_wall',x:0,z:-2.77,layer:'wall'},
     {k:'cottage_p_bed',x:-1.45,z:-.9,W:2.45,solid:[.64,1.13]},
-    {k:'cottage_p_stove',x:1.7,z:-1.75,W:1.27,solid:[.48,.48]},
+    {k:'lamp_wall_back_on',x:1.55,z:-2.65,y:2.25,W:.50,layer:'wallart'},
     {k:'box_card_open',x:-1.74,z:1.69,W:1.0,solid:[.44,.39]},
     {k:'tinned_food',prop:true,id:'rain_tin',x:-1.70,z:1.32,y:.23,W:.54},
     {k:'water_bottle',prop:true,id:'rain_water',x:-.56,z:-1.9,y:.08,W:.50},
@@ -155,7 +155,7 @@ export const HUB = {
     {dx:-1.3,dz:1.13,n:'Tinned food',t:'c',propId:'rain_tin',takeKey:'rain-cabin:tin',p:{id:'tinned_food',n:'Tinned food',food:.35,msg:'One sealed emergency ration left in the cabin.'}},
     {dx:-.56,dz:-1.9,n:'Water bottle',t:'c',propId:'rain_water',takeKey:'rain-cabin:water',p:{id:'water_bottle',n:'Water bottle',water:.35,msg:'A sealed bottle beneath the bunk.'}},
    ],
-   glows:[['lantern',1.7,-1.75,1.55,2.7,[1,.55,.22],.42]],
+   glows:[['lantern',1.75,-2.40,2.60,2.2,[1,.68,.32],.35]],
   },
   "booth": {
    flatFloor: 5.54,
