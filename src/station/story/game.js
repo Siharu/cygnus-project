@@ -20,7 +20,7 @@ import { createObsedia, obsediaSheltered } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
-import { observeSkyline, recordPursuit, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu } from './chapter.js';
+import { observeSkyline, observeArmyBase, recordPursuit, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu } from './chapter.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
@@ -443,7 +443,7 @@ export function createGame(api) {
       }
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
-      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) api.say('Drifter', 'A city? The survey showed old military sites and forest. There wasn’t supposed to be a city here.');
+      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.');
       if (to === 3) observeSkyline(story, api.weather?.starlight > .5);
       if (to === 2) { if (S().companion === 'Bimo') beat('hesitate','Bimo plants his paws at the foot of the rope. He keeps looking back.'); story.flag('beyond'); story.flag('cityVisited'); }
       dirty = true;
@@ -492,6 +492,10 @@ export function createGame(api) {
       if(fishCue==='left')api.toast('I reeled in the line before leaving.');
 
       if (f.chapterOne && free) {
+        if (a.map===7 && a.room<0 && !S().settings.dev && !f.baseSeen) {
+          const observation = observeArmyBase(story);
+          if (observation) { dirty=true; api.toast(observation); }
+        }
         if (a.map===0 && 'OP-01' in S().done && !f.stationReport && !f.beat_empty) {
           beat('empty','Four names on the board. Four empty posts. Time to call HQ.');
           dirty=true;

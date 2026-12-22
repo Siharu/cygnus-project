@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStory, migrate} from '../src/station/story/core.js';
-import {chapterTerminal, careMenu} from '../src/station/story/chapter.js';
+import {chapterTerminal, careMenu, observeArmyBase} from '../src/station/story/chapter.js';
 import {maintenanceLead} from '../src/station/story/pace.js';
 import {guide} from '../src/station/story/guide.js';
 
@@ -140,4 +140,37 @@ test('pet care is independent of the Drifter’s meal and empty bag',()=>{
     assert.ok(s.S.flags['checked'+pet]);
     assert.equal(s.S.bag.length,0);
   }
+});
+
+
+test('the optional army base and city are absent from current HQ records',()=>{
+  for(const visited of [false,true]){
+    let s=search('who');
+    for(const flag of ['survey','escaped','mapSeen'])s.flag(flag);
+    if(visited){
+      assert.match(observeArmyBase(s),/no mark/);
+      assert.equal(observeArmyBase(s),null);
+      assert.equal(s.S.notes.filter(n=>n.id==='army-base-sighting').length,1);
+    }
+    const api={prompt:(_a,_b,_c,send)=>send()};
+    chapterTerminal(s,api,()=>{});s.tick(4);
+    const sent=s.S.msgs.find(m=>m.type==='cityCall');
+    assert.equal(sent.attach.includes('army-base-sighting'),visited);
+    assert.equal(sent.observation.includes('abandoned military base'),visited);
+    s=reload(s);
+    // A later discovery must not be retroactively added to an already-sent report.
+    if(!visited)observeArmyBase(s);
+    let scene;
+    chapterTerminal(s,api,()=>{},{open(_id,call){scene=call;return true}});
+    assert.match(scene.lines[0][1],/latest survey/);
+    assert.equal(scene.lines[0][1].includes('never reported another base'),visited);
+    assert.doesNotMatch(scene.lines[0][1],/Military sites and forest/);
+  }
+});
+
+test('base visit before reading the map does not claim knowledge Drifter lacks',()=>{
+  const s=search('who');
+  assert.match(observeArmyBase(s),/compare this with the station map/);
+  assert.equal(s.S.flags.mapSeen,undefined);
+  assert.equal(s.S.flags.cityCall,undefined);
 });

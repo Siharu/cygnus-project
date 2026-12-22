@@ -11,7 +11,7 @@ const reports = {
   cityCall: [
     'City beyond the ridge',
     'Modern city in ruins. Power still on. Streets mostly clear. A pack of Husks, too many to fight. One possible human contact. Lost sight of him.',
-    ['WNCORE HQ', 'A city? I’ve got the island survey here. Military sites and forest. There’s no city marked.'],
+    ['WNCORE HQ', 'A city? That can’t be right. Our latest survey shows the relay station and forest. There’s no city marked.'],
     ['Drifter', 'Then your survey’s wrong. I just ran for my life.'],
     ['Drifter', 'What about the animals? A shepherd called Bimo and a cat. Shu, I think.'],
     ['WNCORE HQ', 'No animals on the register. Hang on… This station does order pet food.'],
@@ -42,16 +42,23 @@ export function chapterTerminal(story, api, mark, radio) {
   const key = f.wtower && f.wtch && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
   if (!key) return false;
   const [title, report, ...lines] = reports[key];
-  const observation = key === 'cityCall' && f.streetDark
+  let observation = key === 'cityCall' && f.streetDark
     ? report.replace('Power still on.', 'Streetlights were out when I arrived.') : report;
   const msg = msgs.find(m => m.type === key);
+  // A detour is evidence only after it was witnessed and included in this report.
+  // Read the saved attachment on resume, so discoveries made later cannot rewrite HQ's response.
+  const baseReported = key === 'cityCall' && (msg ? msg.attach?.includes('army-base-sighting') : f.baseSeen);
+  if (baseReported) {
+    observation += ' I also found an abandoned military base beyond the embankment. It is not on the station map.';
+    lines[0] = ['WNCORE HQ', 'A city and a military base? Neither is on our latest survey. The four operators explored the island. They never reported another base.'];
+  }
   const question = msgs.find(m => m.id === 'hq_missing')?.answered;
   if (key === 'survey' && followUp[question]) lines[0] = ['WNCORE HQ', followUp[question]];
   if (key === 'cityCall' && f.treeLine)
     lines[1] = ['Drifter', 'I ran for my life. They followed me all the way to the trees. Every last one stopped there.'];
   if (!msg) {
     api.prompt(title, observation, 'Transmit to WNCORE', () => {
-      const draft = story.draft({ type:key, title, observation, location:key === 'survey' ? 'station' : 'city', attach:key === 'survey' ? [] : ['figure'] });
+      const draft = story.draft({ type:key, title, observation, location:key === 'survey' ? 'station' : 'city', attach:key === 'survey' ? [] : baseReported ? ['figure','army-base-sighting'] : ['figure'] });
       story.transmit(draft.id, true);
       mark();
     });
@@ -195,6 +202,18 @@ export function traceSignal(story, api, id, mark) {
     api.say('Drifter', radio ? 'The sign-in log. Upstairs.' : 'I leave the headset on her chair. If she calls again, I want to hear it from the doorway.');
   });
   return true;
+}
+
+// Optional discovery; neither the visit nor the record is a chapter gate.
+export function observeArmyBase(story) {
+  const f = story.S.flags;
+  if (!f.chapterOne || f.baseSeen) return null;
+  const text = f.mapSeen
+    ? 'An abandoned military base beyond the embankment. There is no mark for it on the station map.'
+    : 'An abandoned military base beyond the embankment. I should compare this with the station map.';
+  story.flag('baseSeen');
+  story.record({id:'army-base-sighting', cat:'Places', title:'Abandoned military base', text, threads:['m2']});
+  return text;
 }
 
 // A sighting gives the chart a rough location. The descent earns the visit.
