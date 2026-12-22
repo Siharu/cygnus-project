@@ -57,7 +57,7 @@ export function createTitleMenu({ game, start, touch }) {
     }
   }
   const credits = () => show('Credits', `<h3>A Different Sky</h3><p>Cygnus Signal Series<br>Haru Nexis Studio</p><p>Released under the MIT Licence.<br>Copyright © 2026 webdevtestwub (see LICENSE).</p>
-    <h3>Third party</h3><p>Three.js r187 — © Three.js Authors, MIT.</p><p>Pixelify Sans and Silkscreen fonts — SIL Open Font Licence (licence texts in story/fonts).</p><p>VT323 font — served by Google Fonts.</p>`);
+    <h3>Third party</h3><p>Three.js r187 — © Three.js Authors, MIT.</p><p>Pixelify Sans, Silkscreen and VT323 fonts — SIL Open Font Licence (local fonts and licence texts in story/fonts).</p>`);
   function exit() {
     show('Exit to desktop', '<p>Closing…</p>');
     window.close();

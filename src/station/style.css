@@ -1,3 +1,4 @@
+@font-face{font-family:VT323;src:url('/src/station/story/fonts/VT323-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
 :root{--ink:#e6d9b8;--dim:#8a8570;--brass:#7a6540;--bg:#080b10}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:VT323,monospace;color:var(--ink);user-select:none;font-size:21px}
 canvas{display:block;position:fixed;inset:0}

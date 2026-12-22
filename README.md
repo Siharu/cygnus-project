@@ -29,7 +29,7 @@
 >
 > *The signal reaches those who are still listening.*
 
-> **Development preview** · This README covers `feature/env-bundle` at `5148b92`. The public live deployment may still reflect an older branch. See [current development status](PROGRESS_STATUS.md).
+> **Experimental branch** · This README describes `experiment/area` only. The public live deployment and active development branches are separate. Do not merge or promote this experiment. See [offline launch](docs/EXPERIMENT_OFFLINE.md).
 
 ## ▸ THE FIELD
 
@@ -194,15 +194,24 @@ Portrait mobile screens automatically zoom the camera in so the player stays vis
 
 ## ▸ RUN THE STATION LOCALLY
 
-There is no build step. The game uses JavaScript modules, so serve the repository through a local web server rather than opening the HTML file directly.
+The experimental game ships its engine and runtime assets locally. Download and
+extract the entire [`experiment/area` branch](https://github.com/Siharu/cygnus-project/tree/experiment/area),
+or clone it while online:
 
 ```bash
-git clone --branch feature/env-bundle https://github.com/Siharu/cygnus-project.git
+git clone --single-branch --branch experiment/area https://github.com/Siharu/cygnus-project.git
 cd cygnus-project
-npx serve .
 ```
 
-Then open the local address printed by the server (usually `http://localhost:3000`).
+**Windows:** double-click `PlayOffline.bat`. **macOS/Linux:** run
+`python3 scripts/play_offline.py`. Both require Python 3.8+ and a WebGL 2-capable
+browser. No pip/npm install, build step or hosting is needed. The launcher opens
+`http://127.0.0.1:8765/`; keep the server window open. Use the same browser
+address and profile to keep your local saves.
+
+This is a local browser game, not a native EXE. See the
+[offline guide](docs/EXPERIMENT_OFFLINE.md) for troubleshooting, save transfers
+and the distinction from a future Unity port.
 
 ## ▸ PROJECT MAP
 
