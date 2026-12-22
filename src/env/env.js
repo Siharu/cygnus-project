@@ -137,6 +137,7 @@ export const ENV = {
     storm: 0,
     lightning: 0,
     flash: 0,
+    flashExterior: 0,
   },
   wind: {
     dirx: 1,
@@ -266,6 +267,7 @@ export function updateEnv(dt, t, ctx = null) {
   ENV.wx.storm = storm;
   ENV.wx.lightning = lightning;
   ENV.wx.flash = flash;
+  ENV.wx.flashExterior = Number.isFinite(wx?.flashExterior) ? clamp01(wx.flashExterior) : flash;
 
   // ---- Wind ----
   const rawWdx = wx && Number.isFinite(wx.wdx) ? wx.wdx : 1;

@@ -1220,7 +1220,7 @@ async function travel(to){
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren,enterCabin:()=>{BDOOR.rain_cabin={x:CABIN.entrance.x+.48,z:CABIN.entrance.z};goB('rain_cabin');}},(p,m)=>LD.set(p,m))}
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM},(p,m)=>LD.set(p,m))}
-  else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM},(p,m)=>LD.set(p,m))}
+  else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
   MAP=to;P.vx=P.vz=0;clearCombatActions();pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
   FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
@@ -1368,7 +1368,7 @@ function anim(dt,t){
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg,localShelter:MAP===1&&outd&&FST?.campAt(P.x,P.z)?CAMP_SHELTER:null});
  updateGroundAir(T,st===1&&G.ui.screen!=='map'?dt:0,ENV,MAP);
  steps.update(st===1?dt:0,MAP,IN);
- IMOOD.compute(dt,t,ENV,P);
+ IMOOD.compute(dt,t,ENV,P,G?.story.S.flags);
  const look=TOD.mapLook(MAP,WX,_look);
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
   const ft=look?look.fogT:WX.fogT;
@@ -1384,7 +1384,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1758,9 +1758,10 @@ document.addEventListener('visibilitychange',()=>{if(setCfg.pauseBlur&&document.
 const _reflCC=new T.Color();
 function livePuddles(){
  if(puddleMirrorFailed||IN>=0||view>0||!setCfg.qShadows)return false;
- if(MAP===0)return WX.wet>.08;
- const street=MAP===2&&moisture.state(2);
- return !!street&&Math.max(street.open[0],street.pond)>.25;
+ const water=moisture.state(MAP);
+ if(MAP===0)return WX.wet>.08||(water?.pond??0)>.18;
+ if(MAP===7)return !!EXBASE&&!!water&&Math.max(water.open[0],water.pond)>.18;
+ return MAP===2&&!!water&&Math.max(water.open[0],water.pond)>.25;
 }
 // Three's Sprite shader takes the length of the scale axes, losing their
 // signs. Flip the shared quad's UVs and mirror its anchor about the road.
@@ -1773,10 +1774,11 @@ function renderPuddleReflections(){
  if(!livePuddles())return;
  ren.getClearColor(_reflCC);const ca0=ren.getClearAlpha(),previousTarget=ren.getRenderTarget(),face=ren.getActiveCubeFace(),mip=ren.getActiveMipmapLevel();
  const enemies=ENEMIES.actors.filter(a=>a.mesh.visible);
- const hide=[...enemies.map(a=>a.sh),CITY?.reflectionGround,ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh];
- const actors=[...enemies.map(a=>a.mesh),depotMesh,cottageMesh,CITY?.architecture,ps,SHU?.mesh,BIMO?.mesh];
+ const base=MAP===7?EXBASE:null, baseSprites=base?.reflectionSprites||[];
+ const hide=[...enemies.map(a=>a.sh),CITY?.reflectionGround,base?.reflectionGround,...(base?.reflectionFx||[]),ground,OUTER,LGT.shMesh,LGT.grp,psh,pls,...plsExtra,ff,...(GRASS.meshes||[]),...(WX.fxMeshes||[]),...MIST.map(m=>m.s),...SHAFT.map(q=>q.s),SHU?.sh,SHU?.castSh,BIMO?.sh,BIMO?.castSh];
+ const actors=[...enemies.map(a=>a.mesh),depotMesh,cottageMesh,CITY?.architecture,...(base?.reflectionActors||[]),ps,SHU?.mesh,BIMO?.mesh];
  try{
-  withPuddleReflection({scene:sc,hide,sprites:SPR,actors,glows:GL,shadows:SSH,reflectedQuad,tower:bs.s,towerMirror,up:UV},()=>{
+  withPuddleReflection({scene:sc,hide,sprites:base?SPR.concat(baseSprites):SPR,actors,glows:GL,shadows:SSH,reflectedQuad,tower:bs.s,towerMirror,up:UV,elevatedSprites:baseSprites},()=>{
     ren.setClearColor(0x000000,0);fixStencilMask();ren.setRenderTarget(reflRT);ren.clear();ren.render(sc,cam);
   });
  }catch(e){

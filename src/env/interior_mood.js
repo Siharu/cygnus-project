@@ -13,7 +13,7 @@ import { windowView, fitGlass } from './window_view.js';
 
 import { MAP_ENV, getInteriorEnv } from './maps_env.js';
 import { isBaseInterior } from '../station/base_interiors_layout.js';
-import { baseGlassRunoff, BASE_GLASS_RAIN_FRAG, GLASS_RIVULET_COUNT } from './base_glass_rain.js';
+import { baseGlassRunoff, BASE_GLASS_RAIN_FRAG, GLASS_RIVULET_COUNT, glassGrid } from './base_glass_rain.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -63,7 +63,7 @@ const _doorOut = { openness: 0.2, doorProximity: 0, hasExteriorDoor: false };
  * Computes doorway openness (0..1) from player position local to the room origin (IX, IZ).
  * Compatible with Agent 4's audio openness model.
  */
-export function computeDoorwayOpenness(desc, localX, localZ, out = _doorOut) {
+export function computeDoorwayOpenness(desc, localX, localZ, out = _doorOut, flags = null) {
   if (!desc) {
     out.openness = 0.2;
     out.doorProximity = 0;
@@ -72,7 +72,7 @@ export function computeDoorwayOpenness(desc, localX, localZ, out = _doorOut) {
   }
   const base = clamp01(Number.isFinite(desc.baseOpenness) ? desc.baseOpenness : 0.2);
   const door = desc.door;
-  const hasExt = !!(door && Array.isArray(door.pos) && door.exterior !== false);
+  const hasExt = !!(door && Array.isArray(door.pos) && door.exterior !== false && !(desc.id==='cottage' && flags?.bolted));
   out.hasExteriorDoor = hasExt;
   if (!hasExt) {
     out.doorProximity = 0;
@@ -87,6 +87,64 @@ export function computeDoorwayOpenness(desc, localX, localZ, out = _doorOut) {
   const ajar = clamp01(Number.isFinite(door.ajar) ? door.ajar : 0.72);
   out.doorProximity = prox;
   out.openness = clamp01(base + (1 - base) * prox * ajar);
+  return out;
+}
+
+// Fixture inventory follows the actual authored sources, not the old
+// scene-wide helper point lights. The pump note explicitly leaves only the
+// RADIO breaker on; the watchtower wall lamp is off, despite the warm lens
+// mentioned in its observation. No base / ruin electrical power is invented.
+const NO_PRACTICAL={key:0,accent:0,practical:0,glow:0,emergency:false};
+const ROOM_PRACTICALS={
+  relay0:{key:1,accent:1,practical:1,glow:1,emergency:true},
+  relay1:{key:.88,accent:1,practical:.92,glow:1,emergency:true},
+  relay2:{key:1,accent:1,practical:1,glow:1,emergency:true},
+  cottage:{key:1,accent:1,practical:1,glow:1,emergency:false},
+  rain_cabin:{key:.93,accent:1,practical:.96,glow:1,emergency:false},
+  booth:{key:1,accent:1,practical:1,glow:1,emergency:true},
+  shed:{key:.83,accent:1,practical:.92,glow:1,emergency:true},
+  depot:{key:.82,accent:.86,practical:.90,glow:1,emergency:true},
+  wtower:{key:0,accent:.28,practical:.12,glow:1,emergency:false},
+  wtch:NO_PRACTICAL,ruin:NO_PRACTICAL,
+  army_command:NO_PRACTICAL,army_mess:NO_PRACTICAL,army_stores:NO_PRACTICAL,
+};
+const _powerOut={key:0,accent:0,practical:0,glow:0,backup:false};
+export function computeInteriorLighting(desc,flags=null,out=_powerOut){
+  const p=ROOM_PRACTICALS[desc?.id]||NO_PRACTICAL;
+  const backup=!!flags?.backup&&p.emergency;
+  out.key=p.key*(backup?1.14:1);
+  out.accent=p.accent*(backup?1.10:1);
+  out.practical=clamp01(p.practical*(backup?1.10:1));
+  out.glow=p.glow;
+  out.backup=backup;
+  return out;
+}
+export function exteriorLightning(env){
+  const wx=env?.wx;
+  return clamp01(Number.isFinite(wx?.flashExterior)?wx.flashExterior:(wx?.flash||0));
+}
+export function windowTransmission(win){
+  if(win?.kind==='boarded')return .62;
+  if(win?.kind==='slit')return .70;
+  if(win?.kind==='opening'||win?.hasGlass===false)return 1;
+  return .86;
+}
+const _apertureOut={window:0,door:0,reach:0};
+export function roomApertures(desc,openness,flags=null,out=_apertureOut){
+  let area=0;
+  for(const w of desc?.windows||[]){
+    const size=w.size;
+    area+=(size?.[0]||0)*(size?.[1]||0)*windowTransmission(w);
+  }
+  const win=1-Math.exp(-area/9.5);
+  const ext=desc?.door&&desc.door.exterior!==false&&!(desc.id==='cottage'&&flags?.bolted);
+  const base=clamp01(desc?.baseOpenness??0);
+  const prox=clamp01((openness-base)/Math.max(.01,1-base));
+  const door=ext?clamp01((desc.door.ajar??.72)*(.09+.68*prox)):0;
+  const roof=desc?.openRoof ? .88 : 0;
+  out.window=1-(1-win)*(1-roof);
+  out.door=door;
+  out.reach=1-(1-out.window)*(1-door);
   return out;
 }
 
@@ -132,8 +190,8 @@ export function computeWindowLight(env, win, t = 0, out = _winOut) {
 
   const rain = clamp01(wx.rain || 0);
   const storm = clamp01(wx.storm || 0);
-  // weather.js scales indoor W.flash by 0.25x; restore vivid window flash reception indoors
-  const flash = clamp01((wx.flash || 0) * 3.2);
+  // Actual sky strike passes through this aperture once (boarded / slit / glass / open).
+  const flash = exteriorLightning(e) * windowTransmission(win);
   const cov = clamp01(cloud.coverage || 0);
   const isBlack = wx.name === 'black';
 
@@ -288,7 +346,7 @@ export function computeLampFlicker(env, t = 0, phase = 0, kind = 'lantern') {
   const wind = (env && env.wind) || {};
   const storm = clamp01(wx.storm || 0);
   const gust = clamp01(wind.gust || 0);
-  const flash = clamp01((wx.flash || 0) * 3.2);
+  const flash = exteriorLightning(env);
 
   if (kind === 'mon') {
     const base = 0.82 + 0.18 * Math.sin(t * 5 + phase) * (Math.sin(t * 23 + phase) > 0.94 ? 0.6 : 1);
@@ -323,7 +381,7 @@ const _moodOut = {
   doorProximity: 0,
   windowView: 0.5,
   spriteTintMul: [1, 1, 1],
-  keyLightMul: 1,
+  keyLightMul: 1, accentLightMul: 1, glowLightMul: 1, practical: 1, outsideReach: 0,
   hemiColor: [0.35, 0.47, 0.63],
   hemiIntensity: 0.5,
   dlColor: [0.44, 0.56, 0.75],
@@ -351,7 +409,7 @@ const _baseDl = [0.44, 0.56, 0.75];
  * Computes room-level mood grading, lamp/scene light modulation, doorway outdoor blend,
  * and dust-mote strength from ENV + interior descriptor + live openness.
  */
-export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut) {
+export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut, flags = null) {
   const e = env || {};
   const sun = e.sun || { up: true, elev: 0.4, color: _winColorNoon, intensity: 0.7, dir: { x: 0.5, y: 0.5, z: 0.5 } };
   const moon = e.moon || { up: false, illum: 0.5, color: _winColorNight, intensity: 0.2 };
@@ -364,7 +422,7 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
   const rain = clamp01(wx.rain || 0);
   const wet = clamp01(wx.wet || 0);
   const storm = clamp01(wx.storm || 0);
-  const flash = clamp01((wx.flash || 0) * 3.2);
+  const skyFlash = exteriorLightning(e);
   const cov = clamp01(cloud.coverage || 0);
   const isBlack = wx.name === 'black';
   const open = clamp01(openness);
@@ -377,9 +435,14 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
   const wins = (desc && Array.isArray(desc.windows)) ? desc.windows : [];
   const winCount = wins.length;
   const openRoof = !!(desc && desc.openRoof);
-  const windowView = clamp01(winCount * 0.26 + (openRoof ? 0.55 : 0));
-  // How strongly outdoor weather reaches this room (windows + open roof + doorway openness)
-  const outsideReach = clamp01(0.28 + windowView * 0.44 + open * 0.42);
+  const apertures=roomApertures(desc,open,flags,_apertureOut);
+  const windowView=apertures.window, outsideReach=apertures.reach;
+  const flash=skyFlash*outsideReach, doorFlash=skyFlash*apertures.door;
+  const source=computeInteriorLighting(desc,flags,_powerOut);
+  // Diffuse daylight can still illuminate unpowered buildings, but the
+  // shadowed room has no persistent phantom lamp. Keep dark art legible.
+  const exteriorFill=outsideReach*(.13+.76*dayK*(1-.55*rain)+.08*(moon.illum??.5));
+  const roomFill=.55+.45*source.practical+.30*exteriorFill*(1-source.practical);
 
   // Room-center cloud shadow sample
   let cDens = cov * 0.5;
@@ -417,30 +480,27 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
 
   // Doorway openness blends outdoor sky light into the room
   const extSky = sky.horizon || _winColorNoon;
-  const openBlend = clamp01(open * 0.28 * (0.4 + 0.6 * dayK));
+  const openBlend = clamp01(apertures.door * 0.34 * (0.4 + 0.6 * dayK));
   if (openBlend > 0.005) {
     st[0] = lerp(st[0], clamp(0.75 + extSky[0] * 0.42, 0.72, 1.16), openBlend);
     st[1] = lerp(st[1], clamp(0.75 + extSky[1] * 0.42, 0.72, 1.14), openBlend);
     st[2] = lerp(st[2], clamp(0.78 + extSky[2] * 0.45, 0.75, 1.18), openBlend);
   }
 
-  // Lightning flash briefly lifts room readability with cool blue-white light
-  if (flash > 0.005) {
-    const fLift = flash * (0.22 + 0.34 * outsideReach);
-    st[0] = clamp(st[0] + fLift * 0.84, 0.68, 1.48);
-    st[1] = clamp(st[1] + fLift * 0.92, 0.68, 1.52);
-    st[2] = clamp(st[2] + fLift * 1.05, 0.72, 1.62);
-  } else {
-    // Hard readability floor: room never drops below legible muted brightness
-    st[0] = clamp(st[0], 0.70, 1.20);
-    st[1] = clamp(st[1], 0.72, 1.18);
-    st[2] = clamp(st[2], 0.75, 1.22);
-  }
+  // Dark fixtures and walls remain dark; outdoor strikes reveal the room
+  // briefly. More responsive when there is no existing artificial light.
+  st[0]*=roomFill;st[1]*=roomFill;st[2]*=roomFill;
+  const minR=.43+.27*source.practical, minG=.45+.27*source.practical, minB=.48+.27*source.practical;
+  const fLift=flash*(.44+.12*(1-source.practical));
+  st[0]=clamp(st[0]+fLift*.84,minR,1.48);
+  st[1]=clamp(st[1]+fLift*.92,minG,1.52);
+  st[2]=clamp(st[2]+fLift*1.05,minB,1.62);
 
   // 2. Room key PointLight modulation (gentle storm flicker + damp dimming)
   const roomFlick = computeLampFlicker(e, t, 1.7, 'lantern');
   const dampDim = 1 - rain * 0.14 - storm * 0.08;
-  const keyLightMul = clamp(lerp(1.0, roomFlick, 0.25 + 0.65 * storm) * dampDim, 0.62, 1.12);
+  const fixtureFlick = clamp(lerp(1.0, roomFlick, 0.25 + 0.65 * storm) * dampDim, 0.62, 1.12);
+  const keyLightMul=fixtureFlick*source.key;
 
   // 3. Existing scene lights indoors (hemi, dl, iL) — zero new lights added
   const hc = out.hemiColor;
@@ -454,18 +514,19 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
   if (flash > 0.01) mixRgb(dc, _winColorFlash, flash * 0.9, dc);
 
   const hemiIntensity = clamp(
-    0.42 + 0.18 * dayK * outsideReach + 0.16 * open - rain * 0.08 + flash * (0.45 + 0.35 * outsideReach),
-    0.34, 1.25
+    (0.42 + 0.18 * dayK * outsideReach + 0.16 * apertures.door - rain * 0.08)*roomFill + flash * .67,
+    0.18, 1.25
   );
   const dlIntensity = clamp(
-    0.32 + 0.22 * dayK * cloudPass * outsideReach + 0.14 * open - rain * 0.07 + flash * (0.65 + 0.35 * outsideReach),
-    0.26, 1.35
+    (0.32 + 0.22 * dayK * cloudPass * outsideReach + 0.14 * apertures.door - rain * 0.07)*roomFill + flash * .86,
+    0.14, 1.35
   );
 
   // Subtle iL fill light tinted by exterior sky/doorway
   const ic = out.iLColor;
   mixRgb(_baseHemi, hc, 0.65, ic);
-  const iLIntensity = clamp(0.11 + 0.10 * open * (0.35 + 0.65 * dayK) + flash * 0.28, 0.09, 0.46);
+  const iLIntensity = clamp((0.11 + 0.10 * apertures.door * (0.35 + 0.65 * dayK))*roomFill
+    +(source.backup ? .09 : 0)+flash*.28, .05, .46);
 
   // 4. Subtle drifter tint indoors (stays balanced so drifter never blows out or goes black)
   const dtc = out.drifterTint;
@@ -475,7 +536,7 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
 
   // 5. Post-shader indoor damp darkening (gentle in rain/storm, keeps readability high)
   const postDark = clamp(
-    (rain * 0.10 + storm * 0.04 + (isBlack ? 0.08 : 0)) * (1 - dayK * 0.22) * (1 - flash * 0.9),
+    (rain * 0.10 + storm * 0.04 + (isBlack ? 0.08 : 0) + .035*(1-source.practical)*(1-.65*dayK*outsideReach)) * (1 - dayK * 0.22) * (1 - flash * 0.9),
     0, 0.15
   );
 
@@ -490,13 +551,17 @@ export function computeRoomMood(env, desc, openness = 0.2, t = 0, out = _moodOut
   if (lowSunK > 0.01) mixRgb(dsc, _winColorSunset, lowSunK * 0.85 * (1 - overcastFlat * 0.75), dsc);
   if (overcastFlat > 0.01) mixRgb(dsc, _winColorRain, overcastFlat * 0.8, dsc);
   if (isBlack) mixRgb(dsc, _winColorBlack, 0.85, dsc);
-  if (flash > 0.005) mixRgb(dsc, _winColorFlash, clamp01(flash * 0.95), dsc);
+  if (doorFlash > 0.005 || openRoof&&flash>0.005) mixRgb(dsc, _winColorFlash, openRoof?flash:doorFlash, dsc);
   const doorBaseVis = lerp(0.22 + 0.22 * (moon.illum ?? 0.5), 0.52, dayK) * (1 - overcastFlat * 0.32);
-  const doorSpillOpacity = clamp((doorBaseVis * (0.45 + 0.55 * open) + flash * 0.55) * (0.55 + 0.45 * cloudPass), 0, 0.78);
+  const doorSpillOpacity = clamp((doorBaseVis * apertures.door + doorFlash * 0.55) * (0.55 + 0.45 * cloudPass), 0, 0.78);
 
   out.openness = open;
   out.windowView = windowView;
   out.keyLightMul = keyLightMul;
+  out.accentLightMul = fixtureFlick*source.accent;
+  out.glowLightMul = source.glow;
+  out.practical=source.practical;
+  out.outsideReach=outsideReach;
   out.hemiIntensity = hemiIntensity;
   out.dlIntensity = dlIntensity;
   out.iLIntensity = iLIntensity;
@@ -725,43 +790,6 @@ function makeMoteTex(T) {
 }
 
 const RAIN_GLASS_VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const RAIN_GLASS_FRAG = `
-uniform float uTime, uRain, uWind, uFlash, uSeed;
-uniform vec3 uColor;
-varying vec2 vUv;
-float gaussian(float x){return exp(-x*x);}
-float h11(float p){return fract(sin(p*127.1+uSeed*31.7)*43758.5453);}
-float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7))+uSeed*17.3)*43758.5453);}
-void main(){
-  if(uRain<=0.01) discard;
-  vec2 uv=vUv;
-  // Wind-slanted streaks running down the glass pane
-  float slant=clamp(uWind*0.14,-0.22,0.22);
-  vec2 p=vec2(uv.x+(1.0-uv.y)*slant, uv.y);
-  float cols=14.0;
-  float ci=floor(p.x*cols);
-  float fx=fract(p.x*cols)-0.5;
-  float spd=0.55+0.85*h11(ci+3.1);
-  float ph=h11(ci+19.7);
-  float ySlide=fract(p.y*1.6+uTime*spd+ph);
-  // Running droplet head + thin wet trail behind it
-  float head=gaussian((ySlide-0.14)*16.0)*gaussian(fx*6.5);
-  float trail=smoothstep(0.14,0.82,ySlide)*(1.0-smoothstep(0.75,0.98,ySlide))*gaussian(fx*11.0)*0.42;
-  // Secondary finer drizzle layer
-  float cols2=24.0;
-  float ci2=floor(p.x*cols2+0.5);
-  float fx2=fract(p.x*cols2+0.5)-0.5;
-  float y2=fract(p.y*2.8+uTime*(0.9+0.6*h11(ci2+41.0))+h11(ci2+7.3));
-  float fine=gaussian((y2-0.18)*20.0)*gaussian(fx2*7.0)*0.55;
-  // Static beaded mist specks near edges
-  float speck=step(0.92,h21(floor(uv*vec2(26.0,18.0))))*0.18;
-  // Soft rectangular edge mask so streaks stay cleanly inside the glass frame
-  float edge=smoothstep(0.0,0.08,uv.x)*smoothstep(0.0,0.08,1.0-uv.x)*smoothstep(0.0,0.08,uv.y)*smoothstep(0.0,0.08,1.0-uv.y);
-  float a=(head+trail+fine+speck)*edge*uRain*(0.62+uFlash*0.85);
-  vec3 col=mix(vec3(0.72,0.82,0.94), uColor*1.25+vec3(0.22), 0.55)+vec3(uFlash*0.45);
-  gl_FragColor=vec4(col, clamp(a,0.0,0.85));
-}`;
-
 function getSharedAssets(T) {
   if (_shared) return _shared;
   _shared = {
@@ -866,7 +894,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
     }
     tintMesh.frustumCulled = false;
     group.add(tintMesh);
-    if (view) fitGlass(group, w, view, tintMesh);
+    if (view) fitGlass(group, w, view, tintMesh, cardMesh);
 
     // 3. Additive pane glow (sun/moon/lightning luminosity through window opening)
     const glowMat = new T.MeshBasicMaterial({
@@ -891,29 +919,28 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
     // 4. Rain streaks on glass (only when hasGlass !== false; hidden at quality tier 0)
     let rainMesh = null;
     let rainUniforms = null;
+    const rainGrid=glassGrid(w,isBaseInterior(desc.id));
     if (!view && w.hasGlass !== false) {
       rainUniforms = {
-        uTime: { value: 0 },
+        uDrops: { value: new Float32Array(GLASS_RIVULET_COUNT*4) },
+        uGrid: { value: new T.Vector2(...rainGrid) },
         uRain: { value: 0 },
-        uWind: { value: 0 },
         uFlash: { value: 0 },
         uSeed: { value: i * 1.37 + wx * 0.31 + wz * 0.19 },
         uColor: { value: new T.Color(0.7, 0.8, 0.92) },
       };
-      const baseRunoff=isBaseInterior(desc.id);
-      if(baseRunoff)rainUniforms.uDrops={value:new Float32Array(GLASS_RIVULET_COUNT*4)};
       const rainMat = new T.ShaderMaterial({
         uniforms: rainUniforms,
         vertexShader: RAIN_GLASS_VERT,
-        fragmentShader: baseRunoff ? BASE_GLASS_RAIN_FRAG : RAIN_GLASS_FRAG,
+        fragmentShader: BASE_GLASS_RAIN_FRAG,
         transparent: true,
-        blending: baseRunoff ? T.NormalBlending : T.AdditiveBlending,
+        blending: T.NormalBlending,
         depthWrite: false,
         side: T.DoubleSide,
         forceSinglePass: true,
       });
-      rainMesh = new T.Mesh(new T.PlaneGeometry(sw * 0.88, sh * 0.86), rainMat);
-      rainMesh.position.set(offX + inX * 0.06, wy, offZ + inZ * 0.06);
+      rainMesh = new T.Mesh(new T.PlaneGeometry(sw * (w.card ? .885 : .88), sh * (w.card ? .737 : .86)), rainMat);
+      rainMesh.position.set(offX + inX * 0.06, wy + (w.card ? sh*.038125 : 0), offZ + inZ * 0.06);
       rainMesh.rotation.y = rotY;
       rainMesh.renderOrder = -6.4;
       rainMesh.frustumCulled = false;
@@ -966,7 +993,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
       cardMesh,
       tintMesh, tintMat, view,
       glowMesh, glowMat,
-      rainMesh, rainUniforms,
+      rainMesh, rainUniforms, rainGrid,
       beamMesh, beamGeo, beamMat,
       shaftMesh, shaftGeo, shaftMat,
     });
@@ -1092,7 +1119,7 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
     wr.tintMat.color.setRGB(wl.paneTint[0], wl.paneTint[1], wl.paneTint[2]);
     wr.tintMat.opacity = wl.paneTintAlpha;
     if (wr.view) {
-      wr.view.paint(env,t);
+      wr.view.paint(env,t,rainEffects,wl.rainStreaks);
       wr.tintMat.color.setRGB(1,1,1);
       wr.tintMat.opacity = 1;
     }
@@ -1103,16 +1130,13 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
 
     // 4. Rain streaks on glass (disabled when quality tier == 0)
     if (wr.rainMesh && wr.rainUniforms) {
-      const isRunoff=!!wr.rainUniforms.uDrops;
-      const showRain = wl.rainStreaks > 0.02 && (!isRunoff || rainEffects);
+      const showRain = wl.rainStreaks > 0.02 && rainEffects;
       wr.rainMesh.visible = showRain;
       if (showRain) {
-        wr.rainUniforms.uTime.value = t;
         wr.rainUniforms.uRain.value = wl.rainStreaks;
-        wr.rainUniforms.uWind.value = (wind.dirx * wr.tx + wind.dirz * wr.tz) * Math.min(3.5, wind.speed || 1);
         wr.rainUniforms.uFlash.value = wl.flash;
         wr.rainUniforms.uColor.value.setRGB(cr, cg, cb);
-        if(isRunoff)baseGlassRunoff(t,wl.rainStreaks,wr.rainUniforms.uSeed.value,wr.rainUniforms.uDrops.value);
+        baseGlassRunoff(t,wl.rainStreaks,wr.rainUniforms.uSeed.value,wr.rainUniforms.uDrops.value,wr.rainGrid);
       }
     }
 
@@ -1238,7 +1262,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
      * Computes doorway openness from player position, writes ENV.interior.openness & windowView
      * in place (shared with Agent 4 audio), and updates the room mood state.
      */
-    compute(dt, t, env, player) {
+    compute(dt, t, env, player, flags=null) {
       _state.env = env;
       if (!env || !env.interior) {
         _state.active = false;
@@ -1252,7 +1276,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
       const desc = getInteriorEnv(isBaseInterior(id)?7:id==='rain_cabin'?5:0, id);
       const lx = player && Number.isFinite(player.x) ? player.x - IX : 0;
       const lz = player && Number.isFinite(player.z) ? player.z - IZ : 0;
-      const doorRes = computeDoorwayOpenness(desc, lx, lz, _doorOut);
+      const doorRes = computeDoorwayOpenness(desc, lx, lz, _doorOut, flags);
 
       // Snap cleanly on room entry; smooth ramp while walking near doorway
       if (id !== _lastRoomId) {
@@ -1265,7 +1289,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
 
       // Publish live openness & windowView back into ENV.interior for Agent 4 & other readers
       env.interior.openness = _smoothOpenness;
-      computeRoomMood(env, desc, _smoothOpenness, t, _moodOut);
+      computeRoomMood(env, desc, _smoothOpenness, t, _moodOut, flags);
       _moodOut.doorProximity = doorRes.doorProximity;
       env.interior.windowView = _moodOut.windowView;
 

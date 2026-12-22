@@ -36,3 +36,17 @@ test('puddle capture restores exact custom geometry, positions, and duplicate vi
   assert.deepEqual(glow.position.toArray(),glowBefore);
   assert.equal(hidden.visible,true); assert.equal(shadowVisible,true);
 });
+
+test('raised compound tree cards reflect their real elevation and recover after a capture', () => {
+  const scene=new T.Scene(),root=new T.Group();root.position.set(6000,0,6000);scene.add(root);
+  const tree=new T.Sprite(new T.SpriteMaterial());tree.position.set(7,3.2,5);tree.center.y=.5;
+  const groundCard=new T.Sprite(new T.SpriteMaterial());groundCard.position.set(4,.2,8);root.add(tree,groundCard);
+  const mirror=tree.geometry.clone(),treeGeo=tree.geometry,groundGeo=groundCard.geometry;
+  withPuddleReflection({scene,hide:[],sprites:[tree,groundCard],actors:[],glows:[],shadows:{hideAll(){},restoreAll(){}},reflectedQuad:mirror,up:new T.Vector3(0,1,0),elevatedSprites:[tree]},()=>{
+    assert.equal(tree.position.y,-3.2);assert.equal(tree.geometry,mirror);
+    assert.equal(groundCard.position.y,.2,'historical ground-anchor path unchanged');
+    assert.equal(tree.getWorldPosition(new T.Vector3()).x,6007);
+  });
+  assert.equal(tree.position.y,3.2);assert.equal(tree.geometry,treeGeo);
+  assert.equal(groundCard.geometry,groundGeo);assert.equal(groundCard.position.y,.2);
+});

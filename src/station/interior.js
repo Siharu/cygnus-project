@@ -261,7 +261,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
         { x: acc.position.x, y: acc.position.y, z: acc.position.z, I: acc.intensity, R: acc.distance || 9 },
       ];
     },
-    update(t, imood) {
+    update(t, imood, flags=null, rainEffects=true) {
       if (cur < 0) return;
       const env = imood && imood.env;
       if(cur===0 && clock) clock.setHour(env?.time?.hour);
@@ -275,7 +275,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
       for (const f of FX[cur]) {
         const k = f.kind;
         if (env) {
-          f.m.opacity = f.op * computeLampFlicker(env, t, f.ph, k);
+          f.m.opacity = f.op * computeLampFlicker(env, t, f.ph, k) * (mood?.glowLightMul??1);
         } else {
           f.m.opacity = f.op * (k == 'lantern' ? .82 + .18 * Math.sin(t * 9 + f.ph) * Math.sin(t * 3.7 + f.ph)
             : k == 'mon' ? .8 + .2 * Math.sin(t * 5 + f.ph) * (Math.sin(t * 23 + f.ph) > .94 ? .6 : 1)
@@ -284,13 +284,14 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
       }
       if (mood) {
         key.intensity = ROOMS[cur].key[1] * mood.keyLightMul;
+        acc.intensity = ROOMS[cur].acc[1] * mood.accentLightMul;
         const b = baseRgb[cur], m = mood.spriteTintMul, ms = MATS[cur];
         const rr = b[0] * m[0], gg = b[1] * m[1], bb = b[2] * m[2];
         for (let i = 0; i < ms.length; i++) ms[i].color.setRGB(rr, gg, bb);
-        if (RIGS[cur] && env) updateInteriorMoodRig(RIGS[cur], env, mood, t);
+        if (RIGS[cur] && env) updateInteriorMoodRig(RIGS[cur], env, mood, t, rainEffects);
       }
-      if (cur == 1) acc.intensity = (1.2 + .2 * Math.sin(t * 17) * Math.sin(t * 3.1)) * (mood ? mood.keyLightMul : 1);
-      if (cur == 2) acc.intensity = (.4 + (Math.sin(t * 23) > .96 ? -.2 : 0)) * (mood ? mood.keyLightMul : 1);
+      if (cur == 1) acc.intensity = (1.2 + .2 * Math.sin(t * 17) * Math.sin(t * 3.1)) * (mood ? mood.accentLightMul : 1);
+      if (cur == 2) acc.intensity = (.4 + (Math.sin(t * 23) > .96 ? -.2 : 0)) * (mood ? mood.accentLightMul : 1);
       keyPower.copy(key.color).multiplyScalar(key.intensity);
       accentPower.copy(acc.color).multiplyScalar(acc.intensity);
     },

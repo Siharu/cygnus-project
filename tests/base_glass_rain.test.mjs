@@ -41,3 +41,24 @@ test('storm feeds more channels than drizzle, windows vary by their seed',()=>{
  assert.notDeepEqual(baseGlassRunoff(22,.8,1),baseGlassRunoff(22,.8,2));
  assert.match(BASE_GLASS_RAIN_FRAG,/fwidth/);
 });
+
+test('single, double and triple pane layouts leave unused lanes dry and never cross rails',async()=>{
+ const {glassGrid}=await import('../src/env/base_glass_rain.js');
+ assert.deepEqual(glassGrid({cardStyle:'wood'}),[2,2]);
+ assert.deepEqual(glassGrid({cardStyle:'metal'}),[3,1]);
+ assert.deepEqual(glassGrid({kind:'boarded'}),[1,1]);
+ assert.deepEqual(glassGrid({size:[4.05,1.85]}),[2,1]);
+ for (const grid of [[1,1],[2,1],[3,1],[2,2]]) {
+  const [cols,rows]=grid,n=cols*rows===1?4:2;
+  for(let frame=0;frame<40;frame++){
+   const drops=baseGlassRunoff(frame*.2,.8,4.2,undefined,grid);
+   for(let i=0;i<GLASS_RIVULET_COUNT;i++){
+    const at=i*4,pane=Math.floor(i/n),x=pane%cols;
+    if(pane>=cols*rows)assert.equal(drops[at+3],0);
+    else assert.ok(drops[at]>x/cols&&drops[at]<(x+1)/cols);
+   }
+  }
+ }
+ assert.match(BASE_GLASS_RAIN_FRAG,/glassWater/);
+ assert.match(BASE_GLASS_RAIN_FRAG,/crescent/);
+});

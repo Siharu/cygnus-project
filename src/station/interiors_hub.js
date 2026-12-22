@@ -208,7 +208,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       for (const f of e.fx) {
         const k = f.kind;
         if (env) {
-          f.m.opacity = f.op * computeLampFlicker(env, t, f.ph, k);
+          f.m.opacity = f.op * computeLampFlicker(env, t, f.ph, k) * (mood?.glowLightMul??1);
         } else {
           f.m.opacity = f.op * (k == 'lantern' ? .82 + .18 * Math.sin(t * 9 + f.ph) * Math.sin(t * 3.7 + f.ph)
             : k == 'mon' ? .8 + .2 * Math.sin(t * 5 + f.ph) * (Math.sin(t * 23 + f.ph) > .94 ? .6 : 1)
@@ -218,7 +218,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       if (mood) {
         const r = ROOMS[cur];
         key.intensity = r.key[1] * mood.keyLightMul;
-        acc.intensity = r.acc[1] * mood.keyLightMul;
+        acc.intensity = r.acc[1] * mood.accentLightMul;
         const b = e.baseRgb, m = mood.spriteTintMul, ms = e.mats;
         const rr = b[0] * m[0], gg = b[1] * m[1], bb = b[2] * m[2];
         for (const mat of ms) {

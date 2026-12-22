@@ -78,7 +78,9 @@ test('window light responds to noon, sunset, night, rain, cloud shadows, lightni
   const rainDay = computeWindowLight(makeEnv(12, 'rain', { quality: 1 }), win, 10, { color: [0, 0, 0], paneTint: [0, 0, 0] });
   // Rain at quality tier 0: glass rain streaks strictly disabled
   const rainTier0 = computeWindowLight(makeEnv(12, 'rain', { quality: 0 }), win, 10, { color: [0, 0, 0], paneTint: [0, 0, 0] });
-  // Lightning flash: stark bright surge
+  // Compare the same storm before and during the strike. A boarded window
+  // transmits only part of the physical sky flash.
+  const stormNight = computeWindowLight(makeEnv(0, 'storm'), win, 10, {color:[0,0,0],paneTint:[0,0,0]});
   const flash = computeWindowLight(makeEnv(0, 'flash'), win, 10, { color: [0, 0, 0], paneTint: [0, 0, 0] });
 
   assert.ok(sunset.color[0] - sunset.color[2] > noon.color[0] - noon.color[2] + 0.15, 'sunset is markedly warmer than noon');
@@ -88,8 +90,8 @@ test('window light responds to noon, sunset, night, rain, cloud shadows, lightni
   assert.ok(rainDay.beamIntensity < noon.beamIntensity, 'rain dims directional beam vs clear noon');
   assert.ok(rainDay.rainStreaks > 0.5, 'rain streaks active on glass at quality tier 1');
   assert.equal(rainTier0.rainStreaks, 0, 'rain streaks strictly disabled at quality tier 0');
-  assert.ok(flash.intensity > night.intensity + 0.4, 'lightning flash surges window light');
-  assert.ok(flash.beamIntensity > night.beamIntensity + 0.4, 'lightning flash surges floor beam');
+  assert.ok(flash.intensity > stormNight.intensity + 0.4, 'lightning flash surges window light');
+  assert.ok(flash.beamIntensity > stormNight.beamIntensity + 0.4, 'lightning flash surges floor beam');
 
   // Glassless ruin openings never show rain streaks on glass even at tier 2
   const ruinOpen = getInteriorEnv(0, 'ruin').windows[0];

@@ -489,7 +489,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
   const prevailing = Math.random() * Math.PI * 2;
   const W = {
     name, label: s0.label, fogT: s0.fogT.slice(), amb: s0.amb.slice(),
-    wet: hold ? s0.wet : 0, windNow: s0.wind, wdx: 1, wdz: 0, scatter: 0, flash: 0, wa: 1,
+    wet: hold ? s0.wet : 0, windNow: s0.wind, wdx: 1, wdz: 0, scatter: 0, flash: 0, flashExterior: 0, wa: 1,
     air: { ...AIR },
     set(n, h) { if (!S[n]) return false; stellar = false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
   };
@@ -763,7 +763,11 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     if (T0.bolt && W.rain > .55) { nextBolt -= dt * T0.bolt; if (nextBolt <= 0) { strike(t, T0.bolt >= 1 && Math.random() < .33); nextBolt = 8 + Math.random() * 22; } }
     let fl = 0; const age = t - boltAt;
     if (age < 2.5) for (const p of pulses) { const d = age - p.at; if (d >= 0) fl += p.a * Math.min(1, d / .025) * (.8 * Math.exp(-d / .09) + .2 * Math.exp(-d / .5)); }
-    W.flash = opts.flashes ? Math.min(1, fl) * (ctx.out ? 1 : .25) : 0;
+    // Keep the physical sky strike intact. Existing weather consumers keep
+    // their attenuated indoor value; architectural apertures use the exterior
+    // source once, rather than guessing it by amplifying the indoor signal.
+    W.flashExterior = opts.flashes ? Math.min(1, fl) : 0;
+    W.flash = W.flashExterior * (ctx.out ? 1 : .25);
 
     const to = ctx.air || AIR, ka = 1 - Math.exp(-dt / .8);
     for (const p in AIR) W.air[p] += ((to[p] ?? AIR[p]) - W.air[p]) * ka;

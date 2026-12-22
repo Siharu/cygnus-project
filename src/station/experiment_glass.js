@@ -186,7 +186,7 @@ export function createExperimentGlass(T,sc,origin){
    // reflective copy of the yard on the exterior side of the recessed pane.
    // Share wetness/time textures with the real ground but not its shaders.
    floor.material=ground.material.clone();
-   floor.material.uniforms={...ground.material.uniforms};floor.material.clipping=true;
+   floor.material.uniforms={...ground.material.uniforms};if(floor.material.uniforms.uBaseReflOn)floor.material.uniforms.uBaseReflOn={value:0};floor.material.clipping=true;
    floor.material.vertexShader='#include <clipping_planes_pars_vertex>\n'+floor.material.vertexShader.replace(
      'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);',
      'vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <clipping_planes_vertex>\n');

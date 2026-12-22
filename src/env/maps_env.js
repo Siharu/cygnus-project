@@ -363,6 +363,7 @@ export const MAP_ENV = {
   6: {
     id: 6,
     name: 'Embankment road',
+    environment: {drainage:.72},
     skyYaw: Math.PI,
     camera: 'persp',
     biome: 'road',
@@ -391,6 +392,7 @@ export const MAP_ENV = {
   7: {
     id: 7,
     name: 'Unmarked compound',
+    environment: {drainage:.35},
     skyYaw: 0,
     camera: 'iso',
     biome: 'station',

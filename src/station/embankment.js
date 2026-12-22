@@ -6,6 +6,7 @@ import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
 import { canopySunWeight, canopyLightState, isCanopyTree, createCanopyShadowField, CANOPY_SHADOW_GLSL } from './day_canopy_shadow.js';
 import { createDayContactField, DAY_CONTACT_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { registerShadowCaster } from '../env/object_shadows.js';
+import { moisture } from '../env/moisture.js';
 
 export const OX = 5000, OZ = 5000;
 const SKY_YAW = Math.PI;
@@ -152,7 +153,9 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   const canopy=createCanopyShadowField(T);
 
   // shared atmospheric sky dome (level horizon, facing -Z)
+  const waterMotion=createWaterMotion(T);
   const u = createSkyUniforms(T, {
+    ...waterMotion.uniforms,uRoadPond:{value:0},
     uRoadWet: { value: 0 },
     uDropRain: { value: 0 },
     uDull: { value: 0 },
@@ -188,7 +191,7 @@ export async function buildEmbankment({ T, sc, IM }, progress = () => {}) {
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
     'attribute float road,shore,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz,shor;void main(){rd=road;shor=shore;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr,uRoadWet;varying vec3 w;varying float d,rd,sx,sz,shor;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet,uRoadPond;varying vec3 w;varying float d,rd,sx,sz,shor;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}${WATER_MOTION_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  vec3 g=mix(vec3(.235,.345,.145),vec3(.44,.53,.245),fb(p*.07));g=mix(g,vec3(.58,.58,.29),smoothstep(.52,.75,fb(p*.19+4.))*.55);
@@ -253,20 +256,27 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  // Diffuse skylight remains in shade, rather than treating it as black ink.
  c*=mix(vec3(1.)+vec3(.12,.09,.025)*uNaturalDay,vec3(.47,.61,.70),treeShade);
  vec3 lit=sunlight(c,p);
- float wet=clamp(uRoadWet,0.,1.)*flood*onr;
- if(wet>.001){
+ float wet=clamp(uRoadWet,0.,1.)*onr;
+ float retention=mix(.24,.94,flood); // elevated gravel approach drains faster than low floodplain
+ float level=max(wet*.46,clamp(uRoadPond,0.,1.)*retention);
+ if(max(wet,level)>.001){
    float catchment=fb(p*vec2(.44,.16)+13.);
-   float puddle=wet*rut*smoothstep(.51,.72,catchment)*(1.-smoothstep(27.,95.,d));
-   vec3 eye=normalize(cameraPosition-w);
-   float slick=pow(1.-max(eye.y,0.),3.);
-   vec3 reflectedSky=skyCol(uSky*reflect(-eye,vec3(0.,1.,0.)),uFog,uRain,uT);
-   lit*=1.-wet*.18;
-   lit=mix(lit,reflectedSky,min(.58,puddle*(.25+.47*slick)));
+   float threshold=mix(.83,.53,smoothstep(.09,.83,level));
+   float near=1.-smoothstep(27.,95.,d);
+   float puddle=onr*rut*smoothstep(threshold,threshold+.05,catchment)*smoothstep(.16,.62,level)*retention*near;
+   lit*=1.-wet*(.055+.125*flood);
+   if(puddle>.001){
+     vec3 eye=normalize(cameraPosition-w);vec3 impact=waterRain(p,uT,near),chop=waterChop(p,.55);
+     vec2 wob=chop.xy*.065+impact.xy*.12;
+     vec3 Nw=normalize(vec3(wob.x,1.,wob.y));float slick=pow(1.-max(eye.y,0.),3.);
+     vec3 reflectedSky=skyCol(uSky*reflect(-eye,Nw),uFog,uRain,uT);
+     reflectedSky+=impact.z*mix(vec3(.11,.15,.20),vec3(.26,.31,.36),uDay)*(1.-.7*uBlack);
+     lit=mix(lit,reflectedSky,min(.64,puddle*(.28+.54*slick)));
+   }
  }
  gl_FragColor=vec4(floodplainMood(lit,d,w,.92-.63*onr,0.),1.);}`)));
   // Shallow water follows the actual carved channel. Shared sky reflection at
   // grazing angles, fine broken ripples and muted submerged silt at the edges.
-  const waterMotion=createWaterMotion(T);
   const mirrorScene = new T.Scene(), mirrorCards = new T.Group();
   mirrorCards.position.set(OX,0,OZ); mirrorScene.add(mirrorCards);
   const mirrorCam = new T.PerspectiveCamera();
@@ -546,7 +556,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     update(t, cam, W, tod = null, fog = null, options = null) {
       syncSkyUniforms(u, tod, W, t, fog);
       waterMotion.update(W,t);
-      u.uRoadWet.value = W.wet ?? W.rain;
+      const soil=moisture.state(6);u.uRoadWet.value=soil?.open?.[0]??W.wet??0;u.uRoadPond.value=soil?.pond??0;
     u.uDropRain.value = W.rain || 0;
       u.uDull.value = Math.min(1, Math.max(0, (W.cloud - .55) * 1.8, W.rain));
       if (tod) {

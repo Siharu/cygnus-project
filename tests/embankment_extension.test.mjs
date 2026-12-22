@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { META } from '../src/station/meta.js';
 import { MAP_ENV } from '../src/env/maps_env.js';
+import { moisture } from '../src/env/moisture.js';
 import { buildEmbankment, OX, OZ, channelX, channelW, channelHalfWidth, channelShoreDistance, groundY, CHANNEL_WATER_Y } from '../src/station/embankment.js';
 
 // Only the directional canopy's CanvasTexture needs a canvas; the mesh and
@@ -42,9 +43,11 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
       assert.ok(o.material.uniforms.uMirror.value.isTexture);
       assert.ok(o.material.uniforms.uMirrorVP.value.isMatrix4);
       assert.equal(o.material.uniforms.uDropRain.value,0);
+      moisture.step(.016,{wx:{rain:.78,wet:.95},wind:{speed:2,dirx:1,dirz:0},sun:{dir:{y:.7}},cloud:{coverage:.92}});
       zone.update(2,new T.Vector3(OX,7,OZ),{rain:.78,wet:.95,cloud:.92},null,new T.Color(zone.fog));
       assert.equal(o.material.uniforms.uDropRain.value,.78);
-      assert.equal(o.material.uniforms.uRoadWet.value,.95);
+      assert.equal(o.material.uniforms.uRoadWet.value,moisture.state(6).open[0]);
+      assert.equal(o.material.uniforms.uRoadPond.value,moisture.state(6).pond);
       const c=new T.PerspectiveCamera(57,16/9,.5,900);
       c.position.set(OX,7,OZ-150);c.lookAt(OX,3,OZ-180);c.updateMatrixWorld();
       let renderCalls=0, active={name:'main target'}, clear=new T.Color(.2,.3,.4),alpha=1,face=2,mip=1,fail=false;

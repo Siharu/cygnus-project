@@ -7,6 +7,7 @@ import {createDayContactField,DAY_CONTACT_GLSL,DAY_SURFACE_GLSL} from './wet.js'
 import {baseDoorObjects} from './base_interiors_layout.js';
 import {hasBaseRoof,createBaseRoofAtlas,createBaseRoofRain,baseRunoffEmitters,runoffPoint,runoffFallTime} from './base_roof_rain.js';
 import {showRoofs} from '../env/roof_height.js';
+import {createBaseGroundWater,BASE_GROUND_WATER_GLSL} from './base_ground_water.js';
 import {isCanopyTree,canopyLightState,createCanopyShadowField,CANOPY_SHADOW_GLSL} from './day_canopy_shadow.js';
 
 export const BASE_ORIGIN=6000;
@@ -36,7 +37,7 @@ async function loadArmyStyle(T){
   }
 }
 
-export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
+export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
   progress(.13,'Following the broken perimeter…');
   const source=await loadLocations(T), group=new T.Group();
   // The geometry library remains the authoritative collision source. The fixed
@@ -45,6 +46,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   const spriteSet=await loadArmyStyle(T);
   const glass=createExperimentGlass(T,sc,O);
   const modelSprites=[], shadowCasters=[];
+  const baseWater=createBaseGroundWater(T,PUD,O),mirrorActors=[];
   group.position.set(O,0,O);group.visible=false;
   const solids=[],roofPlacements=[];
   const contact=createDayContactField(T,{x0:-60,z0:-60,x1:60,z1:60,width:384,height:384});
@@ -72,7 +74,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
       sprite.scale.set(w,h,1);sprite.center.set(ax,c);sprite.position.set(x,0,z);sprite.frustumCulled=false;
       group.add(sprite);modelSprites.push(sprite);
       if(h>1.2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,0,O+z),scale:new T.Vector3(w,h,1),userData:{key:'army_'+key,h,ax,c}});
-    }else {group.add(obj);if(isBuilding)glass.building(obj,panes);}
+    }else {group.add(obj);mirrorActors.push(obj);if(isBuilding)glass.building(obj,panes);}
     if(solid){
       const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
       collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47));
@@ -101,7 +103,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   const rusty=new T.MeshStandardMaterial({color:0x42382c,roughness:.93});
   const wire=new T.MeshStandardMaterial({color:0x50504a,roughness:.62,metalness:.35});
   const box=(x,y,z,w,h,d,mat)=>{
-    const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);group.add(m);return m;
+    const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);group.add(m);mirrorActors.push(m);return m;
   };
   const fencePosts=new Set();
   const fence=(x,z,steps,dx,dz,skip=[])=>{
@@ -148,7 +150,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
     grassMap:{value:terrainAtlas('grass')},soilMap:{value:terrainAtlas('soil')},
     asphaltMap:{value:terrainAtlas('asphalt')},paveMap:{value:terrainAtlas('pave')}
   };
-  const u={...T.UniformsUtils.clone(T.UniformsLib.fog),...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0},
+  const u={...baseWater.uniforms,...T.UniformsUtils.clone(T.UniformsLib.fog),...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0},
     dayRaw:{value:0},dayTwil:{value:0},dayBlack:{value:0},daySunY:{value:0},directDay:{value:0},dayLightDir:{value:new T.Vector2(.5,.5)},
     uDripWet:{value:dripWet.texture},uDayContact:{value:contact.texture},uDayContactRegion:{value:contact.region},
     uCanopyShadow:{value:canopy.texture},uCanopyRegion:{value:canopy.bounds},uCanopyWeight:{value:0}};
@@ -159,9 +161,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
 uniform sampler2D grassMap,soilMap,asphaltMap,paveMap,uDripWet;
 varying float yardDepth;uniform vec3 fogColor;uniform float fogDensity;
 uniform float wet,rain,time,day,flash,dayRaw,dayTwil,dayBlack,daySunY,directDay;uniform vec2 dayLightDir;varying vec2 p;
-${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}
-float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}${BASE_GROUND_WATER_GLSL}
 // Atlas selection is world-locked and decorrelated by material.
 // Blend the adjacent authored variants over a narrow strip to hide seams.
 vec3 variant(sampler2D tile,vec2 cell,vec2 f,float salt){
@@ -229,19 +229,12 @@ void main(){
    c*=1.-dayContact(p)*dayK*(.42+.10*directDay);
  }
  c*=mix(vec3(1.),vec3(.54,.65,.72),canopyShade(p));
- float basin=n(q*vec2(.41,.23)+4.)*.69+sh*.31;
- float pool=wet*smoothstep(.57,.74,basin+drains*.13)*(.38+.62*concrete);
- float eaveWet=texture2D(uDripWet,(p+60.)/120.).r*wet;
- pool=max(pool,eaveWet*(.18+.22*rain));
- float shore=smoothstep(.50,.67,basin)*wet;
- vec2 cell=q*2.4;float life=fract(time*1.35+h(floor(cell)));
- float ring=sin((length(fract(cell)-.5)-life*.39)*90.)*exp(-34.*abs(length(fract(cell)-.5)-life*.39))*(1.-life);
- vec3 water=mix(vec3(.073,.090,.093),vec3(.29,.315,.307),n(q*vec2(.29,.62)+time*.045)*.66+sh*.22)+(ring*.055*rain);
- c=mix(c*(1.-wet*.27-shore*.16),water,pool*.82);
- c*=1.-eaveWet*.16;
+ float basin=n(q*vec2(.73,.46)+4.)*.62+n(q*vec2(.29,.21)+31.)*.25+n(q*1.8+9.)*.13;
+ float eaves=texture2D(uDripWet,(p+60.)/120.).r;
  float verge=smoothstep(19.,42.,max(abs(q.x),abs(q.y)));
  c*=1.-verge*.12;
  c*=mix(vec3(.36,.46,.59),vec3(1.),day);
+ c=baseGroundWater(c,p,concrete,basin,drains,eaves);
 #ifdef USE_FOG
  float airFade=1.-exp(-fogDensity*fogDensity*yardDepth*yardDepth);
  c=mix(c,fogColor,max(airFade,verge*.64));
@@ -308,7 +301,8 @@ void main(){
   const board=box(-2.7,2.18,16.155,1.25,.55,.021,new T.MeshStandardMaterial({color:0x67533a,roughness:.96}));
   board.rotation.z=-.10;
   const roofs=createBaseRoofAtlas(T,roofPlacements,BASE_BOUNDS,O);
-  const runoff=createBaseRoofRain(T,roofPlacements,group);
+  const fxStart=group.children.length;
+  const runoff=createBaseRoofRain(T,roofPlacements,group),reflectionFx=group.children.slice(fxStart);
   contact.finish();
   glass.sources(ground,foliage,modelSprites);
   sc.add(group);progress(1,'The yard lies silent.');
@@ -319,6 +313,7 @@ void main(){
   ];
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
+    reflectionGround:ground,reflectionSprites:[...foliage,...modelSprites],reflectionActors:mirrorActors,reflectionFx,get puddleWater(){return baseWater.state;},
     get canopyCasterCount(){return canopy.count;},
     get runoffCounts(){return {drops:runoff.dropCount,impacts:runoff.impactCount};},
     setVisible(v){group.visible=v;showRoofs(roofs,v);for(const caster of shadowCasters)caster.visible=v;if(!v)runoff.update(0,{},null,false);},
@@ -336,8 +331,9 @@ void main(){
     },
     update(t,cam,W,tod,fog=null,lighting=null){
       glass.update(t,W,tod,fog,lighting);
+      baseWater.update(t,W,tod,fog,lighting);
       if(group.visible)runoff.update(t,W,tod,lighting?.rainFx!==false,lighting?.rainDensity??1);
-      u.time.value=t;u.wet.value=W.wet??W.rain??0;u.rain.value=W.rain??0;
+      u.time.value=t;u.wet.value=baseWater.state.film;u.rain.value=W.rain??0;
       u.day.value=(tod?.daylight??.75)*(1-.33*(W.cloud??0));
       u.flash.value=W.flash??0;
       u.dayRaw.value=tod?.daylight??.75;u.dayTwil.value=tod?.twilight??0;u.dayBlack.value=W.black??0;

@@ -1,3 +1,4 @@
+import {baseGlassRunoff,glassGrid,GLASS_RIVULET_COUNT,GLASS_RUNOFF_GLSL} from './base_glass_rain.js';
 // Pixel bounds in unflipped wall art: width, height, left, right,
 // top-left, top-right, clear height. The wall material owns the glass.
 const apertures = {
@@ -13,46 +14,48 @@ uniform sampler2D exterior;
 uniform vec4 weather;
 uniform vec4 aperture;
 uniform vec3 edges;
-float hashPane(vec2 p) { return fract(sin(dot(p, vec2(12.91,78.23)))*4365.34); }
+${GLASS_RUNOFF_GLSL}
 vec3 throughGlass(vec2 uv) {
-  float t=weather.x, rain=weather.y;
-  vec2 fall=vec2(uv.x+uv.y*weather.z*.16,uv.y+t*1.6);
-  vec2 grid=fall*vec2(32.,4.);
-  float streak=step(.84,hashPane(floor(grid)))*step(.52,fract(grid.x))*smoothstep(.18,.8,fract(grid.y));
-  vec2 bead=uv*vec2(22.,12.);
-  bead.y+=t*(.24+hashPane(vec2(floor(bead.x),2.)));
-  vec2 d=fract(bead)-.5;
-  float drop=rain*step(.65,hashPane(floor(bead)))*(1.-smoothstep(.1,.29,length(d)));
-  vec3 scene=texture2D(exterior,uv+d*drop*.14).rgb;
+  vec2 wet=uRain>.02?glassWater(uv):vec2(0.);
+  // Refraction stays local to the drop; the scene itself remains visible
+  // and weather/darkness, not a blue emissive fill, supplies the light.
+  vec2 offset=vec2(wet.y-wet.x*.42,-wet.x*.38)*.018;
+  vec3 scene=texture2D(exterior,clamp(uv+offset,0.,1.)).rgb;
   float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
   scene*=mix(.69,1.,smoothstep(0.,.08,edge));
-  scene+=vec3(.65,.82,.93)*(.026*weather.w+rain*.35*streak+drop*(.18-d.y));
-  return scene;
+  vec3 captured=vec3(.48,.57,.64)*(.20+.46*weather.w+.34*weather.z);
+  return clamp(scene*(1.-wet.x*.32)+captured*wet.y*.32,0.,1.);
 }
 `;
 
 function glaze(material, view, bounds, flip, split) {
   const [w,h,x0,x1,y0,y1,height] = bounds;
-  material.customProgramCacheKey = () => 'station-glass-'+flip+'-'+split;
+  material.customProgramCacheKey = () => 'station-glass-v2-'+flip+'-'+split;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       exterior:{value:view.map}, weather:{value:view.weather},
       aperture:{value:[w,h,x0,x1]}, edges:{value:[y0,y1,height]},
+      ...view.water,
     });
     shader.fragmentShader = glass + shader.fragmentShader.replace('#include <fog_fragment>', `
       vec2 pixel=vec2(vMapUv.x,1.-vMapUv.y)*aperture.xy;
       float u=(pixel.x-aperture.z)/(aperture.w-aperture.z);
       float v=1.-(pixel.y-mix(edges.x,edges.y,u))/edges.z;
-      if(u>=0. && u<=1. && v>=0. && v<=1. ${split ? '&& abs(u-.5)>.046' : ''})
+      if(u>=0. && u<=1. && v>=0. && v<=1. ${split==='wood' ? '&& abs(u-.5)>.035 && abs(v-.5)>.056' : split==='metal' ? '&& abs(u-.338)>.027 && abs(u-.672)>.027' : split ? '&& abs(u-.5)>.046' : ''})
         gl_FragColor.rgb=throughGlass(vec2(${flip?'1.-u':'u'},v));
       #include <fog_fragment>`);
   };
 }
 
-export function fitGlass(group, win, view, pane) {
+export function fitGlass(group, win, view, pane, cardMesh) {
   if (!win.hasGlass) return;
   if (win.card) {
-    glaze(pane.material,view,[1,1,0,1,0,0,1],false,false);
+    if(cardMesh){
+      // Replace only actual glass pixels in the framed card, preserving
+      // the timber/metal frame, sill and painted mullions.
+      glaze(cardMesh.material,view,[128,96,16,112,16,16,58],false,win.cardStyle==='wood'?'wood':'metal');
+      pane.visible=false;
+    }else glaze(pane.material,view,[1,1,0,1,0,0,1],false,false);
     return;
   }
   const [x,,z]=win.pos;
@@ -96,11 +99,22 @@ export function windowView(T, yard, id, win) {
     props.push({sprite,source});
   }
   const weather=new T.Vector4();
+  const grid=glassGrid(win);
+  const seed=dx*.31+dz*.19+dy*.17+id.length*.71;
+  const water={
+    uDrops:{value:new Float32Array(GLASS_RIVULET_COUNT*4)},
+    uGrid:{value:new T.Vector2(...grid)},
+    uSeed:{value:seed},uRain:{value:0},
+  };
   let next=-1;
-  function paint(env,t) {
+  function paint(env,t,rainEffects=true,rainStrength=env.wx.rain||0) {
     const rain=env.wx.rain||0;
     const day=Math.max(0,Math.min(1,(env.sun.dir.y+.12)*3));
-    weather.set(t,rain,env.wind.dirz*nx-env.wind.dirx*nz,day);
+    const exteriorFlash=env.wx.flashExterior ?? env.wx.flash ?? 0;
+    weather.set(t,rain,exteriorFlash,day);
+    const wet=rainEffects && env.quality.tier>0 && win.hasGlass!==false ? rainStrength : 0;
+    water.uRain.value=wet;
+    if(wet>.02)baseGlassRunoff(t,wet,seed,water.uDrops.value,grid);
     if(t<next && next-t<.4)return;
     next=t+(env.quality.tier === 0 ? .2 : .083);
     const p=yard.player;
@@ -110,7 +124,7 @@ export function windowView(T, yard, id, win) {
     scene.background.fromArray(env.sky.horizon).multiplyScalar(.8);
     scene.fog.color.copy(scene.background);
     scene.fog.density=.016+rain*.019;
-    const light=(.19+.72*day)*(1-rain*.38)+(env.wx.flash||0)*.5;
+    const light=(.19+.72*day)*(1-rain*.38)+exteriorFlash*.5;
     tint.setRGB(light*.96,light,light+.06);
     land.material.color.copy(tint);
     for(const {source,sprite} of props){
@@ -124,5 +138,5 @@ export function windowView(T, yard, id, win) {
     try { ren.setRenderTarget(target); ren.render(scene,cam); }
     finally { ren.setRenderTarget(previous); }
   }
-  return {map:target.texture,weather,paint};
+  return {map:target.texture,weather,water,paint};
 }
