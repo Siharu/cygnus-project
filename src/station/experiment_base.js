@@ -8,15 +8,51 @@ const O=BASE_ORIGIN, BACK_Z=23;
 const hash=(i)=>{let x=Math.imul(i^0x12345,1664525);x=Math.imul(x^(x>>>16),0x85ebca6b);return ((x^(x>>>13))>>>0)/4294967296;};
 const yard=(x,z)=>Math.abs(x)<4.2 || (Math.abs(x)<19 && z>-13 && z<11);
 
+async function loadArmyStyle(T){
+  try{
+    const root=new URL('../../assets/game/locations/experiment/',import.meta.url);
+    const atlas=new Image();atlas.src=new URL('army_style_atlas.png',root).href;
+    const [response]=await Promise.all([fetch(new URL('army_style.json',root)),atlas.decode()]);
+    if(!response.ok)throw Error('Army style manifest unavailable');
+    const meta=await response.json(),result=new Map();
+    for(const [id,m] of Object.entries(meta)){
+      const canvas=document.createElement('canvas');canvas.width=m.w;canvas.height=m.h;
+      const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(atlas,...m.rect,0,0,m.w,m.h);
+      const tex=new T.CanvasTexture(canvas);tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false;
+      result.set(id,{meta:m,tex});
+    }
+    return result;
+  }catch(e){
+    console.warn('Army style bakes unavailable; using source models',e.message);
+    return new Map();
+  }
+}
+
 export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   progress(.13,'Following the broken perimeter…');
   const source=await loadLocations(T), group=new T.Group();
+  // The geometry library remains the authoritative collision source. The fixed
+  // isometric camera uses Blender-rendered, inked and graded sprite bakes
+  // matching the existing station building treatment, isolated to this map.
+  const spriteSet=await loadArmyStyle(T);
+  const modelSprites=[], shadowCasters=[];
   group.position.set(O,0,O);group.visible=false;
   const solids=[];
   const collider=(x,z,rx,rz)=>solids.push({x,z,rx,rz});
   const put=(key,x,z,turn=0,solid=true,scale=1)=>{
     const obj=source.model(key);obj.position.set(x,0,z);obj.rotation.y=turn*Math.PI/2;
-    obj.scale.setScalar(scale);group.add(obj);
+    obj.scale.setScalar(scale);
+    const baked=spriteSet.get(key+'_'+((turn%4+4)%4));
+    if(baked){
+      const m=baked.meta,mat=new T.SpriteMaterial({map:baked.tex,alphaTest:.4,transparent:false,fog:true});
+      mat.stencilWrite=true;mat.stencilRef=1;mat.stencilZPass=T.ReplaceStencilOp;
+      const sprite=new T.Sprite(mat),w=m.w/m.ppm*scale,h=m.h/m.ppm*scale;
+      const ax=m.anchor[0],c=1-m.anchor[1];
+      sprite.scale.set(w,h,1);sprite.center.set(ax,c);sprite.position.set(x,0,z);sprite.frustumCulled=false;
+      group.add(sprite);modelSprites.push(sprite);
+      if(h>1.2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,0,O+z),scale:new T.Vector3(w,h,1),userData:{key:'army_'+key,h,ax,c}});
+    }else group.add(obj);
     if(solid){
       const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
       collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47));
@@ -89,7 +125,7 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   };
   const u={...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0}};
   const ground=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),new T.ShaderMaterial({
-    uniforms:u,
+    uniforms:u,depthWrite:false,depthTest:false,
     vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`
 uniform sampler2D grassMap,soilMap,asphaltMap,paveMap;
@@ -155,7 +191,7 @@ void main(){
  c*=mix(vec3(.36,.46,.59),vec3(1.),day);
  gl_FragColor=vec4(c+flash*.13,1.);
 }`}));
-  ground.position.y=-.025;group.add(ground);
+  ground.position.y=-.025;ground.renderOrder=-100;group.add(ground);
   const foliage=[];
   const cache={};
   function plant(key,x,z,height){
@@ -165,6 +201,7 @@ void main(){
     const mat=new T.SpriteMaterial({map:tex,alphaTest:.48,transparent:false,color:0xa7b2a0});
     const s=new T.Sprite(mat);s.position.set(x,height*.46,z);s.scale.set(height*img.width/img.height,height,1);
     group.add(s);foliage.push(s);
+    if(/tree|sapling/.test(key)&&height>2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,height*.46,O+z),scale:s.scale,userData:{key,h:height,ax:.5,c:.5}});
   }
   for(let i=0;i<280;i++){
     const x=(hash(i*3+1)-.5)*87,z=(hash(i*3+2)-.5)*89;
@@ -203,8 +240,8 @@ void main(){
     {x:O-13.5,z:O+3,n:'Fire ring',note:'The ash is grey mud now.'},
   ];
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
-    amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters:[],
-    setVisible(v){group.visible=v;},
+    amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
+    setVisible(v){group.visible=v;for(const caster of shadowCasters)caster.visible=v;},
     surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<19&&lz>-13&&lz<11?'paving':lx<6.2?'earth':'grass';},
     col(o,r=.4){
       let x=o.x-O,z=o.z-O;
@@ -222,6 +259,11 @@ void main(){
       u.flash.value=W.flash??0;
       const light=.48+.44*u.day.value+.22*u.flash.value;
       for(const s of foliage)s.material.color.setRGB(light*.89,light,light*1.01);
+      // Light baked surfaces exactly like the native painted buildings. Dusk
+      // warms the upper planes, rain cools the finish and night reduces value.
+      const l=.45+.56*(tod?.daylight??.75)+.18*(tod?.twilight??0)+.24*u.flash.value;
+      const damp=1-.12*u.wet.value;
+      for(const s of modelSprites)s.material.color.setRGB(l*damp*(1+.08*(tod?.twilight??0)),l*damp*.98,l*damp*(.96+.05*(W.cloud??0)));
     },
   };
 }
