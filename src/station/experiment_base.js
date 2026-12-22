@@ -68,14 +68,51 @@ export async function buildExperimentBase({T,sc,IM},progress=()=>{}){
   fence(-23,-20,15,3,0,[6,7]);fence(-23,19,6,3,0,[5]);
   fence(6,19,6,3,0,[3]);
   progress(.57,'Crossing the flooded motor yard…');
-  const u={time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0}};
+  // Use the same four authored 7-metre tile variants as the Station 01
+  // ground bake. Procedural masks only decide where the real textures meet
+  // and how rain/age affect them; they don't replace the art.
+  const terrainAtlas=(type)=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;
+    const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
+    for(let i=0;i<4;i++){
+      const image=IM['tile_'+type+i];
+      if(!image)throw Error('Missing native ground texture: tile_'+type+i);
+      ctx.drawImage(image,(i%2)*512,(i>>1)*512,512,512);
+    }
+    const tex=new T.CanvasTexture(canvas);
+    tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=4;
+    return tex;
+  };
+  const terrain={
+    grassMap:{value:terrainAtlas('grass')},soilMap:{value:terrainAtlas('soil')},
+    asphaltMap:{value:terrainAtlas('asphalt')},paveMap:{value:terrainAtlas('pave')}
+  };
+  const u={...terrain,time:{value:0},wet:{value:0},rain:{value:0},day:{value:.65},flash:{value:0}};
   const ground=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),new T.ShaderMaterial({
     uniforms:u,
     vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`
+uniform sampler2D grassMap,soilMap,asphaltMap,paveMap;
 uniform float wet,rain,time,day,flash;varying vec2 p;
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+// Atlas selection is world-locked and decorrelated by material.
+// Blend the adjacent authored variants over a narrow strip to hide seams.
+vec3 variant(sampler2D tile,vec2 cell,vec2 f,float salt){
+ float v=floor(h(cell+vec2(salt,17.)) * 4.);
+ vec2 base=vec2(mod(v,2.),1.-floor(v/2.));
+ vec2 px=clamp(vec2(f.x,1.-f.y),vec2(.003),vec2(.997));
+ return texture2D(tile,(base+px)*.5).rgb;
+}
+vec3 groundTile(sampler2D tile,vec2 x,float salt){
+ vec2 cell=floor(x),f=fract(x);
+ vec3 rgb=variant(tile,cell,f,salt);
+ float edgeX=(1.-smoothstep(0.,.095,min(f.x,1.-f.x)))*.5;
+ float edgeY=(1.-smoothstep(0.,.095,min(f.y,1.-f.y)))*.5;
+ if(edgeX>.001)rgb=mix(rgb,variant(tile,cell+vec2(f.x<.5?-1.:1.,0.),f,salt),edgeX);
+ if(edgeY>.001)rgb=mix(rgb,variant(tile,cell+vec2(0.,f.y<.5?-1.:1.),f,salt),edgeY);
+ return rgb;
+}
 void main(){
  vec2 q=floor(p*14.)/14.;
  float sh=n(q*.21),grain=h(floor(q*14.));
@@ -88,18 +125,24 @@ void main(){
  float wornPatch=concrete*broken;
  float apron=slab*(1.-road);
  float crumble=smoothstep(.42,.77,broken*(.52+.48*apron))*apron;
- vec3 grass=mix(vec3(.085,.117,.073),vec3(.25,.29,.151),sh);
- vec3 stone=mix(vec3(.23,.235,.21),vec3(.39,.39,.33),n(q*.7));
- stone=mix(stone,vec3(.215,.222,.19),wornPatch*.51);
- vec3 c=mix(grass,stone,concrete*(1.-crumble*.80))*(.80+grain*.29);
- vec2 warped=q+vec2(n(q*.27)-.5,n(q*.38+3.)-.5)*.44;
- float joints=min(abs(fract(warped.x/4.7+.5)-.5),abs(fract(warped.y/6.3+.5)-.5));
- float fiss=(1.-smoothstep(.006,.037,joints))*smoothstep(.39,.66,n(q*.39+7.))*apron;
- float moss=(1.-smoothstep(.008,.13,joints))*broken*apron;
- c=mix(c,grass*.84,moss*.73);
- c*=1.-fiss*(.26+.26*sh);
+ // Preserve actual painted grass, soil, asphalt cracks and paver joints.
+ vec2 tileCoord=p/7.;
+ vec3 grass=groundTile(grassMap,tileCoord,1.)*vec3(.94,1.,.96);
+ vec3 soil=groundTile(soilMap,tileCoord,7.)*vec3(.80,.85,.83);
+ vec3 asphalt=groundTile(asphaltMap,tileCoord,13.)*1.10;
+ vec3 pave=groundTile(paveMap,tileCoord,21.)*1.09;
+ float shoulder=(1.-smoothstep(4.72,6.2,edge))*smoothstep(3.65,4.5,edge);
+ float exposed=smoothstep(.58,.74,field)*.52+shoulder*.70;
+ vec3 vergeColor=mix(grass,soil,clamp(exposed,0.,1.));
+ vec3 stone=mix(pave,asphalt,road);
+ vec3 worn=mix(soil,grass,.42+sh*.4);
+ stone=mix(stone,worn,crumble*.75+wornPatch*.16);
+ vec3 c=mix(vergeColor,stone,concrete);
+ c*=.91+.13*sh;
+ float moss=smoothstep(.53,.72,n(q*.66+13.))*broken*apron;
+ c=mix(c,grass*.85,moss*.36);
  float drains=(1.-smoothstep(.09,.31,abs(abs(q.x)-4.58)))*smoothstep(.08,.31,abs(q.y+1.));
- c*=1.-drains*.31;
+ c*=1.-drains*.24;
  float basin=n(q*vec2(.41,.23)+4.)*.69+sh*.31;
  float pool=wet*smoothstep(.57,.74,basin+drains*.13)*(.38+.62*concrete);
  float shore=smoothstep(.50,.67,basin)*wet;
@@ -162,7 +205,7 @@ void main(){
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters:[],
     setVisible(v){group.visible=v;},
-    surfaceAt(x,z){return yard(x-O,z-O)?'stone':'earth';},
+    surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<19&&lz>-13&&lz<11?'paving':lx<6.2?'earth':'grass';},
     col(o,r=.4){
       let x=o.x-O,z=o.z-O;
       for(const b of solids){
