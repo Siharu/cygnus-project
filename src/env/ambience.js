@@ -18,6 +18,7 @@ import { sampleRoofZones } from './exposure.js';
 import { computeDoorwayOpenness } from './interior_mood.js';
 import { createMicrolifeAudio } from './microlife_audio.js';
 import { createWithdrawalDirector, withdrawalMix } from './ambience_cues.js';
+import { sampleCaveAcoustics, applyCaveAcoustics, createCaveDropClock } from './cave_acoustics.js';
 
 export const SPEED_OF_SOUND_MPS = 343;
 export const OPENNESS_RAMP_SEC = 0.8;
@@ -471,7 +472,7 @@ export function computeAudioMix(params = {}, out = null) {
 
   const indoors = Boolean(env.interior);
   const interiorDesc = indoors
-    ? (params.interiorDesc || getInteriorEnv(mapId, env.interior.id))
+    ? (params.interiorDesc || getInteriorEnv(mapId, env.interior?.id))
     : null;
   const roofKind = indoors
     ? (env.interior.roofKind || interiorDesc?.roofKind || 'concrete')
@@ -887,6 +888,32 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
   cricketOsc.connect(cricketGain);
   cricketGain.connect(withdrawalNature);
   cricketOsc.start();
+  // Single persistent cave impact voice with short damped feed-forward stone reflections.
+  const caveBus=AC.createGain();caveBus.gain.value=0;caveBus.connect(duckLP);
+  const caveHit=AC.createGain();caveHit.gain.value=1;
+  const cavePan=AC.createStereoPanner?AC.createStereoPanner():null;
+  if(cavePan){caveHit.connect(cavePan);cavePan.connect(caveBus);}else caveHit.connect(caveBus);
+  const caveNoise=mkLoop(whiteBuf,'bandpass',1900,1.4,caveHit);
+  const cavePlop=AC.createOscillator();cavePlop.type='sine';cavePlop.frequency.value=520;
+  const cavePlopGain=AC.createGain();cavePlopGain.gain.value=0;cavePlop.connect(cavePlopGain);cavePlopGain.connect(caveHit);cavePlop.start();
+  const caveTaps=[];
+  if(typeof AC.createDelay==='function')for(const [seconds,level,cutoff] of [[.063,.24,1280],[.167,.12,920]]){
+    const delay=AC.createDelay(.3);delay.delayTime.value=seconds;
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=cutoff;lp.Q.value=.65;
+    const g=AC.createGain();g.gain.value=0;caveHit.connect(delay);delay.connect(lp);lp.connect(g);g.connect(caveBus);caveTaps.push({g,level});
+  }
+  const caveAcoustic={};const caveDropClock=createCaveDropClock();
+  function triggerCaveDrop(now,a){
+    try{
+      if(cavePan)cavePan.pan.setValueAtTime(a.pan,now);
+      const lv=a.gain*(.82+Math.random()*.32),f=510+Math.random()*250;
+      cavePlop.frequency.cancelScheduledValues(now);cavePlop.frequency.setValueAtTime(f,now);cavePlop.frequency.exponentialRampToValueAtTime(f*.47,now+.055);
+      const pl=cavePlopGain.gain;pl.cancelScheduledValues(now);pl.setValueAtTime(.0001,now);pl.linearRampToValueAtTime(Math.max(.0002,lv*.68),now+.006);pl.exponentialRampToValueAtTime(.0001,now+.135);pl.setValueAtTime(0,now+.145);
+      caveNoise.fl.frequency.setValueAtTime(1600+Math.random()*900,now);
+      const ns=caveNoise.g.gain;ns.cancelScheduledValues(now);ns.setValueAtTime(.0001,now);ns.linearRampToValueAtTime(Math.max(.0002,lv*.47),now+.003);ns.exponentialRampToValueAtTime(.0001,now+.048);ns.setValueAtTime(0,now+.055);
+      for(const tap of caveTaps)tap.g.gain.setTargetAtTime(a.tail*tap.level,now,.012);
+    }catch{/* optional audio */}
+  }
 
   // Mutable controller state (zero per-frame allocations)
   let active = false;
@@ -1035,7 +1062,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     if (!AC) return;
     const now = AC.currentTime;
     if (!active) {
-      clearWithdrawal();
+      clearWithdrawal();caveDropClock.reset();rampParam(caveBus.gain,0,now,.08);
       rampParam(duckGain.gain, 0, now, 0.08);
     }
   }
@@ -1052,17 +1079,18 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     }
 
     const env = ctx.env || {};
-    const indoors = Boolean(env.interior);
+    const caveHere=ctx.cave===true;
+    const indoors = Boolean(env.interior)||caveHere;
     const mapId = Number.isFinite(ctx.map) ? ctx.map : 0;
     const mapEnv = getMapEnv(mapId);
 
     // Compute target openness first, then smoothly ramp over ~0.8 s (no clicks on door ajar / enter / exit)
-    const interiorDesc = indoors ? getInteriorEnv(mapId, env.interior.id) : null;
+    const interiorDesc = indoors ? getInteriorEnv(mapId, env.interior?.id) : null;
     let targetOp = 1;
     mixParamsScratch.proximity = null;
     if (indoors) {
       const prox = computeOpeningProximity(interiorDesc, localPos, _proxScratch);
-      const envOp = Number.isFinite(env.interior.openness)
+      const envOp = Number.isFinite(env.interior?.openness)
         ? env.interior.openness
         : (interiorDesc?.baseOpenness ?? 0.2);
       mixParamsScratch.proximity = prox;
@@ -1110,6 +1138,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
       mixState.rattleRate = 0;
     }
 
+    if(caveHere){sampleCaveAcoustics(localPos?.x,localPos?.z,ctx.caveRightX,ctx.caveRightZ,caveAcoustic);applyCaveAcoustics(mixState,caveAcoustic);}
     lastIndoors = mixState.indoors;
     if (indoors) lastRoofKind = mixState.roofKind || 'concrete';
     lastRoofed = mixState.roofed;
@@ -1120,6 +1149,8 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     smoothDuckLP = stepDucking(smoothDuckLP, mixState.duckLP, dt, DUCK_ATTACK_SEC, DUCK_RELEASE_SEC);
 
     const effActive = active && !muted;
+    rampParam(caveBus.gain,effActive&&caveHere?1:0,now,.08);
+    if(caveDropClock.tick(now,caveHere?caveAcoustic.rate:0,effActive&&caveHere&&caveAcoustic.active&&AC.state==='running'&&dt>0&&!ctx.withdrawalBlocked,caveAcoustic.source))triggerCaveDrop(now,caveAcoustic);
     applyWithdrawal(director.weight(t,ctx.withdrawalScope,!!ctx.withdrawalBlocked||!effActive),now);
     ambienceStats.activeBeds = 0;
     if (effActive && AC.state === 'running')

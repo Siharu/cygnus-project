@@ -16,6 +16,7 @@ import { CABIN } from './rain_cabin.js';
 import { inQuarters } from './interiors_hub_layout.js';
 import {citySearchDestinations} from './story/city_search.js';
 import {CITY_UNDERGROUND_ID,CITY_COLLAPSE,shouldFallInCity,undergroundRestore} from './city_underground.js';
+import {CAVE_LAYOUT,caveRouteToExit,moveCavePlayer,caveCanStand} from './cave_layout.js';
 import { createInteractionFocus } from './interaction_focus.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
@@ -207,11 +208,11 @@ ${DAYLIGHT_ACCENT_GLSL}
 ${SUN_FLARE_GLSL}
 c*=1.-uImpact.w*vec3(.04,.34,.39)*smoothstep(.12,.66,length(u-.5));
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
-let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
+let VH=15,ZM=1,caveCamera=false; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
 function setRes(cap){ren.setPixelRatio(Math.min(devicePixelRatio,cap));rs()}
 function rs(){const w=innerWidth,h=innerHeight,a=w/h;
  // Interior cameras are fixed. Keep the entire floor visible even on short screens.
- const v=VH=ZM===1?(h<560||w<h?11:15):Math.max(15*ZM,(IRX+IRZ+1)*.73/a);cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio(),bw=Math.max(2,Math.round(w*q)),bh=Math.max(2,Math.round(h*q));rt.setSize(bw,bh);reflRT.setSize(Math.max(2,bw>>1),Math.max(2,bh>>1));pu.px.value.set(1/bw,1/bh)}
+ const v=VH=caveCamera?(w<h?8.5:h<560?9.5:10.5):ZM===1?(h<560||w<h?11:15):Math.max(15*ZM,(IRX+IRZ+1)*.73/a);cam.left=-v*a;cam.right=v*a;cam.top=v;cam.bottom=-v;cam.updateProjectionMatrix();ren.setSize(w,h);const q=ren.getPixelRatio(),bw=Math.max(2,Math.round(w*q)),bh=Math.max(2,Math.round(h*q));rt.setSize(bw,bh);reflRT.setSize(Math.max(2,bw>>1),Math.max(2,bh>>1));pu.px.value.set(1/bw,1/bh)}
 addEventListener('resize',rs);rs();
 const hemi=new T.HemisphereLight(0x5a78a0,0x16202b,.54);sc.add(hemi);
 const dl=new T.DirectionalLight(0x7090c0,.46);dl.position.set(-14,24,10);sc.add(dl);
@@ -1026,7 +1027,7 @@ const EX={x:bs.x+4.15,z:bs.z-1.07};
 const fd=document.createElement('div');fd.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:5';document.body.appendChild(fd);
 const yard={buildings:BLD,sprites:SPR,ground,ren,player:P,ix:IX,iz:IZ};
 const INT=createInterior(T,sc,IX,IZ,sol,yard);
-const BI=createBuildingInterior(T,sc,IX,IZ,sol,yard); // src/station/interiors_hub.js // sprite-kit rooms (src/station/interior.js + interior_layout.js)
+const BI=createBuildingInterior(T,sc,IX,IZ,sol,yard,IM); // src/station/interiors_hub.js // sprite-kit rooms (src/station/interior.js + interior_layout.js)
 const iL=PL(IX,4,IZ,0x7fa8ff,0,22);
 const IMOOD=createInteriorMood({IX,IZ}),_imoodRefs={hemi,dl,iL,pmat,pu};
 // Smooth drifter lighting: outdoors uses neutral fill; indoors attenuates smoothly by nearby lamps so the drifter never blows out
@@ -1047,7 +1048,7 @@ function updateDrifterLight(){
   pmat.emissiveIntensity=(MAP==0&&setCfg.outline?.62:.52)*tone*(1-.28*d);
   return;
  }
- pL.intensity=0;
+ if(caveCamera){const lamp=lampSpec(LAMP);pL.distance=lamp.radius||6;pL.intensity=lamp.radius?1.1*(LAMP.mode==='high'?1.35:1):0;}else pL.intensity=0;
  iL.intensity=G?.story.S.flags.backup ? .35 : .12;
  const lts=IN==9?BI.lights():INT.lights();
  let lampSum=0;
@@ -1090,9 +1091,9 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||(id===CITY_UNDE
  const armyRoom=isBaseInterior(id)||isBaseInterior(BQ);if(armyRoom){EXBASE?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  if(roadCabin){RR?.setVisible(out);view=out?1:0;dip=0;veil.style.opacity=0;P.resting=false;}
  if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||(b0===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
-  BI.hide();BQ=null;IN=-1;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
+  BI.hide();BQ=null;IN=-1;caveCamera=false;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
   P.x=bd.x;P.z=bd.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Back outside.')}
- else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
+ else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;caveCamera=id===CITY_UNDERGROUND_ID;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
   IOB=L.io.filter(e=>{
    if(e.t==='c'&&e.propId&&G?.story.S.taken.includes(e.takeKey||e.p.id+'@'+Math.round(IX+e.dx)+','+Math.round(IZ+e.dz))){BI.hideProp(id,e.propId);return false;}
    if(e.t=='tool'&&G?.story.S.taken.includes('tool:'+e.id)){if(e.propId)BI.hideProp(id,e.propId);return false}
@@ -1105,7 +1106,7 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||(id===CITY_UNDE
     if(e.cabinAction==='note')q.fn=()=>{sfx('paperInspect',.55);const line='Rainfall tallies and a few names. The final space beside the lamp check is blank.';G.story.record({id:'rain-cabin-log',title:'Rain Road shelter log',text:line,cat:'Field notes'});toast(line);};
     return q;
   }).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
-  P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=IX-ICX;cp.z=IZ-ICZ;
+  P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=caveCamera?P.x-ICX:IX-ICX;cp.z=caveCamera?P.z-ICZ:IZ-ICZ;
   const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name);
   if(id===CITY_UNDERGROUND_ID&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
  updateDrifterLight();
@@ -1157,7 +1158,7 @@ function destinations(){
 function route(id){
  const w=destinations().find(q=>q.id==id);if(!w)return null;
  const via=(x,z,label)=>({x,z,label,final:false});
- if(IN==9&&BQ){const e=BI.layout(BQ).exit;return via(IX+e[0],IZ+e[1],'ROOM EXIT')}
+ if(IN==9&&BQ){if(BQ===CITY_UNDERGROUND_ID){const q=caveRouteToExit(P.x-IX,P.z-IZ);return q?via(IX+q.x,IZ+q.z,q.final?'LADDER':'PASSAGE TO LADDER'):null;}const e=BI.layout(BQ).exit;return via(IX+e[0],IZ+e[1],'ROOM EXIT')}
  if(IN>=0){const e=IO[IN].find(q=>q.t=='g'&&q.to<IN);return via(IX+e.dx,IZ+e.dz,IN?'STAIRS DOWN':'STATION EXIT')}
  if(MAP===1&&FST){
   if(w.map===1)return silvanPoint(w,w.name,true);
@@ -1178,6 +1179,7 @@ function markAt(t){
   if(IN==9&&BQ){
    const item=t.building===BQ && IOB.find(q=>q.n===t.prop);
    if(item)at(item.x,item.z);
+   else if(BQ===CITY_UNDERGROUND_ID){const q=caveRouteToExit(P.x-IX,P.z-IZ);if(q)at(IX+q.x,IZ+q.z,q.final?'LADDER':'PASSAGE')}
    else{const e=BI.layout(BQ).exit;at(IX+e[0],IZ+e[1],'EXIT')}
   }
   else if(IN>=0){if(tm==0&&room==IN)at(IX+t.x,IZ+t.z);else{const to=tm==0&&room>IN?IN+1:IN-1,e=IO[IN].find(q=>q.t=='g'&&q.to==to);if(e)at(IX+e.dx,IZ+e.dz,to<0?'EXIT':to>IN?'UPSTAIRS':'DOWNSTAIRS')}}
@@ -1380,7 +1382,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
- if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
+ if(caveCamera&&IN===9){moveCavePlayer(P,P.vx*dt,P.vz*dt,IX,IZ,.4);}else if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
  if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);if(CITY?.collapsePoint&&MAP===2)CITY.collapsePoint.n=G.story.S.flags.cityUndergroundFound?'Climb down into the collapse':'Crumbling pavement';
  if(shouldFallInCity(P,G.story.S.flags,{map:MAP,room:IN,blocked:busy||!!open||G.open||isFainted(),pursuit:G.pursuit()})){enterCityUnderground(true);return;}
@@ -1414,7 +1416,7 @@ function anim(dt,t){
  // Do not register off-map and inactive interior lights in r187's
  // per-fragment light loops. Counts stay stable during day/night fades.
  for(const l of LT)if(l.pl)l.pl.visible=outd&&!l.dyn;
- beaconL.visible=outd&&MAP===0;pL.visible=outd;iL.visible=!outd;
+ beaconL.visible=outd&&MAP===0;pL.visible=outd||caveCamera;iL.visible=!outd&&!caveCamera;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
  const Zw=outd?zone(MAP):null;
  WX.update(dt,t,{map:MAP,daylight:TOD.daylight,sunY:TOD.sunDir.y,cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
@@ -1459,7 +1461,7 @@ function anim(dt,t){
  PUD.update(WX,0,rt.width,rt.height,reflActive,TOD,sc.fog.color);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
- if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
+ if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.cave=IN===9&&BQ===CITY_UNDERGROUND_ID;_ambCtx.caveRightX=cam.matrixWorld.elements[0];_ambCtx.caveRightZ=cam.matrixWorld.elements[2];_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
  const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
  if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/MELEE_CFG.rollDuration*8));P.lastStep=-1}
  else if(P.swingUntil>clock){an='swinging';const spec=MELEE_CFG[MELEE.tier]||MELEE_CFG.quick;
@@ -1528,7 +1530,7 @@ function anim(dt,t){
  psh.visible=!hang;const sw=hang?CLIFF.sway():null; // sideways swing on the rope
  if(hang){ps.position.set(CLIFF.hang.x+sw.x,PH/2+hang.y-.6,CLIFF.hang.z);pL.position.set(CLIFF.hang.x+sw.x,hang.y+1,CLIFF.hang.z-1.5)}
  // camera: follow + headroom, frame the mast near the station
- const fz=sm(24,10,dm)*3.2/.816+BIAS;const tx=IN>=0?IX-ICX:P.x-fz,tz=IN>=0?IZ-ICZ:P.z-fz;cp.x+=(tx-cp.x)*Math.min(1,dt*4);cp.z+=(tz-cp.z)*Math.min(1,dt*4);
+ const fz=sm(24,10,dm)*3.2/.816+BIAS;const tx=caveCamera?P.x-ICX+(P.hx||0)*.7:IN>=0?IX-ICX:P.x-fz,tz=caveCamera?P.z-ICZ+(P.hz||0)*.7:IN>=0?IZ-ICZ:P.z-fz;cp.x+=(tx-cp.x)*Math.min(1,dt*4);cp.z+=(tz-cp.z)*Math.min(1,dt*4);
  if(!!hang!==wasHang){wasHang=!!hang;dip=1} // fade in on the new shot
  const wantView=lowCamera(MAP)&&IN<0?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
  if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
@@ -1563,7 +1565,7 @@ function anim(dt,t){
   if(res&&res.hit){proficiency.hit();impact.strike(cam,res.point.x,res.point.y,res.point.z,res.shake*4,res.hitStop);}
  }
  if(mev.bufferedRoll)tryRoll();
- const lev=stepLamp(LAMP,G.open||busy?0:dt,{indoors:IN>=0,atStation:MAP===0});
+ const lev=stepLamp(LAMP,G.open||busy?0:dt,{indoors:IN>=0&&!caveCamera,atStation:MAP===0});
  if(lev.depleted)toast('Field lamp ran dry. Refill indoors at Station 01.');
  const enemyDt=G.open||busy?0:dt;
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
@@ -1799,7 +1801,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(q.map!==MAP)await travel(q.map);
   const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
- const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
+ const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=P.x-ICX;cp.z=P.z-ICZ;return true;}}
  const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);if(IN===9&&BQ===br.id){P.x=br.x;P.z=br.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
   if(pos){P.x=pos.x;P.z=pos.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});

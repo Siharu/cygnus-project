@@ -8,7 +8,10 @@
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
 import { HUB, hubAssetPath } from './interiors_hub_layout.js';
-import {CITY_UNDERGROUND_ID,UNDERGROUND_TRUNK,buildUndergroundGrowth} from './city_underground.js';
+import {CITY_UNDERGROUND_ID} from './city_underground.js';
+import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,CAVE_DECOR} from './cave_layout.js';
+import {buildCaveTerrain} from './cave_terrain.js';
+import {buildCaveFungi} from './cave_fungi.js';
 import { isBaseInterior } from './base_interiors_layout.js';
 import { createBaseIndoorRain } from './base_room_rain.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
@@ -18,7 +21,7 @@ import { getInteriorEnv } from '../env/maps_env.js';
 import { buildInteriorMoodRig, updateInteriorMoodRig, computeLampFlicker } from '../env/interior_mood.js';
 const url = (k, prop) => new URL('../../'+hubAssetPath(k,prop), import.meta.url).href;
 
-export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
+export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
   const { DEFS, ROOMS } = HUB;
   fitDefs(DEFS);
   Object.assign(DEFS, FURN_DEFS);
@@ -148,9 +151,14 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
-    if(id===CITY_UNDERGROUND_ID){e.underground=buildUndergroundGrowth(T,g);const o=UNDERGROUND_TRUNK;e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.rx,rz:o.rz});}
+    if(id===CITY_UNDERGROUND_ID){
+      e.terrain=buildCaveTerrain(T,g,CAVE_LAYOUT,IM);
+      e.underground=buildCaveFungi(T,g,[...CAVE_FUNGI,...CAVE_DECOR]);
+      e.underground.group.traverse(o=>{if(o.isMesh&&o.material)e.terrain.shadeFungi(o.material);});
+      for(const o of CAVE_SOLIDS)e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.r,rz:o.r});
+    }
     const desc=getInteriorEnv(isBaseInterior(id)?7:id===CITY_UNDERGROUND_ID?2:id==='rain_cabin'?5:0,id);
-    e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,isBaseInterior(id)?null:yard);
+    if(id!==CITY_UNDERGROUND_ID)e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,isBaseInterior(id)?null:yard);
     if(isBaseInterior(id))e.baseRain=createBaseIndoorRain(T,g,desc);
   };
   const setSolids = id => {
@@ -198,7 +206,8 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard) {
     },
     update(t, imood, flags, player, rainEffects=true) {
       if (!cur) return;
-      const e = room(cur);e.underground?.update(t);
+      const e = room(cur);
+      if(e.underground){const p={x:player?player.x-IX:CAVE_LAYOUT.spawn[0],z:player?player.z-IZ:CAVE_LAYOUT.spawn[1]};e.terrain?.update(t,p);e.underground.update(t,p,e.terrain?.pathDistance);}
       for (const { sprite, flag, stockKey, stockBefore } of e.changes) {
         const show=stockKey?(flags?.[stockKey]||0)<stockBefore:!!flags?.[flag];
         sprite.visible = show && !!sprite.material.map.image;
