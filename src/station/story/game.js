@@ -1,3 +1,4 @@
+import { CAMP_KINDLING, takeCampWood } from './forestry_camp.js';
 import {fieldSkill,scoutReport,warnSound,escapeFocus} from '../companion_field.js';
 import { streetCue, afterCorner, maintenanceLead } from './pace.js';
 import { handover } from './handover.js';
@@ -8,13 +9,13 @@ import { queueFieldPhoto, MAP_PHOTO_KEY } from './field_photo.js';
 import { codeMatches } from './controls.js';
 import { kindOf, effects, serving, supplyAction } from './items.js';
 import { inspectMorning } from './morning.js';
-import { remainingStock, claimStock, createFishing, fishRemaining, catchFish, prepareFish, COOKED_FISH } from './resources.js';
+import { remainingStock, claimStock, createFishing, fishRemaining, catchFish, prepareFish, COOKED_FISH, forageType, forageWait, claimForage, prepareMushrooms, COOKED_MUSHROOMS } from './resources.js';
 import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
 import { guide, unlocks, openQuestions } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
 import { createEncounter } from './encounter.js';
-import { createObsedia } from './obsedia.js';
+import { createObsedia, obsediaSheltered } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
@@ -60,8 +61,11 @@ export function createGame(api) {
   const gathered = (id,def) => { if(!story.addItem(id,def))return false; ui.pickup(id,def,1);dirty=true;return true; };
   // the dark that closes over the eyes in black rain
   function blackRain(dt, a) {
-    const black = api.weather?.black ?? 0, change = obsedia.update(a.open ? 0 : dt, black, a.room >= 0);
-    if (change === 'calm') { api.toast('The rain is coming down black. It drags at me. Get under a roof.'); story.record({ id: 'obsedia', cat: 'Field notes', title: 'Black rain', text: 'Oily black rain. I could not see properly while it fell on me, and I was slow. Some call it moon rain.', source: 'My own observation', status: 'field-verified' }); }
+    const black = api.weather?.black ?? 0, wasExposed=obsedia.exposed;
+    const sheltered=obsediaSheltered(a.room,api.env?.exposure?.roofed);
+    const change = obsedia.update(a.open ? 0 : dt, black, sheltered);
+    if (obsedia.exposed&&!wasExposed) { api.toast('The rain is coming down black. It drags at me. Get under a roof.'); story.record({ id: 'obsedia', cat: 'Field notes', title: 'Black rain', text: 'Oily black rain. I could not see properly while it fell on me, and I was slow. Some call it moon rain.', source: 'My own observation', status: 'field-verified' }); }
+    else if(change==='calm'&&sheltered)api.toast('Black rain. I’ll stay under cover.');
     if (change === 'surge') api.toast('The black rain has stopped. Whatever was standing still will not be now.');
   }
   const bounds = {};
@@ -105,7 +109,7 @@ export function createGame(api) {
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope) st.player = { map: a.map, x: a.x, z: a.z, room: a.room }; return st; },
     logOpened() { story.flag('logbookOpened'); if ('OP-04' in S().done) story.flag('logbookReviewed'); },
-    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true } : a); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },
@@ -152,14 +156,34 @@ export function createGame(api) {
 
     // ---------- the world asks the story ----------
     interactionLabel(q) {
+      if(q.resource==='camp_rest')return 'Rest under the tarp';
+      if(q.resource==='camp_wood')return 'Gather dry kindling';
+      if(q.resource==='camp_cook')return 'Cook over the fire';
       if(q.resource==='pantry')return 'Take a ration ('+remainingStock(S(),'pantry')+' left)';
       if(q.resource==='tower')return 'Fill bottle ('+remainingStock(S(),'tower')+' draws left)';
       if(q.resource==='fish')return fishing.cast?.bitten?'Reel in the fish':fishing.cast?'Wait for a bite':'Cast the fishing line';
+      if(q.resource==='forage'){
+        const type=forageType(q.forageId), wait=forageWait(S(),q.forageId,resourceDay());
+        return wait?'Picked clean · '+wait+' day'+(wait===1?'':'s')+' to regrow':'Gather '+type.label.toLowerCase();
+      }
       if(q.resource==='stove')return 'Prepare a meal';
       return traceAction(S(), q.id) || (q.shift || q.kind === 'obs' ? q.n : 'Use: ' + q.n);
     },
     resourceAction(q) {
       const source=q.resource, s=S();
+      if(source==='forage'){
+        if((api.weather?.black||0)>.25){api.toast('I can’t identify the plants properly in black rain. I’ll return later.');return true;}
+        const out=claimForage(s,q.forageId,resourceDay(),gathered);
+        if(out.status==='taken'){
+          api.resourceGesture?.(q,'gather');api.sfx('rustle',.43);
+          api.toast('Gathered '+out.def.n.toLowerCase()+'. This patch needs '+out.wait+' days to regrow.');
+          const type=forageType(q.forageId);
+          if(!s.notes.some(n=>n.id==='forage-'+type.id))story.record({id:'forage-'+type.id,cat:'Field notes',title:type.label,text:'A small harvest here in Silvan. Leave the rest to regrow; return after '+type.days+' days.'+(type.id==='silvan_mushrooms'?' These need cooking first.':''),source:'My own observation',status:'observed',location:'silvan'});
+        }else if(out.status==='empty')api.toast('Already picked clean. I’ll give it '+out.wait+' more day'+(out.wait===1?'':'s')+'.');
+        else if(out.status==='full')api.toast('The bag is full. Leave something behind first.');
+        return true;
+      }
+
       if(source==='pantry'||source==='tower'){
         const out=claimStock(s,source,gathered);
         if(out.status==='empty')api.toast(source==='pantry'?'The operators’ ration stock is empty.':'The drinking-water reserve is exhausted.');
@@ -191,6 +215,28 @@ export function createGame(api) {
         api.toast('Line cast. Stay close and wait for a bite.');
         return true;
       }
+      if(source==='camp_rest'){
+        api.toast(api.campRest?.()?'The rain can’t reach me under here.':'I need to step under the tarp first.');
+        return true;
+      }
+      if(source==='camp_wood'){
+        const result=takeCampWood(story,resourceDay());
+        if(result==='taken'){dirty=true;ui.pickup(CAMP_KINDLING.id,CAMP_KINDLING.def,1);api.resourceGesture?.(q,'gather');}
+        else api.toast(result==='full'?'No room in my pack for kindling.':'No dry kindling left here today.');
+        return true;
+      }
+      if(source==='camp_cook'){
+        if(!s.bag.some(it=>it.id===CAMP_KINDLING.id)){api.toast('I need dry kindling to start this fire.');return true;}
+        if((api.weather?.rain||0)>.62){api.toast('The rain is too heavy to keep this fire lit.');return true;}
+        let result=prepareFish(story),meal=COOKED_FISH;
+        if(result==='no-fish'){result=prepareMushrooms(story);meal=COOKED_MUSHROOMS;}
+        if(result==='cooked'){
+          story.removeItem(CAMP_KINDLING.id);dirty=true;api.campFire?.();
+          ui.pickup(meal.id,meal.def,1);api.resourceGesture?.(q,'gather');
+          api.toast('I cooked '+meal.def.n.toLowerCase()+' over the fire. It’s in my bag.');
+        }else api.toast(result==='full'?'Make room for the cooked meal first.':'I need raw fish or edible mushrooms to cook.');
+        return true;
+      }
       if(source==='stove'){
         const cooked=prepareFish(story);
         if(cooked==='cooked'){
@@ -198,6 +244,13 @@ export function createGame(api) {
           api.resourceGesture?.(q,'gather');api.toast('I cooked the fish. It’s in my bag.');return true;
         }
         if(cooked==='full'){api.toast('Make room in the bag for the cooked fish first.');return true;}
+        const mushrooms=prepareMushrooms(story);
+        if(mushrooms==='cooked'){
+          ui.pickup(COOKED_MUSHROOMS.id,COOKED_MUSHROOMS.def,1);story.flag('meal');dirty=true;
+          api.resourceGesture?.(q,'gather');api.toast('The mushrooms are cooked. I put them in my bag.');return true;
+        }
+        if(mushrooms==='full'){api.toast('Make room in the bag for the cooked mushrooms first.');return true;}
+
         const food=s.bag.find(it=>(story.itemDef(it).use?.food||0)>(story.itemDef(it).use?.water||0));
         if(!food){api.toast('I need some food first. The operators kept supplies in the maintenance depot.');return true;}
         if(game.use(food.id)){story.flag('meal');dirty=true;}

@@ -7,6 +7,7 @@ const S = (k, x, z, r) => P(k, x, z, { solid: [r, r] });           // standing, 
 const W = (k, x, z, y) => P(k, x, z, { y, layer: 'wallart' });     // fixed to a wall
 const T = (k, x, z, y) => P(k, x, z, { y, top: 1 });               // on a table, desk or shelf
 export const FURN = {
+  rain_cabin: [],
   // The painted cottage table already includes two cups and a plate.
   cottage: [
     W('lamp_wall_back_on', -2.8, -5.4, 3.05),

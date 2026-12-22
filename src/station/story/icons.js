@@ -1,4 +1,5 @@
 import { hasArt, ART_OPTIONAL, KIND_ICON, kindOf } from './items.js';
+import { FORAGE_ART_IDS, forageIcon } from '../forage_art.js';
 // ===== PIXEL ICONS — Variable-size bitmaps drawn to small canvases, scaled up with hard edges.
 const C = { h:'#fff2c8', a:'#e9b563', l:'#b57341', s:'#663d32', t:'#31505a', f:'#539589', p:'#bed491', v:'#a78966', m:'#a74237', o: '#05060a', w: '#f1e4bd', g: '#d9a441', d: '#8a6a34', b: '#6f9fb5', n: '#7fb86a', r: '#c8604f' };
 const BITS = {
@@ -137,6 +138,11 @@ function crop(im,id) {
 export function loadArt(id) {
   if (!hasArt(id)) { if (!ART_OPTIONAL.includes(id) && !warned.has(id)) { warned.add(id); console.warn('[icons] no art for item "' + id + '"; using the category icon'); } return Promise.resolve(null); }
   if (art[id]) return art[id].p;
+  if(FORAGE_ART_IDS.includes(id)){
+    const url=forageIcon(id).toDataURL();art[id]={url,p:Promise.resolve(url)};
+    return art[id].p;
+  }
+
   const rec = art[id] = { url: null };
   rec.p = new Promise(res => {
     const im = new Image();
@@ -148,6 +154,6 @@ export function loadArt(id) {
 }
 // one image tag for an item, used everywhere: the art when it is ready, the category icon until then (or when there is none)
 export function itemIcon(id, def, cls = '') {
-  const url = art[id]?.url; if (!url) loadArt(id);
+  let url = art[id]?.url; if (!url) { loadArt(id); url=art[id]?.url; }
   return url ? `<img class="ico ${cls}" src="${url}" alt="">` : `<img class="ico px ${cls}" src="${iconUrl(KIND_ICON[kindOf(def)])}" alt="">`;
 }

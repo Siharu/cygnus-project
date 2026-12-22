@@ -91,6 +91,7 @@ export function buildSilvanLandmarks(ctx) {
   const { T, grp, OX, OZ, PX, PZ, trailAtX, riverD, FOB, put, rock, addPlaced, spots } = ctx;
   const animated = [];
   const zones = [];
+  let camp=null, fire=null, fireUntil=-1, lastT=0;
 
   const mkMat = (hex, extra = {}) => new T.MeshLambertMaterial(Object.assign({ color: hex }, extra));
   const mConcrete = mkMat(0x7c807b);
@@ -157,20 +158,46 @@ export function buildSilvanLandmarks(ctx) {
       ash.position.set(1.1, 0.025, 0.55);
       g.add(ash);
 
-      const pole1 = new T.Mesh(new T.CylinderGeometry(0.04, 0.045, 1.35, 6), mWoodWet);
-      pole1.position.set(-1.35, 0.65, -0.75);
-      const pole2 = new T.Mesh(new T.CylinderGeometry(0.04, 0.045, 1.15, 6), mWoodWet);
-      pole2.position.set(0.15, 0.55, -1.55);
-      const tarp = new T.Mesh(new T.PlaneGeometry(1.85, 1.35, 4, 3), mTarp);
-      tarp.position.set(-0.62, 0.82, -1.15);
-      tarp.rotation.set(-1.18, 0.32, 0.22);
-      g.add(pole1, pole2, tarp);
+      // Canvas high enough to sit under; its leeward edge is open to the creek.
+      const cx=-1.40,cz=-1.62,rx=1.3,rz=1.02;
+      for(const dx of [-rx,rx])for(const dz of [-rz,rz]){
+        const h=dz<0?1.9:1.58;
+        const pole=new T.Mesh(new T.CylinderGeometry(.036,.049,h,6),mWoodWet);
+        pole.position.set(cx+dx,h*.5,cz+dz);g.add(pole);
+      }
+      const tarp = new T.Mesh(new T.PlaneGeometry(rx*2.14,rz*2.14,4,3), mTarp);
+      tarp.position.set(cx,1.72,cz);
+      tarp.rotation.x=-Math.PI/2-.15;
+      g.add(tarp);
       animated.push({ mesh: tarp, kind: 'tarp', baseY: tarp.position.y, baseRotZ: tarp.rotation.z });
-
-      const cot = new T.Mesh(new T.BoxGeometry(0.95, 0.1, 0.42), mAlum);
-      cot.position.set(-1.0, 0.07, 0.75);
-      cot.rotation.y = 0.5;
+      const cot = new T.Mesh(new T.BoxGeometry(.75,.14,1.40), mAlum);
+      cot.position.set(cx-.4,.16,cz);
       g.add(cot);
+      const wetCanvas=mkMat(0x5d6253);
+      const blanket=new T.Mesh(new T.BoxGeometry(.66,.07,1.02),wetCanvas);
+      blanket.position.set(cx-.39,.26,cz+.06);g.add(blanket);
+      for(let i=0;i<7;i++){
+        const wood=new T.Mesh(new T.CylinderGeometry(.056,.069,.48,5),mWood);
+        wood.rotation.z=Math.PI/2;wood.rotation.y=(i%3-.9)*.17;
+        wood.position.set(cx+.46+Math.floor(i/4)*.11,.06+(i%3)*.052,cz-.56+(i%4)*.12);
+        g.add(wood);
+      }
+      // Ash-ring stones and a brief low ember glow after a real cook.
+      for(let i=0;i<9;i++){
+        const a=i*Math.PI*2/9,o=new T.Mesh(new T.IcosahedronGeometry(.094+(i%3)*.013,0),mStone);
+        o.position.set(1.1+.64*Math.cos(a),.076,.55+.64*Math.sin(a));o.scale.set(1.4,.68,.88);g.add(o);
+      }
+      const coal=new T.Mesh(new T.IcosahedronGeometry(.17,0),new T.MeshBasicMaterial({color:0xbc4d22}));
+      coal.position.set(1.1,.065,.55);coal.scale.set(1.4,.28,.9);coal.visible=false;g.add(coal);
+      const glow=new T.PointLight(0xe98a4e,0,4.3,2);
+      glow.position.set(1.1,.29,.55);g.add(glow);fire={coal,glow};
+      const scale=g.scale.x;
+      camp={x:wx+cx*scale,z:wz+cz*scale,rx:rx*scale,rz:rz*scale};
+      FOB.push(
+        {x:camp.x,z:camp.z,n:'Rest under the tarp',kind:'resource',t:'resource',resource:'camp_rest'},
+        {x:wx+(cx+.54)*scale,z:wz+(cz-.62)*scale,n:'Gather dry kindling',kind:'resource',t:'resource',resource:'camp_wood'},
+        {x:wx+1.1*scale,z:wz+.55*scale,n:'Cook over the fire',kind:'resource',t:'resource',resource:'camp_cook'},
+      );
 
       rock('rok_08', lx - 2.1, lz - 0.6, 0.022, { sh: 0.2 });
       rock('rok_09', lx + 1.9, lz - 0.9, 0.02, { sh: 0.2 });
@@ -245,6 +272,8 @@ export function buildSilvanLandmarks(ctx) {
   }
 
   function update(t, windStrength = 0.35) {
+    lastT=t;
+    if(fire){const k=Math.max(0,Math.min(1,(fireUntil-t)/5));fire.coal.visible=k>0;fire.glow.intensity=k*(.63+.10*Math.sin(t*17)+.08*Math.sin(t*31));}
     const w = 0.35 + Math.min(1.4, Math.max(0, windStrength));
     for (const a of animated) {
       if (a.kind === 'tarp') {
@@ -257,5 +286,5 @@ export function buildSilvanLandmarks(ctx) {
     }
   }
 
-  return { zones, update };
+  return { zones, update, campAt:(x,z)=>!!camp&&Math.abs(x-camp.x)<camp.rx&&Math.abs(z-camp.z)<camp.rz, lightCampfire(){fireUntil=lastT+24;} };
 }

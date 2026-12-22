@@ -71,3 +71,45 @@ export function createFishing() {
     reel(){if(!cast)return 'idle';if(!cast.bitten)return 'wait';cast=null;return 'reel';},
   };
 }
+
+// Each patch has a fixed location and a finite yield until its own regrowth date.
+// Only the last successful harvest day is saved, so a full bag or map reload is harmless.
+export const FORAGE_TYPES = Object.freeze({
+  berry:{label:'Wild berries',id:'silvan_berries',days:2,def:{n:'Wild berries',cat:'Supplies',d:'A small harvest of the familiar berries that grow in Silvan.',use:{food:.09,water:0}}},
+  fruit:{label:'Wild orchard fruit',id:'silvan_fruit',days:4,def:{n:'Wild orchard fruit',cat:'Supplies',d:'A ripe fruit gathered from the old orchard growth.',use:{food:.15,water:0}}},
+  mushroom:{label:'Edible woodland mushrooms',id:'silvan_mushrooms',days:3,def:{n:'Woodland mushrooms',cat:'Supplies',d:'The Drifter recognizes these from field experience. Cook before eating.'}},
+});
+export const COOKED_MUSHROOMS={id:'silvan_cooked_mushrooms',def:{n:'Cooked mushrooms',cat:'Supplies',d:'A small hot meal prepared from Silvan’s known edible mushrooms.',use:{food:.16,water:0}}};
+export const FORAGE_SITES=Object.freeze([
+  {id:'berry-west',type:'berry',anchorX:-101},
+  {id:'fruit-bank',type:'fruit',anchorX:-85},
+  {id:'caps-west',type:'mushroom',anchorX:-40},
+  {id:'berry-mid',type:'berry',anchorX:-11},
+  {id:'fruit-pool',type:'fruit',anchorX:19},
+  {id:'caps-east',type:'mushroom',anchorX:52},
+  {id:'berry-east',type:'berry',anchorX:83},
+  {id:'caps-far',type:'mushroom',anchorX:104},
+]);
+export function forageType(id){return FORAGE_TYPES[FORAGE_SITES.find(s=>s.id===id)?.type]||null;}
+export function forageWait(s,id,day) {
+  const type=forageType(id); if(!type)return Infinity;
+  const now=Math.max(0,Math.floor(day)||0), last=s.flags['forage:'+id];
+  if(!Number.isFinite(last))return 0;
+  return Math.max(0,Math.max(0,Math.floor(last))+type.days-now);
+}
+export function claimForage(s,id,day,add){
+  const type=forageType(id),wait=forageWait(s,id,day);
+  if(!type)return {status:'unknown'};
+  if(wait)return {status:'empty',wait};
+  if(!add(type.id,type.def))return {status:'full'};
+  s.flags['forage:'+id]=Math.max(0,Math.floor(day)||0);
+  return {status:'taken',id:type.id,def:type.def,wait:type.days};
+}
+export function prepareMushrooms(story){
+  const raw=FORAGE_TYPES.mushroom.id;
+  if(!story.S.bag.some(it=>it.id===raw))return 'no-mushrooms';
+  if(!story.removeItem(raw))return 'no-mushrooms';
+  if(story.addItem(COOKED_MUSHROOMS.id,COOKED_MUSHROOMS.def))return 'cooked';
+  story.addItem(raw,FORAGE_TYPES.mushroom.def);
+  return 'full';
+}

@@ -338,6 +338,8 @@ export const SUBJECTS = {
   'animal-bird': { kind: 'animal', title: 'A bird close by', text: 'A small bird on the ground near me. I stopped and watched it.', status: 'observed', location: null },
   'animal-squirrel': { kind: 'animal', title: 'A squirrel', text: 'A squirrel on the ground ahead of me, moving in short runs.', status: 'observed', location: null },
   'animal-frog': { kind: 'animal', title: 'A frog', text: 'A frog sitting still at the edge of the water.', status: 'observed', location: null },
+  'animal-fox': { kind: 'animal', title: 'A fox in Silvan', text: 'A russet fox at the edge of the brush. It stopped and looked in my direction. I let it be.', status: 'observed', location: 'silvan' },
+  'animal-hare': { kind: 'animal', title: 'A hare in Silvan', text: 'A hare among the ferns, ears held high. It was easy to miss against the forest floor.', status: 'observed', location: 'silvan' },
   'sight-figure': { kind: 'person', title: 'A man in the street', text: 'One man, alone in the street ahead of me.', status: 'observed', location: 'city', threads: ['m3', 'm2'] },
 };
 

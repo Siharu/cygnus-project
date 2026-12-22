@@ -11,6 +11,9 @@ import { groundUniforms } from '../env/ground_air.js';
 // Tweakables are at the top of buildForest(): river shape (zc/hw), bridge x targets, densities.
 
 import { buildSilvanLandmarks, resolveAllSilvanLandmarkSpots } from './silvan_landmarks.js';
+import { routeClear, woodlandRoute } from './woodland.js';
+import { resolveForageSites, fruitingMap, mushroomPatch } from './forage_art.js';
+import { forageType, forageWait } from './story/resources.js';
 
 export const OX = 1000, OZ = 0;
 
@@ -115,6 +118,10 @@ export async function buildForest(ctx, progress) {
   const microSpots = resolveAllSilvanLandmarkSpots({ px: PX - 5, pz: PZ - 4, trailAtX, riverD });
   const nearMicro = (x, z, r = 7.8) => microSpots.some(s => Math.hypot(x - s.lx, z - s.lz) < r || Math.hypot(x - (s.lx + 5.5), z - (s.lz + 5.5)) < 8.5);
   for (const s of microSpots) addPlaced(s.lx, s.lz, 5.2);
+  // Reserve little harvest clearings beside the actual trail before planting the forest.
+  const forageSites=resolveForageSites({px:PX,pz:PZ,trailAtX,trailD,riverD,riverCenter:zc,avoid:(x,z)=>nearMicro(x,z,9)||Math.hypot(x-CAIRN.x,z-CAIRN.z)<8||onDeck(x,z,2)});
+  for(const s of forageSites){addPlaced(s.lx,s.lz,2.5);addPlaced(s.ix,s.iz,1.5);}
+
 
   // trees (dense woods, thinner glades, tight wall outside the walk bounds)
   { let n = 0;
@@ -206,6 +213,22 @@ export async function buildForest(ctx, progress) {
     const q={x:OX+x,z:OZ+z,n:'Fishing spot',kind:'resource',resource:'fish',t:'resource'};
     FOB.push(q);
     return {x:OX+x,z:OZ+z,endZ:OZ+zc(x)+side*hw(x)*.50/cs(x)};
+  });
+
+  // Forage patches use native forest sprites and one small pixel cluster per harvest.
+  // The interaction point is on the walkable side of the plant, facing the trail.
+  const foragePlants=forageSites.map((f,i)=>{
+    const q={x:OX+f.ix,z:OZ+f.iz,n:forageType(f.id).label,kind:'resource',resource:'forage',forageId:f.id,t:'resource'};
+    FOB.push(q);
+    if(f.type==='mushroom'){
+      put('fol_fern_clump',f.lx+1.1,f.lz+f.side*.65,1.65,{sp:.9});
+      return {f,q,sprite:null,ripe:true};
+    }
+    const key=f.type==='fruit'?'fol_young_tree':'fol_low_wide_bush';
+    const sprite=put(key,f.lx,f.lz,f.type==='fruit'?4.3:2.2,{r:.45,sp:1.2,sh:.23,sa:.4});
+    const bare=sprite.material.map,ripeMap=fruitingMap(T,bare,f.type,0xD1F7+i*37);
+    sprite.material.map=ripeMap;
+    return {f,q,sprite,bare,ripeMap,ripe:true};
   });
 
   // ---------- trail markers: a small amber lamp every few paces, from the cairn to the wet road ----------
@@ -301,6 +324,9 @@ export async function buildForest(ctx, progress) {
 
   // ---------- scene objects ----------
   const grp = new T.Group(); sc.add(grp);
+  for(const p of foragePlants)if(p.f.type==='mushroom'){
+    p.sprite=mushroomPatch(T);p.sprite.position.set(OX+p.f.lx,.025,OZ+p.f.lz);grp.add(p.sprite);
+  }
   // Weathered bank rods with a fine leader into the shallows (no synthetic markers).
   const rodMat=new T.MeshStandardMaterial({color:0x524c37,roughness:.88});
   const lineMat=new T.LineBasicMaterial({color:0xa0a69d,transparent:true,opacity:.73});
@@ -433,7 +459,7 @@ void main(){
   const habitat = (() => {
     const r = mulberry(0xC817), q = (a, b) => a + r() * (b - a);
     const open = (x, z) => riverD(x, z) > .8 && !circ.some(c => Math.hypot(c.x - OX - x, c.z - OZ - z) < c.r + .4);
-    const H = { frogs: [], birds: [], squirrels: [], moths: lamps, eyes: [], fish: [], river: { zc, hw, ox: OX }, elev: (x, z) => api.elev(x, z) };
+    const H = { frogs: [], birds: [], squirrels: [], foxes: [], hares: [], moths: lamps, eyes: [], fish: [], river: { zc, hw, ox: OX }, elev: (x, z) => api.elev(x, z) };
     for (let x = -PX + 3; x < PX - 3; x += q(2.6, 5)) {              // frogs on both banks, with a spot in the water to dive to
       const s = r() < .5 ? -1 : 1, h = hw(x), z = zc(x) + s * (h + q(.3, 1.1)) / cs(x), wz = zc(x) + s * h * .6;
       if (!onDeck(x, z, 1.5) && riverD(x, z) > .1) H.frogs.push({ x: OX + x, z: OZ + z, wx: OX + x + q(-.6, .6), wz: OZ + wz });
@@ -441,9 +467,27 @@ void main(){
     for (let x = -100; x < PX - 8; x += q(11, 18)) {                 // flocks on the trail
       const [tx, tz] = trailAtX(x); if (open(tx, tz)) H.birds.push({ x: OX + tx, z: OZ + tz, n: 3 + (r() * 3 | 0) });
     }
+    // Keep wildlife's own random stream separate from scenery and the existing
+    // frogs/fish/bird placement. Route samples exclude wet banks and trunks.
+    const wildRng=mulberry(0x75f01a);
+    const safe=(x,z)=>Math.abs(x)<PX-2&&Math.abs(z)<PZ-2&&open(x,z);
+    const worldRoute=route=>route.map(([x,z])=>[OX+x,OZ+z]);
     for (let x = -104; x < PX - 8; x += q(10, 17)) {                 // squirrels cross the trail
-      const [tx, tz] = trailAtX(x), a = tz - 3.6, b = tz + 3.6;
-      if (riverD(tx, a) > .8 && riverD(tx, b) > .8) H.squirrels.push({ ax: OX + tx - 1, az: OZ + a, bx: OX + tx + 1, bz: OZ + b });
+      const [tx,tz]=trailAtX(x), a=[tx-1,tz-3.6],b=[tx+1,tz+3.6];
+      const route=routeClear(a,b,safe)?[a,b]:woodlandRoute(tx,tz,safe,wildRng,6.6);
+      if(route){const [a,b]=worldRoute(route);H.squirrels.push({ax:a[0],az:a[1],bx:b[0],bz:b[1]})}
+    }
+    // Sparse fox territories and more frequent hare crossings: never threats,
+    // always a retreat route into the same bank, a few paces from the trail.
+    for(const x of [-97,-35,28,91]){
+      const [tx,tz]=trailAtX(x);
+      const route=woodlandRoute(tx,tz,safe,wildRng,10.8);
+      if(route)H.foxes.push(worldRoute(route));
+    }
+    for(const x of [-108,-78,-48,-18,15,45,74,103]){
+      const [tx,tz]=trailAtX(x);
+      const route=woodlandRoute(tx,tz,safe,wildRng,7);
+      if(route)H.hares.push(worldRoute(route));
     }
     for (let k = 0; k < 3000 && H.eyes.length < 26; k++) {
       const x = q(-PX, PX), z = q(-PZ, PZ), d = trailD(x, z);
@@ -477,7 +521,17 @@ void main(){
     elev(x, z) { const b = onDeck(x - OX, z - OZ); if (!b) return 0; const [, v] = bridgeFrame(b, x - OX, z - OZ); return .3 * Math.min(1, Math.max(0, (b.half + 1.2 - Math.abs(v)) / 1.2)); },
     riverDist: (x, z) => Math.max(0, riverD(x - OX, z - OZ)),
     landmarkZones: microLandmarks.zones,
-    update(t, tod = null) {
+    campAt: microLandmarks.campAt, lightCampfire: microLandmarks.lightCampfire,
+    forageSites: foragePlants.map(p=>({id:p.f.id,type:p.f.type,x:p.q.x,z:p.q.z,plantX:OX+p.f.lx,plantZ:OZ+p.f.lz})),
+    update(t, tod = null, story = null) {
+      for(const p of foragePlants){
+        const ripe=!story||!forageWait(story,p.f.id,tod?.day||0);
+        if(p.f.type==='mushroom'){
+          p.sprite.visible=ripe;p.sprite.material.color.setScalar(.43+.57*(tod?.daylight??1));
+        }else if(ripe!==p.ripe)p.sprite.material.map=ripe?p.ripeMap:p.bare;
+        p.ripe=ripe;
+      }
+
       wu.time.value = t;
       const lampK = tod ? tod.lampFactor : 1;
       wu.uDay.value = tod ? tod.daylight : 0;

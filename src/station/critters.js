@@ -5,6 +5,7 @@
 // react naturally to rain, wind gusts, lightning flashes, the Drifter, and nearby companions.
 
 import { butterflyActivity } from '../env/climate.js';
+import { WOODLAND_ART, WOODLAND_SPEC, woodlandActor, stepWoodland } from './woodland.js';
 const PAL = {
   k: '#0a0a18', g: '#6f9a4a', G: '#466b34', y: '#c9c27a', w: '#f1ead2', b: '#8a6a48', B: '#5b4430',
   c: '#d8c3a0', o: '#d9903f', r: '#a9633a', R: '#74412a', m: '#d9d3bd', M: '#9c9782', s: '#a9c0bc', S: '#5f7c7e', e: '#ffd980',
@@ -43,6 +44,7 @@ const ART = {
     ['.....kkk....', 'kk.kkSSSkk..', 'kSkSssssswk.', 'kSSssssssssk', 'kk.kksssskk.', '.....kkkk...'],
   ],
   eyes: [['ee.....ee', 'ee.....ee']],
+  ...WOODLAND_ART,
 };
 const PX = { butterfly:.062, frog: .08, bird: .085, squirrel: .09, moth: .064, fish: .1, eyes: .066 };
 // World size [w, h] for Blender HD-2D sprite sheets (faithful to real animal proportions in world units)
@@ -52,6 +54,8 @@ const HD_SPEC = {
   squirrel: { n: 5, cw: 72, ch: 60, w: 1.24, h: 1.03, sh: .68 },
   moth:     { n: 3, cw: 36, ch: 36, w: .44,  h: .44, sh: 0 },
   fish:     { n: 3, cw: 64, ch: 44, w: 1.18, h: .81, sh: 0 },
+  fox:      { n: 5, cw: 84, ch: 54, ...WOODLAND_SPEC.fox },
+  hare:     { n: 5, cw: 64, ch: 60, ...WOODLAND_SPEC.hare },
 };
 
 const SHEET_CACHE = {};
@@ -121,7 +125,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
   }
 
   const make = (kind, opts = {}) => {
-    const rows = ART[kind][0], sp = isHD[kind] && HD_SPEC[kind];
+    const rows = ART[kind][0], sp = WOODLAND_SPEC[kind] || (isHD[kind] && HD_SPEC[kind]);
     const m = new T.SpriteMaterial(Object.assign({ map: TEX[kind][0][0], alphaTest: .35, transparent: false, fog: true }, opts));
     const s = new T.Sprite(m);
     s.scale.set(sp ? sp.w : rows[0].length * PX[kind], sp ? sp.h : rows.length * PX[kind], 1);
@@ -137,7 +141,7 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
   const faces = (dx, dz) => (dx - dz) < 0;
 
   const add = (kind, o, opts) => {
-    const shR = HD_SPEC[kind]?.sh || 0;
+    const shR = (WOODLAND_SPEC[kind] || HD_SPEC[kind])?.sh || 0;
     let sh = null;
     if (shR > 0 && !o.abs) {
       sh = new T.Mesh(cshGeo, new T.MeshBasicMaterial({ map: cshTex, transparent: true, opacity: .7, depthWrite: false, fog: true }));
@@ -153,6 +157,8 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
   (H.birds || []).forEach((b, flock) => { for (let i = 0; i < b.n; i++) { const x = b.x + rand(-1.8, 1.8), z = b.z + rand(-1.2, 1.2); add('bird', { x, z, hx: x, hz: z, flock, state: 'peck', left: Math.random() < .5, next: rand(.4, 2), hopT: 0, hx0: x, hz0: z, tx: x, tz: z, k: 0 }); } });
   (H.perches || []).forEach((p, i) => add('bird', { x: p.x, z: p.z, y: p.y, hx: p.x, hz: p.z, hy: p.y, gx: p.gx, gz: p.gz, sr: p.sr, abs: true, home: 'perch', flock: 'r' + (p.g || i), state: 'perch', left: Math.random() < .5, next: rand(.6, 4), k: 0 }));
   for (const q of H.squirrels || []) add('squirrel', { x: q.ax, z: q.az, ends: [[q.ax, q.az], [q.bx, q.bz]], at: 0, state: 'sit', left: false, next: rand(2, 9), alertT: 0, k: 0 });
+  for (const route of H.foxes || []) add('fox', woodlandActor('fox',route));
+  for (const route of H.hares || []) add('hare', woodlandActor('hare',route));
   // Use existing habitat points and stable phases. No per-frame spawning.
   for(const [i,b] of (H.birds||[]).slice(0,8).entries()){
     for(let j=0;j<2;j++)add('butterfly',{x:b.x,z:b.z,hx:b.x,hz:b.z,a:i*2.41+j*3.14,scatter:0,gate:.09+.18*j});
@@ -192,7 +198,15 @@ export function createCritters({ T, sc, habitat: H, sfx = () => {} }) {
   };
 
   // ---------- behaviours ----------
+  const mammal = (c,dt,e,d) => {
+    const result=stepWoodland(c,dt,e,nearestThreat(c,e,d));
+    if(result.rustle)sfx('rustle',vol(c,e.P,18)*.55);
+    if(result.visible)frame(c,result.frame,c.left);
+    return result.visible;
+  };
   const STEP = {
+    fox:mammal,
+    hare:mammal,
     frog(c, dt, e, d) {
       const th = nearestThreat(c, e, d);
       if (c.state == 'gone') { c.gone -= dt; if (c.gone <= 0 && dist({ x: c.hx, z: c.hz }, e.P.x, e.P.z) > 24) { c.x = c.hx; c.z = c.hz; c.y = 0; c.state = 'sit'; } return false; }

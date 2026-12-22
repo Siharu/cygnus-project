@@ -149,8 +149,8 @@ export function computeExposure(env, ctx = null, out = null) {
   const px = c.player && Number.isFinite(c.player.x) ? c.player.x : 0;
   const pz = c.player && Number.isFinite(c.player.z) ? c.player.z : 0;
   const roof = sampleRoofZones(mapEnv, px, pz, _roofOut);
-  const roofFactor = roof.factor;
-  const lee = sampleWindShelter(mapEnv, px, pz);
+  const roofFactor = Math.max(roof.factor, clamp01(c.localShelter?.roof || 0));
+  const lee = Math.max(sampleWindShelter(mapEnv, px, pz), clamp01(c.localShelter?.lee || 0));
 
   const airCold = ambientAirCold(env);
   const effWind = windSpeed * (1 - lee) * (1 - roofFactor * 0.30) * (1 + gust * 0.15);

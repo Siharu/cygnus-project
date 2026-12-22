@@ -6,6 +6,7 @@ import { disrupted } from './ghuul.js';
 import { createImpact, IMPACT_GLSL } from './impact.js';
 import { loadDepot } from './depot.js';
 import { buildCottage } from './cottage.js';
+import { CABIN } from './rain_cabin.js';
 import { inQuarters } from './interiors_hub_layout.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
@@ -454,14 +455,14 @@ const EXP_FX=createBreathPuff({T,sc});
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
 createCompanion({T,sc,pmat}).then(c=>{SHU=c}).catch(e=>console.warn('companion',e)).then(()=>createBimo({T,sc,pmat})).then(c=>{if(c)BIMO=c}).catch(e=>console.warn('Bimo scout dog',e)); // one after the other: ~350 frames at once is a lot for a phone
-const shuElev=(x,z)=>MAP==1&&FST?FST.elev(x,z):hill()?hill().elev(x,z):0;
+const shuElev=(x,z)=>IN<0?(MAP==1&&FST?FST.elev(x,z):hill()?hill().elev(x,z):0):0;
 function shuClamp(o){ // same walk limits as the player: current room, Silvan / city bounds, or the station
  if(IN>=0){o.x=Math.max(IX-IRX,Math.min(IX+IRX,o.x));o.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,o.z))}
  else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,.28)}
  else{o.x=Math.max(-BOUND,Math.min(BOUND,o.x));o.z=Math.max(-BOUND,Math.min(BOUND,o.z))}}
 function col(o,r){for(const s of sol){const dx=o.x-s.x,dz=o.z-s.z,hx=s.rx+r,hz=s.rz+r;if(Math.abs(dx)<hx&&Math.abs(dz)<hz){const px=hx-Math.abs(dx),pz=hz-Math.abs(dz);if(px<pz)o.x+=dx<0?-px:px;else o.z+=dz<0?-pz:pz}}
  for(const c of circ){const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m){if(d===0)o.x+=m;else{o.x+=dx/d*(m-d);o.z+=dz/d*(m-d)}}}
- if(MAP==1&&FST)FST.col(o,r);if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,r)}
+ if(MAP==1&&FST)FST.col(o,r);if(IN<0&&hill())hill().col(o,r);if(MAP===7&&IN<0)EXBASE?.col(o,r)}
 // colliders for trees etc. were pushed via circ in place(); building footprints in sol
 // ---------- 4c. bake ground, lights, glows ----------
 await new Promise(r=>requestAnimationFrame(r));
@@ -623,10 +624,11 @@ function lg(tab){open='l';const p=$('pn');p.classList.remove('hide');p.classList
  p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div>'}
 window.__lg=lg;
 // ---- vitals: food & water drain slowly; supplies in the station restore them (one use each)
-function eat(q){const p=q.p,key=p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
+function eat(q){const p=q.p,key=q.takeKey||p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
  if(!had&&!G.take(Object.assign({key},p)))return;if(had)toast('Nothing left here.');
  if(!had)gesture(q,p.y>0?'reach':'gather');
  if(q.take)q.take();else{INT.take(p.id);IOB.splice(IOB.indexOf(q),1)}near=null}
+const CAMP_SHELTER={roof:.94,lee:.55};
 const isFainted=()=>clock<(P.faintUntil||0);
 const worldClockRuns=()=>st===1&&!open&&!G.open&&!busy&&!CINE&&!isFainted();
 function survivalClock(hours,hourChanged){
@@ -1042,16 +1044,24 @@ async function goB(id,q){if(busy)return;busy=true;fd.style.opacity=1;
  if(id)BI.preload(id);
  await sleep(380);
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
- const out=!id;
- if(out){const b0=BQ,bd=BDOOR[b0]||{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6};
+ const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin');
+ if(roadCabin){RR?.setVisible(out);view=out?1:0;dip=0;veil.style.opacity=0;P.resting=false;}
+ if(out){const b0=BQ,bd=BDOOR[b0]||(b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
   BI.hide();BQ=null;IN=-1;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
   P.x=bd.x;P.z=bd.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Back outside.')}
  else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
   IOB=L.io.filter(e=>{
+   if(e.t==='c'&&e.propId&&G?.story.S.taken.includes(e.takeKey||e.p.id+'@'+Math.round(IX+e.dx)+','+Math.round(IZ+e.dz))){BI.hideProp(id,e.propId);return false;}
    if(e.t=='tool'&&G?.story.S.taken.includes('tool:'+e.id)){if(e.propId)BI.hideProp(id,e.propId);return false}
    if(e.t=='pry'&&G?.story.S.flags['pry:'+e.pryId]){BI.swapProp(id,e.pryId,'crate_wood_open');return false}
    return true;
-  }).map(e=>Object.assign({x:IX+e.dx,z:IZ+e.dz},e)).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
+  }).map(e=>{
+    const q=Object.assign({x:IX+e.dx,z:IZ+e.dz},e);
+    if(e.t==='c'&&e.propId)q.take=()=>{BI.hideProp(id,e.propId);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1);};
+    if(e.cabinAction==='rest')q.fn=()=>{P.resting=true;toast('Dry shelter. I can rest here without the rain.');};
+    if(e.cabinAction==='note')q.fn=()=>{const line='Rainfall tallies and a few names. The final space beside the lamp check is blank.';G.story.record({id:'rain-cabin-log',title:'Rain Road shelter log',text:line,cat:'Field notes'});toast(line);};
+    return q;
+  }).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
   P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=IX-ICX;cp.z=IZ-ICZ;
   const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name)}
  updateDrifterLight();
@@ -1071,6 +1081,7 @@ function destinations(){
  // Silvan's landmarks are listed once the forest has been visited; before that only its trail marker
  out.push({id:'silvan',group:'SILVAN',name:'Silvan trail marker',map:1,x:FST&&FST.cairn.x,z:FST&&FST.cairn.z});
  FOB.forEach((q,i)=>{if(!q.t||q.to==5)out.push({id:'f'+i,group:'SILVAN',name:q.to==5?'Wet road (way on)':q.n,map:1,x:q.x,z:q.z})});
+ if(RR)out.push({id:'rainCabin',group:'RAIN ROAD',name:'Lit road shelter',map:5,...CABIN.entrance});
  if(!G||G.story.placeState('city')=='unknown')return out;
  out.push({id:'city',group:'???',name:'??? city limits',map:2,x:CITY&&CITY.sign.x,z:CITY&&CITY.sign.z});
  if(CITY)CITY.notes.forEach((q,i)=>{if(i)out.push({id:'c'+i,group:'???',name:q.n,map:2,x:q.x,z:q.z})});
@@ -1083,7 +1094,8 @@ function route(id){
  if(w.map==MAP)return{x:w.x,z:w.z,label:w.name,final:true};
  if(MAP==0)return w.map==2?via(CG.x,CG.z,'UNMARKED ROAD'):via(TH.x,TH.z,'SILVAN ENTRANCE');
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
- if(MAP==4){const q=FIELD.objects[w.map==1?1:0];return via(q.x,q.z,w.map==1?'FOREST TRAIL':'BACK TO STATION')}
+ if(MAP==4){const forest=w.map==1||w.map==5,q=FIELD.objects[forest?1:0];return via(q.x,q.z,forest?'FOREST TRAIL':'BACK TO STATION')}
+ if(MAP==1&&w.map==5){const q=FOB.find(e=>e.to===5);if(q)return via(q.x,q.z,'WET ROAD')}
  if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
@@ -1115,6 +1127,9 @@ const NAV=createCompass({T,cam,ctx:{turn:()=>MAP==3?180:0,list:destinations,rout
  panel:html=>{if(st!=1||busy)return false;closeP();open='w';const p=$('pn');p.classList.remove('hide','log');p.innerHTML=html;return true}}});
 // ---------- 7c. SECTION TRAVEL: station <-> forest / city behind a loading screen ----------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// The opaque section loader covers the entire canvas. Suspend world renders
+// during the expensive build, but let requestAnimationFrame yield for progress.
+let travelOccluded=false;
 const LD=(()=>{const d=document.createElement('div');d.id='ld';d.innerHTML='<small></small><h2></h2><div class="bar"><i></i></div><p></p>';document.body.appendChild(d);const q=s=>d.querySelector(s);
  return{show(t,s){q('h2').textContent=t;q('small').textContent=s;q('.bar i').style.width='0%';q('p').textContent='';d.classList.add('on')},
   set(p,m){q('.bar i').style.width=(p*100|0)+'%';if(m!=null)q('p').textContent=m},hide(){d.classList.remove('on')}}})();
@@ -1139,6 +1154,7 @@ async function travel(to){
  if(busy||st!=1||!G.canTravel(to))return;busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
+ travelOccluded=true;
  let swapped=false;
  try{
   if(to!=from){swapWorld(from,to);swapped=true}
@@ -1146,7 +1162,7 @@ async function travel(to){
   else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
-  else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
+  else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren,enterCabin:()=>{BDOOR.rain_cabin={x:CABIN.entrance.x+.48,z:CABIN.entrance.z};goB('rain_cabin');}},(p,m)=>LD.set(p,m))}
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
@@ -1159,10 +1175,11 @@ async function travel(to){
   cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
   if(to===3)CLIFF.haulUp(G.story.S.flags.escaped&&!G.story.S.flags.cityCall);
   G.arrived(from,to);
+  travelOccluded=false; // prime the new scene behind the still-opaque overlay
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
  }catch(e){console.error(e);if(swapped&&MAP===from){if((to==1&&!FST)||(to==2&&!CITY)){for(const s of SPR)sc.remove(s);for(const k in ARR)ARR[k].length=0} swapWorld(to,from)} // a half-built map is dropped, so a retry starts clean
- LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
+ travelOccluded=false;LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
  busy=false}
 window.__travel=travel;
 // ---------- 8. LOOP ----------
@@ -1280,7 +1297,7 @@ function anim(dt,t){
  TOD.update(worldClockRuns()?dt:0,WX);
  const newHour=TOD.day*24+TOD.hour;
  survivalClock(newHour-oldHour,Math.floor(newHour)!==Math.floor(oldHour));
- updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg});
+ updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg,localShelter:MAP===1&&outd&&FST?.campAt(P.x,P.z)?CAMP_SHELTER:null});
  updateGroundAir(T,st===1&&G.ui.screen!=='map'?dt:0,ENV,MAP);
  steps.update(st===1?dt:0,MAP,IN);
  IMOOD.compute(dt,t,ENV,P);
@@ -1297,7 +1314,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:view>0?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color);
+ INT.update(t,IMOOD);BI.update(t,IMOOD,G?.story.S.flags,P);if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color);if(MAP==7&&EXBASE)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color);
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1380,7 +1397,7 @@ function anim(dt,t){
  // camera: follow + headroom, frame the mast near the station
  const fz=sm(24,10,dm)*3.2/.816+BIAS;const tx=IN>=0?IX-ICX:P.x-fz,tz=IN>=0?IZ-ICZ:P.z-fz;cp.x+=(tx-cp.x)*Math.min(1,dt*4);cp.z+=(tz-cp.z)*Math.min(1,dt*4);
  if(!!hang!==wasHang){wasHang=!!hang;dip=1} // fade in on the new shot
- const wantView=lowCamera(MAP)?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
+ const wantView=lowCamera(MAP)&&IN<0?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
  if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
@@ -1571,7 +1588,7 @@ function anim(dt,t){
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
  state:()=>({started:st==1,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
- bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,
+ bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,exteriorPos:()=>BQ==='rain_cabin'?{map:5,...CABIN.entrance}:null,
  prompt(title,text,label,action){
   this.say(title,text);
   const row=document.createElement('div'),button=document.createElement('button');
@@ -1582,6 +1599,8 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  say:(n,text,shift)=>{closeP();open='s';const el=$('pn');el.classList.remove('hide','log');el.innerHTML='<div class="hd"><span></span><button id="wp-close" type="button">×</button></div><p></p>';el.querySelector('span').textContent=n.toUpperCase();el.querySelector('p').textContent=text;
  if(shift){const art=picture(shift).c;art.className='shift-item';el.querySelector('p').before(art)}
  $('wp-close').onclick=closeP},
+ campRest:()=>{if(MAP!==1||!FST?.campAt(P.x,P.z)||isFainted())return false;P.resting=true;P.vx=P.vz=0;return true;},
+ campFire:()=>FST?.lightCampfire(),
  resourceGesture:(q,action)=>gesture(q,action),
  consume:action=>{
    gesture(P,action);
@@ -1605,7 +1624,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  },
  photographRecord,
  dogDistance:(x=P.x,z=P.z)=>BIMO ? Math.hypot(x-BIMO.state.x,z-BIMO.state.z) : Infinity,
- cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=7;for(const a of c){if((a.kind!='bird'&&a.kind!='squirrel'&&a.kind!='frog')||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z);if(d<b){b=d;k=a.kind}}return k},boxes:sol,
+ cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=Infinity;for(const a of c){if(!['bird','squirrel','frog','fox','hare'].includes(a.kind)||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z),range=a.kind==='fox'||a.kind==='hare'?9:7,score=d+(G.story.S.notes.some(n=>n.id==='animal-'+a.kind)?20:0);if(d<range&&score<b){b=score;k=a.kind}}return k},boxes:sol,
  audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1}
   const now=AC?AC.currentTime:0;
   if(aud.mg)aud.mg.gain.setTargetAtTime(muted?0:VOL,now,.03);
@@ -1634,13 +1653,13 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){approach=motion=null;crouch=0;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map)await travel(q.map);
-  if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
+  if(q.map===5&&q.room>=0){P.x=CABIN.entrance.x+.48;P.z=CABIN.entrance.z}else if(!q.map&&q.room>=0){P.x=EX.x;P.z=EX.z}else if(q.map!=3){P.x=q.x;P.z=q.z}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS}});
 installProgressMenu(G);
 // interaction prompt: sits at its usual spot unless that would cover the drifter; then it moves above his head, or below his feet
 const _pf=new T.Vector3(),_ph=new T.Vector3();let prMode=0;
 function placePr(){const el=$('pr');if(!el.textContent){return}const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.scrollWidth;
- _pf.set(P.x,0,P.z).project(cam);_ph.set(P.x,PH,P.z).project(cam);
+ const py=IN<0&&hill()?hill().elev(P.x,P.z):0;_pf.set(P.x,py,P.z).project(cam);_ph.set(P.x,py+PH,P.z).project(cam);
  const fx=(_pf.x*.5+.5)*W,fy=(1-(_pf.y*.5+.5))*H,hy=(1-(_ph.y*.5+.5))*H,half=Math.max(18,Math.abs(fy-hy)*.35);
  const base=Math.max(H*.16,92),lo=8,hi=H-8,bx=Math.abs(fx-W/2)<w/2+half;
  const fits=(top)=>top>=lo&&top+h<=hi,hit=(top)=>bx&&top<fy+6&&top+h>hy-6;
@@ -1705,6 +1724,7 @@ function renderPuddleReflections(){
 // last stencil material drawn in a frame the next clear() cannot wipe the stencil. It then fills with 1s and every later shadow is rejected.
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
 function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
+ if(travelOccluded)return;
  if(busy||G.open||st!==1||CINE?.inFlight())impact.clear();
  const worldDt=impact.advance(dt);
  if(worldDt===0 && dt>0){

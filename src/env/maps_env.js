@@ -3,6 +3,8 @@
 // shelter zones, water, and sky compass yaw (ATMOSPHERE_PLAN.md §3.2).
 // Pure ES module (no Three.js dependency). Adding a new map = adding one entry here.
 
+import { CABIN, CABIN_ENV } from '../station/rain_cabin.js';
+
 export const VALID_CAMERAS = ['iso', 'persp'];
 export const VALID_BIOMES = ['meadow', 'forest', 'city', 'coast', 'road', 'station', 'cliff'];
 export const VALID_ROOF_KINDS = ['tin', 'wood', 'concrete', 'glass'];
@@ -340,15 +342,16 @@ export const MAP_ENV = {
       ],
       density: 0.9,
     },
-    // Roadside right-bank tree-wall wind shelter
+    // The lit hut's roof and porch provide a genuine dry refuge beyond the tree canopy.
     windShelter: [
       { box: { x0: 3985, x1: 4038, z0: 3890, z1: 4028 }, factor: 0.45 },
+      { box: CABIN.porch, factor: .72 },
     ],
-    // Overhanging canopy along the road (factor 0.38 matching air.shelter 0.62)
     roofZones: [
       { box: { x0: 3988, x1: 4038, z0: 3890, z1: 4028 }, kind: 'canopy', factor: 0.38 },
+      { box: CABIN.porch, kind:'overhang', factor:.94 },
     ],
-    interiors: [],
+    interiors: [CABIN_ENV],
     water: null,
     rainFloor: 0,
     groundWet: 0.85,

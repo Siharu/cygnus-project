@@ -32,7 +32,7 @@ export function effects(def) {
   return out;
 }
 // Fresh/cooked fish use a frame from the native river wildlife sprite, not a tinned food icon.
-export const hasArt = id => ART.includes(id) || id === 'raw_river_fish' || id === 'cooked_river_fish';
+export const hasArt = id => ART.includes(id) || id === 'raw_river_fish' || id === 'cooked_river_fish' || ['silvan_berries','silvan_fruit','silvan_mushrooms','silvan_cooked_mushrooms','camp_kindling'].includes(id);
 export const kindsPresent = (bag, defOf) => KINDS.filter(k => bag.some(i => kindOf(defOf(i)) === k));
 
 // ---------- pickup feed: a short queue of recent pickups, identical ones merged ----------

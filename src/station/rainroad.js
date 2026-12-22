@@ -3,7 +3,7 @@
 // treetops (you look out over it), and rises into a bank of old trees on the right whose crowns lean in over the asphalt.
 // Same low perspective shot as the meadow and the overlook: behind the drifter and a little above, looking up the road.
 //
-//   const RR = await buildRainRoad({ T, sc, IM, ren }, progress)
+//   const RR = await buildRainRoad({ T, sc, IM, ren, enterCabin = () => {} }, progress)
 //   RR.objects  .spawn  .bounds  .amb  .fog  .fogD  .air  .reset()
 //   RR.elev(x, z)                       ground height under an actor (player, Shu, Bimo)
 //   RR.pose(P, pos, tgt)                camera for this frame -> azimuth (always 0: looking north)
@@ -16,6 +16,7 @@ import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
+import { CABIN, buildRoadCabin, cabinClamp, cabinDeckContains, isCabinKeepClear } from './rain_cabin.js';
 
 export const OX = 4000, OZ = 4000;       // far from the station (0,0), Silvan (1000,0), the city (0,1000), the overlook (2000,2000) and the meadow (3000,3000)
 const SKY_YAW = Math.PI;
@@ -47,7 +48,7 @@ vec3 lampLight(vec3 wp){vec3 v=wp-uLampP;float k=max(0.,1.-length(v*vec3(1.,.7,1
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-export async function buildRainRoad({ T, sc, IM, ren }, progress = () => {}) {
+export async function buildRainRoad({ T, sc, IM, ren, enterCabin = () => {} }, progress = () => {}) {
   const wait = () => new Promise(r => setTimeout(r, 0));
   const R = mulberry(0x7A1A5E), rr = (a, b) => a + R() * (b - a), pick = a => a[R() * a.length | 0];
   progress(.05, 'Following the wet road…'); await wait();
@@ -182,7 +183,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       const k = R() * TREES.length | 0, x = roadX(z) + rr(lo, hi) - (k === 2 ? 1.2 : .4);
       woods[k].push(card(TREES[k], x, z + rr(-1.2, 1.2), rr(hLo, hHi) * (k === 3 ? .8 : 1), rr(.62, .95), 1.1));
     }
-    if (R() < .22 && (z < -34 || z > 8)) { const k = R() * 2 | 0, x = roadX(z) - rr(7.4, 9.2); woods[k].push(card(TREES[k], x, z, rr(7, 10), rr(.7, .95), 1.1)); }   // the odd tree leaning out on the valley side
+    if (R() < .22 && (z < -34 || z > 8)) { const k = R() * 2 | 0, x = roadX(z) - rr(7.4, 9.2); if (!isCabinKeepClear(x,z)) woods[k].push(card(TREES[k], x, z, rr(7, 10), rr(.7, .95), 1.1)); }   // the odd tree leaning out on the valley side
   }
   // the valley: layers of treetops far below on the left, thickening and fading into the mist toward the horizon
   for (let z = 60; z > -230; z -= 4.2) for (const [lo, hi, hLo, hHi, keep] of [[16, 34, 10, 15, .8], [36, 70, 13, 20, .85], [72, 130, 16, 26, .85]]) {
@@ -211,7 +212,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     for (const side of [-1, 1]) for (let z = 40; z > -140; z -= 1.7) {
       if (R() < .25) continue;
       const off = RW + rr(1.0, 3.6);
-      put(pick(EDGE), roadX(z) + side * off, z + rr(-.5, .5), rr(.8, 2.1) * (1 + (off - RW) * .08), rr(.6, .95));
+      const x=roadX(z)+side*off; if (!isCabinKeepClear(x,z)) put(pick(EDGE), x, z + rr(-.5, .5), rr(.8, 2.1) * (1 + (off - RW) * .08), rr(.6, .95));
     }
     for (const k in fringe) cards(fringe[k].sort((a, b) => a[2] - b[2]), k, [.34, .52, .5], .35, { rim: .6, sway: .1 }); }
   // the road is being taken back: tufts in the cracks, thicker along the edges, with the odd bush well off the walking line
@@ -253,11 +254,11 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   { const x = roadX(LAMP_Z) - 4.8, y = roadY(LAMP_Z); solid(.18, 5.2, .18, 0x0b1018, x, y + 2.6, LAMP_Z); solid(1.9, .12, .12, 0x0b1018, x + .9, y + 5.2, LAMP_Z);
     solid(.5, .2, .3, 0xffc470, x + 1.8, y + 5.08, LAMP_Z, false);
     lampHalo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,176,90'), transparent: true, opacity: .55, depthWrite: false, fog: false, blending: T.AdditiveBlending })); lampHalo.position.set(x + 1.8, y + 5, LAMP_Z + .2); lampHalo.scale.set(3.2, 3.2, 1); grp.add(lampHalo); }
-  { const z = -30, x = roadX(z) - 12, y = roadY(z) - .5;
-    solid(5, 4, 4, 0x0a0f18, x, y + 2, z); solid(5.8, .5, 4.8, 0x070b12, x, y + 4.2, z);
-    { const gy = groundY(x, z) - 1; for (const dx of [-2.2, 0, 2.2]) solid(.3, y - gy, .3, 0x070b12, x + dx, (y + gy) / 2, z + 1.6); }   // stilts down to the valley wall
-    for (const dx of [-1.3, 1.1]) { solid(1, 1.1, .05, 0xe9a24e, x + dx, y + 2.2, z + 2.03, false); solid(.08, 1.1, .06, 0x1a1008, x + dx, y + 2.2, z + 2.07, false); }
-    hutHalo = new T.Sprite(new T.SpriteMaterial({ map: radial('255,170,80'), transparent: true, opacity: .3, depthWrite: false, fog: false, blending: T.AdditiveBlending })); hutHalo.position.set(x, y + 2.2, z + 2.6); hutHalo.scale.set(10, 7, 1); grp.add(hutHalo); }
+  const cabin=await buildRoadCabin(T,grp,casters,roadY,groundY);
+  { const x=CABIN.x-OX,z=CABIN.z-OZ;
+    hutHalo=new T.Sprite(new T.SpriteMaterial({map:radial('255,170,80'),transparent:true,opacity:.22,depthWrite:false,fog:false,blending:T.AdditiveBlending}));
+    hutHalo.position.set(x+CABIN.halfX+.4,cabin.y+1.9,z);hutHalo.scale.set(5.4,3.8,1);grp.add(hutHalo); }
+
 
   sc.add(grp);
 
@@ -269,7 +270,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   progress(1, 'The road lies open.');
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };
-  const objects = [{ x: back.x, z: back.z, n: 'Back through the roots', t: 'f', to: 1 }];
+  const objects = [{ x: back.x, z: back.z, n: 'Back through the roots', t: 'f', to: 1 },
+    { ...CABIN.entrance, n:'Enter Rain Road shelter', t:'x', fn:enterCabin }];
   const API = {
     objects,
     spawn: { x: OX + roadX(Z_START - 7), z: OZ + Z_START - 7 },
@@ -280,10 +282,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     reset() {},
     surfaceAt(x, z) {
       const d = Math.abs(x - OX - roadX(z - OZ));
-      return d < RW ? 'wet' : d < RW + .55 ? 'gravel' : 'grass';
+      return cabinDeckContains(x,z)?'wood':d < RW ? 'wet' : d < RW + .55 ? 'gravel' : 'grass';
     },
-    elev(x, z) { return groundY(x - OX, z - OZ); },
-    col(o) { const c = OX + roadX(o.z - OZ); if (o.x > c + WALK) o.x = c + WALK; else if (o.x < c - WALK) o.x = c - WALK; },
+    elev(x, z) { return cabinDeckContains(x,z)?cabin.y:groundY(x - OX, z - OZ); },
+    col(o,r=.38) { cabinClamp(o,OX+roadX(o.z-OZ),WALK,r); },
     pose(P, pos, tgt) {   // behind the drifter and above the road, looking up the slope as it bends: the view leans toward the next stretch
       const tall = Math.max(1, 1.35 / (innerWidth / innerHeight)), pz = P.z - OZ;
       const ahead = roadX(pz - 30), x = (P.x - OX) * .75 + ahead * .25;
@@ -300,7 +302,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       lit.uMoon.value = (tod ? tod.shadowStrength : 1) * wxSh;
       lit.uLamp.value = (Math.random() < .012 ? .35 : 1) * lampK;   // lamp stutters at night/dusk
       if (lampHalo) lampHalo.material.opacity = .55 * lampK;
-      if (hutHalo) hutHalo.material.opacity = .30 * lampK;
+      if (hutHalo) hutHalo.material.opacity = .22 * lampK; cabin.update(lampK);
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);
       const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;

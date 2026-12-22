@@ -1233,7 +1233,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
       }
 
       const id = env.interior.id;
-      const desc = getInteriorEnv(0, id);
+      const desc = getInteriorEnv(id==='rain_cabin'?5:0, id);
       const lx = player && Number.isFinite(player.x) ? player.x - IX : 0;
       const lz = player && Number.isFinite(player.z) ? player.z - IZ : 0;
       const doorRes = computeDoorwayOpenness(desc, lx, lz, _doorOut);
