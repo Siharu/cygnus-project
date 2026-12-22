@@ -78,12 +78,15 @@ export function combatFX(T,scene) {
     }
   }
   function contact(x,y,z,nx,nz,metal){
-    for(let i=0;i<10;i++){
-      const angle=rand()*Math.PI*2, speed=2+rand()*4;
-      // Start with a small fan already visible on the held contact frame.
-      const vx=nx*2+Math.sin(angle)*speed, vy=rand()*6-1, vz=nz*2+Math.cos(angle)*speed;
-      emit(x+vx*.042,y+vy*.042,z+vz*.042,vx,vy,vz,
-        i%3 ? (metal?0xffcd7d:0xb75843) : 0xffe9c6,.26+rand()*.53,.13+rand()*.18);
+    // A crowbar hitting cloth/flesh does not throw an arcade shower of
+    // bright sparks. Keep a short, readable fan of dull debris at contact;
+    // the separate wound and hit-stop systems communicate the heavy blow.
+    const count=metal?6:4;
+    for(let i=0;i<count;i++){
+      const angle=rand()*Math.PI*2, speed=1.5+rand()*2.8;
+      const vx=nx*2+Math.sin(angle)*speed, vy=rand()*2.8-.4, vz=nz*2+Math.cos(angle)*speed;
+      emit(x+vx*.035,y+vy*.035,z+vz*.035,vx,vy,vz,
+        i%3 ? (metal?0xb49c80:0x8c6957) : 0xc5b6a0,.15+rand()*.24,.10+rand()*.11);
     }
   }
   return {update,blast,snap,rake,contact};

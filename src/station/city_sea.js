@@ -83,6 +83,7 @@ precision highp float;
 
 uniform float uT;
 uniform float uCov;
+uniform float uLensSunMask;
 uniform vec2 uWindDir;
 uniform float uWindSpeed;
 uniform float uOctaves;
@@ -477,9 +478,11 @@ void main() {
   float sDist = distance(v, sDir);
   float sHoriz = smoothstep(-0.022, 0.020, sDir.y) * smoothstep(-0.006, 0.010, v.y);
   float sunDiscTrans = (1.-.28*cirrus-.52*sheet)*exp(-pow(dEff * 2.6, 2.0)) * (1.0 - smoothstep(0.54, 0.72, dEff));
+  float solarMask=0.;
   if (sHoriz > 0.001) {
     float sRad = 0.028;
     float sCore = 1.0 - smoothstep(sRad * 0.78, sRad * 1.15, sDist);
+    solarMask=sCore*sHoriz*smoothstep(.82,.97,sunDiscTrans)*(1.-smoothstep(.02,.24,uMistAir))*(1.-smoothstep(.04,.32,uStormAir))*(1.-uBlack)*(1.-uEvent);
     // Stretch forward haze along the horizon and let cloud folds break it up.
     // A smooth centre avoids a bright lip where the disc meets the sky.
     vec3 hazeDelta = (v - sDir) * vec3(4.8, 8.5, 4.8);
@@ -648,7 +651,7 @@ void main() {
     c += (bayer4(gl_FragCoord.xy) - 0.5) / 255.0;
   }
 
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c, 1.0-uLensSunMask*solarMask);
 }
 `;
 
@@ -737,11 +740,13 @@ export function createSky(T, u) {
   if (!u.uBlack) u.uBlack = { value: 0 };
   if (!u.uStarlight) u.uStarlight = { value: 0 };
   if (!u.uStarAngle) u.uStarAngle = { value: 0 };
+  if(!u.uLensSunMask)u.uLensSunMask={value:0};
   const sky = new T.Mesh(new T.SphereGeometry(500, 48, 28), new T.ShaderMaterial({
     uniforms: u, side: T.BackSide, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: SKY_FRAG,
   }));
+  sky.onBeforeRender=renderer=>{u.uLensSunMask.value=renderer.getRenderTarget?.()?.texture?.userData?.sunFlareMask?1:0;};
   sky.renderOrder = -200; sky.frustumCulled = false; return sky;
 }
 

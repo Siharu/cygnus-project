@@ -46,12 +46,12 @@ test('melee 3-phase runner enters active after windup and honours 120ms roll inp
   assert.equal(canRollCancel(m), false);
 
   // Advance through windup -> active
-  let ev = stepMelee(m, MELEE_CFG.quick.windup + 0.01);
+  let ev = stepMelee(m, MELEE_CFG.quick.windup);
   assert.equal(m.phase, 'active');
   assert.ok(ev.enterActive && ev.enterActive.tier === 'quick');
 
   // Advance through active -> recovery
-  stepMelee(m, MELEE_CFG.quick.active + 0.01);
+  stepMelee(m, MELEE_CFG.quick.active);
   assert.equal(m.phase, 'recovery');
   assert.equal(canRollCancel(m), false, 'early recovery cannot cancel yet');
 

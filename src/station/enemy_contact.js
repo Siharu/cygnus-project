@@ -24,6 +24,16 @@ export function clearContact(a, b, world, chew = null) {
   return true;
 }
 
+// A roll is a timed sidestep, not immunity for its entire animation. The
+// exposed launch/landing frames remain vulnerable. Times use the game's
+// paused simulation clock so menu time cannot grant a dodge.
+export const EVADE_WINDOW = { start: 0.08, end: 0.38 };
+export function rollEvadesAt(start, end, clock) {
+  if(!Number.isFinite(start)||!Number.isFinite(end)||!Number.isFinite(clock)||end<=start)return false;
+  const elapsed=clock-start;
+  return clock<end && elapsed>=EVADE_WINDOW.start-1e-8 && elapsed<=EVADE_WINDOW.end+1e-8;
+}
+
 // Resolve the swing only on the frame crossing contact. Even a miss
 // spends the swing. Facing is locked from the first wind-up frame.
 export function advanceSwing(a, profile, dt, ctx, recovery, margin = .15) {
@@ -45,6 +55,12 @@ export function advanceSwing(a, profile, dt, ctx, recovery, margin = .15) {
   }
   const hit = (!jaw || Math.abs(dx*a.hz-dz*a.hx)/len < .69) && d < profile.attackRange + margin &&
     dx*a.hx + dz*a.hz >= .5*d*Math.hypot(a.hx,a.hz) && clearContact(a,p,ctx);
+  // Interpolate the contact clock inside this frame. Roll launch and recovery
+  // are vulnerable even at a slow frame rate. A well-timed evade spends the
+  // creature's full committed attack cooldown, opening a genuine escape gap.
+  const secondsAgo=Math.max(0,dt-(before-recovery));
+  const evaded=hit && !!ctx.isPlayerEvading?.(secondsAgo,a);
   a.cool = hit ? profile.attackCool : profile.attackCool * .65;
-  if (hit) ctx.onPlayerHit?.(a);
+  if(evaded)ctx.onPlayerEvade?.(a);
+  else if(hit)ctx.onPlayerHit?.(a);
 }

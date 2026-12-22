@@ -1,4 +1,5 @@
 import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
+import { updateSunFlare, SUN_FLARE_DECL_GLSL, SUN_FLARE_GLSL } from '../env/sun_flare.js';
 import { withPuddleReflection } from './puddle_reflection_state.js';
 import { entersFarSide, stationReturnGate, savedWorldPosition } from './story/travel.js';
 import { reactionWeight, REACTION_ZOOM, playReactionTension } from './story_beat.js';
@@ -55,7 +56,8 @@ import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
 import { createEnemies, COMBAT_FEEL } from './enemies.js';
-import { createMeleeState, beginCharge, releaseCharge, stepMelee, cancelToRoll } from './combat_melee.js';
+import { MELEE_CFG, createMeleeState, beginCharge, releaseCharge, stepMelee, beginDefensiveRoll, isOpenCityCombat, canRollInScene, playerCombatPace } from './combat_melee.js';
+import { rollEvadesAt } from './enemy_contact.js';
 import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.js';
 import { flushFieldPhoto, queueFieldPhoto } from './story/field_photo.js';
 import { moonHudIcon } from '../env/chart_env.js';
@@ -151,11 +153,13 @@ const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22)
 const rt=new T.WebGLRenderTarget(4,4,{stencilBuffer:true,samples:Math.min(4,ren.capabilities.maxSamples),resolveDepthBuffer:true,resolveStencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
 // r187 WebGLRenderer requires WebGL2. Preserve the resolved depth-stencil receiver pass.
 rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;
+rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T);
-const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uSunContrast:{value:0},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+const pu={...impact.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
+${SUN_FLARE_DECL_GLSL}
 ${OBJECT_SHADOW_GLSL}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
@@ -195,6 +199,7 @@ c+=vec3(.022,.008,-.010)*uTwil*.6;
 c=c*.98+vec3(.014,.022,.032)*(1.-uDay*.65);
 ${ATMOSPHERE_GLSL}
 ${DAYLIGHT_ACCENT_GLSL}
+${SUN_FLARE_GLSL}
 c*=1.-uImpact.w*vec3(.04,.34,.39)*smoothstep(.12,.66,length(u-.5));
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn;c+=wrong*.04*h1(vec2(ln,time));gl_FragColor=vec4(c,1.);}`})));
 let VH=15,ZM=1; // ZM: view zoom (tighter inside the tower). rs() also zooms in on phones (landscape and portrait)
@@ -649,7 +654,7 @@ function survivalClock(hours,hourChanged){
  const result=stepSurvival(v,hours,{canFaint:!(MAP===3&&CLIFF?.climb)});
  if(hourChanged||result.warn.length)G.mark();
  if(result.faint.length){
-  P.faintUntil=clock+4;P.resting=true;P.vx=P.vz=0;P.swingUntil=P.rollUntil=-99;
+  P.faintUntil=clock+4;P.resting=true;P.vx=P.vz=0;clearCombatActions();
   motion=null;approach=null;near=null;
   v.hp=Math.min(70,v.hp??100);v.wound||='Exhausted';
   G.mark();
@@ -914,11 +919,15 @@ function pryCrate(q){
  const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;
  toast(got.length?'Pried open with the crowbar: '+got.join(', ')+'.':'Pried open — bag is full.');
 }
+function normalCityCombat(){return isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
+function clearCombatActions(){P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();}
 function startReleasedSwing(rel){
  if(!rel||isFainted())return;
- P.swingWindup=rel.spec.windup;P.swingStart=clock;P.swingUntil=clock+(rel.tier==='heavy'?.92:.62);P.resting=false;
+ P.swingWindup=rel.spec.windup;P.swingStart=clock;
+ P.swingUntil=clock+rel.spec.windup+rel.spec.active+rel.spec.recovery;
+ P.swingDx=P.hx||0;P.swingDz=P.hz??1;P.resting=false;
  const cb=hasCrowbar();
- SND.swingSfx(cb);
+ if(!normalCityCombat())SND.swingSfx(cb);
  if(cb&&IN>=0){
   const pq=IOB.find(q=>q.t=='pry'&&Math.hypot(q.x-P.x,q.z-P.z)<2.7);
   if(pq)pryCrate(pq);
@@ -927,10 +936,11 @@ function startReleasedSwing(rel){
 function doSwing(){
  if(st!=1||open||G?.open||busy||clock<P.rollUntil||isFainted())return;
  const cb=hasCrowbar();
+ if(MELEE.phase==='idle'&&MELEE.stamina<MELEE_CFG.quick.staminaCost){toast('I need to catch my breath.');return;}
  if(beginCharge(MELEE,cb)&&!cb){startReleasedSwing(releaseCharge(MELEE));}
 }
 function endSwingHold(){
- if(MELEE.phase==='charge')startReleasedSwing(releaseCharge(MELEE));
+ if(MELEE.phase==='charge'){if(open||G?.open||busy||isFainted()){MELEE.phase='idle';MELEE.chargeT=0;return;}startReleasedSwing(releaseCharge(MELEE));}
 }
 function toggleLamp(){
  if(st!=1||open||G?.open||busy)return;
@@ -946,13 +956,17 @@ function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='l
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]={x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);toast(near.note);return}if(near.t=='c'){eat(near);return}record(near,near.n,near.note);toast(near.note)}
 function tryRoll(){
  if(isFainted())return;
- if(st!=1||open||G?.open||busy||IN>=0||!lowCamera(MAP)||(MAP==3&&CLIFF&&CLIFF.climb))return;
- if(!PSPR.has('rolling')||clock<P.rollUntil+.35)return;
- if(!cancelToRoll(MELEE))return;
- const l=Math.hypot(P.hx||0,P.hz===undefined?1:P.hz)||1;
- P.rollDx=(P.hx||0)/l;P.rollDz=(P.hz===undefined?1:P.hz)/l;
- P.rollStart=clock;P.rollUntil=clock+.56;P.resting=false;P.swingUntil=-99;
- sfx('rustle',.35);
+ if(st!=1||open||G?.open||busy||!canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)}))return false;
+ if(!PSPR.has('rolling')||clock<P.rollUntil+MELEE_CFG.rollCooldown)return false;
+ if(MELEE.stamina<MELEE_CFG.rollCost){if(normalCityCombat())toast('I need to catch my breath.');return false;}
+ if(!beginDefensiveRoll(MELEE))return false;
+ const moving=Math.hypot(P.vx,P.vz)>.8,dx=moving?P.vx:(P.hx||0),dz=moving?P.vz:(P.hz??1);
+ const l=Math.hypot(dx,dz)||1;
+ P.rollDx=dx/l;P.rollDz=dz/l;P.hx=P.rollDx;P.hz=P.rollDz;
+ const c=Math.cos(camAz),s=Math.sin(camAz);
+ P.dr=(Math.round(Math.atan2(P.hx*c-P.hz*s,-(P.hx*s+P.hz*c)*(view>0?1:.577))/(Math.PI/4))+8)%8;
+ P.rollX=P.x;P.rollZ=P.z;P.rollStart=clock;P.rollUntil=clock+MELEE_CFG.rollDuration;P.resting=false;P.swingUntil=-99;
+ sfx('rustle',.35);return true;
 }
 addEventListener('keydown',e=>{K[e.code]=1;
  if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE'))act();
@@ -967,9 +981,9 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(codeMatches(e.code,keyBind('log')||'Tab')){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}
  if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>{K[e.code]=0;if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
-addEventListener('blur',()=>{for(const k in K)K[k]=0});
+addEventListener('blur',()=>{for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}});
 function start(){if(st)return;st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
-installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y)});
+installTouch({K,playing:()=>st==1,palClick:(x,y)=>palClick(x,y),roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;}}});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
 let TITLE=null;
@@ -1203,7 +1217,7 @@ async function travel(to){
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
-  MAP=to;P.vx=P.vz=0;pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
+  MAP=to;P.vx=P.vz=0;clearCombatActions();pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
   FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
   const Z=zone(to),far=entersFarSide(from,to);
   if(Z){const at=far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
@@ -1282,6 +1296,7 @@ const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h
  setPr=h=>{if(_h.tpr===h)return;_h.tpr=h;const k=/^\[E\] /.test(h),el=$('pr');el.textContent=k?h.slice(4):h;if(k){const c=document.createElement('kbd');c.textContent=TOUCH?'TAP':keyLabel(keyBind('act')||'KeyE');el.prepend(c)}}; // the key (or the tap) is drawn as a keycap
 function upd(dt){clock+=dt;let ix=0,iz=0;
  const rope=MAP==3&&CLIFF.climb;if(rope)climbing(dt);
+ if((open||G.open||busy||isFainted())&&(P.rollUntil>clock||P.swingUntil>clock||MELEE.phase!=='idle'))clearCombatActions();
  const rolling=clock<P.rollUntil;
  if(!rope&&!rolling&&!open&&!G.open&&!busy&&!isFainted()){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
  const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
@@ -1290,14 +1305,16 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(open||G.open)approach=null;
  const stepToPet=approach&&petStep();
  if(stepToPet)[ix,iz]=stepToPet;
- const il=Math.hypot(ix,iz);if(il){ix/=il;iz/=il;P.resting=false;P.hx=ix;P.hz=iz}
+ const il=Math.hypot(ix,iz),committed=normalCityCombat()&&['windup','active','recovery'].includes(MELEE.phase);
+ if(il){ix/=il;iz/=il;P.resting=false;if(!committed){P.hx=ix;P.hz=iz}}
  if(il||motion||view>0||inView){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
- const wantRun=keyDown('run')&&!G.sneak&&il>0;
+ const wantRun=keyDown('run')&&!G.sneak&&il>0&&(!normalCityCombat()||MELEE.phase==='idle');
  const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
  if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul*proficiency.recovery(1));   // hungry, thirsty or cold: breath comes back slower
  const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul*(G.story.S.vit.wound==='Sprained'?.78:1);
  P.sprintCapacity=Math.max(4.8,runSp)*G.obsedia.slow;
- const sp=stepToPet?stepToPet[2]:rolling?7.8:(G.sneak?2.2:keyDown('run')?Math.max(4.8,runSp):4.6)*G.obsedia.slow;
+ const fightPace=playerCombatPace(MELEE.phase,normalCityCombat());
+ const sp=stepToPet?stepToPet[2]:rolling?7.8:(G.sneak?2.2:wantRun?Math.max(4.8,runSp):4.6)*G.obsedia.slow*fightPace;
  if(rolling){ix=P.rollDx;iz=P.rollDz}
  const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
  // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
@@ -1380,9 +1397,11 @@ function anim(dt,t){
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=.82*LGT.shade;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
  if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
- const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak;
- if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/.56*8));P.lastStep=-1}
- else if(P.swingUntil>clock){an='swinging';fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
+ const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
+ if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/MELEE_CFG.rollDuration*8));P.lastStep=-1}
+ else if(P.swingUntil>clock){an='swinging';const spec=MELEE_CFG[MELEE.tier]||MELEE_CFG.quick;
+  if(normalCityCombat())fr=MELEE.phase==='windup'?Math.min(1,Math.floor(MELEE.phaseT/spec.windup*2)):MELEE.phase==='active'?2+Math.min(1,Math.floor(MELEE.phaseT/spec.active*2)):4+Math.min(1,Math.floor(MELEE.phaseT/spec.recovery*2));
+  else fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
  else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8;P.lastStep=-1} // climb poses follow height: reversed going up, held when still
  else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.52:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
  crouch=Math.max(0,Math.min(1,crouch+(G.sneak?1:-1)*dt*6));
@@ -1459,21 +1478,25 @@ function anim(dt,t){
  frameMeeting(dt);aim();STORM.applyShake(cam,view>0);
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
+ updateSunFlare(pu.uSunFlare.value,{env:ENV,cam,view,outdoors:outd,hang,reduced:calm||!setCfg.fxSway||!setCfg.fxFlash||!!CINE,halos:setCfg.qHalos,quality:setCfg.qWeather});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart-(P.swingWindup||.22);
  const swShow=hasCrowbar()&&P.swingUntil>clock&&swAge>=-.12&&swAge<.15&&!hang;
  swingArc.visible=swShow;
  if(swShow){
-  const u=(swAge+.12)/.27,ang=Math.atan2(-(P.hz===undefined?1:P.hz),P.hx||0);
-  swingArc.position.set(P.x+(P.hx||0)*.55,.95+EL,P.z+(P.hz===undefined?1:P.hz)*.55);
+  const dx=normalCityCombat()?(P.swingDx||0):(P.hx||0),dz=normalCityCombat()?(P.swingDz??1):(P.hz??1);
+  const u=(swAge+.12)/.27,ang=Math.atan2(-dz,dx);
+  swingArc.position.set(P.x+dx*.55,.95+EL,P.z+dz*.55);
   swingArc.rotation.y=ang-u*1.5+.98;
   swingArc.scale.setScalar(P.swingWindup>.3?1.46:1.14);
-  swingArc.material.opacity=Math.sin(u*Math.PI)*(calm ? .33 : .87);
+  swingArc.material.opacity=Math.sin(u*Math.PI)*(calm ? .25 : normalCityCombat()?.54:.87);
  }
- const mev=stepMelee(MELEE,G.open||busy?0:dt,{running:run,coldPenalty:(G.story.S.vit.wound==='Bruised'?.7:1)*(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)});
+ const mev=stepMelee(MELEE,open||G.open||busy?0:dt,{running:run,rolling:P.rollUntil>clock,coldPenalty:(G.story.S.vit.wound==='Bruised'?.7:1)*(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)*(normalCityCombat()?Math.max(.5,1-.32*(P.exhaust||0)):1)});
  if(mev.released)startReleasedSwing(mev.released);
  if(mev.enterActive&&IN<0){
-  const res=ENEMIES.onPlayerSwing({P,injured:G.story.S.vit.wound === "Injured arm",hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
+  if(normalCityCombat())SND.swingSfx(mev.enterActive.hasCrowbar);
+  const attackP=normalCityCombat()?{...P,hx:P.swingDx,hz:P.swingDz}:P;
+  const res=ENEMIES.onPlayerSwing({P:attackP,injured:G.story.S.vit.wound === "Injured arm",hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
   if(res&&res.hit){proficiency.hit();impact.strike(cam,res.point.x,res.point.y,res.point.z,res.shake*4,res.hitStop);}
  }
  if(mev.bufferedRoll)tryRoll();
@@ -1483,13 +1506,16 @@ function anim(dt,t){
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
  ENEMIES.update(enemyDt,{
   pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:disrupted(ENEMIES.blackout,P)?'off':LAMP.mode,glitch:setCfg.fxGlitch,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,elev:shuElev,quat:cam.quaternion,
-  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
+  tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,surface:surface(),rolling:P.rollUntil>clock,fighting:MELEE.phase==='active'||(MELEE.phase==='recovery'&&MELEE.phaseT<.12),
+  isPlayerEvading:age=>normalCityCombat()&&Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock-age),
+  onPlayerEvade:()=>sfx('rustle',.32),daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,
   onSight:kind=>{if(G)G.sighted(kind==='skoth'&&MAP!==2?'husk-skoth_patrol':'husk-'+kind)},
   reduced:calm||!setCfg.fxSway,
   onBlast:a=>impact.strike(cam,a.x,shuElev(a.x,a.z)+1,a.z,.86,0),
   onPlayerHit:a=>{
    const result=G.takeHit();
-   if (result==='down' || !result) return result;
+   if(result==='down'){clearCombatActions();return result;}if(!result)return result;
+    if(normalCityCombat())clearCombatActions();
    const dx=P.x-a.x,dz=P.z-a.z,d=Math.hypot(dx,dz)||1;
    P.vx=(dx/d)*6.5;P.vz=(dz/d)*6.5;
    SND.hitSfx(false,true);

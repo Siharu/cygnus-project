@@ -7,8 +7,8 @@ export const KEY_ACTIONS = [
   { id: 'left', label: 'walk left' },
   { id: 'right', label: 'walk right' },
   { id: 'run', label: 'run / slide on rope' },
-  { id: 'swing', label: 'swing' },
-  { id: 'roll', label: 'roll (open ground)' },
+  { id: 'swing', label: 'tap repel / hold stagger' },
+  { id: 'roll', label: 'roll / time an evade' },
   { id: 'act', label: 'examine' },
   { id: 'note', label: 'note what I see' },
   { id: 'rest', label: 'rest' },
@@ -24,8 +24,8 @@ export const KEY_ACTIONS = [
   { id: 'help', label: 'this help' },
 ];
 
-export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','swing'],['V','roll (open ground)'],['E','examine'],['T','note what I see'],['Click','companion'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
-export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap pal','companion'],['Hold right','swing'],['2x tap left','rest'],['Top right','logbook']];
+export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','tap repel / hold stagger'],['V','roll / time an evade'],['E','examine'],['T','note what I see'],['Click','companion'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','sneak'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
+export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap pal','companion'],['Hold right','swing'],['Swipe right side','roll'],['2x tap left','rest'],['Top right','logbook']];
 // keys for tools the story has not reached yet stay off the list
 const NEED = { logbook: 'log', 'field bag': 'bag', chart: 'map', sneak: 'sneak', 'Bimo scouts': 'scout', 'use quick item': 'bag', compass: 'compass' };
 export const known = (k, unlocked) => { const need = NEED[k[1]]; return !need || !!unlocked?.[need]; };

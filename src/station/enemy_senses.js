@@ -179,19 +179,25 @@ export function clampOutsideSafeZones(x, z, safeZones, margin = 0.65) {
 }
 
 // ---------- Hearing & Sight senses ----------
+const SURFACE_NOISE = Object.freeze({grass:.75,earth:.88,gravel:1.25,rock:1.10,wet:1.25,water:1.3,wood:1.12,metal:1.25});
 // Hearing radius (story doc section 17):
 //   run 10 m, walk 5 m, sneak 2 m; rain halves it; wind gusts and thunder further mask footsteps.
 //   Standing still makes 0 footstep noise (but remains visible inside sight cones).
 export function hearR(base = { run: 10, walk: 5, sneak: 2 }, opts = {}) {
-  const { moving = false, run = false, sneak = false, rain = 0, wind = 0, thunder = 0 } = opts;
-  if (!moving) return 0;
-  const r = sneak ? (base.sneak ?? 2) : run ? (base.run ?? 10) : (base.walk ?? 5);
+  const { moving = false, run = false, sneak = false, rain = 0, wind = 0, thunder = 0,
+    surface = '', noise = 0, muffled = false } = opts;
+  const footsteps = moving ? (sneak ? (base.sneak ?? 2) : run ? (base.run ?? 10) : (base.walk ?? 5)) : 0;
+  // Rolling and a swing are audible even if standing in place; deaf species
+  // keep all-zero hearing profiles. Soft earth is quieter than gravel/water.
+  const action = (base.run ?? 10) * clamp01(noise);
+  const floor = SURFACE_NOISE[surface] ?? 1;
+  const r = Math.max(footsteps * floor, action);
   if (r <= 0) return 0;
   const rainMul = 1 - 0.5 * clamp01(rain); // doc: rain halves hearing
   const windExtra = Math.max(0, wind - 1);
   const windMul = Math.max(0.55, 1 / (1 + windExtra * 0.22));
   const thunderMul = thunder > 0.25 ? (1 - 0.45 * clamp01(thunder)) : 1;
-  return r * rainMul * windMul * thunderMul;
+  return r * rainMul * windMul * thunderMul * (muffled ? .60 : 1);
 }
 
 // Effective sight range modulated by daylight, fog, mist, rain, black rain, lamp light and lightning flash.
@@ -239,35 +245,50 @@ export function evaluateSenses({ actor, player, env, lights, profile, world, obs
   const chasing = actor.alert === 'chase';
   const hyst = chasing ? (profile.hysteresisMul ?? 1.6) : 1.0;
   const mul = hyst * Math.max(0.5, obsediaNotice);
-  const lampDetectMul = lampMode === 'high' ? 1.35 : lampMode === 'off' ? 0.55 : 1.0;
-
-  const playerLit = (lampMode === 'high')
-    || (lampMode !== 'off' && litAt(player.x, player.z, lights, env.lampFactor ?? 1))
+  const darkness = 1 - clamp01(env.daylight ?? 0);
+  const worldLit = litAt(player.x, player.z, lights, env.lampFactor ?? 1)
     || lightLevelAt(player.x, player.z, lights, env.lampFactor ?? 1, env.daylight ?? 0) > 0.55;
+  // Turning the field lamp off does not make daylight or an existing street
+  // lamp disappear. Its conspicuity is chiefly a consequence of darkness.
+  const playerLit = lampMode === 'high' || worldLit;
+  const lampDetectMul = lampMode === 'high' ? 1 + .35 * darkness
+    : lampMode === 'off' && !worldLit ? 1 - .30 * darkness : 1;
+  const stance = player.sneak ? .78 : 1;
 
   const sBase = profile.sight ?? 0;
+  const close = chasing ? 3.5 : (profile.close360 ?? 2.2);
   const sRange = sBase > 0
-    ? sightRange(sBase, env, { playerLit, nightVision: profile.nightVision ?? 0.5 }) * mul * lampDetectMul
+    ? Math.max(Math.min(sBase, close), sightRange(sBase, env, { playerLit, nightVision: profile.nightVision ?? 0.5 }) * mul * lampDetectMul * stance)
     : 0;
   const cone = inSightCone(
     actor.x, actor.z, actor.hx, actor.hz,
     player.x, player.z, sRange,
     chasing ? Math.min(Math.PI, (profile.fovHalf ?? 1.05) * 1.35) : (profile.fovHalf ?? 1.05),
-    chasing ? 3.5 : (profile.close360 ?? 2.2)
+    close
   );
 
   const hBase = profile.hear || { run: 10, walk: 5, sneak: 2 };
-  const hRange = hearR(hBase, {
+  const rawHearing = hearR(hBase, {
     moving: !!player.moving,
     run: !!player.run,
     sneak: !!player.sneak,
     rain: env.rain,
     wind: env.windSpeed,
     thunder: env.flash,
+    surface: player.surface,
+    noise: player.noise,
   }) * mul;
   const dist = Math.hypot(player.x - actor.x, player.z - actor.z);
+  // Skip collision geometry when neither a cone nor a noise can reach the
+  // Drifter (the large city may have hundreds of footprints).
+  const cover = (cone.seen || (rawHearing > 0 && dist <= rawHearing)) && !clearContact(actor, player, world);
+  const hRange = rawHearing * (cover ? .60 : 1);
   const heard = hRange > 0 && dist <= hRange;
-  const seen = cone.seen && clearContact(actor, player, world);
+  const seen = cone.seen && !cover;
+  // Weak glimpses and distant noises take longer to confirm than a clear
+  // target. Close sight still gives the normal full warning, never shorter.
+  const visual = seen ? (dist <= close ? 1 : .50 + .50 * clamp01(1 - dist / sRange)) : 0;
+  const audible = heard ? .42 + .58 * clamp01(1 - dist / hRange) : 0;
 
   return {
     seen,
@@ -277,6 +298,8 @@ export function evaluateSenses({ actor, player, env, lights, profile, world, obs
     sightRange: sRange,
     hearRange: hRange,
     playerLit,
+    confidence: Math.max(visual, audible),
+    covered: cover,
   };
 }
 
@@ -363,14 +386,16 @@ export function stepAlert(mem, sense, profile, dt, {
       mem.alert = 'idle';
     }
   } else if (mem.alert === 'notice') {
-    mem.noticeT = Math.max(0, mem.noticeT - dt);
     if (playerInSafe || forceLost) {
       mem.alert = mem.hasLast ? 'search' : 'return';
       mem.searchT = Math.min(3.5, searchSec * 0.45);
-      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, playerX - actorX, playerZ - actorZ, safeZones);
+      mem.sweeps = buildSearchArc(mem.lastX, mem.lastZ, mem.lastX - actorX, mem.lastZ - actorZ, safeZones);
       mem.sweepIdx = 0;
     } else if (!sensed) {
       mem.loseT += dt;
+      // Evidence does not accumulate while the Drifter is behind cover.
+      // Brief breaks decay suspicion; a longer break becomes a local search.
+      mem.noticeT = Math.min(tellSec, mem.noticeT + dt);
       if (mem.loseT > 1.1) {
         // Player slipped away before tell completed -> inspect last known point briefly instead of snapping to chase
         mem.alert = 'search';
@@ -380,6 +405,7 @@ export function stepAlert(mem, sense, profile, dt, {
       }
     } else {
       mem.loseT = 0;
+      mem.noticeT = Math.max(0, mem.noticeT - dt * Math.max(.35, clamp01(sense.confidence ?? 1)));
       if (mem.noticeT <= 0) {
         mem.alert = 'chase';
         mem.warned = true;
