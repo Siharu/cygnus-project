@@ -227,6 +227,7 @@ void main() {
   // foreshortening. Both scales advect with the map's world-space wind.
   float banks = smoothstep(.0,.055,v.y);
   float opening=0., mass = 0., crest = 0., relief = 0.;
+  float bodyDepth=0., bodySlope=.5;
   float dEff = dRaw * clHoriz;
   float cirrus=0., sheet=0., lift=0.;
   float brokenSky=smoothstep(.32,.56,uCov)*(1.-smoothstep(.72,.94,uCov));
@@ -345,6 +346,13 @@ void main() {
     vec2 keyPlane=mat2(cy,-sy,sy,cy)*key.xz*(3.25/(.49+max(0.,key.y)));
     vec2 lightDir=normalize(keyPlane-plane-radial*.86+vec2(.0001));
     float ledge=base-cfFbm(q+lightDir*.14,3.);
+    // Low-frequency optical thickness and broad directional form. Don't use
+    // fine erosion/relief to shade an entire cumulus interior.
+    float bodyCut=.566-.155*uCov;
+    float optical=.82*base+.18*cells+.05*lift;
+    bodyDepth=smoothstep(bodyCut-.115,bodyCut+.175,optical);
+    bodyDepth=mix(bodyDepth,smoothstep(.03,.76,dRaw),.13*smoothstep(.28,.62,uCov));
+    bodySlope=clamp(.52+2.8*ledge,0.,1.);
     float lip=cells-cfFbm(q*3.6+warp*.21+lightDir*.13,2.);
     crest=clamp(.29+4.8*ledge+2.3*lip,0.,1.)*(.60+.40*relief);
     dEff=mix(dEff,mass,banks);
@@ -561,8 +569,29 @@ void main() {
     vec3 umbra=mix(vec3(.065,.091,.125),vec3(.115,.083,.076),amber);
     float transmission=thinLip*(.04+.84*scallop)+.44*scallop*opening+.31*updraft*scallop*relief;
     float drama=windowLight*banks*sunSide*sunSide;
-    clCol=mix(clCol,umbra+clCol*(.16+.38*relief),drama*.92);
-    sunScatter+=corona*drama*transmission*(.16+1.45*nearSun)*mix(1.,.40+.44*nearSun,dayClouds);
+    // High-day broken clouds are backlit volumes, with smooth blue-grey
+    // optical-depth gradients. Keep the original low-sun drama, but don't
+    // paint a charcoal wash over the entire sunward half of the sky.
+    float brokenDay=dayClouds*smoothstep(.24,.43,uCov)
+                    *(1.-smoothstep(.70,.91,uCov))*(1.-uStormAir)*(1.-.7*uMistAir);
+    clCol=mix(clCol,umbra+clCol*(.16+.38*relief),drama*.92*(1.-brokenDay));
+    sunScatter+=corona*drama*transmission*(.16+1.45*nearSun)*mix(1.,.40+.44*nearSun,dayClouds)*(1.-brokenDay);
+    // The shadow follows sun elevation AND azimuth (sAng), unlike the
+    // old sunSide term. Thick water droplets scatter skylight into the
+    // smooth core while the thinner sun-facing folds transmit more light.
+    float angularBacklight=exp(-sAng*sAng/.43);
+    float depthShade=smoothstep(.08,.72,bodyDepth);
+    vec3 core=mix(vec3(.36,.44,.53),vec3(.51,.59,.67),bodySlope);
+    vec3 daylightFace=mix(vec3(.58,.66,.74),vec3(.86,.90,.93),
+                          clamp(.21+.56*bodySlope+.23*(1.-bodyDepth),0.,1.));
+    vec3 volume=mix(daylightFace,core,depthShade*(.68+.32*angularBacklight));
+    // The silver edge belongs to the thinner contour, not the noisy body.
+    float contour=smoothstep(.045,.19,mass)*(1.-smoothstep(.25,.56,mass));
+    float edgeLight=contour*(.20+.80*bodySlope)*pow(angularBacklight,.60);
+    volume=mix(volume,vec3(.99,.975,.92),edgeLight*.72);
+    vec3 forwardGlow=vec3(.99,.96,.88)*edgeLight*(.09+.16*nearSun);
+    clCol=mix(clCol,volume,brokenDay);
+    sunScatter=mix(sunScatter,forwardGlow,brokenDay);
     // Beer-Lambert cloud opacity: thin clouds let sky & phased moon shine through cleanly
     float clAlpha = clamp(1.0 - exp(-dEff * (3.1 + 2.2 * ovC)), 0.0, 0.97) * smoothstep(0.003, 0.04, dEff);
     // Preserve transmitted crisp moon disc where thin cloud overlays it
