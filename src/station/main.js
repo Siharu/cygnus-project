@@ -1,4 +1,5 @@
 import { entersFarSide, stationReturnGate } from './story/travel.js';
+import { reactionWeight, REACTION_ZOOM, playReactionTension } from './story_beat.js';
 import {relayMirror} from './relay_mirror.js';
 import {meetingLines} from './story/animal_lines.js';
 import {fieldSkill,fieldCue,sampleTrail,expeditionLeg} from './companion_field.js';
@@ -557,8 +558,8 @@ const GRASS=createGrass({T,sc,IM,LT,AMB,OFF,rnd:mulberry(0x6A55),noise:fbm,clear
 // audio (procedural, starts on first click) — master gain with Ambience / Radio / Effects sub-buses
 let AC=null,aud={},muted=false,VOL=.9,VOL_BUS={amb:1,radio:1,sfx:1}; // VOL: master gain, set from Settings (1 = the original .9)
 function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;
- const mkBus=v=>{const g=AC.createGain();g.gain.value=v;g.connect(mg);return g};
- aud.amb=mkBus(VOL_BUS.amb);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);
+ const mkBus=(v,target=mg)=>{const g=AC.createGain();g.gain.value=v;g.connect(target);return g};
+ aud.ambDuck=mkBus(1);aud.amb=mkBus(VOL_BUS.amb,aud.ambDuck);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);
  aud.env=createAmbience({ac:AC,amb:aud.amb,radio:aud.radio});WX.audio(AC,aud.amb,aud.env);
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
@@ -1226,34 +1227,41 @@ const pv=new T.PerspectiveCamera(52,1,.5,900),tgt=new T.Vector3(),look=new T.Vec
 const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between you and the camera
 // Keep both actors above the dialogue. Leave the normal follow target intact
 // so the camera has somewhere stable to return to when the player walks away.
+let reactionAt=-Infinity, reactionFrame=0;
+function startStoryReaction(){
+ reactionAt=performance.now();
+ if(!muted)playReactionTension(AC,aud.sfx,aud.ambDuck);
+}
 function frameMeeting(dt){
- const previous=animalFrame;
+ const previous=animalFrame, previousReaction=reactionFrame;
+ reactionFrame=calm||!setCfg.fxSway||busy||open||G.open?0:reactionWeight((performance.now()-reactionAt)/1000);
  const pal=talkingTo || approach?.p;
  const active=pal && MAP===0 && !busy && !calm && palHere(pal);
  if(active)framedRoom=IN;
  if(calm || busy || MAP!==0 || framedRoom!==IN)animalFrame=0;
  else animalFrame+=((active?1:0)-animalFrame)*(1-Math.exp(-5*dt));
  if(animalFrame<.001)animalFrame=0;
- if(!animalFrame && !previous)return;
+ if(!animalFrame && !previous && !reactionFrame && !previousReaction)return;
  if(active){
    const c=pal.get().state;
    meetingCenter.set((P.x+c.x)*.5+.5,0,(P.z+c.z)*.5+.5);
  }
  const scale=Math.max(1,Math.min(2.15,VH/5.3,VH*innerWidth/innerHeight/4));
- cam.zoom=1+(scale-1)*animalFrame;
+ cam.zoom=1+Math.max((scale-1)*animalFrame,(REACTION_ZOOM-1)*reactionFrame);
  cam.updateProjectionMatrix();
 }
-const meetingCenter=new T.Vector3();
+const meetingCenter=new T.Vector3(), reactionCenter=new T.Vector3();
 function aim(){ // the isometric camera, a low perspective look south over the water, or one of the overlook's two shots
  if(lowCamera(MAP)&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
  tgt.set(cp.x,0,cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
  if(animalFrame)tgt.lerp(meetingCenter,animalFrame);
+ if(reactionFrame)tgt.lerp(reactionCenter.set(P.x,PH*.36,P.z),reactionFrame*.65);
  const D=mix(OFF.length(),29),el=mix(Math.atan(Math.SQRT1_2),.075),h=Math.cos(el)*D;
  cam.position.set(tgt.x+Math.sin(camAz)*h,tgt.y+Math.sin(el)*D,tgt.z+Math.cos(camAz)*h);cam.lookAt(tgt);
  if(!k){if(cam.userData.sea){cam.userData.sea=false;cam.far=400;cam.updateProjectionMatrix()}return}
  perspective()}
-function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=lowCamera(MAP)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.updateProjectionMatrix();
+function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=lowCamera(MAP)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.zoom=1+(REACTION_ZOOM-1)*reactionFrame;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
 function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyDown('up')?1:0),fast=dir>0&&keyDown('run'),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
@@ -1658,7 +1666,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(aud.amb)aud.amb.gain.setTargetAtTime(VOL_BUS.amb,now,.03);
   if(aud.radio)aud.radio.gain.setTargetAtTime(VOL_BUS.radio,now,.03);
   if(aud.sfx)aud.sfx.gain.setTargetAtTime(VOL_BUS.sfx,now,.03)},
- sfx:(k,v)=>sfx(k,v),res:setRes,retreat:()=>travel(3),
+ sfx:(k,v)=>sfx(k,v),storyReaction:startStoryReaction,res:setRes,retreat:()=>travel(3),
  calm:v=>{calm=!!v;pu.kn.value=calm?0:FXK.kn;pu.kb.value=calm?FXK.kb*.4:FXK.kb},
  settings:t=>{
   setCfg.bright=Math.max(.75,Math.min(1.35,t.bright??1));

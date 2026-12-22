@@ -169,6 +169,15 @@ export function careMenu(story, api, name, mark) {
   }]]};
 }
 
+// A private, one-time reaction after reading Erina's reply. Never send it to HQ.
+export function erinaReaction(story) {
+  const f = story.S.flags;
+  if (!f.chapterOne || f.erinaReacted || f.receiverChecked || f.signalTraced ||
+      !story.S.msgs.some(m => m.id === 'erina_where' && m.read)) return null;
+  story.flag('erinaReacted');
+  return 'Huh…';
+}
+
 // Reuse the two physical clues. The player can read Erina's reply while
 // standing beside the receiver, so resolve the action on use, not room entry.
 export function traceStep(state) {

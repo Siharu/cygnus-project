@@ -2,6 +2,7 @@ import { CAMP_KINDLING, takeCampWood } from './forestry_camp.js';
 import {fieldSkill,scoutReport,warnSound,escapeFocus} from '../companion_field.js';
 import { streetCue, afterCorner, maintenanceLead } from './pace.js';
 import { travelBlock } from './travel.js';
+import { REACTION_DURATION } from '../story_beat.js';
 import { handover } from './handover.js';
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
 import { createStory, createSaves, fresh, DEFAULT_SETTINGS, cloneSettings, BIMO_EXP_AREAS, isDay as isDayHour } from './core.js';
@@ -20,7 +21,7 @@ import { createObsedia, obsediaSheltered } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
-import { observeSkyline, observeArmyBase, recordPursuit, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu } from './chapter.js';
+import { observeSkyline, observeArmyBase, recordPursuit, erinaReaction, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu } from './chapter.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
@@ -513,6 +514,9 @@ export function createGame(api) {
         if (a.map === 0 && a.room < 0 && f.bimoOut && !f.bimoScoutDemo && !scouting) startScout(true);
         if (a.building === 'depot' && !f.bimoOutside && !f.shuMet) beat('maintenance', 'Maintenance. What’s he staring at?');
         if (f.checkedShu && f.checkedBimo && f.cityCall && !S().msgs.some(m => m.id === 'erina')) story.receive('erina');
+        // Wait until her reply has been read and the radio/logbook is closed.
+        const reaction = erinaReaction(story);
+        if (reaction) { dirty=true; revealAt=Math.max(revealAt,performance.now()+REACTION_DURATION*1000); api.storyReaction?.(); api.toast(reaction); }
         if (a.map === 2 && a.room < 0 && !a.rope && !f.encounter && api.cityOrigin()) {
           const cue = streetCue(f,a.z-api.cityOrigin().z,api.weather?.starlight > .5);
           if (cue) {
@@ -603,7 +607,7 @@ export function createGame(api) {
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
       if (dirty && !S().settings.dev && safeT <= 0 && !a.busy && !enc.danger && !a.rope) { dirty = false; safeT = 4; if (saves.write('auto', game.snapshot())) ui.autosaved(); }
-      const hush = performance.now() < revealAt; // the first seconds after the drop stay clean
+      const hush = performance.now() < revealAt; // quiet opening and private reaction beats stay clean
       const focused = f.chapterOne && a.map===2 && !f.escaped && (f.sighted || f.encounter);
       const tools = unlocks(S()), qs = openQuestions(S());
       if (!knownTools) { knownTools = tools; knownQs = qs; }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStory, migrate} from '../src/station/story/core.js';
-import {chapterTerminal, careMenu, observeArmyBase} from '../src/station/story/chapter.js';
+import {chapterTerminal, careMenu, observeArmyBase, erinaReaction} from '../src/station/story/chapter.js';
 import {maintenanceLead} from '../src/station/story/pace.js';
 import {guide} from '../src/station/story/guide.js';
 
@@ -173,4 +173,23 @@ test('base visit before reading the map does not claim knowledge Drifter lacks',
   assert.match(observeArmyBase(s),/compare this with the station map/);
   assert.equal(s.S.flags.mapSeen,undefined);
   assert.equal(s.S.flags.cityCall,undefined);
+});
+
+
+test('Erina’s reply earns one private reaction, only after reading',()=>{
+  let s=search('who');
+  s.receive('erina_where');
+  const reply=s.S.msgs.find(m=>m.id==='erina_where');
+  assert.equal(erinaReaction(s),null);
+  reply.read=true;
+  const before=s.S.msgs.length;
+  assert.equal(erinaReaction(s),'Huh…');
+  assert.equal(s.S.msgs.length,before);
+  assert.ok(s.S.flags.erinaReacted);
+  s=reload(s);
+  assert.equal(erinaReaction(s),null);
+  const old=search('who');
+  old.receive('erina_where');old.S.msgs.find(m=>m.id==='erina_where').read=true;
+  old.flag('receiverChecked');
+  assert.equal(erinaReaction(old),null);
 });
