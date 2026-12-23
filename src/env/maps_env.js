@@ -409,6 +409,15 @@ export const MAP_ENV = {
     fogBase: .009,
     ambienceBed: 'road',
   },
+  8: {
+    id:8,name:'Deepwood',skyYaw:Math.PI,camera:'persp',biome:'forest',
+    bounds:{x0:6922,x1:7084,z0:6753,z1:7025},
+    environment:{humidity:.82,canopy:.82,windExposure:.65,drainage:.38},
+    debris:{kinds:['leaf','twig','spore','petal'],tint:[[.27,.33,.20],[.37,.28,.19],[.67,.73,.69]],density:.85},
+    windShelter:[{box:{x0:6924,x1:7054,z0:6780,z1:7024},factor:.58},{box:{x0:7054,x1:7082,z0:6900,z1:7024},factor:.5}],
+    roofZones:[{box:{x0:6924,x1:7054,z0:6790,z1:7024},kind:'canopy',factor:.47},{box:{x0:7054,x1:7082,z0:6900,z1:7024},kind:'canopy',factor:.4}],
+    interiors:[],water:{level:.35,reflect:true},rainFloor:0,groundWet:.45,fogBase:.005,ambienceBed:'forest'
+  },
 };
 
 export const MAP_IDS = Object.values(MAP_ENV).map(entry => entry.id);

@@ -781,7 +781,7 @@ export function createStormFx({ T, sc, FXK, weather = null }) {
         insertTree(cx, cz, u.x, u.z, Math.max(4.5, (u.w || 6) * 0.65), 0.9);
       }
     } else {
-      const casters = zone && Array.isArray(zone.shadowCasters) ? zone.shadowCasters : null;
+      const casters = zone && (Array.isArray(zone.weatherTrees)?zone.weatherTrees:Array.isArray(zone.shadowCasters)?zone.shadowCasters:null);
       if (casters && casters.length > 0) {
         for (let i = 0; i < casters.length; i++) {
           const c = casters[i];

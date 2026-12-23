@@ -134,6 +134,14 @@ export async function buildForest(ctx, progress) {
     const plan=dryTrailSpur(trail,[x,zc(x)+side*(hw(x)+1.5)/cs(x)],riverD,13);
     if(plan)guideSpurs.push({...plan,label:'FISHING BANK'});
   }
+  // A narrow unlabelled deer trail leading away from the river. Reserve it
+  // before placing trees, bushes, and rocks so the entrance is truly walkable.
+  const hiddenStart=trailAtX(-24),hiddenSide=hiddenStart[1]<zc(hiddenStart[0])?-1:1;
+  const hiddenEnd=[hiddenStart[0]-2.5,hiddenStart[1]+hiddenSide*9.2];
+  const hiddenPlan=dryTrailSpur(trail,hiddenEnd,riverD,15);
+  const hiddenSpur=hiddenPlan||{start:hiddenStart,end:hiddenEnd,length:Math.hypot(hiddenEnd[0]-hiddenStart[0],hiddenEnd[1]-hiddenStart[1])};
+  guideSpurs.push({...hiddenSpur,hidden:true,label:''});
+  const hiddenClear=(x,z)=>Math.hypot(x-hiddenSpur.end[0],z-hiddenSpur.end[1])<5.3;
   const spurDistance=(x,z)=>guideSpurs.reduce((a,{start:[sx,sz],end:[ex,ez],length})=>{
     const dx=ex-sx,dz=ez-sz,v=Math.max(0,Math.min(1,((x-sx)*dx+(z-sz)*dz)/(length*length)));
     return Math.min(a,Math.hypot(x-sx-v*dx,z-sz-v*dz));
@@ -147,7 +155,7 @@ export async function buildForest(ctx, progress) {
     for (let k = 0; k < 40000 && n < 820; k++) {
       const x = rr(-FX, FX), z = rr(-FZ, FZ), play = Math.abs(x) < PX + 8 && Math.abs(z) < PZ + 6;
       if (RN() > (play ? .08 + .92 * sm(.4, .58, dens(x, z)) : .95)) continue;
-      if (riverD(x, z) < 3.4 || (trailD(x, z) < 6.2 || spurDistance(x,z)<2.35) || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || nearMicro(x, z, 7.8) || !free(x, z, 3.1)) continue;
+      if (riverD(x, z) < 3.4 || (trailD(x, z) < 6.2 || spurDistance(x,z)<2.35) || Math.hypot(x - CAIRN.x, z - CAIRN.z) < 8 || hiddenClear(x,z) || nearMicro(x, z, 7.8) || !free(x, z, 3.1)) continue;
       const t = pick(TREES); put(t[0], x, z, t[1] * rr(.74, .98), { r: .55, sp: 3.1, sh: t[2], sa: .5 }); n++;
       if (k % 400 == 0) await slice();
     } }
@@ -208,6 +216,9 @@ export async function buildForest(ctx, progress) {
 
   // ---------- landmarks (examinable) ----------
   const FOB = [];
+  const deepwoodGate={x:OX+hiddenSpur.end[0],z:OZ+hiddenSpur.end[1],t:'f',to:8,n:'Slip through the hidden forest trail',deepwoodGate:true};
+  FOB.push(deepwoodGate);
+
   const near = (x, off, s) => { const p = trailAtX(x); return [p[0], p[1] + s * off]; };
   const landmark = (x, side, off, o) => { const p = near(x, off, side); const w = { x: OX + p[0], z: OZ + p[1] }; Object.assign(w, o); FOB.push(w); return p; };
 
@@ -284,7 +295,8 @@ export async function buildForest(ctx, progress) {
   trailSign(head[0],head[1]-2.8,'RIVER TRAIL',arrow(head,trailAtX(-100)));
   trailSign(head[0]-3.1,head[1]+2.8,'MEADOW / STATION',arrow(head,[CAIRN.x,CAIRN.z]));
   trailSign(tail[0],tail[1]+2.8,'RAIN ROAD',arrow(tail,trailAtX(116)));
-  for(const {start,end,label,length} of guideSpurs){
+  for(const {start,end,label,length,hidden} of guideSpurs){
+    if(hidden)continue;
     const dx=(end[0]-start[0])/length,dz=(end[1]-start[1])/length;
     trailSign(start[0]+dx*2.3-dz*.9,start[1]+dz*2.3+dx*.9,label,arrow(start,end));
   }
@@ -559,6 +571,8 @@ void main(){
   const blockedAt = (x, z) => riverD(x, z) < -.2 && !onDeck(x, z);
   const api = {
     objects: FOB,
+    deepwoodGate,
+    deepwoodReturn:{x:deepwoodGate.x+(hiddenSpur.start[0]-hiddenSpur.end[0])*.26,z:deepwoodGate.z+(hiddenSpur.start[1]-hiddenSpur.end[1])*.26},
     habitat,
     spawn: { x: OX + SPAWN.x, z: OZ + SPAWN.z },
     spawnEnd: { x: OX + trailAtX(108)[0], z: OZ + trailAtX(108)[1] }, // returning from Wet Road, on the dry trail near the eastern exit

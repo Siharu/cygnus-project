@@ -1,3 +1,4 @@
+import {DW_X,DW_Z,DW_LANDMARKS,deepwoodThought} from '../deepwood_layout.js';
 import {isCityInterior} from '../city_interiors.js';
 import { CITY_SEARCH_SITES, cityCacheRemaining, claimCityCache } from './city_search.js';
 import { CAMP_KINDLING, takeCampWood } from './forestry_camp.js';
@@ -58,7 +59,7 @@ export function createGame(api) {
   const S = () => story.S;
   // something the Drifter can note with a key press is in view (spec 3.1); `pending` is open for a short while, then the chance passes
   let pending = null, animalT = 0; const seenAt = {};
-  const locOf = a => a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
+  const locOf = a => a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
   const dayNow = () => isDayHour(api.tod?.save ? api.tod.save().hour : S().time?.hour);
   const obsedia = createObsedia();
   const fishing = createFishing();
@@ -114,7 +115,7 @@ export function createGame(api) {
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope) st.player = { map: a.map, x: a.x, z: a.z, room: a.room, ...(a.room===9&&((a.map===7&&isBaseInterior(a.building))||(a.map===2&&(a.building==='city_underground'||isCityInterior(a.building))))?{building:a.building}:{}) }; return st; },
     logOpened() { story.flag('logbookOpened'); if ('OP-04' in S().done) story.flag('logbookReviewed'); },
-    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },
@@ -441,7 +442,7 @@ export function createGame(api) {
       return true;
     },
     examined(q) { // any existing examine point
-      const a = A(), loc = a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
+      const a = A(), loc = a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
       if (S().flags.chapterOne && q.b === 'cottage') return;
       if(['Control desk','Briefing table','Old duty desk','Weathered chart','Logbook','Duty log'].includes(q.n))api.sfx('paperInspect',.53);
       if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') { story.search('cottage'); if ('OP-01' in S().done) beat('empty', 'All four posts are empty. Nobody is here.'); }
@@ -514,6 +515,8 @@ export function createGame(api) {
       const photoKey = to >= 3 ? MAP_PHOTO_KEY[to] : null;
       if (photoKey && !S().photos?.[photoKey]) queueFieldPhoto(photoKey, { style: 'polaroid', delayMs: 1200 });
       if (S().settings.dev) return;   // dev jumps leave story progress alone
+      if(to===8){story.flag('deepwoodVisited');dirty=true;return;}
+      if(from===8){dirty=true;return;}
       if (to === 6 || from === 6 || to === 7 || from === 7) { dirty = true; return; }   // not an expedition
       if (from === 0 && to !== 0) { story.depart(); ui.notify(S().companion ? 'Expedition started with ' + S().companion + '.' : 'Leaving the station alone.'); }
       if (to === 0 && from !== 0) {
@@ -576,6 +579,18 @@ export function createGame(api) {
       if(fishCue==='missed')api.toast('The fish slipped the hook. Cast again.');
       if(fishCue==='left')api.toast('I reeled in the line before leaving.');
 
+      // The view is earned by reaching the ridge, not merely entering the map.
+      // The earlier version of the thought cannot reveal city/relay plot points.
+      if(free&&a.map===8&&a.room<0&&!S().settings.dev){
+        const p=DW_LANDMARKS.vista,stage=(f.cityVisited||f.beyond)?2:1;
+        if((f.deepwoodThoughtStage||0)<stage&&Math.hypot(a.x-DW_X-p.x,a.z-DW_Z-p.z)<5.0){
+          f.deepwoodThoughtStage=stage;dirty=true;
+          const thought=deepwoodThought(f);
+          const note=story.record({id:'deepwood-vista',cat:'Field notes',title:'The stone forest',text:thought,source:'My own observation',status:'observed',location:'Deepwood'});
+          note.text=thought;
+          api.say('Drifter',thought);
+        }
+      }
       if (f.chapterOne && free) {
         if (a.map===7 && a.room<0 && !S().settings.dev && !f.baseSeen) {
           const observation = observeArmyBase(story);

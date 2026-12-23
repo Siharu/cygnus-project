@@ -34,7 +34,7 @@ export function computeGuyWireTarget({ map = 0, indoors = false, windSpeed = 0, 
 
 export function shouldTriggerCrow({ map = 0, indoors = false, storm = 0, daylight = 0.5 } = {}) {
   if (indoors || storm > 0.55 || daylight < 0.08) return false;
-  return map === 1 || map === 3 || map === 4;
+  return map === 1 || map === 3 || map === 4 || map === 8;
 }
 
 export function shouldTriggerTrainBell({ map = 0, indoors = false, windSpeed = 0 } = {}) {
@@ -175,7 +175,7 @@ export function createMicrolifeAudio(AC, dest, wildlifeDest=dest) {
     const windSpeed = env?.wind?.speed ?? 0;
     const gust = env?.wind?.gust ?? 0;
     const rain = env?.wx?.rain ?? 0;
-    const wet = history ? (map === 1 ? history.canopyWater : history.open[0]) : (env?.wx?.wet ?? 0);
+    const wet = history ? ((map === 1 || map === 8) ? history.canopyWater : history.open[0]) : (env?.wx?.wet ?? 0);
     const storm = env?.wx?.storm ?? 0;
     const daylight = env?.sun?.up ? Math.max(0.2, env?.sun?.intensity ?? 0.5) : 0.05;
 
@@ -196,8 +196,8 @@ export function createMicrolifeAudio(AC, dest, wildlifeDest=dest) {
       if (wildlife > .35) { triggerWetCrow(now, rain); nextCrowAt = now + 28 + Math.random() * 34; }
       else nextCrowAt = now + 3.5; // do not queue crows behind silence
     }
-    if (!indoors && (wet > 0.25 || rain > 0.12) && (map === 1 || map === 2 || map === 5) && now >= nextDropAt) {
-      triggerFoliageOrTinDrip(now, map === 1);
+    if (!indoors && (wet > 0.25 || rain > 0.12) && (map === 1 || map === 2 || map === 5 || map === 8) && now >= nextDropAt) {
+      triggerFoliageOrTinDrip(now, map === 1 || map === 8);
       nextDropAt = now + 1.1 + Math.random() * 2.6;
     }
   }

@@ -3,7 +3,7 @@ import {CITY_COLLAPSE} from '../city_underground.js';
 import { baseDoorPosition } from '../base_interiors_layout.js';
 // Chapter gates are for a player choosing a road, never for loading a saved area.
 // The physical section graph is a set of branches leading back to WNCORE.
-const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6};
+const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1};
 
 export function travelBlock(state, from, to, loading = false) {
   if (state.settings.dev || loading) return;

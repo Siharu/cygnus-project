@@ -68,6 +68,7 @@ const MAP_LOOK = {
   6: { nightFog: 0x11182a, dayFog: 0x94b8d6, twilFog: 0x725264, nightFogD: 0.0040, dayFogD: 0.0020, nightAmb: [0.60, 0.66, 0.82], dayAmb: [1.58, 1.46, 1.22], twilAmb: [1.20, 0.92, 0.88] },
   // The unmarked compound is sheltered by woodland; neutral wet slate haze, not Station 01's brighter profile.
   7: { nightFog: 0x142127, dayFog: 0x87949b, twilFog: 0x53575b, nightFogD: 0.0165, dayFogD: 0.0105, nightAmb: [0.46,0.54,0.61], dayAmb: [0.98,1.0,1.03], twilAmb: [0.79,0.76,0.75] },
+  8: { nightFog: 0x111b25, dayFog: 0x93acb5, twilFog: 0x575364, nightFogD: .011, dayFogD: .0036, nightAmb: [.49,.57,.69], dayAmb:[1.12,1.1,1.04],twilAmb:[.91,.79,.75] },
 };
 
 // Kept as a reference export for any external caller inspecting coarse lighting stops
