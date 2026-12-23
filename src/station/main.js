@@ -8,7 +8,7 @@ import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from
 import { updateSunFlare, SUN_FLARE_DECL_GLSL, SUN_FLARE_GLSL } from '../env/sun_flare.js';
 import { withPuddleReflection } from './puddle_reflection_state.js';
 import { entersFarSide, stationReturnGate, savedWorldPosition } from './story/travel.js';
-import { reactionWeight, REACTION_ZOOM, playReactionTension } from './story_beat.js';
+import { reactionWeight, REACTION_ZOOM } from './story_beat.js';
 import { createStoryScore } from './story_score.js';
 import {relayMirror} from './relay_mirror.js';
 import {meetingLines} from './story/animal_lines.js';
@@ -35,6 +35,8 @@ import { createInterior } from './interior.js';
 import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { bakeStationApproaches, hidesCottageSteps } from './station_yard.js';
+import {stationGateRoute} from './station_gate_route.js';
+import {verifyRidgeRoad,ridgeRoadBlocked,verifyRidgeFootAccess,verifyCityRoadEdge} from './story/ridge_route.js';
 import { moveStationPlayer } from './station_collision.js';
 import {isBaseInterior,baseDoorPosition,baseRoomRestore} from './base_interiors_layout.js';
 import { createStationFences, clearScenery } from './fences.js';
@@ -73,6 +75,7 @@ import { buildArrivalSet } from './arrival_set.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
 import { picture } from './morning_art.js';
 import { poseAt, poseTexture } from './drifter_poses.js';
+import { canRainGlance, rainGlanceCue } from './rain_onset.js';
 import { createPlayerSprites } from './player_sprites.js';
 import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
@@ -665,12 +668,14 @@ o('station',-3.6,0,'Relay mast','The beacon pulses red, slow and even. Someone k
 if(CHK)OB.push(...CHK.objects);else o('booth',3.8,2.5,'Checkpoint booth','The barrier is raised. The log inside ends with today\'s date and no name.');
 o('shed',2.15,4.05,'Utility shed','A generator hums behind the door. The handle is warm.');
 o('depot',-.5,4.4,'Maintenance depot','Two shutters. One is open a hand\'s width, and cold air breathes out.');
-o('wtch',0,3.4,'Watchtower','The ladder is wet. Whoever watched from here faced the tree line, not the road.');
-o('wtower',2,3.6,'Water tower','Dry. Something taps inside the tank at a slow, even interval.');
+o('wtch',0,3.4,'Watchtower','The ladder climbs to an enclosed platform.');
+o('wtower',2,3.6,'Water tower','Something taps inside the tank at a slow, even interval.');
+// The two weathered boot trails are painted at these coordinates by bakeStationApproaches.
+OB.push({x:9.2,z:-24.4,n:'Examine the boot tracks',id:'perimeter-tracks',t:'s',kind:'perimeterTracks'});
 o('cottage',1.65,4.85,'Operator\'s cottage','I knock twice. The door swings open.');
 o('ruin',-2,6.4,'Collapsed building','Fallen long before the outbreak. The vines grow toward the mast.');
-OB.push({x:-32,z:16.4,n:'Road blockade',note:'Rubble packed across the road, stone by stone. Not a landslide. Someone sealed this end.'});
-OB.push({x:34,z:16.4,n:'Road blockade',note:'The other end is sealed the same way. The only way out is through the signal.'});
+OB.push({x:-32,z:16.4,n:'Road blockade',note:'Piled rock and rubble block the paved road. I can’t verify a vehicle route through here.'});
+OB.push({x:34,z:16.4,n:'Road blockade',note:'The paved road ends at piled rocks. I could continue on foot along the unmarked path, but I wouldn’t send a vehicle this way.'});
 OB.push({x:TH.x,z:TH.z,n:'Trail south',t:'f',to:4}); // out across the meadow; its far end is the way into Silvan
 OB.push({x:CG.x,z:CG.z,n:'Unmarked road',t:'f',to:3}); // out to the overlook; the rope there leads down into the city
 OB.push({x:-11,z:15,n:'Embankment road (scenic)',t:'f',to:6});
@@ -810,6 +815,12 @@ function photographCompanion(p){
 }
 // Approach through normal movement and collision resolution. Manual input wins.
 let approach=null, motion=null, crouch=0, rainGlance=-1;
+let rainGlanceLine='',rainGlanceSpoken=false;
+function rainGlanceContext(){
+ return {speed:Math.hypot(P.vx,P.vz),moveInput:['up','down','left','right','run'].some(keyDown),
+  blocked:!!(motion||approach||P.resting||CINE||busy||open||G.open||IN>=0||G.sneak||G.pursuit()||isFainted()||isPlayerStaggered(P,clock)||MELEE.phase!=='idle'||P.swingUntil>clock||P.rollUntil>clock),
+  roofed:ENV.exposure.roofed,rain:WX.rain,black:WX.black};
+}
 let talkingTo=null, animalFrame=0, framedRoom=null;
 function palLabel(p){
  const f=G.story.S.flags;
@@ -824,7 +835,7 @@ function fieldLines(p,lines,action,finish,pet=false){
  document.body.append(el);
  let i=0;
  function draw(){
-   const collar=lines[i]==='Shu----';
+   const collar=lines[i]==='Shu----'||lines[i]==='BIMO';
    el.replaceChildren();
    const speaker=document.createElement('small');
    speaker.textContent=collar?'COLLAR':'DRIFTER';
@@ -849,12 +860,16 @@ function firstMeeting(p,scene){
  };
  fieldLines(p,scene.lines,scene.action,()=>{
    if(!scene.inspect)return finish();
+   if(scene.collarOnly){
+     visitPet(p,()=>fieldLines(p,scene.inspect,scene.inspectAction,finish,scene.pet),true);
+     return;
+   }
    visitPet(p,()=>{
      motion.action='lift';
      fieldLines(p,scene.inspect,'Put her down',finish);
      $('field-lines').dataset.lift='true';
    });
- },scene.pet);
+ },scene.pet&&!scene.inspect);
 }
 function gesture(target,action,pet){
  const dx=target.x-P.x,dz=target.z-P.z,d=Math.hypot(dx,dz);
@@ -862,12 +877,12 @@ function gesture(target,action,pet){
  P.resting=false;
  motion={action,start:clock,pet};
 }
-function visitPet(p,done){
- approach={p,done,until:clock+2.5};
+function visitPet(p,done,inspectOnly=false){
+ approach={p,done,inspectOnly,until:clock+2.5};
  P.resting=false;
 }
 function petStep(){
- const {p,until,done}=approach;
+ const {p,until,done,inspectOnly}=approach;
  const c=p.get().state,dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);
  if(!palHere(p)||d>5||clock>until){
    approach=null;toast('Walk closer to '+palLabel(p)+'.');return null;
@@ -875,9 +890,9 @@ function petStep(){
  const gap=d-(IN>=0?1.4:1)*(p.n==='Shu'?.84:1.04);
  if(gap>.12)return [dx/d,dz/d,Math.min(3.1,gap*7)];
  approach=null;
- if(p.get().pet(P)){
+ if(inspectOnly||p.get().pet(P)){
    P.vx=P.vz=0;
-   gesture(c,'pet',p.n);
+   gesture(c,inspectOnly?'reach':'pet',inspectOnly?undefined:p.n);
    done();
  }
  return null;
@@ -920,7 +935,7 @@ function palMenu(p){
      add('Back',()=>commands(false));
    }else{
      if(!m.noPet)add('Pet',()=>visitPet(p,()=>toast(p.pet)));
-     for(const [label,run] of m.actions)if(!label.startsWith('Scout '))add(label,run);
+     for(const [label,run] of m.actions)if(!label.startsWith('Scout '))add(label,label.startsWith('Feed ')?()=>visitPet(p,run,true):run);
      if(routes.length)add('Scout area ▸',()=>commands(true));
      add('Leave',()=>{});
    }
@@ -935,7 +950,10 @@ const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx,hitSfx:SND.hitSfx});
 const CONTACTS=createStrayedContacts({document,onRecord:o=>G?.recordContact(o),isResolved:id=>G?.contactResolved(id)??false,onResolve:id=>G?.finishContact(id),getBindings:()=>G?.story?.S?.settings?.keys||{}});
 const CONTACT_WITNESS=createContactWitness({onRecord:o=>G?.recordContact(o),onFinish:id=>G?.finishContact(id)});
 const _contactScreen=new T.Vector3();
-const proficiency=createProgression(()=>G.story.S,toast);
+const proficiency=createProgression(()=>G.story.S,text=>{
+ if(rainGlance>=0||open||busy||G.open||CINE||((+$('msg')?.style.opacity||0)>=.1))return false;
+ toast(text);return true;
+});
 const MELEE=createMeleeState(),LAMP=createLampState();
 function takeTool(q){
  const key='tool:'+q.id;
@@ -993,9 +1011,9 @@ function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='l
  if(open){closeP();return}if(!near)return;
  if(near.pal)return palMenu(near.pal);
  if(near.undergroundReveal&&!G.story.S.flags.cityMushroomSeen){G.story.flag('cityMushroomSeen');G.mark();ambientBeat('mushroomReveal');}
- const blocked=G.block(near);if(blocked){toast(blocked);return}if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+ const blocked=G.block(near);if(blocked){toast(blocked);return}if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.story.S.settings.dev}))G.mark();if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
- if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){travel(near.to);return}if(near.t=='d'){go(0);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note);return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note)}
+ if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){const actualRidge=MAP===0&&IN<0&&near.to===3;if(actualRidge&&ridgeRoadBlocked(G.story.S,MAP,near.to)){toast('I should inspect the blocked east road first. This is a survey, after all.');return;}travel(near.to,actualRidge);return}if(near.t=='d'){go(0,true);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note);return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note)}
 function tryRoll(){
  if(isFainted()||isPlayerStaggered(P,clock))return false;
  if(st!=1||open||G?.open||busy||!canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)}))return false;
@@ -1105,13 +1123,13 @@ function updateDrifterLight(){
  pmat.emissive.setHex(0x201a14);
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
 }
-function go(to){if(busy)return;clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
+function go(to,testExteriorDoor=false){if(busy)return;clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
  const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);
   IOB=IO[to].concat(G.roomPoints(to).map(q=>Object.assign({t:'s'},q))).map(q=>Object.assign({x:IX+q.dx,z:IZ+q.dz},q)).concat(INT.left(to).map(p=>({x:IX+p.x,z:IZ+p.z,n:p.n,t:'c',p,room:to})));
   const up=from<0||from<to,ex=to==0&&from<0;P.x=IX+(ex?-4.5:up?1.7:4.65);P.z=IZ+(ex?3.8:up?3:-1.9); // arrive beside the door or stairs you came through
-  cp.x=IX-3.7;cp.z=IZ-3.7;toast(r.n)}
+  cp.x=IX-3.7;cp.z=IZ-3.7;toast(r.n);if(testExteriorDoor&&ex)G.doorTest?.('relay')}
  updateDrifterLight();
  P.vx=P.vz=0;sc.background.set(out?FOG:0x05070a);sc.fog.color.set(out?FOG:0x05070a);
  ff.visible=out;for(const m of MIST)m.s.visible=out;for(const q of SHAFT)q.s.visible=out;
@@ -1211,8 +1229,8 @@ function route(id){
   return silvanPoint(exit,w.map===8?'HIDDEN TRAIL':w.map===5?'EAST EXIT · WET ROAD':'WEST EXIT · MEADOW',false);
  }
  if(MAP===8&&DEEPWOOD){const p=w.map===8?DEEPWOOD.routePoint(P.x,P.z,w.x,w.z):DEEPWOOD.routePoint(P.x,P.z);return {...p,label:p.final&&w.map===8?w.name:'FOLLOW THE TRAIL',final:p.final&&w.map===8};}
- if(w.map==MAP)return{x:w.x,z:w.z,label:w.name,final:true};
- if(MAP==0)return w.map==2?via(CG.x,CG.z,'UNMARKED ROAD'):via(TH.x,TH.z,'SILVAN ENTRANCE');
+ if(w.map==MAP)return MAP===0?stationGateRoute(P,w,w.name,CHK?.isUp()!==false):{x:w.x,z:w.z,label:w.name,final:true};
+ if(MAP==0){const ridge=w.map===2||w.map===3,embankment=w.map===6||w.map===7,gate=ridge?CG:embankment?OB.find(q=>q.to===6):TH;const point=stationGateRoute(P,gate,ridge?'UNMARKED ROAD':embankment?'EMBANKMENT ROAD':'SILVAN ENTRANCE',CHK?.isUp()!==false);return point?{...point,final:false}:null;}
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const forest=w.map==1||w.map==5||w.map==8,q=FIELD.objects[forest?1:0];return via(q.x,q.z,forest?'FOREST TRAIL':'BACK TO STATION')}
  if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP==8?'BACK TO SILVAN':MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
@@ -1248,6 +1266,7 @@ function markAt(t){
   else if(MAP>=5){const q=zone(MAP).objects[0];at(q.x,q.z,'BACK')}
   else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
  if(!m)return null;
+ if(MAP===0&&IN<0){const p=stationGateRoute(P,m,label,CHK?.isUp()!==false);if(p&&!p.final){at(p.x,p.z,p.label);}}
  const gy=IN<0?(MAP==1&&FST?FST.elev(m.x,m.z):hill()?hill().elev(m.x,m.z):0):0;pa.set(m.x,gy+y,m.z).project(cam);
  return{x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(m.routeDistance??Math.hypot(m.x-P.x,m.z-P.z)),label}}
 const NAV=createCompass({T,cam,ctx:{turn:()=>MAP==3?180:0,list:destinations,route,toast,close:closeP,isOpen:()=>open=='w',
@@ -1278,7 +1297,7 @@ function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]|
  for(const k in ARR)a[k]=ARR[k].splice(0);
  for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl){l.pl.intensity=0;l.pl.visible=false;}
  const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
-async function travel(to){
+async function travel(to,walkedRidgeExit=false){
  if(MAP===7&&IN>=0){toast('Step outside first.');return;}
  if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to))return;ambientRelease();busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
@@ -1288,7 +1307,7 @@ async function travel(to){
  try{
   if(to!=from){swapWorld(from,to);swapped=true}
   if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren,PUD},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx:wildlifeSfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
-  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CITY.collapsePoint.fn=()=>enterCityUnderground(false);for(const q of CITY.objects.filter(o=>o.cityInterior)){q.fn=()=>{if(G.pursuit()||busy)return;BDOOR[q.cityInterior]=cityInteriorDoor(q.cityInterior);goB(q.cityInterior,q);};}CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx:wildlifeSfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
+  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CITY.collapsePoint.fn=()=>enterCityUnderground(false);for(const q of CITY.objects.filter(o=>o.cityAccessEdge)){q.fn=()=>{if(G.pursuit()||busy)return;G.showObservation('Road edge','Pavement starts here. The road continues into town. I’d bring people down a proper road, not over a cliff.',{type:'evidence',confirmLabel:'Record foot access',onConfirm(){if(verifyCityRoadEdge(G.story,{map:MAP,room:IN,x:P.x,z:P.z,dev:G.story.S.settings.dev}))G.mark();}});};}for(const q of CITY.objects.filter(o=>o.cityInterior)){q.fn=()=>{if(G.pursuit()||busy)return;BDOOR[q.cityInterior]=cityInteriorDoor(q.cityInterior);goB(q.cityInterior,q);};}CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx:wildlifeSfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren,enterCabin:()=>{BDOOR.rain_cabin={x:CABIN.entrance.x+.48,z:CABIN.entrance.z};goB('rain_cabin');}},(p,m)=>LD.set(p,m))}
@@ -1305,6 +1324,7 @@ async function travel(to){
   cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
   if(to===3)CLIFF.setRope({...G.cliffRopeState(),...(ropeUp?{installed:true}:{})});
   G.arrived(from,to);
+  if(verifyRidgeFootAccess(G.story,{from,to,walkedExit:walkedRidgeExit===true,dev:G.story.S.settings.dev}))G.mark();
   travelOccluded=false; // prime the new scene behind the still-opaque overlay
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
@@ -1332,7 +1352,7 @@ const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between yo
 let reactionAt=-Infinity, reactionFrame=0;
 function startStoryReaction(){
  reactionAt=performance.now();ambientBeat('erina');
- if(!muted&&VOL_BUS.music>0)playReactionTension(AC,aud.music,null);
+ aud.score?.stop();
 }
 let caveRevealZoom=0,caveShot=-1,caveShotPose=null;
 const caveCut=document.createElement('div');caveCut.style.cssText='position:fixed;inset:0;background:#05070a;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(caveCut);
@@ -1483,7 +1503,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(!open && !approach && MAP===0 && !focus.manual){
    const f=G.story.S.flags;
-   const caring=f.chapterOne && f.cityCall && G.story.S.taken.includes('tool:crowbar');
+   const caring=f.chapterOne && f.cityCall;
    for(const p of PALS){
      if(!palHere(p))continue;
      const care=caring && !f['checked'+p.n] && !(p.n==='Bimo' && G.story.S.bimoExp);
@@ -1492,7 +1512,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
      if(!care&&!meeting&&!meal)continue;
      const c=p.get().state,d=Math.hypot(c.x-P.x,c.z-P.z);
      if(d>=Math.min(care||meal?2.5:4.5,bd+(near?.pal||care||meal?0:1)))continue;
-     const n=care?'Check on '+p.n:meal?'Feed '+p.n:meeting.inspect?'Pick up cat':'Approach '+palLabel(p);
+     const n=care?'Check on '+p.n:meal?'Feed '+p.n:meeting.inspect&&!meeting.collarOnly?'Pick up cat':'Approach '+palLabel(p);
      near={t:'g',pal:p,n};bd=d;
    }
  }
@@ -1581,8 +1601,16 @@ function anim(dt,t){
  const fa=FR[an][P.dr];
  if(rainGlance>=0){
    const age=clock-rainGlance, rf=poseAt('lookUp',age);
-   if(rf<0||busy||open||G.open||IN>=0||G.sneak||G.pursuit()||!['idle','walking','running'].includes(an))rainGlance=-1;
-   else if(!pose)pose=poseTexture(T,fa[fr%fa.length],P.dr,'lookUp',calm?3:rf);
+   const step=rainGlanceCue(age,rainGlanceSpoken,rainGlanceContext());
+   if(rf<0||step==='cancel'||an!=='idle'||pose)rainGlance=-1;
+   else{
+     pose=poseTexture(T,fa[fr%fa.length],P.dr,'lookUp',calm?3:rf);
+     if(step==='speak'){
+       rainGlanceSpoken=true;
+       // Never displace an authored remark or urgent warning while looking up.
+       if((+$('msg')?.style.opacity||0)<.1)toast(rainGlanceLine);
+     }
+   }
  }
  let rawtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);
  // Dedicated armed keyframes turn the painted torso and sweep the rigid
@@ -1890,6 +1918,8 @@ const worldForChart=m=>{
 };
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,stationChart,worldForChart,
  deepwoodOwlSighting:()=>MAP===8&&IN<0&&!!DEEPWOOD?.owlSighting(),
+ skylineSight:()=>MAP===3&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CLIFF?.skylineSight(P,cam,TOD)??null:null,
+ cityStreetLightObservation:()=>MAP===2&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CITY?.streetLightObservation(P,cam,TOD,WX)??null:null,
  state:()=>({started:st==1,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  exitDanger:()=>MAP===2&&IN<0&&ENEMIES.actors.some(a=>isPlayerExitDanger(a,P)),
  contactReviewSafe:()=>st===1&&IN>=0&&!caveCamera&&!busy&&!CINE&&!isFainted()&&!G.pursuit()&&!P.resting&&!motion&&!approach&&!isPlayerStaggered(P,clock)&&MELEE.phase==='idle'&&!(P.rollUntil>clock||P.swingUntil>clock)&&(MAP===0||MAP===2&&isCityInterior(BQ)||MAP===5&&BQ==='rain_cabin'||MAP===7&&isBaseInterior(BQ)),
@@ -1906,13 +1936,18 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  $('wp-close').onclick=closeP},
  campRest:()=>{if(MAP!==1||!FST?.campAt(P.x,P.z)||isFainted())return false;P.resting=true;P.vx=P.vz=0;return true;},
  campFire:()=>FST?.lightCampfire(),
- rainLookUp:()=>{if(motion||approach||P.resting||CINE||busy||IN>=0||$('msg')?.style.opacity==='1')return false;rainGlance=clock;return true;},
+ rainLookUp:line=>{if(typeof line!=='string'||!canRainGlance(rainGlanceContext())||((+$('msg')?.style.opacity||0)>=.1))return false;rainGlance=clock;rainGlanceLine=line;rainGlanceSpoken=false;return true;},
  resourceGesture:(q,action)=>gesture(q,action),
  consume:action=>{
    gesture(P,action);
    sfx(action==='drink'?'splash':'rustle',.3);
  },
- feedPal:name=>(name==='Bimo'?BIMO:SHU)?.feed(),
+ feedPal:name=>{
+   const p=PALS.find(p=>p.n===name),c=p?.get();
+   if(!p||!c||!palHere(p)||Math.hypot(c.state.x-P.x,c.state.z-P.z)>2.2){toast('Walk closer to '+name+'.');return false;}
+   gesture(c.state,'gather');c.feed();return true;
+ },
+ ambientMessageFree:()=>rainGlance<0&&((+$('msg')?.style.opacity||0)<.1),
  distractDog:()=>{
    if(!BIMO) return false;
    const response=ENEMIES.distract(P,BIMO.state,clock>=nextBark);
@@ -1925,7 +1960,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  sendDog:(to,secs)=>{return scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},
  distantSteps(){
   for (const delay of [0,430,940]) setTimeout(()=>{
-   if(MAP===2 && !busy)SND.footstep(false,true,{surface:'concrete',indoor:true,wet:WX.rain>.3});
+   if(MAP===2&&IN<0&&!busy&&!open&&!G.open)SND.sfx('distantFootstep',.80);
   },delay);
  },
  photographRecord,

@@ -67,12 +67,12 @@ export const MESSAGES = {
   hq_missing: {
     from: 'WNCORE HQ', kind: 'HQ instruction', title: 'Missing operators',
     body: 'What? All four missing? That can’t be. We spoke to them three hours before your scheduled arrival. They should have been waiting for you at the station. Check the surrounding buildings and report back, 010.',
-    replies: [['copy', 'Understood.'], ['who', 'Who did you talk to?'], ['when', 'How long before my arrival?'], ['what', 'What did they say?']]
+    replies: [['copy', 'Understood.'], ['who', 'Who did you talk to?'], ['when', 'How long before my scheduled arrival?'], ['what', 'What did they say?']]
   },
   hq_missing_copy: { from: 'WNCORE HQ', title: 'Station search', body: 'Good luck, 010.' },
   hq_missing_who: { from: 'WNCORE HQ', title: 'Last contact', body: 'Operator 44367. Erina.' },
   hq_missing_when: { from: 'WNCORE HQ', title: 'Last contact', body: 'Exactly three hours and twelve minutes before your scheduled arrival.' },
-  hq_missing_what: { from: 'WNCORE HQ', title: 'Last contact', body: 'Nothing unusual. They were waiting for you. Servers running normally. We sent supplies two days before your scheduled arrival. There should still be food in maintenance and drinking water at the tower.' },
+  hq_missing_what: { from: 'WNCORE HQ', title: 'Last contact', body: 'Nothing unusual. They were waiting for you. Servers running normally. We sent supplies two days before your scheduled arrival. Check maintenance for food and the water tower for drinking water.' },
   hq_three: { from: 'WNCORE HQ', kind: 'HQ instruction', title: 'Re: station status', body: 'Say again. All four absent? That cannot be right. We spoke with your field operators three hours ago.\n\nDo not leave the post. Keep the station operational and find out what happened. Report what you can see, and tell us which parts you only suspect.', replies: [['ack', 'Acknowledged. I will investigate and keep the relay running.'], ['ask', 'Which operator spoke to you, and what did they say?']] },
   hq_ask: { from: 'WNCORE HQ', kind: 'Acknowledgement', title: 'Your question', body: 'Logged. The desk that took the call is off shift. We will answer when we have it from them directly, not second hand.' },
   hq_region: { from: 'WNCORE HQ', kind: 'Request for information', title: 'Ground check requested', body: 'Our sheet for your sector shows forest and open wilderness past the station. When you go out, confirm the ground. Landmarks, routes, hazards.', replies: [['ack', 'Will confirm on the ground.'], ['old', 'How old is your sheet?']] },

@@ -24,8 +24,11 @@ import { loadModularArchitecture, resolveModularType, buildUtilityWires, cityBui
 import {createCityPropWraps,WRAPPED_CITY_PROPS,wrappedPropRadius} from './city_prop_wrap.js';
 import {invalidateStaticShadows} from '../env/object_shadows.js';
 import {paintCityContact} from './city_ground_shadows.js';
-import {slenderLampShadowProxy} from '../env/shadow_casters.js';
+import {createCityLampFactory} from './city_lamp_model.js';
+import {clearContact} from './enemy_contact.js';
+import {visibleCityLight} from './city_light_observation.js';
 import {citySearchPoint} from './story/city_search.js';
+import {CITY_ROAD_EDGE} from './story/ridge_route.js';
 import {buildCityCollapse} from './city_underground.js';
 import {bakeCityLight,makeCityPoolMask} from './city_light_occlusion.js';
 import {createCityFacadeLighting,cityPracticalPower,spriteReceivesPractical} from './practical_lights.js';
@@ -64,6 +67,7 @@ export async function buildCity(ctx, progress = () => {}) {
     ...keys.map(async k => { img[k] = await load(url(files[k]), k); progress(.05 + .55 * ++done / keys.length, 'Reading the streets…'); }),
   ]);
   // everything that can fail has loaded: only now is anything added to the world
+  const lampSource=img.p59;
   const wrapSources={};
   for (const k in CAT) { const touched=retouch(img[k],k); if(WRAPPED_CITY_PROPS.has(k)&&!img[k].missing)wrapSources[k]=touched; img[k]=straighten(touched,k); if (++done % 12 === 0) await frame(); }
   progress(.64, 'Drawing the shadows in…');
@@ -328,33 +332,26 @@ export async function buildCity(ctx, progress = () => {}) {
     for (const r of [9.5, ...ROADS_Z]) if (Math.abs(r - z) < best[0]) best = [Math.abs(r - z), 0, Math.sign(r - z) || 1];
     return [best[1], best[2]];
   };
-  // An upright plane running from the post (on x, z) towards (dx, dz). The art is drawn with its arm level across
-  // the screen; laid out like this the post stays vertical and the arm follows the isometric ground axis.
-  const lampShadowGeometry={};
+  // The native painted lamp is a physical mesh; actual geometry also
+  // participates in the shared depth shadow pass, with no duplicate proxy.
+  const makeLamp=createCityLampFactory(T,lampSource);
   function lampPost(x, z, dx, dz) {
-    const { m, unit, w, h } = dims('p59'), foot = warped('p59', .76, .96), top = warped('p59', .26, .1);
-    const at = (u, v) => [(foot[0] - u) * w / .7071, (foot[1] - v) * h / .8165];   // distance along the arm, height
-    const pos = [], uv = [];
-    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const [t, y] = at(u, v); pos.push(dx * t, y, dz * t); uv.push(u, 1 - v); }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-    g.setIndex([0, 2, 1, 1, 2, 3]);
-    const mat = new T.MeshBasicMaterial({ map: tex('p59'), alphaTest: .4, side: T.DoubleSide, fog: true });
-    const s = new T.Mesh(g, mat); s.position.set(OX + x, 0, OZ + z); s.frustumCulled = false;
-    const right = dx - dz > 0;                                  // does the arm run to the right on screen?
-    s.userData = { x: OX + x, z: OZ + z, w, h, c: 1 - foot[1], ax: right ? 1 - foot[0] : foot[0], mat, key: 'city_p59',
-      worldAlignedShadow:true,groundShadowWeight:1 }; // actual alpha-cut plane, not a unit-size billboard
+    const {w,h}=dims('p59'),foot=warped('p59',.76,.96),top=warped('p59',.26,.1);
+    const t=(foot[0]-top[0])*w/.7071,y=(foot[1]-top[1])*h/.8165;
+    const s=makeLamp({dx,dz,reach:t,height:y});
+    s.position.set(OX+x,0,OZ+z);s.frustumCulled=false;
+    const right=dx-dz>0,mat=s.material;
+    s.userData={x:OX+x,z:OZ+z,w,h,c:1-foot[1],ax:right?1-foot[0]:foot[0],
+      mat,key:'city_p59',worldAlignedShadow:true,groundShadowWeight:1};
     shadows.push({x,z,rx:.32,rz:.32,ht:h,lampFoot:true});
-    sc.add(s); SPR.push(s); fadeable(s);
-    const [t, y] = at(...top);
-    s.shadowProxy=slenderLampShadowProxy(T,{dx,dz,reach:t,height:y},lampShadowGeometry);
-    return { x: x + dx * t, z: z + dz * t, y };                 // where the lamp head hangs
+    sc.add(s);SPR.push(s);fadeable(s);
+    return {x:x+dx*t,z:z+dz*t,y};
   }
   const lamps = [];
   for (const [x0, z0, dead] of plannedLamps) {
     const [dx,dz]=roadDir(x0,z0),{w}=dims('p59'),foot=warped('p59',.76,.96);
     const forward=foot[0]*w/.7071,behind=(1-foot[0])*w/.7071;
-    // Match the same real upright plane used to render the lamp arm.
+    // Preserve the authored street clearance and include the solid hood.
     const safe=(x,z)=>!blocked(x,z,.35)&&lampFitsLots(x,z,dx,dz,forward,behind,occupiedBuildings);
     const move=[0,.65,-.65,1.3,-1.3,1.95,-1.95,2.6,-2.6].find(d=>safe(x0+dz*d,z0-dx*d));
     if(move===undefined)continue;
@@ -372,6 +369,8 @@ export async function buildCity(ctx, progress = () => {}) {
 
   // ---------- examine points and supplies ----------
   const objects = [], notes = [];
+  // Authored pavement starts at local z=-204, accessible from the forest trail.
+  objects.push({...CITY_ROAD_EDGE,n:'Inspect the road edge',t:'x',cityAccessEdge:true});
   // Searchable district caches, beside native structures. Anchor the actual
   // crate/cupboard beside a walkable marker; never spawn a find inside a wall.
   for(const [id,x,z,k] of [['shop',-63.90,4.75,'p49'],['housing',-77.19,30.72,'p62'],['market',14.67,81.54,'p50'],['yard',125,47,'p52']]){
@@ -509,8 +508,9 @@ export async function buildCity(ctx, progress = () => {}) {
   for (let i = 0; i < 1500; i++) blot(rr(-60, 60), rr(GZ0, -214), rr(.8, 3), i % 2 ? 'rgba(12,16,12,.38)' : 'rgba(70,56,36,.28)');
   for (let i = 0; i < 90; i++) { const z = rr(-226, -202), x = rr(-4, 4); fill(x, z, x + rr(.5, 1.8), z + rr(.4, 1.4), 'rgba(40,42,52,.8)'); }   // asphalt breaking up
   tiles('asphalt', -4.2, -204, 4.2, -193); tiles('pave', -7.5, -202, -4.2, -193); tiles('pave', 4.2, -198, 7.5, -193);
-  // cool night wash, darker beyond the walk limit
-  fill(GX0, GZ0, GX1, GZ1, 'rgba(14,18,34,.28)');
+  // Native ground albedo stays ungraded: the shared time/weather lighting
+  // already supplies the cool night response. Only unreachable map edges
+  // retain a local fade; a baked night wash darkened pavement even at noon.
   const edge = (x0, z0, x1, z1, ax, az, bx, bz) => paint(x0, z0, x1, z1, g => { const gr = g.createLinearGradient(px(ax), px(az), px(bx), px(bz)); gr.addColorStop(0, 'rgba(6,8,14,0)'); gr.addColorStop(1, 'rgba(6,8,14,.78)'); g.fillStyle = gr; g.fillRect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); });
   edge(GX0, GZ0, -150, SHORE.sand, -150, 0, -174, 0); edge(150, GZ0, GX1, SHORE.sand, 150, 0, 174, 0); edge(-150, GZ0, -52, -190, 0, -190, 0, -212); edge(52, GZ0, 150, -190, 0, -190, 0, -212);
   // cast and contact shadows
@@ -592,11 +592,25 @@ export async function buildCity(ctx, progress = () => {}) {
   progress(1, '???');
 
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
+  const fixtureProjection=new T.Vector3();
+  const sightBoxes={boxes:lightOccluders};
   const _tc = new T.Color(), _tc2 = new T.Color(), _lk = { fogHex: 0, fogD: 0, amb: [0, 0, 0], fogT: [0, 0, 0] };
   return {
     reflectionGround: grp, architecture, groundShadowReceiver:'streamed-flat',
     objects, notes, habitat, exit, collapsePoint, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
+    streetLightObservation(P,camera,tod,weather){
+      if(!grp.visible||!camera)return null;
+      let best=null,bestDist=16;
+      for(const l of lamps){
+        const d=Math.hypot(l.head.x-P.x,l.head.z-P.z);
+        if(d>bestDist||!l.glow.visible||!clearContact(P,l.head,sightBoxes))continue;
+        fixtureProjection.copy(l.head).project(camera);
+        const seen=visibleCityLight({distance:d,projection:fixtureProjection,clear:true,renderI:l.light.renderI,lampFactor:tod?.lampFactor,mist:Math.min(1,Math.max(0,((weather?.mist??1)-1.35)/.6)),storm:(weather?.rain??0)**2+(weather?.black??0)});
+        if(seen){best=seen;bestDist=d;}
+      }
+      return best;
+    },
     surfaceAt(x,z){const lz=z-OZ;return lz>=SHORE.water&&Math.abs(x-OX)<SHORE.pierW/2?'paving':lz>=SHORE.sand?'sand':lz<-230?'earth':'asphalt';},
     view(P, now) { return P.z - OZ > (now ? 121 : 123.5) ? 1 : 0; },
     sign: { x: OX + L.SIGN.x + 3.2, z: OZ + L.SIGN.z + .6 },

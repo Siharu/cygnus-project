@@ -43,3 +43,16 @@ export function takeRainOnsetCue(event,context,play){
  event.spoken=true;
  return true;
 }
+
+// The character observes this weather only while standing safely. This is
+// an optional visual reaction, not a cutscene: moving interrupts it at once.
+export const RAIN_GLANCE_LINE='I need to find shelter, or I might catch a cold.';
+export function canRainGlance({speed=0,moveInput=false,blocked=false,roofed=0,rain=0,black=0}={}){
+ return !blocked&&!moveInput&&speed<.4&&roofed<.65&&rain>=.009&&black<.05;
+}
+export function rainGlanceCue(age,spoken,ctx){
+ if(!Number.isFinite(age)||age<0||age>=1||!canRainGlance(ctx))return 'cancel';
+ // The head-tip reaches its held keyframe at .25 seconds. Don't speak
+ // until that pose is visible; canceled gestures never create a late bark.
+ return age>=.32&&!spoken?'speak':'pose';
+}

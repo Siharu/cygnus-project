@@ -53,7 +53,7 @@ These images are captured from the **actual experimental game renderer during de
 
 ## Chapter 1 status
 
-**The original Chapter 1 progression exists in the published experimental checkpoint `8904dca`, but this is not a finished release.** The code contains the route from the opening through the final investigation, with an explorable world afterwards. The wider mysteries and original island survey remain intentionally unresolved. A longer Chapter 1 screenplay is under separate author review and is not yet part of the playable story.
+**The published experimental checkpoint `69e26f1` contains the original playable Chapter 1, but this is not a finished release.** The code contains the route from the opening through the final investigation, with an explorable world afterwards. The wider mysteries and original island survey remain intentionally unresolved. The expanded Chapter 1 candidate adds evidence-driven investigations, documented route checks, optional discoveries, and a more choice-driven city encounter. Continuous pacing and device acceptance are still open.
 
 | Status | Current state |
 | --- | --- |
@@ -61,10 +61,10 @@ These images are captured from the **actual experimental game renderer during de
 | World | Nine registered outdoor scenes, including intersections and the station hub; walk-in interiors and optional exploration |
 | Environment | Day/night, weather, lighting, shadows, water, shelter and local wildlife response |
 | Controls | Keyboard and touch, isometric world zoom, accessibility settings |
-| Verification | 972 Node tests and 4 offline launcher tests passed on published checkpoint `8904dca`; the local integrated candidate passed 1,073 Node tests and 4 offline launcher tests. Full fresh-save chapter and hardware acceptance remain open. |
+| Verification | 1,073 Node tests and 4 offline launcher tests passed on published checkpoint `69e26f1`. The newer candidate passed 1,122 Node tests and 4 offline launcher tests; full fresh-save chapter and hardware acceptance remain open. |
 | Chapter 1.1 | Story planning only; not yet implemented |
 
-Local, unpushed work includes more detailed native ground textures, localized lighting/depth focus, material refinements to eight props, a common shadow caster/receiver pathway, and optional real-time city conversations with private contact notes and safe reflection. A limited encounter slice has been browser-tested after staged story prerequisites; the expanded screenplay and full encounter bank are not yet playable. These changes are not present in the published build.
+The previous published checkpoint added detailed ground materials, shared shadows, optional real-time city conversations and private reflection. The newer local candidate further expands Chapter 1 and improves native lamp/roof geometry, companion reactions, audio and accessibility. The full encounter bank and recorded enemy voices remain future work. No new screenshot is represented as verified on the latest candidate.
 
 Remaining before a release: complete human pacing and continuity playthrough, author approval of sprite visuals, encounter and environment review, physical mobile/PC performance and audio review. No claim of final device FPS is made.
 

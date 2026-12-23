@@ -32,11 +32,13 @@ export function profile(state) {
 
 export function createProgression(read, toast) {
   let current, practice, levels, reviewIn = 0;
+  const pending = new Map();
   function sync() {
     const state = read();
     if (state !== current) {
       current = state;
       reviewIn = 0;
+      pending.clear(); // a different save never inherits another slot's rank notices
       practice = state.practice = {hits:count(state.practice?.hits), rain:count(state.practice?.rain)};
       levels = profile(state).map(row => row.rank);
     }
@@ -45,13 +47,22 @@ export function createProgression(read, toast) {
     const thresholds = skills[index][2];
     if (value >= thresholds[levels[index]+1]) {
       levels[index] = level(value, thresholds);
-      toast(skills[index][0] + ' · ' + ranks[levels[index]]);
+      pending.set(index,skills[index][0] + ' · ' + ranks[levels[index]]);
+    }
+  }
+  function flush() {
+    // The UI can refuse a low-priority notice while a field observation is
+    // being read. Preserve the most recent rank and retry in a free frame.
+    for (const [index,message] of pending) {
+      if (toast(message) !== false) pending.delete(index);
+      break;
     }
   }
   return {
     hit() {
       sync();
       advance(0, ++practice.hits);
+      flush();
     },
     travel(dt, exposed) {
       sync();
@@ -62,6 +73,7 @@ export function createProgression(read, toast) {
         const rows = profile(current);
         for (const i of [1,2,3]) advance(i, rows[i].value);
       }
+      flush();
     },
     recovery(index) {
       sync();

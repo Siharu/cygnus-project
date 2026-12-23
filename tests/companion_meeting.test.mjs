@@ -116,3 +116,15 @@ for(const kind of ['shu','bimo']){
     assert.deepEqual(pos,{x:0,z:0});
   });
 }
+
+for(const kind of ['shu','bimo']){
+  test(kind+' lowers head briefly for an offered ration, but can leave immediately for safety',()=>{
+    const driver=createBrainDriver({kind,maxSpeed:8,radius:.35,rnd:()=>.5});
+    const pos={x:0,z:0};const ctx={P:{x:1,z:0},drifter:{x:1,z:0},zone:'m0',savedBond:{},others:[],mv:0};
+    const step=()=>driver.stepNav({pos,heading:{x:1,z:0},dt:.05,ctx});
+    step();driver.onFeed();const offered=step();
+    assert.equal(offered.intent.action,'feed');assert.equal(offered.moveDir,null);assert.deepEqual(offered.intent.lookAt,ctx.drifter);
+    ctx.playerRun=true;ctx.P.x=9;ctx.drifter.x=9;
+    const left=step();assert.notEqual(left.intent.action,'feed');assert.ok(left.moveDir);
+  });
+}

@@ -1,4 +1,5 @@
 import { prepareThoughtDraft, setThoughtDraftView, submitThoughtDraft } from './thinkthunk_state.js';
+import { recordRouteCaution } from './field_observations.js';
 // First assignment. The terminal saves each outgoing report in the regular outbox.
 // Reopening a closed call resumes at the last acknowledged line.
 const reports = {
@@ -56,10 +57,10 @@ function assessmentReply(a) {
 function callLines(key, context, prior = {}, assessment) {
   const lines = reports[key].slice(2).map(line=>[...line]);
   if (key === 'survey') {
-    const shared=context.legacyAcknowledged?'Two sets of tracks. That still leaves two people unaccounted for.':lines[0][1], extra=followUp[context.question];
+    const shared=context.legacyAcknowledged?'Two sets of tracks. That still leaves two people unaccounted for.':context.tracks===false?'Mud at the ladder and binoculars trained on the ridge. We don’t know who left.':lines[0][1], extra=followUp[context.question];
     if(context.legacyAcknowledged)lines[0]=['WNCORE HQ',shared];
     if(extra) lines[0]=['WNCORE HQ',context.legacyAcknowledged?extra:extra+' '+shared];
-    if(assessment){lines[0][1]+=assessmentReply(assessment);lines[1]=['WNCORE HQ','Run diagnostics and keep the relay online. We still need your field survey. Keep us updated on the missing crew.'];}
+    if(assessment){lines[0][1]+=assessmentReply(assessment);lines[1]=['WNCORE HQ',context.relayPrechecked?'Keep the relay online. We have your diagnostic reading, and still need your field survey.':'Run diagnostics and keep the relay online. We still need your field survey. Keep us updated on the missing crew.'];if(context.relayPrechecked)lines[2]=['Drifter','The traffic is passing. I’ll keep the relay running.'];}
     return lines;
   }
   const cityLead = prior.city === 'visited'
@@ -83,19 +84,21 @@ function callLines(key, context, prior = {}, assessment) {
   return [
     lines[0],
     ['Drifter',context.treeLine
-      ? 'They followed me to the trees and stopped. I saw someone. Could’ve been one of the crew. Can you send a team?'
-      : 'I barely got away. I saw someone. Could’ve been one of the crew. Can you send a team?'],
+      ? 'I was pursued. I lost them at the trees. Can you send a team to search for the crew?'
+      : 'I barely got away. Can you send a team to search for the crew?'],
     ['WNCORE HQ','I’ll put in the request. Most of our teams are still in Russia. I can’t promise anyone.'],
-    ['Drifter','What about the animals? A shepherd called Bimo and a cat. Shu, I think.'],
-    ['WNCORE HQ','No animals on the register. Hang on… This station does order pet food.'],
-    ['WNCORE HQ','We need that relay, 010. Until today we rated it the safest post outside HQ. Keep us updated.'],
+    ...(context.dog||context.cat ? [
+      ['Drifter', 'I found '+(context.dog&&context.cat?'a shepherd, Bimo, and a cat, Shu':context.dog?'a shepherd, Bimo':'a cat, Shu')+'. Were they registered?'],
+      ['WNCORE HQ','No animals on the register. Hang on… This station does order pet food.']
+    ] : []),
+    ['WNCORE HQ','Keep the relay online, 010. Until today we rated it the safest post outside HQ. Send what you can verify.'],
     ['Drifter','Understood.']
   ];
 }
 
 export function chapterTerminal(story, api, mark, radio, presentThought) {
   const { flags:f, msgs } = story.S;
-  const key = f.wtower && f.wtch && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
+  const key = f.wtower && f.wtch && (!f.chapterExpanded||f.perimeterTracksObserved) && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
   if (!key) return false;
   const [title, report] = reports[key];
   const msg = msgs.find(m => m.type === key);
@@ -105,6 +108,9 @@ export function chapterTerminal(story, api, mark, radio, presentThought) {
   const context = msg?.callContext || {
     question: msgs.find(m => m.id === 'hq_missing')?.answered,
     treeLine: !!f.treeLine, base: !!baseReported, streetDark: !!f.streetDark,
+    dog: !!f.bimoOut, cat: !!f.shuMet,
+    tracks:!!(f.perimeterTracksObserved||(!f.chapterExpanded&&f.wtower)),
+    relayPrechecked:!!(f.relayPrechecked&&story.S.notes.some(n=>n.id==='relay')),
     legacy: !!msg, legacyAcknowledged: !!msg && (f[key+'Line']||0)>0
   };
   let observation=key==='cityCall' && context.streetDark
@@ -112,17 +118,27 @@ export function chapterTerminal(story, api, mark, radio, presentThought) {
   if(baseReported) observation += ' I also found an abandoned military base beyond the embankment. It is not on the station map.';
   if (!msg && presentThought) {
     const has=id=>story.S.notes.some(n=>n.id===id);
-    if(key==='survey')observation='No sign of the crew. '+(f.searched?.cottage||has('cottage')?'Two mugs were still warm when I checked the cottage. ':'')+'Two sets of tracks from the water tower to the ranger tower. The binoculars were trained on the ridge.';
+    let options;
+    if(key==='survey')observation='No sign of the crew. '+(has('cottage')?'Two mugs left in the cottage; scheduled arrival circled twice.'+(f.cottageMugsWarm?' The mugs were warm to the touch.':'')+' ':'')+'Mud at the water tower. '+(f.perimeterTracksObserved?'Two sets of tracks heading southwest. ':'')+'The binoculars were trained on the ridge.'+(context.relayPrechecked?' Relay diagnostics recorded: traffic is passing. Four sessions still open.':'');
     else{
-      observation='Modern city in ruins.';
-      if(f.street)observation+=context.streetDark?' Streetlights were out when I reached the first street.':' Streetlights were on when I reached the first street.';
+      observation='Modern city in ruins. I verified the city on foot.';
+      if(f.cliffRopeTied)observation+=' Access by cliff rope is possible for one person, not a general access recommendation.';
+      if(f.streetPowerObserved)observation+=context.streetDark?' One street fixture was unlit at a normally lit hour.':' I observed an illuminated street fixture.';
+      else if(f.street&&!f.chapterExpanded)observation+=context.streetDark?' Streetlights were out when I reached the first street.':' Streetlights were on when I reached the first street.';
       if(f.chase||f.treeLine||has('husk-tree-line'))observation+=' A pack of Husks pursued me.';
-      if(f.encounter||has('figure'))observation+=' One possible human contact. Lost sight of him.';
-      if(context.treeLine)observation+=' They stopped at the tree line.';
-      if(baseReported)observation+=' I also found an abandoned military base beyond the embankment.'+(f.mapSeen?' It is not on the station map.':'');
+      if(f.encounter||has('figure'))observation+=' One unidentified person-sized figure. '+(f.figureApproach==='watch'?'I watched from a distance and did not speak to him. ':f.figureApproach==='hail'?'I hailed him and heard no reply. ':'')+'Lost visual contact.';
+      if(context.treeLine)observation+=' I lost the pack at the tree line. I cannot establish why.';
+      if(f.chase&&f.escaped)observation+=' I cannot recommend the investigated avenue for survivor access until further assessed.';
+      observation+=' No verified connection to the crew. Safe resettlement has not been established.';
+      if(baseReported&&!f.chapterExpanded)observation+=' I also found an abandoned military base beyond the embankment.'+(f.mapSeen?' It is not on the station map.':'');
     }
-    const attach = key==='survey' ? [] : ['figure', ...(baseReported?['army-base-sighting']:[])];
-    const draft=prepareThoughtDraft(story.S,key,context,{title,observation,attach:attach.filter(has),location:key==='survey'?'station':'city'});
+    let attach = key==='survey' ? [] : ['figure', ...(baseReported?['army-base-sighting']:[])];
+    if(f.chapterExpanded){
+      const optional=id=>{const n=story.S.notes.find(n=>n.id===id);return n&&{id,label:n.title,text:n.text,attach:[id]};};
+      options=key==='survey'?[]:['figure','army-base-sighting','deepwood-vista','city-search-shop','city-search-yard','city-search-housing','city-search-market'].map(optional).filter(Boolean);
+      attach=key==='survey'?['cottage','wtower','wtch','perimeter-tracks',...(context.relayPrechecked?['relay']:[])]:[];
+    }
+    const draft=prepareThoughtDraft(story.S,key,context,{title,observation,attach:attach.filter(has),location:key==='survey'?'station':'city',...(f.chapterExpanded?{options}:{})});
     mark();
     presentThought(draft,{
       onChange(view){ if(setThoughtDraftView(story.S,draft,view)){mark();return true;}return false; },
@@ -156,7 +172,8 @@ export function chapterTerminal(story, api, mark, radio, presentThought) {
       else {
         story.record({id:key,cat:'Reports',title,text:lines.map(l=>l.join(' — ')).join('\n'),location:'station',source:'Radio',threads:[key==='survey'?'m1':'m2']});
         story.flag(key);
-        if(key==='cityCall'){story.flag('fieldReport');api.toast?.('They’re leaving me here.');}
+        if(key==='survey'&&context.relayPrechecked)story.flag('relayChecked');
+        if(key==='cityCall'){story.flag('fieldReport');recordRouteCaution(story);api.toast?.('No promise of a team. For now, it’s down to me.');}
       }
       mark();
     }
@@ -168,15 +185,15 @@ export function chapterTerminal(story, api, mark, radio, presentThought) {
 }
 
 export const clues = {
-  'Kitchen table': ['cottage', 'Two mugs. Both still warm. One’s left a wet ring on the shift sheet. My arrival time is circled twice.'],
-  'Vertical ladder': ['wtower', 'Fresh mud on the bottom rung. Two sets of boot prints lead away toward the ranger tower.'],
+  'Kitchen table': ['cottage', 'Two mugs left on the table. My arrival time is circled twice.'],
+  'Vertical ladder': ['wtower', 'Mud on the bottom rung. I should look at the ground outside.'],
   'Binoculars': ['wtch', 'Still focused on the gap in the trees above the ridge. The overlook. What were they watching?']
 };
 
 export const towerClues = {
-  control: 'An unfinished transmission. “010 inbound. We can see someone on the—” The cursor is still blinking.',
-  equipment: 'Four separate operator accounts signed in at exactly the same second. Erina’s is still active.',
-  briefing: 'An old military survey. Someone’s folded it back and forth across the ridge until the paper split.'
+  control: 'An unfinished transmission. “010 inbound. We can see someone on the—” The cursor is still blinking. The headset is plugged in. The chair is empty. I can’t tell who they saw.',
+  equipment: 'Four separate accounts signed in at exactly the same second. Erina’s is still active. That doesn’t tell me where she is.',
+  briefing: 'An old military survey. The paper is worn through along a fold at the ridge. Someone handled this area a lot. I don’t know why.'
 };
 
 export function homeAction(story, api, name) {
@@ -223,13 +240,13 @@ export function careMenu(story, api, name, mark) {
   const step = f[key] || 0;
   const finds=f.shiftFinds || [];
   const lines = dog ? [
-    ['Check his paws', 'Hey, boy. Why are you holding that paw up?'],
-    ['Feed Bimo his reserved ration', 'A thorn. Easy… Got it. Hungry?'],
-    ['Sit with him', finds.includes('photo')?'You’re the one in that photo. Where’d the other four go, boy?':'All gone already? Come here. I could use a minute too.']
+    ['Check his paws', 'Hey, boy. Let me check your paws.'],
+    ['Feed Bimo his reserved ration', 'There. Easy.'],
+    ['Sit with him', finds.includes('photo')?'You’re the one in that photo. Where’d they all go, boy?':'Come here. I could use a minute too.']
   ] : [
-    ['Check her collar', 'Scratching at that collar again, Shu?'],
-    ['Feed Shu her reserved ration', finds.includes('ration')?'There. A little looser. Half a cup, right? I read the bag.':'That was too tight. There. Better?'],
-    ['Stroke her gently', 'You’re saving the rest for later, huh?']
+    ['Check her collar', 'Easy, Shu. Let me check your collar.'],
+    ['Feed Shu her reserved ration', finds.includes('ration')?'Half a cup. That was on the bag.':'A little at a time.'],
+    ['Stroke her gently', 'There you go.']
   ];
   const [label,text] = lines[step];
   return {text, care:true, noPet:true, actions:[[label, () => {
@@ -237,7 +254,7 @@ export function careMenu(story, api, name, mark) {
     mark();
     if (step < 2) {
       if(step===0) story.flag('inspected'+name);
-      if(step===1) api.feedPal?.(name);
+      if(step===1 && api.feedPal?.(name)===false)return careMenu(story,api,name,mark);
       story.flag(key, step + 1);
       api.sfx(step === 0 ? 'rustle' : 'click', .4);
       return careMenu(story,api,name,mark);
@@ -291,7 +308,7 @@ export function traceSignal(story, api, id, mark, presentEvidence=(...args)=>api
   if (!title) return false;
   const radio = id === 'op-control';
   const text = radio
-    ? 'I unplug the headset. Two knocks come through the speaker. A pause. Two more. That’s how I knocked at the cottage. The receiver reads 44367.'
+    ? 'I unplug the headset. Two knocks come through the speaker. A pause. Two more.'+(story.S.flags.knocked?' That’s how I knocked at the cottage.':'')+' The receiver reads 44367.'
     : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the control-room desk. That chair was empty when I checked.';
   if(radio)api.ambientBeat?.('receiverKnock');
   api.sfx(radio ? 'receiverKnock' : 'relayCheck', radio ? .72 : .55);
@@ -303,7 +320,7 @@ export function traceSignal(story, api, id, mark, presentEvidence=(...args)=>api
     story.flag(radio ? 'receiverChecked' : 'signalTraced');
     if (!radio) api.storyScore?.('emptyChair');
     mark();
-    api.say('Drifter', radio ? 'The sign-in log. Upstairs.' : 'I leave the headset on her chair. If she calls again, I want to hear it from the doorway.');
+    if(radio) api.say('Drifter','The sign-in log. Upstairs.');
   });
   return true;
 }
@@ -328,7 +345,7 @@ export function observeSkyline(story, dark) {
   story.record({
     id:'sighting', cat:'Places', location:'city', threads:['m2'],
     title: dark ? 'A skyline in the dark' : 'Lights below the overlook',
-    text: dark ? 'Rooftops where the station map shows forest. Every window is dark.' :
+    text: dark ? 'Rooftops beyond the ridge. I can’t verify the power from here.' :
       'From the cliff there are buildings and lights where the station map shows forest.'
   });
 }
@@ -337,7 +354,7 @@ export function observeSkyline(story, dark) {
 export function recordPursuit(story) {
   story.record({
     id:'husk-tree-line', cat:'Field notes', title:'At the tree line',
-    text:'They followed me all the way to the trees. I kept running. They stopped. I don’t know why.',
+    text:'They followed me to the trees. I kept running and lost them. I don’t know why.',
     location:'city', source:'My own observation'
   });
   story.flag('pursuitLogged');

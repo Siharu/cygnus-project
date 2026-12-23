@@ -18,17 +18,17 @@ const I=await import(url(src.replace(/'(\.\.\/wind|\.\/helicopter|\.\/rotor_audi
 const drop={x:-6.5,z:13.5}, station={x:-14,z:-14};
 const close=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} != ${b}`);
 
-test('rope descent and survey run in first person until just before returning to the unchanged pilot conversation',()=>{
+test('rope descent and survey run in first person before the grounded pilot conversation',()=>{
   assert.equal(I.arrivalFrame(I.T_POV_START-.01,drop,station).perspective,false);
   assert.equal(I.arrivalFrame(I.T_DOOR,drop,station).phase,'descent');
   assert.equal(I.arrivalFrame(I.T_ROPE+1,drop,station).phase,'descent');
   assert.equal(I.arrivalFrame(I.T_LAND,drop,station).phase,'look');
   assert.equal(I.arrivalFrame(I.T_POV_END-.01,drop,station).phase,'look');
   assert.equal(I.arrivalFrame(I.T_POV_END,drop,station).phase,'isometric');
-  assert.ok(I.LINES.find(l=>l[2]==='Looks quiet.')[0]-I.T_POV_END>=.4);
+  assert.ok(I.LINES.find(l=>l[2]==='Nobody on the pad.')[0]-I.T_POV_END>=.4);
   assert.ok(I.LINES.some(l=>l[0]<I.T_POV_START&&l[1]==='PILOT'&&l[2].includes('survey the island')&&l[2].includes('survivors')));
-  assert.deepEqual(I.LINES.map(l=>l[1]),['PILOT','PILOT','DRIFTER','PILOT','DRIFTER','DRIFTER','PILOT',null,'PILOT',null]);
-  assert.ok(I.LINES.some(l=>l[2]==='Looks quiet.')&&I.LINES.some(l=>l[2]==='I was told four guys would be here to show you around.'));
+  assert.deepEqual(I.LINES.map(l=>l[1]),['PILOT','PILOT','DRIFTER','PILOT','DRIFTER','DRIFTER','PILOT',null,'PILOT']);
+  assert.ok(I.LINES.some(l=>l[2]==='Nobody on the pad.')&&I.LINES.some(l=>l[2]==='Four relay operators were supposed to be waiting.'));
 });
 
 test('both projection cuts sit behind black and the reduced-motion version keeps its original isometric framing',()=>{

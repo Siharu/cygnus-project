@@ -455,7 +455,8 @@ export function createStory(state = fresh(), on = () => {}) {
     const [base, uid] = String(arg).split('#'), d = MESSAGES[base]; if (!d) return;
     const key = !S.msgs.some(m => m.id === base) ? base : uid ? base + '#' + uid : null;
     if (!key) return;
-    S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false, ...(S.flags.chapterOne&&base==='hq_missing'?{handoverVersion:2}:{}) });
+    const sentStation=base==='hq_missing'&&S.msgs.find(m=>m.dir==='out'&&m.type==='station');
+    S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false, ...(S.flags.chapterOne&&base==='hq_missing'?{handoverVersion:2,...(sentStation&&Object.hasOwn(sentStation,'shiftFind')?{shiftFind:sentStation.shiftFind}:{})}:{}) });
     record({ id: 'msg-' + key, cat: 'Reports', title: d.title, text: d.body, source: d.from, status: 'reported', disposition: 'sent', threads: mysteryThreads(key) });
     if (base === 'silence_spot') after(SILENCE_ANSWER_SEC, 'noans', key);   // 10.8D: no answer -> "Noted. Waiting."
     if (d.next) after(6, 'in', d.next + '#' + (uid || key));   // a second desk follows on its own (spec 10.3: Ilyas asks Sen, Sen answers)

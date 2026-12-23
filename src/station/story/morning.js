@@ -3,8 +3,8 @@ export const morning = {
   ration: {
     title:'Opened cat food',
     line:'The bag’s still open. Someone cut the top into a little scoop. “Half a cup. She’ll tell you otherwise.”',
-    report:'Somebody was in the middle of feeding a cat.',
-    reply:'Leave the food out. Let me check who was on duty.',
+    report:'An open bag of cat food, with feeding instructions.',
+    reply:'I’ll check the supply account and last contact.',
     room:'cottage', at:[-6.36,0,-2.57], width:.84
   },
   photo: {
@@ -38,7 +38,7 @@ export function inspectMorning(story,key) {
     const finds=[...seen,key];
     story.flag('shiftFinds',finds);
     const text=finds.map(k=>morning[k].line).join('\n\n');
-    const note=story.record({id:'morning-shift',title:'The morning shift',cat:'Evidence',
+    const note=story.record({id:'morning-shift',title:'At handover',cat:'Evidence',
       location:'station',threads:['m1'],text});
     note.text=text;
   }

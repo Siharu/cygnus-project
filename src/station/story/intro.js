@@ -4,16 +4,15 @@ import { createHelicopter } from './helicopter.js';
 import { createRotorAudio } from './rotor_audio.js';
 
 export const LINES = [ // [start s, speaker, line]
-  [12, 'PILOT', 'We’re here, Drifter.'],
+  [12, 'PILOT', 'There she is. Relay Station.'],
   [17, 'PILOT', 'Logbook sent you to survey the island. See if survivors can be moved here safely.'],
-  [35.2, 'DRIFTER', 'Looks quiet.'],
-  [37.5, 'PILOT', 'I was told four guys would be here to show you around.'],
-  [41.6, 'DRIFTER', '…'],
-  [43.2, 'DRIFTER', 'When will you be back to join me?'],
+  [35.2, 'DRIFTER', 'Nobody on the pad.'],
+  [37.5, 'PILOT', 'Four relay operators were supposed to be waiting.'],
+  [41.6, 'DRIFTER', 'Handover first. Then the survey.'],
+  [43.2, 'DRIFTER', 'When can you pick me up?'],
   [46.9, 'PILOT', 'Depends. Heading to Base 31 now. Got another assignment.'],
   [50.9, null, '[radio static]'],
   [52.2, 'PILOT', 'Good luck, Drifter.'],
-  [58.2, null, '…waiting for you…'],
 ];
 export const T_CUT = 8, T_DOOR = 26, T_ROPE = 27.5, T_LAND = 32, T_LEAVE = 53.2, T_END = 64.2;
 export const T_POV_START = T_DOOR, T_POV_END = 34.7;

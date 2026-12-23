@@ -137,8 +137,8 @@ if(worldLens){
   if(groundLens && lensDepth>=.999999) lensDepth=clamp(dot(planeDepth,vec3(uv,1.)),0.,1.);
   if(uPer<.5){
     float delta=(lensDepth-uDepthFocus.z)*uDepthFocus.w;
-    defocus=max(smoothstep(${FOCUS_PLANE.nearStart},${FOCUS_PLANE.nearEnd},-delta),
-               .72*smoothstep(${FOCUS_PLANE.farStart},${FOCUS_PLANE.farEnd},delta));
+    defocus=max(${FOCUS_PLANE.nearStrength}*smoothstep(${FOCUS_PLANE.nearStart.toFixed(1)},${FOCUS_PLANE.nearEnd.toFixed(1)},-delta),
+               ${FOCUS_PLANE.farStrength}*smoothstep(${FOCUS_PLANE.farStart},${FOCUS_PLANE.farEnd},delta));
   }else if(uNativeLighting<.5){
     vec4 hit=uIV*vec4(uv*2.-1.,lensDepth*2.-1.,1.);
     float d=length(hit.xyz/max(hit.w,.000001)-uCP);
@@ -156,7 +156,9 @@ float radius=defocus*min(8.,kt*2.9)*(1.-.32*noon)*(u.y>focalY?.77:1.);
 if(worldLens){
   // A normalized lens diameter scales with screen height, rather than
   // becoming disproportionately weak at high device pixel ratios.
-  float radiusCap=uFocusTier>1.5?8.5:6.;
+  // Foreground architecture keeps its painted texel clusters; the far
+  // atmospheric depth remains independent of the softened near lens.
+  float radiusCap=uFocusTier>1.5?${FOCUS_PLANE.highRadius.toFixed(1)}:${FOCUS_PLANE.mediumRadius.toFixed(1)};
   radius=defocus*min(radiusCap,kt*4.8)*clamp(1./(720.*px.y),.7,1.65);
 }
 vec3 c=vec3(0.),l=vec3(0.);
@@ -177,7 +179,7 @@ else if(worldLens){
   // One-pass bounded bilateral disk: medium 9 taps, full 13 taps.
   // Weight rather than mix across foreground/deep-background edges.
   int taps=uFocusTier>1.5?13:9;
-  float total=1.;c=texture2D(t,uv).rgb;
+  float total=1.75;c=texture2D(t,uv).rgb*1.75;
   for(int i=1;i<13;i++){
     if(i>=taps)break;
     float fi=float(i);

@@ -224,3 +224,24 @@ html,body{overscroll-behavior:none}
  #pn .hd span{white-space:normal}
  .ov:has(#tp:not([hidden])){padding-bottom:max(12px,env(safe-area-inset-bottom))}
 }
+
+/* The text-size setting also applies to the title's actual settings surface.
+ * Preserve native scroll and wrapping; never shrink the thumb's tap target. */
+#tp{font-size:calc(17px * var(--text,1))}
+#tp p,#tp button{font-size:calc(17px * var(--text,1))}
+#tp h2{font-size:calc(clamp(15px,1.35vw,20px) * var(--text,1))}
+#tp h3,#tp h4{font-size:calc(13px * var(--text,1))}
+#tp .set output,#tp .slot span{font-size:calc(15px * var(--text,1))}
+#tp .keyrow button{font-size:calc(14px * var(--text,1))}
+#tp .set{grid-template-columns:minmax(0,1fr) minmax(64px,32%) minmax(3.2em,auto)}
+#tp .set label{overflow-wrap:break-word}
+#tp .field-guide-ref summary{min-height:32px;color:#e6d5ab}
+@media(max-width:380px){
+ #tp .set{grid-template-columns:minmax(0,1fr) minmax(3.2em,auto);gap:4px 10px}
+ #tp .set label{grid-column:1/-1}
+ #tp .set input{grid-column:1}
+ #tp .set output{grid-column:2}
+}
+@media(pointer:coarse){
+ #tp button,#tp .keyrow button,#tp .field-guide-ref summary,#tp input[type=range]{min-height:44px}
+}

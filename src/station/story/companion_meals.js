@@ -14,10 +14,12 @@ export function initialMealStatus(S){
 }
 export function feedInitialMeal(story,name,api){
  if(!initialMealPending(story.S,name))return false;
+ // A returned false means the animal is unavailable or has walked away.
+ // Do not consume a reserved portion or narrate food that wasn't offered.
+ if(api.feedPal?.(name)===false)return false;
  story.flag(key(name));
- api.feedPal?.(name);
  api.sfx?.('rustle',.45);
- api.toast?.(name==='Bimo'?'There you go, boy. Easy now.':'Half a cup, Shu. There you go.');
+ api.toast?.(name==='Bimo'?'There you go, boy. Easy.':(story.S.flags.shiftFinds||[]).includes('ration')?'Half a cup. No bargaining.':'Here you go, Shu.');
  return true;
 }
 export function mealReminder(S){
@@ -26,6 +28,6 @@ export function mealReminder(S){
  if(f.cityCall&&!f.beat_returnMealHint&&NAMES.some(n=>!f['checked'+n]))
   return {key:'returnMealHint',text:'I should check on Bimo and Shu. Neither should go hungry.'};
  if(!f.beat_initialMealHint&&initialMealStatus(S).pending.length)
-  return {key:'initialMealHint',text:'Bimo and Shu must be hungry. I should feed them before I head out.'};
+  return {key:'initialMealHint',text:'Bimo and Shu are still here. I should feed them before I head out.'};
  return null;
 }

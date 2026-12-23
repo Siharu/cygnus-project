@@ -1,3 +1,4 @@
+import { hostileWindupCue } from './sfx.js';
 import {intercept} from './companion_field.js';
 import { crossJunction, phaseMaterial } from './ghuul.js';
 import { huskBlood } from './husk_blood.js';
@@ -1294,7 +1295,11 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           if(mind.face){a.hx=mind.face.x-a.x;a.hz=mind.face.z-a.z;}
           if(a.contactWarning){
             // A readable existing tell, no explanatory creature label.
-            if(mind.cue)playTellSfx(prof,d);
+            if(mind.cue){
+              const vocal=hostileWindupCue(a.kind);
+              if(vocal===undefined)playTellSfx(prof,d);
+              else if(vocal&&d<26)sfx?.(vocal,Math.max(.12,Math.min(.72,1-d/26)));
+            }
             anim=prof.noticeAnim||prof.tellAnim||'idle';
           }else if(mind.goal){
             const speed=mind.mode==='withdraw'?Math.max(3.2,prof.returnSpeed):prof.returnSpeed;

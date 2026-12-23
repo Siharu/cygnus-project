@@ -18,6 +18,17 @@ export function canVanish(f, player, boxes, chapterOne) {
   return f.leg >= 3 && (!chapterOne || Math.hypot(player.x-f.x, player.z-f.z) <= 18) &&
     hidden(f.x, f.z, boxes);
 }
+// Conservative visibility gate: no dialogue through a solid building or
+// when the camera itself hides the actor.
+export function figureVisible(player,figure,boxes,maxDistance=24){
+  const dx=figure.x-player.x,dz=figure.z-player.z,d=Math.hypot(dx,dz);
+  if(!Number.isFinite(d)||d>maxDistance||hidden(figure.x,figure.z,boxes))return false;
+  for(let s=.5;s<d-.5;s+=.5){
+    const x=player.x+dx*s/d,z=player.z+dz*s/d;
+    if(boxes.some(b=>b.rx>1.5&&b.rz>1.5&&Math.abs(x-b.x)<b.rx&&Math.abs(z-b.z)<b.rz))return false;
+  }
+  return true;
+}
 // Two short flashes and a long one on the coat as he turns to answer.
 export function radioBlink(t) {
   return (t >= .25 && t < .41) || (t >= .55 && t < .71) || (t >= .85 && t < 1.42);
@@ -68,12 +79,21 @@ export function createEncounter({ T, sc, story, frames, say, onBeat }) {
 
   const done = () => !!story.S.flags.encounter;
   let lines = [];
-  const reset = () => { f.state = 'idle'; lines = []; s.visible = shadow.visible = false; };
+  const reset = () => { f.state = 'idle'; f.choiceReady=false; f.seenDeparture=false; lines = []; s.visible = shadow.visible = false; };
+
+  function choose(mode){
+    if(!f.choiceReady||f.state!=='wait'||!['hail','watch'].includes(mode))return false;
+    f.choiceReady=false;f.choice=mode;f.state='asked';f.t=0;story.flag('figureApproach',mode);
+    say(mode==='hail'?'Hey! You there! Are you one of the operators?':'I’ll watch from here.');
+    return true;
+  }
 
   function vanish() {
     s.visible = shadow.visible = false; f.state = 'gone';
     story.record({ id: 'figure', cat: 'People', title: 'Unidentified man', source: 'My own observation', status: 'observed', location: 'city', threads: ['m3', 'm2'],
-      text: 'I met a man in the city. I asked if he was the operator. He did not answer. He walked round a corner, and when he should have been there, nobody was.' });
+      text: story.S.flags.chapterExpanded && story.S.flags.figureApproach==='watch'
+        ? 'I watched a person-sized figure from a distance. I did not speak to him or identify him. '+(f.seenDeparture?'He walked away and I lost visual contact.':'I lost visual contact.')
+        : 'I hailed a man in the city and asked if he was an operator. There was no answer. '+(story.S.flags.chapterExpanded&&!f.seenDeparture?'I lost visual contact.':'He walked away and I lost visual contact.') });
     story.S.flags.encounterResult = 'vanished'; story.flag('encounter'); // set now, so no reload can replay it
     if (story.S.flags.chapterOne) {
       story.flag('cityRecorded');
@@ -83,7 +103,7 @@ export function createEncounter({ T, sc, story, frames, say, onBeat }) {
   }
 
   return {
-    f, get active() { return s.visible; }, get danger() { return false; },
+    f, choose, get choiceReady(){return f.choiceReady===true&&f.state==='wait';}, get active() { return s.visible; }, get danger() { return false; },
     // ctx: { here, origin (the city's offset), boxes (solid footprints), P, t }
     update(dt, ctx) {
       if (lines.length) { f.t += dt; if (f.t >= lines[0][0]) say(lines.shift()[1]); }
@@ -96,14 +116,22 @@ export function createEncounter({ T, sc, story, frames, say, onBeat }) {
       s.visible = true; f.t += dt;
       if (f.state === 'wait') {
         hx = -1; hz = 1;                                   // looking away until spoken to
-        if (d < 24 && d >= 11 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone up ahead.'); }
-        if (d < 11) { story.flag('sighted'); f.state = 'asked'; f.t = 0; say('"Hey! You there! Are you one of the operators?"'); }
+        if(story.S.flags.chapterExpanded){
+          const visible=figureVisible(P,f,ctx.boxes,23);
+          f.choiceReady=visible;
+          if(visible&&!story.S.flags.sighted){story.flag('sighted');say('Someone up ahead.');}
+          if(visible&&story.S.flags.figureApproach){f.choice=story.S.flags.figureApproach;f.choiceReady=false;f.state='asked';f.t=0;}
+        }else{
+          if (d < 24 && d >= 11 && !story.S.flags.sighted) { story.flag('sighted'); say('Someone up ahead.'); }
+          if (d < 11) { story.flag('sighted'); f.state = 'asked'; f.t = 0; say('"Hey! You there! Are you one of the operators?"'); }
+        }
       } else if (f.state === 'asked') {                    // he turns his head to me, holds, and decides to go
         const chapter = story.S.flags.chapterOne;
         if (f.t > (chapter ? 3.1 : 2.2)) {
           f.state = 'leave'; f.t = 0;
-          say(chapter ? 'Wait. That light on his coat…' : 'He turns away without a word.');
-          if(chapter) onBeat?.();
+          const shown=!story.S.flags.chapterExpanded||figureVisible(P,f,ctx.boxes,23);
+          if(shown)say(chapter ? 'He’s moving around the corner.' : 'He turns away without a word.');
+          if(chapter&&shown) onBeat?.();
         }
       } else if (f.state === 'leave') {
         const to = ROUTE[Math.min(f.leg, ROUTE.length - 1)], tx = o.x + to[0] - f.x, tz = o.z + to[1] - f.z, l = Math.hypot(tx, tz);
@@ -111,7 +139,11 @@ export function createEncounter({ T, sc, story, frames, say, onBeat }) {
         if (l > .1) { const k = Math.min(l, PACE * dt); f.x += tx / l * k; f.z += tz / l * k; an = 'walking'; }
         else if (f.leg < ROUTE.length - 1) f.leg++;
         else { hx = -1; hz = 0; }
-        if (canVanish(f, P, ctx.boxes, story.S.flags.chapterOne)) { vanish(); return; } // only after following to the corner
+        if(story.S.flags.chapterExpanded){
+          if(figureVisible(P,f,ctx.boxes,32))f.seenDeparture=true;
+          if(f.leg>=3&&(f.seenDeparture||story.S.flags.sighted)&&d<=32&&hidden(f.x,f.z,ctx.boxes)){vanish();return;}
+        }else if (canVanish(f, P, ctx.boxes, story.S.flags.chapterOne)) { vanish(); return; }
+
       }
       if (!frames[an]) an = 'running';
       i = Math.floor(f.t * (an === 'idle' ? 3 : 7));

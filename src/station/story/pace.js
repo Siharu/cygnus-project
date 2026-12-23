@@ -4,7 +4,7 @@ export const TREE_LINE = -220;
 export function streetCue(f,z,dark) {
   if (f.encounter || f.sighted || z <= -180) return;
   // A resumed game can already be at the square. Skip earlier sounds there.
-  if (!f.street) { f.street=true; f.streetDark=dark; }
+  if (!f.street) { f.street=true; if(!f.chapterExpanded)f.streetDark=dark; }
   else if (z<=-95 || (f.steps && z<=-38) || f.doorSound) return;
   if (z > -38) {
     f.steps=f.doorSound=true;

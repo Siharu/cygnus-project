@@ -208,7 +208,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
       const res = driver.stepNav({ pos: c, heading: { x: hx, z: hz }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
       if (res.sep.x || res.sep.z) { tmp.x = c.x + res.sep.x; tmp.z = c.z + res.sep.z; ctx.col(tmp, RADIUS); ctx.clamp(tmp); c.x = tmp.x; c.z = tmp.z; }
-      const intent = res.intent, actMap = { pet: 'purr', sit: 'sit', groom: 'groom', stretch: 'stretch', look: 'look', stalk_pounce: 'crouch', startle: 'startle', sleep: 'sleep', wait: 'sit', shelter: 'sit', investigate: 'look', approach_pet: 'sit', follow: 'sit', avoid_bimo: 'look', scent_husk: 'scent' };
+      const intent = res.intent, actMap = { pet: 'purr', feed:'scent', sit: 'sit', groom: 'groom', stretch: 'stretch', look: 'look', stalk_pounce: 'crouch', startle: 'startle', sleep: 'sleep', wait: 'sit', shelter: 'sit', investigate: 'look', approach_pet: 'sit', follow: 'sit', avoid_bimo: 'look', scent_husk: 'scent' };
       appear = Math.min(1, appear + dt / 0.45);
       let hop = 0, breathe = 1, pick = null;
       if (res.moveDir && res.wantSpeed > 0.2) {

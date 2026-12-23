@@ -44,6 +44,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
   let lastThunder = false;
   let lastIntent = null;
   let scene = null, sceneT = 0;
+  let feedingT=0,feedPending=false;
 
   function ensure(saved) {
     if (!brain) {
@@ -61,6 +62,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
   function stepNav({ pos, heading, dt, ctx }) {
     simClock += dt;
     const b = ensure(ctx.savedBond);
+    if(feedPending){b.hear({kind:'feed'},simClock);feedPending=false;}
     const nextScene = ctx.waiting ? 'waiting' : ctx.scene;
     if (ctx.zone !== lastZone || scene !== nextScene) {
       scene = nextScene;
@@ -107,6 +109,17 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
     if (ctx.scene) {
       sceneT += dt;
       Object.assign(intent, meeting(ctx, pos, sceneT));
+    }
+    // The existing painted sniff and head-lower poses suggest accepting a
+    // ration. Keep the pause local and optional; threats or travel cancel it.
+    const person=ctx.drifter||ctx.P;
+    if(feedingT>0){
+      if(ctx.huskNear||ctx.swing||ctx.playerRun||Math.hypot(pos.x-person.x,pos.z-person.z)>3.5||
+          (ctx.scene&&!['pet','waitForPet'].includes(ctx.scene)))feedingT=0;
+      else{
+        feedingT=Math.max(0,feedingT-dt);
+        Object.assign(intent,{action:'feed',lookAt:person,face:person,moveTo:null,speed:0});
+      }
     }
     lastIntent = intent;
 
@@ -195,7 +208,7 @@ export function createBrainDriver({ kind, radius, maxSpeed, rnd = Math.random })
   return {
     stepNav,
     onPet,
-    onFeed(){ brain?.hear({kind:'feed'},simClock); },
+    onFeed(){ feedPending=true;feedingT=2.5; },
     get debug() {
       if (!lastIntent) return null;
       return {

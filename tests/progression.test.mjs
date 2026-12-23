@@ -61,12 +61,25 @@ test('dry survival practice is one-time, save-safe and independent of combat', (
   assert.equal(notices.length,1);
 });
 
+test('rank notification waits until the observation is read, not before',()=>{
+ let state=fresh(),occupied=true;
+ const shown=[];const ranks=createProgression(()=>state,t=>{if(occupied)return false;shown.push(t);return true;});
+ ranks.travel(1,false);
+ state.places.station.state='verified';ranks.travel(1,false);
+ assert.deepEqual(shown,[]);
+ occupied=false;ranks.travel(.1,false);
+ assert.deepEqual(shown,['Exploration · Familiar']);
+ ranks.travel(1,false);assert.equal(shown.length,1);
+ occupied=true;ranks.travel(120,true);state=fresh();ranks.travel(1,false);
+ occupied=false;ranks.travel(1,false);assert.equal(shown.length,1);
+});
+
 test('the skyline and pursuit generate only evidence the player has earned', () => {
   const s = createStory();
   s.place('overlook','visited');
   observeSkyline(s,true);
   assert.equal(s.S.places.city.state,'reported');
-  assert.match(s.S.notes.find(n=>n.id==='sighting').text,/dark/);
+  assert.match(s.S.notes.find(n=>n.id==='sighting').text,/can’t verify the power/);
   assert.equal(profile(s.S)[2].value,1);
   s.place('city','visited',{source:'My own visit'});
   observeSkyline(s,false);

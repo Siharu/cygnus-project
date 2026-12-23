@@ -51,6 +51,43 @@ export const DETAIL_SFX={
  ]
 };
 
+// Nonverbal human sounds (NOT spoken dialogue, recordings or voice acting).
+// They're heard only on actual hostile wind-up, never an identity hint during
+// a neutral contact, even if a deceptive caller's sprite is visible.
+export const DIEGETIC_SOURCE_CUES={
+ strayedGruff:[
+  band(0,.15,520,1.3,.034,.021),band(.019,.22,1100,1.8,.018,.028),
+  ring(.035,.18,112,81,.025,'triangle',.025),
+  band(.19,.11,740,1.1,.013,.018)
+ ],
+ strayedBreath:[
+  band(0,.24,950,.95,.028,.075),band(.04,.20,1700,.75,.016,.06),
+  ring(.12,.13,138,105,.010,'sine',.036)
+ ],
+ strayedCloth:[
+  band(0,.15,860,.9,.020,.021),band(.065,.15,2100,1.25,.026,.023),
+  band(.14,.09,630,.80,.012,.023)
+ ],
+ // Distant human footfall has a reflected, lower-frequency body. It is
+ // deliberately different from the player's (near, surface-specific) step.
+ distantFootstep:[
+  ring(0,.125,140,82,.025,'sine',.009),band(0,.067,580,1.2,.036,.008),
+  band(.019,.086,1350,1.4,.021,.013),band(.098,.16,380,1.0,.009,.016),
+  band(.146,.20,740,1.25,.005,.024)
+ ],
+};
+
+export const hostileWindupCue=kind=>{
+ switch(kind){
+  case 'infected_think':case 'infected_build':return 'strayedGruff';
+  case 'infected_see':return 'strayedBreath';
+  case 'infected_trick':return 'strayedCloth';
+  // Talk never attacks; Glitch's existing static cue remains physical.
+  case 'infected_talk':return null;
+  default:return undefined;
+ }
+};
+
 // Dedicated physical sources (not generic wildlife rustle or enemy clicks).
 const PHYSICAL_FALLBACK={
  rustyDoor:[band(0,.045,1300,2,.024),ring(.035,.24,365,220,.027,'triangle',.012),band(.07,.26,940,2.3,.036,.04),ring(.20,.27,137,75,.044,'sine',.015),band(.23,.13,540,1.3,.028,.012),band(.33,.055,1750,2.4,.013)],
@@ -90,7 +127,7 @@ export function createSfx({ctx,out,amb,radio=out,live,quiet,physical=createPhysi
 // A detail layer is short and bounded. Noise is off-centred so successive
 // inspections do not replay the identical piece of the shared noise buffer.
 // All parts use the Effects destination and leave ambience/settings untouched.
-function detailSfx(AC,layers,v,dst=out()){if(!dst||!Number.isFinite(v))return;
+function detailSfx(AC,layers,v,dst=out(),pan=0){if(!dst||!Number.isFinite(v))return;
  const gainScale=Math.max(0,Math.min(1,v)),sfxBuf=noise(AC),now=AC.currentTime;
  for(const layer of layers){
   const {at,len,hz,q,to,level,shape,attack}=layer;
@@ -109,19 +146,26 @@ function detailSfx(AC,layers,v,dst=out()){if(!dst||!Number.isFinite(v))return;
    source=AC.createBufferSource();source.buffer=sfxBuf;
    fl.type='bandpass';fl.frequency.value=hz*j;fl.Q.value=q;
   }
-  source.connect(fl);fl.connect(g);g.connect(dst);
-  source.onended=()=>{source.disconnect();fl.disconnect();g.disconnect();};
+  source.connect(fl);fl.connect(g);
+  // Each finite source owns and releases its panner; the Effects slider still
+  // controls all channels. Older browsers and test graphs have a safe mono path.
+  let p=null;
+  if(Number.isFinite(pan)&&Math.abs(pan)>.001&&AC.createStereoPanner){
+   p=AC.createStereoPanner();p.pan.value=Math.max(-.8,Math.min(.8,pan));g.connect(p);p.connect(dst);
+  }else g.connect(dst);
+  source.onended=()=>{source.disconnect();fl.disconnect();g.disconnect();p?.disconnect();};
   if(shape)source.start(t);else source.start(t,Math.random()*Math.max(0,1-len-.02));
   source.stop(end+.012);
  }
 }
-function sfx(kind,v){const AC=ctx();if(!AC||!live()||v<=.02)return;try{
+function sfx(kind,v,opts={}){const AC=ctx();if(!AC||!live()||v<=.02)return;try{
  const dst=kind==='radioClick'?radio():out();
  const sample=SAMPLE_EVENT[kind];
  if(sample&&physical.play(AC,dst,sample,v,{lp:kind==='distantDoor'?850:undefined,pitch:kind==='page'?1.09:1}))return;
  if(kind==='page'){detailSfx(AC,DETAIL_SFX.paperInspect,v*.82,dst);return;}
  if(Object.hasOwn(PHYSICAL_FALLBACK,kind)){detailSfx(AC,PHYSICAL_FALLBACK[kind],v,dst);return;}
- if(Object.hasOwn(DETAIL_SFX,kind)){detailSfx(AC,DETAIL_SFX[kind],v,dst);return;}
+ if(Object.hasOwn(DETAIL_SFX,kind)){detailSfx(AC,DETAIL_SFX[kind],v,dst,opts.pan);return;}
+ if(Object.hasOwn(DIEGETIC_SOURCE_CUES,kind)){detailSfx(AC,DIEGETIC_SOURCE_CUES[kind],v,dst,opts.pan);return;}
  const sfxBuf=noise(AC);
  for(const[at,len,f,f1]of SFX[kind]){const t=AC.currentTime+at,g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*(f1?.05:.07),t+.012);g.gain.exponentialRampToValueAtTime(.0005,t+len);
   const fl=AC.createBiquadFilter();let s;if(f1){s=AC.createOscillator();s.type='square';s.frequency.setValueAtTime(f,t);s.frequency.linearRampToValueAtTime(f1,t+len);fl.type='lowpass';fl.frequency.value=900}

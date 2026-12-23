@@ -61,7 +61,7 @@ export function dressCottage(T, g, table) {
   return (t, flags, tint) => {
     for (const rug of rugs) rug.color.copy(tint);
     for (const {s,u,v,phase} of wisps) {
-      s.visible = !flags?.stationReport;
+      s.visible = flags?.mugsWarm === true;
       if (!s.visible) continue;
       const age = (t * .62 + phase) % 1;
       const drift = Math.sin(t * 2 - age * 6 + u * 8) * .08;

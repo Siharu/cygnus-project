@@ -14,31 +14,44 @@ export function prepareThoughtDraft(S,key,context,report) {
   // evidence: revisit the fragments before sending, retaining a valid choice.
   if(old?.scene?.key===key && JSON.stringify(old.scene)===JSON.stringify(scene) &&
     old.observation===report.observation && JSON.stringify(old.attach)===JSON.stringify(report.attach) &&
-    JSON.stringify(old.context)===JSON.stringify(context))return old;
+    JSON.stringify(old.context)===JSON.stringify(context) && JSON.stringify(old.options||[])===JSON.stringify(report.options||[]))return old;
   const selected=scene.conclusions.some(c=>c.id===old?.selected)?old.selected:null;
   const activeThought=scene.thoughts.some(t=>t.id===old?.activeThought)?old.activeThought:null;
   return S.thinkthunk[key]={key,scene,context:{...context},title:report.title,observation:report.observation,
-    attach:[...report.attach],location:report.location,phase:'reflect',activeThought,selected,at:S.play};
+    attach:[...report.attach],location:report.location,phase:'reflect',activeThought,selected,at:S.play,
+    ...(report.options?{options:report.options.map(o=>({...o})),included:(old?.included||[]).filter(id=>report.options.some(o=>o.id===id)),previewRequired:true}:{})};
+}
+export function thoughtPacket(draft){
+  const chosen=new Set(draft.included||[]), extras=(draft.options||[]).filter(o=>chosen.has(o.id));
+  const context={...draft.context};
+  if(draft.previewRequired&&draft.key==='cityCall')context.base=extras.some(o=>o.id==='army-base-sighting');
+  const c=draft.scene.conclusions.find(c=>c.id===draft.selected);
+  const report=draft.previewRequired&&c?.mystery==='m6'&&!chosen.has('deepwood-vista')
+    ? 'Assessment (tentative): the observed ground requires comparison with reliable surveying records. Safety has not been established.' : c?.report;
+  return {observation:[draft.observation,...extras.map(o=>o.text).filter(Boolean)].join(' '),attach:[...new Set([...draft.attach,...extras.flatMap(o=>o.attach||[])])],context,report};
 }
 export function setThoughtDraftView(S,draft,view) {
   if(S.thinkthunk?.[draft.key]!==draft || draft.messageId)return false;
-  if(!['reflect','conclude'].includes(view.phase))return false;
+  if(!['reflect','conclude',...(draft.previewRequired?['preview']:[])].includes(view.phase))return false;
   if(view.activeThought && !draft.scene.thoughts.some(t=>t.id===view.activeThought))return false;
   if(view.selected && !draft.scene.conclusions.some(c=>c.id===view.selected))return false;
-  Object.assign(draft,{phase:view.phase,activeThought:view.activeThought||null,selected:view.selected||null});
+  if(view.phase==='preview'&&!view.selected)return false;
+  const included=Array.isArray(view.included)?[...new Set(view.included.filter(id=>draft.options?.some(o=>o.id===id)))]:draft.included;
+  Object.assign(draft,{phase:view.phase,activeThought:view.activeThought||null,selected:view.selected||null,...(included?{included}:{})});
   return true;
 }
 export function submitThoughtDraft(story,draft) {
   const S=story.S;
-  if(S.thinkthunk?.[draft.key]!==draft || draft.messageId || draft.phase!=='conclude' || S.msgs.some(m=>m.type===draft.key))return null;
+  if(S.thinkthunk?.[draft.key]!==draft || draft.messageId || draft.phase!==(draft.previewRequired?'preview':'conclude') || S.msgs.some(m=>m.type===draft.key))return null;
   const c=draft.scene.conclusions.find(c=>c.id===draft.selected);
   if(!c)return null;
   const cites=[...new Set(c.cites||[])].filter(id=>S.notes.some(n=>n.id===id && readableEvidence(S,n)));
-  const assessment={key:draft.key,id:c.id,title:c.title,text:c.text,report:c.report,cites,mystery:c.mystery||draft.scene.mystery};
+  const packet=thoughtPacket(draft);
+  const assessment={key:draft.key,id:c.id,title:c.title,text:c.text,report:packet.report,cites,mystery:c.mystery||draft.scene.mystery};
   // Assessment citations remain private provenance, separate from the report's
   // direct attachments. Never broaden WNCORE's factual knowledge through a theory.
-  const msg=story.draft({type:draft.key,title:draft.title,observation:draft.observation,location:draft.location,
-    attach:[...draft.attach],callContext:{...draft.context},assessment});
+  const msg=story.draft({type:draft.key,title:draft.title,observation:packet.observation,location:draft.location,
+    attach:packet.attach,callContext:packet.context,assessment});
   draft.messageId=msg.id;
   if(cites.length){
     const h=story.hypothesis(assessment.mystery,assessment.report,cites);

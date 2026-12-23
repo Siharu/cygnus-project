@@ -4,7 +4,7 @@ export const AMBIENCE_CUES=Object.freeze({
  emptyPosts:cue(.63,.65,1.7,2.1),overlook:cue(.36,.9,1.8,2.2),unmarkedCompound:cue(.58,.8,1.8,2.4),
  stranger:cue(.73,.42,2.2,1.9),streetStill:cue(.39,.75,1.3,1.7),streetSteps:cue(.65,.30,1.45,1.85),
  streetDoor:cue(.61,.32,1.2,1.8),cornerLook:cue(.85,.42,1.65,1.65),behind:cue(.86,.22,.95,1.15),
- treeLine:cue(.76,.40,1.7,2.7),erina:cue(.85,.65,1.85,1.7),receiverKnock:cue(.65,.36,1.65,1.7),
+ treeLine:cue(.76,.40,1.7,2.7),erina:cue(.90,.48,2.4,1.32),receiverKnock:cue(.65,.36,1.65,1.7),
  blackRain:cue(.50,.80,2.0,2.4,40),undergroundFall:cue(.88,.35,2.4,2.5,25),mushroomReveal:cue(.64,.75,2.0,2.6,30),cavePresence:cue(.46,.42,1.55,2.1,45),
 });
 const clamp=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;

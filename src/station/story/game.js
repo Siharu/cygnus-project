@@ -1,8 +1,10 @@
 import {recordContact,finishContact,contactResolved,contactScene,saveContactThought,safeContactReview} from './contact_review.js';
 import {initialMealPending,feedInitialMeal,mealReminder} from './companion_meals.js';
+import {animalCallProximity} from './animal_lines.js';
 import {DW_X,DW_Z,DW_LANDMARKS,nextDeepwoodThought} from '../deepwood_layout.js';
 import {isCityInterior} from '../city_interiors.js';
-import { CITY_SEARCH_SITES, cityCacheRemaining, claimCityCache } from './city_search.js';
+import { cityCacheRemaining, claimCityCache } from './city_search.js';
+import {cityFieldInspection,canClaimInspectedCache} from './city_field_inspections.js';
 import { CAMP_KINDLING, takeCampWood } from './forestry_camp.js';
 import {fieldSkill,scoutReport,warnSound,escapeFocus} from '../companion_field.js';
 import { streetCue, afterCorner, maintenanceLead } from './pace.js';
@@ -22,13 +24,14 @@ import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
 import { guide, unlocks, openQuestions, assignmentEntries, selectAssignment } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
-import { createEncounter } from './encounter.js';
+import { createEncounter, figureVisible } from './encounter.js';
 import { createObsedia, obsediaSheltered } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
 import {cliffRopeState,useCliffAnchor,useShedRope} from './cliff_rope.js';
 import { observeSkyline, observeArmyBase, recordPursuit, erinaReaction, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu, advanceReturnGrace } from './chapter.js';
+import { startHandoverClock, updateHandoverClock, cottageObservation } from './field_observations.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
@@ -62,6 +65,7 @@ export function createGame(api) {
   const S = () => story.S;
   // something the Drifter can note with a key press is in view (spec 3.1); `pending` is open for a short while, then the chance passes
   let pending = null, animalT = 0; const seenAt = {};
+  let figureChoiceDeferred=0;
   const locOf = a => a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
   const dayNow = () => isDayHour(api.tod?.save ? api.tod.save().hour : S().time?.hour);
   const obsedia = createObsedia();
@@ -169,6 +173,12 @@ export function createGame(api) {
     openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
+    doorTest(q) {
+      const id=typeof q==='string'?q:q?.b||q?.id;
+      const f=S().flags;
+      if(!f.chapterOne||!['relay','station','tower'].includes(id)||f.relayDoorTested)return;
+      story.flag('relayDoorTested');dirty=true;api.toast('Unlocked. I’ll check inside.');
+    },
     sfx(k, v) { api.sfx?.(k, v); },
     use(id) {
       const a=A();
@@ -265,7 +275,7 @@ export function createGame(api) {
     presentThinkThunk(draft,callbacks) {
       if(!draft||ui.screen||radio.isOpen||!game.connected())return false;
       api.closeOld();
-      ui.open('thinkthunk',{scene:draft.scene,phase:draft.phase,activeThought:draft.activeThought,selected:draft.selected,...callbacks});
+      ui.open('thinkthunk',{scene:draft.scene,phase:draft.phase,activeThought:draft.activeThought,selected:draft.selected,packetDraft:draft.previewRequired?draft:null,included:draft.included||[],...callbacks});
       return ui.screen==='thinkthunk';
     },
     showObservation(title,text,extra={}) {
@@ -291,17 +301,24 @@ export function createGame(api) {
     resourceAction(q) {
       const source=q.resource, s=S();
       if(source==='city_cache'){
-        const site=CITY_SEARCH_SITES[q.searchId];
-        if(A().map!==2||!site)return true;
-        const out=claimCityCache(s,q.searchId,gathered);
-        if(!s.notes.some(n=>n.id===q.id)){
-          story.record({id:q.id,title:q.n,text:site.note,cat:'Field notes',location:'city',source:'My own observation',status:'observed'});dirty=true;
-        }
-        if(out.changed)dirty=true;
-        if(out.items.length){
-          api.resourceGesture?.(q,'gather');api.sfx('rustle',.38);
-          api.toast('Found '+out.items.map(row=>row.def.n.toLowerCase()).join(', ')+(out.left?'. Some supplies are still inside.':'.'));
-        }else api.toast(out.status==='full'?'The supplies are still here. Make room in the bag.':'Nothing else left here.');
+        const at=A(),inspection=cityFieldInspection(s,q);
+        if(at.map!==2||at.room>=0||at.busy||at.fainted||!inspection||
+           Math.hypot(at.x-q.x,at.z-q.z)>3.25||ui.screen)return true;
+        if(api.exitDanger?.()){api.toast('Not while something is this close.');return true;}
+        if(inspection.record){story.record(inspection.record);dirty=true;}
+        // First look is distinct from taking the actual finite supplies.
+        // Leaving retains the discovery and its chart pin, not the loot.
+        api.resourceGesture?.(q,'gather');api.sfx('rustle',.30);
+        const extra=inspection.left?{confirmLabel:'Take sealed supplies',onConfirm:()=>{
+          if(S()!==s||api.exitDanger?.()||!canClaimInspectedCache(s,q,A()))return;
+          const out=claimCityCache(s,q.searchId,gathered);
+          if(out.changed)dirty=true;
+          if(out.items.length){
+            api.resourceGesture?.(q,'gather');api.sfx('rustle',.38);
+            api.toast('Found '+out.items.map(row=>row.def.n.toLowerCase()).join(', ')+(out.left?'. Some supplies are still inside.':'.'));
+          }else api.toast(out.status==='full'?'No room. The supplies are still here.':'Nothing else left here.');
+        }}:{};
+        game.showObservation(inspection.title,inspection.text,extra);
         return true;
       }
 
@@ -427,7 +444,6 @@ export function createGame(api) {
       if(!result||result==='climb')return false;
       dirty=true;
       if(result==='plan-known'||result==='plan-search'){
-        if(!S().flags.beyond)observeSkyline(story,api.weather?.starlight>.92);
         api.say('Drifter',result==='plan-known'?'No way down without a rope. I saw a coil in the utility shed. I should go back for it.':'That is quite a drop. How am I supposed to get down there? I need a rope. I should check the station grounds.');
       }else if(result==='tied'){
         api.sfx('rustle',.65);api.say('Drifter','The rope’s tied to the anchor. That should hold.');
@@ -460,23 +476,44 @@ export function createGame(api) {
     },
     interact(q) {
       const f = S().flags;
+      if(q.kind==='perimeterTracks'){
+        const text='Two sets of boot prints lead southwest, roughly in the direction of the ranger tower. I can’t say who left them or when.';
+        return game.showObservation('Boot tracks',text,{type:'evidence',confirmLabel:'Record tracks',onConfirm(){
+          if(f.chapterOne)story.flag('perimeterTracksObserved');story.record({id:'perimeter-tracks',cat:'Evidence',title:'Boot tracks',text,location:'station',threads:['m1']});dirty=true;
+        }});
+      }
+      if(f.chapterOne&&f.signalTraced&&q.id==='op-control'&&!f.headsetLeft){
+        return game.showObservation('Control-room headset','Leave the headset here so I can hear the speaker from the doorway.',{type:'evidence',confirmLabel:'Leave it on the chair',onConfirm(){
+          story.flag('headsetLeft');dirty=true;api.say('Drifter','I’ll leave the headset on this chair. If the line opens again, I want to hear it from the doorway.');
+        }});
+      }
       if(q.kind==='obs'&&['op-control','op-equipment'].includes(q.id)&&f.chapterOne&&!f.signalTraced&&
          S().msgs.some(m=>m.id==='erina_where'&&m.read)&&(!f.erinaReacted&&!f.receiverChecked||f.erinaReacted&&performance.now()<revealAt))return;
       if (q.kind === 'obs' && traceSignal(story, api, q.id, game.mark, (title,text,confirmLabel,onConfirm)=>game.showObservation(title,text,{type:'evidence',confirmLabel,onConfirm}))) return;
       if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark, radio, game.presentThinkThunk)) return;
-      if (f.chapterOne && q.kind === 'relay' && !f.survey) return game.showObservation(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
       if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
       if (q.kind === 'map') { if (!f.chapterOne && !('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); api.sfx('paperInspect',.64); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return unlocks(S()).map ? ui.open('map') : game.showObservation('Station map','The relay station is marked here. Forest and remote wilderness beyond.',{type:'evidence'}); }
       if (q.kind === 'relay') {
-        story.flag('relayChecked');
         api.sfx('relayCheck',.6);
-        if (f.chapterOne) q = { ...q, text:'All servers online. Normal traffic. Four open sessions, but nobody’s touched a keyboard since the shift began.' };
-      } else story.search(q.area);
+        if(f.chapterOne){
+          const text='All servers online. Traffic is passing. Four sessions still open. The session state doesn’t tell me where anyone is.';
+          return game.showObservation('Relay diagnostics',text,{type:'evidence',confirmLabel:'Record status',onConfirm(){
+            story.record({id:q.id,cat:'Evidence',title:'Relay diagnostics',text,location:'station',threads:q.threads});
+            if(f.survey)story.flag('relayChecked');else story.flag('relayPrechecked');dirty=true;
+          }});
+        }
+        story.flag('relayChecked');
+      }
       if (q.area==='briefing') api.sfx('paperInspect',.64);
       if (f.chapterOne && towerClues[q.area]) {
         q={...q,text:towerClues[q.area]};
+        const label={control:'Record transmission',equipment:'Record sign-ins',briefing:'Record survey'}[q.area];
+        return game.showObservation(q.n,q.text,{type:'evidence',confirmLabel:label,onConfirm(){
+          api.photographRecord(q.id,q.n,q);story.record({id:q.id,cat:'Evidence',title:q.n,text:q.text,location:'station',threads:q.threads});story.search(q.area);dirty=true;
+        }});
       }
+      if(q.area)story.search(q.area);
       api.photographRecord(q.id, q.n, q);
       story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); game.showObservation(q.n,q.text,{type:'evidence'});
     },
@@ -486,7 +523,12 @@ export function createGame(api) {
         const result=useShedRope(story,A());
         if(!result||result==='unavailable')return true;
         dirty=true;
-        if(result==='seen'){api.say('Drifter','A coil of climbing rope. Looks usable.');return true;}
+        if(result==='seen'){
+          if(S().flags.chapterExpanded)return game.showObservation('Climbing rope','A coil of climbing rope. Looks usable.',{type:'evidence',confirmLabel:'Take rope',onConfirm(){
+            if(useShedRope(story,A(),true)==='collected'){q.take?.();api.sfx('rustle',.6);api.toast('This might come in handy.');dirty=true;}
+          }});
+          api.say('Drifter','A coil of climbing rope. Looks usable.');return true;
+        }
         q.take?.();api.sfx('rustle',.6);api.say('Drifter','This should reach the bottom of that cliff.');
         return true;
       }
@@ -510,17 +552,14 @@ export function createGame(api) {
       if (!clue) return false;
       const [area,line] = clue;
       if(['Control desk','Briefing table','Duty log','Logbook','Weathered chart'].includes(q.n))api.sfx('paperInspect',.58);
-      const text = area==='wtower' && f.wtch
-        ? 'Two sets of muddy prints. They lead to the tower where I found the binoculars.'
-        : area==='wtch' && f.wtower
-          ? 'The prints end here. The binoculars are still trained on a gap in the trees above the ridge.'
-          : line;
-      if (area === 'cottage') story.search(area);
-      else story.flag(area);
-      api.photographRecord(area,q.n,q);
-      story.record({id:area, title:q.n, text, cat:'Evidence', location:'station', threads:['m1']});
-      game.showObservation(q.n,text,{type:'evidence'});
-      dirty = true;
+      const warm=f.mugsWarm===true;
+      const text=area==='cottage'?cottageObservation(f):line;
+      game.showObservation(q.n,text,{type:'evidence',confirmLabel:area==='cottage'?'Record table':area==='wtower'?'Record ladder':'Record binoculars',onConfirm(){
+        if(area==='cottage'&&!f.searched.cottage)story.flag('cottageMugsWarm',warm);
+        if(area==='wtower'&&!f.wtower&&!f.survey&&!f.surveySent)story.flag('chapterExpanded');
+        api.photographRecord(area,q.n,q);story.record({id:area,title:q.n,text,cat:'Evidence',location:'station',threads:['m1']});
+        if(area==='cottage')story.search(area);else story.flag(area);dirty=true;
+      }});
       return true;
     },
     examined(q) { // any existing examine point
@@ -612,11 +651,7 @@ export function createGame(api) {
       }
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
-      if (to === 3 && S().flags.chapterOne && !S().flags.beyond) {
-        api.say('Drifter', api.weather?.starlight>.92?'What the… a city? There was nothing about this in WNCORE’s original island report.':'What the… a city? And it has power. There was nothing about this in WNCORE’s original island report.');
-        api.storyScore?.('overlook');
-      }
-      if (to === 3) {if(from===2&&S().flags.chapterOne)story.flag('cliffRopeTied');observeSkyline(story, api.weather?.starlight > .92);}
+      if (to === 3) {if(from===2&&S().flags.chapterOne)story.flag('cliffRopeTied');if(!S().flags.chapterOne)observeSkyline(story,api.weather?.starlight>.92);}
       if (to === 2) { if(S().flags.chapterOne)story.flag('cliffRopeTied'); if (S().companion === 'Bimo') beat('hesitate','Bimo plants his paws at the foot of the rope. He keeps looking back.'); story.flag('beyond'); story.flag('cityVisited'); }
       dirty = true;
     },
@@ -658,6 +693,12 @@ export function createGame(api) {
       blackRain(dt, a);
       const f = S().flags;
       const free = !a.busy && !a.open && !ui.screen && !radio.isOpen && !introEnd;
+      if(f.chapterOne&&updateHandoverClock(story,api.tod?.save?.()))dirty=true;
+      if(free&&f.chapterOne&&a.map===3&&a.room<0&&!a.rope&&!f.beyond&&!S().settings.dev){
+        const sight=api.skylineSight?.();
+        if(sight?.visible){observeSkyline(story,!sight.powered);dirty=true;
+          api.say('Drifter',sight.powered?'What the… a city? And it has power. There was nothing about this in WNCORE’s island report.':'What the… a city? There was nothing about this in WNCORE’s island report.');api.storyScore?.('overlook');}
+      }
       if(fishing.cast&&(api.weather?.black||0)>.25){fishing.cancel();api.toast('The rain has gone black. I put the line away.');}
       const fishCue=fishing.advance(free?dt:0,a);
       if(fishCue==='bite'){api.sfx('splash',.45);api.toast('A bite! Reel in with the interact key.');}
@@ -692,7 +733,7 @@ export function createGame(api) {
       }
       if (f.chapterOne && free) {
         if(a.map===0 && !game.pursuit() && performance.now()>=revealAt && !calls.length){
-          const meal=mealReminder(S());
+          const meal=api.ambientMessageFree?.()===false?null:mealReminder(S());
           if(meal){beat(meal.key,meal.text);dirty=true;}
         }
         if (a.map===7 && a.room<0 && !S().settings.dev && !f.baseSeen) {
@@ -705,28 +746,40 @@ export function createGame(api) {
           dirty=true;
         }
         if (f.escaped && f.treeLine && !f.pursuitLogged) recordPursuit(story);
-        if (a.map === 0 && a.room < 0 && !f.barking && S().msgs.some(m => m.id.startsWith('hq_missing_') && m.read)) {
+        const barkSite=animalCallProximity(a,PENS.Bimo);
+        if (a.map === 0 && a.room < 0 && barkSite.gain>.035 && !f.barking && S().msgs.some(m => m.id.startsWith('hq_missing_') && m.read)) {
           story.flag('barking'); dirty = true; callT = 0;
           f.barkDelay = 1.1;
         }
         if (f.barkDelay>0) {
-          f.barkDelay = a.room < 0 && a.map===0 && !f.shedKnown ? Math.max(0,f.barkDelay-dt) : 0;
-          if (!f.barkDelay && a.room<0 && a.map===0 && !f.shedKnown) api.toast('A dog? Sounds like it’s shut in that shed.');
+          // Let the real spatial bark play before the reaction. Retain a short
+          // pending cue only while the player stays in earshot, not indoors.
+          f.barkDelay = a.room < 0 && barkSite.gain>.035 && !f.shedKnown ? Math.max(.001,f.barkDelay-dt) : 0;
+          if (f.barkDelay<=.001&&f.barkDelay>0&&api.ambientMessageFree?.()!==false){
+            f.barkDelay=0;story.flag('barkHeard');dirty=true;
+            api.toast('[Barking nearby] A dog?');
+          }
         }
-        if (a.building === 'shed' && !f.shedKnown) { story.flag('shedKnown'); dirty = true; api.toast('Claw marks all the way up the inside of the door.'); }
+        if(a.room<0&&barkSite.near&&f.barkHeard&&!f.bimoOut&&!f.barkLocated&&!f.shedKnown&&api.ambientMessageFree?.()!==false){story.flag('barkLocated');dirty=true;api.toast('Sounds like it’s coming from this shed.');}
+        if (a.building === 'shed' && !f.shedKnown) { story.flag('shedKnown'); dirty = true; }
         if (a.map === 0 && a.room < 0 && f.bimoOut && !f.bimoScoutDemo && !scouting) startScout(true);
-        if (a.building === 'depot' && !f.bimoOutside && !f.shuMet) beat('maintenance', 'Maintenance. What’s he staring at?');
+        // The cat/dog scene speaks only when the player actually approaches them.
         if(a.map===0 && f.cityCall && !S().msgs.some(m=>m.id==='erina')){
           advanceReturnGrace(story,dt,true);dirty=true;
         }
         if (a.map === 2 && a.room < 0 && !a.rope && !f.encounter && api.cityOrigin()) {
+          if(f.chapterExpanded&&!f.streetPowerObserved){
+            const lamp=api.cityStreetLightObservation?.();
+            if(lamp?.visible){story.flag('streetPowerObserved');story.flag('streetDark',!lamp.powered);story.record({id:'first-street-light',title:'Street fixture',text:lamp.powered?'An illuminated street fixture. There is power here.':'This street fixture is unlit at an hour when I would expect light.',cat:'Evidence',location:'city',threads:['m2']});dirty=true;
+              api.toast(lamp.powered?'Streetlights. There’s power here.':'That streetlight is out.');}
+          }
           const cue = streetCue(f,a.z-api.cityOrigin().z,api.weather?.starlight > .5);
           if (cue) {
             dirty=true;
             api.ambientBeat?.(cue.sound==='steps'?'streetSteps':cue.sound==='door'?'streetDoor':'streetStill');
             if (cue.sound==='steps') api.distantSteps();
             if (cue.sound==='door') api.sfx('distantDoor',.85);
-            api.toast(cue.text);
+            if(cue.sound||!f.chapterExpanded)api.toast(cue.text);
           }
         }
         if (a.map === 0 && a.room === 0 && ((f.surveySent && !f.survey) || (f.cityCallSent && !f.cityCall))) {
@@ -740,9 +793,7 @@ export function createGame(api) {
       if (f.chapterOne && f.cityCall && !f.beat_homeHint && a.building === 'cottage') {
         beat('homeHint','Bed to recover. The stove is there if I have food to cook. The door bolt is beside the wardrobe.');
       }
-      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); beat('door', 'No answer. The door is not locked.'); }
-      if (free && a.map === 0 && a.room === 0 && !('OP-01' in S().done))
-        beat('inside', 'The receiver’s warm. Someone left it on.');
+      if (!S().flags.arrived && a.map === 0 && Math.hypot(a.x - PLACES.station.x, a.z - PLACES.station.z) < 8) { story.flag('arrived'); story.place('station', 'verified', { source: 'My own observation' }); }
       if (scouting && free) {
         if (scouting.intro && f.chapterOne) {
           const door = PENS.Shu.door;
@@ -779,7 +830,7 @@ export function createGame(api) {
         const event = afterCorner(S(),sceneDt,a.z-origin.z);
         if (event) {
           dirty = true;
-          if (event==='cornerLook') {api.ambientBeat?.('cornerLook');api.toast('No door. No alley. Where’d he go?');}
+          if (event==='cornerLook') {api.ambientBeat?.('cornerLook');api.toast('Where did he go?');}
           if (event==='behind') { api.ambientBeat?.('behind');api.distantSteps(); api.toast('Behind me—'); }
           if (event==='chase') {
             api.ambientRelease?.();
@@ -788,11 +839,15 @@ export function createGame(api) {
             api.toast('Husks. Too many. Back to the trees!');
           }
           if (event==='treesInSight') { story.flag(event); api.toast('There. The gap in the trees.'); }
-          if (event==='treeLine') { story.flag(event); api.ambientBeat?.('treeLine'); api.toast('They stopped. Not one of them crossed.'); }
+          if (event==='treeLine') { story.flag(event); api.ambientBeat?.('treeLine'); api.toast('I’ve lost them. Keep moving.'); }
         }
       }
       enc.update(sceneDt, { here: cityHere, origin, boxes: api.boxes, P: api.P });
-      if (enc.active && enc.f.state !== 'gone' && !a.open && Math.hypot(a.x - enc.f.x, a.z - enc.f.z) < 22) {
+      if(free&&!enc.choiceReady)figureChoiceDeferred=Math.max(0,figureChoiceDeferred-dt);
+      if(free&&f.chapterExpanded&&enc.choiceReady&&!figureChoiceDeferred&&!f.figureApproach&&!f.chase&&!a.fainted&&!a.rope&&!a.swinging&&!a.rolling&&!api.exitDanger?.()){
+        ui.open('decide',{mode:'figure',onChoose(mode){const ok=enc.choose(mode);if(ok)dirty=true;return ok;},onDefer(){if(!f.figureApproach){figureChoiceDeferred=1;api.toast('I’ll keep clear for now.');}}});
+      }
+      if (enc.active && enc.f.state !== 'gone' && !a.open && (f.chapterExpanded?figureVisible(api.P,enc.f,api.boxes,22):Math.hypot(a.x - enc.f.x, a.z - enc.f.z) < 22)) {
         game.sighted('sight-figure');
         if (enc.f.state === 'asked') api.photographRecord('figure', 'The stranger', {x:enc.f.x,z:enc.f.z,figure:true});
       }
@@ -813,9 +868,8 @@ export function createGame(api) {
       if(api.weather?.takeRainOnsetCue?.({
         sheltered:obsediaSheltered(a.room,api.env?.exposure?.roofed),
         available:free&&!A().open&&!ui.screen&&!radio.isOpen&&!a.fainted&&!a.rope&&!a.swinging&&!a.rolling&&!enc.danger&&!(a.map===2&&f.chapterOne&&f.sighted&&!f.escaped)&&!game.pursuit()&&!game.sneak&&!api.exitDanger?.()&&!fishing.cast&&performance.now()>=revealAt
-      },()=>api.rainLookUp?.()!==false)){
+      },()=>api.rainLookUp?.('I need to find shelter, or I might catch a cold.')===true)){
         dirty=true;
-        api.toast('I need to find shelter, or I might catch a cold.');
       }
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
@@ -832,7 +886,7 @@ export function createGame(api) {
       const g = hush ? null : game.objective(a);
       const bimoNote = S().bimoExp ? (S().bimoExp.rem<=14 ? 'Bimo · returning' : 'Bimo · '+PLACES[S().bimoExp.area].n) : '';
       const compHud = S().companion ? S().companion + (S().locked ? ' · on expedition' : '') + (scouting ? '<br>Scouting…' : '') + (bimoNote ? '<br>' + bimoNote : '') : (scouting ? 'Bimo is scouting…' : bimoNote);
-      ui.hudUpdate({ focused, show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, noteable: !(focused && f.encounter) && pending && S().play <= pending.until ? SUBJECTS[pending.id].title : '', tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
+      ui.hudUpdate({ focused, helpEligible:free&&!hush&&!a.rope&&!enc.danger&&!a.open&&!a.fainted&&!a.swinging&&!a.rolling&&!api.exitDanger?.(), show: !ui.screen && !radio.isOpen && !a.busy && !introEnd, guide: g, noteable: !(focused && f.encounter) && pending && S().play <= pending.until ? SUBJECTS[pending.id].title : '', tools, sneak, marker: g?.target && !g.target.tool && !a.open && !a.rope ? api.markAt(g.target) : null,
         companion: [compHud, S().vit.wound && Math.ceil(S().vit.hp) + ' HP · ' + S().vit.wound + ' · Rest indoors'].filter(Boolean).join('<br>'),
         mode: enc.danger ? ('ontouchstart' in window ? 'DETECTED — Hold right to defend, or run' : 'DETECTED — Space to defend, or run') : sneak ? 'Sneaking' : '' });
     },
@@ -845,7 +899,7 @@ export function createGame(api) {
     callT = 4 + Math.random() * 3;
     const n = 'OP-04' in S().done ? 'Shu' : 'Bimo', pen = PENS[n], au = api.audioCtx('sfx');
     if (!au || !shutIn(S(), n) || !(n === 'Bimo' ? (S().flags.chapterOne ? S().flags.barking : 'OP-03' in S().done) : 'OP-05' in S().done)) return;
-    const near = a.building === pen.b ? 1 : a.room < 0 ? Math.max(0, 1 - Math.hypot(a.x - pen.door[0], a.z - pen.door[1]) / 45) : 0;
+    const {gain:near,pan}=animalCallProximity(a,pen);
     if (!near) return;
     const { ac, out } = au, bark = pen.noise === 'bark';
     (bark ? [0, .22] : [0]).forEach(at => {
@@ -855,10 +909,12 @@ export function createGame(api) {
       if (bark) o.frequency.exponentialRampToValueAtTime(170, t + len);
       else { o.frequency.linearRampToValueAtTime(780, t + .25); o.frequency.linearRampToValueAtTime(430, t + len); }
       v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime((bark ? .22 : .12) * near + .001, t + (bark ? .015 : .12)); v.gain.exponentialRampToValueAtTime(.0001, t + len);
-      o.connect(fl); fl.connect(v); v.connect(out); o.start(t); o.stop(t + len + .05);
+      const stereo=ac.createStereoPanner?.();
+      if(stereo){stereo.pan.value=pan;v.connect(stereo);stereo.connect(out);}else v.connect(out);
+      o.connect(fl); fl.connect(v);o.onended=()=>{o.disconnect();fl.disconnect();v.disconnect();stereo?.disconnect();};o.start(t); o.stop(t + len + .05);
     });
   }
-  function arrive() { revealAt = performance.now() + 4500; setTimeout(() => api.toast('The helicopter lifts away. No one comes out to meet me.'), 600); }
+  function arrive() { startHandoverClock(story,api.tod?.save?.());dirty=true;revealAt = performance.now() + 4500; setTimeout(() => api.toast('Nobody at the pad. I need the handover before I start the island survey.'), 600); }
   function startScout(intro) {
     const a = A(); scouting = { t: intro ? 7 : 10, intro, map: a.map };
     const range=12+6*fieldSkill(S(),'Bimo');
@@ -922,7 +978,7 @@ export function createGame(api) {
     // open another world screen underneath the displayed evidence.
     if(['inspect','thinkthunk'].includes(ui.screen)){
       e.stopImmediatePropagation();
-      if(e.code==='Escape'||codeMatches(e.code,kb.act||'KeyE')){e.preventDefault();if(!e.repeat)ui.act('close');return;}
+      if(e.code==='Escape'||codeMatches(e.code,kb.act||'KeyE')){e.preventDefault();if(!e.repeat){const confirm=ui.screen==='inspect'&&e.code!=='Escape'&&document.querySelector('[data-a="inspect-confirm"]');ui.act(confirm?'inspect-confirm':'close');}return;}
       if(!['Enter','NumpadEnter','Space','ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.code))e.preventDefault();
       return;
     }
@@ -948,7 +1004,7 @@ export function createGame(api) {
       let want = null; try { want = storage.getItem('drifter.pending'); storage.removeItem('drifter.pending'); } catch { /* no storage */ }
       const damaged = saves.corrupt('auto'), st = (want && saves.read(want)) || saves.latest();
       const prefs = readPrefs();
-      if (!st) story.flag('chapterOne');
+      if (!st) {story.flag('chapterOne');story.flag('chapterExpanded');}
       if (st) {
         loading = true;
         try {

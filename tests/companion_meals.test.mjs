@@ -26,3 +26,14 @@ test('away companion cannot be fed remotely; post-city reminder respects checked
  s.flag('cityCall');assert.match(mealReminder(s.S).text,/check on Bimo and Shu/);
  s.flag('beat_returnMealHint');assert.equal(mealReminder(s.S),null);
 });
+
+test('a failed physical offer does not consume a ration or claim a meal',()=>{
+ const s=known(),barks=[];
+ assert.equal(feedInitialMeal(s,'Shu',{feedPal:()=>false,toast:t=>barks.push(t)}),false);
+ assert.equal(initialMealPending(s.S,'Shu'),true);assert.deepEqual(barks,[]);
+ assert.ok(feedInitialMeal(s,'Shu',{feedPal:()=>true,toast:t=>barks.push(t)}));
+ assert.deepEqual(barks,['Here you go, Shu.']);
+ const reader=known();reader.flag('shiftFinds',['ration']);
+ assert.ok(feedInitialMeal(reader,'Shu',{feedPal:()=>true,toast:t=>barks.push(t)}));
+ assert.match(barks[1],/Half a cup/);
+});

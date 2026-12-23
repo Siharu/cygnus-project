@@ -74,10 +74,11 @@ test('wide flyby gives way to the empty station before the first line', async ()
   }
 });
 
-test('arrival cues leave the station reveal and the last transmission inside the cutscene', () => {
-  const beats = [I.T_CUT, I.T_DOOR, I.T_ROPE, I.T_LAND, I.T_LEAVE, I.LINES.at(-1)[0], I.T_END];
+test('arrival cues preserve the station reveal, farewell before takeoff and quiet departure', () => {
+  const beats = [I.T_CUT, I.T_DOOR, I.T_ROPE, I.T_LAND, I.LINES.at(-1)[0], I.T_LEAVE, I.T_END];
   assert.ok(beats.every((beat, i) => !i || beat > beats[i-1]));
   assert.ok(I.LINES.at(-1)[0]+3 <= I.T_END);
+  assert.ok(I.LINES.every(l=>!l[2].includes('…waiting for you…')));
   for (let t = 0; t < I.T_CUT; t += .25) assert.equal(I.washAt(I.flight(t), t), 0);
 });
 

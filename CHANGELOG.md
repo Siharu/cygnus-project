@@ -2,17 +2,32 @@
 
 Notable changes to the **A Different Sky** field build, newest first.
 
-## Unreleased · Post-checkpoint experimental work (local review)
+## Unreleased · Chapter 1 expanded experimental candidate
 
-**Base:** published [8904dca](https://github.com/Siharu/cygnus-project/commit/8904dca61a2d640b0ffd6757247fa01e4aeef98f), `experiment/area` only. These are local candidates and design records, not published changes. Separate full-chapter, art and device acceptance remain in progress.
+**Base:** `69e26f1`, experiment/area only. Not yet pushed or release-approved.
 
-### Visuals — reviewed local candidate
+- Earn initial handover clues through physical inspections and explicit evidence confirmation; delayed mugs no longer imply persistent warmth. The first HQ report previews actual facts and an optional keepsake. Early genuine relay diagnostics count without repeating the inspection.
+- Record the two outdoor boot trails separately from the ladder. Verify the east road obstruction, use the ridge path and optionally inspect the city's road edge. Route notes describe local foot access, not verified relocation safety. Save-compatible guide routes through the real checkpoint.
+- Gate skyline and street-light observations on visible geometry, weather and actual rendering output. Provide an explicit hail/watch/defer choice for the existing city figure, and distinguish loss of contact from a witnessed event. Keep report attachments private until selected and preserve the final two-check local-channel investigation.
+- Optional finite city cache inspections, more contextual human-shaped contacts, companion collar and feeding interactions, rain animation before dialogue, deferred rank/cold notices. No automatic attack on accepting dialogue; no compulsory animal care.
+- Native-textured dimensional street lamps and roof details, reduced near-camera defocus, no baked city-wide dark tint. Existing collision anchors and shared shadow paths preserved.
+- Location-sensitive surf, creek and machinery beds; sheltered sound suppression, nonverbal hostility cues and deliberate quiet at the local-channel reaction. No recorded enemy voice acting.
+- Nonblocking contextual lessons, keyboard-readable field status, separate reserves/signal and exposure indicators, independent HUD/text scale and compact landscape layout while preserving world zoom.
+- Six implementation lanes and four independent reviewers; final integrated Node suite 1,122/1,122 and offline launcher checks 4/4 passed. Fresh full-game browser, visual approval, continuous pacing, actual mobile/PC performance and mixed audio listening remain acceptance work. Actual browser launch was blocked by the execution environment; no new gameplay screenshot or playtime claim.
+
+---
+
+## 2026-12-23 · Experimental shared shadows and city contacts
+
+**Published checkpoint:** [69e26f1](https://github.com/Siharu/cygnus-project/commit/69e26f19eb6679905e56a3a1b52370abee37c3eb), `experiment/area` only. The following describes that earlier checkpoint; full-chapter, art and device acceptance remained open.
+
+### Visuals — reviewed checkpoint
 - Added player-centered, bounded depth focus and local practical-light footprint/occlusion handling. The existing native art remains intact; no AI map imagery or global screen pixelation. Accessibility and Low graphics retain appropriate bypasses.
 - Reworked relay-station soil/grass/gravel presentation to restore fine native pixels, distinct materials, localized leaf/gravel deposits and wear. Raised outdoor native material sampling density; preserved actual walking geometry, narrative tracks, paving joints and original assets. This supersedes the rejected, overly soft station candidate.
 - Reworked material rendering of eight selected Blender-origin props using native wood/metal/fabric reference samples without changing source PNGs, alpha, anchors, dimensions or collisions. Remaining props and full artist approval are still pending.
 - Refined contact shadow rendering and clear-weather mist. Replaced fixed-direction city footprint casts with actual moving sun/moon silhouettes and baked contact aprons. A shared caster/receiver contract handles real meshes, art cards and compact physical pole proxies; raised surfaces can receive projected shadows. Low-tier and map-specific terrain fallbacks remain intact.
 
-### Story and encounters — controlled local implementation
+### Story and encounters — controlled implementation
 - Four-critic Chapter 1 review, exact dialogue/beat audit and expanded four-act screenplay delivered for author review. The expanded script is not implemented. The full normal-speed Chapter 1 route remains acceptance work.
 - Revised human-shaped city contact behavior and local creature interactions. Added an optional, real-time encounter at an existing corner shop doorway and nearby contact variations; dialogue uses actual local sight/hearing, remains skippable, and cannot cause automatic story progression or damage. Actor identity is unverified. The larger dialogue and encounter bank remains author-review material.
 - Added neutral private Logbook Contacts and manually invoked ThinkThunk in a safe shelter. Record actually heard/witnessed observations; experienced fieldwork can condense repeated practical cautions without inferring identity or removing player choices. No automatic transmission and unchanged mandatory WNCORE report flow.

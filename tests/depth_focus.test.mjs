@@ -52,8 +52,10 @@ test('Lens uses real depth, preserves clear sky, and caps taps without grading',
   assert.match(FOCUS_GLSL,/\(lensDepth-uDepthFocus\.z\)\*uDepthFocus\.w/);
   assert.match(FOCUS_GLSL,/if\(lensDepth>=\.999999 \|\| kt<=0\.\)defocus=0\./);
   assert.match(FOCUS_GLSL,/int taps=uFocusTier>1\.5\?13:9/);
-  assert.match(FOCUS_GLSL,/float radiusCap=uFocusTier>1\.5\?8\.5:6\./);
+  assert.match(FOCUS_GLSL,/float radiusCap=uFocusTier>1\.5\?8\.5:6\.0/);
   assert.match(FOCUS_GLSL,/1\.-\.65\*radial/);
+  assert.ok(FOCUS_PLANE.nearStart>=7 && FOCUS_PLANE.nearEnd>=20 && FOCUS_PLANE.nearStrength<=.5);
+  assert.match(FOCUS_GLSL,/0\.5\*smoothstep\(7\.0,20\.0,-delta\)/);
   assert.match(FOCUS_GLSL,/if\(uFocusTier<0\. && uAir\.x!=1\.\)defocus=0\./);
   assert.doesNotMatch(FOCUS_GLSL,/uDepthFocus[^;]+vec3\(/);
 });

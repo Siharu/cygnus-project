@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {meetingLines} from '../src/station/story/animal_lines.js';
+import {meetingLines,animalCallProximity} from '../src/station/story/animal_lines.js';
 import {armJoints} from '../src/station/drifter_poses.js';
 import {reflectedHeight} from '../src/station/relay_mirror.js';
 import {expeditionLeg} from '../src/station/companion_field.js';
@@ -18,6 +18,27 @@ test('the collar is only readable after picking up the cat',()=>{
   assert.equal(pick.inspect[1],'Shu----');
   f.shuMet=true;
   assert.equal(meetingLines('Shu',f),undefined);
+});
+
+test('Bimo remains unnamed until a close collar inspection and the photo memory is earned',()=>{
+  const f={chapterOne:true};
+  const greeting=meetingLines('Bimo',f);
+  assert.equal(greeting.action,'Read his collar');assert.ok(greeting.collarOnly);
+  assert.doesNotMatch(greeting.lines.join(' '),/Bimo|friendly|tag/i);
+  assert.equal(greeting.inspect[0],'BIMO');assert.equal(greeting.inspectAction,'Let Bimo out');
+  assert.doesNotMatch(greeting.inspect.join(' '),/photo/i);
+  assert.match(meetingLines('Bimo',{...f,shiftFinds:['photo']}).inspect.join(' '),/photo/i);
+});
+
+test('animal call only audible locally, source pan follows actual station coordinates',()=>{
+  const pen={b:'shed',door:[2,-12]};
+  assert.equal(animalCallProximity({map:2,room:-1,x:2,z:-12},pen).gain,0);
+  assert.equal(animalCallProximity({map:0,room:0,x:2,z:-12},pen).gain,0);
+  assert.equal(animalCallProximity({map:0,room:-1,x:100,z:100},pen).gain,0);
+  const distant=animalCallProximity({map:0,room:-1,x:-20,z:-12},pen);
+  assert.ok(distant.gain>0&&distant.pan>0&&!distant.near);
+  const nearby=animalCallProximity({map:0,room:-1,x:5,z:-12},pen);
+  assert.ok(nearby.gain>distant.gain&&nearby.pan<0&&nearby.near);
 });
 
 test('even distant targets keep both arm segments at their painted length',()=>{

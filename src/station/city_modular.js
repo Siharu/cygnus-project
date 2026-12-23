@@ -222,8 +222,8 @@ const ROOF_DETAILS = {
     boxes: [
       [0.55, 0.39, 0.83, 0.72, 0.13, 'metal'], // main HVAC louver unit
       [0.71, 0.22, 0.79, 0.40, 0.075, 'metal'], // exhaust duct behind HVAC
-      [0.86, 0.08, 0.94, 0.19, 0.11, 'metal'], // north cylindrical vent cap
-      [0.86, 0.75, 0.94, 0.86, 0.11, 'metal'], // south cylindrical vent cap
+      [0.86, 0.08, 0.94, 0.19, 0.11, 'metal', 'round'], // north cylindrical vent cap
+      [0.86, 0.75, 0.94, 0.86, 0.11, 'metal', 'round'], // south cylindrical vent cap
       [0.885, 0.18, 0.915, 0.76, 0.055, 'metal'], // connecting roof pipe
     ],
   },
@@ -239,7 +239,7 @@ const ROOF_DETAILS = {
     parapet: { t: 0.06, h: 0.055 },
     boxes: [
       [0.59, 0.13, 0.84, 0.39, 0.14, 'metal'],  // rooftop HVAC unit (top-right)
-      [0.21, 0.60, 0.36, 0.76, 0.12, 'metal'],  // turbine roof vent (bottom-left)
+      [0.21, 0.60, 0.36, 0.76, 0.12, 'metal', 'round'],  // turbine roof vent (bottom-left)
       [0.35, 0.66, 0.64, 0.70, 0.045, 'metal'], // horizontal vent pipe
       [0.61, 0.38, 0.64, 0.68, 0.045, 'metal'], // vertical pipe leg to HVAC
     ],
@@ -313,36 +313,66 @@ export function buildFlatRoofGeometry(T, detailCfg) {
     // Base flat roof surface (y = 0.5)
     pushQuad([-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5], [0, 1, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
     // Raised top faces using exact roof.png UVs so pixel-art louvers/fans/parapet tops align 1:1
-    for (const [u0, v0, u1, v1, dh] of extras) {
-      const x0 = u0 - 0.5, x1 = u1 - 0.5, z0 = v0 - 0.5, z1 = v1 - 0.5, y = 0.5 + dh;
-      pushQuad(
-        [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0],
-        [0, 1, 0],
-        [u0, 1 - v1], [u1, 1 - v1], [u1, 1 - v0], [u0, 1 - v0]
-      );
+    for (const [u0,v0,u1,v1,dh,kind,shape] of extras) {
+      const y=.5+dh, mx=(u0+u1)/2-.5,mz=(v0+v1)/2-.5;
+      if(shape==='round'){
+        // The cap in the native roof sheet is circular, not a square block.
+        const rx=(u1-u0)/2,rz=(v1-v0)/2;
+        for(let i=0;i<12;i++){
+          const a=i/12*Math.PI*2,b=(i+1)/12*Math.PI*2;
+          const p=[mx+rx*Math.cos(a),y,mz+rz*Math.sin(a)];
+          const q=[mx+rx*Math.cos(b),y,mz+rz*Math.sin(b)];
+          pushTri([mx,y,mz],q,p,[0,1,0],[mx+.5,.5-mz],[q[0]+.5,.5-q[2]],[p[0]+.5,.5-p[2]]);
+        }
+        continue;
+      }
+      const bevel=kind==='metal'?Math.min(.006,(u1-u0)*.10,(v1-v0)*.10):0;
+      const a=u0+bevel,b=u1-bevel,c=v0+bevel,d=v1-bevel;
+      pushQuad([a-.5,y,d-.5],[b-.5,y,d-.5],[b-.5,y,c-.5],[a-.5,y,c-.5],
+        [0,1,0],[a,1-d],[b,1-d],[b,1-c],[a,1-c]);
     }
   });
 
-  // 6 & 7: extruded vertical sides for rooftop metal units (6) and concrete parapets (7)
-  function pushBoxSides(matIdx, kind) {
-    addGroup(matIdx, () => {
-      for (const [u0, v0, u1, v1, dh, k] of extras) {
-        if (k !== kind) continue;
-        const x0 = u0 - 0.5, x1 = u1 - 0.5, z0 = v0 - 0.5, z1 = v1 - 0.5;
-        const y0 = 0.5, y1 = 0.5 + dh;
-        // +z side
-        pushQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], [0, 0], [1, 0], [1, 1], [0, 1]);
-        // -z side
-        pushQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], [0, 0], [1, 0], [1, 1], [0, 1]);
-        // +x side
-        pushQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
-        // -x side
-        pushQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], [0, 0], [1, 0], [1, 1], [0, 1]);
+  // Native weathered material strips repeat in proportion to physical
+  // facade length. Metal roof housings receive a small chamfer rather
+  // than an untextured hard rectangular extrusion.
+  function sideQuad(a,b,c,d,n,uLen,v0,v1) {
+    pushQuad(a,b,c,d,n,[0,v0],[uLen,v0],[uLen,v1],[0,v1]);
+  }
+  function pushBoxSides(matIdx,kind){
+    addGroup(matIdx,()=>{
+      for(const [u0,v0,u1,v1,dh,k,shape] of extras){
+        if(k!==kind)continue;
+        const x0=u0-.5,x1=u1-.5,z0=v0-.5,z1=v1-.5,y0=.5,y1=.5+dh;
+        if(shape==='round'){
+          const mx=(x0+x1)/2,mz=(z0+z1)/2,rx=(x1-x0)/2,rz=(z1-z0)/2;
+          for(let i=0;i<12;i++){
+            const a=i/12*Math.PI*2,b=(i+1)/12*Math.PI*2;
+            const p=[mx+rx*Math.cos(a),y0,mz+rz*Math.sin(a)],q=[mx+rx*Math.cos(b),y0,mz+rz*Math.sin(b)];
+            const theta=(a+b)/2,n=[Math.cos(theta),0,Math.sin(theta)];
+            pushQuad(q,p,[p[0],y1,p[2]],[q[0],y1,q[2]],n,[i/12,0],[(i+1)/12,0],[(i+1)/12,dh*7],[i/12,dh*7]);
+          }
+          continue;
+        }
+        const bevel=k==='metal'?Math.min(.006,(u1-u0)*.10,(v1-v0)*.10):0,dy=bevel?dh*.10:0;
+        const y=y1-dy,ux=Math.max(.2,(u1-u0)*4),uz=Math.max(.2,(v1-v0)*4),vh=Math.max(.22,dh*7);
+        const sides=[
+          [[x0,y0,z1],[x1,y0,z1],[x1,y,z1],[x0,y,z1],[x1-bevel,y1,z1-bevel],[x0+bevel,y1,z1-bevel],[0,0,1],ux],
+          [[x1,y0,z0],[x0,y0,z0],[x0,y,z0],[x1,y,z0],[x0+bevel,y1,z0+bevel],[x1-bevel,y1,z0+bevel],[0,0,-1],ux],
+          [[x1,y0,z1],[x1,y0,z0],[x1,y,z0],[x1,y,z1],[x1-bevel,y1,z0+bevel],[x1-bevel,y1,z1-bevel],[1,0,0],uz],
+          [[x0,y0,z0],[x0,y0,z1],[x0,y,z1],[x0,y,z0],[x0+bevel,y1,z1-bevel],[x0+bevel,y1,z0+bevel],[-1,0,0],uz]
+        ];
+        for(const [a,b,c,d,e,f,n,uLen] of sides){
+          sideQuad(a,b,c,d,n,uLen,0,bevel?vh*.90:vh);
+          if(bevel){
+            const nn=new T.Vector3(n[0]*dy,bevel,n[2]*dy).normalize().toArray();
+            sideQuad(d,c,e,f,nn,uLen,vh*.90,vh);
+          }
+        }
       }
     });
   }
-  pushBoxSides(6, 'metal');
-  pushBoxSides(7, 'concrete');
+  pushBoxSides(6,'metal');pushBoxSides(7,'concrete');
 
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -401,16 +431,32 @@ export function buildRuinGeometry(T, faceHeights={right:116,left:173,front:176,b
   return g;
 }
 
-/**
- * Load all 6 city building turnaround face sets (30 PNGs) and build shared 6-face
- * MeshLambertMaterial arrays (1 material set per building type, NearestFilter pixel crispness).
- */
+// Pull worn metal and concrete directly from each building's native
+// orthographic sheets. Same pixel scale and palette as roof/facade art;
+// no procedural noise or new generic color block. Texture sheets are
+// shared once per type and repeat without stretching across long parapets.
+const ROOF_SIDE_CROPS={
+  shop:{metal:[105,45,21,25],concrete:[9,4,44,10]},
+  apartment:{metal:[67,21,11,23],concrete:[5,3,44,10]},
+  fuel:{metal:[131,16,18,19],concrete:[9,25,40,8]},
+  office:{metal:[36,13,22,13],concrete:[5,4,52,9]},
+};
+function roofSideTexture(T,img,rect){
+  const cv=document.createElement('canvas');cv.width=rect[2];cv.height=rect[3];
+  const cx=cv.getContext('2d',{willReadFrequently:true});cx.imageSmoothingEnabled=false;
+  // Missing source is handled by the existing asset loader; avoid holes in
+  // a physical solid even when a native crop contains a transparent edge.
+  cx.fillStyle='#4c4851';cx.fillRect(0,0,cv.width,cv.height);
+  cx.drawImage(img,...rect,0,0,cv.width,cv.height);
+  const t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;
+  t.generateMipmaps=false;t.wrapS=t.wrapT=T.RepeatWrapping;return t;
+}
+
+/** Load six native city building turnaround sets and shared Lambert materials. */
 export async function loadModularArchitecture(T, baseUrl) {
   const cityTypes = ['apartment', 'shop', 'office', 'warehouse', 'ruin', 'fuel'];
   const matsByType = {};
   const bottomMat = new T.MeshLambertMaterial({ color: 0x101318, fog: true });
-  const rooftopMetalMat = new T.MeshLambertMaterial({ color: 0x454950, fog: true });
-  const rooftopConcreteMat = new T.MeshLambertMaterial({ color: 0x525156, fog: true });
 
   await Promise.all(cityTypes.map(async typeId => {
     const faceMats = {};
@@ -431,6 +477,11 @@ export async function loadModularArchitecture(T, baseUrl) {
         fog: true,
       });
     }));
+    const crops=ROOF_SIDE_CROPS[typeId];
+    const rooftopMetalMat=new T.MeshLambertMaterial({color:crops?0xffffff:0x454950,
+      map:crops?roofSideTexture(T,faceMats.roof.map.image,crops.metal):null,fog:true});
+    const rooftopConcreteMat=new T.MeshLambertMaterial({color:crops?0xffffff:0x525156,
+      map:crops?roofSideTexture(T,faceMats.front.map.image,crops.concrete):null,fog:true});
     // Material order: [0:+x(right), 1:-x(left), 2:+y(roof), 3:-y(bottom), 4:+z(front), 5:-z(back), 6:roofMetal, 7:roofConcrete]
     matsByType[typeId] = [
       faceMats.right,

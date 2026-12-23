@@ -38,6 +38,7 @@ function build(S,where,current) {
   // Drifter 010's commissioning faction and HQ's relay request are different
   // responsibilities. A filed Chapter 1 report does not finish an island survey.
   const cityFiled=!!f.cityCall, perimeterDone=!!f.survey;
+  const routeCaution=S.notes?.some(n=>n.id==='survey-city-route-caution');
   const v=DW_LANDMARKS.vista;
   // Do not pretend an independent commission has its own marker while the
   // initial handover blocks it. Once mapped routes are available, tracking the
@@ -51,7 +52,7 @@ function build(S,where,current) {
       : step('Island field survey',mapped?(where.map===1?'Survey area reached. Observe and document terrain, routes and hazards in Silvan.':'Observe and document terrain, routes and hazards in the current area.'):'Complete the station handover and immediate duties before starting independent fieldwork.');
   rows.push(row('island-survey','Island resettlement survey',
     'Original assignment · Logbook Drifters sent 010 to survey the island’s present conditions, geography, routes and hazards to assess whether survivors could be relocated safely. '+
-    (cityFiled?'A field report has been filed. Island-wide assessment remains incomplete; safety is not established.':
+    (cityFiled?'A field report has been filed. '+(routeCaution?'Investigated city avenue: not recommended pending further assessment. ':'')+'Island-wide assessment remains incomplete; safety is not established.':
       perimeterDone?'Initial station observations reported. The survey must continue beyond the station.':
       'Meet the four relay operators for handover, then collect field observations. No safety determination has been made.'),
     'active',surveyGuide,!!surveyGuide.target));
@@ -77,7 +78,7 @@ function build(S,where,current) {
   if(f.mapSeen&&f.relayChecked){
     rows.push(row('ridge','Field survey · ridge',
       cityFiled?'Ridge and nearby terrain observations reported to WNCORE. This is one part of the wider island survey.':
-        f.beyond?'The ridge route has been reached. Verify observations and report back.':
+        f.ridgeFootAccess?'Unmarked ridge approach used on foot. Group evacuation, vehicles and descent are not established.':f.beyond?'The ridge route has been reached. Verify observations and report back.':
           'Use the known route marked from the station to verify terrain and hazards on the ground.',
       cityFiled?'completed':'active',cityFiled?step('Field observations reported','This sector has a filed report.'):step('Follow current lead',f.beyond?'Verify field observations and report them.':'Reach the known ridge route and survey the terrain.'),false));
   }
@@ -130,7 +131,7 @@ function build(S,where,current) {
       'available',step('Return to the cottage','Return to the operators’ cottage.',where.building==='cottage'?null:COTTAGE),where.building!=='cottage'));
   }
   const last={
-    'island-survey':observedIslandScale(S)?'Recorded the stone forest vista.':cityFiled?'Field report filed with WNCORE.':perimeterDone?'Station perimeter report filed.':f.stationReport?'Initial station report filed.':'',
+    'island-survey':routeCaution?'City avenue: not recommended for survivor access.':observedIslandScale(S)?'Recorded the stone forest vista.':cityFiled?'Field report filed with WNCORE.':perimeterDone?'Station perimeter report filed.':f.stationReport?'Initial station report filed.':'',
     'handover':f.stationReport?'Initial absence reported.':'',
     'station-search':f.wtch?'Ranger tower binoculars examined.':f.wtower?'Water tower ladder examined.':f.shuMet?'Shu’s collar checked.':f.bimoOut?'Bimo located.':'',
     'relay':f.relayChecked?'Rack diagnostics performed.':'',
@@ -143,7 +144,7 @@ function build(S,where,current) {
   };
   const summary={
     current:'Follow the next story lead automatically.',
-    'island-survey':'Survey terrain, routes and hazards for the Logbook Drifters. Assess safe survivor relocation. '+(cityFiled?'Island-wide survey incomplete.':perimeterDone?'Station report filed.':'Initial handover pending.'),
+    'island-survey':'Survey terrain, routes and hazards for the Logbook Drifters. Assess safe survivor relocation. '+(cityFiled?(routeCaution?'City avenue not recommended. ':'')+'Island-wide survey incomplete.':perimeterDone?'Station report filed.':'Initial handover pending.'),
     handover:f.stationReport?'Initial absence reported; handover did not occur.':'Check for the four relay technicians.',
     'station-search':perimeterDone?'Perimeter reported; crew still missing.':'Search the station grounds for the missing crew.',
     relay:f.relayChecked?'Diagnostics complete; maintain operation.':'Run rack diagnostics for WNCORE.',

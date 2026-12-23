@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rainOnsetState,stepRainOnset,rainOnsetCap,canRainOnsetCue,takeRainOnsetCue} from '../src/station/rain_onset.js';
+import {rainOnsetState,stepRainOnset,rainOnsetCap,canRainOnsetCue,takeRainOnsetCue,canRainGlance,rainGlanceCue} from '../src/station/rain_onset.js';
 import {poseAt} from '../src/station/drifter_poses.js';
 function step(e,seconds,ctx){for(let j=0;j<Math.round(seconds*10);j++)stepRainOnset(e,.1,ctx);return e;}
 test('first physical drops are sparse for seconds, then the cap eases to full rain',()=>{
@@ -50,6 +50,18 @@ test('look-up gesture has a brief bounded animation window',()=>{
  assert.equal(poseAt('lookUp',0),0);
  assert.ok(poseAt('lookUp',.6)>=0);
  assert.equal(poseAt('lookUp',1.2),-1);
+});
+
+test('rain look waits for planted feet, then tips the head before speaking only once',()=>{
+ const ctx={rain:.025,speed:.03};
+ assert.ok(canRainGlance(ctx));
+ assert.equal(rainGlanceCue(.2,false,ctx),'pose');
+ assert.equal(rainGlanceCue(.32,false,ctx),'speak');
+ assert.equal(rainGlanceCue(.8,true,ctx),'pose');
+ assert.equal(rainGlanceCue(1,false,ctx),'cancel');
+ for(const interruption of [{speed:.41},{moveInput:true},{blocked:true},{roofed:.8},{black:.3},{rain:0}]){
+  const c={...ctx,...interruption};assert.equal(canRainGlance(c),false);assert.equal(rainGlanceCue(.35,false,c),'cancel');
+ }
 });
 
 test('live weather particle uniforms start sparse, grow and save consumed cue',async()=>{

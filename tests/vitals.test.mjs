@@ -349,3 +349,19 @@ test('paused menus cannot consume the cold warning, and a reload cannot replay i
   tickExposureVitals(state.vit, env, 1, ctx);
   assert.deepEqual(toasts, [COLD_WARNING_TEXT]);
 });
+
+test('a cold warning waits behind the ongoing observation without pausing exposure',()=>{
+  const vit={...defaultVitals(),warmth:WARMTH_WARN_BELOW+.001,wetness:1};
+  const env={exposure:{outdoors:1,roofed:0,wetFall:1,windChill:1}};
+  const barks=[],msgEl={style:{opacity:'1'}};
+  const ctx={P:{},active:true,msgEl,toast:t=>barks.push(t)};
+  tickExposureVitals(vit,env,1,ctx);
+  assert.ok(vit.warmth<WARMTH_WARN_BELOW);assert.deepEqual(barks,[]);
+  msgEl.style.opacity='0';tickExposureVitals(vit,env,.1,ctx);
+  assert.deepEqual(barks,[COLD_WARNING_TEXT]);
+  tickExposureVitals(vit,env,.1,ctx);assert.equal(barks.length,1);
+  const next={...defaultVitals(),warmth:WARMTH_WARN_BELOW+.001,wetness:1};
+  msgEl.style.opacity='1';tickExposureVitals(next,env,1,ctx);
+  msgEl.style.opacity='0';tickExposureVitals(next,{exposure:{outdoors:0,roofed:1,windChill:0}},1,ctx);
+  assert.equal(barks.length,1,'do not advise finding shelter after already entering it');
+});

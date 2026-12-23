@@ -1,7 +1,7 @@
 import { moisture } from './moisture.js';
 import { overhead } from './companion_site.js';
 export const ambienceStats = { activeBeds: 0 };
-const beds = ['rainHiss','rainBody','rainLow','windBody','windRustle','windMoan','roomTone','river','city','mastHum'].map(k=>k+'Gain');
+const beds = ['rainHiss','rainBody','rainLow','windBody','windRustle','windMoan','roomTone','river','city','mastHum','surf'].map(k=>k+'Gain');
 
 // ===== A DIFFERENT SKY — ENVIRONMENT AUDIO & ACOUSTIC MODEL =====
 // Per-room indoor acoustic model (MAP_ENV.interiors[].roofKind, door/window proximity,
@@ -18,6 +18,7 @@ import { sampleRoofZones } from './exposure.js';
 import { computeDoorwayOpenness } from './interior_mood.js';
 import { createMicrolifeAudio } from './microlife_audio.js';
 import { createWithdrawalDirector, withdrawalMix } from './ambience_cues.js';
+import { sampleSiteBeds, surfEnvelope } from './ambience_sites.js';
 import { sampleCaveAcoustics, applyCaveAcoustics, createCaveDropClock } from './cave_acoustics.js';
 
 export const SPEED_OF_SOUND_MPS = 343;
@@ -435,6 +436,7 @@ export function createMixState() {
     thunderLP: 4200,
     roomToneGain: 0,
     riverGain: 0,
+    surfGain: 0,
     cityGain: 0,
     mastHumGain: 0,
     dripRate: 0,
@@ -633,20 +635,8 @@ export function computeAudioMix(params = {}, out = null) {
     m.cricketRate = bioRate * Math.max(0, 1 - rain * 1.8);
   }
 
-  // Location beds: river (Silvan), distant city, station relay mast hum
-  const riverDist = Number.isFinite(params.riverDist) ? params.riverDist : 999;
-  m.riverGain = (!indoors && biome === 'forest')
-    ? 0.02 + 0.12 * smoothstep(20, 2, riverDist)
-    : 0;
-
-  const cityUrban = clamp01(params.cityUrban ?? 0);
-  m.cityGain = (!indoors && biome === 'city')
-    ? 0.02 + 0.20 * cityUrban
-    : 0;
-
-  const mastDist = Number.isFinite(params.mastDist) ? params.mastDist : 999;
-  const mastActive = mapId === 0;
-  m.mastHumGain = mastActive ? 0.05 * (0.1 + 0.9 * smoothstep(30, 6, mastDist)) : 0;
+  // These sources describe real locations rather than map-wide generic loops.
+  sampleSiteBeds(params,m,mapId,windNorm,storm);
 
   // Ducking target
   const dk = computeDucking(params.duck || {}, _duckScratch);
@@ -760,19 +750,23 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
 
   // Location & room beds
   const roomTone = mkLoop(brownBuf, 'lowpass', 120, 0.7, withdrawalPresence);
-  const riverBed = mkLoop(brownBuf, 'lowpass', 1100, 0.7, withdrawalPresence);
-  const cityBed = mkLoop(brownBuf, 'lowpass', 170, 0.7, withdrawalAirLP);
+  // Filtered white-noise water texture is audible on small speakers, unlike
+  // sub-bass alone. Two independently modulated surf layers suggest shore wash.
+  const riverBed = mkLoop(whiteBuf, 'bandpass', 1250, .65, withdrawalPresence);
+  const cityBed = mkLoop(brownBuf, 'bandpass', 220, .78, withdrawalAirLP);
+  const surfBody = mkLoop(brownBuf, 'lowpass', 520, .72, withdrawalPresence);
+  const surfFoam = mkLoop(whiteBuf, 'bandpass', 1850, .65, withdrawalPresence);
 
   // Station relay mast hum (50 / 100 / 150 Hz)
   const mastHum = AC.createGain();
   mastHum.gain.value = 0;
   mastHum.connect(withdrawalPresence);
-  [50, 100, 150].forEach((f, i) => {
+  [50, 100, 150, 250].forEach((f, i) => {
     const o = AC.createOscillator();
     o.type = i ? 'sine' : 'sawtooth';
     o.frequency.value = f;
     const g = AC.createGain();
-    g.gain.value = [0.05, 0.03, 0.015][i];
+    g.gain.value = [0.075, 0.075, 0.045, 0.018][i];
     o.connect(g);
     g.connect(mastHum);
     o.start();
@@ -1130,6 +1124,7 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     mixParamsScratch.surface = ctx.surface;
     mixParamsScratch.air = ctx.air;
     mixParamsScratch.riverDist = ctx.riverDist;
+    mixParamsScratch.shoreDist = ctx.shoreDist;
     mixParamsScratch.cityUrban = ctx.cityUrban;
     mixParamsScratch.mastDist = ctx.mastDist;
     mixParamsScratch.opennessOverride = (indoors || exitingRoom) ? smoothOpenness : 1;
@@ -1203,6 +1198,9 @@ export function createAmbience({ ac: AC, amb, radio = null }) {
     rampParam(roomTone.g.gain, effActive ? mixState.roomToneGain : 0, now, 0.15);
     rampParam(riverBed.g.gain, effActive ? mixState.riverGain : 0, now, 0.15);
     rampParam(cityBed.g.gain, effActive ? mixState.cityGain : 0, now, 0.15);
+    const surf=effActive?mixState.surfGain*surfEnvelope(t,env.wx?.storm):0;
+    rampParam(surfBody.g.gain,surf*.62,now,.23);
+    rampParam(surfFoam.g.gain,surf*.76,now,.18);
     rampParam(mastHum.gain, effActive ? mixState.mastHumGain : 0, now, 0.15);
 
     if (statGain) {

@@ -13,7 +13,7 @@ export function travelBlock(state, from, to, loading = false) {
   if (f.chapterOne && f.escaped && !f.cityCall && to !== RETURN_TOWARD_STATION[from] && to !== 0)
     return 'I need to send that report to HQ.';
   if (from !== 0 || to === 0) return;
-  if (f.chapterOne && !f.relayChecked) return 'I need to finish the station assignment first.';
+  if (f.chapterOne && (!f.relayChecked || (f.chapterExpanded&&!f.survey))) return 'I need to finish the station assignment first.';
   if (to === 6) return; // optional embankment walk, no survey map needed
   if (!('OP-07' in state.done)) return 'Not yet. The station needs me first.';
   if (!state.companion && !f.chapterOne) return 'Choose a companion before leaving.';

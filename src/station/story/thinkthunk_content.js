@@ -29,20 +29,20 @@ export function buildThoughtScene(key, state, context = {}) {
     const dog = seen('bimo', f.bimoOut), cat = seen('shu', f.shuMet);
     if ((control && equipment && cottage && briefing) || f.stationReport)
       thought('empty-posts', 'Four empty posts', 'I searched the station. Not one operator.', 'Station search', ['cottage','op-control','op-equipment','op-briefing']);
-    if (cottage) thought('cottage', 'Still warm', 'Two mugs. My arrival time circled twice.', 'Cottage');
+    if (cottage) thought('cottage', f.cottageMugsWarm?'Still warm':'Two mugs', 'Two mugs. My arrival time circled twice.'+(f.cottageMugsWarm?' Warm to the touch at inspection.':''), 'Cottage');
     if (control) thought('op-control', 'Unfinished call', '“010 inbound. We can see someone on the—”', 'Control room');
     if (equipment) thought('op-equipment', 'Same second', 'Four accounts signed in together. Erina’s still active.', 'Equipment log');
     if (dog || cat) thought('animals', dog && cat ? 'Bimo and Shu?' : dog ? 'Bimo' : 'Shu?',
       dog && cat ? 'I found the dog and the cat here. The people were gone.' :
       dog ? 'I found the dog at the station.' : 'I found the cat in maintenance.',
       'My observation', [...(dog ? ['bimo'] : []), ...(cat ? ['shu'] : [])]);
-    if (tracks) thought('wtower','Two sets of tracks','Fresh mud. Prints toward the ranger tower.','Water tower');
+    if (tracks) thought('wtower',f.perimeterTracksObserved||!f.chapterExpanded?'Two sets of tracks':'Mud on the ladder',f.perimeterTracksObserved||!f.chapterExpanded?'Mud and boot prints toward the ranger tower. Identity unknown.':'Mud on the bottom rung.', 'Water tower',['wtower','perimeter-tracks']);
     if (binoculars) thought('wtch','The ridge','Binoculars trained on a gap in the trees.','Ranger tower');
     const shift = Array.isArray(f.shiftFinds) ? f.shiftFinds : [];
     const shiftCue = shift.includes('log') ? ['Last line cut short','Erina wrote that all four were on duty. The line ends halfway.']
       : shift.includes('ration') ? ['Half a cup','The cat food was left open. Someone had made a scoop.']
       : shift.includes('headset') ? ['Unfinished repair','A headset in pieces. The screws laid out in order.']
-      : shift.includes('photo') ? ['Four signatures','Four signatures on a photo of Bimo in a headset.'] : null;
+      : shift.includes('photo') ? ['Four signatures','Four signatures on a photo of a shepherd in a headset.'] : null;
     if (shiftCue) thought('morning-shift', ...shiftCue, 'Morning shift keepsake');
     // HQ's words are an attributed claim, not confirmation of what happened.
     const who = readMessage('hq_missing_who'), when = readMessage('hq_missing_when'),
@@ -62,8 +62,8 @@ export function buildThoughtScene(key, state, context = {}) {
         'Assessment (tentative): possible movement toward the ridge. I cannot establish who went there or whether the crew is together.', ['wtower','wtch']);
     if (cottage || control || dog || cat || shiftCue)
       conclude('interrupted-shift','Was the shift interrupted?',
-        cottage && dog && cat ? 'Warm mugs. Both animals still here. Maybe they meant to come straight back.'
-          : cottage ? 'They left warm drinks. Maybe they meant to come straight back.'
+        cottage && dog && cat ? 'Mugs left behind. Both animals still here. Maybe they meant to come straight back.'
+          : cottage ? 'They left their mugs. Maybe the handover was interrupted.'
           : control ? 'They stopped mid-transmission. Something may have interrupted the shift.'
           : 'There are signs of routine here, not an explanation for the absence.',
         'Assessment (tentative): ordinary duties may have been interrupted and the absence may have been unplanned. I cannot establish the reason, timing or whereabouts.', ['cottage','op-control','animals','morning-shift']);
@@ -77,7 +77,7 @@ export function buildThoughtScene(key, state, context = {}) {
     return {key,title:'The missing shift',intro:'Four people missing. Okay… what do I know?',thoughts,conclusions,mystery:'m1'};
   }
   const city = seen('city', f.cityVisited);
-  const skyline = seen('sighting',f.beyond);
+  const skyline = seen('sighting',!f.chapterExpanded&&f.beyond);
   const map = seen('oldmap',f.mapSeen);
   const figure = seen('figure',f.encounter);
   const chased = !!(f.chase || notes.has('husk-tree-line'));
@@ -91,10 +91,10 @@ export function buildThoughtScene(key, state, context = {}) {
   else if (skyline) thought('sighting','A skyline','Buildings visible below the overlook.','My observation');
   if (map) thought('oldmap','The old map','Forest beyond the station. No source or date on the sheet.','Station map');
   if (vista) thought('deepwood-vista','Bigger than it looked','From up there it looked like a small island. On foot, it just keeps going.','Deepwood vista');
-  if (city && f.street) thought('street','The streetlights',f.streetDark ? 'The first street was dark when I arrived.' : 'The streetlights were on when I arrived. Who was keeping that grid up?', 'First street observation', []);
-  if (figure) thought('figure','The man','I asked if he was an operator. No answer. Lost him around the corner.','My observation');
+  if (city && (f.streetPowerObserved||(!f.chapterExpanded&&f.street))) thought('street','The streetlights',f.streetDark ? 'A street fixture was unlit.' : 'I observed an illuminated street fixture. There is power here.', 'First street observation', ['first-street-light']);
+  if (figure) thought('figure','The man',f.figureApproach==='watch'?'Watched him from a distance. I didn’t speak to him. Lost visual contact.':'I asked if he was an operator. No answer. Lost him around the corner.','My observation');
   if (chased) thought('pursuit','A pack','Too many to fight. They pursued me through the city.','My observation', treeLine ? ['husk-tree-line'] : []);
-  if (treeLine) thought('husk-tree-line','The tree line','They stopped at the trees. I kept running.','My observation');
+  if (treeLine) thought('husk-tree-line','The tree line','I lost the pack near the trees. I kept running.','My observation');
   if (base) thought('army-base-sighting','Old compound',map ? 'An old military compound. Not on the station map.' : 'An old military compound. The sign was worn away.', 'My observation');
   if (figure) conclude('search-for-crew','Was he a lead?',
     'He could have something to do with the missing crew. I never got an answer.',
@@ -113,10 +113,10 @@ export function buildThoughtScene(key, state, context = {}) {
       'I need to compare what I saw with a reliable survey.',
       'Assessment (tentative): the observed structures require independent verification against a reliable survey.', ['city','sighting','army-base-sighting']);
   if (treeLine || chased)
-    conclude('avoid-area', treeLine ? 'Why did they stop?' : 'The streets aren’t safe.',
-      treeLine ? 'They stopped at the trees. Maybe they chose not to cross. I’m not testing that again.'
+    conclude('avoid-area', treeLine ? 'The return route?' : 'The streets aren’t safe.',
+      treeLine ? 'I lost them at the trees. That doesn’t make the boundary safe. I’m not testing it again.'
         : 'I was pursued. I shouldn’t assume the next route is clear.',
-      treeLine ? 'Assessment (tentative): the pursuit ended at the tree line. That may indicate avoidance, but I cannot establish why or whether the boundary is safe.'
+      treeLine ? 'Assessment (tentative): the investigated street route cannot be recommended until the threat is assessed. I lost the pack at the tree line; that does not establish a safe boundary.'
         : 'Assessment (tentative): the street route cannot be recommended for survivors until the threat can be assessed. The reason for the pursuit remains unknown.', ['pursuit','husk-tree-line']);
   conclude('uncertain','Keep the facts separate.',
     'I can’t connect what happened out there to the missing shift. Not yet.',

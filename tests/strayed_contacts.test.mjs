@@ -211,3 +211,57 @@ test('rejected first observation cannot consume an actor or emit an unrecordable
  const m=createContactSession({onRecord:()=>false,onResolve:()=>used++});
  assert.equal(m.step(.1,context()),null);assert.equal(m.display.line,'');assert.equal(used,0);
 });
+
+function genericQuestion(m,ctx){
+ m.step(.1,ctx);assert.equal(m.choose('question'),true);m.step(.1,ctx);delay(m,ctx,1.3);
+}
+test('wayfinding offer is a separate optional contact with no station disclosure or invented destination',()=>{
+ const a=actor({actorId:'city_infected_trick_alley',x:-40,z:928}),p=P(-40,934);
+ const ctx=context(a,p,{flags:{}}),{m,notes}=make();
+ genericQuestion(m,ctx);
+ assert.deepEqual(m.display.choices.map(x=>x.id),['route','leave']);
+ assert.equal(m.choose('route'),true);m.step(.1,ctx);delay(m,ctx,1.2);
+ assert.equal(m.display.line,L.routeOffer+' '+L.routeInvite);
+ assert.deepEqual(notes.map(n=>n.kind),['greeting','help','invitation']);
+ assert.equal(m.choose('keepDistance'),true);
+ const close=context(a,P(a.x,a.z+2.9));
+ assert.equal(m.step(.1,close).mode,'withdraw','explicit refusal wins over simultaneous movement');
+ assert.equal(m.display.line,L.distanceReply);
+ assert.equal(notes.some(n=>n.kind==='attack'||n.kind==='claim'),false);
+});
+test('a voluntary route-help approach still requires normal real warning and committed swing',()=>{
+ const a=actor({actorId:'city_infected_trick_alley',x:-40,z:928}),ctx=context(a,P(-40,934));
+ const {m,notes}=make();genericQuestion(m,ctx);m.choose('route');m.step(.1,ctx);delay(m,ctx,1.2);
+ const close=P(a.x,a.z+2.8);assert.equal(m.step(.1,context(a,close)).mode,'attack');
+ assert.equal(notes.some(n=>n.kind==='attack'),false);
+ assert.equal(m.step(.1,context({...a,contactWarning:true,eligible:false},close)).mode,'attack');
+ assert.equal(notes.some(n=>n.kind==='attack'),false);
+ m.step(.1,context({...a,attacking:true,contactHostile:true,eligible:false},close));
+ assert.equal(notes.filter(n=>n.kind==='attack').length,1);
+});
+test('shelter variation requires both current rain and an actual approach to a real door when spoken',()=>{
+ const a=actor(),ctx=context(a,P(),{env:{rain:.6}});
+ const real=make();genericQuestion(real.m,ctx);
+ assert.deepEqual(real.m.display.choices.map(x=>x.id),['shelter','leave']);
+ real.m.choose('shelter');real.m.step(.1,ctx);delay(real.m,ctx,1.2);
+ assert.equal(real.m.display.line,L.shelterOffer+' '+L.shelterInvite);
+ assert.equal(real.notes.some(n=>n.kind==='claim'),false);
+ for(const changed of [
+   {...ctx,env:{rain:0}},
+   {...ctx,doors:{fake:{x:100,z:100}}},
+   {...ctx,world:{boxes:[{x:door.x-.6,z:door.z+.9,rx:.4,rz:.25}],circles:[]}}
+ ]){
+   const v=make();genericQuestion(v.m,ctx);v.m.choose('shelter');v.m.step(.1,ctx);delay(v.m,changed,1.2);
+   assert.equal(v.notes.some(n=>n.kind==='help'||n.kind==='invitation'),false);
+ }
+});
+test('Talk can continue ordinary conversation once, stumbles, and departs without becoming a lure',()=>{
+ const a=actor({actorId:'city_infected_talk_market',kind:'infected_talk'}),ctx=context(a),{m,notes}=make();
+ m.step(.1,ctx);m.choose('hello');m.step(.1,ctx);delay(m,ctx,1.15);
+ assert.equal(m.choose('continueTalk'),true);
+ m.step(.1,ctx);delay(m,ctx,1.2);
+ assert.equal(m.display.line,L.talkContinueReply);
+ assert.equal(notes.some(n=>n.kind==='unanswered'),true);
+ assert.equal(delay(m,ctx,2.6).mode,'withdraw');
+ assert.equal(notes.some(n=>n.kind==='attack'||n.kind==='invitation'||n.kind==='claim'),false);
+});

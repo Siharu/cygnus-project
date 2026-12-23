@@ -158,6 +158,14 @@ body.on-thinkthunk :is(#shud,#h-right,#h-status,#msg,#pr,#pn,#help-btn,#h-pick,#
 }
 #sui.s-thinkthunk .tt-choice.on :is(.tt-choice-title,.tt-choice-check){color:#ffe0a1}
 #sui.s-thinkthunk .tt-choice:hover{background-color:#30271e8c}
+#sui.s-thinkthunk .tt-report {background:rgba(8,12,15,.9);align-items:center;gap:12px;}
+#sui.s-thinkthunk .tt-report .tt-heading {max-width:720px;}
+#sui.s-thinkthunk .tt-packet {width:min(100%,720px);max-height:none;padding-bottom:10px;overflow-wrap:anywhere;flex:1 0 auto;}
+#sui.s-thinkthunk .tt-packet h3 {font:700 calc(13px * var(--text,1))/1.3 Pix,monospace;color:var(--tt-gold);margin:14px 0 4px;}
+#sui.s-thinkthunk .tt-packet p {margin:0 0 8px;color:var(--tt-ink);white-space:pre-wrap;}
+#sui.s-thinkthunk .tt-packet button {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;}
+#sui.s-thinkthunk .tt-packet button span:first-child {color:var(--tt-gold);min-width:8ch;}
+#sui.s-thinkthunk .tt-report-actions {width:min(100%,720px);display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;flex:none;}
 #sui.s-thinkthunk .tt-tray{
   width:min(100%,980px);align-self:center;flex:none;box-sizing:border-box;
   display:flex;align-items:center;justify-content:space-between;gap:18px;

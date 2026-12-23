@@ -178,3 +178,22 @@ for (let i = 1; i <= 60; i++) {
   }
 }
 console.log('  0.12 -> 1.00 : ' + marks.join('  '));
+
+// Dry locations expose the source mix that would otherwise disappear under a storm.
+console.log('\n=== Dry location bed separation (gain targets, not measured speaker loudness) ===');
+const dry={wx:{rain:0,wet:0,storm:0},wind:{speed:1,gust:.1},exposure:{roofed:0}};
+const examples=[
+ ['Station, near mast',{map:0,mastDist:5}],
+ ['Cottage, shut',{map:0,env:{...dry,interior:{id:'cottage',openness:.12}},mastDist:5}],
+ ['Relay equipment room',{map:0,env:{...dry,interior:{id:'relay1',openness:.10}}}],
+ ['Silvan, away from river',{map:1,riverDist:44}],
+ ['Silvan, beside river',{map:1,riverDist:3}],
+ ['City avenue',{map:2,player:{x:0,z:1002},cityUrban:1}],
+ ['Coast beside the pier',{map:2,player:{x:0,z:1133},cityUrban:.8}],
+ ['Deepwood, no source distance',{map:8}],
+];
+console.log('Location'.padEnd(31)+'   River    Surf    City    Relay');
+for(const [label,p] of examples){
+ const m=computeAudioMix({env:dry,...p});
+ console.log(label.padEnd(31)+[m.riverGain,m.surfGain,m.cityGain,m.mastHumGain].map(v=>fmt(v,4).padStart(8)).join(''));
+}

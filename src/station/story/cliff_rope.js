@@ -17,15 +17,15 @@ export function useCliffAnchor(story,where){
  if(where?.map!==3||where.room>=0)return null;
  const r=cliffRopeState(story.S,where);
  if(r.installed)return 'climb';
- if(!r.planned){story.flag('cliffDescentPlanned');return r.known?'plan-known':'plan-search';}
+ if(!r.planned){story.flag('cliffDescentPlanned');if(r.carried&&story.S.flags.chapterExpanded){story.flag('cliffRopeTied');return 'tied';}return r.known?'plan-known':'plan-search';}
  if(r.carried){story.flag('cliffRopeTied');return 'tied';}
  return 'need-rope';
 }
-export function useShedRope(story,where){
+export function useShedRope(story,where,takeEarly=false){
  if(where?.map!==0||where.building!=='shed')return null;
  const r=cliffRopeState(story.S,where);
  if(r.installed||r.carried)return 'unavailable';
  story.flag('cliffRopeSeen');
- if(!r.planned)return 'seen';
+ if(!r.planned&&!(story.S.flags.chapterExpanded&&r.known&&takeEarly))return 'seen';
  story.flag('cliffRopeCarried');return 'collected';
 }

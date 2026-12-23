@@ -115,7 +115,7 @@ test('Chapter 1 reports use arrival-relative time and finite supplies',async()=>
   const {MESSAGES}=await import('../src/station/story/content.js');
   assert.match(MESSAGES.hq_missing.body,/before your scheduled arrival/);
   assert.match(MESSAGES.hq_missing_when.body,/before your scheduled arrival/);
-  assert.match(MESSAGES.hq_missing_what.body,/food in maintenance and drinking water at the tower/);
+  assert.match(MESSAGES.hq_missing_what.body,/maintenance for food and the water tower for drinking water/);
   const s=search('when');
   s.flag('wtower');s.flag('wtch');
   const api={prompt:(a,b,c,send)=>send()};

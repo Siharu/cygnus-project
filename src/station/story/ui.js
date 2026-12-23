@@ -1,7 +1,10 @@
 import {contactScene,contactAssessment} from './contact_review.js';
 import { renderThinkThunk } from './thinkthunk_ui.js';
-import { thoughtReview } from './thinkthunk_state.js';
+import { thoughtReview, thoughtPacket } from './thinkthunk_state.js';
+import { stationHandoverPacket } from './field_observations.js';
+import { morning } from './morning.js';
 import { isPrimaryTouch } from '../touch.js';
+import { fieldHelpCandidate, fieldHelpFlag, fieldReserves } from './field_help.js';
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
 import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
 import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport, mysteryEvidence, readableEvidence } from './core.js';
@@ -43,9 +46,21 @@ export function createUI(game) {
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
   hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
-  side.innerHTML = '<div id="h-obj" class="px-box hide"></div><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
+  side.innerHTML = '<div id="h-obj" class="px-box hide"></div><aside id="field-help" hidden aria-label="Field help"><div><strong id="field-help-title"></strong><p id="field-help-copy" role="status"></p></div><button type="button" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = isPrimaryTouch();
   const dockToggle = $('h-dock-toggle');
+  const fieldHelp = $('field-help');
+  let currentHelp = null, helpReshowAt = 0, helpLastFrame = performance.now(), helpSave = story.S;
+  const helpShown=new Map();
+  const seenHelp = id => {
+    if(!id || story.S.flags[fieldHelpFlag(id)])return;
+    story.flag(fieldHelpFlag(id));game.mark();
+    helpReshowAt=performance.now()+8000;
+  };
+  fieldHelp.querySelector('button').addEventListener('click', () => {
+    if(currentHelp)seenHelp(currentHelp);
+    fieldHelp.hidden=true;currentHelp=null;
+  });
   const setDockOpen = open => {
     document.body.classList.toggle('dock-open', open);
     if (dockToggle) dockToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -69,17 +84,19 @@ export function createUI(game) {
   const toggleWeather = document.createElement('button');
   toggleWeather.type = 'button';
   toggleWeather.id = 'wx-toggle';
-  toggleWeather.setAttribute('aria-label', 'Weather details');
+  toggleWeather.setAttribute('aria-label', 'Weather, signal and survival details');
   toggleWeather.setAttribute('aria-expanded','false');
-  toggleWeather.setAttribute('aria-controls','wx-cond');
+  toggleWeather.setAttribute('aria-controls','wx-meta h-exp h-vit');
   toggleWeather.addEventListener('click', () => {
-    toggleWeather.setAttribute('aria-expanded', String(cluster.classList.toggle('expanded')));
+    const expanded=cluster.classList.toggle('expanded');
+    toggleWeather.setAttribute('aria-expanded', String(expanded));
+    if(expanded)seenHelp('status');
   });
   cluster.appendChild(toggleWeather);
   const miniWx = createMiniWeather(cluster);
   cluster.insertAdjacentHTML('beforeend', '<div id="wx-meta"><b id="wx-time"></b><span id="wx-cond"></span></div>');
   for (const id of ['wx', 'st']) if ($(id)) cluster.appendChild($(id));
-  cluster.insertAdjacentHTML('beforeend', '<div id="h-exp" role="status"></div><div id="h-vit" role="status"></div>');
+  cluster.insertAdjacentHTML('beforeend', '<div id="h-exp" role="status"></div><div id="h-vit" role="group" aria-label="Food and water reserves"></div>');
   // ---------- pickup feed: icon, name, kind and quantity; identical pickups merge; at most three rows ----------
   const feedEl = el('h-pick'), feed = createFeed(3, 3.4), rowEl = {}, rowT = {};
   feedEl.setAttribute('aria-live', 'polite');
@@ -268,8 +285,9 @@ export function createUI(game) {
   }
 
   const SCREENS = {
-    thinkthunk(){return renderThinkThunk(arg.scene,{...arg,calm:!!story.S.settings.calm||story.S.settings.fxGlitch===false||story.S.settings.fxSway===false});},
+    thinkthunk(){return renderThinkThunk(arg.scene,{...arg,packet:arg.packetDraft?thoughtPacket(arg.packetDraft):null,calm:!!story.S.settings.calm||story.S.settings.fxGlitch===false||story.S.settings.fxSway===false});},
     decide() {
+      if(arg.mode==='figure')return frame('Someone ahead',null,`<p>A person-sized figure. I can’t identify him from here.</p><div class="acts col">${btn('figure-choice:hail','Call out')}${btn('figure-choice:watch','Keep my distance')}${btn('close','Leave him for now')}</div>`,'decide');
       if (arg.mode === 'pick') return frame('What I saw', null, `<article><h4>${esc(arg.q.n)}</h4></article><p class="dim">The station sheet does not show this ground. What do I put down?</p><div class="acts col">${arg.opts.map((o, i) => btn('pick:' + i, esc(o.label))).join('')}</div>`, 'decide');
       const n = story.S.notes.find(x => x.id === arg.id); if (!n) return frame('Noted', null, '', 'decide');
       return frame('Noted', null, `<article><h4>${esc(n.title)}</h4><p>${esc(n.text)}</p></article><p class="dim">It is in the book. What do I do with it?</p><div class="acts col">${btn('dec:send:' + n.id, '▶ Send to WNCORE')}${btn('dec:private:' + n.id, 'Keep private')}${btn('dec:later:' + n.id, 'Decide later')}</div>`, 'decide');
@@ -353,7 +371,11 @@ export function createUI(game) {
       const q = S.msgs.filter(m => m.dir === 'out' && ['Draft', 'Queued', 'Failed'].includes(m.state));
       let body = '';
       if (!st && !('OP-01' in S.done)) body = '<p>Relay link up.<br>Search the station before reporting.</p>';
-      else if (!st) body = `<article><h4>Station status report</h4><p>Four operators assigned. I searched the station and found none of them. The relay is powered.</p>${S.msgs.some(m => m.type === 'station') ? '<p><i>Sending…</i></p>' : btn('station', '▶ Transmit to WNCORE')}</article>`;
+      else if (!st) {
+        const packet=stationHandoverPacket(S,arg.shiftFind);
+        const optional=packet.options.length?`<fieldset><legend>Optional observation to disclose</legend>${btn('station-detail:none','Do not include',packet.optional?'':'on')}${packet.options.map(k=>btn('station-detail:'+k,esc(morning[k].title),packet.optional===k?'on':'')).join('')}</fieldset>`:'';
+        body=`<article><h4>Station status report</h4><p>${esc(packet.observation)}</p>${S.msgs.some(m=>m.type==='station')?'<p><i>Sending…</i></p>':optional+btn('station','▶ Transmit to WNCORE')}</article>`;
+      }
       else if (assignment?.id === 'hq_missing') body = '<p>Control room · WNCORE HQ is on the line.</p>';
       else if (open) body = `<article><small>${esc(open.from)}</small><h4>${esc(open.title)}</h4><p>${esc(open.body)}</p>${open.replies.map(r => btn('reply:' + open.id + ':' + r[0], '▶ ' + esc(r[1]), 'row')).join('')}</article>`;
       else if (!q.length) body = '<p>No traffic waiting.</p>';
@@ -403,7 +425,21 @@ export function createUI(game) {
       let body;
       if (tab === 'Audio') body = renderAudioSection(t);
       else if (tab === 'Display') body = renderDisplaySection(t, { confirmReset: !!arg.rs });
-      else if (tab === 'Controls') body = renderControlsSection(t, { touch, unlocked: game.unlocked(), listening: arg.listening, rebindMsg: arg.rebindMsg || '' });
+      else if (tab === 'Controls') {
+        // Keyboard users can read the very same status in the accessible
+        // menu, without relying on pointing at the receiver during play.
+        const v=story.S.vit,ex=v?exposureHudState(v):null,signal=game.signal?.();
+        const hr=ENV?.time?.hour??12;
+        const hh=String(Math.floor(((hr%24)+24)%24)).padStart(2,'0');
+        const mm=String(Math.floor((hr-Math.floor(hr))*60)).padStart(2,'0');
+        const condition=ENV?.interior?.id?'indoors':(ENV?.wx?.name||'clear');
+        const status=[hh+':'+mm+' · '+condition,...fieldReserves(v,true).map(r=>`${r.key==='food'?'Food':'Water'} ${r.percent}%`)];
+        if(ex?.wet)status.push(ex.wet>1?'Wet':'Damp');
+        if(ex?.chilled)status.push(ex.chilled>1?'Freezing':'Chilled');
+        if(ex?.cold)status.push('Cold — rest indoors');
+        if(signal)status.push(`Radio signal ${signal.bars}/5 (${signal.label.toLowerCase()})`);
+        body=renderControlsSection(t,{touch,unlocked:game.unlocked(),listening:arg.listening,rebindMsg:arg.rebindMsg||'',fieldStatus:status.join(' · ')});
+      }
       else {
         const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
           const info = st ? `${esc(saveObjective(st, OBJECTIVES))} · ${when(st.play)} · ${esc(new Date(st.savedAt).toLocaleString())}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
@@ -507,6 +543,8 @@ export function createUI(game) {
   }
   function open(name, a = {}) {
     if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]] && !(name==='log'&&unlocks(story.S).assignments))) return;
+    if(name==='bag')seenHelp('bag');
+    if(name==='map')seenHelp('chart');
     closeDock();
     screen = name; arg = a; document.body.classList.toggle('on-chart', name === 'map'); document.body.classList.toggle('on-book', name === 'log'); document.body.classList.add('on-screen');
     document.body.classList.toggle('on-thinkthunk',name==='thinkthunk');
@@ -538,12 +576,15 @@ export function createUI(game) {
       art.ready.then(()=>{if(screen===name&&arg===a){const img=root.querySelector('.keepsake-image');if(img)img.src=art.c.toDataURL();}});
     }
   }
-  function close() { stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen','on-thinkthunk','on-thinkthunk-calm'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
+  function close() { if(screen==='decide'&&arg.mode==='figure')arg.onDefer?.();stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen','on-thinkthunk','on-thinkthunk-calm'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
 
   function act(a) {
     const [k, v, w] = a.split(':'), S = story.S;
     const find = id => S.notes.find(n => n.id === id);
     if(k==='close'&&screen==='thinkthunk'&&arg.returnLog)return open('log',arg.returnLog);
+    if(k==='figure-choice'&&screen==='decide'&&arg.mode==='figure'){
+      if(arg.onChoose?.(v))close();return;
+    }
     if (k === 'close') return close();
     if(k==='assignment'&&screen==='log'){
       if(game.trackAssignment?.(v))draw();return;
@@ -560,14 +601,17 @@ export function createUI(game) {
     }
     if(k.startsWith('think-')){
       if(screen!=='thinkthunk'||arg.reviewOnly)return;
-      const a=arg,view={phase:a.phase,activeThought:a.activeThought,selected:a.selected};
+      const a=arg,view={phase:a.phase,activeThought:a.activeThought,selected:a.selected,included:a.included||[]};
       if(a.privateReview&&!game.canReviewContact()){close();return;}
       if(k==='think-all'&&a.privateReview){const scene=a.onReviewAll?.();if(scene){a.scene=scene;draw();}return;}
       if(k==='think-next'&&a.phase==='reflect') view.phase='conclude';
       else if(k==='think-back'&&a.phase==='conclude')view.phase='reflect';
+      else if(k==='think-back'&&a.phase==='preview')view.phase='conclude';
       else if(k==='think-thought'&&a.phase==='reflect'&&a.scene.thoughts.some(t=>t.id===v))view.activeThought=v;
       else if(k==='think-choose'&&a.phase==='conclude'&&a.scene.conclusions.some(c=>c.id===v))view.selected=v;
-      else if(k==='think-submit'&&a.phase==='conclude'&&a.scene.conclusions.some(c=>c.id===a.selected)){
+      else if(k==='think-preview'&&a.phase==='conclude'&&a.packetDraft&&a.scene.conclusions.some(c=>c.id===a.selected))view.phase='preview';
+      else if(k==='think-include'&&a.phase==='preview'&&a.packetDraft&&a.packetDraft.options.some(o=>o.id===v))view.included=view.included.includes(v)?view.included.filter(id=>id!==v):[...view.included,v];
+      else if(k==='think-submit'&&a.phase===(a.packetDraft?'preview':'conclude')&&a.scene.conclusions.some(c=>c.id===a.selected)){
         if(a.onConfirm?.(a.privateReview?{...view,scene:a.scene}:undefined)){if(a.privateReview&&a.returnLog)open('log',a.returnLog);else close();}return;
       }else return;
       if(a.onChange?.(view)){
@@ -665,7 +709,13 @@ export function createUI(game) {
     else if (k === 'quick') { const it=S.bag.find(i=>i.id===v); if(it&&story.itemDef(it).use){S.quick = S.quick===v?null:v;game.mark();} }
     else if(k==='cancel-drop'){arg.drop=null;}
     else if (k === 'drop') { if (arg.drop !== v) {arg.drop = v;draw();root.querySelector('[data-a=cancel-drop]')?.focus();return;} else { arg.drop = null; const it = S.bag.find(i => i.id === v), nm = it && story.itemDef(it).n; if (story.removeItem(v)) notify('Left behind: ' + nm); } }
-    else if (k === 'station') { const d = story.draft({ type: 'station', title: 'Station status', location: 'station', observation: 'Four operators assigned. None found. The relay is powered.', attach: S.notes.filter(n => n.threads.includes('m1')).map(n => n.id) }); story.transmit(d.id, game.connected()); if (game.transmission(d.id)) return; }
+    else if (k === 'station-detail' && screen === 'terminal') { arg.shiftFind=v==='none'?null:v;draw();return; }
+    else if (k === 'station') {
+      if(S.msgs.some(m=>m.type==='station')||!('OP-01' in S.done))return;
+      const packet=stationHandoverPacket(S,arg.shiftFind);
+      const d=story.draft({type:'station',title:'Station status',location:'station',observation:packet.observation,attach:packet.attach,shiftFind:packet.optional});
+      story.transmit(d.id,game.connected());if(game.transmission(d.id))return;
+    }
     else if (k === 'reply') { const d = story.reply(v, w, game.connected()); if (d) { game.mark(); notify(d.state === 'Queued' ? 'Reply queued for the relay.' : 'Transmitting reply.'); if (game.connected() && game.transmission(d.id)) return; } }
     else if (k === 'send') { story.transmit(v, game.connected()); if (game.connected() && game.transmission(v)) return; }
     else if (k === 'radio') { if (game.transmission(v)) return; }
@@ -782,6 +832,8 @@ export function createUI(game) {
   const wxTimeEl = $('wx-time'), wxCondEl = $('wx-cond');
   function hudUpdate(s) {
     const now = performance.now();
+    if(helpSave!==story.S){helpSave=story.S;helpShown.clear();currentHelp=null;helpReshowAt=0;helpLastFrame=now;}
+    const helpDt=Math.min(250,Math.max(0,now-helpLastFrame));helpLastFrame=now;
     hud.classList.toggle('hide', !s.show);
     if (s.show) {
       const hr = ENV?.time?.hour ?? 12;
@@ -818,14 +870,40 @@ export function createUI(game) {
     set('h-note', s.noteable ? `<button type="button" data-a="note" class="note">${touch ? '' : '<kbd>' + esc(keyLabel(kb.note || 'KeyT')) + '</kbd> '}Note: ${esc(s.noteable)}</button>` : '');
     set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.mode);
     // vitals & exposure status icons: shown only when low/wet/chilled/cold
-    const vit = story.S.vit, lowV = v => v < 0.35 ? (v < 0.2 ? ' crit' : ' low') : '';
+    const vit = story.S.vit;
     const ex = vit ? exposureHudState(vit) : null;
     set('h-exp', s.show && ex && ex.any ? [
       ex.wet ? `<span class="ex wet${ex.wet > 1 ? ' hi' : ''}" title="${ex.wet > 1 ? 'Soaked' : 'Damp'}">${EXP_ICO.wet}<span>${ex.wet > 1 ? 'Wet' : 'Damp'}</span></span>` : '',
       ex.chilled ? `<span class="ex chill${ex.chilled > 1 ? ' hi' : ''}" title="${ex.chilled > 1 ? 'Shivering' : 'Chilled'}">${EXP_ICO.chill}<span>${ex.chilled > 1 ? 'Freezing' : 'Chilled'}</span></span>` : '',
       ex.cold ? `<span class="ex cold" title="Cold — rest indoors to recover">${EXP_ICO.cold}<span>Cold</span></span>` : '',
     ].join('') : '');
-    set('h-vit', s.show && vit && (vit.food < 0.35 || vit.water < 0.35) ? ['food', 'water'].map(k => `<span class="v${lowV(vit[k])}"><i>${k}</i><b><u style="width:${Math.round(Math.max(0, Math.min(1, vit[k])) * 100)}%"></u></b></span>`).join('') : '');
+    const reserves = s.show ? fieldReserves(vit,cluster.classList.contains('expanded')) : [];
+    set('h-vit', reserves.map(({key,percent,level}) => `<span class="v ${level}" role="meter" aria-label="${key} reserve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i>${key}<span>${percent}%</span></i><b aria-hidden="true"><u style="width:${percent}%"></u></b></span>`).join(''));
+    cluster.classList.toggle('warning',!!ex?.any||reserves.some(r=>r.level!=='normal'));
+    // Discrete, non-modal first-use guidance. Never interrupts a spoken line,
+    // pursuit, loading screen, open management screen or story response.
+    const speaking=Number(($('msg')?.style.opacity)||0)>.1;
+    let candidate=fieldHelpCandidate({
+      eligible:!!s.helpEligible&&s.show&&!s.focused&&!s.mode&&!speaking&&!ticking&&now>=helpReshowAt&&!document.body.classList.contains('dock-open'),
+      flags:story.S.flags,tools:s.tools,vit,ex,guide:g,marker:s.marker,touch,
+      keys:Object.fromEntries(['act','focus','compass','bag','map'].map(k=>[k,keyLabel(kb[k]||({act:'KeyE',focus:'KeyX',compass:'KeyN',bag:'KeyB',map:'KeyG'})[k])])),
+      hasFocus:!$('pr')?.hidden&&!!$('pr')?.querySelector('.pr-label')?.textContent,
+    });
+    // Accumulate only visible, safe time, never wall-clock time in a menu or
+    // during a suspension. The reference in Controls remains available.
+    if(candidate){
+      const elapsed=(helpShown.get(candidate.id)||0)+(candidate.id===currentHelp?helpDt:0);
+      helpShown.set(candidate.id,elapsed);
+      const allowance=(story.S.settings.text>1.1||story.S.settings.hud>1.1)?25000:18000;
+      if(elapsed>=allowance){seenHelp(candidate.id);helpShown.delete(candidate.id);candidate=null;}
+    }
+    const helpId=candidate?.id||null;
+    if(helpId!==currentHelp){
+      currentHelp=helpId;
+      $('field-help-title').textContent=candidate?.title||'';
+      $('field-help-copy').textContent=candidate?.text||'';
+    }
+    fieldHelp.hidden=!candidate;
     marker(s.show ? s.marker : null);
   }
   // objective marker: over the target when it is on screen, pinned to the edge and pointing when not
@@ -840,7 +918,7 @@ export function createUI(game) {
     set('h-mark', `<i>${icon('mark')}</i><span>${m.label ? esc(m.label) + ' ' : ''}${m.dist}m</span>`);
     const hw = box.offsetWidth / 2, hh = box.offsetHeight / 2;
     x = Math.max(hw + 6, Math.min(W - hw - 6, x)); y = Math.max(hh + 6, Math.min(H - hh - 6, y - (on ? hh : 0)));
-    for (const id of ['h-obj', 'h-unlock', 'h-pick', 'snote', 'nav-hud', 'h-status', 'autosave-ind', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg', 'ttl']) { // never sit on top of the rest of the HUD
+    for (const id of ['h-obj', 'h-unlock', 'field-help', 'h-pick', 'snote', 'nav-hud', 'h-status', 'autosave-ind', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg', 'ttl']) { // never sit on top of the rest of the HUD
       const e = $(id), r = e?.getBoundingClientRect(); if (!r?.width || !e.textContent.trim() && !e.children.length || getComputedStyle(e).opacity === '0') continue;
       if (x + hw > r.left && x - hw < r.right && y + hh > r.top && y - hh < r.bottom) y = r.top < cy ? r.bottom + hh + 6 : r.top - hh - 6;
     }

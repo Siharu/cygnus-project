@@ -22,6 +22,7 @@ import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
 import { retouch, straighten } from './city_shade.js';
 import {overlookMistAccent} from './environment_depth.js';
+import {visibleSkyline} from './skyline_observation.js';
 
 const OX = 2000, OZ = 2000;        // far from the station, Silvan (1000,0) and the city (0,1000)
 const FLOOR = -55;                 // the valley floor, below the ledge at y = 0
@@ -646,8 +647,15 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     { x: rope.x, z: rope.z, n: 'Examine the cliff edge', t: 'x', cliffAnchor:true, fn: () => API.grab() },
     { x: OX, z: OZ + 14.5, n: 'Road back to WNCORE Station', t: 'f', to: 0 },
   ];
+  const sightPoint = new T.Vector3();
   const API = {
-    objects, rope, climb: null, installed:false, carried:false, planned:false,
+    objects, rope,
+    skylineSight(P,camera,tod){
+      if(!grp.visible||API.climb||P.z>OZ+5.2||!camera)return null;
+      // Actual map camera, local valley geometry and the haze/lamp values used by its renderer.
+      sightPoint.set(OX+CITY.x,FLOOR+26,OZ+CITY.z).project(camera);
+      return visibleSkyline({x:sightPoint.x,y:sightPoint.y,z:sightPoint.z,mist:u.uMistAir.value,storm:u.uStormAir.value,daylight:tod?.daylight,twilight:tod?.twilight,moon:tod?.moonBounce,light:Math.max(winA.material.opacity,winB.material.opacity,roadDots.material.opacity)});
+    }, climb: null, installed:false, carried:false, planned:false,
     setRope(r){
       API.installed=!!r.installed;API.carried=!!r.carried;API.planned=!!r.planned;
       API.haulUp(!!r.raised);

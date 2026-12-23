@@ -1,9 +1,15 @@
 # Current handoff — experiment/area
 
+## Current local Chapter 1 completion candidate — based on 69e26f1
 
-## Post-checkpoint local work — 23 December 2026
+The six implementation areas have been worked on locally, followed by four independent reviewers. The expanded story is playable in source: evidence-confirmation actions, report previews, practical route inspections, cautious/direct figure choice, and honest observation gates. It is not a measured 35–50 minute playthrough or final release. Final integrated automated checks: 1,122/1,122 Node and 4/4 offline launcher tests. A subsequent narrow input guard was rechecked with its three focused tests. The earlier published commit is intact. See [the candidate review](docs/CHAPTER_ONE_PROGRESSION.md#expanded-experimental-candidate).
 
-**Published gameplay base is still `8904dca` on `experiment/area`.** This checkout may contain unpushed changes. Nothing below implies a release or modification to main / feature/env-bundle. Nexus Engine remains standalone and excluded.
+Remaining: real browser/visual comparison (local Chromium and cloud preview failed), continuous chapter play, physical device testing and listening, larger optional dialogue bank/recorded voices, finer animations and remaining prop art. Nexus and Chapter 1.1 are not included.
+
+
+## Published shared-shadow/contact checkpoint — 23 December 2026
+
+**Published gameplay checkpoint `69e26f1` on `experiment/area`.** This historical section records the previous review, not the newer completion candidate. Nothing below implies a release or modification to main / feature/env-bundle. Nexus Engine remains standalone and excluded.
 
 | Workstream | Local state | Acceptance still needed |
 | --- | --- | --- |

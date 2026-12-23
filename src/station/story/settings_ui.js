@@ -58,6 +58,7 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<p class="dim">Magnify the isometric world and follow the Drifter more closely. Perspective and cinematic shots are unchanged. The map has its own zoom.</p>` +
     slider('text', 'Text size', 85, 130, 5, pct(t.text)) +
     slider('hud', 'HUD size', 85, 130, 5, pct(t.hud)) +
+    `<p class="dim">Text size enlarges menus and subtitles. HUD size enlarges the receiver, objective and interaction labels. Touch targets stay at least 44 pixels.</p>` +
     slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
     `<h4>Reduced effects</h4><p class="row">${toggleBtn('calm', 'Reduced effects (all)', !!t.calm)}</p>` +
     `<p class="row">${toggleBtn('fxRain', 'Rain overlay', t.fxRain !== false)}${toggleBtn('fxFlash', 'Flashes', t.fxFlash !== false)}${toggleBtn('fxGlitch', 'Signal glitch', t.fxGlitch !== false)}${toggleBtn('fxSway', 'Motion / sway', t.fxSway !== false)}</p>` +
@@ -78,9 +79,12 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
   );
 }
 
-export function renderControlsSection(t, { touch = false, unlocked = null, listening = null, rebindMsg = '' } = {}) {
+export function renderControlsSection(t, { touch = false, unlocked = null, listening = null, rebindMsg = '', fieldStatus = '' } = {}) {
+  const currentStatus=fieldStatus?`<article class="field-status-ref" aria-label="Current field status"><h4>Current field status</h4><p>${esc(fieldStatus)}</p></article>`:'';
+  const fieldGuide = `<details class="field-guide-ref"><summary>Field HUD guide</summary><p>Open the top-left receiver to see time, weather, radio signal and food/water reserves. Signal pips are not health. Food and water bars appear automatically when reserves run low. Damp, chilled and cold are exposure warnings; shelter and rest indoors help.</p><p>The amber marker points to the next route step. Follow it through doors or gates instead of walking directly into an obstacle.</p>${unlocked?.assignments||unlocked?.log?'<p>Use the Logbook to read and track assignments. Observations are facts; assessments in ThinkThunk are possible explanations, not proof.</p>':''}</details>`;
   if (touch) {
-    return `<dl class="keys">${TAPS.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="dim">Touch controls.</p>`;
+    const visible=TAPS.filter(([,v])=>!unlocked||v!=='logbook'||!!(unlocked.log||unlocked.assignments));
+    return currentStatus+`<dl class="keys">${visible.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="dim">Touch controls.</p>${fieldGuide}`;
   }
   const keys = { ...DEFAULT_KEYS, ...(t.keys || {}) };
   const rows = KEY_ACTIONS.filter(a => !a.need || !unlocked || unlocked[a.need] || (a.need==='log' && unlocked.assignments)).map(a => {
@@ -88,10 +92,10 @@ export function renderControlsSection(t, { touch = false, unlocked = null, liste
     return `<div class="keyrow"><span>${esc(a.label)}</span><button type="button" data-set-act="rebind:${a.id}" class="${active ? 'on' : ''}">${active ? 'Press a key…' : esc(keyLabel(keys[a.id]))}</button></div>`;
   }).join('');
   return (
-    (rebindMsg ? `<p class="rebind-msg">${esc(rebindMsg)}</p>` : '') +
+    currentStatus+(rebindMsg ? `<p class="rebind-msg">${esc(rebindMsg)}</p>` : '') +
     `<div class="keygrid">${rows}</div>` +
     `<p class="row"><button type="button" data-set-act="resetkeys">Reset keys</button></p>` +
-    `<p class="dim">Select any action, then press a new key. Esc cancels.</p>`
+    `<p class="dim">Select any action, then press a new key. Esc cancels.</p>${fieldGuide}`
   );
 }
 

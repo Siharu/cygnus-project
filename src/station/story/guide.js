@@ -1,6 +1,8 @@
+import {CITY_ROAD_EDGE} from './ridge_route.js';
 import {cliffRopeState,cityReached,cliffAnchorTarget,shedRopeTarget} from './cliff_rope.js';
 import { traceStep, returnCareReady } from './chapter.js';
 import { assignmentModel, selectAssignmentModel, selectedGuide, observedIslandScale } from './assignments.js';
+import { isPrimaryTouch } from '../touch.js';
 // ===== STORY GUIDE — what to do right now, what is unlocked, which questions are open.
 // Pure functions of the story state (tested with node). game.js turns `target` into a marker in the world.
 
@@ -41,7 +43,7 @@ function replyProgress(S, id, name) {
 }
 
 // where: { map, room, waiting }
-const PICK = typeof window !== 'undefined' && 'ontouchstart' in window ? 'Tap' : 'Click';
+const PICK = isPrimaryTouch() ? 'Tap' : 'Click';
 export function currentGuide(S, where = S.player || {}) {
   const d = S.done, f = S.flags, msg = k => S.msgs.find(m => m.id === k);
   if (f.chapterOne) {
@@ -51,8 +53,10 @@ export function currentGuide(S, where = S.player || {}) {
     if(oldOrLiveCity&&!f.cityCall){
       if(!f.encounter){
         if(where.map!==2)return step('Verify the city','Descend the cliff rope. Find out what the survey left out.',{map:2,room:-1});
-        if(where.figureMoving)return step('Follow the stranger','He’s heading around the corner.',{map:2,room:-1,...where.figureMoving});
-        return step('Search the city',f.sighted?'Approach the stranger.':'Walk the streets.',f.sighted?{map:2,room:-1,figure:true}:null);
+        if(where.figureMoving)return f.chapterExpanded&&f.figureApproach==='watch'
+          ? step('Keep the figure in sight','He’s heading around the corner.')
+          : step('Follow the stranger','He’s heading around the corner.',{map:2,room:-1,...where.figureMoving});
+        return step('Search the city',f.sighted?(f.chapterExpanded?'Keep the figure in sight.':'Approach the stranger.'):'Walk the streets.',f.sighted&&!f.chapterExpanded?{map:2,room:-1,figure:true}:null);
       }
       if(!f.escaped){
         if(!f.chase)return step('Where did he go?','He was right there.');
@@ -81,12 +85,14 @@ export function currentGuide(S, where = S.player || {}) {
       if (where.building === 'wtower' && !f.wtower) return step('Inspect the ladder','Look at the bottom rung.',inside('wtower','Vertical ladder'));
       if (where.building === 'wtch' && !f.wtch) return step('Check the binoculars','Where are they pointing?',inside('wtch','Binoculars'));
       if (!f.wtower) return step('Search the remaining structures', f.wtch ? 'Check the water tower.' : 'Check the water tower and ranger tower.', spot(0,11,-26.4));
+      if (f.chapterExpanded && f.wtower && !f.perimeterTracksObserved) return step('Inspect the boot tracks', 'Check the ground outside the water tower.', spot(0,9.2,-24.4));
       if (!f.wtch) return step('Check the ranger tower', 'Climb the watchtower.', spot(0,-27,9.4));
       if (f.cityCallSent && !f.cityCall || f.surveySent && !f.survey) return step('WNCORE · Call in progress', 'Resume at the control room terminal.', TERMINAL);
       if (!f.survey) return step('Report back to WNCORE', 'Use the control room terminal.', TERMINAL);
       if (!f.relayChecked) return step('Operate the server racks', 'Equipment room, second floor.', RACKS);
       if (!f.mapSeen) return step('Check the station map', 'Top floor, briefing office. Find a route toward the ridge.', WALLMAP);
       const reached=cityReached(S,where), rope=cliffRopeState(S,where);
+      if(f.chapterExpanded&&!f.ridgeRoadObserved&&!f.beyond&&!reached&&where.map!==3)return step('Verify an approach route','Inspect the blocked east road before taking the unmarked path.',spot(0,34,16.4));
       if (!f.beyond&&!reached&&where.map!==3) return step('Investigate the ridge', 'Follow the unmarked road. Food in maintenance and water at the tower if needed.', spot(0,32,33.5));
       if(!reached&&!rope.installed){
         if(!rope.planned)return step('Examine the cliff','Find a way down from the overlook.',cliffAnchorTarget);
@@ -94,9 +100,12 @@ export function currentGuide(S, where = S.player || {}) {
         if(where.building==='shed')return step('Find a climbing rope','Check the equipment in the utility shed.',shedRopeTarget);
         return step('Search for climbing equipment',rope.known?'There was a rope in the utility shed.':where.map===0?'The utility shed is a sensible place to check for a rope.':'Return to the station and look for climbing equipment.',spot(0,...PENS.Bimo.door));
       }
+      if (f.chapterExpanded&&!f.cityRoadEdgeChecked&&!f.encounter&&where.map===2&&where.z<=815)return step('Verify access to the city','Check where pavement begins at the wooded approach.',spot(2,CITY_ROAD_EDGE.x,CITY_ROAD_EDGE.z));
       if (!f.encounter && where.map === 2 && where.figureMoving)
-        return step('Follow the stranger', 'He’s heading around the corner.', {map:2,room:-1,...where.figureMoving});
-      if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', f.sighted?{map:2,room:-1,figure:true}:null) : step('Verify the city', 'Descend the cliff rope. Find out what the survey left out.', {map:2,room:-1});
+        return f.chapterExpanded&&f.figureApproach==='watch'
+          ? step('Keep the figure in sight','He’s heading around the corner.')
+          : step('Follow the stranger','He’s heading around the corner.',{map:2,room:-1,...where.figureMoving});
+      if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? (f.chapterExpanded?'Keep the figure in sight.':'Approach the stranger.') : 'Walk the streets.', f.sighted&&!f.chapterExpanded?{map:2,room:-1,figure:true}:null) : step('Verify the city', 'Descend the cliff rope. Find out what the survey left out.', {map:2,room:-1});
       if (!f.chase && !f.escaped) return step('Where did he go?', 'He was right there.');
       if (!f.escaped && where.map === 2 && !f.treeLine)
         return step('Survive', 'Run back up the avenue to the trees.', {map:2,room:-1,treeLine:true});

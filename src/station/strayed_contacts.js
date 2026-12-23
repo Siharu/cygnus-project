@@ -132,6 +132,12 @@ export function createContactSession({onRecord=()=>{},isResolved=()=>false,onRes
   if(dt<=0)return idDirective(s,'hold');
   const button=queued;queued=null;
   if(button==='leave')return endWithWithdrawal(s,a,ctx,s.role==='talk'?L.talkLeave:'');
+  if(button==='keepDistance'&&s.role==='operator'){
+    // Explicit distance choice never consents to approaching. No invitation
+    // state survives the choice and the actor must withdraw normally.
+    s.invitation=null;
+    return endWithWithdrawal(s,a,ctx,L.distanceReply);
+  }
   if(s.role==='talk'&&dist(a,ctx.P)<3.2)
     return endWithWithdrawal(s,a,ctx,L.talkFarewell);
   // Only approaching *after hearing* an invitation commits this encounter
@@ -159,18 +165,48 @@ export function createContactSession({onRecord=()=>{},isResolved=()=>false,onRes
     record(s,'claim',L.operatorClaim);
     record(s,'invitation',invite);
   } else if(s.phase==='otherWait'&&s.age>=1.1){
-    npcLine(s,L.otherReply,[exitChoice()],'otherReply');
+    // The non-identifying route is a distinct encounter: 010 needn't
+    // disclose the operator assignment to ask for wayfinding or rain cover.
+    const shelter=visibleRain(ctx.env)>.25&&actualContactDoor(a,ctx.P,ctx.world,ctx.doors||CITY_INTERIOR_DOORS);
+    npcLine(s,L.otherReply,[shelter?choice('shelter',L.shelterQuestion):choice('route',L.routeQuestion),exitChoice()],'otherReply');
+  } else if(s.phase==='otherReply'){
+    if(button==='route')setResponse(s,'routeWait',L.routeQuestion);
+    else if(button==='shelter')setResponse(s,'shelterWait',L.shelterQuestion);
+    else if(s.age>10)return endWithWithdrawal(s,a,ctx);
+  } else if((s.phase==='routeWait'||s.phase==='shelterWait')&&s.age>=1.1){
+    // Context is re-checked at the actual answer, not when the player
+    // clicked the question. A painted/blocked door or ceased rain cannot
+    // be sold as shelter. Offers are claims, not true navigation facts.
+    if(s.phase==='shelterWait'&&!(visibleRain(ctx.env)>.25&&actualContactDoor(a,ctx.P,ctx.world,ctx.doors||CITY_INTERIOR_DOORS))){
+      npcLine(s,L.operatorEvasion,[exitChoice()],'evasion');
+    } else {
+      const shelter=s.phase==='shelterWait';
+      const offer=shelter?L.shelterOffer:L.routeOffer,invite=shelter?L.shelterInvite:L.routeInvite;
+      npcLine(s,offer+' '+invite,[choice('keepDistance',L.distanceChoice),exitChoice()],'helpInvite');
+      s.invitation={player:position(ctx.P),actor:position(a),distance:dist(a,ctx.P)};
+      record(s,'help',offer);
+      record(s,'invitation',invite);
+    }
+  } else if(s.phase==='helpInvite'){
+    if(s.age>12)return endWithWithdrawal(s,a,ctx);
   } else if(s.phase==='claim'){
     if(button==='followup')setResponse(s,'followupWait',L.operatorFollowup);
     else if(s.age>14)return endWithWithdrawal(s,a,ctx);
   } else if(s.phase==='followupWait'&&s.age>=1.1){
     npcLine(s,L.operatorEvasion,[exitChoice()],'evasion');
     record(s,'unanswered',L.operatorFollowup+' — '+L.operatorEvasion);
-  } else if(s.phase==='otherReply'||s.phase==='evasion'){
+  } else if(s.phase==='evasion'){
     if(s.age>10)return endWithWithdrawal(s,a,ctx);
   } else if((s.phase==='talkHelloWait'||s.phase==='talkQuestionWait')&&s.age>=1.05){
-    npcLine(s,s.phase==='talkHelloWait'?talkGreetingReply(ctx.env):L.talkQuestionReply,[exitChoice()],'talkReply');
-  } else if(s.phase==='talkReply'&&s.age>=3.5){
+    npcLine(s,s.phase==='talkHelloWait'?talkGreetingReply(ctx.env):L.talkQuestionReply,
+      [choice('continueTalk',L.talkContinue),exitChoice()],'talkReply');
+  } else if(s.phase==='talkReply'){
+    if(button==='continueTalk')setResponse(s,'talkContinueWait',L.talkContinue);
+    else if(s.age>=3.5)return endWithWithdrawal(s,a,ctx,L.talkFarewell);
+  } else if(s.phase==='talkContinueWait'&&s.age>=1.1){
+    npcLine(s,L.talkContinueReply,[exitChoice()],'talkFarewell');
+    record(s,'unanswered',L.talkContinue+' — '+L.talkContinueReply);
+  } else if(s.phase==='talkFarewell'&&s.age>=2.5){
     return endWithWithdrawal(s,a,ctx,L.talkFarewell);
   }
   if(s.elapsed>45)return endWithWithdrawal(s,a,ctx);

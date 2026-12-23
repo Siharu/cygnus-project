@@ -1,7 +1,8 @@
 // World-depth HD-2D lens. This only affects the post lens, not terrain
 // geometry, material resolution, colors, UI or camera navigation.
 export const FOCUS_PLANE = Object.freeze({
-  nearStart: 4.5, nearEnd: 13.5, farStart: 6.5, farEnd: 18.5,
+  nearStart: 7.0, nearEnd: 20.0, farStart: 6.5, farEnd: 18.5,
+  nearStrength: .50, farStrength: .72, mediumRadius: 6.0, highRadius: 8.5,
 });
 
 export function depthFocusTier({tier, calm, reducedMotion, motionEnabled = true,

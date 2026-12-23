@@ -1,8 +1,21 @@
 # Chapter 1 • Field experience and the missing shift
 
-**Spoilers.** This guide describes the playable route on `feature/env-bundle` for Ver. 0.0.1. The final section lists checks still needed before release.
+**Spoilers.** The original historical guide follows below. The expanded local candidate is based on published `experiment/area` commit `69e26f1`; it has not been pushed. The protected development branch is unchanged.
 
-## First meetings
+## Expanded experimental candidate
+
+1. Arrive or legally skip the opening. Read/confirm the cottage table and three separate tower observations in any order. Mug temperature is time-dependent. The first HQ report previews actual observations and one optional explicitly selected keepsake.
+2. Follow the bark, inspect the dog's collar, let Bimo out, follow his trail and meet Shu. Care/food and companionship remain optional.
+3. Inspect the pump-room ladder then the actual outdoor boot prints, and examine the binoculars. Choose a provisional ThinkThunk assessment and review the exact report before transmitting. An early recorded relay diagnostic is accepted; otherwise use the equipment racks. Read the separate station field sheet.
+4. Examine the east road obstruction and use the actual path to the overlook. Chart and notes distinguish foot access from safe resettlement. A visible skyline observation is optional in obstructed weather. Find/take/secure the climbing rope, or use a coil already inspected.
+5. At the city approach, optionally inspect the asphalt transition and finite district caches. Street-light evidence is conditional on a real nearby visible fixture. The scripted unknown figure offers watch, hail or defer on actual sight; cautious observation is valid. The subsequent escape records what was observed, not a guaranteed visual boundary refusal.
+6. Return to the relay and review the city report. Unselected optional evidence stays private; a localized route caution does not complete the original resettlement assignment. Catch your breath or care for companions. Read the local-channel reply and perform the two actual receiver/sign-in confirmations. The final cause remains unknown.
+
+No new mandatory map or kill, no new lore disclosure. Older saves do not need to replay completed gates. The optional final headset interaction is presently a record/line, not a moved prop. New evidence views use the existing interaction UI rather than bespoke close-up animations.
+
+**Acceptance:** run a fresh chapter in both search orders, with late/early mug checks, early/late rope and diagnostics, optional attachment choices, watch/hail/defer, direct/cautious retreat, both lighting cases, solo and companion play, saves before/after every report and final evidence, touch and reduced effects. The screenplay's 35–50 minute target is not a measured duration. Real browser rendering was blocked during this revision.
+
+## First meetings (historical baseline)
 
 The tower search identifies each unfinished task by floor. The room marker resolves the live interaction point by prop name. Update the guide and the hub layout together if renaming the kitchen table, vertical ladder, binoculars or iron crowbar.
 

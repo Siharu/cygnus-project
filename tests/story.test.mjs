@@ -157,7 +157,7 @@ test('bag: stacking, using, consuming and save/load agree', () => {
 
 const chapter = await import('../src/station/story/chapter.js');
 test('first assignment gates the search and sends four distinct HQ answers', () => {
-  for (const [key, expected] of [['copy', /Good luck/], ['who', /44367/], ['when', /twelve minutes/], ['what', /food in maintenance/]]) {
+  for (const [key, expected] of [['copy', /Good luck/], ['who', /44367/], ['when', /twelve minutes/], ['what', /maintenance for food/]]) {
     const s = core.createStory();
     s.flag('chapterOne'); s.flag('arrived');
     assert.match(chapter.chapterDoor(s.S.flags, 'shed'), /tower/);

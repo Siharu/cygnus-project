@@ -39,7 +39,7 @@ export function sampleCaveAcoustics(x,z,rightX=1,rightZ=0,out={}){
 export function applyCaveAcoustics(m,a){
  m.indoors=true;m.roofed=1;m.roofKind='concrete';m.openness=m.targetOpenness=0;
  m.rainHissGain=m.rainBodyGain=m.rainLowGain=m.windBodyGain=m.windRustleGain=m.windMoanGain=0;
- m.riverGain=m.cityGain=m.mastHumGain=m.dripRate=m.creakRate=m.rattleRate=m.cricketRate=0;
+ m.riverGain=m.surfGain=m.cityGain=m.mastHumGain=m.dripRate=m.creakRate=m.rattleRate=m.cricketRate=0;
  m.leakPan=0;m.roomToneGain=a.roomTone;m.thunderGain=a.thunderGain;m.thunderLP=a.thunderLP;
  return m;
 }

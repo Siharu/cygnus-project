@@ -14,6 +14,9 @@ import {
   COLD_CAUGHT_TEXT,
   COLD_CURED_TEXT,
   COLD_SNEEZE_TEXT,
+  WARMTH_WARN_RESET,
+  SHELTER_ROOF_THRESHOLD,
+  SHELTER_LEE_THRESHOLD,
 } from '../station/vitals.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -315,6 +318,7 @@ export function sneezeSfx({ ctx, out, live }) {
  * One-line runtime hook for main.js vitTick: advances exposure vitals and fires
  * soft HUD warnings, shivering/cold-breath cues, and occasional cold sneezes.
  */
+const pendingColdLine=new WeakMap();
 export function tickExposureVitals(vit, env, dt, { P, resting, drain, active, calm, elev = 0, PH = 2.215, IS = 1, fx, toast, sneeze, msgEl }) {
   // Menus and transitions can hide toasts. Pause this clock so the one-shot
   // warning and any progression from shivering to illness stay visible.
@@ -329,9 +333,16 @@ export function tickExposureVitals(vit, env, dt, { P, resting, drain, active, ca
     P.coldPen = coldPenalty(vit);
   }
   if (toast) {
-    if (ev.warnCold) toast(COLD_WARNING_TEXT);
-    else if (ev.caughtCold) toast(COLD_CAUGHT_TEXT);
-    else if (ev.curedCold) toast(COLD_CURED_TEXT);
+    // Later meaningful state changes replace an obsolete queued chill bark.
+    if (ev.warnCold) pendingColdLine.set(vit,COLD_WARNING_TEXT);
+    if (ev.caughtCold) pendingColdLine.set(vit,COLD_CAUGHT_TEXT);
+    if (ev.curedCold) pendingColdLine.set(vit,COLD_CURED_TEXT);
+    const line=pendingColdLine.get(vit),exp=env?.exposure;
+    const protectedNow=exp&&(exp.outdoors<.5||exp.roofed>=SHELTER_ROOF_THRESHOLD||exp.lee>=SHELTER_LEE_THRESHOLD);
+    if(line===COLD_WARNING_TEXT&&(protectedNow||vit.warmth>=WARMTH_WARN_RESET))pendingColdLine.delete(vit);
+    else if(line&&(!msgEl||(+msgEl.style.opacity||0)<.1)){
+      toast(line);pendingColdLine.delete(vit);
+    }
   }
   if (active && P) {
     const my = elev + PH * IS * 0.76;

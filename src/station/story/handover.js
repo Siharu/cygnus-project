@@ -19,10 +19,10 @@ const concise = [
   ['poker','Drifter, this is WNCORE. How’s the handover?'],
   ['poker','There wasn’t one. I checked the cottage and all three floors. Nobody’s here.',true],
   ['confused','All four?'],
-  ['confused','All four. No sign of them.',true],
+  ['confused','All four posts empty. The arrival sheet marked my time, but nobody’s here.',true],
   ['serious','Hold on. Let me pull up the shift log.'],
-  ['confused','That can’t be right. We spoke to them three hours before your scheduled arrival.'],
-  ['serious','They should’ve been there to meet you. Check the surrounding buildings and report back.']
+  ['confused','We spoke to them about three hours before your scheduled arrival. They were supposed to meet you.'],
+  ['serious','Check the rest of the grounds. Report what you actually find. Keep the relay online. We still need your field survey.']
 ].map(([pose,text,local=false],i)=>({pose,text,local,check:i===4}));
 
 export function buildHandoverLines(message, observation, legacy=false){
