@@ -1,5 +1,5 @@
 // ===== CYGNUS — ENEMY ROSTER, SPRITESHEET MANIFEST & PER-CREATURE PROFILES (E1b / E2) =====
-// Wires all 18 creature kinds (72 spritesheets) from assets/enemies/spritesheets/.
+// Wires all 18 creature kinds (74 spritesheets) from assets/enemies/spritesheets/.
 // Speeds are tuned around the Drifter's walk (4.6) / run (9.4) / sneak (2.2).
 // Fairness rule (story doc section 17): every threat gives >= 1.5 s tell before harm.
 
@@ -15,6 +15,8 @@ export const ENEMY_SHEETS = {
   glowbub: {
     idle:             { file: 'husks/husk_glowbub_idle_8d.png',           cols: 6, cw: 96, ch: 96, fps: 4.0 },
     walk:             { file: 'husks/husk_glowbub_walk_8d.png',           cols: 6, cw: 96, ch: 96, fps: 7.0 },
+    run:              { file: 'husks/husk_glowbub_run_8d.png',            cols: 8, cw: 128, ch: 136, fps: 18.0 },
+    lash:             { file: 'husks/husk_glowbub_lash_8d.png',           cols:10, cw: 184, ch: 160, fps: 12.0 },
     attack_primary:   { file: 'husks/husk_glowbub_attack_primary_8d.png', cols: 6, cw: 96, ch: 96, fps: 9.5 },
     special:          { file: 'husks/husk_glowbub_special_8d.png',        cols: 6, cw: 96, ch: 96, fps: 5.5 },
   },

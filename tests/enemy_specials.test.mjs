@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import { POUND, DESPERATION, tickSpecialCooldown, cancelSpecial, playerWatches, noUsableGlowLight, poundChance, stepPound, stepDesperation, glowGaitFrame, poundPose } from '../src/station/enemy_specials.js';
+import {readFileSync} from 'node:fs';
+import {ENEMY_SHEETS} from '../src/station/enemy_roster.js';
+import { POUND, DESPERATION, tickSpecialCooldown, cancelSpecial, playerWatches, noUsableGlowLight, poundChance, stepPound, stepDesperation, glowGaitFrame, poundPose, glowLashFrame, glowSpriteScale } from '../src/station/enemy_specials.js';
 const poundCtx={tracked:true,safe:false,calm:false,exposed:true,distance:2,random:()=>0};
 const glowCtx={desperate:true,chasing:true,watched:false,exposed:true,safe:false,calm:false,distance:5,attackRange:2.1};
 
@@ -96,4 +98,36 @@ test('pound holds a braced posture and makes a distinct compressed contact, with
 test('rounded rush stopping distance cannot strand the creature just outside slice range',()=>{
  const a={};stepDesperation(a,.1,glowCtx);stepDesperation(a,.71,glowCtx);
  assert.equal(stepDesperation(a,.1,{...glowCtx,distance:glowCtx.attackRange+1e-12}),'slice');
+});
+
+
+test('Glowbub native lash animation puts its longest neck pose at contact and retracts in recovery',()=>{
+ const a={};stepDesperation(a,.1,glowCtx);stepDesperation(a,.71,glowCtx);stepDesperation(a,.1,{...glowCtx,distance:2});
+ assert.equal(glowLashFrame(a.specialMove),0);stepDesperation(a,.49,{...glowCtx,distance:2});
+ assert.equal(glowLashFrame(a.specialMove),5);
+ assert.equal(stepDesperation(a,.02,{...glowCtx,distance:2}),'sliceHit');
+ assert.equal(glowLashFrame(a.specialMove),6);stepDesperation(a,.5,{...glowCtx,distance:2});
+ assert.equal(glowLashFrame(a.specialMove),9);
+});
+
+test('expanded run/lash atlas cells preserve the original pixel density and hit range',()=>{
+ const old=glowSpriteScale({cw:96,ch:96});assert.equal(old.x,1);assert.equal(old.y,1);
+ for(const [cw,ch] of [[128,136],[184,160]]){
+  const {x,y}=glowSpriteScale({cw,ch});assert.ok(Math.abs(x/(cw+2)-old.x/98)<1e-12);assert.ok(Math.abs(y/(ch+2)-old.y/98)<1e-12);
+ }
+ const normal={},fast={};for(let i=0;i<8;i++){
+  glowGaitFrame(normal,3.9/60,1/60,{cols:6});
+  glowGaitFrame(fast,DESPERATION.speed/60,1/60,{cols:8});
+ }
+ assert.ok(fast.glowFoot>normal.glowFoot);
+});
+
+
+test('native eight-direction Glowbub PNG dimensions match the expanded manifest',()=>{
+ for(const kind of ['run','lash']){
+  const spec=ENEMY_SHEETS.glowbub[kind];
+  const png=readFileSync(new URL('../assets/enemies/spritesheets/'+spec.file,import.meta.url));
+  assert.equal(png.readUInt32BE(16),spec.cw*spec.cols);assert.equal(png.readUInt32BE(20),spec.ch*8);
+  assert.ok(png.includes(Buffer.from('tRNS')),'transparency is preserved in the optimized palette');
+ }
 });

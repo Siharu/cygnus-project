@@ -81,10 +81,11 @@ export function stepDesperation(a,dt,{desperate, chasing, watched, exposed, safe
   return 'done';
 }
 
-// Native Glowbub walk sheet has no run clip. Drive its footfalls from real
-// movement, not wall-clock speed; blocked creatures don't skate in place.
+// Native Glowbub run and walk footfalls follow measured displacement. The
+// longer frantic gait has a higher cadence, but collision still stops motion.
 export function glowGaitFrame(actor,distance,dt,clip){
-  actor.glowFoot=((actor.glowFoot||0)+Math.min(Math.max(0,distance)/2.8,Math.max(0,dt)*18/clip.cols))%1;
+  const running=clip.cols>=8,stride=running?2.4:2.8,cap=running?24:18;
+  actor.glowFoot=((actor.glowFoot||0)+Math.min(Math.max(0,distance)/stride,Math.max(0,dt)*cap/clip.cols))%1;
   return Math.floor(actor.glowFoot*clip.cols);
 }
 
@@ -95,3 +96,18 @@ export function poundPose(move,reduced=false){
   if(move.phase==='windup')return {frame:u<.35?0:1,compress:reduced?0:.04+.08*u};
   return {frame:u<.28?2:u<.65?1:0,compress:reduced?0:.23*Math.max(0,1-u)};
 }
+
+
+// Frames 0–5 unfold and propel the mouth. Frame 6 is the exact gameplay
+// contact, then 7–9 physically retract the stalk and close the shutters.
+export function glowLashFrame(move,cols=10){
+  if(!move)return 0;
+  const clamp=x=>Math.min(1,Math.max(0,x));
+  const frame=move.phase==='recovery'?6+Math.floor(clamp(1-move.left/DESPERATION.recovery)*4):Math.floor(clamp(1-move.left/DESPERATION.slice)*6);
+  return Math.min(cols-1,move.phase==='recovery'?Math.min(9,frame):Math.min(5,frame));
+}
+
+// Source cells have two pixels of shared bakeCell padding. Scale the padded
+// mesh by the real atlas dimensions so the wider attack never shrinks the
+// creature, moves its body/feet, or changes its actual collision radius.
+export function glowSpriteScale(clip){return {x:((clip.cw??96)+2)/98,y:((clip.ch??96)+2)/98};}

@@ -217,7 +217,7 @@ test('speeds tuned vs player walk (4.6) / run (9.4) and every threat has >=1.5s 
   }
 });
 
-test('all 18 creature sprite sets (72 PNGs) exist on disk and match manifest', () => {
+test('all 18 creature sprite sets (74 PNGs) exist on disk and match manifest', () => {
   assert.equal(ALL_CREATURE_KINDS.length, 18);
   let totalSheets = 0;
   for (const kind of ALL_CREATURE_KINDS) {
@@ -231,7 +231,7 @@ test('all 18 creature sprite sets (72 PNGs) exist on disk and match manifest', (
     assert.ok(clips[resolveClip(kind, 'walk')], `${kind} resolveClip(walk) resolves`);
     assert.ok(clips[resolveClip(kind, 'attack_primary')], `${kind} resolveClip(attack_primary) resolves`);
   }
-  assert.equal(totalSheets, 72, 'all 72 enemy spritesheet PNGs wired');
+  assert.equal(totalSheets, 74, 'all 74 enemy spritesheet PNGs wired');
 });
 
 test('E1b profiles: Glowbub light-bound, Skoth freeze-when-faced, Jawie 3 attacks, Disabled senses, Infected 6 tells, Oldbones unspawned, Ghuul/Aquatic passive', () => {

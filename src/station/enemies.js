@@ -8,7 +8,7 @@ import { bakeCell } from './player_sprites.js';
 import { huskDetails, raggedCoat, gradeHusk } from './husk_details.js';
 import { huskMotion, pausePatrol, gaitFrame, walkDirection } from './husk_motion.js';
 import { advanceSwing, clearContact } from './enemy_contact.js';
-import { POUND, DESPERATION, tickSpecialCooldown, cancelSpecial, playerWatches, noUsableGlowLight, stepPound, stepDesperation, glowGaitFrame, poundPose } from './enemy_specials.js';
+import { POUND, DESPERATION, tickSpecialCooldown, cancelSpecial, playerWatches, noUsableGlowLight, stepPound, stepDesperation, glowGaitFrame, poundPose, glowLashFrame, glowSpriteScale } from './enemy_specials.js';
 // ===== CYGNUS — LIVE 8D ENEMY SYSTEM (E1-E4) =====
 // Renders Blender-generated 8-direction enemy sprite sheets (N, NE, E, SE, S, SW, W, NW)
 // across maps defined in MAP_ENEMIES, with lazy per-map sheet loading, <=12 active cap,
@@ -248,7 +248,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           }
           rows.push(row);
         }
-        pack.frames[ak] = { rows, fps: s.fps, cols: s.cols };
+        pack.frames[ak] = { rows, fps: s.fps, cols: s.cols, cw:fw, ch:fh };
         settled();
       };
       img.onerror = settled;
@@ -972,10 +972,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               const before=Math.hypot(P.x-a.x,P.z-a.z);
               const speed=DESPERATION.speed*Math.max(.1,obsHaste);
               if(before>prof.attackRange)step(a,P.x,P.z,speed,Math.min(dt,Math.max(0,(before-prof.attackRange)/speed)),ctx,stepOpts);
-              anim='walk';
+              anim=pack.frames.run?'run':'walk';
               if(!reduced&&dt>0&&Math.hypot(a.x-fromX,a.z-fromZ)>.06)attackEffects.rush(a,ctx.elev?.(a.x,a.z)||0,dt,env.wet);
-            }else if(m.phase==='slice')anim='attack_primary';
-            else if(m.phase==='recovery')anim='idle';
+            }else if(m.phase==='slice')anim=pack.frames.lash?'lash':'attack_primary';
+            else if(m.phase==='recovery')anim=pack.frames.lash?'lash':'idle';
             else anim='special';
           } else if (sl==='cancel') {anim='special';}
           else if (tr.alert === 'notice') {
@@ -995,7 +995,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               if(dist>standOff){
                 const sp=(desperate?DESPERATION.chaseSpeed:prof.chaseSpeed)*(obsMood==='calm'?.55:obsHaste);
                 step(a,tr.targetX,tr.targetZ,sp,Math.min(dt,Math.max(0,(dist-standOff)/Math.max(.1,sp))),ctx,stepOpts);
-                anim='walk';
+                anim=desperate&&pack.frames.run?'run':'walk';
               } else if(desperate)anim='special';
             }
           } else if (tr.alert === 'search') {
@@ -1400,6 +1400,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       }
       if(a.kind==='glowbub'&&walking)fi=glowGaitFrame(a,Math.hypot(a.x-fromX,a.z-fromZ),dt,clip);
       if(a.specialMove?.kind==='pound'&&clipKey==='attack_primary')fi=Math.min(row.length-1,poundPose(a.specialMove,reduced).frame);
+      if(a.kind==='glowbub'&&clipKey==='lash')fi=glowLashFrame(a.specialMove,row.length);
       if(a.specialMove?.kind==='desperate'&&clipKey==='attack_primary')fi=Math.min(row.length-1,Math.floor((1-a.specialMove.left/DESPERATION.slice)*row.length));
       if (a.jaw) a.jaw.visible = false;
       if (a.kind === 'jawie' && clipKey.startsWith('attack')) {
@@ -1463,6 +1464,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         a.mesh.scale.set((a.variant ? 1.16 : 1) + .38*swell - .38*growth+crouch*.5,
           (a.variant ? .87 : 1) + .12*swell - .65*growth-crouch,1);
         yOffset += (a.mesh.scale.y-1)*a.h*.5;
+      }
+      if(a.kind==='glowbub'){
+        const scale=glowSpriteScale(clip);
+        a.mesh.scale.x*=scale.x;a.mesh.scale.y*=scale.y;
       }
       a.mesh.position.set(a.x, elev + a.h * 0.5 + yOffset, a.z);
       if (ctx.quat) a.mesh.quaternion.copy(ctx.quat);
