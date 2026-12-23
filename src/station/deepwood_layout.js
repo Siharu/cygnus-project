@@ -41,6 +41,10 @@ export function dwElevation(x,z){
  y+=(.40*Math.sin(x*.21+z*.3)+.3*Math.cos(z*.13-x*.29))*smooth(2.5,8,d);
  // Long, walkable ascent; rock basin drops away after the last natural lip.
  y+=22*smooth(-140,-240,z)-37*smooth(-247,-272,z)+22*smooth(-390,-435,z);
+ // Actual shallow rock ribs and weathered hummocks on the rising plateau.
+ // Keep the central walkable route gently undulating, with stronger relief off-trail.
+ const rocky=smooth(-185,-226,z),edge=smooth(1.7,5.5,d);
+ y+=rocky*(.11+.24*edge)*(Math.sin(x*.61+z*.24)+.58*Math.cos(z*.52-x*.21));
  const lake=dwLakeDistance(x,z);
  if(lake<3.8)y=DW_LAKE.y+Math.min(1.6,lake*.25)-1.3*(1-smooth(-8,0,lake));
  return y;
@@ -66,11 +70,31 @@ export function dwCameraHeading(x,z){
  if(q.path.id==='balance')return Math.atan2(-q.dx,-q.dz);
  return Math.atan2(-q.dx,-q.dz)*.65;
 }
-export function deepwoodThought(flags={}){
- const first="I thought this was supposed to be a small island in the Pacific. Look at the size of this place. What the hell is happening?";
- const last="Ha… If the world hadn't gone to hell, this would've been a great vacation.";
- if(flags.cityVisited||flags.beyond)return first+" An entire city. The operators are missing, yet they're talking like they're still here. WNCORE doesn't know a thing, and there are all these different Husk running around. "+last;
- return first+" "+last;
+// Independent evidence clauses; reaching Overlook only earns a skyline, not
+// a city visit, a pursuit, a report, or the later local radio acknowledgement.
+export function deepwoodThoughtParts(flags={}){
+ const parts=[{id:'vista',text:"I thought this was supposed to be a small island in the Pacific. Look at the size of this place. What the hell is happening?"}];
+ if(flags.cityVisited||flags.beyond)parts.push({id:'skyline',text:'An entire city.'});
+ if(flags.cityCall&&(flags.erinaReacted||flags.receiverChecked||flags.signalTraced))
+   parts.push({id:'voice',text:"The operators are missing, yet they're talking like they're still here."});
+ if(flags.cityCall)parts.push({id:'hq',text:"WNCORE's survey doesn't show the city."});
+ if(flags.chase&&flags.escaped)parts.push({id:'pursuit',text:flags.treeLine?'That pack of Husks. They stopped at the trees.':'That pack of Husks in the city.'});
+ parts.push({id:'vacation',text:"Ha… If the world hadn't gone to hell, this would've been a great vacation."});
+ return parts;
+}
+export function deepwoodThought(flags={}){return deepwoodThoughtParts(flags).map(p=>p.text).join(' ');}
+export function nextDeepwoodThought(state){
+ const f=state.flags,parts=deepwoodThoughtParts(f);
+ // Legacy saves cannot unhear a previously generated line. Preserve the note
+ // and suppress all still-known clauses, but allow legitimately new thoughts.
+ const old=Array.isArray(f.deepwoodThoughtParts)?f.deepwoodThoughtParts
+   : f.deepwoodThoughtStage>=2 ? parts.map(p=>p.id)
+     : f.deepwoodThoughtStage===1 ? ['vista','vacation'] : [];
+ const unseen=parts.filter(p=>!old.includes(p.id));
+ if(!unseen.length)return Array.isArray(f.deepwoodThoughtParts)?null:{parts:old,id:null,text:null};
+ return {parts:[...new Set([...old,...unseen.map(p=>p.id)])],
+   id:old.length?'deepwood-vista-'+unseen.map(p=>p.id).join('-'):'deepwood-vista',
+   text:unseen.map(p=>p.text).join(' ')};
 }
 
 // The route network shares exact nodes at its junctions. Dijkstra keeps the

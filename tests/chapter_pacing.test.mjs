@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {streetCue, afterCorner, TREE_LINE} from '../src/station/story/pace.js';
 import {createStory, createSaves} from '../src/station/story/core.js';
-import {chapterTerminal, traceSignal, careMenu, recordPursuit} from '../src/station/story/chapter.js';
+import {chapterTerminal, traceSignal, careMenu, recordPursuit, erinaReaction, returnCareReady} from '../src/station/story/chapter.js';
 import {guide} from '../src/station/story/guide.js';
 import {pursuitSpeed} from '../src/station/pursuit.js';
 
@@ -103,6 +103,7 @@ for(const reverse of [false,true])test('station to local signal with interrupted
   }
   s.receive('erina');s.reply('erina','where',true);s.tick(2);s.tick(8);
   s.S.msgs.find(m=>m.id==='erina_where').read=true;
+  assert.equal(erinaReaction(s),'Huh…');
   for(const id of ['op-control','op-equipment']){
     assert.ok(traceSignal(s,api,id,()=>{})); next();s=reload(s);
   }

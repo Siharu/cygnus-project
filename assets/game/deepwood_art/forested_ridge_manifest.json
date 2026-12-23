@@ -1,0 +1,42 @@
+{
+  "source": "Existing Cygnus native painted rock and foliage only, with native Deepwood moss ground tile",
+  "files": [
+    {
+      "file": "mountain_forested_ridge_0.png",
+      "dimensions": [
+        1024,
+        299
+      ],
+      "anchor": "bottom-center"
+    },
+    {
+      "file": "mountain_forested_ridge_1.png",
+      "dimensions": [
+        1024,
+        299
+      ],
+      "anchor": "bottom-center"
+    },
+    {
+      "file": "mountain_forested_ridge_2.png",
+      "dimensions": [
+        1024,
+        292
+      ],
+      "anchor": "bottom-center"
+    }
+  ],
+  "source_files": [
+    "fol_banyan_tree.png",
+    "fol_dense_bush.png",
+    "fol_low_wide_bush.png",
+    "fol_round_canopy_tree.png",
+    "fol_slim_canopy_tree.png",
+    "fol_wide_branching_tree.png",
+    "rok_03.png",
+    "rok_05.png",
+    "rok_14.png",
+    "rok_23.png"
+  ],
+  "use": "Distant layered forest-covered rolling landform, not foreground tree asset"
+}

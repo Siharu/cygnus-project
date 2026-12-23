@@ -37,7 +37,7 @@ test('room objectives follow the clue through both tower orders and the return t
       s.flag(tower);
     }
     for(const k of ['survey','relayChecked','mapSeen','beyond','encounter','escaped','cityCall'])s.flag(k);
-    assert.equal(guide(s.S,room('shed')).target.prop,'Iron crowbar');
+    assert.equal(guide(s.S,room('shed')).title,'Personal · Catch your breath');
   }
 });
 

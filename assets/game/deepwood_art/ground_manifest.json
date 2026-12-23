@@ -1,0 +1,15 @@
+{
+  "source": "Original painted soil/grass/branch and root assets, new pixel leaf sprites",
+  "size": [
+    512,
+    512
+  ],
+  "textures": [
+    "dw_floor_loam",
+    "dw_floor_moss",
+    "dw_floor_trail",
+    "dw_floor_grass",
+    "dw_floor_rock"
+  ],
+  "additional_source": "Existing native grass, soil, moss and rocks; overhead cutouts and authored blended materials"
+}

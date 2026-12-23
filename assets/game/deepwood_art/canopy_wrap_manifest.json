@@ -1,0 +1,25 @@
+{
+  "source": "Original Cygnus foliage sprites, opaque native leaf interiors; nearest native patch quilting and short overlap seam repair",
+  "sources": [
+    "fol_banyan_tree.png",
+    "fol_round_canopy_tree.png",
+    "fol_wide_branching_tree.png",
+    "fol_slim_canopy_tree.png",
+    "fol_dense_bush.png",
+    "fol_low_wide_bush.png"
+  ],
+  "textures": [
+    "deepwood_canopy_wrap_0.png",
+    "deepwood_canopy_wrap_1.png",
+    "deepwood_canopy_wrap_2.png"
+  ],
+  "size": [
+    512,
+    512
+  ],
+  "native_patch_size": [
+    48,
+    48
+  ],
+  "candidate_count": 591
+}

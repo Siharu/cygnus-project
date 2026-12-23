@@ -1,4 +1,4 @@
-import { traceAction, traceSignal } from '../src/station/story/chapter.js';
+import { traceAction, traceSignal, erinaReaction } from '../src/station/story/chapter.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStory, migrate } from '../src/station/story/core.js';
@@ -58,15 +58,14 @@ test('save labels reflect pet care and local radio progress even once numbered o
   s.S.taken.push('tool:crowbar');
   assert.ok(OBJECTIVES.every(o => o.id in s.S.done));
   assert.ok(s.sendBimoExpedition('meadow', 15).ok);
-  assert.equal(guide(s.S, outside).target.pal, 'Shu');
+  assert.match(guide(s.S, outside).text,/Shu/);
+  assert.equal(guide(s.S, outside).target,null);
   s.flag('checkedShu');
   s = reload(s);
-  assert.match(saveObjective(s.S, OBJECTIVES), /Bimo/);
+  assert.equal(saveObjective(s.S, OBJECTIVES), 'Station network');
   assert.equal(guide(s.S, outside).target, null);
   s.completeBimoExpedition();
-  assert.equal(guide(s.S, outside).target.pal, 'Bimo');
-  assert.ok(guide(s.S, { map: 2, room: -1 }).target.door);
-  s.flag('checkedBimo');
+  assert.equal(saveObjective(s.S, OBJECTIVES), 'Station network');
   s.receive('erina');
   assert.equal(guide(s.S, outside).target.tool, 'log');
   s.reply('erina', 'where', true);
@@ -77,6 +76,8 @@ test('save labels reflect pet care and local radio progress even once numbered o
   assert.equal(saveObjective(s.S, OBJECTIVES), 'Incoming reply');
   assert.equal(traceAction(s.S,'op-control'),null);
   s.S.msgs.find(m => m.id === 'erina_where').read = true;
+  assert.equal(traceAction(s.S,'op-control'),null);
+  assert.equal(erinaReaction(s),'Huh…');
   assert.equal(saveObjective(s.S, OBJECTIVES), 'Locate the transmission source');
   let commit, edits = 0;
   const api = {sfx(){},say(){},prompt(title,text,label,action){commit=action;}};

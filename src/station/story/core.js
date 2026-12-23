@@ -210,6 +210,50 @@ export function ensureV4(s) {
   return s;
 }
 
+// Preserve what the report actually attached, not what Drifter learns later.
+export function reportEvidence(S, message) {
+  if (message?.evidence && ['none','unverified','skyline','visited'].includes(message.evidence.city)) return message.evidence;
+  const attached = (message?.attach || []).map(id => S.notes.find(n => n.id === id)).filter(Boolean);
+  const city = attached.filter(n => n.location === 'city');
+  // A certainty label alone is not a firsthand visit. Only actual game
+  // observations with original eyewitness provenance can establish presence.
+  // A corroborated, remote, Bimo, HQ or user hypothesis stays provisional.
+  const direct = n => n.source==='My own observation' &&
+    ['observed','field-verified'].includes(n.status) &&
+    /^(city|figure|sight-figure|husk-tree-line|husk-.+|ex-.+)$/.test(n.id) &&
+    (!Number.isFinite(message?.created)||!Number.isFinite(n.received)||n.received<=message.created);
+  const visits = city.some(direct) || (message?.type==='cityCall' && (message?.callContext || /^Modern city in ruins\./.test(message?.observation||'')));
+  return { city: visits ? 'visited' : city.some(n=>n.id==='sighting') ? 'skyline' : city.length ? 'unverified' : !attached.length && message?.location==='city' ? 'unverified' : 'none', base: attached.some(n => n.id === 'army-base-sighting') };
+}
+const sentReport = m => m.dir === 'out' && ['Sent','Acknowledged','Replied'].includes(m.state);
+export function priorReportKnowledge(S, before = Infinity, exclude = null) {
+  const out = {city:'none',base:false};
+  const rank = {none:0,unverified:1,skyline:2,visited:3};
+  for (const m of S.msgs || []) {
+    const sentAt=Number.isFinite(m.sentAt)?m.sentAt:S.notes.find(n=>n.id==='tx-'+m.id)?.received;
+    if (!sentReport(m) || m.id === exclude || m.type === 'reply' ||
+        (Number.isFinite(before) && (!Number.isFinite(sentAt)||sentAt>before))) continue;
+    const evidence = reportEvidence(S,m);
+    if (rank[evidence.city] > rank[out.city]) out.city = evidence.city;
+    out.base ||= evidence.base;
+  }
+  return out;
+}
+export function mysteryThreads(id) {
+  const key = String(id).replace(/^msg-/,'').split('#')[0];
+  if (/^(hq_three|hq_missing(?:_.*)?|erina(?:_.*)?|survey)$/.test(key)) return ['m1'];
+  if (/^(cityCall|wn_city_.*|wn_skyline(?:_known)?|wn_base(?:_known)?|hq_city|hq_region(?:_.*)?)$/.test(key)) return ['m2'];
+  return [];
+}
+export function readableEvidence(S,n) {
+  if (!n.id.startsWith('msg-')) return true;
+  const id = n.id.slice(4);
+  return !!(S.msgs.find(m=>m.id===id)?.read || S.read?.['m:'+id]);
+}
+export function mysteryEvidence(S, mystery) {
+  return S.notes.filter(n => readableEvidence(S,n) && [...(n.threads || []), ...mysteryThreads(n.id)].includes(mystery));
+}
+
 export function createStory(state = fresh(), on = () => {}) {
   let S = ensureV4(ensureV3(state));
   const emit = (name, data) => on(name, data);
@@ -407,14 +451,15 @@ export function createStory(state = fresh(), on = () => {}) {
     const [base, uid] = String(arg).split('#'), d = MESSAGES[base]; if (!d) return;
     const key = !S.msgs.some(m => m.id === base) ? base : uid ? base + '#' + uid : null;
     if (!key) return;
-    S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false });
-    record({ id: 'msg-' + key, cat: 'Reports', title: d.title, text: d.body, source: d.from, status: 'reported', disposition: 'sent', threads: key === 'hq_three' ? ['m1'] : /city|region/.test(key) ? ['m2'] : [] });
+    S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false, ...(S.flags.chapterOne&&base==='hq_missing'?{handoverVersion:2}:{}) });
+    record({ id: 'msg-' + key, cat: 'Reports', title: d.title, text: d.body, source: d.from, status: 'reported', disposition: 'sent', threads: mysteryThreads(key) });
     if (base === 'silence_spot') after(SILENCE_ANSWER_SEC, 'noans', key);   // 10.8D: no answer -> "Noted. Waiting."
     if (d.next) after(6, 'in', d.next + '#' + (uid || key));   // a second desk follows on its own (spec 10.3: Ilyas asks Sen, Sen answers)
     emit('message', key);
   }
   function draft(m) {
     const d = Object.assign({ id: 'out' + (++S.seq), dir: 'out', type: 'discovery', title: 'Field report', location: null, observation: '', source: 'Player observation', status: 'observed', attach: [], request: '', state: 'Draft', created: S.play, replyTo: null }, m);
+    if (S.flags.chapterOne && d.type !== 'reply') d.evidence = reportEvidence(S,d);
     S.msgs.push(d); emit('draft', d); return d;
   }
   function after(sec, kind, arg) { S.timers.push({ at: S.play + sec, kind, arg }); }
@@ -444,10 +489,13 @@ export function createStory(state = fresh(), on = () => {}) {
     if (m.husk) { ks.push('husk'); if (m.husk.where) ks.push('husk:' + m.husk.where); if (m.husk.where === 'city') ks.push('weird'); }
     else if (m.wnKey) ks.push('note:' + (S.notes.find(n => n.id === m.noteId)?.kind || 'note'));
     else if (isCityReport(m)) ks.push('city', 'weird');
+    if (S.flags.chapterOne && reportEvidence(S,m).base) ks.push('base','weird');
     for (const k of ks) S.reported[k] = true;
     syncThreads(); forumCheck();
   }
   function onSent(m) {
+    const past = S.flags.chapterOne ? priorReportKnowledge(S,S.play,m.id) : {};
+    if(S.flags.chapterOne && m.type==='cityCall' && !m.callPrior) m.callPrior=past;
     m.state = 'Sent'; m.sentAt = S.play;
     record({ id: 'tx-' + m.id, cat: 'Transmissions', title: m.title, text: m.observation, source: 'My transmission', status: m.status, disposition: 'sent' });
     const busy = S.msgs.filter(o => o.dir === 'out' && o !== m && ['Queued', 'Transmitting'].includes(o.state)).length >= BUSY_QUEUE;   // spec 10.7
@@ -458,14 +506,30 @@ export function createStory(state = fresh(), on = () => {}) {
       flag(m.type + 'Sent');
       after(2, 'ack', m.id);
     }
+    else if (S.flags.chapterOne && m.type !== 'reply' && !m.husk && reportEvidence(S,m).city === 'skyline') {
+      after(4,'ack',m.id); after(6+lag,'in',(past.city==='visited'||past.city==='skyline'||S.flags.cityCallSent?'wn_skyline_known#':'wn_skyline#')+m.id);
+      if (reportEvidence(S,m).base) after(14+lag,'in',(past.base?'wn_base_known#':'wn_base#')+m.id);
+    }
+    else if (S.flags.chapterOne && m.type !== 'reply' && !m.husk && reportEvidence(S,m).city === 'unverified' && isCityReport(m)) {
+      after(4,'ack',m.id);after(6+lag,'in','wn_city_unverified#'+m.id);
+      if(reportEvidence(S,m).base)after(14+lag,'in',(past.base?'wn_base_known#':'wn_base#')+m.id);
+    }
+    else if (S.flags.chapterOne && m.type !== 'reply' && !m.husk && reportEvidence(S,m).base && reportEvidence(S,m).city === 'none') {
+      after(4,'ack',m.id); after(6+lag,'in',(past.base?'wn_base_known#':'wn_base#')+m.id);
+    }
     else if (m.wnKey) { after(6, 'ack', m.id); after(8 + lag, 'in', m.wnKey + '#' + m.id); }   // a single note sent on its own is not the city field report
     else if (m.husk) { after(6, 'ack', m.id); after(8 + lag, 'in', (night ? 'husk_night' : 'husk_q_' + m.husk.rule) + '#' + m.id); }   // exactly one follow-up
     else if (m.type !== 'reply' && (isCityReport(m) || isBareCity(m))) {
       // spec 10.3: Ilyas answers the observation line first, then files it (with a record) or will not (bare)
       const bare = !isCityReport(m);
       if (!bare && !S.flags.chapterOne) flag('fieldReport');
-      after(4, 'ack', m.id); after(6 + lag, 'in', 'wn_city_obs' + (m.obsKey >= 0 && m.obsKey <= 3 ? m.obsKey : 0) + '#' + m.id);
-      after(14 + lag, 'in', (bare ? 'wn_city_bare#' : 'wn_city_with#') + m.id);
+      after(4, 'ack', m.id);
+      const verified=S.flags.chapterOne && reportEvidence(S,m).city==='visited';
+      const already=verified&&(S.flags.cityCallSent||S.flags.cityCall||past.city==='visited');
+      const firstConfirmation=verified&&!already&&past.city&&past.city!=='none';
+      after(6+lag,'in',(already?'wn_city_known':firstConfirmation?'wn_city_confirm':S.flags.chapterOne&&!verified?'wn_city_unverified':'wn_city_obs'+(m.obsKey>=0&&m.obsKey<=3?m.obsKey:0))+'#'+m.id);
+      if(!already)after(14+lag,'in',(bare?'wn_city_bare#':'wn_city_with#')+m.id);
+      if(S.flags.chapterOne && reportEvidence(S,m).base) after(18+lag,'in',(past.base?'wn_base_known#':'wn_base#')+m.id);
     }
     else {
       after(6, 'ack', m.id);
@@ -516,7 +580,7 @@ export function createStory(state = fresh(), on = () => {}) {
       else if (t.kind === 'in') {
         receive(t.arg);
         const [base, uid] = String(t.arg).split('#');
-        if (base === 'wn_city_with' || base === 'wn_city_bare') { const o = S.msgs.find(o => o.id === uid && o.dir === 'out'); if (o) o.state = 'Replied'; }
+        if (['wn_city_with','wn_city_bare','wn_city_unverified','wn_city_confirm','wn_city_known','wn_skyline','wn_skyline_known','wn_base','wn_base_known'].includes(base)) { const o = S.msgs.find(o => o.id === uid && o.dir === 'out'); if (o) o.state = 'Replied'; }
         offerTalk(base);
       }
       else if (t.kind === 'noans') { const q = S.msgs.find(o => o.id === t.arg); if (q && !q.answered) receive('silence_spot_noanswer'); }
@@ -527,7 +591,7 @@ export function createStory(state = fresh(), on = () => {}) {
   }
 
   scheduleForum();
-  return { get S() { return S; }, load(s) { S = ensureV4(ensureV3(s)); syncThreads(); sync(); }, book: () => bookState(S), noteSubject, encore, decide, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync, huskReport, track, terminalVisit, hold, style: () => reportingStyle(S), threads: () => S.threads };
+  return { get S() { return S; }, priorKnowledge:(before,exclude)=>priorReportKnowledge(S,before,exclude), load(s) { S = ensureV4(ensureV3(s)); syncThreads(); sync(); }, book: () => bookState(S), noteSubject, encore, decide, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync, huskReport, track, terminalVisit, hold, style: () => reportingStyle(S), threads: () => S.threads };
 }
 
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------
@@ -567,7 +631,7 @@ export function migrate(s) {
     // notes. Keep the discovery, but remove that forecast from old saves.
     const legacyForage=/^forage-silvan_(berries|fruit|mushrooms)$/.test(id)&&/^A small harvest here in Silvan\. Leave the rest to regrow; return after \d+ days\./.test(n.text||'');
     const text=legacyForage?'A small harvest here in Silvan. Not much ripe today.'+(id.endsWith('mushrooms')?' These need cooking first.':''):n.text;
-    return { ...n, kind, ...(legacyForage?{text}:{}),
+    return { ...n, kind, threads:[...new Set([...(n.threads||[]), ...mysteryThreads(id)])], ...(legacyForage?{text}:{}),
       disposition: DISPOSITIONS.includes(n.disposition) ? n.disposition : /^(msg-|tx-|radio-)/.test(id) ? 'sent' : null,
       pages: Number.isFinite(n.pages) && n.pages > 0 ? n.pages : pageCost({ kind }) };
   });

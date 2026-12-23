@@ -1,4 +1,4 @@
-import { traceStep } from './chapter.js';
+import { traceStep, returnCareReady } from './chapter.js';
 // ===== STORY GUIDE — what to do right now, what is unlocked, which questions are open.
 // Pure functions of the story state (tested with node). game.js turns `target` into a marker in the world.
 
@@ -76,11 +76,11 @@ export function guide(S, where) {
         return step('Survive', 'Run back up the avenue to the trees.', {map:2,room:-1,treeLine:true});
       if (!f.escaped && where.map !== 0) return step('Survive', 'Climb the rope back to the overlook.', DOOR);
       if (!f.cityCall) return step('Report back to WNCORE', 'Write the city report at the tower terminal.', TERMINAL);
-      if (!S.taken.includes('tool:crowbar')) return step('Find a weapon', 'Check the utility shed for a crowbar.', where.building === 'shed' ? inside('shed','Iron crowbar') : spot(0,...PENS.Bimo.door));
-      if (f.checkedBimo && f.checkedShu) {
+      if (returnCareReady(S) || msg('erina') || msg('erina_where')) {
         const call = msg('erina'), answer = msg('erina_where');
         if (answer?.read) {
           const stage = traceStep(S);
+          if(!stage)return step('Local channel','Take a moment.');
           if (stage === 'complete') return step('Chapter 1 complete', 'Erina’s line is open. Explore or return to the cottage.');
           const equipment = stage === 'op-equipment';
           return step(equipment ? 'Check the sign-in log' : 'Locate the transmission source',
@@ -89,14 +89,13 @@ export function guide(S, where) {
         }
         if (answer) return step('Incoming reply', 'Read Erina’s reply in the Logbook under Radio.', { tool: 'log' });
         if (call?.answered) return replyProgress(S, 'erina', 'Erina');
+        if(call&&where.map!==0)return step('Local channel','Return to the station to answer Erina.',DOOR);
         if (!call) return step('Station network', 'A carrier comes through on the local channel.');
         return step('Station network', 'Answer Erina in the Logbook under Radio.', { tool: 'log' });
       }
-      const title = 'Personal · Check on Bimo and Shu';
+      const title = 'Personal · Catch your breath';
       if (where.map !== 0) return step(title, 'Return to the station grounds.', DOOR);
-      if (S.bimoExp && f.checkedShu) return step(title, 'Bimo is out scouting. Wait for him to return.');
-      const pal = !f.checkedBimo && !S.bimoExp ? 'Bimo' : 'Shu';
-      return step(title, ['Inspect ', 'Feed ', 'Comfort '][f['care'+pal] || 0] + pal + '.', { pal });
+      return step(title,S.bimoExp?'You can check on Shu while Bimo is out, or take a moment.':'You can check on Bimo and Shu, or take a moment at the station.');
     }
   }
   if (!('OP-00' in d)) return step('Check the relay station', 'Nobody has come out to meet the helicopter.', DOOR);

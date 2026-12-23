@@ -200,7 +200,7 @@ test('station and city calls persist through interruption and close only on ackn
 });
 
 test('solo chapter leads through both animal checks to Erina’s local transmission', async () => {
-  const { careMenu } = await import(url(read('chapter.js')));
+  const { careMenu, erinaReaction, returnCareReady } = await import(url(read('chapter.js')));
   const s = core.createStory();
   s.flag('chapterOne');
   toChoice(s);
@@ -211,13 +211,14 @@ test('solo chapter leads through both animal checks to Erina’s local transmiss
   const answer = s.S.msgs.find(m => m.id.startsWith('hq_missing_'));
   assert.ok(answer);
   answer.read = true;
-  s.S.taken.push('tool:crowbar');
   const objective = () => G.guide(s.S, { map:0, room:0 });
   assert.ok(!s.S.flags.chosen);
+  assert.match(objective().text,/check on Bimo and Shu/i);
+  assert.equal(returnCareReady(s.S),false);
   for (const name of ['Bimo','Shu']) {
-    for (const verb of ['Inspect','Feed','Comfort']) {
-      assert.equal(objective().text, verb + ' ' + name + '.');
+    for (let i=0;i<3;i++) {
       careMenu(s, { sfx(){}, toast(){} }, name, () => {}).actions[0][1]();
+      assert.ok(returnCareReady(s.S));
     }
     assert.ok(s.S.flags['checked' + name]);
   }
@@ -228,6 +229,7 @@ test('solo chapter leads through both animal checks to Erina’s local transmiss
   const reply = s.S.msgs.find(m => m.id === 'erina_where');
   assert.match(reply.body, /waiting for you/);
   reply.read = true;
+  assert.equal(erinaReaction(s),'Huh…');
   assert.equal(objective().title, 'Locate the transmission source');
 });
 

@@ -1,0 +1,21 @@
+{
+  "source": "Original native painted Cygnus foliage trunk pixels",
+  "source_sprites": [
+    "fol_banyan_tree.png",
+    "fol_wide_branching_tree.png",
+    "fol_slim_canopy_tree.png",
+    "fol_round_canopy_tree.png",
+    "fol_young_tree.png"
+  ],
+  "technique": "Native bark pixel patches, local longitudinal value groups, 24-color native color ramp and exact toroidal seam, opaque RGB on solid 3D geometry",
+  "size": [
+    128,
+    256
+  ],
+  "palette_colors": 24,
+  "textures": [
+    "deepwood_bark_wrap_0.png",
+    "deepwood_bark_wrap_1.png",
+    "deepwood_bark_wrap_2.png"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "files": [
+    "deepwood_karst_wrap_0.png",
+    "deepwood_karst_wrap_1.png",
+    "deepwood_karst_wrap_2.png"
+  ],
+  "size": [
+    768,
+    1024
+  ],
+  "source": [
+    "rok_03.png",
+    "rok_23.png",
+    "rok_02.png",
+    "rok_04.png",
+    "rok_05.png",
+    "rok_14.png",
+    "rok_40.png",
+    "rok_41.png"
+  ],
+  "method": "opaque seamless vertically oriented side-face UV quilt from unscaled native painted rock/moss texels; darker native wall palette, broad irregular actual moss fields; RGB"
+}

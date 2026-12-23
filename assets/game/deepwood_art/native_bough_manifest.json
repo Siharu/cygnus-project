@@ -1,0 +1,53 @@
+{
+  "source": "Original Cygnus foliage pixels; no resizing or composite leaves",
+  "boughs": [
+    {
+      "file": "deepwood_native_bough_0.png",
+      "source": "fol_round_canopy_tree.png",
+      "crop": [
+        0,
+        0,
+        270,
+        262
+      ],
+      "width": 270,
+      "height": 262
+    },
+    {
+      "file": "deepwood_native_bough_1.png",
+      "source": "fol_wide_branching_tree.png",
+      "crop": [
+        0,
+        0,
+        315,
+        250
+      ],
+      "width": 315,
+      "height": 246
+    },
+    {
+      "file": "deepwood_native_bough_2.png",
+      "source": "fol_banyan_tree.png",
+      "crop": [
+        0,
+        0,
+        317,
+        249
+      ],
+      "width": 317,
+      "height": 240
+    },
+    {
+      "file": "deepwood_native_bough_3.png",
+      "source": "fol_young_tree.png",
+      "crop": [
+        0,
+        0,
+        195,
+        156
+      ],
+      "width": 194,
+      "height": 156
+    }
+  ]
+}

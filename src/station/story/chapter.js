@@ -4,7 +4,7 @@ const reports = {
   survey: [
     'Station perimeter search',
     'No sign of the crew. Two mugs were still warm when I checked the cottage. Two sets of tracks from the water tower to the ranger tower. The binoculars were trained on the ridge.',
-    ['WNCORE HQ', 'Two sets of tracks. That still leaves two people unaccounted for.'],
+    ['WNCORE HQ', 'Two sets of tracks. If those are theirs, we’re still missing the other two.'],
     ['WNCORE HQ', 'Run diagnostics on the racks. Keep the relay online and continue your original assignment.'],
     ['Drifter', 'Understood. I’ll check the racks.']
   ],
@@ -37,55 +37,88 @@ export function chapterDoor(f, id) {
   return f.bimoOut ? 'Where did Bimo go?' : 'I should check that barking first.';
 }
 
+function callLines(key, context, prior = {}) {
+  const [, , ...lines] = reports[key];
+  if (key === 'survey') {
+    const shared=context.legacyAcknowledged?'Two sets of tracks. That still leaves two people unaccounted for.':lines[0][1], extra=followUp[context.question];
+    if(context.legacyAcknowledged)lines[0]=['WNCORE HQ',shared];
+    if(extra) lines[0]=['WNCORE HQ',context.legacyAcknowledged?extra:extra+' '+shared];
+    return lines;
+  }
+  const cityLead = prior.city === 'visited'
+    ? 'That confirms your earlier city report. Our latest sheet still shows forest.'
+    : prior.city === 'skyline'
+      ? 'You made it down, then. Our latest sheet still shows forest.'
+      : prior.city === 'unverified' ? 'That confirms the buildings you reported. Our latest sheet still shows forest.'
+      : lines[0][1];
+  const baseLead=context.base
+    ? prior.base ? ' That compound you reported is still unmarked on our survey.'
+      : ' A military base, too? That isn’t marked either. The four operators explored the island. They never reported another base.'
+    : '';
+  lines[0]=['WNCORE HQ',context.legacyAcknowledged&&context.base || context.legacy&&context.base&&prior.city==='none'&&!prior.base ? 'A city and a military base? Neither is on our latest survey. The four operators explored the island. They never reported another base.' : cityLead+baseLead];
+  if(context.treeLine) lines[1]=['Drifter','I ran for my life. They followed me all the way to the trees. Every last one stopped there.'];
+  if(context.legacyAcknowledged&&!context.base)lines[0]=reports.cityCall[2];
+  if(context.legacy) return lines; // old saved cursors keep their original index and length
+  return [
+    lines[0],
+    ['Drifter',context.treeLine
+      ? 'They followed me to the trees and stopped. I saw someone. Could’ve been one of the crew. Can you send a team?'
+      : 'I barely got away. I saw someone. Could’ve been one of the crew. Can you send a team?'],
+    ['WNCORE HQ','I’ll put in the request. Most of our teams are still in Russia. I can’t promise anyone.'],
+    ['Drifter','What about the animals? A shepherd called Bimo and a cat. Shu, I think.'],
+    ['WNCORE HQ','No animals on the register. Hang on… This station does order pet food.'],
+    ['WNCORE HQ','We need that relay, 010. Until today we rated it the safest post outside HQ. Keep us updated.'],
+    ['Drifter','Understood.']
+  ];
+}
+
 export function chapterTerminal(story, api, mark, radio) {
   const { flags:f, msgs } = story.S;
   const key = f.wtower && f.wtch && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
   if (!key) return false;
-  const [title, report, ...lines] = reports[key];
-  let observation = key === 'cityCall' && f.streetDark
-    ? report.replace('Power still on.', 'Streetlights were out when I arrived.') : report;
+  const [title, report] = reports[key];
   const msg = msgs.find(m => m.type === key);
-  // A detour is evidence only after it was witnessed and included in this report.
-  // Read the saved attachment on resume, so discoveries made later cannot rewrite HQ's response.
+  // Save evidence and line shape with the outgoing transmission. Older pending
+  // calls keep their cursor length; never infer HQ knowledge from unsent drafts.
   const baseReported = key === 'cityCall' && (msg ? msg.attach?.includes('army-base-sighting') : f.baseSeen);
-  if (baseReported) {
-    observation += ' I also found an abandoned military base beyond the embankment. It is not on the station map.';
-    lines[0] = ['WNCORE HQ', 'A city and a military base? Neither is on our latest survey. The four operators explored the island. They never reported another base.'];
-  }
-  const question = msgs.find(m => m.id === 'hq_missing')?.answered;
-  if (key === 'survey' && followUp[question]) lines[0] = ['WNCORE HQ', followUp[question]];
-  if (key === 'cityCall' && f.treeLine)
-    lines[1] = ['Drifter', 'I ran for my life. They followed me all the way to the trees. Every last one stopped there.'];
+  const context = msg?.callContext || {
+    question: msgs.find(m => m.id === 'hq_missing')?.answered,
+    treeLine: !!f.treeLine, base: !!baseReported, streetDark: !!f.streetDark,
+    legacy: !!msg, legacyAcknowledged: !!msg && (f[key+'Line']||0)>0
+  };
+  let observation=key==='cityCall' && context.streetDark
+    ? report.replace('Power still on.', 'Streetlights were out when I reached the first street.') : report;
+  if(baseReported) observation += ' I also found an abandoned military base beyond the embankment. It is not on the station map.';
   if (!msg) {
     api.prompt(title, observation, 'Transmit to WNCORE', () => {
-      const draft = story.draft({ type:key, title, observation, location:key === 'survey' ? 'station' : 'city', attach:key === 'survey' ? [] : baseReported ? ['figure','army-base-sighting'] : ['figure'] });
-      story.transmit(draft.id, true);
+      if(story.S.msgs.some(m=>m.type===key)) return;
+      const attach = key==='survey' ? [] : ['figure', ...(baseReported?['army-base-sighting']:[])];
+      const draft=story.draft({type:key,title,observation,location:key==='survey'?'station':'city',attach,callContext:context});
+      story.transmit(draft.id,true);
       mark();
     });
-  } else if (!f[key + 'Sent']) api.toast('Transmitting…');
+  } else if (!f[key+'Sent']) api.toast('Transmitting…');
   else {
-    const cursor = key + 'Line';
-    // Older city calls included a private thought as their last line.
-    const index = Math.min(f[cursor] || 0, lines.length - 1);
+    // For older pending calls reconstruct only knowledge available before the
+    // saved transmission, and preserve any already acknowledged line count.
+    if(!msg.callContext) msg.callContext=context;
+    if(!msg.callPrior) msg.callPrior=story.priorKnowledge?.(msg.sentAt??msg.created??0,msg.id)||{};
+    if(!msg.callLines) {msg.callLines=callLines(key,context,msg.callPrior);mark();}
+    const lines=msg.callLines, cursor=key+'Line';
+    const index=Math.min(f[cursor]||0,lines.length-1);
     function advance(i) {
-      if (f[key] || i !== Math.min(f[cursor] || 0, lines.length - 1)) return;
-      if (i + 1 < lines.length) story.flag(cursor, i + 1);
+      if(f[key]||i!==Math.min(f[cursor]||0,lines.length-1))return;
+      if(i+1<lines.length) story.flag(cursor,i+1);
       else {
-        story.record({id:key, cat:'Reports', title, text:lines.map(l => l.join(' — ')).join('\n'), location:'station', source:'Radio'});
+        story.record({id:key,cat:'Reports',title,text:lines.map(l=>l.join(' — ')).join('\n'),location:'station',source:'Radio',threads:[key==='survey'?'m1':'m2']});
         story.flag(key);
-        if (key === 'cityCall') {
-          story.flag('fieldReport');
-          api.toast?.('They’re leaving me here.');
-        }
+        if(key==='cityCall'){story.flag('fieldReport');api.toast?.('They’re leaving me here.');}
       }
       mark();
     }
-    if (radio) return radio.open(msg.id, {lines, index, advance});
-    const [speaker, text] = lines[index];
-    api.prompt(speaker, text, index === lines.length - 1 ? 'Close' : 'Continue', () => {
-      advance(index);
-      if (!f[key]) chapterTerminal(story, api, mark);
-    });
+    if(radio)return radio.open(msg.id,{lines,index,advance});
+    const [speaker,text]=lines[index];
+    api.prompt(speaker,text,index===lines.length-1?'Close':'Continue',()=>{advance(index);if(!f[key])chapterTerminal(story,api,mark);});
   }
   return true;
 }
@@ -159,6 +192,7 @@ export function careMenu(story, api, name, mark) {
     if (f['checked'+name] || (f[key]||0)!==step) return;
     mark();
     if (step < 2) {
+      if(step===0) story.flag('inspected'+name);
       if(step===1) api.feedPal?.(name);
       story.flag(key, step + 1);
       api.sfx(step === 0 ? 'rustle' : 'click', .4);
@@ -167,6 +201,22 @@ export function careMenu(story, api, name, mark) {
     story.flag('checked' + name);
     api.toast(dog ? 'His breathing slows.' : 'She starts to purr.');
   }]]};
+}
+
+// A brief local return beat, not a chore checklist. One meaningful care
+// action can earn it earlier; otherwise free station time suffices.
+export const RETURN_GRACE_SECONDS=22;
+export function returnCareReady(state) {
+  const f=state.flags;
+  const inspected=name=>!!(f['inspected'+name]||f['checked'+name]||f['care'+name]>0);
+  return !!f.returnCareReady || (f.returnCareTime||0)>=RETURN_GRACE_SECONDS || inspected('Shu') || inspected('Bimo');
+}
+export function advanceReturnGrace(story,dt,localFree) {
+  const f=story.S.flags;
+  if(!f.chapterOne||!f.cityCall||!localFree||story.S.msgs.some(m=>m.id==='erina'))return false;
+  f.returnCareTime=Math.min(RETURN_GRACE_SECONDS,(f.returnCareTime||0)+Math.max(0,dt));
+  if(!returnCareReady(story.S))return false;
+  story.flag('returnCareReady');story.receive('erina');return true;
 }
 
 // A private, one-time reaction after reading Erina's reply. Never send it to HQ.
@@ -182,8 +232,7 @@ export function erinaReaction(story) {
 // standing beside the receiver, so resolve the action on use, not room entry.
 export function traceStep(state) {
   const f = state.flags;
-  if (!f.chapterOne || !f.cityCall || !f.checkedBimo || !f.checkedShu ||
-      !state.taken.includes('tool:crowbar') || !state.msgs.some(m => m.id === 'erina_where' && m.read)) return null;
+  if (!f.chapterOne || !f.cityCall || !state.msgs.some(m => m.id === 'erina_where' && m.read) || !(f.erinaReacted||f.receiverChecked||f.signalTraced)) return null;
   if (f.signalTraced) return 'complete';
   return f.receiverChecked ? 'op-equipment' : 'op-control';
 }
@@ -223,7 +272,7 @@ export function observeArmyBase(story) {
     ? 'Looks like an old military compound. Someone scraped the name off the sign. There is no mark on the station map.'
     : 'Looks like an old military compound. The name on the sign is worn away. I should compare this with the station map.';
   story.flag('baseSeen');
-  story.record({id:'army-base-sighting', cat:'Places', title:'Unmarked compound', text, threads:['m2']});
+  story.record({id:'army-base-sighting', cat:'Places', title:'Unmarked compound', text, location:'Abandoned military base', threads:['m2']});
   return text;
 }
 

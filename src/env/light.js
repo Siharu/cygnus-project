@@ -47,6 +47,10 @@ export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
 // The experimental landscape alone receives extra colour accents. Physical
 // key strength/geometry, weather response and cloud shadows remain shared.
 export const experimentDayGrade = map => map === 6 || map === 7;
+// Deepwood's painted world materials already respond to the actual sun,
+// moon and skylight. Do not duplicate that with display-space grading.
+// Depth-aware cloud transmission, mist, beams and optical bloom still apply.
+export const sceneOwnsLighting = map => map === 8;
 export function cloudOpticalDayWeight(env) {
   if (env?.key?.body !== 'sun' || env.events?.length) return 0;
   return smoothstep(.075,.32,env.sun?.dir?.y ?? env.key.dir?.y ?? 0) *
@@ -97,6 +101,18 @@ defocus*=1.-mix(nightSky,skyMask,.78);
 if(uPer>.5 && uHasDepth && uAir.x==2.){
   float depth=texture2D(uReceiverDepth,uv).r;
   defocus*=1.-.93*smoothstep(.997,.9988,depth)*smoothstep(.48,.66,u.y);
+}
+// Deepwood's perspective landscape is not an isometric tilt-shift miniature.
+// Use actual distance for focus: nearby out-of-focus foliage is allowed,
+// but a high limestone summit is not blurred merely because it is at the
+// top of the screen. Real atmospheric haze supplies distant depth.
+if(uNativeLighting>.5 && uPer>.5 && uHasDepth && uAir.x==2.){
+  float sceneDepth=texture2D(uReceiverDepth,uv).r;
+  vec4 at=uIV*vec4(uv*2.-1.,sceneDepth*2.-1.,1.);
+  float viewDist=length(at.xyz/max(at.w,.000001)-uCP);
+  defocus=kt>0.?((1.-smoothstep(1.6,4.8,viewDist))*.32
+        +smoothstep(135.,280.,viewDist)*.12):0.;
+  if(sceneDepth>=.999999)defocus=0.;
 }
 float radius=defocus*min(8.,kt*2.9)*(1.-.32*noon)*(u.y>focalY?.77:1.);
 vec3 c=vec3(0.),l=vec3(0.);
@@ -154,7 +170,7 @@ if (uAir.x > .5) {
   // allow a little warm spill around lamps using the existing bloom samples.
   float strength = room ? .38 : (uPer>.5 ? 1. : .73);
   film*=mix(vec3(1.),vec3(.88,.94,.99),noon*smoothstep(.16,.7,y));
-  c = mix(c,film,mix(strength,1.,noon)*(1.-keep*.92));
+  if(uNativeLighting<.5) c = mix(c,film,mix(strength,1.,noon)*(1.-keep*.92));
   if(room){
     float edge=smoothstep(.18,.69,length(u-.5));
     c*=1.-edge*(.13+.09*uAir.z)*(1.-keep);
@@ -267,7 +283,7 @@ if (uAir.x > .5) {
     vapor=mix(vapor,vec3(.99,.70,.42),uTwil*.76);
     c=mix(c,vapor,.42*glow*airLight);
   }
-  if(!room){
+  if(!room && uNativeLighting<.5){
     float leafLight=foliage*smoothstep(.24,.73,y)*uDay;
     // The previous broad daylight desaturation made lit crowns as flat
     // as shaded grass. Reduce that wash only on already bright foliage.
@@ -352,7 +368,7 @@ uniform vec4 uBeam, uAir;
 vec3 lampSample(vec3 rgb){
   return max(rgb-.28,0.)*(.1+.9*smoothstep(-.02,.1,rgb.r-rgb.b));
 }
-uniform float uCldOct, uHighSun, uMoonReach, uSunContrast, uCldOptics, uExperimentGrade;
+uniform float uCldOct, uHighSun, uMoonReach, uSunContrast, uCldOptics, uExperimentGrade, uNativeLighting;
 uniform vec2 uCldOrigin;
 
 ${GROUND_AIR_GLSL}
@@ -715,6 +731,7 @@ export function createLightSystem() {
       if (pu.uHighSun) pu.uHighSun.value = outd && !hang ? daylightAdaptation(env) : 0;
       if(pu.uSunContrast)pu.uSunContrast.value=outd&&!hang?state.gradeContrast:0;
       if(pu.uExperimentGrade)pu.uExperimentGrade.value=outd&&!hang&&experimentDayGrade(map)?1:0;
+      if(pu.uNativeLighting)pu.uNativeLighting.value=outd&&!hang&&sceneOwnsLighting(map)?1:0;
       if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
         Math.min(1,env.wx.mist+(moisture.state(map)?.climate.haze || 0)), env.wx.storm, env.wx.fog);
       if (pu.uBeam) pu.uBeam.value.set(0,0,0,0);

@@ -3,19 +3,27 @@
 import {DW_X,DW_Z,DW_BOUNDS,DW_PATHS,DW_LANDMARKS,DW_SPAWN,DW_EXIT,DW_LAKE,dwNearest,dwElevation,dwClampLocal,dwLakeDistance,dwCameraHeading,dwRand,dwRoutePoint} from './deepwood_layout.js';
 import {createSky,createSkyUniforms,syncSkyUniforms,SKY_GLSL} from './city_sea.js';
 import {createWaterMotion,WATER_MOTION_GLSL} from './water_motion.js';
-import {createCanopyShadowField,canopyLightState,CANOPY_SHADOW_GLSL} from './day_canopy_shadow.js';
+import {canopyLightState} from './day_canopy_shadow.js';
+import {createDeepwoodForestField} from './deepwood_atmosphere.js';
 import {moisture} from '../env/moisture.js';
-import {softGroundTexture} from './soft_ground.js';
+import {attachNativeDeepwoodArt,nativeCutoutTexture,paintedRelief} from './deepwood_native_art.js';
+import {createDeepwoodNaturalLighting} from './deepwood_natural_light.js';
+import {planDeepwoodUnderstory,DW_UNDERSTORY_KEYS} from './deepwood_understory.js';
+import {createDeepwoodGrassCarpet} from './deepwood_grass_carpet.js';
+import {planWildTreePlacement} from './deepwood_wild_trees.js';
+import {planDeepwoodFruit,attachDeepwoodFruit} from './deepwood_fruit.js';
+import {createDeepwoodWildlife} from './deepwood_wildlife.js';
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
+export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
  const R=dwRand(0xD00D824),rr=(a,b)=>lerp(a,b,R()),pick=a=>a[Math.floor(R()*a.length)];
  const wait=()=>new Promise(r=>setTimeout(r,0)),group=new T.Group();group.name='Deepwood / hidden Silvan';group.position.set(DW_X,0,DW_Z);group.visible=false;
- const tex=(im,repeat=false)=>{const t=new T.Texture(im);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(4,ren.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t;};
+ const tex=(im,repeat=false)=>{const t=new T.Texture(im);t.colorSpace=T.NoColorSpace;t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(4,ren.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t;};
  const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
- const soil=softGroundTexture(T,IM,'soil',ren);soil.colorSpace=T.SRGBColorSpace;
- const grass=tex(IM.tile_grass0,true);
+ const groundLoader=new T.TextureLoader(),groundBase=new URL('../../assets/game/deepwood_art/',import.meta.url);
+ const [loamImage,mossImage,trailImage,grassImage,rockImage]=await Promise.all(['dw_floor_loam','dw_floor_moss','dw_floor_trail','dw_floor_grass','dw_floor_rock'].map(k=>groundLoader.loadAsync(new URL(k+'.png',groundBase).href).then(t=>t.image)));
+ const soil=tex(trailImage,true),grass=tex(loamImage,true),moss=tex(mossImage,true),grassFloor=tex(grassImage,true),rockFloor=tex(rockImage,true);
  // Native rock sprite's weathered surface provides the mineral palette, not smooth polygon color.
  const rc=cvs(128,192),rx=rc.getContext('2d');rx.imageSmoothingEnabled=false;
  const rock=IM.rok_05;rx.drawImage(rock,rock.width*.30,rock.height*.19,rock.width*.24,rock.height*.31,0,0,128,192);
@@ -62,9 +70,9 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
   `);
  };
  stoneMat.customProgramCacheKey=()=> 'deepwood-moss-on-stone';
- const foliageMats=new Map(),folMat=k=>{if(!foliageMats.has(k))foliageMats.set(k,new T.MeshBasicMaterial({map:tex(IM[k]),side:T.DoubleSide,alphaTest:.46,color:0xffffff}));return foliageMats.get(k)};
+ const foliageMats=new Map(),folMat=k=>{if(!foliageMats.has(k))foliageMats.set(k,new T.MeshBasicMaterial({map:nativeCutoutTexture(T,ren,IM[k],{decontaminate:k.startsWith('fol_')}),side:T.DoubleSide,alphaTest:.46,color:0xffffff}));return foliageMats.get(k)};
  const skyU=createSkyUniforms(T),sky=createSky(T,skyU);sky.rotation.y=Math.PI;group.add(sky);
- const canopy=createCanopyShadowField(T,{x0:-105,z0:-275,x1:105,z1:45,width:512,height:768});
+ const canopy=createDeepwoodForestField(T,{x0:-125,z0:-285,x1:135,z1:45,width:768,height:960,elev:dwElevation});
  const trees=[],rockSites=[],foliage=[],limbs=[],trunks=[];
  const plane=new T.PlaneGeometry(1,1),dummy=new T.Object3D(),color=new T.Color();
  const shadeWeight={value:0},wet={value:0},localTime={value:0},cloudAmount={value:0},day={value:1},sunTA=new T.Vector3(0,1,0);
@@ -75,34 +83,8 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
   m.computeBoundingSphere();group.add(m);return m;
  }
  const flashLight={value:0},lightDir={value:new T.Vector3(.4,.8,.3)},leafWind={value:0};
- function deepwoodLight(mat,leaves=false,boost=1.0){
-   const old=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey;
-   mat.onBeforeCompile=sh=>{
-    old.call(mat,sh);
-    Object.assign(sh.uniforms,{uDWSceneDay:day,uDWSceneCloud:cloudAmount,uDWSceneFlash:flashLight,uDWKey:lightDir,uDWBoost:{value:boost},uDWLeafWind:leafWind,uDWLeafClock:localTime});
-    sh.vertexShader='varying vec3 vDWNorm;uniform float uDWLeafWind,uDWLeafClock;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      vec3 dwN=normal;
-      #ifdef USE_INSTANCING
-      mat3 dwIM=mat3(instanceMatrix);
-      dwN=dwIM*(dwN/vec3(dot(dwIM[0],dwIM[0]),dot(dwIM[1],dwIM[1]),dot(dwIM[2],dwIM[2])));
-      #endif
-      vDWNorm=normalize(mat3(modelMatrix)*dwN);
-      ${leaves?'transformed.x+=sin(uDWLeafClock*1.8+position.y*3.1+position.x*2.)*pow(clamp(position.y+.5,0.,1.),1.6)*uDWLeafWind*.017;':''}
-    `);
-    sh.fragmentShader='varying vec3 vDWNorm;uniform float uDWSceneDay,uDWSceneCloud,uDWSceneFlash,uDWBoost;uniform vec3 uDWKey;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 dwN=normalize(vDWNorm)*(gl_FrontFacing?1.:-1.);
-      float direct=${leaves?'abs(dot(dwN,normalize(uDWKey)))':'max(0.,dot(dwN,normalize(uDWKey)))'};
-      float cloudD=smoothstep(.3,.9,uDWSceneCloud);
-      float sunlight=mix(.15,${leaves?'1.08':'1.14'}+direct*(1.-cloudD)*.92,uDWSceneDay);
-      vec3 nightTint=mix(vec3(.65,.78,1.),vec3(1.),uDWSceneDay);
-      outgoingLight*=nightTint*(sunlight*uDWBoost+uDWSceneFlash*.9);
-      #include <opaque_fragment>
-    `);
-   };
-   mat.customProgramCacheKey=()=>oldKey.call(mat)+'|Deepwood-lit-'+leaves+boost;
- }
- deepwoodLight(barkMat,false,1.85);deepwoodLight(stoneMat,false,1.92);
- for(const m of canopyMats)deepwoodLight(m,true,1.84);
+ const naturalLight=createDeepwoodNaturalLighting(T,{skyU,canopy,shadeWeight,origin:[DW_X,DW_Z]});
+ function deepwoodLight(mat,leaves=false,boost=1.){naturalLight.bind(mat,{kind:leaves?'foliage':'rock',wind:leaves,receiveCanopy:true});}
  const occupied=(x,z,r)=>trees.some(t=>Math.hypot(x-t.x,z-t.z)<r+t.r+1.)||rockSites.some(t=>Math.hypot(x-t.x,z-t.z)<r+t.r+1.);
  const clear=(x,z,r)=>{const q=dwNearest(x,z);return q.d>q.path.width+r+1.2&&dwLakeDistance(x,z)>r+1.3;};
  const addTree=(x,z,h,r,type='giant')=>{
@@ -192,9 +174,9 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
  const trunkGeo=ringsGeo(9,13,f=>({r:1.2-.63*f+.32*Math.exp(-f*16),y:f-.5,x:Math.sin(f*4)*.09,z:Math.sin(f*5)*.06}),910,'trunk');
  // Winding order outward (DoubleSide prevents accidental dark back-face seams).
  barkMat.side=T.DoubleSide;stoneMat.side=T.DoubleSide;
- inst(trunkGeo,barkMat,trunks,'Ancient textured trunks');
- inst(new T.CylinderGeometry(.18,1,1,7),barkMat,limbs,'Buttress roots and overhead branches');
- for(let i=0;i<3;i++)inst(plane,canopyMats[i],foliage.filter(t=>t.k===i),'Layered native canopy '+i);
+ // Replaced with sprite-derived curved painted trunks below.
+ // Painted root silhouettes are part of the native trunk sprite.
+ // Painted canopies are attached below.
  // Scattered undergrowth in irregular patches, no evenly-spaced grass grid.
  const low=[];
  const lowKeys=['fol_fern_clump','fol_creeping_groundcover','fol_broadleaf_plant','fol_dense_bush','fol_low_wide_bush','fol_fallen_leafy_branch'];
@@ -218,9 +200,14 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
   if(dwLakeDistance(x,z)<-.1||Math.hypot(x-59,z+126)<4.5)continue;
   const k=i%3?'fol_marsh_reeds':'fol_cattails',h=rr(.55,1.2),im=IM[k];low.push({k,x,z,y:dwElevation(x,z)+h*.5-.07,sx:h*im.width/im.height,sy:h,sz:1,ry:rr(0,TAU)});
  }
- for(const key of [...lowKeys,'fol_marsh_reeds','fol_cattails']){const m=folMat(key);deepwoodLight(m,true,1.62);const list=low.filter(q=>q.k===key);inst(plane,m,list.flatMap(q=>[q,{...q,ry:q.ry+Math.PI/2}]),'Native understory '+key);}
- // Terrain rocks are dimensional weathered forms rather than giant billboard props.
+ const plantR=dwRand(0x6cacf1);
+ for(const key of [...new Set([...lowKeys,'fol_marsh_reeds','fol_cattails'])]){
+  const m=folMat(key);deepwoodLight(m,true,1.62);const list=low.filter(q=>q.k===key);
+  inst(plane,m,list.flatMap(q=>[q,{...q,ry:q.ry+Math.PI/2}]),'Native understory '+key);
+ }
+ // Existing collision layout, native painted rock forms.
  const stoneGeos=Array.from({length:5},(_,k)=>ringsGeo(10,15,f=>({r:(k===2?Math.max(.64*(1-f),Math.pow(Math.sin(Math.PI*clamp(f,.035,.97)),.62)):Math.pow(Math.sin(Math.PI*clamp(f,.06,.96)),.46))*(1+.12*Math.sin(f*9+k)),y:f,x:Math.sin(f*4+k)*.20,z:Math.cos(f*5+k)*.16}),771+k,'stone'));
+
  const stoneList=[[],[],[],[],[]];
  function stone(x,z,w,h,d,opts={}){
   const y=opts.y??dwElevation(x,z)-h*.1,idx=opts.idx??Math.floor(R()*5);
@@ -272,8 +259,7 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
   karst(x,z,rr(3.3,7.6),h,rr(3.2,7.2),dwElevation(x,z)-1.2,pick([0xe1ded2,0xc2c9c1,0x9ba6a3,0xb9bcb0]));
  }
  const kGeo=ringsGeo(7,12,f=>({r:Math.max(.38,1.0-.14*f-.36*Math.pow(f,4)),y:f,x:Math.sin(f*5)*.10,z:Math.cos(f*4)*.10}),824,'karst');
- inst(kGeo,stoneMat,pillars,'Karst limestone towers');
- for(let i=0;i<5;i++)inst(stoneGeos[i],stoneMat,stoneList[i],'Rock forms '+i);
+
  for(const q of pillars.filter((p,i)=>p.z<-279&&i%3===0)){
    const h=rr(1.3,2.9);for(const a of [0,Math.PI/2])foliage.push({k:2,x:q.x+rr(-.8,.8),z:q.z+rr(-.8,.8),y:q.y+q.sy*.985+h*.42,sx:h*1.65,sy:h,sz:1,ry:q.ry+a});
  }
@@ -282,38 +268,143 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
    for(const angle of [0,Math.PI/2])foliage.push({k,x,z,y:dwElevation(x,z)+h*.51,sx:h*.83,sy:h,sz:1,ry:angle});
  }
  for(let j=0;j<50;j++){const x=rr(-116,124),z=rr(-385,-265);const h=rr(3,7),w=h*1.3;foliage.push({k:j%3,x,z,y:dwElevation(x,z)+h*.5,sx:w,sy:h,sz:1,ry:rr(0,TAU)});}
- for(let i=0;i<3;i++)inst(plane,canopyMats[i],foliage.filter(t=>t.k===i&&t.z<-260),'Valley vegetation '+i);
+ // Distant layered limestone vista uses the new authored composition, not a billboard wall of giant trees.
+ // Natural secondary growth beyond the trail: the lake's visible north and
+ // west slopes used to end in a sparse stand of tall boles and bare lawn.
+ // Layer young trees between the original old-growth trunks in irregular
+ // seed colonies, keeping all walkable routes and the actual shore clear.
+ const saplingR=dwRand(0xf08413),saplingRR=(a,b)=>a+(b-a)*saplingR();
+ const addYoung=(x,z,nearLake)=>{
+  const q=dwNearest(x,z),ld=dwLakeDistance(x,z),r=saplingRR(.24,.54);
+  if(q.d<q.path.walk+1.0||ld<4||z<-221&&Math.abs(x-14)<37||occupied(x,z,r*.88))return false;
+  // Don't put a tree inside an authored limestone pillar. The new grove is
+  // behind the lake's natural banks, not on the open water or cliff faces.
+  if(nearLake&&pillars.some(p=>p.z>-260&&Math.hypot(x-p.x,z-p.z)<Math.max(p.sx,p.sz)*.95+r))return false;
+  const h=saplingRR(5.8,nearLake?12.8:15.2);
+  trees.push({x,z,h,r,gy:dwElevation(x,z),type:'sapling'});return true;
+ };
+ let secondaryLake=0;
+ for(let i=0;i<1200&&secondaryLake<112;i++){
+  const x=saplingRR(44,122),z=saplingRR(-131,-65);
+  // North-west shoulder is the terrain seen behind the lake. Mixed-size
+  // canopy patches break the sky line rather than creating a tree fence.
+  const grove=.53+.34*Math.sin(x*.37+z*.24)*Math.cos(z*.29-x*.15);
+  if(saplingR()>grove||dwLakeDistance(x,z)>57)continue;
+  if(addYoung(x,z,true))secondaryLake++;
+ }
+ let secondaryForest=0;
+ for(let i=0;i<1600&&secondaryForest<100;i++){
+  const x=saplingRR(-94,94),z=saplingRR(-216,24),q=dwNearest(x,z);
+  if(q.d>44||q.d<q.path.walk+1.5||saplingR()>.47+.31*Math.sin(x*.28-z*.33)*Math.cos(z*.22))continue;
+  if(addYoung(x,z,false))secondaryForest++;
+ }
+ // Scatter growth into irregular seed colonies once every natural obstacle
+ // is known. Both rendering and physical collision use this final layout.
+ const wildTrees=planWildTreePlacement(trees,rockSites,pillars);
+ trees.splice(0,trees.length,...wildTrees);
+ const fruitSites=planDeepwoodFruit({trees,rockSites,pillars});
+ const orchard=fruitSites.filter(q=>q.species==='apple').map(q=>({...q,type:'sapling'}));
+ const allTreeSites=trees.concat(orchard);
+ const floraObstacles=rockSites.concat(fruitSites.filter(q=>q.species!=='apple').map(q=>({x:q.x,z:q.z,r:q.r})));
+ // Actual grass drifts throughout the forest and around the lake, not a
+ // handful of ornamental bushes. The deterministic planner respects the
+ // existing walkable route, rock/trunk footprint and waterline.
+ const wildFloor=planDeepwoodUnderstory({IM,trees:allTreeSites,rockSites:floraObstacles,maxPlants:23000}).filter(q=>q.k!=='fol_tall_wild_grass');
+ for(const k of DW_UNDERSTORY_KEYS.filter(k=>k!=='fol_tall_wild_grass')){
+  const m=folMat(k);naturalLight.bind(m,{kind:'foliage',wind:true,receiveCanopy:true});
+  const list=wildFloor.filter(q=>q.k===k);
+  inst(plane,m,list.flatMap(q=>[q,{...q,ry:q.ry+Math.PI/2}]),'Wild forest floor '+k);
+ }
+ const nativeArt=await attachNativeDeepwoodArt({T,group,IM,trees,pillars,stoneList,ren,naturalLight});
+ const fruit=await attachDeepwoodFruit({T,ren,group,naturalLight,sites:fruitSites});
+ canopy.populate(nativeArt.solidTrees.crowns.concat(fruit.crowns),allTreeSites);
  progress(.57,'Carving the limestone valley…');await wait();
+ // Embedded irregular limestone fragments on the vista lip: low-profile geometry
+ // with real source rock pixels. Keep central path clear and collision unchanged.
+ const debrisR=dwRand(0x91afb),debrisGeo=paintedRelief(T,.13,6,6),debris=[],debrisBatches=[];
+ function embedRockBatch(key,list,name){
+  const m=folMat(key);naturalLight.bind(m,{kind:'rock',receiveCanopy:true});
+  const mesh=new T.InstancedMesh(debrisGeo,m,list.length);mesh.name=name;mesh.frustumCulled=false;group.add(mesh);
+  debrisBatches.push({mesh,list});
+ }
+ function turnEmbeddedRocks(cam){
+  const cx=cam.x-DW_X,cz=cam.z-DW_Z;
+  for(const {mesh,list} of debrisBatches){
+   for(let i=0;i<list.length;i++){const q=list[i];
+    dummy.position.set(q.x,q.y-q.sy*.5,q.z);
+    dummy.rotation.set(0,Math.atan2(cx-q.x,cz-q.z),0);
+    dummy.scale.set(q.sx,q.sy,q.sx*.64);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+   }mesh.instanceMatrix.needsUpdate=true;
+  }
+ }
+ for(let i=0;i<132;i++){
+  const x=14+(debrisR()-.5)*29,z=-221-debrisR()*23,q=dwNearest(x,z);
+  if(q.d<1.65||q.d>13)continue;
+  const key=['rok_05','rok_08','rok_14','rok_35'][i%4],im=IM[key],h=q.d>4.6&&i%4===0?.48+debrisR()*.86:.20+debrisR()*.35,w=h*im.width/im.height*1.5;
+  debris.push({k:key,x,z,y:dwElevation(x,z)+h*.31,sx:w,sy:h,sz:1,ry:debrisR()*TAU});
+  if(h>.7)rockSites.push({x,z,r:w*.32});
+ }
+ for(const key of [...new Set(debris.map(a=>a.k))]){
+  embedRockBatch(key,debris.filter(a=>a.k===key),'Rocky ridge debris '+key);
+ }
+ // Pebbles and moss-covered rocks follow the actual irregular littoral.
+ // They're embedded, and deliberately small so there is no invisible wall.
+ const shoreR=dwRand(0x87add),shoreStones=[];
+ for(let i=0;i<102;i++){
+  const a=shoreR()*TAU,off=-.15+shoreR()*3.4,x=DW_LAKE.x+Math.cos(a)*(DW_LAKE.rx+off),z=DW_LAKE.z+Math.sin(a)*(DW_LAKE.rz+off),ld=dwLakeDistance(x,z);
+  if(ld<.15||ld>3.9)continue;
+  const k=['rok_35','rok_40','rok_44','rok_31'][i%4],im=IM[k],h=.12+shoreR()*.40;
+  shoreStones.push({k,x,z,y:dwElevation(x,z)+h*.30,sx:h*im.width/im.height*1.4,sy:h,sz:1,ry:shoreR()*TAU});
+ }
+ for(const key of [...new Set(shoreStones.map(a=>a.k))]){
+  embedRockBatch(key,shoreStones.filter(a=>a.k===key),'Embedded shore stone '+key);
+ }
+ // A real three-dimensional wild-grass carpet between the ferns and
+ // shrubs; close blades sway and remain rooted, far chunks use lower LOD.
+ const grassCarpet=createDeepwoodGrassCarpet({T,group,IM,trees:allTreeSites,rockSites:rockSites.concat(fruitSites.filter(q=>q.species!=='apple').map(q=>({x:q.x,z:q.z,r:q.r}))),naturalLight});
  // Terrain UVs use original ground tiles, with authored trail mask and local
  // canopy contact shade. Weather darkens the dirt only, not the full screen.
- const geo=new T.PlaneGeometry(360,510,180,255).rotateX(-Math.PI/2).translate(10,0,-188),p=geo.attributes.position,uv=geo.attributes.uv;
+ const geo=new T.PlaneGeometry(360,510,270,383).rotateX(-Math.PI/2).translate(10,0,-188),p=geo.attributes.position,uv=geo.attributes.uv;
  const path=new Float32Array(p.count),vc=new Float32Array(p.count*3);
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),q=dwNearest(x,z);p.setY(i,dwElevation(x,z));uv.setXY(i,x*.23,z*.23);
-  const onTrail=1-smooth(q.path.width-.35,q.path.width+.70,q.d+Math.sin(z*.85+x*1.2)*.27),shore=dwLakeDistance(x,z);
-  path[i]=Math.max(onTrail,(1-smooth(.05,2.15,Math.abs(shore)))*.72);
-  const broad=z<-60&&z>-226?.86:.94;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),q=dwNearest(x,z);p.setY(i,dwElevation(x,z));uv.setXY(i,x*.135,z*.135);
+  const artWidth=q.path.width*(q.path.id==='ridge'?.87:.67);
+  const irregular= .20*Math.sin(z*.85+x*1.2)+.18*Math.cos(z*.41-x*.8);
+  const onTrail=1-smooth(artWidth-.28,artWidth+.65,q.d+irregular),shore=dwLakeDistance(x,z);
+  const littoral=(1-smooth(.08,2.5,Math.abs(shore)))*(.34+.40*(.5+.5*Math.sin(x*.71+z*.56)));
+  path[i]=Math.max(onTrail,littoral);
+  const broad=1;
   const near=trees.some(a=>Math.abs(a.x-x)<a.r*2.5&&Math.abs(a.z-z)<a.r*2.5&&Math.hypot(a.x-x,a.z-z)<a.r*2.5);
   let rockContact=1;for(const rock of rockSites){const d=Math.hypot(x-rock.x,z-rock.z);if(d<rock.r+2.3)rockContact=Math.min(rockContact,.52+.48*smooth(rock.r*.64,rock.r+2.3,d));}
-  const c=(near?.68:1)*rockContact*broad*(.94+.06*Math.sin(x*.24+z*.15));vc.set([c,c,c],i*3);
+  const c=(near?.86:1)*rockContact*broad;vc.set([c,c,c],i*3);
  }
  geo.setAttribute('aPath',new T.BufferAttribute(path,1));geo.setAttribute('color',new T.BufferAttribute(vc,3));geo.computeVertexNormals();
  const groundMat=new T.MeshBasicMaterial({map:grass,vertexColors:true});
  groundMat.onBeforeCompile=sh=>{
-  Object.assign(sh.uniforms,{uSoil:{value:soil},uCanopyShadow:{value:canopy.texture},uCanopyRegion:{value:canopy.bounds},uCanopyWeight:shadeWeight,uDWWet:wet,uDWTime:localTime,uDWCloud:cloudAmount,uDWDay:day});
+  Object.assign(sh.uniforms,{uSoil:{value:soil},uMoss:{value:moss},uGrassFloor:{value:grassFloor},uRockFloor:{value:rockFloor},uDWWet:wet});
   sh.vertexShader='attribute float aPath;varying float vPath;varying vec2 vLocal;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPath=aPath; vLocal=position.xz;');
-  sh.fragmentShader='varying float vPath;varying vec2 vLocal;uniform sampler2D uSoil;uniform float uDWWet,uDWTime,uDWCloud,uDWDay;\n'+CANOPY_SHADOW_GLSL+'\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   vec3 dirt=texture2D(uSoil,vMapUv*1.12).rgb*vec3(1.90,1.65,1.40);
-   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,clamp(vPath*.94,0.,1.));
-   float cloudPatch=sin(vLocal.x*.09+uDWTime*.045)*sin(vLocal.y*.061+uDWTime*.016);
-   float cloud=smoothstep(.1,.72,cloudPatch)*smoothstep(.24,.81,uDWCloud)*uDWDay*.23;
-   diffuseColor.rgb*=1.-canopyShade(vLocal)*.30-cloud;
-   float pockets=max(max(exp(-dot(vLocal-vec2(1.,-66.),vLocal-vec2(1.,-66.))*.055),exp(-dot(vLocal-vec2(7.,-84.),vLocal-vec2(7.,-84.))*.038)),exp(-dot(vLocal-vec2(1.,-24.),vLocal-vec2(1.,-24.))*.09));
-   diffuseColor.rgb*=1.+pockets*vec3(.52,.40,.19)*uDWDay*(1.-smoothstep(.25,.9,uDWCloud));
+  sh.fragmentShader='varying float vPath;varying vec2 vLocal;uniform sampler2D uSoil,uMoss,uGrassFloor,uRockFloor;uniform float uDWWet;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   float mossPatch=smoothstep(-.32,.72,sin(vLocal.x*.32+sin(vLocal.y*.19))*cos(vLocal.y*.28));
+   vec3 mossColor=texture2D(uMoss,vMapUv*vec2(-.92,1.08)+vec2(.23,.37)).rgb;
+   diffuseColor.rgb=mix(diffuseColor.rgb,mossColor,mossPatch*.61);
+   vec3 carpet=texture2D(uGrassFloor,vMapUv*vec2(.87,1.04)+vec2(.36,.07)).rgb;
+   float carpetPatch=.72+.24*mossPatch;
+   diffuseColor.rgb=mix(diffuseColor.rgb,carpet,carpetPatch);
+   float highland=smoothstep(184.,224.,-vLocal.y);
+   vec3 rocky=texture2D(uRockFloor,vMapUv*1.06+vec2(.16,-.37)).rgb;
+   float rockVeins=smoothstep(-.65,.65,sin(vLocal.x*.62+vLocal.y*.46+sin(vLocal.y*.24)));
+   diffuseColor.rgb=mix(diffuseColor.rgb,rocky,highland*(.50+.45*rockVeins));
+   vec3 dirt=texture2D(uSoil,vMapUv*1.12).rgb;
+   float oldTrack=smoothstep(-54.,-44.,vLocal.y)*(1.-smoothstep(18.,24.,vLocal.y));
+   float trackGrowth=.25+.32*smoothstep(-.3,.45,sin(vLocal.y*.82+sin(vLocal.x*1.2)));
+   diffuseColor.rgb=mix(diffuseColor.rgb,dirt,clamp(vPath*.94*(1.-oldTrack*trackGrowth),0.,1.));
+   // Exposed gritty rock ribs continue onto the ridge path, not pure flat soil.
+   diffuseColor.rgb=mix(diffuseColor.rgb,rocky,highland*vPath*(.26+.40*rockVeins));
    diffuseColor.rgb*=1.-uDWWet*(.11+.13*vPath);
   `);
+
  };
- groundMat.customProgramCacheKey=()=> 'deepwood-native-terrain-v2';
- deepwoodLight(groundMat,false,1.80);
+ groundMat.customProgramCacheKey=()=> 'deepwood-painted-terrain';
+ naturalLight.bind(groundMat,{kind:'ground',receiveCanopy:true});
  const ground=new T.Mesh(geo,groundMat);ground.name='Sculpted forest soil';group.add(ground);
  // Fragments of a forgotten narrow-gauge line almost swallowed by the
  // green tunnel. Uneven bent rails and half-buried sleepers; never a clean road.
@@ -322,18 +413,26 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
  const railSegments=[],sleepers=[];
  for(let z=18;z>-47;z-=1.2){
   const q=dwNearest(0,z);
-  if(R()<.15)continue;
-  const y=dwElevation(q.px,z)+.025;
+  if(R()<.24)continue;
+  const y=dwElevation(q.px,z)+.006;
   sleepers.push({x:q.px,y:y-.015,z,sx:1.9,sy:.13,sz:.22,ry:rr(-.16,.16)});
   for(const side of [-1,1])if(R()>.20){
    const x=q.px+side*.65,n=dwNearest(0,z-1.35),xx=n.px+side*.65,zz=z-1.35;
-   const gy=dwElevation(x,z)+.055,yy=dwElevation(xx,zz)+.055,d=new T.Vector3(xx-x,yy-gy,zz-z),len=d.length();
+   const gy=dwElevation(x,z)+.038,yy=dwElevation(xx,zz)+.038,d=new T.Vector3(xx-x,yy-gy,zz-z),len=d.length();
    const quatRail=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),d.normalize()),e=new T.Euler().setFromQuaternion(quatRail);
    railSegments.push({x:(x+xx)*.5,y:(gy+yy)*.5,z:(z+zz)*.5,sx:.07,sy:.08,sz:len,rx:e.x,ry:e.y,rz:e.z});
   }
  }
  inst(new T.BoxGeometry(1,1,1),railMat,railSegments,'Rusty fragments under the tunnel');
  inst(new T.BoxGeometry(1,1,1),sleeperMat,sleepers,'Buried old sleepers');
+ const railGrass=[];
+ for(let i=0;i<142;i++){const z=18-i*.43,n=dwNearest(0,z),x=n.px+(plantR()-.5)*1.95;
+  if(plantR()<.22)continue;
+  const k=i%2?'fol_tall_wild_grass':'fol_creeping_groundcover',im=IM[k],h=.15+plantR()*.30;
+  railGrass.push({k,x,z,y:dwElevation(x,z)+h*.5-.04,sx:h*im.width/im.height*1.4,sy:h,sz:1,ry:plantR()*TAU});
+ }
+ for(const k of ['fol_tall_wild_grass','fol_creeping_groundcover'])inst(plane,folMat(k),railGrass.filter(a=>a.k===k),'Native vegetation between railway sleepers');
+
  // Local sunbeams through actual canopy openings, visible only in clear weather.
  const beamTexCanvas=cvs(32,128),beamCtx=beamTexCanvas.getContext('2d'),beamData=beamCtx.createImageData(32,128);
  for(let y=0;y<128;y++)for(let x=0;x<32;x++){
@@ -353,29 +452,79 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
     const gy=dwElevation(x,z);m.position.set(x+beamAxis.x*length*.5,gy+beamAxis.y*length*.5,z+beamAxis.z*length*.5);
     beamEye.set(cam.x-DW_X-m.position.x,cam.y-m.position.y,cam.z-DW_Z-m.position.z).normalize();
     beamX.crossVectors(beamAxis,beamEye).normalize();beamZ.crossVectors(beamX,beamAxis).normalize();beamMat.makeBasis(beamX,beamAxis,beamZ);m.quaternion.setFromRotationMatrix(beamMat);m.scale.set(width,length,1);
-    m.material.opacity=power*.13;
+    const occlusion=canopy.sample(x,z);m.material.opacity=power*.22*(.35+.65*occlusion.cover)*(1.-.72*occlusion.shadow);
    }
  }
- // Actual mirror capture of the trees and 3D limestone across the lake.
- const waterMotion=createWaterMotion(T),mirrorRT=new T.WebGLRenderTarget(480,270),mirrorVP=new T.Matrix4(),mirrorReady={value:0};
- const waterU={...skyU,...waterMotion.uniforms,uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady};
- const wg=new T.PlaneGeometry(63,61).rotateX(-Math.PI/2);const lake=new T.Mesh(wg,new T.ShaderMaterial({uniforms:waterU,side:T.DoubleSide,
+ // Actual mirror capture of the tree silhouettes, limestone and the terrain banks.
+ // A depth field sampled from the *rendered* terrain lattice controls the
+ // shallow-water fade. This avoids a hard ellipse against the tessellated
+ // bank and reveals our actual painted soil/grass through the water.
+ const bed=ground.geometry.attributes.position,bedParams=ground.geometry.parameters;
+ const bedW=bedParams.widthSegments+1,bedH=bedParams.heightSegments+1;
+ const bedData=new Uint8Array(bedW*bedH);
+ for(let i=0;i<bed.count;i++)bedData[i]=Math.round(clamp((DW_LAKE.y-bed.getY(i)+2)/10,0,1)*255);
+ const bedTex=new T.DataTexture(bedData,bedW,bedH,T.RedFormat,T.UnsignedByteType);
+ bedTex.minFilter=bedTex.magFilter=T.LinearFilter;bedTex.generateMipmaps=false;bedTex.needsUpdate=true;
+ const bedStart=new T.Vector2(bed.getX(0)-DW_LAKE.x,bed.getZ(0)-DW_LAKE.z);
+ const bedSpan=new T.Vector2(bed.getX(bedW-1)-bed.getX(0),bed.getZ(bed.count-1)-bed.getZ(0));
+ const waterMotion=createWaterMotion(T),mirrorRT=new T.WebGLRenderTarget(640,360,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),mirrorVP=new T.Matrix4(),mirrorReady={value:0};
+ const waterU={...skyU,...waterMotion.uniforms,uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady,uBed:{value:bedTex},uBedStart:{value:bedStart},uBedSpan:{value:bedSpan},uBedGrid:{value:new T.Vector2(bedW,bedH)}};
+ const wg=new T.PlaneGeometry(63,61).rotateX(-Math.PI/2);const lake=new T.Mesh(wg,new T.ShaderMaterial({uniforms:waterU,side:T.FrontSide,transparent:true,depthWrite:false,
  vertexShader:'varying vec3 w;varying vec2 vlocal;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;vlocal=position.xz;gl_Position=projectionMatrix*viewMatrix*p;}',
- fragmentShader:`varying vec3 w;varying vec2 vlocal;uniform float uT,uRain;uniform vec3 uFog;uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uMirrorReady;${SKY_GLSL}${WATER_MOTION_GLSL}
- void main(){vec2 q=vlocal;vec2 e=q/vec2(27.,26.);float a=atan(e.y,e.x);float edge=length(e)-1.-.04*sin(a*5.)-.028*cos(a*9.);if(edge>.02)discard;
- vec3 eye=normalize(cameraPosition-w);vec3 chop=waterChop(q,.62),rain=waterRain(q,uT,1.-smoothstep(25.,95.,length(cameraPosition-w)));
- vec3 N=normalize(vec3(chop.x*.10+rain.x*.10,1.,chop.y*.10+rain.y*.10));
- vec3 refl=reflect(-eye,N);vec3 csky=skyCol(vec3(-refl.x,refl.y,-refl.z),uFog,uRain,uT);
- vec4 m=uMirrorVP*vec4(w,1.);vec2 uv=m.xy/max(.001,m.w)*.5+.5+chop.xy*.023+rain.xy*.012;
- float inside=step(0.,uv.x)*step(0.,uv.y)*step(uv.x,1.)*step(uv.y,1.)*step(.001,m.w);
+ fragmentShader:`varying vec3 w;varying vec2 vlocal;uniform float uT,uRain;uniform vec3 uFog;uniform sampler2D uMirror,uBed;uniform mat4 uMirrorVP;uniform float uMirrorReady;uniform vec2 uBedStart,uBedSpan,uBedGrid;
+${SKY_GLSL}${WATER_MOTION_GLSL}
+ void main(){
+ vec2 q=vlocal;vec2 e=q/vec2(27.,26.);float a=atan(e.y,e.x);
+ // A slightly irregular boundary, shared with the carved lake terrain.
+ float shore=(length(e)-1.-.04*sin(a*5.)-.028*cos(a*9.))*25.;
+ if(shore>1.20)discard;
+ // Texel centres correspond to terrain vertices; use a signed height so
+ // terrain below water becomes a shallow translucent littoral rather than an
+ // opaque paint stripe, even where surrounding terrain is triangulated.
+ vec2 bedUV=((q-uBedStart)/uBedSpan*(uBedGrid-1.)+.5)/uBedGrid;
+ float depth=max(0.,texture2D(uBed,clamp(bedUV,.001,.999)).r*10.-2.);
+ float wetEdge=smoothstep(.025,.37,depth)*(1.-smoothstep(.05,1.0,shore));
+ if(wetEdge<.003)discard;
+ float deep=smoothstep(.12,2.1,depth);
+ float dist=length(cameraPosition-w);
+ vec3 eye=normalize(cameraPosition-w);
+ vec3 chop=waterChop(q,.62),rain=waterRain(q,uT,1.-smoothstep(25.,95.,dist));
+ // Even sheltered, windless lake water has minute surface movement.
+ vec2 calm=vec2(sin(q.y*1.31+q.x*.27+uT*.48)+.35*cos(q.x*2.4-q.y*.75-uT*.33),
+                 cos(q.y*1.65-q.x*.24+uT*.53)+.33*sin(q.x*2.15+q.y*.56+uT*.39))*.48;
+ float shoalWave=sin(shore*10.7+uT*1.25+sin(a*13.))*exp(-abs(shore+1.1)*.72);
+ vec2 slopes=calm*.027+chop.xy*.12+rain.xy*.095+normalize(q+vec2(.001))*.009*shoalWave;
+ vec3 N=normalize(vec3(slopes.x,1.,slopes.y));
+ vec3 refl=reflect(-eye,N),canon=vec3(-refl.x,refl.y,-refl.z);
+ vec3 csky=skyCol(canon,uFog,uRain,uT);
+ vec4 m=uMirrorVP*vec4(w,1.);
+ vec2 uv=m.xy/max(.001,m.w)*.5+.5+calm*vec2(.003,.007)+chop.xy*.020+rain.xy*.010;
+ // Feather at the reflection camera frame edges; outside it use the same
+ // live sky instead of stretching a border row.
+ float inside=smoothstep(0.,.025,uv.x)*smoothstep(0.,.025,uv.y)*(1.-smoothstep(.975,1.,uv.x))*(1.-smoothstep(.975,1.,uv.y))*step(.001,m.w);
  vec3 mirror=texture2D(uMirror,clamp(uv,.001,.999)).rgb;
- csky=mix(csky,mirror,.88*inside*uMirrorReady*(1.-.33*uWaterMotion.z));
- float fres=pow(1.-clamp(dot(eye,N),0.,1.),2.2);
- vec3 silt=mix(vec3(.045,.075,.065),vec3(.16,.23,.18),uDay);
- vec3 c=mix(silt,csky,.47+.45*fres);c=mix(c,silt,smoothstep(-.11,.015,edge)*.7);
- c+=rain.z*vec3(.04,.05,.05);gl_FragColor=vec4(c,1.);}
+ csky=mix(csky,mirror,inside*uMirrorReady*(1.-.24*uWaterMotion.z));
+ float fres=pow(1.-clamp(dot(eye,N),0.,1.),3.);
+ // Reflected cliff faces and sky are strongest near grazing incidence; the
+ // visible shallows show the original ground rather than solid teal fill.
+ vec3 deepWater=mix(vec3(.018,.030,.035),vec3(.069,.091,.080),uDay);
+ vec3 mineral=mix(vec3(.045,.044,.037),vec3(.20,.185,.142),uDay);
+ vec3 waterColour=mix(mineral,deepWater,deep);
+ float reflectance=(.25+.70*fres)*mix(.38,1.,deep)*(1.-.19*uWaterMotion.z);
+ vec3 c=mix(waterColour,csky,reflectance);
+ // Soft, directionally illuminated ripples, not bright painted shoreline foam.
+ float rippleBand=sin(q.y*4.3+q.x*.73+uT*.9+sin(q.x*.51+q.y*.17));
+ c*=1.+rippleBand*.027*deep*(.38+uDay)*(1.+uWaterMotion.z*.6);
+ float sunGlint=pow(max(0.,dot(canon,normalize(uSun))),100.)*uDay*(1.-uRain);
+ float moonGlint=pow(max(0.,dot(canon,normalize(uMoonDir))),125.)*(1.-uDay)*uMoonLight*(1.-uRain);
+ c+=vec3(.26,.235,.18)*sunGlint*deep+vec3(.10,.13,.18)*moonGlint*deep;
+ c+=rain.z*vec3(.021,.027,.026)*(1.-.65*wetEdge+deep*.65);
+ c=mix(c,uFog,1.-exp(-dist*dist*.000009));
+ float opacity=wetEdge*mix(.13+.13*fres,1.,smoothstep(.10,1.32,depth));
+ gl_FragColor=vec4(c,opacity);
+ }
  `}));
- lake.position.set(DW_LAKE.x,DW_LAKE.y,DW_LAKE.z);lake.name='Reflecting limestone lake';group.add(lake);
+ lake.position.set(DW_LAKE.x,DW_LAKE.y,DW_LAKE.z);lake.name='Reflecting limestone lake / fading shallow shoreline';lake.renderOrder=4;group.add(lake);
  const mirrorClip=new T.Plane(new T.Vector3(0,1,0),-DW_LAKE.y);
  const mirrorCam=new T.PerspectiveCamera(),dir=new T.Vector3(),up=new T.Vector3(),target=new T.Vector3(),quat=new T.Quaternion(),vp=new T.Matrix4(),fr=new T.Frustum(),oldColor=new T.Color();let mirrorLast=-Infinity;
  function renderReflections(renderer,cam){
@@ -385,22 +534,24 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
   mirrorLast=performance.now();cam.getWorldPosition(mirrorCam.position);const yy=DW_LAKE.y;mirrorCam.position.y=2*yy-mirrorCam.position.y;
   cam.getWorldDirection(dir);dir.y=-dir.y;cam.getWorldQuaternion(quat);up.set(0,1,0).applyQuaternion(quat);up.y=-up.y;mirrorCam.up.copy(up);target.copy(mirrorCam.position).add(dir);mirrorCam.lookAt(target);mirrorCam.updateMatrixWorld();mirrorCam.projectionMatrix.copy(cam.projectionMatrix);mirrorCam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
   const rt=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),oldXR=renderer.xr.enabled,shadow=renderer.shadowMap.autoUpdate,clipping=renderer.clippingPlanes,skyPos=sky.position.clone();renderer.getClearColor(oldColor);
-  // No ground in the mirrored shot: viewed from below water it otherwise
-  // hides all the above-water rock geometry. Lake is suppressed recursively.
-  try{renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.clippingPlanes=[...clipping,mirrorClip];lake.visible=false;ground.visible=false;sky.position.set(mirrorCam.position.x-DW_X,mirrorCam.position.y,mirrorCam.position.z-DW_Z);renderer.setRenderTarget(mirrorRT);renderer.render(sc,mirrorCam);mirrorVP.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);mirrorReady.value=1;}
+  // The clip discards terrain below the real water line. Keep the above-water
+  // slope visible: otherwise the far bank is absent and reflections resemble a
+  // disconnected vertical slab. The lake itself is suppressed recursively.
+  try{renderer.xr.enabled=false;renderer.shadowMap.autoUpdate=false;renderer.clippingPlanes=[...clipping,mirrorClip];lake.visible=false;sky.position.set(mirrorCam.position.x-DW_X,mirrorCam.position.y,mirrorCam.position.z-DW_Z);renderer.setRenderTarget(mirrorRT);renderer.render(sc,mirrorCam);mirrorVP.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);mirrorReady.value=1;}
   catch(e){mirrorReady.value=0;console.warn('Deepwood reflection fallback',e.message);}
-  finally{lake.visible=true;ground.visible=true;sky.position.copy(skyPos);renderer.setRenderTarget(rt);renderer.setClearColor(oldColor,alpha);renderer.xr.enabled=oldXR;renderer.shadowMap.autoUpdate=shadow;renderer.clippingPlanes=clipping;}
+  finally{lake.visible=true;sky.position.copy(skyPos);renderer.setRenderTarget(rt);renderer.setClearColor(oldColor,alpha);renderer.xr.enabled=oldXR;renderer.shadowMap.autoUpdate=shadow;renderer.clippingPlanes=clipping;}
  }
  // Real world observations double as quiet optional discoveries, no forced route.
  const poi=(id,n,note)=>{const q=DW_LANDMARKS[id];return {x:DW_X+q.x,z:DW_Z+q.z,n,t:'n',note,deepwood:id};};
+ const wildlife=await createDeepwoodWildlife({T,group,ren,naturalLight,canopy,trees:allTreeSites,rockSites:rockSites.concat(pillars.filter(p=>p.z>-260).map(p=>({x:p.x,z:p.z,r:Math.max(p.sx,p.sz)*.92}))),sfx});
  const objects=[{...DW_EXIT,n:'Back through the overgrown trail',t:'f',to:1},
   poi('grove','Trees taller than the station','These trunks are older than any building I have seen here. The canopy is so high I can barely make it out.'),
   poi('ravine','Moss-choked ravine','The path ends in a wall of wet stone. There are snapped branches wedged between the cliffs. Nothing leads onward.'),
   poi('lake','Limestone lake','The rock faces rise straight out of calm water. Not on the station map.'),
   poi('balance','Balanced stone','A boulder rests on a smaller outcrop, almost impossibly poised. Moss grows over the seam.'),
-  poi('vista','The stone forest','A labyrinth of limestone pinnacles stretches farther than I can see. The island makes less sense the farther I walk.')];
+  poi('vista','The stone forest','A labyrinth of limestone pinnacles stretches farther than I can see. The island makes less sense the farther I walk.'),...fruit.objects];
  let angle=0,lastX=null;
- const solids=trees.map(t=>({x:t.x,z:t.z,r:t.r*.78})).concat(rockSites);
+ const solids=trees.map(t=>({x:t.x,z:t.z,r:t.r*.78})).concat(rockSites,fruit.solids);
  function col(o,r=.4){
    let q={x:o.x-DW_X,z:o.z-DW_Z};dwClampLocal(q,r);
    for(let i=0;i<2;i++){for(const s of solids){const dx=q.x-s.x,dz=q.z-s.z,d=Math.hypot(dx,dz),m=r+s.r;if(d<m){const a=d||1;q.x=s.x+(dx||.0001)/a*m;q.z=s.z+dz/a*m;}}dwClampLocal(q,r);}
@@ -408,11 +559,11 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
  }
  // Smooth authored camera swings along forks. The final frame opens downward
  // from raised terrain looking far into the limestone basin.
- const api={objects,spawn:DW_SPAWN,bounds:DW_BOUNDS,ground,skyYaw:Math.PI,amb:[1.07,1.05,1.02],fog:0x92a6a2,fogD:.005,air:{shelter:.60,hiss:.50,patter:1.55,roar:.4,wind:.6},get canopyCasterCount(){return canopy.count;},shadowCasters:[],weatherTrees:trees.map(q=>({position:{x:DW_X+q.x,z:DW_Z+q.z},scale:{x:q.r*6},userData:{key:'fol_slim_canopy_tree'}})),
+ const api={objects,owlSighting:wildlife.owlSighting,spawn:DW_SPAWN,bounds:DW_BOUNDS,ground,skyYaw:Math.PI,amb:[1.07,1.05,1.02],fog:0x92a6a2,fogD:.005,air:{shelter:.60,hiss:.50,patter:1.55,roar:.4,wind:.6},get canopyCasterCount(){return canopy.count;},shadowCasters:[],weatherTrees:allTreeSites.map(q=>({position:{x:DW_X+q.x,z:DW_Z+q.z},scale:{x:q.r*6},userData:{key:'fol_slim_canopy_tree'}})),
   elev(x,z){return dwElevation(x-DW_X,z-DW_Z);},col,
   surfaceAt(x,z){const q=dwNearest(x-DW_X,z-DW_Z);return q.d<q.path.width+.3?'earth':'grass';},
   routePoint(x,z,gx=DW_EXIT.x,gz=DW_EXIT.z){const q=dwRoutePoint(x-DW_X,z-DW_Z,gx-DW_X,gz-DW_Z);return {x:DW_X+q.x,z:DW_Z+q.z,final:q.final};},
-  reset(){angle=0;lastX=null;mirrorReady.value=0;mirrorLast=-Infinity;},
+  reset(){angle=0;lastX=null;mirrorReady.value=0;mirrorLast=-Infinity;wildlife.reset();},
   pose(P,pos,tgt){
    const x=P.x-DW_X,z=P.z-DW_Z,q=dwNearest(x,z),wanted=dwCameraHeading(x,z);
    if(lastX===null||Math.hypot(x-lastX[0],z-lastX[1])>18)angle=wanted;
@@ -427,8 +578,8 @@ export async function buildDeepwood({T,sc,IM,ren},progress=()=>{}){
   update(t,cam,W,TOD,fog,opts){
    syncSkyUniforms(skyU,TOD,W,t,fog);sky.position.set(cam.x-DW_X,cam.y,cam.z-DW_Z);waterMotion.update(W,t);
    localTime.value=t;cloudAmount.value=W.cloud||0;day.value=TOD.daylight;flashLight.value=W.flash||0;leafWind.value=opts?.sway===false?0:Math.min(3,W.windNow||0);wet.value=moisture.state(8)?.open[0]??W.wet??0;
-   TOD.dirForYaw(TOD.lightDir,Math.PI,sunTA);lightDir.value.copy(sunTA);const cast=canopyLightState(TOD,sunTA,W,opts);shadeWeight.value=cast.weight;canopy.update(sunTA,t,cast.weight);updateBeams(cam,W,TOD,opts);
-  },renderReflections,setVisible(v){group.visible=v;},_debug:{trees,rockSites,paths:DW_PATHS}
+   TOD.dirForYaw(TOD.lightDir,Math.PI,sunTA);lightDir.value.copy(sunTA);const cast=canopyLightState(TOD,sunTA,W,opts);shadeWeight.value=cast.weight;canopy.update(sunTA,t,cast.weight);const wildlifeIrradiance=naturalLight.update(TOD,W,t,opts);nativeArt.update(cam);grassCarpet.update(t,cam,W,opts);turnEmbeddedRocks(cam);updateBeams(cam,W,TOD,opts);fruit.update(opts?.story,TOD);wildlife.update(t,cam,W,TOD,opts?.player,{...opts,irradiance:wildlifeIrradiance,shadowWeight:cast.weight});
+  },renderReflections,setVisible(v){group.visible=v;},_debug:{trees,rockSites,fruitSites,fruit,wildlife,understoryCount:wildFloor.length,grassCount:grassCarpet.count,grassChunks:grassCarpet.chunkCount,secondaryLake,secondaryForest,paths:DW_PATHS}
  };
  sc.add(group);progress(1,'A forest beyond the map.');return api;
 }

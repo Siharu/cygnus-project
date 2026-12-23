@@ -15,17 +15,33 @@ const script = [
   ['serious', 'Check the surrounding buildings and report back.']
 ].map(([pose,text,local=false],i)=>({pose,text,local,check:i===6}));
 
-export function handover({box, story, message, conversation, calm, signal, tone, close, connected, onChange, open}) {
-  const previousFind=message.shiftFind;
-  const observation=message.id==='hq_missing' && morningReport(story,message);
-  if(message.shiftFind!==previousFind)onChange();
-  const opening=script.slice();
+const concise = [
+  ['poker','Drifter, this is WNCORE. How’s the handover?'],
+  ['poker','There wasn’t one. I checked the cottage and all three floors. Nobody’s here.',true],
+  ['confused','All four?'],
+  ['confused','All four. No sign of them.',true],
+  ['serious','Hold on. Let me pull up the shift log.'],
+  ['confused','That can’t be right. We spoke to them three hours before your scheduled arrival.'],
+  ['serious','They should’ve been there to meet you. Check the surrounding buildings and report back.']
+].map(([pose,text,local=false],i)=>({pose,text,local,check:i===4}));
+
+export function buildHandoverLines(message, observation, legacy=false){
+  if(Array.isArray(message.handoverLines)&&message.handoverLines.length)return message.handoverLines;
+  const opening=(legacy?script:concise).slice();
   if(observation){
     const check=opening.findIndex(line=>line.check);
-    opening.splice(check,1,
-      {pose:'surprised',text:observation.report,local:true},
-      {...opening[check],text:observation.reply});
+    opening.splice(check,1,{pose:'surprised',text:observation.report,local:true},{...opening[check],text:observation.reply});
   }
+  message.handoverLines=opening;message.handoverVersion=legacy?1:2;
+  return opening;
+}
+
+export function handover({box, story, message, conversation, calm, signal, tone, close, connected, onChange, open}) {
+  const previousFind=message.shiftFind,hadLines=!!message.handoverLines;
+  const legacy=message.handoverVersion!==2&&(message.callLine!==undefined||message.read||message.answered||previousFind!==undefined);
+  const observation=message.id==='hq_missing' && morningReport(story,message);
+  const opening=message.id==='hq_missing'?buildHandoverLines(message,observation,legacy):script;
+  if(message.shiftFind!==previousFind || message.id==='hq_missing'&&!hadLines)onChange();
   box.innerHTML = `<section class="field-set" role="dialog" aria-modal="true" aria-label="WNCORE relay">
     <div class="plate"><b>WNCORE</b><i></i> RELAY / 07 <button aria-label="Close link">×</button></div>
     <div class="monitor"><canvas aria-hidden="true"></canvas><span></span><time></time></div>

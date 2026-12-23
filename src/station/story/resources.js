@@ -1,3 +1,4 @@
+import {deepwoodForageType} from '../deepwood_fruit_data.js';
 // Physical survival sources. Counts live in the existing saved story flags.
 // A successful bag insertion is required before a ration/catch/refill leaves its source.
 export const PANTRY = Object.freeze([
@@ -90,7 +91,7 @@ export const FORAGE_SITES=Object.freeze([
   {id:'berry-east',type:'berry',anchorX:83},
   {id:'caps-far',type:'mushroom',anchorX:104},
 ]);
-export function forageType(id){return FORAGE_TYPES[FORAGE_SITES.find(s=>s.id===id)?.type]||null;}
+export function forageType(id){return FORAGE_TYPES[FORAGE_SITES.find(s=>s.id===id)?.type]||deepwoodForageType(id);}
 export function forageWait(s,id,day) {
   const type=forageType(id); if(!type)return Infinity;
   const now=Math.max(0,Math.floor(day)||0), last=s.flags['forage:'+id];

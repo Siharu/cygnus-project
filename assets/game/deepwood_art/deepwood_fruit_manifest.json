@@ -1,0 +1,97 @@
+{
+  "source": "Native Cygnus foliage crops and original per-pixel fruit shapes; no external art.",
+  "rows": [
+    {
+      "species": "apple",
+      "source": "deepwood_art/deepwood_native_bough_0.png",
+      "size": [
+        270,
+        262
+      ],
+      "fruitClusters": 16,
+      "files": [
+        "deepwood_apple_bare.png",
+        "deepwood_apple_ripe.png"
+      ]
+    },
+    {
+      "species": "redberry",
+      "source": "fol_low_wide_bush.png",
+      "size": [
+        308,
+        178
+      ],
+      "fruitClusters": 14,
+      "files": [
+        "deepwood_redberry_bare.png",
+        "deepwood_redberry_ripe.png"
+      ]
+    },
+    {
+      "species": "blueberry",
+      "source": "fol_dense_bush.png",
+      "size": [
+        233,
+        178
+      ],
+      "fruitClusters": 14,
+      "files": [
+        "deepwood_blueberry_bare.png",
+        "deepwood_blueberry_ripe.png"
+      ]
+    }
+  ],
+  "orchardAtlas": {
+    "source": "Distinct unresampled native Cygnus bough pixels; detached woody strokes removed; sparse original pixel apples",
+    "size": [
+      704,
+      584
+    ],
+    "files": [
+      "deepwood_apple_spreading_bare.png",
+      "deepwood_apple_spreading_ripe.png"
+    ],
+    "cells": [
+      {
+        "source": "deepwood_native_bough_1.png",
+        "rect": [
+          18,
+          23,
+          315,
+          246
+        ],
+        "fruitClusters": 4
+      },
+      {
+        "source": "deepwood_native_bough_2.png",
+        "rect": [
+          369,
+          26,
+          317,
+          240
+        ],
+        "fruitClusters": 5
+      },
+      {
+        "source": "deepwood_native_bough_0.png",
+        "rect": [
+          41,
+          307,
+          270,
+          262
+        ],
+        "fruitClusters": 5
+      },
+      {
+        "source": "deepwood_native_bough_3.png",
+        "rect": [
+          431,
+          360,
+          194,
+          156
+        ],
+        "fruitClusters": 3
+      }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-import {DW_X,DW_Z,DW_LANDMARKS,deepwoodThought} from '../deepwood_layout.js';
+import {DW_X,DW_Z,DW_LANDMARKS,nextDeepwoodThought} from '../deepwood_layout.js';
 import {isCityInterior} from '../city_interiors.js';
 import { CITY_SEARCH_SITES, cityCacheRemaining, claimCityCache } from './city_search.js';
 import { CAMP_KINDLING, takeCampWood } from './forestry_camp.js';
@@ -25,7 +25,7 @@ import { createObsedia, obsediaSheltered } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
-import { observeSkyline, observeArmyBase, recordPursuit, erinaReaction, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu } from './chapter.js';
+import { observeSkyline, observeArmyBase, recordPursuit, erinaReaction, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu, advanceReturnGrace } from './chapter.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
@@ -110,7 +110,13 @@ export function createGame(api) {
       else if (n) ui.open('decide', { id: n.id });
       return !!n;
     },
-    transmission(id) { if (!game.canOpen()) return false; ui.close(); api.closeOld(); return radio.open(id); },
+    transmission(id) {
+      if(!game.canOpen())return false;
+      if(id==='erina'&&A().map!==0&&!S().msgs.find(m=>m.id===id)?.answered){
+        ui.notify('Out of range of the station network. I need to return.');return false;
+      }
+      ui.close();api.closeOld();return radio.open(id);
+    },
     connected: () => A().map === 0 && A().room === 0,
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope) st.player = { map: a.map, x: a.x, z: a.z, room: a.room, ...(a.room===9&&((a.map===7&&isBaseInterior(a.building))||(a.map===2&&(a.building==='city_underground'||isCityInterior(a.building))))?{building:a.building}:{}) }; return st; },
@@ -255,7 +261,7 @@ export function createGame(api) {
           api.resourceGesture?.(q,'gather');api.sfx('rustle',.43);
           api.toast('Gathered '+out.def.n.toLowerCase()+'.');
           const type=forageType(q.forageId);
-          if(!s.notes.some(n=>n.id==='forage-'+type.id))story.record({id:'forage-'+type.id,cat:'Field notes',title:type.label,text:'A small harvest here in Silvan. Not much ripe today.'+(type.id==='silvan_mushrooms'?' These need cooking first.':''),source:'My own observation',status:'observed',location:'silvan'});
+          if(!s.notes.some(n=>n.id==='forage-'+type.id))story.record({id:'forage-'+type.id,cat:'Field notes',title:type.label,text:'A small harvest here in '+(type.location==='deepwood'?'Deepwood':'Silvan')+'. Not much ripe today.'+(type.id==='silvan_mushrooms'?' These need cooking first.':''),source:'My own observation',status:'observed',location:type.location||'silvan'});
         }else if(out.status==='empty')api.toast('Nothing ready to gather here.');
         else if(out.status==='full')api.toast('The bag is full. Leave something behind first.');
         return true;
@@ -373,7 +379,7 @@ export function createGame(api) {
       }
     },
     crowbarLine() {
-      api.say('Drifter', 'This won’t stop a whole pack. Better than nothing. I should check on Bimo and Shu.');
+      api.say('Drifter', S().flags.cityCall ? 'This won’t stop a whole pack. Better than nothing.' : 'Useful if I need to pry something open.');
     },
     block(q) {
       const f = S().flags;
@@ -384,17 +390,19 @@ export function createGame(api) {
         return 'Bolt drawn. I can leave now.';
       }
       if (q.t === 'b' && !(A().map===7&&isBaseInterior(q.b))) return chapterDoor(f, q.b);
-      if (q.t === 'tool' && q.id === 'crowbar' && !f.cityCall) return 'It’s just a pry bar. I’ll leave it here for now.';
+
       if (q.t === 'x' && A().map === 3 && f.escaped && !f.cityCall) return 'I pulled up the rope. I need to contact HQ.';
     },
     interact(q) {
       const f = S().flags;
+      if(q.kind==='obs'&&['op-control','op-equipment'].includes(q.id)&&f.chapterOne&&!f.signalTraced&&
+         S().msgs.some(m=>m.id==='erina_where'&&m.read)&&(!f.erinaReacted&&!f.receiverChecked||f.erinaReacted&&performance.now()<revealAt))return;
       if (q.kind === 'obs' && traceSignal(story, api, q.id, game.mark)) return;
       if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark, radio)) return;
       if (f.chapterOne && q.kind === 'relay' && !f.survey) return api.say(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
       if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
-      if (q.kind === 'map') { if (!('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); api.sfx('paperInspect',.64); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return ui.open('map'); }
+      if (q.kind === 'map') { if (!f.chapterOne && !('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); api.sfx('paperInspect',.64); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return unlocks(S()).map ? ui.open('map') : game.showObservation('Station map','The relay station is marked here. Forest and remote wilderness beyond.',{type:'evidence'}); }
       if (q.kind === 'relay') {
         story.flag('relayChecked');
         api.sfx('relayCheck',.6);
@@ -467,7 +475,7 @@ export function createGame(api) {
     palMenu(n) { // returns what the companion panel should offer
       const d = S().done, base = atBase(), f = S().flags;
       if (f.chapterOne) {
-        if (base && S().taken.includes('tool:crowbar') && !f['checked'+n]) return careMenu(story, api, n, game.mark);
+        if (base && f.cityCall && !f['checked'+n]) return careMenu(story, api, n, game.mark);
         if (!f.bimoOut) return {actions:[['Let Bimo out', () => {
           story.flag('bimoOut'); dirty=true; api.toast('A German shepherd. Looks trained.');
         }]]};
@@ -579,16 +587,30 @@ export function createGame(api) {
       if(fishCue==='missed')api.toast('The fish slipped the hook. Cast again.');
       if(fishCue==='left')api.toast('I reeled in the line before leaving.');
 
-      // The view is earned by reaching the ridge, not merely entering the map.
-      // The earlier version of the thought cannot reveal city/relay plot points.
-      if(free&&a.map===8&&a.room<0&&!S().settings.dev){
-        const p=DW_LANDMARKS.vista,stage=(f.cityVisited||f.beyond)?2:1;
-        if((f.deepwoodThoughtStage||0)<stage&&Math.hypot(a.x-DW_X-p.x,a.z-DW_Z-p.z)<5.0){
-          f.deepwoodThoughtStage=stage;dirty=true;
-          const thought=deepwoodThought(f);
-          const note=story.record({id:'deepwood-vista',cat:'Field notes',title:'The stone forest',text:thought,source:'My own observation',status:'observed',location:'Deepwood'});
-          note.text=thought;
-          api.say('Drifter',thought);
+      // The local reply takes priority over optional discoveries. Keep the exact
+      // private line and its 4.2-second camera/audio beat on UI close.
+      if(free && f.chapterOne){
+        const reaction=erinaReaction(story);
+        if(reaction){dirty=true;revealAt=Math.max(revealAt,performance.now()+REACTION_DURATION*1000);api.storyReaction?.();api.toast(reaction);return;}
+      }
+      // A quiet one-time reaction to the white owl, the Logbook Drifters'
+      // emblem callback. Requires actual visible sightline, never map entry.
+      if(free&&performance.now()>=revealAt&&a.map===8&&a.room<0&&!f.deepwoodOwlSeen&&api.deepwoodOwlSighting?.()){
+        story.flag('deepwoodOwlSeen');dirty=true;
+        api.toast('Oh look, our mascot. Hah…');
+      }
+
+      // A view earns only currently known clauses, and revisits append evidence
+      // instead of overwriting the original timestamp or player memo.
+      if(free&&performance.now()>=revealAt&&a.map===8&&a.room<0&&!S().settings.dev){
+        const p=DW_LANDMARKS.vista;
+        if(Math.hypot(a.x-DW_X-p.x,a.z-DW_Z-p.z)<5.0){
+          const thought=nextDeepwoodThought(S());
+          if(thought){
+            story.flag('deepwoodThoughtParts',thought.parts);dirty=true;
+            if(thought.id) story.record({id:thought.id,cat:'Field notes',title:'The stone forest',text:thought.text,source:'My own observation',status:'observed',location:'Deepwood'});
+            if(thought.text) api.say('Drifter',thought.text);
+          }
         }
       }
       if (f.chapterOne && free) {
@@ -613,10 +635,9 @@ export function createGame(api) {
         if (a.building === 'shed' && !f.shedKnown) { story.flag('shedKnown'); dirty = true; api.toast('Claw marks all the way up the inside of the door.'); }
         if (a.map === 0 && a.room < 0 && f.bimoOut && !f.bimoScoutDemo && !scouting) startScout(true);
         if (a.building === 'depot' && !f.bimoOutside && !f.shuMet) beat('maintenance', 'Maintenance. What’s he staring at?');
-        if (f.checkedShu && f.checkedBimo && f.cityCall && !S().msgs.some(m => m.id === 'erina')) story.receive('erina');
-        // Wait until her reply has been read and the radio/logbook is closed.
-        const reaction = erinaReaction(story);
-        if (reaction) { dirty=true; revealAt=Math.max(revealAt,performance.now()+REACTION_DURATION*1000); api.storyReaction?.(); api.toast(reaction); }
+        if(a.map===0 && f.cityCall && !S().msgs.some(m=>m.id==='erina')){
+          advanceReturnGrace(story,dt,true);dirty=true;
+        }
         if (a.map === 2 && a.room < 0 && !a.rope && !f.encounter && api.cityOrigin()) {
           const cue = streetCue(f,a.z-api.cityOrigin().z,api.weather?.starlight > .5);
           if (cue) {
@@ -633,7 +654,7 @@ export function createGame(api) {
         }
       }
       if (free) calling(dt, a);
-      if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger) { const id = calls.shift(); if (!S().msgs.find(m => m.id === id)?.read) game.transmission(id); }
+      if (calls.length && performance.now() > callAt && !ui.screen && !radio.isOpen && !introEnd && !a.busy && !a.open && !a.rope && !enc.danger && !game.pursuit() && performance.now()>=revealAt) { const index=calls.findIndex(id=>!id.startsWith('erina')||a.map===0); if(index>=0){const [id]=calls.splice(index,1);if(!S().msgs.find(m=>m.id===id)?.read)game.transmission(id);} }
       if (a.map === 0 && a.room === 0) story.flushQueue(true);
       if (f.chapterOne && f.cityCall && !f.beat_homeHint && a.building === 'cottage') {
         beat('homeHint','Bed to recover. The stove is there if I have food to cook. The door bolt is beside the wardrobe.');

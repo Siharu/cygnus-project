@@ -1,0 +1,170 @@
+{
+  "native_bird_base": "bird.png",
+  "variants": [
+    "bird_redbreast",
+    "bird_jay"
+  ],
+  "deer": {
+    "source": "Original local pose guides (tools/render_deepwood_deer.py), hand-authored native-pixel contour and coat-stroke paint (tools/paint_deepwood_deer.py). Palette references original Drifter and Silvan wildlife art.",
+    "frames": 8,
+    "cell": [
+      96,
+      96
+    ],
+    "authored_grid": [
+      48,
+      48
+    ],
+    "palette_colors": 14,
+    "stare_frame": 7
+  },
+  "bird_variants": {
+    "source": "tools/make_deepwood_bird_variants.py and native bird.png palette",
+    "frames": 6,
+    "cell": [
+      60,
+      60
+    ]
+  },
+  "other_native_assets": [
+    "squirrel.png",
+    "fox.png",
+    "hare.png",
+    "frog.png"
+  ],
+  "deer_directional": {
+    "source": "tools/render_deepwood_deer_directions.py (original anatomical posed geometry as guide); tools/paint_deepwood_deer_directions.py (native discrete pigment ramp, direction-specific coat patches, hand-painted visible eyes and charcoal contour).",
+    "rows": [
+      "front",
+      "front-right three-quarter",
+      "side-right",
+      "rear-right three-quarter",
+      "rear"
+    ],
+    "mirror_rows": [
+      1,
+      2,
+      3
+    ],
+    "frames": 8,
+    "cell": [
+      96,
+      96
+    ],
+    "dimensions": [
+      768,
+      480
+    ],
+    "stare_frame": 7,
+    "palette_colors": 16
+  },
+  "new_bird_species": {
+    "source": "Original hand-authored silhouette, pose and discrete pixel clusters in tools/make_deepwood_birds.py, native Drifter/forest bird palette references; no external assets.",
+    "frames": 6,
+    "pose_order": [
+      "idle/perch",
+      "inspect/peck",
+      "alert/gaze",
+      "hop",
+      "upstroke",
+      "downstroke"
+    ],
+    "assets": {
+      "bird_white_owl": {
+        "size": [
+          576,
+          96
+        ],
+        "cell": [
+          96,
+          96
+        ],
+        "authored_grid": [
+          96,
+          96
+        ],
+        "description": "Real snowy owl reference study: continuous neck/head, elongated sloped body and folded tail/wing feathers; small golden irises; six physically distinct poses.",
+        "source": "Original anatomy pose guides tools/render_deepwood_snowy_owl.py and native pigment/feather finishing tools/paint_deepwood_snowy_owl.py; morphology informed by two user-supplied snowy owl photos (not sampled or reused as pixels).",
+        "perched_contact": [
+          48,
+          93
+        ]
+      },
+      "bird_raven": {
+        "size": [
+          576,
+          96
+        ],
+        "cell": [
+          96,
+          96
+        ],
+        "authored_grid": [
+          96,
+          96
+        ],
+        "description": "Reference-guided raven: sloping powerful charcoal shoulders, long wedge tail, layered wing feathers, heavy recurved bill, shaggy throat; 6 poses including genuinely open calling bill (frame 2).",
+        "source": "Original raven anatomy guides tools/render_deepwood_raven.py; native pigment and feather finishing tools/paint_deepwood_raven.py. Morphology informed by two user-supplied real raven studies; no sampled photo pixels.",
+        "perched_contact": [
+          48,
+          93
+        ],
+        "calling_frame": 2
+      },
+      "bird_woodpecker": {
+        "size": [
+          360,
+          60
+        ],
+        "cell": [
+          60,
+          60
+        ],
+        "authored_grid": [
+          30,
+          30
+        ],
+        "description": "trunk-clinging black/white woodpecker, red crown and stiff tail"
+      },
+      "bird_goldfinch": {
+        "size": [
+          360,
+          60
+        ],
+        "cell": [
+          60,
+          60
+        ],
+        "authored_grid": [
+          30,
+          30
+        ],
+        "description": "small olive-gold finch, cap and wing bars"
+      }
+    }
+  },
+  "macaw": {
+    "asset": "bird_macaw.png",
+    "size": [
+      576,
+      96
+    ],
+    "cell": [
+      96,
+      96
+    ],
+    "perched_contact": [
+      48,
+      93
+    ],
+    "frames": [
+      "perch",
+      "blink",
+      "look",
+      "hop",
+      "upstroke",
+      "downstroke"
+    ],
+    "source": "Anatomical original pixel painting at native 96px grid from two owner-supplied blue-and-gold macaw references. tools/paint_deepwood_macaw.py. No source photographic pixels embedded."
+  }
+}

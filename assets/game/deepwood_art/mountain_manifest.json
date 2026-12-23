@@ -1,0 +1,167 @@
+{
+  "source": "Cygnus original assets/game painted sprites; native artwork only",
+  "technique": "Native pixel row relief with native fracture patches, asymmetric source-face clusters, layered hand-painted cap/moss/crack artwork. Nearest neighbour throughout.",
+  "source_files": [
+    "fol_creeping_groundcover.png",
+    "fol_low_wide_bush.png",
+    "fol_round_canopy_tree.png",
+    "fol_slim_canopy_tree.png",
+    "rok_01.png",
+    "rok_02.png",
+    "rok_03.png",
+    "rok_04.png",
+    "rok_05.png",
+    "rok_14.png",
+    "rok_23.png",
+    "rok_31.png",
+    "rok_33.png",
+    "rok_35.png",
+    "rok_40.png"
+  ],
+  "files": [
+    {
+      "name": "mountain_tower_0",
+      "file": "mountain_tower_0.png",
+      "dimensions": [
+        226,
+        325
+      ],
+      "anchor": "bottom-center",
+      "kind": "individual tall limestone crag"
+    },
+    {
+      "name": "mountain_tower_1",
+      "file": "mountain_tower_1.png",
+      "dimensions": [
+        226,
+        294
+      ],
+      "anchor": "bottom-center",
+      "kind": "individual tall limestone crag"
+    },
+    {
+      "name": "mountain_tower_2",
+      "file": "mountain_tower_2.png",
+      "dimensions": [
+        226,
+        339
+      ],
+      "anchor": "bottom-center",
+      "kind": "individual tall limestone crag"
+    },
+    {
+      "name": "mountain_tower_3",
+      "file": "mountain_tower_3.png",
+      "dimensions": [
+        226,
+        280
+      ],
+      "anchor": "bottom-center",
+      "kind": "individual tall limestone crag"
+    },
+    {
+      "name": "mountain_tower_4",
+      "file": "mountain_tower_4.png",
+      "dimensions": [
+        226,
+        361
+      ],
+      "anchor": "bottom-center",
+      "kind": "individual tall limestone crag"
+    },
+    {
+      "name": "mountain_tower_5",
+      "file": "mountain_tower_5.png",
+      "dimensions": [
+        226,
+        309
+      ],
+      "anchor": "bottom-center",
+      "kind": "individual tall limestone crag"
+    },
+    {
+      "name": "mountain_cliff_0",
+      "file": "mountain_cliff_0.png",
+      "dimensions": [
+        348,
+        240
+      ],
+      "anchor": "bottom-center",
+      "kind": "near ravine wall / moss-grown outcrop"
+    },
+    {
+      "name": "mountain_cliff_1",
+      "file": "mountain_cliff_1.png",
+      "dimensions": [
+        348,
+        210
+      ],
+      "anchor": "bottom-center",
+      "kind": "near ravine wall / moss-grown outcrop"
+    },
+    {
+      "name": "mountain_cliff_2",
+      "file": "mountain_cliff_2.png",
+      "dimensions": [
+        348,
+        205
+      ],
+      "anchor": "bottom-center",
+      "kind": "near ravine wall / moss-grown outcrop"
+    },
+    {
+      "name": "mountain_ridge_0",
+      "file": "mountain_ridge_0.png",
+      "dimensions": [
+        680,
+        239
+      ],
+      "anchor": "bottom-center",
+      "kind": "distant multi-peak rock skyline"
+    },
+    {
+      "name": "mountain_ridge_1",
+      "file": "mountain_ridge_1.png",
+      "dimensions": [
+        680,
+        277
+      ],
+      "anchor": "bottom-center",
+      "kind": "distant multi-peak rock skyline"
+    },
+    {
+      "name": "mountain_ridge_2",
+      "file": "mountain_ridge_2.png",
+      "dimensions": [
+        680,
+        257
+      ],
+      "anchor": "bottom-center",
+      "kind": "distant multi-peak rock skyline"
+    },
+    {
+      "name": "mountain_erratic_0",
+      "file": "mountain_erratic_0.png",
+      "dimensions": [
+        242,
+        204
+      ],
+      "anchor": "bottom-center",
+      "kind": "balanced erratic landmark"
+    },
+    {
+      "name": "mountain_erratic_1",
+      "file": "mountain_erratic_1.png",
+      "dimensions": [
+        242,
+        204
+      ],
+      "anchor": "bottom-center",
+      "kind": "balanced erratic landmark"
+    }
+  ],
+  "suggested_filter": "NearestFilter magnification; nearest mip / linear interpolation LOD for distance",
+  "lighting": "Keep diffuse colour local; apply actual directional sunlight/moonlight and ambient sky at runtime. No baked global mood filter.",
+  "approval_status": "visual prototype for local review; not published",
+  "moss_pass": "tools/make_deepwood_terrain.py uses original painted grass3 moss pixels only on opaque limestone face patches."
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DW_PATHS,DW_LANDMARKS,DW_BOUNDS,DW_X,DW_Z,DW_LAKE,DW_SPAWN,DW_EXIT,dwNearest,dwClampLocal,dwElevation,dwLakeDistance,dwRoutePoint,deepwoodThought} from '../src/station/deepwood_layout.js';
+import {DW_PATHS,DW_LANDMARKS,DW_BOUNDS,DW_X,DW_Z,DW_LAKE,DW_SPAWN,DW_EXIT,dwNearest,dwClampLocal,dwElevation,dwLakeDistance,dwRoutePoint,deepwoodThought,nextDeepwoodThought} from '../src/station/deepwood_layout.js';
 import {MAP_ENV} from '../src/env/maps_env.js';
 import {travelBlock,savedWorldPosition} from '../src/station/story/travel.js';
 import {project} from '../src/station/story/map3d.js';
@@ -35,6 +35,27 @@ test('map eight descriptor, world save and chart coordinates are coherent',()=>{
 test('Drifter does not spoil the missing operators, city or Husk observation before the city is visited',()=>{
  assert.match(deepwoodThought({}),/small island in the Pacific/);
  assert.doesNotMatch(deepwoodThought({}),/operators|entire city|Husk/);
- assert.match(deepwoodThought({cityVisited:true}),/operators are missing/);
+ assert.match(deepwoodThought({beyond:true}),/entire city/i);
+ assert.doesNotMatch(deepwoodThought({beyond:true}),/operators|Husk|WNCORE/);
+ assert.doesNotMatch(deepwoodThought({cityVisited:true}),/operators|Husk|WNCORE/);
+ const post={cityVisited:true,chase:true,escaped:true,treeLine:true};
+ assert.match(deepwoodThought(post),/pack of Husks/);
+ assert.doesNotMatch(deepwoodThought(post),/operators|WNCORE/);
+ assert.match(deepwoodThought({...post,cityCall:true}),/WNCORE/);
+ assert.doesNotMatch(deepwoodThought({...post,cityCall:true}),/operators/);
+ assert.match(deepwoodThought({...post,cityCall:true,erinaReacted:true}),/operators are missing/);
  assert.match(deepwoodThought({cityVisited:true}),/great vacation/);
+});
+
+test('Deepwood appends only newly earned clauses, never repeats vista or vacation',()=>{
+ const state={flags:{}};
+ const initial=nextDeepwoodThought(state);assert.equal(initial.id,'deepwood-vista');
+ state.flags.deepwoodThoughtParts=initial.parts;
+ assert.equal(nextDeepwoodThought(state),null);
+ state.flags.beyond=true;
+ const next=nextDeepwoodThought(state);assert.equal(next.text,'An entire city.');assert.notEqual(next.id,initial.id);
+ state.flags.deepwoodThoughtParts=next.parts;
+ assert.equal(nextDeepwoodThought(state),null);
+ state.flags.cityCall=true;
+ const hq=nextDeepwoodThought(state);assert.match(hq.text,/WNCORE/);assert.doesNotMatch(hq.text,/operators/);
 });

@@ -1,0 +1,24 @@
+{
+  "asset": "bird_macaw.png",
+  "size": [
+    576,
+    96
+  ],
+  "cell": [
+    96,
+    96
+  ],
+  "perched_contact": [
+    48,
+    93
+  ],
+  "frames": [
+    "perch",
+    "blink",
+    "look",
+    "hop",
+    "upstroke",
+    "downstroke"
+  ],
+  "source": "Anatomical original pixel painting at native 96px grid from two owner-supplied blue-and-gold macaw references. tools/paint_deepwood_macaw.py. No source photographic pixels embedded."
+}

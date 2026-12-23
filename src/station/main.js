@@ -173,7 +173,7 @@ rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.for
 rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T),strikeRefraction=createStrikeRefraction(T),ghuulRefraction=createGhuulRefraction(T);
-const pu={...impact.uniforms,...strikeRefraction.uniforms,...ghuulRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+const pu={...impact.uniforms,...strikeRefraction.uniforms,...ghuulRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uNativeLighting:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact,uStrikeLens,uStrikeArc,uGhuulField,uGhuulAir;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${CLOUD_SHADOW_GLSL}
 ${SUN_FLARE_DECL_GLSL}
@@ -192,12 +192,15 @@ float lu0=dot(c,vec3(.3,.59,.11));
 float warm=smoothstep(.03,.18,c.r-c.b);
 float litP=clamp(smoothstep(.16,.52,lu0)+warm*.8,0.,1.);
 vec2 cu=u*vec2(3.2,1.8)+vec2(time*.02,time*.007);float cn=vn(cu)*.55+vn(cu*2.1+4.)*.3+vn(cu*4.3+9.)*.15;
-c*=1.-dark*(1.-litP*(1.-uDay*.45))*(.18+.16*smoothstep(.32,.7,cn));
+if(uNativeLighting<.5) c*=1.-dark*(1.-litP*(1.-uDay*.45))*(.18+.16*smoothstep(.32,.7,cn));
 if(ck>0.){vec2 gp=g0+gx*u.x+gy*u.y;float cf=1.;
 // perspective cameras (maps 3-6, city seafront): cast a ray per pixel onto the map ground plane (uGndY); sky and far haze get no cloud shadow
 if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=max(.5,uCP.y-uGndY)/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*(1.-smoothstep(55.,185.,k));}else cf=0.;}
 c*=1.-ck*cloudTransmission(gp,litP,warm,uv,cf);}
 c*=1.-vec3(1.,.91,.78)*objectShade(uv,warm,lu0);
+// The scene-owned light path keeps true depth-aware shadows without
+// repeating the legacy display-space color filters or screen-side key.
+if(uNativeLighting<.5){
 c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.90,.98,1.08),dark*.18*(1.-litP));
 // Subtle edge framing (never crushes lamps or corners to black)
 float vig=mix(.74,.86,uDay);
@@ -207,15 +210,18 @@ float sd=(u.x*2.-1.)*uSun.x;
 c*=1.+uSun.y*.34*sd;
 c+=vec3(.070,.034,-.012)*uSun.z*uSun.y*smoothstep(-.15,1.,sd);
 c*=mix(vec3(1.),vec3(.90,.95,1.08),uSun.y*smoothstep(0.,1.,-sd));
+}
 // Apply optical lamp bloom & halation AFTER weather shading, with soft filmic highlight shoulder
 // Only interiors use screen-space bloom. Outdoor emitters carry their own glow.
 c+=l*kb*.22*vec3(1.03,.96,.86)*(1.-uDay*.45)+wg/16.*kg*.18*vec3(1.04,.93,.80)*(1.-uDay*.5);
 vec3 hi=max(c-.72,0.);c=min(c,.72)+hi/(1.+hi*1.45);
-float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,.95-wrong*.4);
+float lu=dot(c,vec3(.3,.59,.11));c=mix(vec3(lu),c,mix(.95,1.,uNativeLighting)-wrong*.4);
+if(uNativeLighting<.5){
 c+=vec3(-.008,.010,.020)*(1.-lu)*1.5*(1.-uDay*.75);
 c+=vec3(.024,.012,-.006)*smoothstep(.42,1.,lu);
 c+=vec3(.022,.008,-.010)*uTwil*.6;
 c=c*.98+vec3(.014,.022,.032)*(1.-uDay*.65);
+}
 ${ATMOSPHERE_GLSL}
 ${DAYLIGHT_ACCENT_GLSL}
 ${SUN_FLARE_GLSL}
@@ -1018,7 +1024,7 @@ async function openTitle(){
  try{const m=await import('./title_menu.js');if(st)return;$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH});m.revealTitle()}
  catch(e){console.warn('menu',e);$('ovs').textContent='Click to begin';$('ov').addEventListener('click',start)}}
 function titleFrame(dt,t){WX.update(dt,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(0,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
- pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.uAir.value.x=0;pu.ck.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;
+ pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.uAir.value.x=0;pu.uNativeLighting.value=0;pu.ck.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;
  ren.setRenderTarget(rt);ren.render(TITLE.scene,TITLE.camera);ren.setRenderTarget(null);ren.render(pS,pC);pu.kt.value=kt}
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
 const IX=300,IZ=300,RW=22;
@@ -1164,7 +1170,7 @@ function destinations(){
    out.push({id:'f'+i,group:'SILVAN',name,map:1,x:q.x,z:q.z});
   }
  });
- if(DEEPWOOD&&FST?.deepwoodGate&&G?.story.S.flags.deepwoodVisited){out.push({id:'deepwood-entry',group:'DEEPWOOD',name:'Hidden trail',map:1,x:FST.deepwoodGate.x,z:FST.deepwoodGate.z});for(const q of DEEPWOOD.objects.slice(1))if(G.story.S.notes.some(n=>n.title===q.n))out.push({id:'deepwood:'+q.deepwood,group:'DEEPWOOD',name:q.n,map:8,x:q.x,z:q.z});}
+ if(DEEPWOOD&&FST?.deepwoodGate&&G?.story.S.flags.deepwoodVisited){out.push({id:'deepwood-entry',group:'DEEPWOOD',name:'Hidden trail',map:1,x:FST.deepwoodGate.x,z:FST.deepwoodGate.z});for(const q of DEEPWOOD.objects.slice(1))if(q.kind!=='resource'&&G.story.S.notes.some(n=>n.title===q.n))out.push({id:'deepwood:'+q.deepwood,group:'DEEPWOOD',name:q.n,map:8,x:q.x,z:q.z});}
  if(RR)out.push({id:'rainCabin',group:'RAIN ROAD',name:'Lit road shelter',map:5,...CABIN.entrance});
  if(!G||G.story.placeState('city')=='unknown')return out;
  out.push({id:'city',group:'???',name:'??? city limits',map:2,x:CITY&&CITY.sign.x,z:CITY&&CITY.sign.z});
@@ -1264,7 +1270,7 @@ async function travel(to){
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren,enterCabin:()=>{BDOOR.rain_cabin={x:CABIN.entrance.x+.48,z:CABIN.entrance.z};goB('rain_cabin');}},(p,m)=>LD.set(p,m))}
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
-  else if(to==8&&!DEEPWOOD){const mod=await import('./deepwood.js');DEEPWOOD=await mod.buildDeepwood({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
+  else if(to==8&&!DEEPWOOD){const mod=await import('./deepwood.js');DEEPWOOD=await mod.buildDeepwood({T,sc,IM,ren,sfx:wildlifeSfx},(p,m)=>LD.set(p,m))}
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
   MAP=to;P.vx=P.vz=0;clearCombatActions();clearPlayerStagger(P);pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
   FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);DEEPWOOD&&DEEPWOOD.setVisible(to==8);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
@@ -1491,7 +1497,10 @@ function anim(dt,t){
  steps.update(st===1?dt:0,MAP,IN);
  IMOOD.compute(dt,t,ENV,P,G?.story.S.flags);
  const look=TOD.mapLook(MAP,WX,_look);
- if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;wxc.set(base);
+ if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;
+  // Deepwood uses authored display-valued pixel assets in the existing linear output target.
+  // Decode fog consistently with its local sky and surface lighting, not as a dark overlay.
+  if(MAP===8)wxc.setHex(base,T.LinearSRGBColorSpace);else wxc.set(base);
   const ft=look?look.fogT:WX.fogT;
   wxc.r+=(ft[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(ft[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(ft[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;}
@@ -1506,7 +1515,7 @@ function anim(dt,t){
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0,hh:VH,ppu:innerHeight*ren.getPixelRatio()/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
  INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
- if(MAP===8&&DEEPWOOD&&outd)DEEPWOOD.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,sway:!calm&&setCfg.fxSway});
+ if(MAP===8&&DEEPWOOD&&outd)DEEPWOOD.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,sway:!calm&&setCfg.fxSway,player:P,pals:livePals,dt,story:G?.story.S,camera:cam,storm:ENV.wx.storm,climate:moisture.state(8)?.climate});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -1812,6 +1821,7 @@ function anim(dt,t){
   m.s.material.color.setRGB(Math.min(1.4,mr),Math.min(1.4,mg),Math.min(1.4,mb));
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,
+ deepwoodOwlSighting:()=>MAP===8&&IN<0&&!!DEEPWOOD?.owlSighting(),
  state:()=>({started:st==1,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  exitDanger:()=>MAP===2&&IN<0&&ENEMIES.actors.some(a=>!a.departed&&!a.burst&&a.state!=='spent'&&Math.hypot(a.x-P.x,a.z-P.z)<24&&(a.mem?.alert==='chase'||a.mem?.alert==='notice'||(a.mesh?.visible&&Math.hypot(a.x-P.x,a.z-P.z)<7))),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,exteriorPos:()=>isBaseInterior(BQ)?{map:7,...baseDoorPosition(BQ),indoors:true}:BQ==='rain_cabin'?{map:5,...CABIN.entrance}:null,

@@ -1,7 +1,7 @@
 import { isPrimaryTouch } from '../touch.js';
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
 import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
-import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport } from './core.js';
+import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport, mysteryEvidence, readableEvidence } from './core.js';
 import { unlocks, openQuestions, saveObjective } from './guide.js';
 import { icon, itemIcon, onArt, loadArt } from './icons.js';
 import { kindOf, effects, supplyAction, kindsPresent, createFeed, groupedBag, serving } from './items.js';
@@ -226,7 +226,7 @@ export function createUI(game) {
   function page(e) {
     const S = story.S;
     if(e.q){
-      const m=e.q, ev=S.notes.filter(n=>n.threads.includes(m.id)), hy=S.hyps.filter(h=>h.mystery===m.id);
+      const m=e.q, ev=mysteryEvidence(S,m.id), hy=S.hyps.filter(h=>h.mystery===m.id);
       const related=ev.length?'<h5>Related records</h5><ul class="book-related">'+ev.map(n=>arg.theory?`<li><label class="check"><input type="checkbox" data-cite="${esc(m.id)}" value="${esc(n.id)}"> ${esc(n.title)}</label></li>`:`<li>${esc(n.title)}</li>`).join('')+'</ul>':'';
       const form=ev.length?(arg.theory?`<label class="book-editor">My theory (choose supporting records above)<textarea class="txt" id="hy-${esc(m.id)}" maxlength="240" rows="3"></textarea></label><div class="acts">${bookBtn('hyp:'+m.id,'Keep theory')}${bookBtn('theory-cancel','Cancel','quiet')}</div>`:bookBtn('theory','Write a theory')):'';
       return `<span class="book-kicker">Open question</span><h4>${esc(m.title)}</h4><p>${esc(m.q)}</p><figure></figure>${related}${hy.map(h=>`<p class="memo"><small>My theory, not fact</small>${esc(h.text)}</p>`).join('')}${form}`;
@@ -338,9 +338,14 @@ export function createUI(game) {
     },
     report() {
       const S = story.S, opts = (a, sel) => a.map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
-      const places = Object.entries(PLACES).filter(([id]) => story.placeState(id) !== 'unknown');
+      const places=Object.entries(PLACES).filter(([id])=>story.placeState(id)!=='unknown');
+      // Keep optional witnessed terrain reportable without drawing it on the old sheet.
+      const extra=[...new Set(S.notes.filter(n=>readableEvidence(S,n)).map(n=>n.location).filter(id=>id&&!PLACES[id]))];
+      for(const id of extra)places.push([id,{n:id}]);
+      const at=arg.attach?S.notes.find(n=>n.id===arg.attach)?.location:S.flags.chapterOne?game.where?.()?.location:'city';
+      const selected=places.some(([id])=>id===at)?at:'';
       return frame('FIELD REPORT', null,
-        `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false"><label>Where<select id="r-loc"><option value="">Unknown</option>${places.map(([id, p]) => `<option value="${id}" ${id === (arg.attach ? S.notes.find(n => n.id === arg.attach)?.location : 'city') ? 'selected' : ''}>${p.n}</option>`).join('')}</select></label><label>What I observed<select id="r-obs"><option>It is physically there. I saw it myself.</option><option>I saw something I cannot identify.</option><option>A route or hazard differs from the record.</option><option>I need to correct an earlier report.</option></select></label><fieldset><legend>Attach records</legend>${S.notes.filter(n => n.cat !== 'Transmissions').map(n => `<label class="check"><input type="checkbox" name="att" value="${esc(n.id)}" ${(arg.attach ? n.id === arg.attach : n.location === 'city') ? 'checked' : ''}> ${esc(n.title)}</label>`).join('') || '<i>No records.</i>'}</fieldset><details><summary>More details</summary><label>Title<input class="txt" id="r-title" maxlength="80" value="Field report"></label><label>Type<select id="r-type">${opts(TYPES)}</select></label><label>How sure<select id="r-status">${opts(STATUS, 'observed')}</select></label><label>Request<select id="r-req"><option value="">None</option><option>Please compare with network records.</option><option>Please advise.</option></select></label></details><div class="acts">${btn('file:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('file:draft', 'Save draft')}</div></form>`);
+        `<p class="dim">${arg.connected ? 'Relay connected.' : 'No relay out here. It will wait in the queue.'}</p><form onsubmit="return false"><label>Where<select id="r-loc"><option value="">Unknown</option>${places.map(([id,p])=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(p.n)}</option>`).join('')}</select></label><label>What I observed<select id="r-obs"><option>It is physically there. I saw it myself.</option><option>I saw something I cannot identify.</option><option>A route or hazard differs from the record.</option><option>I need to correct an earlier report.</option></select></label><fieldset><legend>Attach records</legend>${S.notes.filter(n => n.cat !== 'Transmissions' && readableEvidence(S,n)).map(n => `<label class="check"><input type="checkbox" name="att" value="${esc(n.id)}" ${(arg.attach?n.id===arg.attach:selected==='city'?n.location==='city':selected==='overlook'?n.id==='sighting':false) ? 'checked' : ''}> ${esc(n.title)}</label>`).join('') || '<i>No records.</i>'}</fieldset><details><summary>More details</summary><label>Title<input class="txt" id="r-title" maxlength="80" value="Field report"></label><label>Type<select id="r-type">${opts(TYPES)}</select></label><label>How sure<select id="r-status">${opts(STATUS, 'observed')}</select></label><label>Request<select id="r-req"><option value="">None</option><option>Please compare with network records.</option><option>Please advise.</option></select></label></details><div class="acts">${btn('file:send', arg.connected ? '▶ Transmit' : '▶ Queue')}${btn('file:draft', 'Save draft')}</div></form>`);
     },
     // Husk report (spec 4.3): the same form pattern as the field report above, with structured choices only
     husk() {

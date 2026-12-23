@@ -112,6 +112,13 @@ Object.assign(MESSAGES, {
   hq_region_ack: leaf(MARA, 'Ground check', 'Report what you see, not what the sheet says. Task: leave the station.', 'task'),
   hq_region_old: leaf(MARA, 'Ground check', "No date on it. That's why you're walking. Task: leave the station.", 'task'),
   // 10.3: Ilyas answers the observation line picked, then files (with a record) or will not (without)
+  wn_city_known: leaf(ILYAS, 'Re: your city report', 'Received. I’ll add this to your earlier report. Keep your observations separate from your conclusions.', 'closed', true),
+  wn_city_confirm: leaf(ILYAS, 'Re: your city report', 'That confirms the buildings you reported earlier. Keep the new observation separate from the first.', 'closed', true),
+  wn_base_known: leaf(SEN, 'Re: your compound report', 'Received. Added to your earlier compound report.', 'closed', true),
+  wn_city_unverified: leaf(ILYAS, 'Re: your field report', 'Where did you see those buildings from? Keep what you saw separate from what you think is there.', 'waiting', true),
+  wn_skyline_known: leaf(ILYAS, 'Re: your skyline report', 'Received. I’ll add that view to your earlier report. Mark where you saw it from.', 'closed', true),
+  wn_skyline: leaf(ILYAS, 'Re: your skyline report', 'A skyline? From the overlook, then. Our latest sheet shows forest. Mark where you saw it from.', 'closed', true),
+  wn_base: leaf(SEN, 'Re: your compound report', 'An abandoned military compound? There’s no base marked on our latest sheet. Keep your observation separate from what the map says.', 'closed', true),
   wn_city_obs0: ask(ILYAS, 'Re: your field report', "A city. You're sure you stood in it? Then I'll write \"stood in\", not \"saw\".", null),
   wn_city_obs1: ask(ILYAS, 'Re: your field report', "Don't name it for me. Shape, size, did it move?", null),
   wn_city_obs2: ask(ILYAS, 'Re: your field report', 'Which way is blocked, and which way got you home?', null),

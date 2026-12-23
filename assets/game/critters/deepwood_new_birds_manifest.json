@@ -1,0 +1,87 @@
+{
+  "new_bird_species": {
+    "source": "Original hand-authored silhouette, pose and discrete pixel clusters in tools/make_deepwood_birds.py, native Drifter/forest bird palette references; no external assets.",
+    "frames": 6,
+    "pose_order": [
+      "idle/perch",
+      "inspect/peck",
+      "alert/gaze",
+      "hop",
+      "upstroke",
+      "downstroke"
+    ],
+    "assets": {
+      "bird_white_owl": {
+        "size": [
+          576,
+          96
+        ],
+        "cell": [
+          96,
+          96
+        ],
+        "authored_grid": [
+          96,
+          96
+        ],
+        "description": "Real snowy owl reference study: continuous neck/head, elongated sloped body and folded tail/wing feathers; small golden irises; six physically distinct poses.",
+        "source": "Original anatomy pose guides tools/render_deepwood_snowy_owl.py and native pigment/feather finishing tools/paint_deepwood_snowy_owl.py; morphology informed by two user-supplied snowy owl photos (not sampled or reused as pixels).",
+        "perched_contact": [
+          48,
+          93
+        ]
+      },
+      "bird_raven": {
+        "size": [
+          576,
+          96
+        ],
+        "cell": [
+          96,
+          96
+        ],
+        "authored_grid": [
+          96,
+          96
+        ],
+        "description": "Reference-guided raven: sloping powerful charcoal shoulders, long wedge tail, layered wing feathers, heavy recurved bill, shaggy throat; 6 poses including genuinely open calling bill (frame 2).",
+        "source": "Original raven anatomy guides tools/render_deepwood_raven.py; native pigment and feather finishing tools/paint_deepwood_raven.py. Morphology informed by two user-supplied real raven studies; no sampled photo pixels.",
+        "perched_contact": [
+          48,
+          93
+        ],
+        "calling_frame": 2
+      },
+      "bird_woodpecker": {
+        "size": [
+          360,
+          60
+        ],
+        "cell": [
+          60,
+          60
+        ],
+        "authored_grid": [
+          30,
+          30
+        ],
+        "description": "trunk-clinging black/white woodpecker, red crown and stiff tail"
+      },
+      "bird_goldfinch": {
+        "size": [
+          360,
+          60
+        ],
+        "cell": [
+          60,
+          60
+        ],
+        "authored_grid": [
+          30,
+          30
+        ],
+        "description": "small olive-gold finch, cap and wing bars"
+      }
+    }
+  }
+}
