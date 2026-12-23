@@ -1,7 +1,7 @@
 import {intercept} from './companion_field.js';
 import { crossJunction, phaseMaterial } from './ghuul.js';
 import { huskBlood } from './husk_blood.js';
-import { CITY_SEA_Y, stepAquatic, aquaticMaterial } from './aquatic_motion.js';
+import { CITY_SEA_Y, stepAquatic, advanceAquaticOffscreen, aquaticMaterial } from './aquatic_motion.js';
 import { combatFX } from './combat_fx.js';
 import { burst, advanceBurst } from './bone_burst.js';
 import { bakeCell } from './player_sprites.js';
@@ -642,6 +642,12 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const mapId = ctx.map !== undefined ? ctx.map : 2;
     const desc = MAP_ENEMIES[mapId];
     const unlocked = isMapEnemiesUnlocked(mapId, !!ctx.cityVisited);
+    // Once the coast sighting begins it keeps moving in world time even
+    // when the Drifter enters a room, another map or the pursuit view.
+    if (mapId!==2 || !ctx.here || !unlocked || ctx.pursuit) {
+      const aquatic=byMap.get(2)?.find(a=>a.kind==='aquatic');
+      if(aquatic)advanceAquaticOffscreen(aquatic,dt);
+    }
     if (!ctx.here || !unlocked || !desc || !desc.entries.length) {
       hideAll();
       return;
@@ -675,10 +681,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const pLightLv = lightLevelAt(P.x, P.z, ctx.lights, env.lampFactor, env.daylight);
     const stepOpts = { safeZones, avoidLight: false, lampFactor: env.lampFactor };
 
-    // Lazy-load seaViewOnly sheets when entering seafront view
-    if (view > 0) {
-      for (const a of actors) if (a.seaViewOnly && !loaded[a.kind]) loadKind(a.kind);
-    }
+    // Warm the small aquatic sheets as the player approaches the coast,
+    // before the camera switches; keep sea-only assets lazy elsewhere.
+    for (const a of actors) if (a.seaViewOnly && !loaded[a.kind] &&
+      (view>0 || (a.kind==='aquatic' && Math.hypot(P.x-a.x,P.z-a.z)<95))) loadKind(a.kind);
 
     // Rank eligible actors by distance to player and cap active count (~12 max per map)
     for (const a of actors) {
@@ -697,6 +703,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         continue;
       }
       if (!isSpawnEligible(a, env, view)) {
+        // The camera can hide the ocean, but it must not freeze the creature.
+        advanceAquaticOffscreen(a,dt);
         cancelSpecial(a);
         if (a.kind === 'noire' && !env.night) {
           // Dawn cancels even a pending attack. Never resume yesterday's
@@ -829,6 +837,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           a.x=a.homeX+aq.x;a.z=a.homeZ+aq.z;a.hx=aq.hx;a.hz=aq.hz;
           // Use the sea's real world elevation, not the ground under it.
           yOffset=aq.centerY-(ctx.elev?.(a.x,a.z)||0)-a.h*.5;
+          // Hidden frames skip the generic billboard update below. Still
+          // put the model physically under the water, even after it vanishes.
+          a.mesh.position.set(a.x,aq.centerY,a.z);
           anim=aq.anim;
         }
         if(aq.event==='break'||aq.event==='dive'){

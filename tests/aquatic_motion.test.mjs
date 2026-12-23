@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {CITY_SEA_Y,AQUATIC_TIME,aquaticPose,stepAquatic,aquaticMaterial} from '../src/station/aquatic_motion.js';
+import {CITY_SEA_Y,AQUATIC_TIME,aquaticPose,stepAquatic,advanceAquaticOffscreen,aquaticMaterial} from '../src/station/aquatic_motion.js';
 const h=2.6;
 const dive=AQUATIC_TIME.rise+AQUATIC_TIME.glimpse;
 const submerged=dive+AQUATIC_TIME.dive;
@@ -61,4 +61,30 @@ test('aquatic-only shader clips by transformed world height rather than screen o
  assert.match(shader.vertexShader,/modelMatrix\*vec4\(transformed,1\.\)/);
  assert.match(shader.fragmentShader,/if\(aboveAquaticWater<0\.\) discard/);
  assert.equal(material.customProgramCacheKey(),'aquatic-waterline-1');
+});
+
+
+test('leaving the coast continues a started sighting silently; returning long after the dive cannot resurrect it',()=>{
+ const position={set(x,y,z){Object.assign(this,{x,y,z})}};
+ const actor={kind:'aquatic',aqState:'waiting',aqT:0,h,homeX:10,homeZ:1150,x:10,z:1150,mesh:{position}};
+ advanceAquaticOffscreen(actor,15);
+ assert.equal(actor.aqState,'waiting');assert.equal(actor.aqT,0);
+ stepAquatic(actor,.1,{trigger:true});
+ for(let i=0;i<38;i++)stepAquatic(actor,.1,{trigger:true});
+ assert.equal(actor.aqState,'glimpse');
+ const time=actor.aqT;
+ advanceAquaticOffscreen(actor,0);assert.equal(actor.aqT,time);
+ advanceAquaticOffscreen(actor,1);
+ assert.ok(actor.aqT>time);assert.ok(actor.z>actor.homeZ);
+ assert.equal(stepAquatic(actor,0,{trigger:true}).stage,'glimpse');
+ for(let i=0;i<140;i++)advanceAquaticOffscreen(actor,.1);
+ assert.equal(actor.aqState,'gone');
+ assert.ok(position.y+h*.5<CITY_SEA_Y);
+ assert.deepEqual(stepAquatic(actor,.1,{trigger:true}),{stage:'gone',visible:false,ripples:[]});
+});
+
+test('offscreen aquatic update is isolated to aquatic actors',()=>{
+ const actor={kind:'bloater',aqState:'glimpse',aqT:3,h};
+ advanceAquaticOffscreen(actor,20);
+ assert.equal(actor.aqT,3);
 });

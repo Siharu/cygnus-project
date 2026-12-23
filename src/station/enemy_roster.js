@@ -491,7 +491,7 @@ export const ENEMY_PROFILES = {
     moveAnim: 'walk',
     chaseAnim: 'idle',
     attacks: [],
-    sightMsg: 'Something heavy breaks the surface past the pier, pauses, and slides straight down beneath the swell.',
+    sightMsg: 'Something heavy breaks the surface past the pier, pauses, and glides away beneath the swell.',
   },
 
   // ---- Infected (6 variants = 6 tell combinations; calm unless crowded) ----

@@ -75,6 +75,19 @@ export function stepAquatic(actor,dt,{trigger,heading,reduced=false}={}){
   return {...pose,event};
 }
 
+// A started sighting belongs to world time, not the current camera. Advance
+// silently while hidden, without triggering a new sighting or replaying any
+// splash/observation when the player comes back. Paused game time stays paused.
+export function advanceAquaticOffscreen(actor,dt){
+  if(actor.kind!=='aquatic'||actor.aqState==='waiting'||actor.aqState==='gone'||!(dt>0))return;
+  const pose=stepAquatic(actor,dt,{trigger:false});
+  if(pose.x!==undefined){
+    actor.x=actor.homeX+pose.x;actor.z=actor.homeZ+pose.z;
+    actor.hx=pose.hx;actor.hz=pose.hz;
+    actor.mesh?.position?.set(actor.x,pose.centerY,actor.z);
+  }
+}
+
 // Clip by the world-space water plane, not UV.y. A camera-facing billboard
 // tilts in perspective, so a UV-only crop would slide above/below the sea.
 export function aquaticMaterial(mat){
