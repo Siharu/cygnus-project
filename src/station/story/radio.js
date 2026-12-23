@@ -14,7 +14,7 @@ export function describe(m, S) {
   const t = S.timers?.find(t => t.kind === 'sent' && t.arg === m.id);
   const progress = m.state === 'Transmitting' ? Math.max(0, Math.min(.95, 1 - ((t ? t.at - S.play : 0) / 2))) : ['Sent', 'Acknowledged', 'Replied'].includes(m.state) ? 1 : 0;
   return { out: true, header: 'OUTGOING TRANSMISSION', operator: 'This station', type: m.type, title: m.title, text: m.observation, replies: [], stamp: clock(m.sentAt ?? m.created),
-    state: m.state, progress, attach: (m.attach || []).map(id => S.notes.find(n => n.id === id)?.title).filter(Boolean),
+    state: m.state, progress, ...(m.assessment?{assessment:m.assessment.report}:{}), attach: (m.attach || []).map(id => S.notes.find(n => n.id === id)?.title).filter(Boolean),
     confirm: m.replyTo === 'erina' ? (progress === 1 ? 'Delivered on the station network.' : 'Local channel') : ['Acknowledged', 'Replied'].includes(m.state) ? 'WNCORE records desk: receipt confirmed.' : m.state === 'Sent' ? 'Delivered. Waiting for the records desk.' : m.state === 'Queued' ? 'No link. Held until the station terminal.' : 'Preparing report.' };
 }
 
@@ -204,7 +204,7 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
 <header><b>${local ? 'STATION INTERNAL' : 'WNCORE NETWORK'}</b><em>${d.header}</em><span>${local ? 'LOCAL LINK' : connected() ? 'RELAY LINKED' : d.out ? 'NO RELAY' : 'RECEIVE ONLY'}</span><span class="rx-sig">NET <i></i><i></i><i></i><i></i><i></i> ${signal().label}</span><span>FIELD ${d.stamp}</span><button type="button" data-r="close" aria-label="Close">×</button></header>
 <div class="rx-main"><div class="rx-video"><canvas width="${W}" height="${H}"></canvas><span class="rx-q"></span></div>
 <div class="rx-info"><div class="rx-who"><b>${esc(d.operator)}</b><span>${esc(d.type)}</span><span class="rx-vu">${'<i></i>'.repeat(9)}</span></div><h4>${esc(d.title)}</h4>
-<p class="rx-text">${d.out ? esc(d.text) : ''}</p>${d.out ? `<div class="rx-att"><b>Attached observations (${d.attach.length})</b>${d.attach.map(a => '<span>▪ ' + esc(a) + '</span>').join('') || '<span>None</span>'}</div><div class="rx-bar"><i></i></div><div class="rx-state" aria-live="polite"></div>` : ''}
+<p class="rx-text">${d.out ? esc(d.text) : ''}</p>${d.assessment?'<section class="rx-assessment"><b>Provisional assessment · not verified</b><p>'+esc(d.assessment)+'</p></section>':''}${d.out ? `<div class="rx-att"><b>Attached observations (${d.attach.length})</b>${d.attach.map(a => '<span>▪ ' + esc(a) + '</span>').join('') || '<span>None</span>'}</div><div class="rx-bar"><i></i></div><div class="rx-state" aria-live="polite"></div>` : ''}
 <div class="rx-acts">${d.out ? '<button type="button" data-r="close">Close link</button>' : ''}</div></div></div></div>`;
   }
 

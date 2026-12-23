@@ -6,6 +6,7 @@
 import { loadImage } from './safe_img.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
+import {wireClearsLots,serviceWallPoint} from './city_clearance.js';
 
 export const ARCH_TYPES = {
   apartment: { district: 'H', w: 7.4,  d: 4.8, h: 10.2, roof: 'flat' },
@@ -350,6 +351,55 @@ export function buildFlatRoofGeometry(T, detailCfg) {
   return geo;
 }
 
+// Collapsed masonry uses its actual unequal wall heights. The old rectangular
+// roof and intact parapet spanned alpha-cut-out walls and appeared to hover.
+// Preserve a genuinely supported rear-left remnant and lay the fallen roof
+// fragments on the interior floor. Material group 2 is only the overhead deck
+// (the rain/roof atlas consumes this group); group 8 is low fallen debris.
+export function buildRuinGeometry(T, faceHeights={right:116,left:173,front:176,back:175}) {
+  const pos=[],norm=[],uv=[],groups=[];
+  const y0=-.5, maxH=Math.max(...Object.values(faceHeights));
+  const wallTop=face=>y0+Math.min(1,faceHeights[face]/maxH);
+  function group(materialIndex,fn) { const start=pos.length/3;fn();if(pos.length/3>start)groups.push({start,count:pos.length/3-start,materialIndex}); }
+  function tri(a,b,c,n,ua,ub,uc) {pos.push(...a,...b,...c);norm.push(...n,...n,...n);uv.push(...ua,...ub,...uc);}
+  function quad(a,b,c,d,n,ua=[0,0],ub=[1,0],uc=[1,1],ud=[0,1]) {tri(a,b,c,n,ua,ub,uc);tri(a,c,d,n,ua,uc,ud);}
+  group(0,()=>quad([.5,y0,.5],[.5,y0,-.5],[.5,wallTop('right'),-.5],[.5,wallTop('right'),.5],[1,0,0]));
+  group(1,()=>quad([-.5,y0,-.5],[-.5,y0,.5],[-.5,wallTop('left'),.5],[-.5,wallTop('left'),-.5],[-1,0,0]));
+  group(4,()=>quad([-.5,y0,.5],[.5,y0,.5],[.5,wallTop('front'),.5],[-.5,wallTop('front'),.5],[0,0,1]));
+  group(5,()=>quad([.5,y0,-.5],[-.5,y0,-.5],[-.5,wallTop('back'),-.5],[.5,wallTop('back'),-.5],[0,0,-1]));
+  // Only the high west/back walls retain this jagged concrete remnant.
+  const rim=[[-.5,-.5],[-.5,.015],[-.38,-.035],[-.33,-.14],[-.23,-.105],[-.25,-.23],[-.10,-.27],[-.15,-.39],[-.04,-.5]];
+  const deckY=.443, underside=.405;
+  const uvRoof=p=>[p[0]+.5,.5-p[1]];
+  const points=rim.map(p=>new T.Vector2(p[0],p[1]));
+  const faces=T.ShapeUtils.triangulateShape(points,[]);
+  group(2,()=>{
+    for(const ids of faces){
+      const [a,b,c]=ids.map(i=>rim[i]),area=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
+      const verts=area<0?[a,b,c]:[a,c,b];
+      tri(...verts.map(p=>[p[0],deckY,p[1]]),[0,1,0],...verts.map(uvRoof));
+    }
+  });
+  group(7,()=>{
+    // Fractured thickness and underside prevent a floating single plane;
+    // walls conceal the two supported outer edges.
+    for(let i=0;i<rim.length;i++){
+      const a=rim[i],b=rim[(i+1)%rim.length],dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)||1;
+      quad([a[0],underside,a[1]],[b[0],underside,b[1]],[b[0],deckY,b[1]],[a[0],deckY,a[1]],[-dz/d,0,dx/d]);
+    }
+    for(const ids of faces){
+      const [a,b,c]=ids.map(i=>rim[i]),area=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
+      const verts=area>0?[a,b,c]:[a,c,b];
+      tri(...verts.map(p=>[p[0],underside,p[1]]),[0,-1,0],...verts.map(uvRoof));
+    }
+  });
+  group(8,()=>quad([-.49,-.466,.49],[.49,-.466,.49],[.49,-.466,-.49],[-.49,-.466,-.49],[0,1,0]));
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(norm,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  for(const a of groups)g.addGroup(a.start,a.count,a.materialIndex);
+  return g;
+}
+
 /**
  * Load all 6 city building turnaround face sets (30 PNGs) and build shared 6-face
  * MeshLambertMaterial arrays (1 material set per building type, NearestFilter pixel crispness).
@@ -376,7 +426,7 @@ export async function loadModularArchitecture(T, baseUrl) {
         map: tex,
         alphaTest: 0.45,
         transparent: false,
-        side: face === 'roof' && isGabled ? T.DoubleSide : T.FrontSide,
+        side: typeId==='ruin'||face === 'roof' && isGabled ? T.DoubleSide : T.FrontSide,
         fog: true,
       });
     }));
@@ -390,6 +440,7 @@ export async function loadModularArchitecture(T, baseUrl) {
       faceMats.back,
       rooftopMetalMat,
       rooftopConcreteMat,
+      faceMats.roof, // group 8 is fallen roof art, never an overhead shelter
     ];
   }));
 
@@ -397,7 +448,10 @@ export async function loadModularArchitecture(T, baseUrl) {
   const geomByType = {};
   for (const typeId of cityTypes) {
     const cfg = ARCH_TYPES[typeId];
-    if (cfg?.roof === 'gable-z') {
+    if (typeId==='ruin') {
+      const m=matsByType[typeId];
+      geomByType[typeId]=buildRuinGeometry(T,{right:m[0].map.image.height,left:m[1].map.image.height,front:m[4].map.image.height,back:m[5].map.image.height});
+    } else if (cfg?.roof === 'gable-z') {
       geomByType[typeId] = buildGableGeometry(T, { eaveRatio: cfg.eaveRatio, ridgeAxis: 'z' });
     } else if (cfg?.roof === 'gable-x') {
       geomByType[typeId] = buildGableGeometry(T, { eaveRatio: cfg.eaveRatio, ridgeAxis: 'x' });
@@ -450,6 +504,11 @@ export function buildUtilityWires(T, poles, { ox = 0, oz = 0, buildings = [] } =
   const norm = [];
   const indices = [];
   let vOff = 0;
+  const worldLots=buildings.map(b=>({...b,x:ox+b.x,z:oz+b.z}));
+  const safeWire=(a,b,sag,radius,segs,omit=null)=>{
+    if(!wireClearsLots(a,b,sag,worldLots,omit))return false;
+    addCatenaryTube(a,b,sag,radius,segs);return true;
+  };
 
   function addCatenaryTube(p0, p1, sag, radius = 0.042, segs = 14) {
     const pts = [];
@@ -538,12 +597,12 @@ export function buildUtilityWires(T, poles, { ox = 0, oz = 0, buildings = [] } =
       if (dist > 2 && dist <= 42) {
         const sagBase = Math.min(2.6, Math.max(0.85, dist * 0.062));
         // Upper crossarm: 2 parallel lines
-        addCatenaryTube(armPoint(a, 0, 0), armPoint(b, 0, 0), sagBase, 0.044);
-        addCatenaryTube(armPoint(a, 0, 2), armPoint(b, 0, 2), sagBase * 1.06, 0.044);
-        // Lower crossarm: 1 sagging line (slightly looser)
-        addCatenaryTube(armPoint(a, 1, 1), armPoint(b, 1, 1), sagBase * 1.28, 0.038);
-        connected.add(i);
-        connected.add(i + 1);
+        const links=[
+          safeWire(armPoint(a, 0, 0), armPoint(b, 0, 0), sagBase, 0.044),
+          safeWire(armPoint(a, 0, 2), armPoint(b, 0, 2), sagBase * 1.06, 0.044),
+          safeWire(armPoint(a, 1, 1), armPoint(b, 1, 1), sagBase * 1.28, 0.038)
+        ];
+        if(links.some(Boolean)){connected.add(i);connected.add(i + 1);}
       }
     }
 
@@ -554,18 +613,9 @@ export function buildUtilityWires(T, poles, { ox = 0, oz = 0, buildings = [] } =
       if (d > 4 && d < bestD) { bestD = d; bestB = bld; }
     }
     if (bestB) {
-      const dx = bestB.x - a.x, dz = bestB.z - a.z;
-      const len = Math.hypot(dx, dz) || 1;
-      const edgeX = bestB.x - (dx / len) * Math.min(bestB.a * 0.45, len * 0.4);
-      const edgeZ = bestB.z - (dz / len) * Math.min(bestB.b * 0.45, len * 0.4);
-      const roofY = Math.min(7.2, Math.max(4.4, (bestB.h || 6) * 0.72));
-      addCatenaryTube(
-        armPoint(a, 1, 2),
-        new T.Vector3(ox + edgeX, roofY, oz + edgeZ),
-        Math.min(1.4, bestD * 0.055),
-        0.032,
-        10
-      );
+      const end=serviceWallPoint(a,bestB);
+      if(end)safeWire(armPoint(a,1,2),new T.Vector3(ox+end.x,end.y,oz+end.z),
+        Math.min(1.4,bestD*.055),.032,10,worldLots[buildings.indexOf(bestB)]);
     }
 
     // One snapped/dangling wire on alternate poles for lived-in post-collapse wear

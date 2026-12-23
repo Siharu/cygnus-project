@@ -13,7 +13,7 @@ import { disrupted } from './ghuul.js';
 import { cliffFoot } from './city_cliff.js';
 import { CAT } from './city_catalog.js';
 import * as L from './city_layout.js';
-import { CITY_FOOD, PROPS, PROP_SIZE } from './props.js';
+import { CITY_FOOD, PROPS, PROP_SIZE, supplySpriteMetrics } from './props.js';
 import { retouch, straighten, GLARE } from './city_shade.js';
 import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
 import { createSea } from './city_sea.js';
@@ -28,6 +28,7 @@ import {buildCityCollapse} from './city_underground.js';
 import {bakeCityLight,makeCityPoolMask} from './city_light_occlusion.js';
 import {CITY_INTERIOR_DOORS} from './city_interiors.js';
 import {softGroundTile} from './soft_ground.js';
+import {treeFitsLots,lampFitsLots,nearestClearSite} from './city_clearance.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
 const PPU = 16, CHUNK = 32;         // the ground is painted in 32-unit squares as you come near them
@@ -159,7 +160,7 @@ export async function buildCity(ctx, progress = () => {}) {
     sol.push({ x: OX + x, z: OZ + z, rx: a * .47, rz: b * .47 });
     shadows.push({ x, z, rx: a * .5, rz: b * .5, ht: h, rect: 1 });
     lightOccluders.push({x:OX+x,z:OZ+z,rx:a*.49,rz:b*.49,ht:h});
-    occupiedBuildings.push({ x, z, a, b });
+    occupiedBuildings.push({ x, z, a, b, h });
     if (Math.abs(x) < 151 && z > -191) lots.push({ x, z, a, b, h });
     if (lit) fixedLights.push([lightAt(lightX, lightZ, 0xffb060, .65, 9), pool(lightX, lightZ, 8, 0xffa050, .11), .65, .11]);
   }
@@ -235,8 +236,17 @@ export async function buildCity(ctx, progress = () => {}) {
     return scrapMap;
   }
   const utilityPoles = [];
-  for (const [k, x, z] of [...L.PROPS, ...E.props]) {
+  for (const [k, x0, z0] of [...L.PROPS, ...E.props]) {
+    let x=x0,z=z0;
     const { w, h } = dims(k), baseR = (L.SOLID[k] || 0) * w, r=wrapSources[k]?wrappedPropRadius(k,w,baseR):baseR, pad=Math.max(.15,r);
+    // Pole crossarms and broad signs need visual clearance too, even though
+    // their narrow feet are the only physical collision. The original pole
+    // row stays on its curb; nudge just along that curb before omitting.
+    if(k==='p61'){
+      const visualPad=Math.max(pad,w*.38);
+      const dx=[0,.65,-.65,1.3,-1.3,1.95,-1.95].find(d=>!blocked(x0+d,z0,visualPad)&&!reserves(x0+d,z0,pad));
+      if(dx===undefined)continue;x=x0+dx;
+    }
     if (blocked(x,z,pad) || reserves(x,z,pad)) continue;
     const c = Math.min(.2, w * .16 / h), s = sprite(k, x, z, h, w, .5, c, 0, false);
     const wrap=makePropWrap(k,w,h,r);
@@ -270,8 +280,22 @@ export async function buildCity(ctx, progress = () => {}) {
     if (h >= 3.5) fadeable(s);
     shadows.push({ x, z, rx: s.userData.w * .2, rz: s.userData.w * .16, ht: h });
   };
-  for (const [k,x,z,h] of [...L.GREEN,...E.green]) {
-    if (insideBuilding(x,z,.15) || (h>=5 && (blocked(x,z,.4)||reserves(x,z,.4)))) continue;
+  for (const [k,x0,z0,h] of [...L.GREEN,...E.green]) {
+    let x=x0,z=z0;
+    if(h>=4&&/tree|sapling/.test(k)){
+      const m=META[k],aspect=m.w/m.h,anchor=m.ax??.5;
+      // Check the canopy against every lot, not just the trunk. Very small
+      // moves keep native-density greenery rather than deleting whole rows.
+      const clear=(px,pz)=>!blocked(px,pz,.45)&&!reserves(px,pz,.45)
+        &&treeFitsLots(px,pz,h,aspect,anchor,occupiedBuildings)
+        &&Math.abs(px)<=Math.max(151,Math.abs(x0)+.1)&&pz>GZ0&&pz<SHORE.prom-1
+        &&!L.NOTES.some(([,nx,nz])=>Math.hypot(px-nx,pz-nz)<1.2)
+        &&!Object.values(CITY_INTERIOR_DOORS).some(d=>Math.hypot(OX+px-d.x,OZ+pz-d.z)<1.5);
+      // Leave intact sites where they were; do not shift free trees in the
+      // northern approach just because they are outside the downtown grid.
+      const at=nearestClearSite(x,z,clear,4);
+      if(!at)continue;[x,z]=at;
+    }else if (insideBuilding(x,z,.15) || (h>=5 && (blocked(x,z,.4)||reserves(x,z,.4)))) continue;
     green(k,x,z,h);
     if (h>=5 && (z>CITY_EDGE || Math.abs(x-trailX(z))<12)) circ.push({x:OX+x,z:OZ+z,r:.6});
   }
@@ -317,9 +341,14 @@ export async function buildCity(ctx, progress = () => {}) {
     return { x: x + dx * t, z: z + dz * t, y };                 // where the lamp head hangs
   }
   const lamps = [];
-  for (const [x, z, dead] of plannedLamps) {
-    if (blocked(x, z, 0.35)) continue;
-    const [dx, dz] = roadDir(x, z), hd = lampPost(x, z, dx, dz);
+  for (const [x0, z0, dead] of plannedLamps) {
+    const [dx,dz]=roadDir(x0,z0),{w}=dims('p59'),foot=warped('p59',.76,.96);
+    const forward=foot[0]*w/.7071,behind=(1-foot[0])*w/.7071;
+    // Match the same real upright plane used to render the lamp arm.
+    const safe=(x,z)=>!blocked(x,z,.35)&&lampFitsLots(x,z,dx,dz,forward,behind,occupiedBuildings);
+    const move=[0,.65,-.65,1.3,-1.3,1.95,-1.95,2.6,-2.6].find(d=>safe(x0+dz*d,z0-dx*d));
+    if(move===undefined)continue;
+    const x=x0+dz*move,z=z0-dx*move,hd=lampPost(x,z,dx,dz);
     circ.push({ x: OX + x, z: OZ + z, r: .32 });
     if (dead) continue;
     const head = viewPt(new T.Vector3(OX + hd.x, hd.y, OZ + hd.z), 0, 0, 1.2);
@@ -358,8 +387,9 @@ export async function buildCity(ctx, progress = () => {}) {
   const supplies = PROPS.flat().concat(CITY_FOOD);
   for (const [id, x, z] of L.SUPPLIES) {
     const p = supplies.find(q => q.id === id);
-    const s = sprite(id, x, z, PROP_SIZE, PROP_SIZE, .5, .05, 0, false);
-    const glint = flare(new T.Vector3(OX + x, .5, OZ + z), 1.1, 0xfff0c0, .22);
+    const art=supplySpriteMetrics(id),size=art?.size??PROP_SIZE;
+    const s = sprite(id, x, z, size, size, .5, art?.anchor??.05, 0, false);
+    const glint = flare(new T.Vector3(OX + x, Math.max(.11,size*.43), OZ + z), .64, 0xfff0c0, .22);
     const q = { x: OX + x, z: OZ + z, n: p.n, t: 'c', p, take() { s.userData.hide = true; glint.userData.taken = true; glint.visible = false; objects.splice(objects.indexOf(q), 1); } };
     objects.push(q);
   }

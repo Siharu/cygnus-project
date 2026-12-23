@@ -784,20 +784,35 @@ export function createSea({ T, grp, ox, oz, water, pierW, pierEnd, aniso = 8 }) 
     uniforms: u, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `uniform float uT,uRain,uFlash,uCloud,uShore;uniform vec3 uFog;varying vec3 w;${SKY_GLSL}${WATER_MOTION_GLSL}
+float cityCoast(float x){
+ return uShore+.9+sin(x*.13)*.75+sin(x*.047+2.)*.55+(n(vec2(x*.31,3.))-.5)*1.3;
+}
 void main(){
- float coast=uShore+.9+sin(w.x*.13)*.75+sin(w.x*.047+2.)*.55+(n(vec2(w.x*.31,3.))-.5)*1.3;   // an uneven waterline
+ float coast=cityCoast(w.x);  // actual southern shoreline: sea is +Z
  float tide=sin(uT*.62+n(vec2(w.x*.05,7.))*5.)*.5+.5;                                      // the wash running up and back
  float rough=uWaterMotion.z;
- float off=w.z-coast+tide*(1.5+.72*rough);
+ float offshore=shoreOffshore(w.z,coast,1.);
+ float off=offshore+tide*(1.5+.72*rough);
  vec3 v=normalize(w-cameraPosition);float dist=length(w-cameraPosition);
  float fade=1./(1.+dist*.012);
  vec2 p=w.xz;
- float a=n(p*vec2(.16,.52)+vec2(uT*.22,-uT*.55)),b=n(p*vec2(.42,1.1)+vec2(-uT*.35,-uT*.8)),s=n(p*vec2(.055,.15)+vec2(0.,-uT*.17));
- float wave=((a-.5)*.9+(b-.5)*.55+(s-.5))*(.25+fade);
+ // Refraction follows the curved waterline in the shallows, relaxing
+ // toward broad offshore fronts. No temporal offset along the coast.
+ float bend=1.-smoothstep(24.,130.,abs(offshore));
+ float swellOff=mix(shoreOffshore(w.z,uShore,1.),offshore,bend);
+ float a=n(shoreSwellUV(p.x,swellOff,vec2(.13,.52),.55,uT));
+ float b=n(shoreSwellUV(p.x,swellOff,vec2(.32,1.1),.80,uT));
+ float s=n(shoreSwellUV(p.x,swellOff,vec2(.045,.15),.17,uT));
+ float crest=sin(swellOff*.48+uT*.52+(n(vec2(p.x*.035,9.))-.5)*1.8);
+ float wave=((a-.5)*.9+(b-.5)*.55+(s-.5)+crest*.19)*(.25+fade);
+ vec2 landward=shoreLandward((cityCoast(p.x+.3)-cityCoast(p.x-.3))/.6*bend,1.);
+ vec2 along=vec2(-landward.y,landward.x);
+ vec2 broadSlope=landward*((a+b-1.)*.20+crest*.035)+along*(a-.5)*.055;
  vec2 local=p-vec2(${Number(ox).toFixed(4)},${Number(oz).toFixed(4)});
  vec3 chop=waterChop(local,.58)*(1.-smoothstep(140.,550.,dist));
  vec3 impact=waterRain(local,uT,1.-smoothstep(16.,72.,dist));
- vec3 r=reflect(v,normalize(vec3((a-.5)*.16*fade+chop.x*.30+impact.x*.10,1.,(b+a-1.)*.2*fade+chop.y*.30+impact.y*.10)));r.y=abs(r.y);
+ vec2 slope=broadSlope*fade+chop.xy*.18+impact.xy*.10;
+ vec3 r=reflect(v,normalize(vec3(slope.x,1.,slope.y)));r.y=abs(r.y);
  vec3 sDir=normalize(uSun),mDir=normalize(uMoonDir);
  float se=sDir.y;
  float dayK=smoothstep(-.04,.28,se);
@@ -808,10 +823,10 @@ void main(){
  deep=mix(deep,vec3(.015,.012,.025),uBlack*.8);
  float fr=.12+.88*pow(1.-clamp(-v.y,0.,1.),4.);
  vec3 c=mix(deep,skyCol(r,uFog,uRain,uT),fr*.75);
- c+=(wave+dot(chop.xy,vec2(.38,.62))*.31)*mix(vec3(.045,.055,.085),vec3(.08,.11,.15),dayK);
+ c+=(wave+dot(chop.xy,vec2(.38,.62))*.16)*mix(vec3(.045,.055,.085),vec3(.08,.11,.15),dayK);
  c+=impact.z*mix(vec3(.035,.047,.06),vec3(.055,.075,.082),dayK)*(1.-.80*uWaterMotion.w);
  // Sun and Moon specular paths on water (both read canonical uSun / uMoonDir)
- float gl=smoothstep(.54,.92,n(p*vec2(.9,2.6)+vec2(uT*.6,-uT*1.3))*.6+a*.4);
+ float gl=smoothstep(.54,.92,n(shoreSwellUV(p.x,swellOff,vec2(.66,2.6),1.3,uT))*.6+a*.4);
  float mIllum=.5*(1.-cos(uMoonPhase*6.2831853));
  float mUp=smoothstep(0.,.10,mDir.y)*mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
  float mCol=exp(-pow((v.x-v.z*mDir.x/max(.18,mDir.z))*(9.-4.*fade)*(1.-.25*rough),2.));
@@ -822,8 +837,8 @@ void main(){
  c+=sPathCol*sCol*(gl*.98+.15)*smoothstep(0.,6.,off)*sUp*(1.-.37*rough);
  float edge=off+(n(vec2(w.x*.9,uT*.3))-.5)*1.1;
  float roll=fract(uT*.085+n(vec2(w.x*.04,1.))*.5);
- float f1=smoothstep(1.1+.42*rough,.25,edge)*smoothstep(-.35,.2,edge),f2=smoothstep(.9+.35*rough,0.,abs(edge-1.-(1.-roll)*12.))*roll;
- float lace=.45+.55*n(p*2.4+vec2(0.,uT*.9));
+ float f1=smoothstep(1.1+.42*rough,.25,edge)*smoothstep(-.35,.2,edge),f2=smoothstep(.9+.35*rough,0.,abs(edge-shoreBreaker(roll,12.,1.)))*roll;
+ float lace=.45+.55*n(shoreSwellUV(p.x,offshore,vec2(2.4),.9,uT));
  float foam=clamp((f1+f2*.8)*lace,0.,1.);
  float cap=chop.z*smoothstep(.69,.98,uWaterMotion.x)*smoothstep(7.,20.,off)*(1.-uWaterMotion.w);
  c+=mix(vec3(.085,.095,.12),vec3(.26,.29,.30),dayK)*cap*.64;

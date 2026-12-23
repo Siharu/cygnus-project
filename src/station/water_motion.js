@@ -25,10 +25,38 @@ export function createWaterMotion(T){
    uniforms.uWaterMotion.value.set(w.wind,w.rain,w.rough,w.black);
  }};
 }
+// A positive offshore distance ALWAYS means deeper water, regardless of map orientation.
+// For a constant swell phase off*frequency + seconds*rate, matching crests
+// have d(off)/dt=-rate/frequency. Wind does not enter this dominant phase.
+export function shoreOffshoreDistance(z,coastZ,seaSign){
+ return (z-coastZ)*seaSign;
+}
+export function shoreSwellPhase(off,frequency,rate,seconds){
+ return off*frequency+rate*seconds;
+}
+export function shoreBreakerDistance(roll,range,shoreOffset=1){
+ return shoreOffset+(1-roll)*range;
+}
 // x/y = surface slopes in world-space X/Z, z = sparse crest strength.
 export const WATER_MOTION_GLSL=`
 uniform vec2 uWaterWind,uWaterDrift;
 uniform vec4 uWaterMotion;
+// Coast-local phase frame: the first coordinate runs along the waterline,
+// the second is signed offshore distance. Advancing clock moves the large
+// swell toward land; wind only supplies fine capillary waves in waterChop.
+float shoreOffshore(float z,float coastZ,float seaSign){
+ return (z-coastZ)*seaSign;
+}
+vec2 shoreSwellUV(float along,float off,vec2 frequency,float rate,float clock){
+ return vec2(along*frequency.x,off*frequency.y+clock*rate);
+}
+vec2 shoreLandward(float coastSlope,float seaSign){
+ return normalize(vec2(seaSign*coastSlope,-seaSign));
+}
+float shoreBreaker(float roll,float range,float shoreOffset){
+ return shoreOffset+(1.-roll)*range;
+}
+
 vec3 waterChop(vec2 p,float scale){
  float rough=uWaterMotion.z;
  if(rough<.0001)return vec3(0.);

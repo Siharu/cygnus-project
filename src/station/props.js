@@ -27,3 +27,23 @@ export const PROPS = [
   ],
 ];
 export const PROP_SIZE = 192 * .0068; // sprite cell in world units (art bottom sits at ~95% of the cell)
+
+// The 112/192-pixel inventory drawings occupy different portions of their
+// transparent square cells. These measured alpha heights and bottom margins
+// translate a believable object height into an actual world-space sprite cell.
+// Pickup interaction and inventory art are deliberately independent of size.
+const SUPPLY_ART = Object.freeze({
+  water_bottle:[.36,.90625,9/192], instant_noodles:[.27,.90625,9/192],
+  soda_can:[.235,.90625,9/192], energy_drink:[.28,.90625,9/192],
+  tinned_food:[.22,146/192,23/192], bean_stew:[.235,104/112,4/112],
+  salt_fish:[.205,104/112,4/112], dried_apples:[.255,104/112,4/112],
+  oat_crackers:[.255,104/112,4/112], snack_bar:[.16,115/192,39/192],
+  sandwich:[.24,.90625,9/192], juice_carton:[.29,.90625,9/192],
+  milk_carton:[.30,.90625,9/192], chips_packet:[.35,.90625,9/192]
+});
+export function supplySpriteMetrics(id, indoor=false) {
+  const art=SUPPLY_ART[id];
+  if(!art)return null;
+  const [visibleHeight,alphaHeight,anchor]=art;
+  return {size:visibleHeight*(indoor?1.4:1)/alphaHeight,anchor,visibleHeight:visibleHeight*(indoor?1.4:1)};
+}

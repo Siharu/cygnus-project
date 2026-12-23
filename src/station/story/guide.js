@@ -1,4 +1,6 @@
+import {cliffRopeState,cityReached,cliffAnchorTarget,shedRopeTarget} from './cliff_rope.js';
 import { traceStep, returnCareReady } from './chapter.js';
+import { assignmentModel, selectAssignmentModel, selectedGuide, observedIslandScale } from './assignments.js';
 // ===== STORY GUIDE — what to do right now, what is unlocked, which questions are open.
 // Pure functions of the story state (tested with node). game.js turns `target` into a marker in the world.
 
@@ -27,7 +29,7 @@ const step = (title, text, target = null, count = null) => ({ title, text, targe
 
 // Chapter one has steps beyond the original numbered objectives, including pet care.
 export function saveObjective(S, objectives) {
-  if (S.flags.chapterOne) return guide(S, S.player).title;
+  if (S.flags.chapterOne) return currentGuide(S, S.player).title;
   return objectives.find(o => !(o.id in S.done))?.title || 'Act one complete';
 }
 
@@ -40,9 +42,26 @@ function replyProgress(S, id, name) {
 
 // where: { map, room, waiting }
 const PICK = typeof window !== 'undefined' && 'ontouchstart' in window ? 'Tap' : 'Click';
-export function guide(S, where) {
+export function currentGuide(S, where = S.player || {}) {
   const d = S.done, f = S.flags, msg = k => S.msgs.find(m => m.id === k);
   if (f.chapterOne) {
+    // Physical presence/earlier city progress wins over missing legacy station
+    // flags. Returning users must never be sent to the ridge from city streets.
+    const oldOrLiveCity=cityReached(S,where);
+    if(oldOrLiveCity&&!f.cityCall){
+      if(!f.encounter){
+        if(where.map!==2)return step('Verify the city','Descend the cliff rope. Find out what the survey left out.',{map:2,room:-1});
+        if(where.figureMoving)return step('Follow the stranger','He’s heading around the corner.',{map:2,room:-1,...where.figureMoving});
+        return step('Search the city',f.sighted?'Approach the stranger.':'Walk the streets.',f.sighted?{map:2,room:-1,figure:true}:null);
+      }
+      if(!f.escaped){
+        if(!f.chase)return step('Where did he go?','He was right there.');
+        if(where.map===2&&!f.treeLine)return step('Survive','Run back up the avenue to the trees.',{map:2,room:-1,treeLine:true});
+        if(where.map!==0)return step('Survive','Climb the rope back to the overlook.',DOOR);
+      }
+      return f.cityCallSent?step('WNCORE · Call in progress','Resume at the control room terminal.',TERMINAL):step('Report back to WNCORE','Write the city report at the tower terminal.',TERMINAL);
+    }
+    if(oldOrLiveCity&&f.cityCall&&where.map===2)return f.signalTraced?step('Chapter 1 complete','Erina’s line is open. Explore or return to the cottage.'):step('Return to the station','Return to the station grounds.',DOOR);
     if (!f.searched?.cottage && where.building === 'cottage') return step('Search the cottage','Inspect the kitchen table.',inside('cottage','Kitchen table'));
     const inTower = where.map === 0 && where.room >= 0 && where.room <= 2;
     if (!f.searched?.cottage && !inTower && AREAS.slice(0,3).every(a=>f.searched?.[a.key]))
@@ -67,10 +86,17 @@ export function guide(S, where) {
       if (!f.survey) return step('Report back to WNCORE', 'Use the control room terminal.', TERMINAL);
       if (!f.relayChecked) return step('Operate the server racks', 'Equipment room, second floor.', RACKS);
       if (!f.mapSeen) return step('Check the station map', 'Top floor, briefing office. Find a route toward the ridge.', WALLMAP);
-      if (!f.beyond) return step('Investigate the ridge', 'Follow the unmarked road. Food in maintenance and water at the tower if needed.', spot(0,32,33.5));
+      const reached=cityReached(S,where), rope=cliffRopeState(S,where);
+      if (!f.beyond&&!reached&&where.map!==3) return step('Investigate the ridge', 'Follow the unmarked road. Food in maintenance and water at the tower if needed.', spot(0,32,33.5));
+      if(!reached&&!rope.installed){
+        if(!rope.planned)return step('Examine the cliff','Find a way down from the overlook.',cliffAnchorTarget);
+        if(rope.carried)return step('Secure the rope','Return to the overlook and tie the rope to the anchor post.',cliffAnchorTarget);
+        if(where.building==='shed')return step('Find a climbing rope','Check the equipment in the utility shed.',shedRopeTarget);
+        return step('Search for climbing equipment',rope.known?'There was a rope in the utility shed.':where.map===0?'The utility shed is a sensible place to check for a rope.':'Return to the station and look for climbing equipment.',spot(0,...PENS.Bimo.door));
+      }
       if (!f.encounter && where.map === 2 && where.figureMoving)
         return step('Follow the stranger', 'He’s heading around the corner.', {map:2,room:-1,...where.figureMoving});
-      if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', {map:2,room:-1,figure:true}) : step('Verify the city', 'Descend the cliff rope. Find out what the survey left out.', {map:2,room:-1});
+      if (!f.encounter) return where.map === 2 ? step('Search the city', f.sighted ? 'Approach the stranger.' : 'Walk the streets.', f.sighted?{map:2,room:-1,figure:true}:null) : step('Verify the city', 'Descend the cliff rope. Find out what the survey left out.', {map:2,room:-1});
       if (!f.chase && !f.escaped) return step('Where did he go?', 'He was right there.');
       if (!f.escaped && where.map === 2 && !f.treeLine)
         return step('Survive', 'Run back up the avenue to the trees.', {map:2,room:-1,treeLine:true});
@@ -133,12 +159,25 @@ export function guide(S, where) {
   return step('Report received', 'The south trail leads on, toward Silvan.', spot(0, -21, 33.5));
 }
 
+// Assignment selection changes the visible route, never the chronological story.
+export function assignmentEntries(S, where = S.player || {}) {
+  return assignmentModel(S, where, currentGuide(S, where));
+}
+export function selectAssignment(S, id, where = S.player || {}) {
+  return selectAssignmentModel(S, id, where, currentGuide(S, where));
+}
+export function guide(S, where = S.player || {}) {
+  const current=currentGuide(S,where);
+  return S.flags.chapterOne?selectedGuide(S,where,current):current;
+}
+
 // tools appear when the story reaches them; nothing is on screen at the drop
 export function unlocks(S) {
   const d = S.done;
   return {
     compass: 'OP-02' in d,
     log: 'OP-04' in d,
+    assignments: !!S.flags.chapterOne,
     bag: !!S.flags.gotSupply,
     map: !!S.flags.mapSeen && 'OP-07' in d,
     sneak: 'OP-08' in d,
@@ -151,5 +190,6 @@ export function openQuestions(S) {
   const q = [];
   if ('OP-01' in S.done) q.push('m1');
   if (S.notes.some(n => n.location === 'city')) q.push('m2');
+  if (observedIslandScale(S)) q.push('m6');
   return q;
 }

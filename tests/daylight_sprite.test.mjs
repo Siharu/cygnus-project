@@ -38,14 +38,14 @@ test('day shaping composes with existing r187 SpriteMaterial hooks, using transf
   assert.match(mat.customProgramCacheKey(),/existing-wind\|daylight-card/);
 });
 
-test('additional atmospheric distance separation is midday-only and respects mood mode',()=>{
+test('optional mood grading does not deepen clear-day mist but preserves low-sun mood',()=>{
   const tod=createDayNight({T});
   const wx={rain:0,black:0,cloud:.15,fogT:[.1,.15,.2]};
   tod.setHour(12);tod.moody=false;tod.update(0,wx);
   const base=tod.mapLook(6,wx).fogD, station=tod.mapLook(0,wx).fogD;
   tod.moody=true;tod.update(0,wx);
-  assert.ok(tod.mapLook(6,wx).fogD>base*1.2);
-  assert.equal(tod.mapLook(0,wx).fogD,station*1.2);
+  assert.equal(tod.mapLook(6,wx).fogD,base);
+  assert.equal(tod.mapLook(0,wx).fogD,station);
   for(const hour of [.5,18.8]){
     tod.setHour(hour);tod.moody=false;tod.update(0,wx);
     const plain=tod.mapLook(0,wx).fogD;

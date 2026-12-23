@@ -1,6 +1,7 @@
 import { garmentColor } from './drifter_wardrobe.js';
 // Joint positions are in padded idle-cell pixels. The foot line stays at 92.
 const frames = {
+  lookUp: [0,.25,.65,1,1,1,1,1,.75,.45,.15,0],
   crouch: [0,.25,.5,.75,1],
   sneak: [0,1,2,3,4,5,6,7],
   eat: [0,.22,.55,.8,1,1,.9,1,.96,.72,.4,.18,0],
@@ -38,6 +39,14 @@ export function drawPose(source, dir, action, frame, outfit) {
   const a=walk?1:frames[action][frame];
   const stride=walk?Math.sin(frame*Math.PI/4):0;
   if(!a){g.drawImage(source,-33,0);return cv;}
+  if(action==='lookUp'){
+    // Keep the actual walking/idle body, painted clothes and planted feet.
+    // Only the head tips back about the neck; nearest pixels stay intact.
+    g.drawImage(source,0,40,66,58,-33,40,66,58);
+    g.save();g.translate(Math.round(dx*a),40-Math.round(2*a));g.rotate(-dx*a*.13);
+    g.drawImage(source,0,0,66,41,-33,-40,66,41);g.restore();
+    return cv;
+  }
   const sip=action==='drink', consuming=sip||action==='eat';
   const bend=consuming?0:a*(low?22:action==='reach'?2:11);
   const hip=61+bend-Math.round(Math.abs(stride)*2);

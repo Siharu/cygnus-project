@@ -6,6 +6,7 @@
 // Pure ES module with no Three.js import.
 
 import { GROUND_AIR_GLSL } from './ground_air.js';
+import { naturalDayFromEnv, restoreDayDisplayHex } from './daylight_balance.js';
 import { CLOUD_FIELD_GLSL, cloudProjectUV, octavesForTier } from './cloud_field.js';
 import { moisture } from './moisture.js';
 import { getMapEnv } from './maps_env.js';
@@ -170,7 +171,7 @@ if (uAir.x > .5) {
   // allow a little warm spill around lamps using the existing bloom samples.
   float strength = room ? .38 : (uPer>.5 ? 1. : .73);
   film*=mix(vec3(1.),vec3(.88,.94,.99),noon*smoothstep(.16,.7,y));
-  if(uNativeLighting<.5) c = mix(c,film,mix(strength,1.,noon)*(1.-keep*.92));
+  if(uNativeLighting<.5) c = mix(c,film,mix(strength,1.,noon)*(1.-keep*.92)*(1.-uNaturalDay));
   if(room){
     float edge=smoothstep(.18,.69,length(u-.5));
     c*=1.-edge*(.13+.09*uAir.z)*(1.-keep);
@@ -284,6 +285,7 @@ if (uAir.x > .5) {
     c=mix(c,vapor,.42*glow*airLight);
   }
   if(!room && uNativeLighting<.5){
+    vec3 beforeLegacyGrade=c;
     float leafLight=foliage*smoothstep(.24,.73,y)*uDay;
     // The previous broad daylight desaturation made lit crowns as flat
     // as shaded grass. Reduce that wash only on already bright foliage.
@@ -326,7 +328,7 @@ if (uAir.x > .5) {
     peak=max(stage.r,max(stage.g,stage.b));
     float excess=max(0.,peak-.78);
     stage*=1.-(excess*excess)/((.22+excess)*max(.001,peak));
-    c=mix(stage,c,keep*.17);
+    c=mix(mix(stage,c,keep*.17),beforeLegacyGrade,uNaturalDay);
   }
   // Integrate bright openings towards the projected key. Canopy silhouettes
   // interrupt the source. Attenuate as the ray passes into the undergrowth.
@@ -368,7 +370,7 @@ uniform vec4 uBeam, uAir;
 vec3 lampSample(vec3 rgb){
   return max(rgb-.28,0.)*(.1+.9*smoothstep(-.02,.1,rgb.r-rgb.b));
 }
-uniform float uCldOct, uHighSun, uMoonReach, uSunContrast, uCldOptics, uExperimentGrade, uNativeLighting;
+uniform float uCldOct, uHighSun, uMoonReach, uSunContrast, uCldOptics, uExperimentGrade, uNativeLighting, uNaturalDay;
 uniform vec2 uCldOrigin;
 
 ${GROUND_AIR_GLSL}
@@ -653,11 +655,14 @@ export function createLightSystem() {
           if (tod) {
             hemi.color.setHex(tod.skyHex);
             hemi.groundColor.setHex(tod.gndHex);
+            const nativeDay=naturalDayFromEnv(env,wx);
+            restoreDayDisplayHex(hemi.color,tod.skyHex,nativeDay);
+            restoreDayDisplayHex(hemi.groundColor,tod.gndHex,nativeDay);
           } else if (env && env.sky) {
             hemi.color.setRGB(env.sky.zenith[0], env.sky.zenith[1], env.sky.zenith[2]);
           }
           // Skies supply cooler reflected fill; only the direct source gets amber.
-          const cool=state.gradeContrast;
+          const cool=state.gradeContrast*(1-naturalDayFromEnv(env,wx));
           if(cool>0 && Number.isFinite(hemi.color.r)){
             hemi.color.r*=1-.085*cool; hemi.color.g*=1-.025*cool;
             hemi.groundColor.r*=1-.08*cool;
@@ -729,6 +734,7 @@ export function createLightSystem() {
       // ENV already accounts for phase, altitude and weather attenuation.
       if (pu.uMoonReach) pu.uMoonReach.value = clamp01((env?.moon?.intensity ?? 0) / .58);
       if (pu.uHighSun) pu.uHighSun.value = outd && !hang ? daylightAdaptation(env) : 0;
+      if(pu.uNaturalDay) pu.uNaturalDay.value=outd&&!hang?naturalDayFromEnv(env):0;
       if(pu.uSunContrast)pu.uSunContrast.value=outd&&!hang?state.gradeContrast:0;
       if(pu.uExperimentGrade)pu.uExperimentGrade.value=outd&&!hang&&experimentDayGrade(map)?1:0;
       if(pu.uNativeLighting)pu.uNativeLighting.value=outd&&!hang&&sceneOwnsLighting(map)?1:0;

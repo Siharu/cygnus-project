@@ -1,3 +1,4 @@
+import {initialMealPending,feedInitialMeal,mealReminder} from './companion_meals.js';
 import {DW_X,DW_Z,DW_LANDMARKS,nextDeepwoodThought} from '../deepwood_layout.js';
 import {isCityInterior} from '../city_interiors.js';
 import { CITY_SEARCH_SITES, cityCacheRemaining, claimCityCache } from './city_search.js';
@@ -17,7 +18,7 @@ import { kindOf, effects, serving, supplyAction, worldSupply, canStow, itemPromp
 import { inspectMorning } from './morning.js';
 import { remainingStock, claimStock, createFishing, fishRemaining, catchFish, prepareFish, COOKED_FISH, forageType, forageWait, claimForage, prepareMushrooms, COOKED_MUSHROOMS } from './resources.js';
 import { ROOM_POINTS, PLACES, MYSTERIES, SUBJECTS } from './content.js';
-import { guide, unlocks, openQuestions } from './guide.js';
+import { guide, unlocks, openQuestions, assignmentEntries, selectAssignment } from './guide.js';
 import { createUI } from './ui.js';
 import { createMap } from './map3d.js';
 import { createEncounter } from './encounter.js';
@@ -25,11 +26,12 @@ import { createObsedia, obsediaSheltered } from './obsedia.js';
 import { PENS, shutIn } from './guide.js';
 import { createRadio, AUTO_CALLS, netSignal } from './radio.js';
 
+import {cliffRopeState,useCliffAnchor,useShedRope} from './cliff_rope.js';
 import { observeSkyline, observeArmyBase, recordPursuit, erinaReaction, traceAction, traceSignal, chapterDoor, chapterTerminal, clues, towerClues, homeAction, careMenu, advanceReturnGrace } from './chapter.js';
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
-  for (const f of ['./radio.css', './forum.css', './intro.css', './items.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
+  for (const f of ['./radio.css', './forum.css', './intro.css', './items.css','./thinkthunk.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
   let storage, persistent = true; try { storage = window.localStorage; storage.getItem('x'); } catch { persistent = false; const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
   const saves = createSaves(storage);
   // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
@@ -75,7 +77,7 @@ export function createGame(api) {
     if (change === 'surge') api.toast('The black rain has stopped. Whatever was standing still will not be now.');
   }
   const bounds = {};
-  const map = createMap({ images: api.images, bounds, weather: api.weather, tod: api.tod, env: api.env });
+  const map = createMap({ images: api.images, bounds, weather: api.weather, tod: api.tod, env: api.env, stationChart:api.stationChart, worldForChart:api.worldForChart });
   const A = () => api.state();
   const atBase = () => A().map === 0;
   let sneak = false, scouting = null, scentT = 0, scentAlertT = 0, safeT = 0, introEnd = null, revealAt = 0;
@@ -89,10 +91,13 @@ export function createGame(api) {
     questions: () => openQuestions(S()),
     canOpen: () => A().started && !A().busy,
     isDay: dayNow,
-    objective(a = A()) {
+    objectiveWhere(a=A()) {
       const figureMoving = enc.active && enc.f.state === 'leave' ? {x:enc.f.x,z:enc.f.z} : null;
-      return guide(S(), { figureMoving, map: a.map, room: a.room, building: a.building, waiting: !!scouting?.intro });
+      return { figureMoving, map: a.map, room: a.room, building: a.building, x:a.x,z:a.z, waiting: !!scouting?.intro };
     },
+    objective(a=A()) {return guide(S(),game.objectiveWhere(a));},
+    assignments(){return assignmentEntries(S(),game.objectiveWhere());},
+    trackAssignment(id){if(!selectAssignment(S(),id,game.objectiveWhere()))return false;game.mark();return true;},
     where() { const a = A(); return { location: locOf(a), map: a.map, x: a.x, z: a.z }; },   // for the Husk report: where the Drifter stands now
     sighted(id) { // the world says a creature, animal or person is in view. First time: the note key can write it. Seen again after a while: it writes itself.
       const sub = SUBJECTS[id]; if (!sub || !A().started || !unlocks(S()).log) return;
@@ -121,7 +126,7 @@ export function createGame(api) {
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope) st.player = { map: a.map, x: a.x, z: a.z, room: a.room, ...(a.room===9&&((a.map===7&&isBaseInterior(a.building))||(a.map===2&&(a.building==='city_underground'||isCityInterior(a.building))))?{building:a.building}:{}) }; return st; },
     logOpened() { story.flag('logbookOpened'); if ('OP-04' in S().done) story.flag('logbookReviewed'); },
-    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
     sfx(k, v) { api.sfx?.(k, v); },
@@ -216,6 +221,12 @@ export function createGame(api) {
       }});
       api.sfx('rustle',.24);
       return true;
+    },
+    presentThinkThunk(draft,callbacks) {
+      if(!draft||ui.screen||radio.isOpen||!game.connected())return false;
+      api.closeOld();
+      ui.open('thinkthunk',{scene:draft.scene,phase:draft.phase,activeThought:draft.activeThought,selected:draft.selected,...callbacks});
+      return ui.screen==='thinkthunk';
     },
     showObservation(title,text,extra={}) {
       if(!text||ui.screen)return false;
@@ -370,8 +381,22 @@ export function createGame(api) {
       const f = S().flags;
       return !!(f.chapterOne && f.chase && !f.escaped && A().map === 2);
     },
+    cliffRopeState(){return cliffRopeState(S(),A());},
+    cliffAnchor(){
+      const result=useCliffAnchor(story,A());
+      if(!result||result==='climb')return false;
+      dirty=true;
+      if(result==='plan-known'||result==='plan-search'){
+        if(!S().flags.beyond)observeSkyline(story,api.weather?.starlight>.92);
+        api.say('Drifter',result==='plan-known'?'No way down without a rope. I saw a coil in the utility shed. I should go back for it.':'That is quite a drop. How am I supposed to get down there? I need a rope. I should check the station grounds.');
+      }else if(result==='tied'){
+        api.sfx('rustle',.65);api.say('Drifter','The rope’s tied to the anchor. That should hold.');
+      }else api.say('Drifter','I still need to find a rope before I can climb down.');
+      return true;
+    },
     ropeTop() {
       const f = S().flags;
+      if(f.chapterOne&&!f.cliffRopeTied){story.flag('cliffRopeTied');dirty=true;}
       if (f.chapterOne && f.encounter && !f.escaped) {
         story.flag('escaped'); dirty = true;
         if (f.treeLine && !f.pursuitLogged) recordPursuit(story);
@@ -397,9 +422,9 @@ export function createGame(api) {
       const f = S().flags;
       if(q.kind==='obs'&&['op-control','op-equipment'].includes(q.id)&&f.chapterOne&&!f.signalTraced&&
          S().msgs.some(m=>m.id==='erina_where'&&m.read)&&(!f.erinaReacted&&!f.receiverChecked||f.erinaReacted&&performance.now()<revealAt))return;
-      if (q.kind === 'obs' && traceSignal(story, api, q.id, game.mark)) return;
-      if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark, radio)) return;
-      if (f.chapterOne && q.kind === 'relay' && !f.survey) return api.say(q.n, 'Servers running normally. I need to locate the operators first.');
+      if (q.kind === 'obs' && traceSignal(story, api, q.id, game.mark, (title,text,confirmLabel,onConfirm)=>game.showObservation(title,text,{type:'evidence',confirmLabel,onConfirm}))) return;
+      if (f.chapterOne && q.kind === 'terminal' && chapterTerminal(story, api, game.mark, radio, game.presentThinkThunk)) return;
+      if (f.chapterOne && q.kind === 'relay' && !f.survey) return game.showObservation(q.n, 'Servers running normally. I need to locate the operators first.');
       if (q.kind === 'terminal') return ui.open('terminal');
       if (q.kind === 'forum') return 'OP-02' in S().done ? ui.open('forum') : api.toast('The monitor is idle. Report to WNCORE first.');
       if (q.kind === 'map') { if (!f.chapterOne && !('OP-07' in S().done)) return api.toast('A map of the sector. I will study it before heading out.'); api.photographRecord('oldmap', q.n, q); api.sfx('paperInspect',.64); story.flag('mapSeen'); story.record({ id: 'oldmap', cat: 'Evidence', title: 'Station map', text: 'The relay station is marked where it stands. The ground ahead is drawn as forest and remote wilderness. I see no source or date on this sheet.', source: 'Station map (physical sheet)', status: 'observed', location: 'station', threads: ['m2'] }); return unlocks(S()).map ? ui.open('map') : game.showObservation('Station map','The relay station is marked here. Forest and remote wilderness beyond.',{type:'evidence'}); }
@@ -416,6 +441,15 @@ export function createGame(api) {
       story.record({ id: q.id, cat: 'Evidence', title: q.n, text: q.text, location: 'station', threads: q.threads }); game.showObservation(q.n,q.text,{type:'evidence'});
     },
     inspect(q) {
+      if(q.cliffAnchor&&game.cliffAnchor())return true;
+      if(q.cliffRopeCoil){
+        const result=useShedRope(story,A());
+        if(!result||result==='unavailable')return true;
+        dirty=true;
+        if(result==='seen'){api.say('Drifter','A coil of climbing rope. Looks usable.');return true;}
+        q.take?.();api.sfx('rustle',.6);api.say('Drifter','This should reach the bottom of that cliff.');
+        return true;
+      }
       if(q.resource&&game.resourceAction(q))return true;
       if(q.shift){
         const item=inspectMorning(story,q.shift);
@@ -428,7 +462,7 @@ export function createGame(api) {
       if (!f.chapterOne || A().room !== 9 || A().map!==0) return false;
       if (q.n === 'Wardrobe' && !f.cityCall && f.bimoOut) {
         api.sfx('clothing',.42);
-        api.say('Operator’s coat', S().companion === 'Bimo' ? 'Bimo pushes his nose into the sleeve and whines. He knows this coat.' : 'The tag inside the collar reads 44367.');
+        game.showObservation('Operator’s coat', S().companion === 'Bimo' ? 'Bimo pushes his nose into the sleeve and whines. He knows this coat.' : 'The tag inside the collar reads 44367.', {type:'evidence'});
         return true;
       }
       if (f.cityCall && homeAction(story,api,q.n)) { dirty = true; return true; }
@@ -468,6 +502,7 @@ export function createGame(api) {
     broadcast(text) { story.record({ id: 'radio-' + text, cat: 'Reports', title: 'WNCORE broadcast', text, source: 'WNCORE network radio', status: 'reported', disposition: 'sent' }); },
     palVisible(n) { const d = S().done;  return n === 'Bimo' ? 'OP-02' in d : 'OP-05' in d; },
     palWith: n => S().companion === n,
+    mealPending:n=>initialMealPending(S(),n),
     person:()=>enc.active && enc.f.state!=='gone' ? enc.f : null,
     warn:cue=>warnSound(api.audioCtx('sfx'),cue),
     huskNear: () => (scentAlertT > 0 && enc.active) ? { scripted:true,x:enc.f.x,z:enc.f.z,dist: Math.hypot(api.P.x - enc.f.x, api.P.z - enc.f.z) } : null,
@@ -497,6 +532,7 @@ export function createGame(api) {
       const mine = S().companion === n;
       const actions = [];
       if (base) {
+        if(initialMealPending(S(),n))actions.push(['Feed '+n,()=>{if(feedInitialMeal(story,n,api))game.mark();}]);
         actions.push([mine ? 'Stay at the base' : 'Come with me', () => { const r = story.choose(mine ? null : n, atBase()); api.toast(r.ok ? (mine ? n + ' stays.' : n + ' will come. ' + (n === 'Bimo' ? 'Shu stays behind.' : 'Bimo stays behind.')) : r.why); }]);
         if (n === 'Bimo' && !S().bimoExp && !scouting && A().room<0) {
           for (const area of BIMO_EXP_AREAS) {
@@ -537,11 +573,11 @@ export function createGame(api) {
       const id = { 1: 'silvan', 4: 'meadow', 3: 'overlook', 2: 'city' }[to];
       if (id) story.place(id, 'visited', { source: 'My own visit' });
       if (to === 3 && S().flags.chapterOne && !S().flags.beyond) {
-        api.say('Drifter', 'A city? The station map shows forest down there. There wasn’t supposed to be a city here.');
+        api.say('Drifter', api.weather?.starlight>.92?'What the… a city? There was nothing about this in WNCORE’s original island report.':'What the… a city? And it has power. There was nothing about this in WNCORE’s original island report.');
         api.storyScore?.('overlook');
       }
-      if (to === 3) observeSkyline(story, api.weather?.starlight > .5);
-      if (to === 2) { if (S().companion === 'Bimo') beat('hesitate','Bimo plants his paws at the foot of the rope. He keeps looking back.'); story.flag('beyond'); story.flag('cityVisited'); }
+      if (to === 3) {if(from===2&&S().flags.chapterOne)story.flag('cliffRopeTied');observeSkyline(story, api.weather?.starlight > .92);}
+      if (to === 2) { if(S().flags.chapterOne)story.flag('cliffRopeTied'); if (S().companion === 'Bimo') beat('hesitate','Bimo plants his paws at the foot of the rope. He keeps looking back.'); story.flag('beyond'); story.flag('cityVisited'); }
       dirty = true;
     },
     fieldFocus:()=>escapeFocus(S(),A().map),
@@ -608,12 +644,16 @@ export function createGame(api) {
           const thought=nextDeepwoodThought(S());
           if(thought){
             story.flag('deepwoodThoughtParts',thought.parts);dirty=true;
-            if(thought.id) story.record({id:thought.id,cat:'Field notes',title:'The stone forest',text:thought.text,source:'My own observation',status:'observed',location:'Deepwood'});
+            if(thought.id) story.record({id:thought.id,cat:'Field notes',title:'The stone forest',text:thought.text,source:'My own observation',status:'observed',location:'Deepwood',threads:thought.id==='deepwood-vista'?['m6']:[]});
             if(thought.text) api.say('Drifter',thought.text);
           }
         }
       }
       if (f.chapterOne && free) {
+        if(a.map===0 && !game.pursuit() && performance.now()>=revealAt && !calls.length){
+          const meal=mealReminder(S());
+          if(meal){beat(meal.key,meal.text);dirty=true;}
+        }
         if (a.map===7 && a.room<0 && !S().settings.dev && !f.baseSeen) {
           const observation = observeArmyBase(story);
           if (observation) { dirty=true; api.ambientBeat?.('unmarkedCompound'); api.toast(observation); }
@@ -650,7 +690,7 @@ export function createGame(api) {
         }
         if (a.map === 0 && a.room === 0 && ((f.surveySent && !f.survey) || (f.cityCallSent && !f.cityCall))) {
           const key = f.cityCallSent ? 'cityCallOpened' : 'surveyOpened';
-          if (!f[key]) { story.flag(key); chapterTerminal(story, api, game.mark, radio); }
+          if (!f[key]) { story.flag(key); chapterTerminal(story, api, game.mark, radio, game.presentThinkThunk); }
         }
       }
       if (free) calling(dt, a);
@@ -726,6 +766,15 @@ export function createGame(api) {
           story.flag('scent');
           scentT = 14;
         } else scentT = 2.5;
+      }
+      // A normal shower begins with sparse drops. Ambient dialogue has no
+      // modal panel and cannot steal movement or interrupt urgent scenes.
+      if(api.weather?.takeRainOnsetCue?.({
+        sheltered:obsediaSheltered(a.room,api.env?.exposure?.roofed),
+        available:free&&!A().open&&!ui.screen&&!radio.isOpen&&!a.fainted&&!a.rope&&!a.swinging&&!a.rolling&&!enc.danger&&!(a.map===2&&f.chapterOne&&f.sighted&&!f.escaped)&&!game.pursuit()&&!game.sneak&&!api.exitDanger?.()&&!fishing.cast&&performance.now()>=revealAt
+      },()=>api.rainLookUp?.()!==false)){
+        dirty=true;
+        api.toast('I need to find shelter, or I might catch a cold.');
       }
       safeT -= dt;
       document.body.classList.toggle('radio-on', radio.isOpen);
@@ -814,10 +863,28 @@ export function createGame(api) {
       else if (!e.repeat && codeMatches(e.code, S().settings.keys?.act || 'KeyE')) radio.advance();
       return;
     }
+    // Settings owns keyboard navigation before the world shortcuts (the
+    // default Logbook key is Tab). Preserve native range arrows/activation.
+    if(A().started&&ui.screen==='menu'){
+      e.stopImmediatePropagation();
+      if(e.code==='Tab'){e.preventDefault();ui.menuFocus(e.shiftKey?-1:1);return;}
+      if(e.code==='Escape'||codeMatches(e.code,S().settings.keys?.menu)){e.preventDefault();if(!e.repeat)ui.close();return;}
+      if(!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&!['Enter','NumpadEnter','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(e.code))e.preventDefault();
+      return;
+    }
     if (A().started && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
     if (!A().started) return;
     const kb = S().settings.keys || {};
-    if (['inspect','bag'].includes(ui.screen) && e.code==='Tab') { e.preventDefault(); e.stopImmediatePropagation(); ui.itemFocus(e.shiftKey?-1:1); return; }
+    if (['inspect','bag','thinkthunk'].includes(ui.screen) && e.code==='Tab') { e.preventDefault(); e.stopImmediatePropagation(); ui.itemFocus(e.shiftKey?-1:1); return; }
+    // An inspection is a focused physical observation, not a shortcut menu.
+    // Keep keyboard dismissal/activation/scrolling, but don't sneak, scout or
+    // open another world screen underneath the displayed evidence.
+    if(['inspect','thinkthunk'].includes(ui.screen)){
+      e.stopImmediatePropagation();
+      if(e.code==='Escape'||codeMatches(e.code,kb.act||'KeyE')){e.preventDefault();if(!e.repeat)ui.act('close');return;}
+      if(!['Enter','NumpadEnter','Space','ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.code))e.preventDefault();
+      return;
+    }
     const hit = KEY_ACT.find(([id]) => codeMatches(e.code, kb[id]));
     if (hit) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { if (hit[0] !== 'sneak' && hit[0] !== 'scout') api.closeOld(); ui.act(hit[1]); } return; }
     if (ui.screen) {
@@ -846,7 +913,7 @@ export function createGame(api) {
         try {
           story.load(st);
           for (const m of S().msgs) if (!m.read && (m.id.startsWith('hq_missing') || m.id.startsWith('erina'))) calls.push(m.id);
-          if (prefs) Object.assign(S().settings, cloneSettings(prefs));
+          if (prefs) Object.assign(S().settings, cloneSettings({...S().settings,...prefs}));
           game.savePrefs(); game.applySettings();
           if (st.weather) api.weather?.load?.(st.weather);
           if (st.time) api.tod?.load?.(st.time);

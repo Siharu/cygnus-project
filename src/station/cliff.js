@@ -77,13 +77,14 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
     float farK=smoothstep(80.,440.,d);
     air*=mix(.54+.18*uDay,.94,farK);
     float depth=0., light=0.;
+    float clearAir=uDay*(1.-max(uRain,max(uMistAir,uStormAir)))*(1.-smoothstep(.55,.91,uCov));
     float stepLen=(d-24.)*.25;
     for(int i=0;i<4;i++){
       vec3 pos=cameraPosition+vd*(24.+(float(i)+.5)*stepLen);
       float low=1.-smoothstep(-48.,-6.,pos.y);
       vec2 drift=pos.xz*.022-uCloudOffset*.65;
       float bank=uOctaves<2.? .5:n(drift);
-      float density=.0009+low*(.00065+.003*bank)+.0024*uMistAir+.0014*uStormAir;
+      float density=mix(.0009,.00042,clearAir)+low*mix(.00065+.003*bank,.00032+.0011*bank,clearAir)+.0024*uMistAir+.0014*uStormAir;
       float optical=stepLen*density;
       if(uScatter>.001 && uOctaves>1.){
         vec2 shaft=(pos.xz+uKeyDir.xz*(${CLOUD_ALT.toFixed(1)}-pos.y)/max(.25,uKeyDir.y))*${CLOUD_UV_SCALE}-uCloudOffset;
@@ -99,15 +100,15 @@ export async function buildCliff({ T, sc, IM }, progress = () => {}) {
     // Sample the bank in world space so the skyline cuts through its surface.
     vec2 flow=wp.xz*vec2(.019,.046)-uCloudOffset*.55;
     float roll=uOctaves<2.? .5:.67*n(flow)+.33*n(flow*2.7+uCloudOffset);
-    float top=-47.+28.*roll+9.*uMistAir+4.*uStormAir;
-    float basin=(1.-smoothstep(top-13.,top+8.,wp.y))*smoothstep(30.,105.,d)
+    float top=-47.+28.*roll+9.*uMistAir+4.*uStormAir-8.*clearAir;
+    float basin=(1.-smoothstep(top-13.-4.*clearAir,top+8.+6.*clearAir,wp.y))*smoothstep(30.,105.,d)
                 *(1.-smoothstep(265.,400.,d));
     float deck=smoothstep(.60,.98,uCov);
     vec3 milk=mix(vec3(.13,.18,.31),vec3(.63,.76,.82),uDay);
     milk=mix(milk,vec3(.84,.51,.39),uTwil*.65);
     milk*=1.-.42*uStormAir;
     vec3 scene=mix(air,c,exp(-depth));
-    scene=mix(scene,milk,basin*(.31+.15*deck+.31*uMistAir)*(.61+.68*roll));
+    scene=mix(scene,milk,basin*(mix(.31,.12,clearAir)+.15*deck+.31*uMistAir)*(.61+.68*roll));
     return scene+rays*1.55+uFlash*.12;
   }`;
   const COAST = `float coast(float x){return -284.-14.*sin(x*.021)-8.*sin(x*.067+1.)-3.*sin(x*.19);}`;
@@ -148,10 +149,22 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
     fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}${WATER_MOTION_GLSL}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);vec3 v=normalize(w-cameraPosition);
- float a=n(p*vec2(.07,.23)+vec2(uT*.16,-uT*.4)),b=n(p*vec2(.2,.62)+vec2(-uT*.3,-uT*.65)),s=n(p*vec2(.018,.05)+vec2(0.,-uT*.06));
+ // Northern ocean faces the opposite world direction to the city.
+ // Signed offshore distance still increases away from land.
+ float off=shoreOffshore(p.y,coast(p.x),-1.);
+ float bend=1.-smoothstep(60.,250.,abs(off));
+ float swellOff=mix(shoreOffshore(p.y,-284.,-1.),off,bend);
+ float a=n(shoreSwellUV(p.x,swellOff,vec2(.065,.23),.40,uT));
+ float b=n(shoreSwellUV(p.x,swellOff,vec2(.17,.62),.65,uT));
+ float s=n(shoreSwellUV(p.x,swellOff,vec2(.018,.05),.06,uT));
+ float crest=sin(swellOff*.22+uT*.36+(n(vec2(p.x*.012,5.))-.5)*1.8);
+ vec2 landward=shoreLandward((coast(p.x+1.)-coast(p.x-1.))*.5*bend,-1.);
+ vec2 along=vec2(-landward.y,landward.x);
+ vec2 broadSlope=landward*((a+b-1.)*.15+crest*.032)+along*(a-.5)*.045;
  float rough=uWaterMotion.z;
  vec3 chop=waterChop(p,.21)*(1.-smoothstep(900.,2650.,d));
- vec3 r=reflect(v,normalize(vec3((a-.5)*.14+chop.x*.26,1.,(a+b-1.)*.15+chop.y*.26)));r.y=abs(r.y);
+ vec2 slope=broadSlope+chop.xy*.16;
+ vec3 r=reflect(v,normalize(vec3(slope.x,1.,slope.y)));r.y=abs(r.y);
  float fr=.16+.84*pow(1.-clamp(-v.y,0.,1.),4.);
  vec3 ws=uSkyMat*normalize(uSun),wm=uSkyMat*normalize(uMoonDir);
  float se=ws.y;
@@ -160,9 +173,9 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  vec3 deep=mix(vec3(.012,.062,.115)*mix(.72,1.12,uMoonLight),vec3(.035,.235,.36),dayK);
  deep=mix(deep,vec3(.015,.012,.025),uBlack*.82);
  vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.76,.92,dayK),fr*.72);
- c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7+dot(chop.xy,vec2(.40,.60))*.42)*mix(vec3(.06,.075,.12),vec3(.10,.16,.22),dayK);
+ c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7+crest*.18+dot(chop.xy,vec2(.40,.60))*.18)*mix(vec3(.06,.075,.12),vec3(.10,.16,.22),dayK);
  float wide=(.05+.11*smoothstep(620.,280.,d))*(1.+.30*rough);
- float gl=smoothstep(.47,.8,n(p*vec2(.22,.5)+vec2(uT*.7,-uT*1.1))*.55+a*.25+b*.25);
+ float gl=smoothstep(.47,.8,n(shoreSwellUV(p.x,swellOff,vec2(.16,.5),.55,uT))*.55+a*.25+b*.25);
  // Phased moon path (absent on new moon or when moon is below horizon)
  float mIllum=.5*(1.-cos(uMoonPhase*6.2831853));
  float mUp=smoothstep(0.,.10,wm.y)*mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
@@ -175,8 +188,11 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  float sRoad=exp(-pow(sAng/(wide*1.35),2.));
  vec3 sPathCol=mix(vec3(.98,.58,.36),vec3(1.,.95,.82),smoothstep(.02,.30,se));
  c+=sPathCol*sRoad*(gl*1.2+.24)*sUp*(1.-.37*rough);
- float off=coast(p.x)-p.y;
- float foam=(smoothstep(5.+rough*2.,0.,off)+smoothstep(2.2+rough*.7,0.,abs(off-9.-sin(uT*.5+p.x*.09)*3.))*.5)*(.45+.55*n(p*.9+uT*.6));
+ // Each breaker appears offshore, rolls toward land and dissolves in
+ // the existing shoreline wash; no lateral sinusoidal travelling foam.
+ float roll=fract(uT*.065+n(vec2(p.x*.018,1.))*.18);
+ float breaking=smoothstep(2.2+rough*.7,0.,abs(off-shoreBreaker(roll,15.,2.)))*smoothstep(.05,.18,roll);
+ float foam=(smoothstep(5.+rough*2.,0.,off)+breaking*.65)*(.45+.55*n(shoreSwellUV(p.x,off,vec2(.9),.6,uT)));
  float cap=chop.z*smoothstep(.69,.98,uWaterMotion.x)*smoothstep(13.,28.,off)*(1.-uWaterMotion.w);
  c+=mix(vec3(.08,.095,.13),vec3(.25,.29,.32),dayK)*cap*.66;
  c=mix(c,mix(vec3(.48,.52,.68),vec3(.86,.90,.94),dayK),clamp(foam,0.,1.)*.75);
@@ -361,7 +377,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const wisp = rgb => tex(canvas(256, 64, g => { for (let i = 0; i < 70; i++) { const x = rr(34, 222), y = rr(22, 42), r = rr(8, 22), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rgb},${.2 * (1 - Math.abs(x - 128) / 110)})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } }));
   const wisps = [wisp('150,160,220'), wisp('175,150,205')];
   const mist = [[-70, -48, 120, 6, .55], [58, -62, 135, 5, .45], [-30, -88, 190, 8, .7], [105, -108, 170, 15, .65], [-135, -122, 210, 18, .7], [30, -140, 230, 7, .75], [-80, -176, 190, 9, .8], [128, -190, 240, 22, .8], [10, -178, 150, 3, .55], [-170, -232, 300, 22, .85], [175, -262, 280, 24, .85], [-110, -268, 250, 8, .6], [150, -284, 200, 6, .4], [-240, -300, 300, 20, .9]]
-    .map(([x, z, w, y, a], i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wisps[i % 2], transparent: true, opacity: a, depthWrite: false, fog: false })); s.position.set(x, FLOOR + y, z); s.scale.set(w, w * .13, 1); s.userData = { x, a, ph: R() * 9 }; grp.add(s); return s; });
+    .map(([x, z, w, y, a], i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wisps[i % 2], transparent: true, opacity: a, depthWrite: false, fog: false })); s.position.set(x, FLOOR + y, z); s.scale.set(w, w * .13, 1); s.userData = { x, a, y: FLOOR+y, w, ph: R() * 9 }; grp.add(s); return s; });
   const halo = [];   // the sky shader draws the moon's own glow; the two extra glow sprites showed as hard-edged rings around it
   const lamp = glow('255,225,170', light[0].x, light[0].y, light[0].z, 13, 13, 1);
   // smoke standing over the city
@@ -593,7 +609,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const rz = edgeZ(ROPE.x);
   const hemp = new T.MeshBasicMaterial({ color: 0x473921, fog: false }), knot = new T.MeshBasicMaterial({ color: 0x463a28, fog: false }), wood = new T.MeshBasicMaterial({ color: 0x271d16 });
   const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); grp.add(b); return b; };
-  front.push(box(.28, 1.3, .28, wood, ROPE.x + .7, .6, rz + .9), box(.42, .16, .42, hemp, ROPE.x + .7, .95, rz + .9));
+  const anchor=box(.28, 1.3, .28, wood, ROPE.x + .7, .6, rz + .9), tie=box(.42, .16, .42, hemp, ROPE.x + .7, .95, rz + .9);
+  front.push(anchor,tie);
   // A single continuous line from the post around the coil and over the lip.
   const line = [[.7,.88,.9],[.5,.82,.9],[.47,.34,.93]];
   for(let i=0;i<=54;i++){
@@ -625,22 +642,28 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   progress(1, 'There is a way down.');
   const rope = { x: OX + ROPE.x, z: OZ + rz + 1 };
   const objects = [
-    { x: rope.x, z: rope.z, n: 'Climb down the cliff', t: 'x', fn: () => API.grab() },
+    { x: rope.x, z: rope.z, n: 'Examine the cliff edge', t: 'x', cliffAnchor:true, fn: () => API.grab() },
     { x: OX, z: OZ + 14.5, n: 'Road back to WNCORE Station', t: 'f', to: 0 },
   ];
   const API = {
-    objects, rope, climb: null,
+    objects, rope, climb: null, installed:false, carried:false, planned:false,
+    setRope(r){
+      API.installed=!!r.installed;API.carried=!!r.carried;API.planned=!!r.planned;
+      API.haulUp(!!r.raised);
+      lead.visible=API.installed;tie.visible=API.installed;
+      if(!API.installed)for(const m of knots)m.visible=false;
+    },
     haulUp(raised) {
       // Retract only the loose end over the edge, leaving the coil tied to its post.
       const count = lead.geometry.index.count;
       lead.geometry.setDrawRange(0, raised ? Math.floor(count * .78 / 36) * 36 : count);
-      objects[0].n = raised ? 'Rope pulled up' : 'Climb down the cliff';
+      objects[0].n = API.installed?(raised?'Rope pulled up':'Climb down the cliff'):API.carried?'Tie rope to anchor':'Examine the cliff edge';
     },
     spawn: { x: OX - 1, z: OZ + 8 },
     bounds: { x0: OX - 8.5, x1: OX + 8.5, z0: OZ + .7, z1: OZ + 14.8 },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .004,
     skyYaw: SKY_YAW,
-    grab() { API.climb = { y: -.6 }; swing.amp = swing.ph = 0; },
+    grab() { if(!API.installed)return; API.climb = { y: -.6 }; swing.amp = swing.ph = 0; },
     grabBottom() { API.climb = { y: -DEPTH }; swing.amp = swing.ph = 0; },   // arriving back from the city: hanging at the foot of the rope
     move(dir, dt, fast) { const c = API.climb; if (!c) return null;
       const slide = fast && dir > 0; c.y -= dir * dt * (slide ? 9.5 : 4.2);
@@ -672,8 +695,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       const cover = ENV.cloud.coverage;
       u.uScatter.value = ENV.key.shadowStrength * (ENV.key.shaftScale ?? 1) * smooth(.14,.46,cover) *
         (1-smooth(.66,.92,cover)) * (1-u.uMistAir.value*.84) * (1-rain);
-      wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c;
-      for (const m of front) m.visible = !c || !!m.userData.keep;   // foliage marked keep stays up on the rope
+      wall.visible = c; for (const m of brow) m.visible = c; for (const m of cling) m.visible = c; for (const m of knots) m.visible = c&&API.installed;
+      for (const m of front) m.visible = (m!==tie||API.installed)&&(!c || !!m.userData.keep);   // foliage marked keep stays up on the rope
       for (const m of backdrop) m.visible = c;                      // the extra treeline behind the ledge shows only on the rope
       const power = 1 - (W.starlight || 0);
       const windows=power*Math.max(lampK, .40*smooth(.7,.97,cover)+.17*rain);
@@ -681,8 +704,13 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       roadDots.material.opacity = power * .85 * lampK;
       cityGlow1.material.opacity = power * .36 * lampK; cityGlow2.material.opacity = power * .16 * lampK;
       beacon.material.opacity = power * (Math.sin(t * 2.4) > -.1 ? 1 : .12) * (.45 + .55 * lampK);
-      const mistR = 1 + day * .25 + twil * .15, mistG = 1 + day * .25 + twil * .02, mistB = 1 + day * .20 + twil * .05;
-      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)); m.material.color.setRGB(mistR, mistG, mistB); }
+      // Clear-valley mist is a low translucent layer, not an opaque ribbon.
+      // Retain the original bank during humid weather, night and storms.
+      const clearAir = day*(1-Math.max(rain,u.uMistAir.value,u.uStormAir.value))*(1-smooth(.55,.91,cover));
+      const mistR = (1 + day * .25 + twil * .15)*(1-clearAir)+.83*clearAir,
+        mistG = (1 + day * .25 + twil * .02)*(1-clearAir)+.90*clearAir,
+        mistB = (1 + day * .20 + twil * .05)*(1-clearAir)+.95*clearAir;
+      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.position.y=q.y-5*clearAir; m.scale.y=q.w*(.13-.05*clearAir); m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)*(1-.80*clearAir)); m.material.color.setRGB(mistR, mistG, mistB); }
       lamp.material.opacity = power * (Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08) * Math.max(.12, lampK);
       {
         if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);
@@ -706,5 +734,6 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     shadowCasters: shCast,
     setVisible(v) { if(v&&!grp.visible)flockWeather=createSkyFlockWeather(); grp.visible = v; if(!v)birds.forEach(b=>{b.visible=false;}); },
   };
+  API.setRope({installed:false});
   return API;
 }

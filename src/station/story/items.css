@@ -1,6 +1,6 @@
 /* Field equipment: worn natural materials from the same local game art.
  * No separate mock-up imagery, runtime art generation or remote textures. */
-#sui.s-inspect,#sui.s-bag{
+#sui.s-bag{
   --grain:url('../../../assets/game/tile_asphalt0.jpg');
   --boards:url('../../../assets/game/interior_hub/wtch_s_floor_panel.png');
   --sheet:url('../../../assets/game/journal/inspection_slip.png');
@@ -17,50 +17,49 @@
   box-shadow:0 5px 0 #0c0e0b,0 22px 38px #000b,inset 0 0 0 2px #0b100d,inset 0 0 18px #050805;
   border-radius:3px 7px 3px 5px;
 }
-#sui.s-inspect:before,#sui.s-bag:before{
+#sui.s-bag:before{
   content:"";position:absolute;inset:5px;pointer-events:none;
   border:1px dashed #78765b7a;border-radius:2px 5px 2px 4px;z-index:-1;
 }
-#sui.s-inspect header,#sui.s-bag header{
+#sui.s-bag header{
   position:relative;min-height:44px;margin:5px 6px 0;padding:7px 9px 7px 15px;
   background:linear-gradient(0deg,#11170fe8,#34382daa),var(--grain) 0 0/180px;
   border:0;border-bottom:1px solid #7a78596e;
   box-shadow:0 2px 0 #0a0e0980;
 }
-#sui.s-inspect header b,#sui.s-bag header b{
+#sui.s-bag header b{
   font-size:11px;color:#b9b49b;letter-spacing:.14em;
   text-shadow:1px 2px #151a15;
 }
-#sui.s-inspect main,#sui.s-bag main{padding:clamp(12px,2vw,22px)}
+#sui.s-bag main{padding:clamp(12px,2vw,22px)}
 #sui.s-inspect h4,#sui.s-bag h4{font-size:clamp(16px,2vw,20px);line-height:1.35}
 #sui.s-inspect p,#sui.s-bag p{line-height:1.45}
 
-/* The item rests directly on the rough work mat, not inside a clean frame. */
+/* Field inspection is not a management menu. The scene remains visible;
+ * only the physical object, its paper observation and actions float above it. */
+#sui.s-inspect:not(.s-log):not(.s-map){
+  --sheet:url('../../../assets/game/journal/inspection_slip.png');
+  --grain:url('../../../assets/game/tile_asphalt0.jpg');
+  width:min(645px,calc(100vw - 28px));
+  max-height:min(90dvh,720px);
+  border:0;background:none;box-shadow:none;border-radius:0;
+  color:#e4dcc9;isolation:isolate;
+}
+#sui.s-inspect main.inspect-surface{
+  padding:clamp(10px,2vw,18px);
+  scrollbar-width:thin;
+}
 #sui.s-inspect .inspect-detail{
-  display:grid;grid-template-columns:1fr;gap:20px;border:0;margin:0;padding:3px 2px 0;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;
+  border:0;margin:0;padding:4px 3px 6px;
 }
 #sui.s-inspect .inspect-detail.with-art{
-  grid-template-columns:minmax(145px,.92fr) minmax(0,1.15fr);
-  align-items:center;gap:17px;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.15fr);
+  align-items:center;gap:20px;
 }
 #sui.s-inspect .inspect-art{
-  position:relative;display:grid;place-items:center;min-height:246px;
-  padding:10px 2px;overflow:hidden;isolation:isolate;
-}
-#sui.s-inspect .inspect-art:before{
-  content:"";position:absolute;z-index:-1;inset:8px 4px 11px 1px;
-  background:
-    linear-gradient(120deg,#1b2318bf,#121914a8 48%,#101611f0),
-    var(--boards) center/215% 200%;
-  clip-path:polygon(2% 1%,96% 0,100% 5%,99% 95%,96% 99%,2% 100%,0 96%,0 4%);
-  box-shadow:inset 0 0 0 3px #10160d, inset 0 0 25px #000;
-  border:1px solid #605b41;
-  filter:drop-shadow(2px 4px 2px #080b08);
-}
-#sui.s-inspect .mat-seam{
-  position:absolute;pointer-events:none;inset:17px 14px 21px 9px;
-  border:1px dashed #8c866448;
-  box-shadow:0 1px 0 #06080680;
+  position:relative;display:grid;place-items:center;min-width:0;
+  min-height:204px;padding:8px 0;
 }
 #sui.s-inspect .inspect-art img{
   position:relative;display:block;width:min(100%,204px);height:auto;aspect-ratio:1;
@@ -109,10 +108,11 @@
 #sui.s-inspect .read-only .inspect-text{min-height:0}
 #sui.s-inspect .inspect-actions{
   position:relative;justify-content:flex-end;gap:8px;
-  border-top:1px solid #65654b80;margin:18px 0 0;padding:13px 0 0;
+  border:0;margin:7px 3px 0;padding:6px 0 0;
 }
-#sui.s-inspect .inspect-actions:before{
-  content:"";position:absolute;left:1px;top:-1px;width:37%;height:1px;background:#9c8e655e;
+#sui.s-inspect .inspect-detail.read-only+.inspect-actions{justify-content:center}
+@media(min-width:501px){
+  #sui.s-inspect .inspect-detail.with-art+.inspect-actions{margin-right:20px}
 }
 #sui.s-inspect button,#sui.s-bag button{
   border:1px solid #625e48;
@@ -163,12 +163,20 @@
   #sui.s-inspect .inspect-detail.with-art{grid-template-columns:1fr;gap:8px}
   #sui.s-inspect .inspect-art{min-height:110px;padding:9px 0}
   #sui.s-inspect .inspect-art img{max-height:142px;width:auto;max-width:90%}
-  #sui.s-inspect .inspect-art:before{background-size:100% 100%,155% 210%;inset:1px 15px}
-  #sui.s-inspect .mat-seam{inset:9px 25px}
   #sui.s-inspect .inspect-text{min-height:0;padding:42px 29px 32px}
   #sui.s-inspect .specimen-note{font-size:calc(22px * var(--text))}
-  #sui.s-inspect .inspect-actions{margin-top:10px}
+  #sui.s-inspect .inspect-actions{margin-top:6px;justify-content:center}
+  #sui.s-inspect .inspect-actions button{min-height:44px}
   #sui.s-bag .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
   #sui.s-bag .det:not(.field-kit){grid-template-columns:90px minmax(0,1fr);gap:10px}
   #sui.s-bag .det>.big{min-height:90px}
 }
+
+/* Touch and short landscape layouts keep a usable target even above 500px wide. */
+@media(pointer:coarse),(max-height:500px){
+  #sui.s-inspect .inspect-actions button{min-height:44px}
+}
+.book-assessment,.book-assignments .assignment-entry{border-top:1px solid currentColor;padding:.6em 0;}
+.book-assessment h5,.book-assignments h5,.book-assignments p{margin:.25em 0;}
+.book-assignment small,.book-assessment small{font-size:.8em;}
+.book-assignments .assignment-entry button{max-width:100%;white-space:normal;margin-top:.35em;}

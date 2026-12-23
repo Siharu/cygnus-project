@@ -81,3 +81,6 @@ body.radio-on #pn,body.radio-on #pr,body.radio-on #msg,body.radio-on #help-btn,b
 @media(max-height:330px){
  #radio .monitor canvas{height:40vh}
 }
+.rx-assessment {border-left:2px solid #a99364;padding:.4rem .7rem;margin:.6rem 0;color:#e0d4b4;}
+.rx-assessment b {display:block;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;}
+.rx-assessment p {margin:.3rem 0;}

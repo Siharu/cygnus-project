@@ -102,3 +102,27 @@ test('save labels reflect pet care and local radio progress even once numbered o
   s.flag('chapterOne', false);
   assert.equal(saveObjective(s.S, OBJECTIVES), 'Act one complete');
 });
+
+
+test('physical signal evidence can use the frameless confirm surface without committing on open or dismissal', () => {
+  const s=createStory();s.flag('chapterOne');s.flag('cityCall');
+  s.receive('erina_where');s.S.msgs.find(m=>m.id==='erina_where').read=true;
+  assert.equal(erinaReaction(s),'Huh…');
+  let pending, edits=0, fallback=0;
+  const api={sfx(){},say(){},prompt(){fallback++;}};
+  const present=(title,text,label,confirm)=>{pending={title,text,label,confirm};};
+  assert.ok(traceSignal(s,api,'op-control',()=>edits++,present));
+  assert.equal(pending.label,'Copy the call sign');
+  assert.equal(s.S.flags.receiverChecked,undefined);
+  assert.equal(edits,0);
+  // Closing a visual inspection never invokes the pending callback.
+  pending=null;
+  assert.ok(traceSignal(s,api,'op-control',()=>edits++,present));
+  const first=pending.confirm;first();first();
+  assert.equal(edits,1);assert.equal(s.S.flags.receiverChecked,true);
+  assert.ok(traceSignal(s,api,'op-equipment',()=>edits++,present));
+  assert.equal(pending.label,'File the discrepancy');
+  pending.confirm();pending.confirm();
+  assert.equal(edits,2);assert.equal(fallback,0);
+  assert.equal(s.S.flags.signalTraced,true);
+});

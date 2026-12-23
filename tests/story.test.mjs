@@ -155,7 +155,7 @@ test('bag: stacking, using, consuming and save/load agree', () => {
   assert.equal(s.removeItem('fieldkit'), false); // issue equipment cannot be dropped
 });
 
-const chapter = await import(url(read('chapter.js')));
+const chapter = await import('../src/station/story/chapter.js');
 test('first assignment gates the search and sends four distinct HQ answers', () => {
   for (const [key, expected] of [['copy', /Good luck/], ['who', /44367/], ['when', /twelve minutes/], ['what', /food in maintenance/]]) {
     const s = core.createStory();
@@ -200,7 +200,7 @@ test('station and city calls persist through interruption and close only on ackn
 });
 
 test('solo chapter leads through both animal checks to Erina’s local transmission', async () => {
-  const { careMenu, erinaReaction, returnCareReady } = await import(url(read('chapter.js')));
+  const { careMenu, erinaReaction, returnCareReady } = await import('../src/station/story/chapter.js');
   const s = core.createStory();
   s.flag('chapterOne');
   toChoice(s);
@@ -234,7 +234,7 @@ test('solo chapter leads through both animal checks to Erina’s local transmiss
 });
 
 test('injury survives a save and clears when the Drifter claims his bunk', async () => {
-  const { homeAction } = await import(url(read('chapter.js')));
+  const { homeAction } = await import('../src/station/story/chapter.js');
   const s = core.createStory();
   Object.assign(s.S.vit, { hp:32, wound:'Bleeding', safeUntil:s.S.play + 2 });
   const saved = core.createStory(JSON.parse(JSON.stringify(s.S)));

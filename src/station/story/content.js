@@ -31,6 +31,7 @@ export const MYSTERIES = [
   { id: 'm2', title: 'A city? How?', q: 'How can a ruined city exist where the station map shows forest and wilderness?' },
   { id: 'm3', title: 'The Unknown Man', q: 'Who is the unknown man, and why does he matter?' },
   { id: 'm4', title: 'Counter-Drifter Book Found', q: 'What is the counter-Drifter book, and what does its existence mean?' },
+  { id: 'm6', title: 'The scale of the island', q: 'Why does the island seem so much larger on the ground than the small island I expected from the air and maps?' },
   { id: 'm5', title: 'Who am I?', q: 'Who am I, beyond the identity and role I understand myself to have?' },
 ];
 

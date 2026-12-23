@@ -1,3 +1,4 @@
+import {rainOnsetState,stepRainOnset,rainOnsetCap,takeRainOnsetCue} from './rain_onset.js';
 import { clearsToStars, clearingStrength } from './after_rain.js';
 import { GUST_GLSL, windUniforms } from './wind.js';
 import { AIR_COVER_GLSL, groundUniforms } from '../env/ground_air.js';
@@ -494,15 +495,19 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     set(n, h) { if (!S[n]) return false; stellar = false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
   };
   for (const k of NUM) W[k] = s0[k];
+  let rainEvent=rainOnsetState(null,s0.rain>.028);
+  W.takeRainOnsetCue=(context,play)=>takeRainOnsetCue(rainEvent,{...context,rain:W.rain,black:W.black},play);
   const opts = { rain: true, density: 1, flashes: true, sway: true };
   W.setOpts = o => { if (o) Object.assign(opts, o); };
-  W.save = () => ({ name, ...(stellar ? {stellar:true} : {}), timer: +timer.toFixed(1), wet: +W.wet.toFixed(3) });
+  W.save = () => ({ name, ...(stellar ? {stellar:true} : {}), timer: +timer.toFixed(1), wet: +W.wet.toFixed(3), rain:+W.rain.toFixed(4), rainEvent:{...rainEvent} });
   W.load = d => {
     if (!d || typeof d !== 'object' || !S[d.name] || forced) return false;
     stellar = d.stellar === true && d.name === 'clear';
     name = d.name; W.name = name; W.label = S[name].label; hold = false;
     timer = Number.isFinite(d.timer) ? Math.max(5, Math.min(300, d.timer)) : rand(HOLD[name]);
     const t = S[name]; for (const k of NUM) W[k] = t[k];
+    rainEvent=rainOnsetState(d.rainEvent,t.rain>.028);
+    if(d.rainEvent&&Number.isFinite(d.rain))W.rain=Math.max(0,Math.min(1,d.rain));
     for (let i = 0; i < 3; i++) { W.fogT[i] = t.fogT[i]; W.amb[i] = t.amb[i]; }
     W.wet = Number.isFinite(d.wet) ? Math.max(0, Math.min(1, d.wet)) : t.wet; return true;
   };
@@ -744,7 +749,9 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       }
     }
     const T0 = S[name], k = 1 - Math.exp(-dt / 5);
+    stepRainOnset(rainEvent,dt,{rain:W.rain,targetRain:T0.rain,black:W.black,targetBlack:T0.black||0});
     for (const p of NUM) W[p] += (T0[p] - W[p]) * k;
+    if(T0.rain>0)W.rain=Math.min(W.rain,rainOnsetCap(rainEvent));
     for (let i = 0; i < 3; i++) { W.fogT[i] += (T0.fogT[i] - W.fogT[i]) * k; W.amb[i] += (T0.amb[i] - W.amb[i]) * k; }
     W.wet += (T0.wet - W.wet) * (1 - Math.exp(-dt * (T0.wet > W.wet ? 1 / 45 : 1 / 150)));
     W.starlight = stellar ? clearingStrength(timer, W.rain, W.cloud, ctx.sunY ?? 1) : 0;
@@ -791,7 +798,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
 
     const swell = 1 + .14 * Math.sin(t * .17) + .08 * Math.sin(t * .47 + 2);
     const densOpt = Math.max(0, Math.min(1, opts.density));
-    const rn = ctx.out && opts.rain ? W.rain * W.air.shelter * swell * densOpt : 0, on = rn > .03, pc = ctx.persp;
+    const rn = ctx.out && opts.rain ? W.rain * W.air.shelter * swell * densOpt : 0, on = rn > (rainEvent.normal&&rainEvent.age<6.5?.008:.03), pc = ctx.persp;
     let cu = (ctx.cx - ctx.cz) * .7071, cv = -(ctx.cx + ctx.cz) * .4082, floor = 0;
     if (pc) {
       pc.cam.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1;

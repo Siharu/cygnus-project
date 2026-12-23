@@ -52,7 +52,7 @@ test('low sun shift and contrast cannot disturb authored dark weather, moon, ind
   assert.equal(pu.uSunContrast.value,0);
   assert.equal(pu.uExperimentGrade.value,0);
   system.updateLights(0,0,{env:normal,tod,wx,map:6,outd:true,hemi,dl});
-  assert.ok(hemi.color.r < new T.Color(tod.skyHex).r);
+  assert.equal(hemi.color.r,new T.Color().setHex(tod.skyHex,T.LinearSRGBColorSpace).r,'all maps preserve daylight display palette');
   system.updatePostCloud({env:normal,cam,pu,map:6,outd:true});
   assert.equal(pu.uSunContrast.value,1);
   assert.equal(pu.uExperimentGrade.value,1);

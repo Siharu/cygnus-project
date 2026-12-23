@@ -1,3 +1,4 @@
+import {cliffRopeState} from './cliff_rope.js';
 import {cityInteriorDoor} from '../city_interiors.js';
 import {CITY_COLLAPSE} from '../city_underground.js';
 import { baseDoorPosition } from '../base_interiors_layout.js';
@@ -8,6 +9,7 @@ const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1};
 export function travelBlock(state, from, to, loading = false) {
   if (state.settings.dev || loading) return;
   const f = state.flags;
+  if (f.chapterOne && from===3 && to===2 && !cliffRopeState(state,{map:3}).installed) return 'I need a rope to get down safely.';
   if (f.chapterOne && f.escaped && !f.cityCall && to !== RETURN_TOWARD_STATION[from] && to !== 0)
     return 'I need to send that report to HQ.';
   if (from !== 0 || to === 0) return;

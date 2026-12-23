@@ -1,4 +1,5 @@
 import { highDaylight } from './daylight_sprite.js';
+import { naturalDayWeight } from '../env/daylight_balance.js';
 // ===== DRIFTER — NATURAL DAY & NIGHT MODEL (EPHEMERIS, MOON PHASES, ATMOSPHERE) =====
 // Pure ES module (works with or without Three.js for unit tests).
 // Single source of truth for sunDir, moonDir, moonPhase, moonLight, day counter,
@@ -388,7 +389,8 @@ export function createDayNight({ T, search } = {}) {
       // Weather dims direct sun/moon shadows and softens contrast; black rain still overrides
       const wxCover = clamp01(Math.max(rain * 0.95, smoothstep(0.35, 0.95, cloud) * 0.92, black));
       TOD.hemiI = s.hemiI * (1 - black * 0.35);
-      TOD.sunI = s.sunI * (TOD.moody ? 0.88 : 1) * (1 - wxCover * 0.65);
+      const moodDay=naturalDayWeight(s.sunDir[1],{rain,black,storm:WX?.name==='storm'?1:0});
+      TOD.sunI = s.sunI * (TOD.moody ? 1-.12*(1-moodDay) : 1) * (1 - wxCover * 0.65);
       TOD.skyHex = s.skyHex;
       TOD.gndHex = s.gndHex;
       TOD.sunHex = s.sunHex;
@@ -429,16 +431,18 @@ export function createDayNight({ T, search } = {}) {
       let a0 = m.nightAmb[0] * nightScale * wn + m.dayAmb[0] * wd + m.twilAmb[0] * wt;
       let a1 = m.nightAmb[1] * nightScale * wn + m.dayAmb[1] * wd + m.twilAmb[1] * wt;
       let a2 = m.nightAmb[2] * nightScale * wn + m.dayAmb[2] * wd + m.twilAmb[2] * wt;
+      const moodDay=naturalDayWeight(TOD.sunDir.y,{rain:WX?.rain,black:WX?.black,storm:WX?.name==='storm'?1:0});
       if (TOD.moody) {
-        fogD *= 1.2;
-        a0 *= 0.86; a1 *= 0.89; a2 *= 0.95;
+        const mood=1-moodDay;
+        fogD *= 1+.20*mood;
+        a0 *= 1-.14*mood; a1 *= 1-.11*mood; a2 *= 1-.05*mood;
       }
       // Weather fog target stays overcast blue-grey in daylight and deep indigo at night; black rain overrides
       const nFogT = (WX && Array.isArray(WX.fogT)) ? WX.fogT : [0.094, 0.157, 0.212];
       const rain = WX ? (WX.rain || 0) : 0, black = WX ? (WX.black || 0) : 0;
       // Slightly more distance separation in sunlit outdoor air. Do not pile
       // on extra fog under rain or alter the accepted dusk/night palette.
-      if(TOD.moody&&(mapId===6||mapId===7))fogD*=1+.16*highDaylight(TOD.sunDir.y)*(1-.8*rain)*(1-black);
+      if(TOD.moody&&(mapId===6||mapId===7))fogD*=1+.16*highDaylight(TOD.sunDir.y)*(1-.8*rain)*(1-black)*(1-moodDay);
       const dayFogT0 = lerp(0.54, 0.34, rain), dayFogT1 = lerp(0.64, 0.42, rain), dayFogT2 = lerp(0.75, 0.52, rain);
       const twilFogT0 = lerp(0.42, 0.26, rain), twilFogT1 = lerp(0.30, 0.22, rain), twilFogT2 = lerp(0.36, 0.28, rain);
       const f0 = lerp(nFogT[0] * wn + dayFogT0 * wd + twilFogT0 * wt, nFogT[0], black);

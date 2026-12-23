@@ -74,7 +74,7 @@ export const DEFAULT_KEYS = {
   compass: 'KeyN', mute: 'KeyM', help: 'KeyH',
 };
 export const DEFAULT_SETTINGS = {
-  text: 1, hud: 1, calm: false, vol: 1, mute: false, gfx: 1.5,
+  text: 1, hud: 1, worldZoom: 1, calm: false, vol: 1, mute: false, gfx: 1.5,
   volAmb: 1, volRadio: 1, volSfx: 1, volMusic: .65,
   bright: 1,
   fxRain: true, fxFlash: true, fxGlitch: true, fxSway: true,
@@ -92,7 +92,7 @@ export function cloneSettings(src) {
   // Never let a damaged preference send NaN/zero dimensions to WebGL or NaN
   // to an AudioParam. Keep real slider values (including muted bus = zero).
   const ranges = {
-    text: [.85, 1.3], hud: [.85, 1.3], bright: [.75, 1.35], gfx: [1, 2],
+    text: [.85, 1.3], hud: [.85, 1.3], worldZoom: [1, 1.5], bright: [.75, 1.35], gfx: [1, 2],
     vol: [0, 1], volAmb: [0, 1], volRadio: [0, 1], volSfx: [0, 1], volMusic: [0, 1],
     qWeather: [0, 1],
   };
@@ -161,7 +161,7 @@ export function reportingStyle(S) {
 export { visibleThreads, onlineOperators };   // defined in content.js (forum.js may only import content.js)
 
 export function fresh() {
-  return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [],
+  return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], thinkthunk: {},
     book: { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 },
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
     companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8, warmth: 1, wetness: 0, cold: false }, taken: [], settings: cloneSettings(),
@@ -186,6 +186,7 @@ export function ensureV3(s) {
 
 // version 4: exposure vitals (warmth=1, wetness=0, cold=false defaults for v1-v3 saves; strips transient cue timers).
 export function ensureV4(s) {
+  s.thinkthunk = plain(s.thinkthunk, {});
   const v = s.vit && typeof s.vit === 'object' && !Array.isArray(s.vit) ? s.vit : {};
   const c01 = (x, d) => Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : d;
   const warn = v.warn && typeof v.warn === 'object' && !Array.isArray(v.warn) ? { ...v.warn } : undefined;
@@ -241,6 +242,7 @@ export function priorReportKnowledge(S, before = Infinity, exclude = null) {
 }
 export function mysteryThreads(id) {
   const key = String(id).replace(/^msg-/,'').split('#')[0];
+  if (key==='deepwood-vista') return ['m6'];
   if (/^(hq_three|hq_missing(?:_.*)?|erina(?:_.*)?|survey)$/.test(key)) return ['m1'];
   if (/^(cityCall|wn_city_.*|wn_skyline(?:_known)?|wn_base(?:_known)?|hq_city|hq_region(?:_.*)?)$/.test(key)) return ['m2'];
   return [];

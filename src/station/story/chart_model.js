@@ -8,7 +8,10 @@
 export const RANK = { unknown: 0, reported: 1, scouted: 2, visited: 3, verified: 4 };
 export const LETTER = { reported: 'R', scouted: 'S', visited: 'V', verified: 'X' };
 export const FOG_R = { R: 0, S: 11, V: 17, X: 24 }; // how much ground each state clears (chart units)
-export const STATION_FOG = 30;                       // the compound is always clear
+export const STATION_FOG = 30;
+// From the overlook the observed escarpment and nearby valley are broad,
+// not just the little traversable ledge. Scouted/reported evidence is unchanged.
+export const OVERLOOK_FOG_R={S:11,V:24,X:28};
 
 export function effectivePlaces(S, PLACES) {
   const out = {}, src = (S && S.places) || {};
@@ -35,7 +38,7 @@ export function chartModel(S, PLACES) {
   }
   const seen = id => !!st[id], known = id => st[id] === 'V' || st[id] === 'X';
   const fog = [['station', STATION_FOG]];
-  for (const id in st) if (id !== 'station' && FOG_R[st[id]]) fog.push([id, FOG_R[st[id]]]);
+  for (const id in st) if (id !== 'station' && FOG_R[st[id]]) fog.push([id,id==='overlook'?OVERLOOK_FOG_R[st[id]]:FOG_R[st[id]]]);
   return {
     st, src, off, contra, fog, marks,
     routes: { // show: drawn at all · known: solid (walked or seen) instead of dashed (hearsay)
@@ -78,7 +81,7 @@ export const MAJOR_PLACES = new Set(['station', 'city', 'silvan', 'meadow', 'ove
 export function markTier(m) {
   if (!m) return 4;
   if (m.k === 'me' || m.id === 'me') return 0;
-  if (m.k === 'pin' || m.state === 'pin') return 1;
+  if (m.k === 'pin' || m.state === 'pin'||m.k==='track') return 1;
   if (MAJOR_PLACES.has(m.id)) return (m.k === 'X' || m.k === 'V') ? 2 : 3;
   return 4;
 }
@@ -88,6 +91,7 @@ export function markPriority(m, selectedId = null, hoverId = null) {
   if (m.id === selectedId) p += 300;
   else if (m.id === hoverId) p += 220;
   if (m.k === 'me' || m.id === 'me') return p + 100;
+  if (m.k==='track') return p+90;
   if (m.k === 'pin' || m.state === 'pin') return p + 85;
   const major = MAJOR_PLACES.has(m.id);
   const stateScore = m.k === 'X' ? 20 : m.k === 'V' ? 14 : m.k === 'S' ? 8 : 4;

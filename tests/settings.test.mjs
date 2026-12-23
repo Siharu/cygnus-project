@@ -251,3 +251,27 @@ test('existing X key preferences are preserved when migrating the new interactio
  assert.equal(core.DEFAULT_KEYS.focus,'KeyX');
  assert.ok(ctrl.KEY_ACTIONS.some(x=>x.id==='focus'));
 });
+
+test('isometric world zoom is independent of text/HUD and is clamped and migrated',ctx=>{
+ globalThis.document={documentElement:{}};
+ ctx.after(()=>{delete globalThis.document;});
+ assert.equal(core.cloneSettings().worldZoom,1);
+ assert.equal(core.cloneSettings({worldZoom:Infinity}).worldZoom,1);
+ assert.equal(core.cloneSettings({worldZoom:.1}).worldZoom,1);
+ assert.equal(core.cloneSettings({worldZoom:9}).worldZoom,1.5);
+ const old=core.fresh();delete old.settings.worldZoom;
+ assert.equal(core.migrate(old).settings.worldZoom,1);
+ const settings=core.cloneSettings({worldZoom:1.35,text:1.2,hud:.95});
+ const html=sui.renderDisplaySection(settings);
+ assert.match(html,/data-set-range="worldZoom" min="100" max="150" step="5" value="135"/);
+ assert.ok(html.indexOf('Readability')<html.indexOf('Quality preset'));
+ const save=core.fresh();save.settings=settings;
+ const restored=core.migrate(JSON.parse(JSON.stringify(save)));
+ assert.equal(restored.settings.worldZoom,1.35);
+ assert.equal(restored.settings.text,1.2);
+ assert.equal(restored.settings.hud,.95);
+ sui.applySettingAction(settings,'preset:Low');
+ assert.equal(settings.worldZoom,1.35);
+ sui.applySettingAction(settings,'reset',{confirmReset:true});
+ assert.equal(settings.worldZoom,1);
+});

@@ -5,6 +5,7 @@ import { createRotorAudio } from './rotor_audio.js';
 
 export const LINES = [ // [start s, speaker, line]
   [12, 'PILOT', 'We’re here, Drifter.'],
+  [17, 'PILOT', 'Logbook sent you to survey the island. See if survivors can be moved here safely.'],
   [35.2, 'DRIFTER', 'Looks quiet.'],
   [37.5, 'PILOT', 'I was told four guys would be here to show you around.'],
   [41.6, 'DRIFTER', '…'],

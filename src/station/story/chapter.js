@@ -1,3 +1,4 @@
+import { prepareThoughtDraft, setThoughtDraftView, submitThoughtDraft } from './thinkthunk_state.js';
 // First assignment. The terminal saves each outgoing report in the regular outbox.
 // Reopening a closed call resumes at the last acknowledged line.
 const reports = {
@@ -37,12 +38,28 @@ export function chapterDoor(f, id) {
   return f.bimoOut ? 'Where did Bimo go?' : 'I should check that barking first.';
 }
 
-function callLines(key, context, prior = {}) {
-  const [, , ...lines] = reports[key];
+// HQ responds to the selected assessment without corroborating it. Same line
+// counts as before, so the acknowledgement cursor stays stable.
+function assessmentReply(a) {
+  if(!a) return '';
+  const text=({
+    'ridge-check':'We’ll treat the ridge as a lead, not a location.',
+    'interrupted-shift':'An interrupted shift is possible. We can’t tell you why.',
+    'inconsistent-logs':'We’ll compare the records here.',
+    'search-for-crew':'We’ll note that the man is unidentified.',
+    'map-discrepancy':a.mystery==='m6'?'Send measurements as you obtain them.':'We’ll compare the chart against your report.',
+    'avoid-area':'Avoid that route until we know more.',
+    'uncertain':'Understood. Keep to verified observations.'
+  })[a.id]||'We’ve noted your assessment.';
+  return ' '+text+' We can’t confirm it from here.';
+}
+function callLines(key, context, prior = {}, assessment) {
+  const lines = reports[key].slice(2).map(line=>[...line]);
   if (key === 'survey') {
     const shared=context.legacyAcknowledged?'Two sets of tracks. That still leaves two people unaccounted for.':lines[0][1], extra=followUp[context.question];
     if(context.legacyAcknowledged)lines[0]=['WNCORE HQ',shared];
     if(extra) lines[0]=['WNCORE HQ',context.legacyAcknowledged?extra:extra+' '+shared];
+    if(assessment){lines[0][1]+=assessmentReply(assessment);lines[1]=['WNCORE HQ','Run diagnostics and keep the relay online. We still need your field survey. Keep us updated on the missing crew.'];}
     return lines;
   }
   const cityLead = prior.city === 'visited'
@@ -58,6 +75,10 @@ function callLines(key, context, prior = {}) {
   lines[0]=['WNCORE HQ',context.legacyAcknowledged&&context.base || context.legacy&&context.base&&prior.city==='none'&&!prior.base ? 'A city and a military base? Neither is on our latest survey. The four operators explored the island. They never reported another base.' : cityLead+baseLead];
   if(context.treeLine) lines[1]=['Drifter','I ran for my life. They followed me all the way to the trees. Every last one stopped there.'];
   if(context.legacyAcknowledged&&!context.base)lines[0]=reports.cityCall[2];
+  if(assessment){
+    lines[0][1]=lines[0][1].replace("latest survey shows", "latest survey on file shows").replace("The four operators explored the island. They never reported another base.", "They’ve staffed the relay for months, but they’re technicians, not field surveyors. They never reported another base.");
+    lines[0][1]+=assessmentReply(assessment);
+  }
   if(context.legacy) return lines; // old saved cursors keep their original index and length
   return [
     lines[0],
@@ -72,7 +93,7 @@ function callLines(key, context, prior = {}) {
   ];
 }
 
-export function chapterTerminal(story, api, mark, radio) {
+export function chapterTerminal(story, api, mark, radio, presentThought) {
   const { flags:f, msgs } = story.S;
   const key = f.wtower && f.wtch && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
   if (!key) return false;
@@ -89,7 +110,30 @@ export function chapterTerminal(story, api, mark, radio) {
   let observation=key==='cityCall' && context.streetDark
     ? report.replace('Power still on.', 'Streetlights were out when I reached the first street.') : report;
   if(baseReported) observation += ' I also found an abandoned military base beyond the embankment. It is not on the station map.';
-  if (!msg) {
+  if (!msg && presentThought) {
+    const has=id=>story.S.notes.some(n=>n.id===id);
+    if(key==='survey')observation='No sign of the crew. '+(f.searched?.cottage||has('cottage')?'Two mugs were still warm when I checked the cottage. ':'')+'Two sets of tracks from the water tower to the ranger tower. The binoculars were trained on the ridge.';
+    else{
+      observation='Modern city in ruins.';
+      if(f.street)observation+=context.streetDark?' Streetlights were out when I reached the first street.':' Streetlights were on when I reached the first street.';
+      if(f.chase||f.treeLine||has('husk-tree-line'))observation+=' A pack of Husks pursued me.';
+      if(f.encounter||has('figure'))observation+=' One possible human contact. Lost sight of him.';
+      if(context.treeLine)observation+=' They stopped at the tree line.';
+      if(baseReported)observation+=' I also found an abandoned military base beyond the embankment.'+(f.mapSeen?' It is not on the station map.':'');
+    }
+    const attach = key==='survey' ? [] : ['figure', ...(baseReported?['army-base-sighting']:[])];
+    const draft=prepareThoughtDraft(story.S,key,context,{title,observation,attach:attach.filter(has),location:key==='survey'?'station':'city'});
+    mark();
+    presentThought(draft,{
+      onChange(view){ if(setThoughtDraftView(story.S,draft,view)){mark();return true;}return false; },
+      onConfirm(){
+        const f=story.S.flags;
+        if(f[key] || (key==='survey' ? !(f.wtower&&f.wtch) : !f.escaped))return false;
+        if(!submitThoughtDraft(story,draft))return false;
+        mark();return true;
+      }
+    });
+  } else if (!msg) {
     api.prompt(title, observation, 'Transmit to WNCORE', () => {
       if(story.S.msgs.some(m=>m.type===key)) return;
       const attach = key==='survey' ? [] : ['figure', ...(baseReported?['army-base-sighting']:[])];
@@ -103,7 +147,7 @@ export function chapterTerminal(story, api, mark, radio) {
     // saved transmission, and preserve any already acknowledged line count.
     if(!msg.callContext) msg.callContext=context;
     if(!msg.callPrior) msg.callPrior=story.priorKnowledge?.(msg.sentAt??msg.created??0,msg.id)||{};
-    if(!msg.callLines) {msg.callLines=callLines(key,context,msg.callPrior);mark();}
+    if(!msg.callLines) {msg.callLines=callLines(key,context,msg.callPrior,msg.assessment);mark();}
     const lines=msg.callLines, cursor=key+'Line';
     const index=Math.min(f[cursor]||0,lines.length-1);
     function advance(i) {
@@ -242,7 +286,7 @@ export function traceAction(state, id) {
   return id === 'op-control' ? 'Listen on the local channel' : 'Compare the operator sign-ins';
 }
 
-export function traceSignal(story, api, id, mark) {
+export function traceSignal(story, api, id, mark, presentEvidence=(...args)=>api.prompt(...args)) {
   const title = traceAction(story.S, id);
   if (!title) return false;
   const radio = id === 'op-control';
@@ -251,7 +295,7 @@ export function traceSignal(story, api, id, mark) {
     : 'Four sign-ins at the same second. Still no sign-out. Here’s 44367 again, transmitting from the control-room desk. That chair was empty when I checked.';
   if(radio)api.ambientBeat?.('receiverKnock');
   api.sfx(radio ? 'receiverKnock' : 'relayCheck', radio ? .72 : .55);
-  api.prompt(title, text, radio ? 'Copy the call sign' : 'File the discrepancy', () => {
+  presentEvidence(title, text, radio ? 'Copy the call sign' : 'File the discrepancy', () => {
     if (traceStep(story.S) !== id) return;
     story.record({id:radio ? 'local-carrier' : 'local-signin', cat:'Evidence',
       title:radio ? 'Two knocks' : 'An empty chair', text, location:'station',

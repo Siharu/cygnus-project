@@ -69,7 +69,7 @@ export function installDaylightSprite(material, profile, state, flip=false) {
 // structure and cloud shadow masks, so this lifts illuminated mids only.
 export const DAYLIGHT_ACCENT_GLSL = `
 if(uAir.x==2. && uExperimentGrade>.5){
-  float openDay=smoothstep(.31,.61,uTerrainSun.z)*uHighSun;
+  float openDay=smoothstep(.31,.61,uTerrainSun.z)*uHighSun*(1.-uNaturalDay);
   if(openDay>.001){
     float coveredTerrain=1.;
     if(uPer>.5){

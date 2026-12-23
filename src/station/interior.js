@@ -11,7 +11,7 @@ import { dressShift } from './morning_art.js';
 import { briefingChair, hasRelayModel, relayGeometry, relayMaterial } from './relay_models.js';
 import { LAYOUT } from './interior_layout.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
-import { PROPS, PROP_SIZE } from './props.js';
+import { PROPS, PROP_SIZE, supplySpriteMetrics } from './props.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
 import { getInteriorEnv } from '../env/maps_env.js';
@@ -189,7 +189,8 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
   };
   const mkProp = (R, p) => {
     const art=supplyArt[p.id];
-    const [dx,dy,size]=art || [0,0,PROP_SIZE];
+    const [dx,dy,oldSize]=art || [0,0,PROP_SIZE];
+    const metrics=supplySpriteMetrics(p.id,true),size=metrics?.size??oldSize;
     const group=new T.Group();
     group.position.set(p.x+dx*Math.SQRT1_2,p.y+dy*Math.sqrt(1.5),p.z-dx*Math.SQRT1_2);
     if(p.id==='energy_drink') group.position.set(.55,1.81,2.02);
@@ -207,11 +208,11 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
       : purl(p.id==='sandwich' ? 'milk_carton' : p.id);
     const t = loader.load(image); t.magFilter = T.NearestFilter; t.minFilter = T.LinearFilter; t.generateMipmaps = false;
     const m = new T.SpriteMaterial({ map: t, alphaTest: .4, transparent: false, fog: false });
-    const s = new T.Sprite(m); s.scale.set(size, size, 1); s.center.set(.5, .045);
+    const s = new T.Sprite(m); s.scale.set(size, size, 1); s.center.set(.5, metrics?.anchor??.045);
     s.frustumCulled = false; group.add(s);
     if(art) MATS[rooms.indexOf(R)].push(m);
     const gm = new T.SpriteMaterial({ map: glowTex, color: 0xfff0b0, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: .5, fog: false });
-    const g = new T.Sprite(gm); const span=art ? size*.9 : 1.1;
+    const g = new T.Sprite(gm); const span=art ? Math.max(.40,size*.9) : 1.1;
     g.scale.set(span,span,1); g.position.y=art ? size*.4 : .45; group.add(g);
     return { p, group, gm, glow:art ? .38 : 1, ph: Math.random() * 9 };
   };

@@ -12,7 +12,7 @@ export const fsSupported = () => {
 export const fsOn = () => !!fsEl();
 
 const slider = (key, label, min, max, step, val, unit = '%') =>
-  `<div class="set"><label for="s-${key}">${label}</label><input type="range" id="s-${key}" data-set-range="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><output for="s-${key}">${val}${unit}</output></div>`;
+  `<div class="set"><label for="s-${key}">${label}</label><input type="range" id="s-${key}" data-set-range="${key}" min="${min}" max="${max}" step="${step}" value="${val}" aria-valuetext="${val}${unit}"><output for="s-${key}">${val}${unit}</output></div>`;
 
 const toggleBtn = (key, label, on, warnWhenOn = false) =>
   `<button type="button" data-set-act="toggle:${key}" class="${on ? (warnWhenOn ? 'warn' : 'on') : ''}" aria-pressed="${!!on}">${label}: ${on ? 'on' : 'off'}</button>`;
@@ -53,10 +53,17 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
   const todBtn = (v, label) =>
     `<button type="button" data-set-act="val:tod:${v}" class="${tod === v ? 'on' : ''}" aria-pressed="${tod === v}">${label}</button>`;
   return (
+    `<h3>Readability &amp; accessibility</h3>` +
+    slider('worldZoom', 'World zoom (isometric)', 100, 150, 5, pct(t.worldZoom)) +
+    `<p class="dim">Magnify the isometric world and follow the Drifter more closely. Perspective and cinematic shots are unchanged. The map has its own zoom.</p>` +
+    slider('text', 'Text size', 85, 130, 5, pct(t.text)) +
+    slider('hud', 'HUD size', 85, 130, 5, pct(t.hud)) +
+    slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
+    `<h4>Reduced effects</h4><p class="row">${toggleBtn('calm', 'Reduced effects (all)', !!t.calm)}</p>` +
+    `<p class="row">${toggleBtn('fxRain', 'Rain overlay', t.fxRain !== false)}${toggleBtn('fxFlash', 'Flashes', t.fxFlash !== false)}${toggleBtn('fxGlitch', 'Signal glitch', t.fxGlitch !== false)}${toggleBtn('fxSway', 'Motion / sway', t.fxSway !== false)}</p>` +
     `<h3>Graphics</h3><h4>Quality preset${active ? '' : ' · Custom'}</h4>
       <p class="row">${presets.map(name => `<button type="button" data-set-act="preset:${name}" class="${active === name ? 'on' : ''}" aria-pressed="${active === name}">${name}</button>`).join('')}</p>
       <h4>Display mode</h4><p class="row">${fsSupported() ? `<button type="button" data-set-act="fs">${fsOn() ? 'Leave fullscreen' : 'Fullscreen'}</button>` : '<span class="dim">Fullscreen is not available in this browser.</span>'}</p>` +
-    slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
     `<h4>Time of day</h4><p class="row">${todBtn('cycle', 'Cycle')}${todBtn('dawn', 'Dawn')}${todBtn('day', 'Day')}${todBtn('dusk', 'Dusk')}${todBtn('night', 'Night')}</p>` +
     `<p class="row">${toggleBtn('mood', 'Moody atmosphere', t.mood !== false)}</p>` +
     `<p class="row">${toggleBtn('cinematicBars', 'Cinematic black bars', !!t.cinematicBars)}</p>` +
@@ -64,12 +71,6 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<h4>Quality</h4><p class="row"><span class="dim">Atmosphere </span>${atmosphere}</p>` +
     `<p class="row"><span class="dim">Weather density </span>${wxBtn(0.25, 'Low')}${wxBtn(0.6, 'Med')}${wxBtn(1, 'Full')}</p>` +
     `<p class="row">${toggleBtn('qShadows', 'Shadows', t.qShadows !== false)}${toggleBtn('qHalos', 'Light halos', t.qHalos !== false)}${toggleBtn('outline', 'Drifter outline', t.outline !== false)}</p>` +
-    `<h3>Readability</h3>` +
-    slider('text', 'Text size', 85, 130, 5, pct(t.text)) +
-    slider('hud', 'HUD size', 85, 130, 5, pct(t.hud)) +
-    `<h3>Screen effects</h3>` +
-    `<p class="row">${toggleBtn('calm', 'Reduced effects (all)', !!t.calm)}</p>` +
-    `<p class="row">${toggleBtn('fxRain', 'Rain overlay', t.fxRain !== false)}${toggleBtn('fxFlash', 'Flashes', t.fxFlash !== false)}${toggleBtn('fxGlitch', 'Signal glitch', t.fxGlitch !== false)}${toggleBtn('fxSway', 'Motion / sway', t.fxSway !== false)}</p>` +
     `<p class="row">${toggleBtn('pauseBlur', 'Pause on tab switch', t.pauseBlur !== false)}</p>` +
     `<p class="row"><button type="button" data-set-act="reset" class="${confirmReset ? 'warn' : ''}">${confirmReset ? 'Press again to reset' : 'Reset all settings'}</button></p>` +
     `<details class="devbox"${t.dev ? ' open' : ''}><summary aria-label="Developer options"><span class="pen"></span></summary><p class="row">${toggleBtn('dev', 'Dev mode', !!t.dev)}</p>` +
@@ -82,7 +83,7 @@ export function renderControlsSection(t, { touch = false, unlocked = null, liste
     return `<dl class="keys">${TAPS.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="dim">Touch controls.</p>`;
   }
   const keys = { ...DEFAULT_KEYS, ...(t.keys || {}) };
-  const rows = KEY_ACTIONS.filter(a => !a.need || !unlocked || unlocked[a.need]).map(a => {
+  const rows = KEY_ACTIONS.filter(a => !a.need || !unlocked || unlocked[a.need] || (a.need==='log' && unlocked.assignments)).map(a => {
     const active = listening === a.id;
     return `<div class="keyrow"><span>${esc(a.label)}</span><button type="button" data-set-act="rebind:${a.id}" class="${active ? 'on' : ''}">${active ? 'Press a key…' : esc(keyLabel(keys[a.id]))}</button></div>`;
   }).join('');

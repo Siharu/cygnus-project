@@ -29,8 +29,8 @@ test('Depth-based mist and real directional beams remain outside optional grade'
  assert.match(ATMOSPHERE_GLSL,/if\(uAir\.x==2\. && uBeam\.z>/);
  const source=fs.readFileSync(new URL('../src/station/main.js',import.meta.url),'utf8');
  assert.match(source,/uNativeLighting:\{value:0\}/);
- assert.match(source,/pu\.uNativeLighting\.value=0;pu\.ck\.value=0;/);
- assert.match(source,/if\(uNativeLighting<\.5\)\{\nc=mix\(c,vec3\(dot\(c/);
+ assert.match(source,/pu\.uNativeLighting\.value=0;pu\.uNaturalDay\.value=0;pu\.ck\.value=0;/);
+ assert.match(source,/if\(uNativeLighting<\.5\)\{\nvec3 beforeLegacyFrame=c;\nc=mix\(c,vec3\(dot\(c/);
 });
 test('Deepwood uses actual distance focus instead of blurring high mountain heads by screen height',()=>{
  const source=fs.readFileSync(new URL('../src/env/light.js',import.meta.url),'utf8');

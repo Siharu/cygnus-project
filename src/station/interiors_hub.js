@@ -5,6 +5,7 @@
 // API:  const BI = createBuildingInterior(T, sc, IX, IZ, sol)
 //   BI.layout(id)  BI.preload(id)  BI.ready(id)  BI.show(id)  BI.hide()  BI.update(t)
 
+import { supplySpriteMetrics } from './props.js';
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
 import { HUB, hubAssetPath, interiorTextureVariant } from './interiors_hub_layout.js';
@@ -71,13 +72,14 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
 
   const mkSprite = (g, it, tint, byId, mats) => {
     const d = DEFS[it.k] || { w: 192, h: 192, ax: .5, c: .22, W: it.W || 1.0 };
-    const W = it.W || d.W, H = W * d.h / d.w, flip = !!it.flip, prop = !!it.prop, variant=interiorTextureVariant(it);
+    const prop = !!it.prop, metrics=prop?supplySpriteMetrics(it.k,true):null;
+    const W = metrics?.size??(it.W || d.W), H = W * d.h / d.w, flip = !!it.flip, variant=interiorTextureVariant(it);
     const m = new T.SpriteMaterial({ map: tex(it.k, flip, null, prop,variant), alphaTest: .4, transparent: false, fog: false, color: tint });
     if (it.wash) m.userData.wash = new T.Color(it.wash);
     if (mats) mats.push(m);
     const s = new T.Sprite(m);
     s.name = it.k;
-    s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, d.c);
+    s.scale.set(W, H, 1); s.center.set(flip ? 1 - d.ax : d.ax, metrics?.anchor??d.c);
     s.position.set(it.x, it.y || 0, it.z); s.frustumCulled = false; s.visible = false;
     if (it.layer == 'floor') { m.depthTest = false; m.depthWrite = false; s.renderOrder = -10; }
     else if(it.layer==='decal'){m.depthWrite=false;m.depthTest=false;s.renderOrder=-9;}
@@ -85,7 +87,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     else if (it.y) { m.depthTest = false; m.depthWrite = false; s.renderOrder = -6; }
     tex(it.k, flip, () => { if (!s.userData.hidden) s.visible = true; }, prop,variant);
     if (it.top) { s.position.x += 1.6; s.position.y += 1.306; s.position.z += 1.6; }
-    s.userData.shadow = contactShadow(T, g, it, d);
+    s.userData.shadow = contactShadow(T, g, metrics?{...it,W}:it, d);
     if (it.id && byId) byId[it.id] = s;
     g.add(s); return s;
   };
@@ -157,6 +159,18 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
         if (id==='cottage' && it.k === 'cottage_p_table') e.dress = dressCottage(T, g, sprite);
       }
       if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
+    }
+    // A real separate coil of old rope on the utility-shed floor; not
+    // the electrical cable drum. Its pickup hides the entire prop.
+    if(id==='shed'){
+      const coil=new T.Group();coil.position.set(2.1,.065,1.35);
+      const path=[];for(let i=0;i<=190;i++){
+        const a=i/190*Math.PI*16,r=.40+.14*Math.cos(a*.125);
+        path.push(new T.Vector3(Math.cos(a)*r,.012+i/190*.23,Math.sin(a)*r*.78));
+      }
+      path.push(new T.Vector3(.32,.19,.4),new T.Vector3(.65,.07,.53),new T.Vector3(.84,.04,.31));
+      const rope=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),220,.055,6,false),new T.MeshLambertMaterial({color:0x9a784a}));
+      coil.add(rope);g.add(coil);e.byId.shed_climbing_rope=coil;
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
     if(id===CITY_UNDERGROUND_ID){

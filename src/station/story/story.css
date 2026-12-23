@@ -199,7 +199,7 @@ body.on-screen #help-btn,body.on-screen #pr,body.on-book #st,body.on-book #pr,bo
 #map-legend{padding:8px 14px;gap:14px;font-size:13px}
 #map-info .m-info-toggle{padding:9px 12px;background:#14282e}
 #map-info .m-info-body{max-height:45vh;overflow:auto}
-@media(max-width:1100px){
+@media(max-width:1280px){
  #sui.s-map header{flex-wrap:wrap;gap:6px;padding:6px 9px}
  #sui.s-map .m-focus{max-width:100%;order:5;border:0;padding:0;margin:0}
  #sui.s-map .m-close{margin-left:auto}
@@ -374,3 +374,79 @@ body.on-chart #h-unlock{visibility:hidden}
  #sui .book.single>button.x{top:-8px}
  #sui.s-map header button{height:auto;min-height:40px}
 }
+
+/* Assignment information belongs to paper, not the pale text of the radio UI. */
+#sui .book .assignment-entry small,#sui .book .book-assignments small{
+  color:#54432c;font-weight:600;
+}
+#sui .book .assignment-entry{padding:8px 0 9px;border-bottom:1px dotted #8f754c99}
+#sui .book .assignment-entry h5{margin:5px 0 5px}
+#sui .book .book-assignments summary{color:#4c3522;cursor:pointer}
+
+#map-legend .lg-track{color:#9ef2eb}
+@media(max-width:700px){#map-legend{flex-wrap:wrap;white-space:normal;max-width:calc(100vw - 22px)}}
+
+#sui .book .assignment-entry .assignment-meta{display:block;margin-top:4px;line-height:1.35}
+
+#sui .book .assignment-tutorial{font-size:.82em;line-height:1.3;color:#685131;margin:4px 0 6px}
+#map-info .m-info-body p{margin:0 0 .55em}#map-info .m-info-body p:last-child{margin:0}
+
+/* Parchment survey atlas: restrained printed strip, not a dark HUD. */
+#sui.s-map{background:#ded3b7}
+#sui.s-map header{background:rgba(219,206,174,.98);color:#4b3c29;border-bottom:1px solid #9d8967;box-shadow:0 2px 7px #6e58302b;text-shadow:none}
+#sui.s-map header b{color:#4a3b2b;text-shadow:none}
+#sui.s-map header b img{filter:sepia(.62) saturate(.65);opacity:.9}
+#sui.s-map header small,#sui.s-map #chart-wx{color:#79664e}
+#sui.s-map header button{background:#d8c9a8;color:#4b3d2a;border-bottom:1px solid #9d8868;text-shadow:none}
+#sui.s-map header button:is(.on,:hover,:focus-visible){background:#eee0bc;color:#473520;border-color:#80603c}
+#sui.s-map .m-focus{border-color:#a89472}
+#sui.s-map #map-info,#sui.s-map #map-legend{background:#e6d7b6f2;color:#4b3c29;border-color:#a48a62;box-shadow:0 2px 5px #6e583026;text-shadow:none}
+#sui.s-map #map-info .m-info-toggle{background:#d5c4a1;color:#4a3826}
+#sui.s-map #map-info .m-info-body{color:#4a3826;border-color:#9d8967}
+#sui.s-map #map-legend .lg-me{color:#356c45}
+#sui.s-map #map-legend .lg-pin{color:#76516b}
+#sui.s-map #map-legend .lg-track{color:#337c7d}
+#sui.s-map #map-legend .lg-x{color:#8a581f}
+#sui.s-map #map-legend .lg-v{color:#51483a}
+#sui.s-map #map-legend .lg-s{color:#456f76}
+#sui.s-map #map-legend .lg-r{color:#776957}
+
+/* Keyboard-visible settings controls, independent of chart and Logbook. */
+#sui.s-menu :is(button,input,select,summary):focus-visible,
+#tp :is(button,input,select,summary):focus-visible {
+  outline:2px solid #efd292;
+  outline-offset:2px;
+}
+#sui.s-map header .m-jump{background:#d8c9a8;color:#4b3d2a;border-bottom:1px solid #9d8868;text-shadow:none}
+#sui.s-map header .m-jump:is(.on,:hover,:focus-visible){background:#eee0bc;color:#473520;border-color:#80603c}
+
+/* Atmospheric overhead survey: compact night-weatherproof navigation strip. */
+#sui.s-map{background:#0b181d}
+#sui.s-map header{background:#112428f5;color:#dce4d7;border-bottom:1px solid #627d75;box-shadow:0 2px 7px #06131780;text-shadow:none}
+#sui.s-map header b{color:#e2e7d7}
+#sui.s-map header b img{filter:none;opacity:.9}
+#sui.s-map header small,#sui.s-map #chart-wx{color:#abbfb5}
+#sui.s-map header button,#sui.s-map header .m-jump{background:#20383a;color:#d8e3d9;border-bottom:1px solid #526e65}
+#sui.s-map header button:is(.on,:hover,:focus-visible),#sui.s-map header .m-jump:is(.on,:hover,:focus-visible){background:#c6d8c4;color:#1a3935;border-color:#8ab69e}
+#sui.s-map .m-focus{border-color:#4a655e}
+#sui.s-map #map-info,#sui.s-map #map-legend{background:#14282cd9;color:#dfe8d8;border-color:#738a75;box-shadow:0 2px 5px #04131280}
+#sui.s-map #map-info .m-info-toggle{background:#203639;color:#e1e8d8}
+#sui.s-map #map-info .m-info-body{color:#d6dfd1;border-color:#647b6e}
+#sui.s-map #map-legend .lg-me{color:#a0ebaa}
+#sui.s-map #map-legend .lg-pin{color:#e2b5df}
+#sui.s-map #map-legend .lg-track{color:#9cf1e9}
+#sui.s-map #map-legend .lg-x{color:#ffc37f}
+#sui.s-map #map-legend .lg-v{color:#e0d8b8}
+#sui.s-map #map-legend .lg-s{color:#83bfca}
+#sui.s-map #map-legend .lg-r{color:#a5b0af}
+
+/* Atlas controls are unobtrusive text and translucent surfaces, not boxes.
+   Native dimensions/hit targets, selected state and keyboard focus remain. */
+#sui.s-map header{background:linear-gradient(180deg,rgba(10,24,28,.86),rgba(10,24,28,.45));border-color:#71878151;box-shadow:none}
+#sui.s-map header button,#sui.s-map header .m-jump{background:transparent;color:#e0e9df;border:0;border-bottom:1px solid #859f8f51;box-shadow:none}
+#sui.s-map header button:is(.on,:hover,:focus-visible),#sui.s-map header .m-jump:is(.on,:hover,:focus-visible){background:#9fc3aa20;color:#e8f4e4;border-bottom:1px solid #a1c6ad}
+#sui.s-map header button:focus-visible,#sui.s-map #map-info .m-info-toggle:focus-visible{outline:2px solid #b9e4c5;outline-offset:1px}
+#sui.s-map #map-info.collapsed{background:transparent;border:none;box-shadow:none}
+#sui.s-map #map-info.collapsed .m-info-toggle{background:transparent;color:#d8e7d7;border-bottom:1px solid #8cab9366;text-shadow:0 1px 3px #091c20}
+#sui.s-map #map-info:not(.collapsed){background:#14282cd9;border-color:#738a7569}
+#sui.s-map #map-info:not(.collapsed) .m-info-toggle{background:#20363970}

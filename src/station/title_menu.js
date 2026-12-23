@@ -112,7 +112,8 @@ export function createTitleMenu({ game, start, touch }) {
     const r = e.target.closest('[data-set-range]'); if (!r) return;
     const k = r.dataset.setRange;
     if (r.nextElementSibling) r.nextElementSibling.textContent = r.value + '%';
-    if (k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'volMusic' || k === 'bright') {
+    r.setAttribute('aria-valuetext',r.value+'%');
+    if (k === 'worldZoom' || k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'volMusic' || k === 'bright') {
       settings()[k] = +r.value / 100; game.applySettings(); game.savePrefs();
     }
   });
@@ -126,11 +127,12 @@ export function createTitleMenu({ game, start, touch }) {
     if (!document.getElementById('pn').classList.contains('hide')) return; // the help panel is on top
     if (listening && view === 'Settings') {
       e.preventDefault(); e.stopImmediatePropagation();
+      const restoreKey=listening;
       const res = handleRebindKeydown(settings(), listening, e.code);
       if (res) {
         listening = res.listening; rebindMsg = res.msg;
         if (res.ok) { game.applySettings(); game.savePrefs(); }
-        options();
+        options(`[data-set-act="rebind:${restoreKey}"]`);
       }
       return;
     }
@@ -139,7 +141,7 @@ export function createTitleMenu({ game, start, touch }) {
     const step = e.code === 'Tab' ? (e.shiftKey ? -1 : 1) : range ? 0 : e.code === 'ArrowDown' || e.code === 'KeyS' ? 1 : e.code === 'ArrowUp' || e.code === 'KeyW' ? -1 : 0;
     if (step) {
       e.preventDefault(); e.stopImmediatePropagation();
-      const list = [...(view ? panel : nav).querySelectorAll('button:not([disabled]):not([aria-disabled=true]),input:not([disabled])')];
+      const list = [...(view ? panel : nav).querySelectorAll('button:not([disabled]):not([aria-disabled=true]),input:not([disabled]),summary')].filter(x=>x.getClientRects().length);
       const i = list.indexOf(document.activeElement);
       if (list.length) list[i < 0 ? (step > 0 ? 0 : list.length - 1) : (i + step + list.length) % list.length]?.focus();
       return;

@@ -1,3 +1,5 @@
+import { renderThinkThunk } from './thinkthunk_ui.js';
+import { thoughtReview } from './thinkthunk_state.js';
 import { isPrimaryTouch } from '../touch.js';
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
 import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
@@ -28,7 +30,7 @@ const when = t => t == null ? 'unknown' : 'field time ' + Math.floor(t / 60) + '
 const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
   map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Sneak', 'C', 'sneak', 'Move quietly. You are harder to notice.'],
   scout: ['Scout', 'F', 'scout', 'Send Bimo ahead or call him back.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
-const MAP_HELP = 'Drag to pan · Scroll or pinch to zoom · Click a mark for details · Double-click to drop a pin (up to 5).';
+const MAP_HELP = '<p>Overhead survey of known terrain. Shrouded ground is unsurveyed; distances between regions are approximate.</p><p>Drag to move. Scroll or pinch to zoom.<br>Select a mark to read it.<br>Double-click to place a personal pin.</p><p>Cyan square = tracked Logbook destination.</p>';
 const NEEDS = { log: 'log', bag: 'bag', map: 'map' };
 const MENU_TABS = ['Saves', 'Audio', 'Display', 'Controls'], MENU_ICON = { Saves: 'save', Audio: 'audio', Display: 'display', Controls: 'controls' };
 const STATUS = ['unverified', 'reported', 'observed', 'corroborated', 'contradicted', 'field-verified'];
@@ -178,7 +180,7 @@ export function createUI(game) {
   function notify(text) { note.textContent = text; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 3200); }
   function completed(title) { doneTitle = title; doneT = performance.now() + 2600; }
   function announce(kind, text) {
-    if (kind === 'log') return; // The persistent menu hint replaces this transient toast.
+    if (kind === 'log'||kind==='assignments') return; // The persistent menu hint replaces this transient toast.
     const box = $('h-unlock'), t = TOOLS[kind];
     box.innerHTML = icon(kind) + (t ? `<div><small>Unlocked</small><b>${t[0]}</b><span>${t[3]}${touch ? '' : ' [' + t[1] + ']'}</span></div>` : `<div><small>A new question</small><b>${esc(text)}</b><span>Kept in the Logbook.</span></div>`);
     box.classList.remove('hide'); if (t) glow[kind] = performance.now() + 9000;
@@ -219,22 +221,27 @@ export function createUI(game) {
       const text = labels[n.id] || (['Evidence', 'People', 'Places'].includes(n.cat) && n.title);
       if (text) events.push({ at: n.received, text });
     }
-    const recent = events.sort((a,b) => b.at - a.at).slice(0,7);
+    const recent = events.sort((a,b) => b.at - a.at).slice(0,5);
     return '<span class="book-kicker">Field journal</span><h4>Recent discoveries</h4>' + (recent.length?'':'<p class="book-empty">Nothing has been written here yet.</p>') + '<ol class="trail">' + recent.map(e =>
       `<li><small>${when(e.at).replace('field time ', '')}</small>${esc(e.text)}</li>`).join('') + '</ol>';
+  }
+  function assessmentHtml(S,m){
+    if(!m.assessment)return '';
+    const a=m.assessment,cites=(a.cites||[]).map(id=>S.notes.find(n=>n.id===id&&readableEvidence(S,n))?.title).filter(Boolean);
+    return `<section class="book-assessment"><small>My assessment · provisional, not verified · ${esc(m.state)}</small><h5>${esc(a.title)}</h5><p>${esc(a.report)}</p>${cites.length?'<small>Considered records</small><ul class="book-related">'+cites.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':''}${thoughtReview(S,m.id)?bookBtn('think-review:'+m.id,'Revisit thoughts','quiet'):''}</section>`;
   }
   function page(e) {
     const S = story.S;
     if(e.q){
-      const m=e.q, ev=mysteryEvidence(S,m.id), hy=S.hyps.filter(h=>h.mystery===m.id);
+      const m=e.q, ev=mysteryEvidence(S,m.id), hy=S.hyps.filter(h=>h.mystery===m.id&&!h.assessmentKey), assessments=S.msgs.filter(x=>x.assessment?.mystery===m.id);
       const related=ev.length?'<h5>Related records</h5><ul class="book-related">'+ev.map(n=>arg.theory?`<li><label class="check"><input type="checkbox" data-cite="${esc(m.id)}" value="${esc(n.id)}"> ${esc(n.title)}</label></li>`:`<li>${esc(n.title)}</li>`).join('')+'</ul>':'';
       const form=ev.length?(arg.theory?`<label class="book-editor">My theory (choose supporting records above)<textarea class="txt" id="hy-${esc(m.id)}" maxlength="240" rows="3"></textarea></label><div class="acts">${bookBtn('hyp:'+m.id,'Keep theory')}${bookBtn('theory-cancel','Cancel','quiet')}</div>`:bookBtn('theory','Write a theory')):'';
-      return `<span class="book-kicker">Open question</span><h4>${esc(m.title)}</h4><p>${esc(m.q)}</p><figure></figure>${related}${hy.map(h=>`<p class="memo"><small>My theory, not fact</small>${esc(h.text)}</p>`).join('')}${form}`;
+      return `<span class="book-kicker">Open question</span><h4>${esc(m.title)}</h4><p>${esc(m.q)}</p><figure></figure>${related}${hy.map(h=>`<p class="memo"><small>My theory, not fact</small>${esc(h.text)}</p>`).join('')}${assessments.map(x=>assessmentHtml(S,x)).join('')}${form}`;
     }
     if(e.m){
       const m=e.m;
       return m.dir==='in'?`<span class="book-kicker">Incoming transmission</span><h4>${esc(m.title)}</h4><p>${esc(m.body)}</p><footer>${esc(m.from)} · ${esc(m.kind||'Transmission')}<br>Received at ${when(m.received).replace('field time ','')}</footer><div class="acts">${bookBtn('radio:'+m.id,m.replies&&!m.answered?'Reply':'Replay')}</div>`:
-        `<span class="book-kicker">Outgoing report</span><h4>${esc(m.title)}</h4><p>${esc(m.observation)}</p><footer><b class="stamp">${esc(m.state)}</b> ${esc(m.type)} · marked ${esc(m.status)} · ${(m.attach||[]).length} attached</footer>`;
+        `<span class="book-kicker">Outgoing report</span><h4>${esc(m.title)}</h4>${m.assessment?'<small>Observed facts</small>':''}<p>${esc(m.observation)}</p>${assessmentHtml(S,m)}<footer><b class="stamp">${esc(m.state)}</b> ${esc(m.type)} · marked ${esc(m.status)} · ${(m.attach||[]).length} attached</footer>${m.assessment?bookBtn('radio:'+m.id,'View WNCORE transmission','quiet'):''}`;
     }
     const n=e.n,ci=creatureFieldIntel(n);
     const intelHtml=ci?`<div class="intel"><b>Field observations</b><span><b>Sense:</b> ${esc(ci.sense)}</span><span><b>Light:</b> ${esc(ci.light)}</span><span><b>Crowbar:</b> ${esc(ci.crowbar)}</span></div>`:'';
@@ -245,33 +252,37 @@ export function createUI(game) {
   }
 
   const SCREENS = {
+    thinkthunk(){return renderThinkThunk(arg.scene,{...arg,calm:!!story.S.settings.calm||story.S.settings.fxGlitch===false||story.S.settings.fxSway===false});},
     decide() {
       if (arg.mode === 'pick') return frame('What I saw', null, `<article><h4>${esc(arg.q.n)}</h4></article><p class="dim">The station sheet does not show this ground. What do I put down?</p><div class="acts col">${arg.opts.map((o, i) => btn('pick:' + i, esc(o.label))).join('')}</div>`, 'decide');
       const n = story.S.notes.find(x => x.id === arg.id); if (!n) return frame('Noted', null, '', 'decide');
       return frame('Noted', null, `<article><h4>${esc(n.title)}</h4><p>${esc(n.text)}</p></article><p class="dim">It is in the book. What do I do with it?</p><div class="acts col">${btn('dec:send:' + n.id, '▶ Send to WNCORE')}${btn('dec:private:' + n.id, 'Keep private')}${btn('dec:later:' + n.id, 'Decide later')}</div>`, 'decide');
     },
     log() {
-      const S=story.S,tab=SECTIONS.includes(arg.tab)?arg.tab:'Journal';arg.tab=tab;
-      const journal=tab==='Journal',all=entries(tab),filters=logFilters(tab,all);
+      const S=story.S,briefOnly=!unlocks(S).log,tab=!briefOnly&&SECTIONS.includes(arg.tab)?arg.tab:'Journal';arg.tab=tab;
+      const journal=tab==='Journal',all=briefOnly?[]:entries(tab),filters=logFilters(tab,all);
       if(!filters.some(([key])=>key===arg.logFilter))arg.logFilter='@all';
       const list=visibleLogEntries(tab,all,arg.logFilter),sel=list.find(e=>e.key===arg.sel)||null;
       if(sel){arg.sel=sel.key;if(markLogEntry(S,sel))game.mark();}else arg.sel=null;
       const illustrated=sel?.q?S.notes.find(n=>n.threads.includes(sel.q.id)&&S.photos?.[n.id]):sel?.n;
       arg.pic=illustrated?picture(illustrated,S.photos):null;
       const unread=S.msgs.filter(unreadMessage).length;
-      const tabs=SECTIONS.map(x=>`<button type="button" data-a="tab:${x}" class="${x===tab?'on':''}" aria-pressed="${x===tab}">${x}${x==='Radio'&&unread?' <i aria-label="'+unread+' unread">'+unread+'</i>':''}</button>`).join('');
-      const objective=game.objective();
-      const heading=journal?`<div class="assignment"><small>Current objective</small><h2>${esc(objective.title)}</h2><p>${esc(objective.text)}</p></div>`:`<h2>${tab==='Evidence'?'Field records':'Radio log'}</h2>`;
+      const tabs=(briefOnly?['Journal']:SECTIONS).map(x=>`<button type="button" data-a="tab:${x}" class="${x===tab?'on':''}" aria-pressed="${x===tab}">${x}${x==='Radio'&&unread?' <i aria-label="'+unread+' unread">'+unread+'</i>':''}</button>`).join('');
+      const objective=game.objective(),assignments=game.assignments?.()||[],current=assignments.find(a=>a.id==='current');
+      const heading=journal?`<div class="assignment"><small>${current&&!current.tracked?'Tracked destination':'Current objective'}</small><h2>${esc(objective.title)}</h2><p>${esc(objective.text)}</p>${current&&!current.tracked?'<small>Story lead: '+esc(current.next)+' </small>'+bookBtn('assignment:current','Resume current lead','quiet'):''}</div>`:`<h2>${tab==='Evidence'?'Field records':'Radio log'}</h2>`;
       const filter=filters.length>1?`<label class="book-filter"><span>Show</span><select data-log-filter aria-label="Filter ${esc(tab)} entries">${filters.map(([key,label])=>`<option value="${esc(key)}"${arg.logFilter===key?' selected':''}>${esc(label)}</option>`).join('')}</select></label>`:'';
       const report=tab==='Radio'&&'OP-09' in S.done?bookBtn('open:report','+ Field report','new'):'';
       const coldNote=S.vit?.cold?'<small class="pgs">Cold — rest indoors to recover.</small>':(S.vit?.warmth??1)<WARMTH_WARN_BELOW?`<small class="pgs">${esc(COLD_WARNING_TEXT)}</small>`:'';
-      const journalIndex=journal?`<div class="book-conditions">${game.map.moonLogbookHtml?.()||''}${coldNote}</div>${narrow()?bookBtn('timeline','Recent discoveries ›','recent-link'):''}<h5>Open questions</h5>`:'';
+      const assignmentCard=a=>`<article class="assignment-entry"><small>${esc(a.status)}${a.tracked?' · Tracking':''}</small><h5>${esc(a.title)}</h5><p>${esc(a.summary||a.text)}</p>${a.lastVerified?'<small class="assignment-meta">✓ '+esc(a.lastVerified)+'</small>':''}${a.next&&a.trackable?'<small class="assignment-meta">Next · '+esc(a.next)+'</small>':''}${a.trackable&&!a.tracked?bookBtn('assignment:'+a.id,'Track destination','quiet'):''}</article>`;
+      const lead=assignments.find(a=>a.id==='island-survey'), otherAssignments=assignments.filter(a=>!['island-survey','current'].includes(a.id));
+      const assignmentBlock=journal&&lead?`<section class="book-assignments"><h5>Original assignment</h5>${arg.logTutorial?'<p class="assignment-tutorial">Track a destination to move your world marker. Follow the story to resume the main lead.</p>':''}${assignmentCard(lead)}${otherAssignments.length?'<details><summary>Other assignments ('+otherAssignments.length+')</summary>'+otherAssignments.map(assignmentCard).join('')+'</details>':''}</section>`:'';
+      const journalIndex=journal?`${assignmentBlock}<div class="book-conditions">${game.map.moonLogbookHtml?.()||''}${coldNote}</div>${narrow()?bookBtn('timeline','Recent discoveries ›','recent-link'):''}<h5>Open questions</h5>`:'';
       const empty=journal?'No open questions yet.':arg.logFilter!=='@all'?'Nothing in this section.':tab==='Radio'?'No transmissions yet.':'No field records yet.';
       const index=list.map(e=>indexRow(e,sel)).join('')||`<p class="book-empty">${empty}</p>`;
       const idx=list.indexOf(sel),reading=!!(sel||(journal&&arg.logRead));
       const prevBtn=idx>0?bookBtn('pg:prev','‹ Prev','pg-nav prev'):'';
       const nextBtn=idx>=0&&idx<list.length-1?bookBtn('pg:next','Next ›','pg-nav next'):'';
-      const detail=sel?page(sel):journal?timeline(S):`<span class="book-kicker">${tab==='Radio'?'Radio log':'Field records'}</span><h4>${all.length?'Choose an entry':'A blank page'}</h4><p class="book-empty">${all.length?'Select a record from the index to read it here.':tab==='Radio'?'Incoming and outgoing messages will appear here.':'Observations and discoveries will be written here as you explore.'}</p>`;
+      const detail=sel?page(sel):journal?(briefOnly?'<span class="book-kicker">Logbook Drifters · 010</span><h4>Field commission</h4><p>Survey the island. Can survivors be safely relocated?</p><h5>WNCORE liaison</h5><p>Four technical operators, posted here for months. Field reporting is my job.</p><h5>Reporting rule</h5><p>Facts first. Suspicions separate.</p>':timeline(S)):`<span class="book-kicker">${tab==='Radio'?'Radio log':'Field records'}</span><h4>${all.length?'Choose an entry':'A blank page'}</h4><p class="book-empty">${all.length?'Select a record from the index to read it here.':tab==='Radio'?'Incoming and outgoing messages will appear here.':'Observations and discoveries will be written here as you explore.'}</p>`;
       return `<div class="book ${narrow()?'single':'spread'}${reading?' reading':''} ${tab==='Radio'?'paper-radio':'paper-hand'}" role="region" aria-label="Field Logbook">
         <nav class="tabs" aria-label="Logbook sections">${tabs}</nav>
         <section class="pg left" aria-label="Entry index"><div class="list">${heading}${journalIndex}${filter}${report}<div class="entry-index">${index}</div></div>
@@ -285,16 +296,16 @@ export function createUI(game) {
       const label=supply?'Found item':keepsake?'Keepsake':arg.type==='evidence'?'Evidence':'Observation';
       const art=supply?itemIcon(arg.id,d,'lg'):keepsake?'<img class="keepsake-image" alt="" src="'+keepsakeArt(arg.shift).c.toDataURL()+'">':'';
       const stow=supply&&arg.canTake?.(), eff=supply?effects(d):[];
-      return frame(label.toUpperCase(), '', `<article class="inspect-detail ${art?'with-art':'read-only'} ${keepsake?'keepsake':''}">
-        ${art?'<div class="inspect-art"><i class="mat-seam" aria-hidden="true"></i>'+art+'</div>':''}
+      return `<main class="inspect-surface" role="dialog" aria-modal="true" aria-labelledby="inspect-title" tabindex="-1"><article class="inspect-detail ${art?'with-art':'read-only'} ${keepsake?'keepsake':''}">
+        ${art?'<div class="inspect-art">'+art+'</div>':''}
         <div class="inspect-slip"><div class="inspect-text">
         <small class="specimen-kind">${supply?esc(kindOf(d))+' / 1 item':esc(label)}</small>
-        <h4>${esc(arg.title)}</h4>
+        <h4 id="inspect-title">${esc(arg.title)}</h4>
         ${arg.text?'<p class="specimen-note">'+esc(arg.text)+'</p>':''}
         ${eff.length?'<dl class="specimen-data"><dt>One serving</dt><dd>'+eff.join(' · ')+'</dd></dl>':''}
         ${supply?'<p class="specimen-stow">'+(stow?'Stow for later. You will not consume it.':'No room in the field bag.')+'</p>':''}
         </div></div></article>
-        <div class="acts inspect-actions">${supply?(stow?btn('inspect-take','Take into bag','primary'):'<button type="button" disabled>Bag full</button>')+btn('close','Leave it here'):btn('close',keepsake?'Put it down':'Continue','primary')}</div>`);
+        <div class="acts inspect-actions">${supply?(stow?btn('inspect-take','Take into bag','primary'):'<button type="button" disabled>Bag full</button>')+btn('close','Leave it here'):arg.confirmLabel?btn('inspect-confirm',esc(arg.confirmLabel),'primary')+btn('close','Leave it for now'):btn('close',keepsake?'Put it down':'Continue','primary')}</div></main>`;
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -362,7 +373,7 @@ export function createUI(game) {
       const jumps = [['station', 'Station'], ['meadow', 'Meadow'], ['silvan', 'Silvan'], ['overlook', 'Overlook'], ['city', ['visited','verified'].includes(story.placeState('city')) ? 'City' : '???']]
         .filter(([id]) => id === 'station' || known(id))
         .map(([id, label]) => btn('mfocus:' + id, label, 'm-jump')).join('');
-      return `<header><b>${icon("map")} WNCORE <small>Survey 01</small></b><span class="m-grp">${layer('old', 'Sheet')}${layer('field', 'Notes')}</span><span class="m-grp">${btn('zoom:1.25', '+', 'm-btn')}${btn('zoom:0.8', '−', 'm-btn')}${btn('reset', 'Reset', 'm-btn')}${btn('me', 'Locate', 'm-btn')}</span><span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x m-close')}</header><div id="map-legend" aria-label="Chart legend"><span><i class="lg-me">▲</i>You</span><span><i class="lg-pin">◆</i>Pin</span><span><i class="lg-x">✓</i>Verified</span><span><i class="lg-v">●</i>Visited</span><span><i class="lg-s">◌</i>Scouted</span><span><i class="lg-r">?</i>Reported</span></div><aside id="map-info" class="collapsed"><button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="false"><span>Chart guide</span><i>▴</i></button><div class="m-info-body">${MAP_HELP}</div></aside>`;
+      return `<header><b>${icon("map")} FIELD CHART <small>Station sheet · 010 notes</small></b><span class="m-grp">${layer('old', 'Sheet')}${layer('field', 'Field notes')}</span><span class="m-grp">${btn('zoom:1.25', '+', 'm-btn')}${btn('zoom:0.8', '−', 'm-btn')}${btn('reset', 'Reset', 'm-btn')}${btn('me', 'Locate', 'm-btn')}</span><span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x m-close')}</header><div id="map-legend" aria-label="Chart legend"><span><i class="lg-me">▲</i>You</span><span><i class="lg-pin">◆</i>Pin</span><span><i class="lg-track">□</i>Tracked</span><span><i class="lg-x">✓</i>Verified</span><span><i class="lg-v">●</i>Visited</span><span><i class="lg-s">◌</i>Scouted</span><span><i class="lg-r">?</i>Reported</span></div><aside id="map-info" class="${arg.mapTutorial?"":"collapsed"}"><button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="${!!arg.mapTutorial}"><span>Chart guide</span><i>${arg.mapTutorial?"▾":"▴"}</i></button><div class="m-info-body">${MAP_HELP}</div></aside>`;
     },
     menu() {
       const t = story.S.settings, tab = MENU_TABS.includes(arg.tab) ? arg.tab : 'Saves';
@@ -446,9 +457,12 @@ export function createUI(game) {
   function draw() {
     if (!screen) return;
     stopFlip();
-    const oldItemFocus=['inspect','bag'].includes(screen)&&root.contains(document.activeElement)?document.activeElement.dataset.a:null;
+    const oldItemFocus=['inspect','bag','thinkthunk'].includes(screen)&&root.contains(document.activeElement)?document.activeElement.dataset.a:null;
+    const oldInspectSurfaceFocus=screen==='inspect'&&document.activeElement===root.querySelector('.inspect-surface');
     const previousTab = root.querySelector('.book .tabs .on')?.dataset.a;
     const oldIndex=root.querySelector('.book .list');if(screen==='log'&&previousTab==='tab:'+arg.tab&&oldIndex?.getClientRects().length)arg.logScroll=oldIndex.scrollTop;
+    const menuActive=screen==='menu'&&root.contains(document.activeElement)?document.activeElement:null;
+    const menuKey=menuActive&&(menuActive.dataset.setAct?['setAct',menuActive.dataset.setAct]:menuActive.dataset.setRange?['setRange',menuActive.dataset.setRange]:menuActive.dataset.a?['a',menuActive.dataset.a]:null);
     const active = document.activeElement, bookAction = screen==='log'&&root.contains(active)?active?.dataset?.a:null;
     const filterFocused=screen==='log'&&root.contains(active)&&active?.matches?.('[data-log-filter]');
     const keep = ['main', '.list', '.page'].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
@@ -464,36 +478,90 @@ export function createUI(game) {
     if(oldItemFocus){
       const buttons=[...root.querySelectorAll('button:not(:disabled)')];
       const target=buttons.find(b=>b.dataset.a===oldItemFocus);
-      (target||buttons[0])?.focus();
+      (target||buttons[0])?.focus({preventScroll:screen==='inspect'||screen==='thinkthunk'});
     }
     for (const [q, top] of keep) { const e = root.querySelector(q); if (q === '.list' && previousTab !== 'tab:' + arg.tab) continue; if (e && (q !== '.page' || e.querySelector('h4')?.textContent === was)) e.scrollTop = top; }
+    if(screen==='menu'){
+      const controls=[...root.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),summary')].filter(e=>e.getClientRects().length);
+      const target=menuKey&&controls.find(e=>e.dataset[menuKey[0]]===menuKey[1]);
+      (target||root.querySelector('nav.tabs .on')||controls[0])?.focus({preventScroll:true});
+    }
+    if(oldInspectSurfaceFocus)root.querySelector('.inspect-surface')?.focus({preventScroll:true});
     if(screen==='log'&&root.querySelector('.book .list')?.getClientRects().length&&Number.isFinite(arg.logScroll))root.querySelector('.book .list').scrollTop=arg.logScroll;
   }
   function open(name, a = {}) {
-    if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]])) return;
+    if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]] && !(name==='log'&&unlocks(story.S).assignments))) return;
     closeDock();
     screen = name; arg = a; document.body.classList.toggle('on-chart', name === 'map'); document.body.classList.toggle('on-book', name === 'log'); document.body.classList.add('on-screen');
+    document.body.classList.toggle('on-thinkthunk',name==='thinkthunk');
+    document.body.classList.toggle('on-thinkthunk-calm',name==='thinkthunk'&&(story.S.settings.calm||story.S.settings.fxGlitch===false||story.S.settings.fxSway===false));
     if (name === 'report' || name === 'terminal' || name === 'husk') arg.connected = game.connected();
     if (name === 'terminal') story.terminalVisit();   // held messages and new forum threads arrive once the terminal is used
     if (name === 'menu') arg.atStation = game.connected();
-    if (name === 'map') game.openMap();
-    if (name === 'log') { game.logOpened(); game.sfx?.('page', 0.35); }
+    if (name === 'map') {
+      arg.mapTutorial=!story.S.flags.chartHelpSeen;
+      if(arg.mapTutorial){story.flag('chartHelpSeen');game.mark();}
+      game.openMap();
+    }
+    if (name === 'log') {
+      arg.logTutorial=!story.S.flags.assignmentHelpSeen;
+      if(arg.logTutorial){story.flag('assignmentHelpSeen');game.mark();}
+    }
+    if (name === 'log') { if(unlocks(story.S).log)game.logOpened();else if(!story.S.flags.assignmentBriefOpened){story.flag('assignmentBriefOpened');game.mark();} game.sfx?.('page', 0.35); }
     draw();
-    if(['inspect','bag'].includes(name))root.querySelector('[data-a=close]')?.focus();
+    if(name==='inspect'){
+      const surface=root.querySelector('.inspect-surface');
+      if(surface)surface.scrollTop=0;
+      // Long notes open at the top, not at the offscreen close button.
+      const first=surface&&surface.scrollHeight>surface.clientHeight+1?surface:root.querySelector('[data-a=close]');
+      first?.focus({preventScroll:true});
+    }else if(name==='thinkthunk')root.querySelector('.tt-stage')?.focus({preventScroll:true});
+    else if(name==='bag')root.querySelector('[data-a=close]')?.focus();
     if(name==='inspect'&&a.type==='keepsake'){
       const art=keepsakeArt(a.shift);
       art.ready.then(()=>{if(screen===name&&arg===a){const img=root.querySelector('.keepsake-image');if(img)img.src=art.c.toDataURL();}});
     }
   }
-  function close() { stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
+  function close() { stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen','on-thinkthunk','on-thinkthunk-calm'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
 
   function act(a) {
     const [k, v, w] = a.split(':'), S = story.S;
     const find = id => S.notes.find(n => n.id === id);
+    if(k==='close'&&screen==='thinkthunk'&&arg.returnLog)return open('log',arg.returnLog);
     if (k === 'close') return close();
+    if(k==='assignment'&&screen==='log'){
+      if(game.trackAssignment?.(v))draw();return;
+    }
+    if(k==='think-review'&&screen==='log'){
+      const review=thoughtReview(S,v);
+      if(review)return open('thinkthunk',{...review,returnLog:{...arg}});
+      return;
+    }
+    if(k.startsWith('think-')){
+      if(screen!=='thinkthunk'||arg.reviewOnly)return;
+      const a=arg,view={phase:a.phase,activeThought:a.activeThought,selected:a.selected};
+      if(k==='think-next'&&a.phase==='reflect') view.phase='conclude';
+      else if(k==='think-back'&&a.phase==='conclude')view.phase='reflect';
+      else if(k==='think-thought'&&a.phase==='reflect'&&a.scene.thoughts.some(t=>t.id===v))view.activeThought=v;
+      else if(k==='think-choose'&&a.phase==='conclude'&&a.scene.conclusions.some(c=>c.id===v))view.selected=v;
+      else if(k==='think-submit'&&a.phase==='conclude'&&a.scene.conclusions.some(c=>c.id===a.selected)){
+        if(a.onConfirm?.())close();return;
+      }else return;
+      if(a.onChange?.(view)){
+        const phaseChanged=view.phase!==a.phase;Object.assign(a,view);draw();
+        if(phaseChanged){const stage=root.querySelector('.tt-stage');if(stage){stage.scrollTop=0;stage.focus({preventScroll:true});}}
+      }
+      return;
+    }
     if(k==='inspect-take'&&screen==='inspect'&&arg.type==='supply'){
       if(arg.canTake?.()&&arg.onTake?.())return close();
-      draw();root.querySelector('[data-a=close]')?.focus();return;
+      draw();root.querySelector('[data-a=close]')?.focus({preventScroll:true});return;
+    }
+    if(k==='inspect-confirm'&&screen==='inspect'&&typeof arg.onConfirm==='function'){
+      const confirm=arg.onConfirm;
+      close();
+      confirm();
+      return;
     }
     if (k === 'note') return game.noteKey();
     if (k === 'pick') { const o = arg.opts?.[+v]; const n = o?.write && story.record(o.write); return n ? open('decide', { id: n.id }) : close(); }
@@ -606,7 +674,7 @@ export function createUI(game) {
     else if (k === 'reset') { game.map.reset(); return; }
     else if (k === 'me') { game.map.centreOnMe(); return; }
     else if (k === 'mfocus') { game.map.focus?.(v); return; }
-    else if (k === 'minfo') { const info = root.querySelector('#map-info'); if (info) { const col = info.classList.toggle('collapsed'); const tg = info.querySelector('.m-info-toggle'); if (tg) { tg.setAttribute('aria-expanded', String(!col)); const ic = tg.querySelector('i'); if (ic) ic.textContent = col ? '▴' : '▾'; } } return; }
+    else if (k === 'minfo') { const info = root.querySelector('#map-info'); if (info) { const col = info.classList.toggle('collapsed'); arg.mapTutorial=!col; const tg = info.querySelector('.m-info-toggle'); if (tg) { tg.setAttribute('aria-expanded', String(!col)); const ic = tg.querySelector('i'); if (ic) ic.textContent = col ? '▴' : '▾'; } } return; }
     else if (k === 'delpin') { const i = +v; if (i >= 0 && i < story.S.pins.length) { story.S.pins.splice(i, 1); game.openMap(true); } return; }
     else if (k === 'save') notify(saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
     else if (k === 'load') return game.load(v);
@@ -620,7 +688,8 @@ export function createUI(game) {
     const r = e.target.closest?.('[data-set-range]'); if (!r) return;
     const o = r.nextElementSibling, k = r.dataset.setRange;
     if (o) o.textContent = r.value + '%';
-    if (k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'volMusic' || k === 'bright') {
+    r.setAttribute('aria-valuetext',r.value+'%');
+    if (k === 'worldZoom' || k === 'vol' || k === 'volAmb' || k === 'volRadio' || k === 'volSfx' || k === 'volMusic' || k === 'bright') {
       story.S.settings[k] = sliderVal(r); game.applySettings(); game.savePrefs();
     }
   });
@@ -631,7 +700,6 @@ export function createUI(game) {
   });
   root.addEventListener('click', e => {
     const sb = e.target.closest?.('[data-set-act]'); if (!sb) return;
-    sb.blur();
     const res = applySettingAction(story.S.settings, sb.dataset.setAct, { confirmReset: !!arg.rs, listening: arg.listening });
     if ('confirmReset' in res) arg.rs = res.confirmReset;
     if ('listening' in res) arg.listening = res.listening;
@@ -647,7 +715,7 @@ export function createUI(game) {
     if (res.redraw) draw();
   });
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (screen === 'menu') draw(); });
-  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(box!==root||!['inspect','bag','log'].includes(screen))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });
+  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(box!==root||!['inspect','bag','log','menu'].includes(screen))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });
 
   // chart: the map handles pan and zoom itself; pins and mark details come back here
   game.map.on.pin = p => { const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.openMap(true); };
@@ -657,23 +725,28 @@ export function createUI(game) {
       info.classList.toggle('collapsed', !expand);
       info.innerHTML = `<button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="${expand}"><span>${title}</span><i>${expand ? '▾' : '▴'}</i></button><div class="m-info-body">${html}</div>`;
     };
+    arg.mapTutorial=false;
     if (!it) { setInfo('Chart guide', MAP_HELP, false); return; }
     const linked = story.S.notes.filter(n => n.location === it.id);
     const sec = game.map.gridRef ? game.map.gridRef(it.x, it.y) : '';
     const me = game.map.items?.find(m => m.id === 'me');
     let bear = '';
     if (me && it.id !== 'me') {
-      const dx = it.x - me.x, dy = it.y - me.y, distU = Math.round(Math.hypot(dx, dy) / 0.42);
+      const dx = it.x - me.x, dy = it.y - me.y;
       const ang = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
       const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-      bear = ` · ${distU}m ${dirs[Math.round(ang / 45) % 8]}`;
+      const dir=dirs[Math.round(ang / 45) % 8], target=game.objective()?.target;
+      const local=game.where()?.map===0&&(PLACES[it.id]?.map===0||it.state==='assignment'&&target?.map===0&&target.room<0);
+      bear=local?` · ~${Math.round(Math.hypot(dx,dy)/.42)}m ${dir}`:` · Approx. ${dir} on chart`;
     }
     const meta = `<div class="m-meta"><span class="m-badge">${esc(it.state)}</span>${sec ? `<span>Sector ${sec}${bear}</span>` : ''}</div>`;
     const body = it.state === 'pin'
       ? `My own field mark.${btn('delpin:' + it.pinIndex, 'Remove pin', 'm-del')}`
       : it.state === 'me'
         ? 'Current field fix.'
-        : `${it.source ? 'Source: ' + esc(it.source) + '<br>' : ''}${PLACES[it.id]?.onOldMap ? 'Marked on station sheet.' : 'Not on station sheet.'}${it.optional ? '<br>Optional ground in this act.' : ''}${linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
+        : it.state === 'assignment'
+          ? 'Current tracked assignment destination, not a new field observation.'
+          : `${it.source ? 'Source: ' + esc(it.source) + '<br>' : ''}${PLACES[it.id]?.onOldMap ? 'Marked on station sheet.' : 'Not on station sheet.'}${it.optional ? '<br>Optional ground in this act.' : ''}${linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
     setInfo(esc(it.name), `${meta}${body}`, true);
   };
 
@@ -701,16 +774,17 @@ export function createUI(game) {
     // objective card: the finished step is ticked off before the next one shows
     const g = s.guide, ticking = !s.focused && doneTitle && now < doneT;
     $('h-obj').classList.toggle('hide', !s.show || !g); $('h-obj').classList.toggle('done', !!ticking);
-    if (g) set('h-obj', ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>Objective</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`);
-    const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && s.tools[k]);
+    if (g) set('h-obj', ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>${g.trackedAssignment?'Tracked destination':'Objective'}</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`);
+    const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && (s.tools[k]||(k==='log'&&s.tools.assignments)));
     const unread = story.S.msgs.some(unreadMessage) || story.S.notes.some(n => !['Reports','Transmissions'].includes(n.cat) && !story.S.read['n:' + n.id]);
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
     const kb = story.S.settings.keys || {};
     const toolKey = k => keyLabel(kb[k] || TOOLS[k][1]);
     const hint = $('log-tip');
-    hint.hidden = !s.show || s.focused || !s.tools.log || !!story.S.flags.logbookOpened;
+    hint.hidden = !s.show || s.focused || !(s.tools.log||s.tools.assignments) || !!(s.tools.log?story.S.flags.logbookOpened:story.S.flags.assignmentBriefOpened);
     if (!hint.hidden) {
-      set('log-tip', touch ? 'Menu → Logbook' : 'Menu → Logbook · ' + esc(toolKey('log')));
+      const label=s.tools.log?'Logbook':'Assignment';
+      set('log-tip', touch ? 'Menu → '+label : 'Menu → '+label+' · '+esc(toolKey('log')));
       dockToggle.classList.add('guide-log');
     } else dockToggle.classList.remove('guide-log');
     set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + esc(toolKey(k)) + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>' + esc(keyLabel(kb.menu || 'KeyO')) + '</kbd>'}</button>`);
@@ -766,11 +840,18 @@ export function createUI(game) {
     if (res.ok) { game.applySettings(); game.savePrefs(); }
     draw(); return true;
   }
+  function menuFocus(step){
+    if(screen!=='menu')return;
+    const controls=[...root.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),summary')].filter(e=>e.getClientRects().length);
+    if(!controls.length)return;
+    const i=controls.indexOf(document.activeElement);
+    controls[(i<0?(step>0?0:controls.length-1):(i+step+controls.length)%controls.length)].focus();
+  }
   function itemFocus(step){
     const buttons=[...root.querySelectorAll('button:not(:disabled)')];
     if(!buttons.length)return;
     const i=buttons.indexOf(document.activeElement);
     buttons[(i<0?(step>0?0:buttons.length-1):(i+step+buttons.length)%buttons.length)].focus();
   }
-  return { open, close, draw, itemFocus, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
+  return { open, close, draw, itemFocus, menuFocus, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
 }

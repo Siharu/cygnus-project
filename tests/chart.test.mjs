@@ -22,11 +22,10 @@ import {
 import { createDayNight } from '../src/station/day_night.js';
 import { PLACES } from '../src/station/story/content.js';
 
-// Project world coords the same way map3d.js does for realistic default-zoom layout tests
-const REGION = {
-  0: [0, 0], 4: [-9, 17], 1: [-16, 40], 5: [-26, 59], 3: [24, 19], 2: [38, 44], 6: [6, 22],
-};
-const P0 = (x, z) => [(x * 0.866 + z * 0.5) * 0.42, -(x * 0.5 - z * 0.866) * 0.42];
+// Use the production chart positions; do not duplicate the old compressed map.
+import { REGION as PRODUCTION_REGION, project as projectChart } from '../src/station/story/map3d.js';
+const REGION=Object.fromEntries(Object.entries(PRODUCTION_REGION).map(([id,r])=>[id,r.at]));
+const P0=(x,z)=>projectChart(0,x,z,{});
 function buildRealisticItems(z, W = 1280, H = 720, vx = 0, vy = 10) {
   const tf = ([x, y]) => [(x - vx) * z + W / 2, (y - vy) * z + H / 2];
   const states = {
@@ -97,7 +96,7 @@ test('progressive disclosure and visual hierarchy prioritize You > pins > major 
   assert.equal(farSel.find(p => p.id === 'block_w').mode, 'full');
 
   // Default zoom shows major landmarks as full labels and minor barriers as compact pins
-  const defItems = buildRealisticItems(9.2, 1280, 720, 0, 10);
+  const defItems = buildRealisticItems(9.2, 1280, 720, 0, 25);
   const def = layoutChartMarks(defItems, { zoom: 9.2, width: 1280, height: 720 });
   assert.equal(def.find(p => p.id === 'station').mode, 'full');
   assert.equal(def.find(p => p.id === 'city').mode, 'full');
@@ -214,4 +213,148 @@ test('chartModel knowledge-fog and unlock semantics remain unchanged', () => {
   assert.equal(mid.river, true);
   assert.equal(mid.routes.trail.known, true); // derived from meadow visited
   assert.equal(weatherLook({ rain: 0.5 }).rainN, 110);
+});
+
+test('survey terrain is open, and unobserved land never receives a terrain reveal', async () => {
+  const { surveyRelief,surveyCoverage,trackedChartPoint,project }=await import('../src/station/story/map3d.js');
+  const holes=[[[0,0],30]];
+  assert.equal(surveyCoverage(0,0,holes),1);
+  assert.equal(surveyCoverage(60,0,holes),0);
+  assert.equal(surveyCoverage(-60,0,holes),0);
+  assert.equal(surveyCoverage(100,70,[]),0);
+  assert.equal(surveyCoverage(38,44,holes),0);
+  assert.ok(surveyCoverage(38,44,[...holes,[[38,44],17]])>.99);
+  const values=Array.from({length:16},(_,i)=>surveyRelief(8+68*Math.cos(i*Math.PI/8),14+58*Math.sin(i*Math.PI/8)));
+  assert.ok(Math.max(...values)-Math.min(...values)>.3,'former circular ridge perimeter has varied open relief');
+  const bounds={2:{x0:-10,x1:10,z0:-10,z1:10},8:{x0:-10,x1:10,z0:-10,z1:10}};
+  const city={map:2,room:-1,x:3,z:4};
+  assert.equal(trackedChartPoint(city,{st:{}},bounds),null);
+  assert.equal(trackedChartPoint(city,{st:{city:'R'}},bounds),null);
+  assert.deepEqual(trackedChartPoint(city,{st:{city:'V'}},bounds),project(2,3,4,bounds));
+  assert.equal(trackedChartPoint({map:0,room:1,x:3,z:4},{},bounds),null);
+  assert.equal(trackedChartPoint({map:8,room:-1,x:1,z:1},{},bounds),null);
+  assert.ok(trackedChartPoint({map:8,room:-1,x:1,z:1},{},bounds,{deepwoodVisited:true}));
+  assert.equal(trackedChartPoint({map:0,room:-1,x:Infinity,z:4},{},bounds),null);
+});
+
+test('unverified route only draws schematic links to an approximate reported fix', async()=>{
+  const {reportedChartLink}=await import('../src/station/story/map3d.js');
+  assert.equal(reportedChartLink([1,2],[20,30],null),null);
+  assert.deepEqual(reportedChartLink([1,2],[20,30],[-4,5]),[[1,2],[16,35]]);
+  assert.equal(reportedChartLink([1,2],[20,30],[Infinity,0]),null);
+});
+
+test('hand-inked atlas supplies distinct landmarks in one stable palette without game sprite imports', async()=>{
+ const {surveyGlyphPixels,SURVEY_INK}=await import('../src/station/story/survey_art.js');
+ const keys=['bld_relay_station','bld_water_tower','bld_watchtower','bld_residential_cottage','bld_maintenance_depot','bld_utility_shed','bld_checkpoint_booth','bld_ruined_building','fol_round_canopy_tree','fol_slim_canopy_tree','rok_01','fol_tall_wild_grass'];
+ const colors=new Set(Object.values(SURVEY_INK)), ids=new Set();
+ for(const [i,key] of keys.entries()){
+  const g=surveyGlyphPixels(key,i);
+  assert.equal(g.cells.length,g.w*g.h);
+  assert.ok(g.cells.some(c=>c===null));
+  assert.ok(g.cells.some(c=>c===SURVEY_INK.ink||c===SURVEY_INK.deep));
+  assert.ok(g.cells.every(c=>c===null||colors.has(c)));
+  assert.deepEqual(g,surveyGlyphPixels(key,i),'fixed atlas has no time or random animation');
+  ids.add(JSON.stringify(g));
+ }
+ assert.equal(ids.size,keys.length,'all landmark classes retain recognizable distinct marks');
+});
+
+test('atlas paper corridors reveal only explicitly charted route ribbons',async()=>{
+ const {surveyCoverage}=await import('../src/station/story/map3d.js');
+ const holes=[[[0,0],10],[[30,0],10]];
+ assert.equal(surveyCoverage(15,0,holes),0);
+ assert.ok(surveyCoverage(15,0,holes,[[[0,0],[30,0],4.4]])>.95);
+ assert.equal(surveyCoverage(15,10,holes,[[[0,0],[30,0],4.4]]),0);
+});
+
+test('native atlas landmark plans are detailed, deterministic authored vector commands without bitmap dependencies',async()=>{
+ const {inkLandmarkPlan,surveyInkStrokes}=await import('../src/station/story/survey_ink.js');
+ const keys=['bld_relay_station','bld_water_tower','bld_watchtower','bld_residential_cottage','bld_maintenance_depot','bld_utility_shed','bld_checkpoint_booth','bld_ruined_building','rok_01'];
+ const plans=keys.map((k,i)=>inkLandmarkPlan(k,i));
+ for(const [i,p] of plans.entries()){
+  assert.ok(p.cmd.length>25, 'detailed vector plan '+keys[i]);
+  assert.deepEqual(p,inkLandmarkPlan(keys[i],i));
+  assert.ok(p.cmd.every(c=>['line','path','poly','ellipse'].includes(c.op)));
+ }
+ assert.equal(new Set(plans.map(p=>JSON.stringify(p))).size,keys.length);
+ const o={x0:-6,y0:-6,x1:6,y1:6,elevation:(x,y)=>.46+x*.03+y*.01,region:()=>({sheet:0,meadow:0,city:0,silvan:.5}),nearRoute:()=>false,step:.72};
+ const a=surveyInkStrokes(o);assert.ok(a.hatch.length>0&&a.wood.length>0);
+ assert.deepEqual(a,surveyInkStrokes(o));
+ for(const s of a.hatch)assert.ok(s.dx*.03+s.dy*.01<0,'etched strokes follow true downslope gradient');
+ assert.equal(surveyInkStrokes({...o,nearRoute:()=>true}).hatch.length,0);
+});
+
+test('native ridge profiles follow supplied elevation; flat ground never grows an imaginary peak',async()=>{
+ const {surveyRidgeProfiles}=await import('../src/station/story/survey_ink.js');
+ const flat=surveyRidgeProfiles({x0:-4,x1:4,rows:[0],elevation:()=>.20});
+ assert.ok(flat[0].points.every(p=>p.y===0));
+ const hill={x0:-4,x1:4,rows:[0,2],elevation:(x,y)=>.25+.8*Math.exp(-((x-1)**2)/3)*(.9+y*.04)};
+ const crest=surveyRidgeProfiles(hill);
+ assert.deepEqual(crest,surveyRidgeProfiles(hill));
+ assert.ok(Math.min(...crest[0].points.map(p=>p.y))<-6);
+ const peak=crest[0].points.reduce((a,b)=>a.y<b.y?a:b);
+ assert.ok(Math.abs(peak.x-1)<1.6);
+});
+
+test('overhead environmental chart is limited to audited existing game imagery and crops tree canopies',async()=>{
+ const {OVERHEAD_ROOF_PATHS,OVERHEAD_NATIVE_KEYS,STATION_CHART_FALLBACK,canopyCrop}=await import('../src/station/story/overhead_map_art.js');
+ const {existsSync,readFileSync}=await import('node:fs');
+ for(const path of OVERHEAD_ROOF_PATHS){assert.match(path,/^assets\/game\/architecture\/(office|fuel|warehouse|cottage|ruin|shop)\/roof\.png$/);assert.ok(existsSync(new URL('../'+path,import.meta.url)));}
+ for(const key of OVERHEAD_NATIVE_KEYS){
+  assert.match(key,/^(tile_(grass|soil|pave|asphalt)[0-3]|fol_[a-z_]+|rok_\d\d)$/);
+  const path='../assets/game/'+key+(key.startsWith('tile_')?'.jpg':'.png');
+  assert.ok(existsSync(new URL(path,import.meta.url)),path);
+ }
+ assert.ok(canopyCrop('fol_wide_branching_tree',100,100)[3]<canopyCrop('fol_dense_bush',100,100)[3]);
+ assert.equal(STATION_CHART_FALLBACK.station.x,-14);assert.equal(STATION_CHART_FALLBACK.station.z,-14);
+ const source=readFileSync(new URL('../src/station/story/overhead_map_art.js',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/chart_atlas|generated_images|https?:\/\//);
+});
+
+
+test('revised chart retains exact station projection while expanding schematic southbound travel',async()=>{
+ const {REGION,project,trailChartPoints,ROUTES,gridRef,surveyCoverage}=await import('../src/station/story/map3d.js');
+ assert.deepEqual(project(0,-14,-14,{}),[(-14*.866-14*.5)*.42,-(-14*.5+14*.866)*.42]);
+ assert.ok(Math.hypot(...REGION[4].at)>40);
+ assert.ok(Math.hypot(REGION[1].at[0]-REGION[4].at[0],REGION[1].at[1]-REGION[4].at[1])>55);
+ assert.ok(REGION[5].at[1]>REGION[1].at[1]+30);
+ assert.deepEqual(trailChartPoints(false).at(-1),REGION[4].at);
+ assert.deepEqual(trailChartPoints(true).at(-1),REGION[1].at);
+ assert.deepEqual(ROUTES.sheetRoad.pts,[project(0,-49,16.5,{}),project(0,49,16.5,{})]);
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../src/station/story/map3d.js',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/ROAD_CONTINUATIONS|drawRoadContinuations/,'no synthetic road extension overlay');
+ for(const x of [-125,125])assert.equal(surveyCoverage(...project(0,x,16.5,{}),[[project(0,-14,-9,{}),30]]),0,'unknown road remains concealed');
+ assert.notEqual(gridRef(0,180),gridRef(0,80),'expanded chart grid has additional rows');
+});
+test('overlook is an extensive irregular observed escarpment without prematurely revealing city',async()=>{
+ const {overlookEscarpment}=await import('../src/station/story/overhead_map_art.js');
+ const {REGION}=await import('../src/station/story/map3d.js');
+ const {edge,foot}=overlookEscarpment(REGION[3].at);
+ assert.ok(Math.hypot(edge.at(-1)[0]-edge[0][0],edge.at(-1)[1]-edge[0][1])>34,'substantial cliff edge');
+ assert.ok(foot.some((p,i)=>Math.hypot(p[0]-edge[i][0],p[1]-edge[i][1])>5),'distinct face depth');
+ assert.notDeepEqual(edge,foot);
+ const reported=chartModel({places:{overlook:{state:'reported'}}},PLACES);
+ assert.equal(reported.fog.some(([id])=>id==='overlook'),false);
+ const scouted=chartModel({places:{overlook:{state:'scouted'}}},PLACES);assert.deepEqual(scouted.fog.find(([id])=>id==='overlook'),['overlook',11]);
+ const visited=chartModel({places:{overlook:{state:'visited'}}},PLACES);assert.deepEqual(visited.fog.find(([id])=>id==='overlook'),['overlook',24]);
+ assert.equal(visited.city,'none');assert.equal(visited.routes.cityRoute.show,false);
+});
+
+test('native layered chart clouds never disclose unknown ground or shade fully surveyed ground',async()=>{
+ const {surveyCloudPixel}=await import('../src/station/story/map3d.js');
+ const palette=[];
+ for(let y=-80;y<185;y+=7)for(let x=-110;x<112;x+=7){
+   const fog=surveyCloudPixel(x,y,0);
+   assert.equal(fog[3],255);
+   assert.equal(surveyCloudPixel(x,y,1)[3],0);
+   assert.equal(surveyCloudPixel(x,y,.5)[3],128);
+   assert.deepEqual(fog,surveyCloudPixel(x,y,0));
+   assert.deepEqual(fog,surveyCloudPixel(x+256,y+256,0),"world-space cloud tile is seamless");
+   assert.ok(fog.slice(0,3).every(c=>c>30&&c<155));
+   assert.ok(Math.abs(fog[0]-surveyCloudPixel(x+.25,y,0)[0])<10,'soft continuous cloud edges');
+   palette.push(fog[0]);
+ }
+ assert.ok(Math.max(...palette)-Math.min(...palette)>25,'clouds have visible tonal variation');
 });

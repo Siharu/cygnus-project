@@ -291,6 +291,7 @@ export const HUB = {
     {"dx":-3.12,"dz":3.31,"n":"Jerry cans","t":"n","note":"Two full, three empty. A tally of marks on the rack."},
     {"dx":1.06,"dz":-3.59,"n":"Charger box","t":"n","note":"A green light. The radio batteries are on charge."},
     {"dx":2.14,"dz":-3.72,"n":"Tool board","t":"n","note":"Every tool has an outline. One outline is empty."},
+    {"dx":2.1,"dz":1.35,"n":"Climbing rope","t":"x","cliffRopeCoil":true,"propId":"shed_climbing_rope"},
     {"dx":-0.9,"dz":-0.8,"n":"Iron crowbar","t":"tool","id":"crowbar","propId":"shed_crowbar","note":"Heavy forged prybar leaning against the bench. Good for nailed crates and keeping things back."},
     {"dx":3.4,"dz":2.9,"n":"Nailed supply crate","t":"pry","pryId":"shed_crate","loot":[{"id":"tinned_food","n":"Tinned food","food":0.35,"msg":"Pried from the nailed shed crate."},{"id":"water_bottle","n":"Water bottle","water":0.4,"msg":"Sealed bottle tucked in packing straw."}]},
    ],

@@ -29,7 +29,7 @@ export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','t
 export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap next','cycle nearby interaction'],['Tap pal','companion'],['Hold right','swing'],['Swipe right side','roll'],['2x tap left','rest'],['Menu → Logbook','logbook']];
 // keys for tools the story has not reached yet stay off the list
 const NEED = { logbook: 'log', 'field bag': 'bag', chart: 'map', sneak: 'sneak', 'Bimo scouts': 'scout', 'use quick item': 'bag', compass: 'compass' };
-export const known = (k, unlocked) => { const need = NEED[k[1]]; return !need || !!unlocked?.[need]; };
+export const known = (k, unlocked) => { const need = NEED[k[1]]; return !need || !!unlocked?.[need] || (need==='log' && !!unlocked?.assignments); };
 
 const LABELS = {
   Space: 'Space', Tab: 'Tab', Escape: 'Esc', Enter: 'Enter',
