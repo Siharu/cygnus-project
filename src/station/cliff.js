@@ -21,6 +21,7 @@ import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
 import { retouch, straighten } from './city_shade.js';
+import {overlookMistAccent} from './environment_depth.js';
 
 const OX = 2000, OZ = 2000;        // far from the station, Silvan (1000,0) and the city (0,1000)
 const FLOOR = -55;                 // the valley floor, below the ledge at y = 0
@@ -377,7 +378,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   const wisp = rgb => tex(canvas(256, 64, g => { for (let i = 0; i < 70; i++) { const x = rr(34, 222), y = rr(22, 42), r = rr(8, 22), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${rgb},${.2 * (1 - Math.abs(x - 128) / 110)})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } }));
   const wisps = [wisp('150,160,220'), wisp('175,150,205')];
   const mist = [[-70, -48, 120, 6, .55], [58, -62, 135, 5, .45], [-30, -88, 190, 8, .7], [105, -108, 170, 15, .65], [-135, -122, 210, 18, .7], [30, -140, 230, 7, .75], [-80, -176, 190, 9, .8], [128, -190, 240, 22, .8], [10, -178, 150, 3, .55], [-170, -232, 300, 22, .85], [175, -262, 280, 24, .85], [-110, -268, 250, 8, .6], [150, -284, 200, 6, .4], [-240, -300, 300, 20, .9]]
-    .map(([x, z, w, y, a], i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wisps[i % 2], transparent: true, opacity: a, depthWrite: false, fog: false })); s.position.set(x, FLOOR + y, z); s.scale.set(w, w * .13, 1); s.userData = { x, a, y: FLOOR+y, w, ph: R() * 9 }; grp.add(s); return s; });
+    .map(([x, z, w, y, a], i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: wisps[i % 2], transparent: true, opacity: a, depthWrite: false, fog: false })); s.position.set(x, FLOOR + y, z); s.scale.set(w, w * .13, 1); s.userData = { x, z, a, y: FLOOR+y, w, ph: R() * 9 }; grp.add(s); return s; });
   const halo = [];   // the sky shader draws the moon's own glow; the two extra glow sprites showed as hard-edged rings around it
   const lamp = glow('255,225,170', light[0].x, light[0].y, light[0].z, 13, 13, 1);
   // smoke standing over the city
@@ -705,12 +706,13 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       cityGlow1.material.opacity = power * .36 * lampK; cityGlow2.material.opacity = power * .16 * lampK;
       beacon.material.opacity = power * (Math.sin(t * 2.4) > -.1 ? 1 : .12) * (.45 + .55 * lampK);
       // Clear-valley mist is a low translucent layer, not an opaque ribbon.
-      // Retain the original bank during humid weather, night and storms.
+      // Keep the ray-integrated basin haze; drifting cards are accents,
+      // not another opaque blanket over the near ridge in clear dry air.
       const clearAir = day*(1-Math.max(rain,u.uMistAir.value,u.uStormAir.value))*(1-smooth(.55,.91,cover));
       const mistR = (1 + day * .25 + twil * .15)*(1-clearAir)+.83*clearAir,
         mistG = (1 + day * .25 + twil * .02)*(1-clearAir)+.90*clearAir,
         mistB = (1 + day * .20 + twil * .05)*(1-clearAir)+.95*clearAir;
-      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.position.y=q.y-5*clearAir; m.scale.y=q.w*(.13-.05*clearAir); m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)*(1-.80*clearAir)); m.material.color.setRGB(mistR, mistG, mistB); }
+      for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.position.y=q.y-5*clearAir; m.scale.y=q.w*(.13-.05*clearAir); m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)*(1-.80*clearAir)*overlookMistAccent(q.z,rain,u.uMistAir.value,u.uStormAir.value)); m.material.color.setRGB(mistR, mistG, mistB); }
       lamp.material.opacity = power * (Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08) * Math.max(.12, lampK);
       {
         if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);

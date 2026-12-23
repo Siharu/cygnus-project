@@ -6,6 +6,7 @@
 // Pure ES module with no Three.js import.
 
 import { GROUND_AIR_GLSL } from './ground_air.js';
+import { FOCUS_PLANE } from './depth_focus.js';
 import { naturalDayFromEnv, restoreDayDisplayHex } from './daylight_balance.js';
 import { CLOUD_FIELD_GLSL, cloudProjectUV, octavesForTier } from './cloud_field.js';
 import { moisture } from './moisture.js';
@@ -115,7 +116,49 @@ if(uNativeLighting>.5 && uPer>.5 && uHasDepth && uAir.x==2.){
         +smoothstep(135.,280.,viewDist)*.12):0.;
   if(sceneDepth>=.999999)defocus=0.;
 }
+// Actual orthographic depth is linear, so the sharp slab follows Drifter
+// through terrain elevation, camera zoom/rotation and changing framing.
+// Clear depth (sky) and distant perspectives stay readable.
+bool worldLens=uFocusTier>0. && uDepthFocus.w>0. && uHasDepth && uAir.x==2.;
+float lensDepth=1.;
+// The legacy isometric composited ground meshes intentionally do NOT
+// write depth (stencil/reflection path). Reconstruct their y=0 plane from
+// the inverse orthographic camera, without changing render order or masks.
+// Depth is affine in screen UV; derive its coefficients once, then reuse
+// them for missing-depth lens taps. Perspective clear depth is still sky.
+bool groundLens=worldLens && uPer<.5 && abs(uIV[2].y)>.001;
+vec3 planeDepth=vec3(0.,0.,1.);
+if(groundLens){
+  planeDepth=vec3(-uIV[0].y/uIV[2].y,-uIV[1].y/uIV[2].y,
+    .5+(uIV[0].y+uIV[1].y-uIV[3].y)/(2.*uIV[2].y));
+}
+if(worldLens){
+  lensDepth=texture2D(uReceiverDepth,uv).r;
+  if(groundLens && lensDepth>=.999999) lensDepth=clamp(dot(planeDepth,vec3(uv,1.)),0.,1.);
+  if(uPer<.5){
+    float delta=(lensDepth-uDepthFocus.z)*uDepthFocus.w;
+    defocus=max(smoothstep(${FOCUS_PLANE.nearStart},${FOCUS_PLANE.nearEnd},-delta),
+               .72*smoothstep(${FOCUS_PLANE.farStart},${FOCUS_PLANE.farEnd},delta));
+  }else if(uNativeLighting<.5){
+    vec4 hit=uIV*vec4(uv*2.-1.,lensDepth*2.-1.,1.);
+    float d=length(hit.xyz/max(hit.w,.000001)-uCP);
+    // Perspective vistas and navigation landmarks are not miniatures.
+    defocus=.58*(1.-smoothstep(2.,8.,d))+.12*smoothstep(135.,280.,d);
+  }
+  // A broad central envelope protects the actor, companions and prompts
+  // even if a transparent effect has not contributed to receiver depth.
+  vec2 focusUV=(u-uDepthFocus.xy)*vec2(px.y/px.x,1.);
+  defocus*=smoothstep(.095,.24,length(focusUV));
+  if(lensDepth>=.999999 || kt<=0.)defocus=0.;
+}
+if(uFocusTier<0. && uAir.x!=1.)defocus=0.;
 float radius=defocus*min(8.,kt*2.9)*(1.-.32*noon)*(u.y>focalY?.77:1.);
+if(worldLens){
+  // A normalized lens diameter scales with screen height, rather than
+  // becoming disproportionately weak at high device pixel ratios.
+  float radiusCap=uFocusTier>1.5?8.5:6.;
+  radius=defocus*min(radiusCap,kt*4.8)*clamp(1./(720.*px.y),.7,1.65);
+}
 vec3 c=vec3(0.),l=vec3(0.);
 // Rooms retain the original softer bloom and narrower blur radius.
 if(uAir.x==1.){
@@ -130,7 +173,29 @@ if(uAir.x==1.){
 }else{
 // Uniform lens weights prevent bright pavement from bleeding into shadows.
 if(radius<.01) c=texture2D(t,uv).rgb;
-else {
+else if(worldLens){
+  // One-pass bounded bilateral disk: medium 9 taps, full 13 taps.
+  // Weight rather than mix across foreground/deep-background edges.
+  int taps=uFocusTier>1.5?13:9;
+  float total=1.;c=texture2D(t,uv).rgb;
+  for(int i=1;i<13;i++){
+    if(i>=taps)break;
+    float fi=float(i);
+    float radial=fi/float(taps-1);
+    vec2 disk=vec2(cos(fi*2.399963),sin(fi*2.399963))*sqrt(radial);
+    vec2 tap=clamp(uv+disk*px*radius,px*.5,1.-px*.5);
+    float d=texture2D(uReceiverDepth,tap).r;
+    if(groundLens && d>=.999999) d=clamp(dot(planeDepth,vec3(tap,1.)),0.,1.);
+    float dw=abs(d-lensDepth);
+    float sameLayer=uPer<.5 ? 1.-smoothstep(1.2,7.,dw*uDepthFocus.w)
+                            : 1.-smoothstep(.003,.022,dw);
+    // Favor the center over sparse outer-ring samples, reducing repeated
+    // roof outlines at larger full-quality radii without extra taps.
+    sameLayer*=(1.-step(.999999,d))*(1.-.65*radial);
+    c+=texture2D(t,tap).rgb*sameLayer;total+=sameLayer;
+  }
+  c/=total;
+}else {
   for(int i=0;i<25;i++){
     float fi=float(i);
     vec2 disk=vec2(cos(fi*2.399963),sin(fi*2.399963))*sqrt(fi/24.);
@@ -376,6 +441,9 @@ uniform vec2 uCldOrigin;
 ${GROUND_AIR_GLSL}
 uniform sampler2D uReceiverDepth;
 uniform bool uHasDepth;
+// Optional game lens anchor. Zero-initialized legacy journal renders retain their old focus.
+uniform vec4 uDepthFocus;
+uniform float uFocusTier;
 // Low-deck optical body from the visible-sky field (city_sea.js).
 // Use broad density and contour only, not noisy fine rim erosion. The
 // atlas is referenced to the world section origin, and advected by the
@@ -716,7 +784,7 @@ export function createLightSystem() {
         // Station puddles already have their own reflection pass.
         if (outd && !hang && map != null && getMapEnv(map)?.biome === 'city' && lights && player) {
           for (const l of lights) {
-            if (!l.cc || l.dyn || !(l.I > 0)) continue;
+            if (!l.cc || l.dyn || !((l.renderI??l.I) > 0)) continue;
             const dist = (l.x-player.x)**2 + (l.z-player.z)**2;
             if (dist >= 32*32) continue;
             let i = 0;
@@ -725,7 +793,7 @@ export function createLightSystem() {
             if (i === slots.length) continue;
             slots.copyWithin(i+6, i, slots.length-6);
             selected.splice(i/6,0,l);if(selected.length>6)selected.length=6;
-            slots[i] = l.x; slots[i+1] = l.z; slots[i+2] = l.I;
+            slots[i] = l.x; slots[i+1] = l.z; slots[i+2] = l.renderI??l.I;
             slots.set(l.cc, i+3);
           }
         }

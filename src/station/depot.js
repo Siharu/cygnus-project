@@ -1,3 +1,4 @@
+import {tagStaticShadow} from '../env/shadow_casters.js';
 // The GLB contains geometry only. Share the original pixel atlas and yard lighting.
 export async function loadDepot(T, building) {
   const url = new URL('../../assets/game/maintenance_depot.glb', import.meta.url);
@@ -11,6 +12,6 @@ export async function loadDepot(T, building) {
   mesh.material = new T.MeshBasicMaterial({map, side:T.DoubleSide, alphaTest:.4,
     stencilWrite:true, stencilRef:1, stencilZPass:T.ReplaceStencilOp});
   mesh.material.color = color;
-  mesh.position.copy(building.s.position);
+  mesh.position.copy(building.s.position);tagStaticShadow(mesh,{range:43,extent:12});building.s.shadowModel=mesh;
   return mesh;
 }

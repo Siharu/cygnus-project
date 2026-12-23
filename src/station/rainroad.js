@@ -13,6 +13,7 @@
 //
 // Tweakables: the BEND and CLIMB constants (shader and JS read the same numbers), RW (road half-width), the rows below.
 import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
+import {terrainAtlasCanvas,setTerrainFilters} from './terrain_pixels.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL, DAY_SURFACE_GLSL } from './wet.js';
@@ -84,8 +85,8 @@ export async function buildRainRoad({ T, sc, IM, ren, enterCabin = () => {} }, p
   const casters = [];   // [mesh, texture or null]
 
   // ---------- ground: a real slope. Lush verge, asphalt, a concrete curb, a yellow edge line, rain sheen toward the crest ----------
-  const gcv = canvas(1024, 1024, g => { for (let i = 0; i < 4; i++) g.drawImage(img['tile_grass' + i], (i % 2) * 512, (i >> 1) * 512, 512, 512); });
-  const gtex = new T.Texture(gcv); gtex.wrapS = gtex.wrapT = T.RepeatWrapping; gtex.magFilter = T.LinearFilter; gtex.minFilter = T.LinearMipmapLinearFilter;
+  const gcv = terrainAtlasCanvas(img,'grass');
+  const gtex = new T.Texture(gcv); gtex.wrapS = gtex.wrapT = T.RepeatWrapping; setTerrainFilters(T,gtex);
   gtex.anisotropy = ren ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 1; gtex.needsUpdate = true;
   const land = new T.PlaneGeometry(280, 440, 140, 220).rotateX(-Math.PI / 2).translate(0, 0, -130);
   const ground = new T.Mesh(land, new T.ShaderMaterial({

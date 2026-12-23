@@ -13,6 +13,7 @@ import {createDeepwoodGrassCarpet} from './deepwood_grass_carpet.js';
 import {planWildTreePlacement} from './deepwood_wild_trees.js';
 import {planDeepwoodFruit,attachDeepwoodFruit} from './deepwood_fruit.js';
 import {createDeepwoodWildlife} from './deepwood_wildlife.js';
+import {terrainTileSource,setTerrainFilters} from './terrain_pixels.js';
 const TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -23,7 +24,9 @@ export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
  const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
  const groundLoader=new T.TextureLoader(),groundBase=new URL('../../assets/game/deepwood_art/',import.meta.url);
  const [loamImage,mossImage,trailImage,grassImage,rockImage]=await Promise.all(['dw_floor_loam','dw_floor_moss','dw_floor_trail','dw_floor_grass','dw_floor_rock'].map(k=>groundLoader.loadAsync(new URL(k+'.png',groundBase).href).then(t=>t.image)));
- const soil=tex(trailImage,true),grass=tex(loamImage,true),moss=tex(mossImage,true),grassFloor=tex(grassImage,true),rockFloor=tex(rockImage,true);
+ // Native floor albedo uses smooth mip interpolation; foliage and bark keep their original sampler.
+ const floorTex=(image,kind)=>setTerrainFilters(T,tex(terrainTileSource(image,kind,7.4),true));
+ const soil=floorTex(trailImage,'soil'),grass=floorTex(loamImage,'soil'),moss=floorTex(mossImage,'moss'),grassFloor=floorTex(grassImage,'grass'),rockFloor=floorTex(rockImage,'rock');
  // Native rock sprite's weathered surface provides the mineral palette, not smooth polygon color.
  const rc=cvs(128,192),rx=rc.getContext('2d');rx.imageSmoothingEnabled=false;
  const rock=IM.rok_05;rx.drawImage(rock,rock.width*.30,rock.height*.19,rock.width*.24,rock.height*.31,0,0,128,192);

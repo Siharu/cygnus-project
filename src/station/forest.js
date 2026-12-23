@@ -1,4 +1,5 @@
-import { softGroundTile } from './soft_ground.js';
+import { detailedSoilTile } from './soft_ground.js';
+import { drawTerrainTile,terrainTileSource,setTerrainFilters } from './terrain_pixels.js';
 import { dryTrailSpur, bridgeApproachPoint } from './silvan_trail.js';
 import { groundUniforms } from '../env/ground_air.js';
 import { ENV } from '../env/env.js';
@@ -327,7 +328,7 @@ export async function buildForest(ctx, progress) {
   const GPX = Math.max(8, Math.min(14, Math.floor(Math.min(ren.capabilities.maxTextureSize, 4096) / (HX * 2))));
   const W = HX * 2 * GPX, H = HZ * 2 * GPX, CPT = 7 * GPX;
   const px = x => (x + HX) * GPX, pz = z => (z + HZ) * GPX;
-  const tileData = nm => { const o = []; for (let v = 0; v < 4; v++) { const cv = document.createElement('canvas'); cv.width = cv.height = CPT; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(nm==='soil'?softGroundTile(IM,v,'soil',CPT):IM['tile_' + nm + v], 0, 0, CPT, CPT); o.push(g.getImageData(0, 0, CPT, CPT).data); } return o; };
+  const tileData = nm => { const o = []; for (let v = 0; v < 4; v++) { const cv = document.createElement('canvas'); cv.width = cv.height = CPT; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; drawTerrainTile(g,nm==='soil'?detailedSoilTile(IM,v,CPT):IM['tile_' + nm + v],nm,0,0,CPT,CPT); o.push(g.getImageData(0, 0, CPT, CPT).data); } return o; };
   const TG = tileData('grass'), TS = tileData('soil');
   const NCX = Math.ceil(W / CPT), NCZ = Math.ceil(H / CPT), rv = mulberry(77);
   const mkVar = () => { const a = new Uint8Array(NCX * NCZ); for (let z = 0; z < NCZ; z++) for (let x = 0; x < NCX; x++) { let v, t = 0; do { v = rv() * 4 | 0; t++; } while (t < 20 && ((x > 0 && a[z * NCX + x - 1] == v) || (z > 0 && a[(z - 1) * NCX + x] == v))); a[z * NCX + x] = v; } return a; };
@@ -411,11 +412,11 @@ export async function buildForest(ctx, progress) {
     grp.add(rod,line,bobber);
   }
 
-  const gtex = new T.CanvasTexture(cv); gtex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); gtex.minFilter = T.LinearMipmapLinearFilter; gtex.magFilter = T.LinearFilter;
+  const gtex = new T.CanvasTexture(cv); gtex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); setTerrainFilters(T,gtex);
   const ground = new T.Mesh(new T.PlaneGeometry(HX * 2, HZ * 2).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: gtex, roughness: 1, depthWrite: false, depthTest: false }));
   if (ctx.PUD) ctx.PUD.patch(ground.material, [OX, OZ]);
   ground.position.set(OX, 0, OZ); ground.renderOrder = -100; grp.add(ground);
-  { const t = new T.Texture(IM.tile_grass0); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(52, 26); t.anisotropy = 4; t.needsUpdate = true;
+  { const t = new T.Texture(terrainTileSource(IM.tile_grass0,'grass')); setTerrainFilters(T,t); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(52, 26); t.anisotropy = 4; t.needsUpdate = true;
     const o = new T.Mesh(new T.PlaneGeometry(364, 182).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, roughness: 1, color: 0x5c6a62, depthWrite: false, depthTest: false }));
     o.position.set(OX, -.05, OZ); o.renderOrder = -101; grp.add(o); }
 

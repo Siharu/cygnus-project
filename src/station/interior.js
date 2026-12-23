@@ -10,7 +10,7 @@
 import { dressShift } from './morning_art.js';
 import { briefingChair, hasRelayModel, relayGeometry, relayMaterial } from './relay_models.js';
 import { LAYOUT } from './interior_layout.js';
-import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
+import { FURN, FURN_DEFS, FURN_GLOWS, furnitureFolder } from './furniture.js';
 import { PROPS, PROP_SIZE, supplySpriteMetrics } from './props.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
 import { contactShadow } from './contact_shadow.js';
@@ -18,7 +18,7 @@ import { getInteriorEnv } from '../env/maps_env.js';
 import { buildInteriorMoodRig, updateInteriorMoodRig, computeLampFlicker } from '../env/interior_mood.js';
 const purl = k => new URL('../../assets/game/props/' + k + '.png', import.meta.url).href;
 
-const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? 'furniture/' : 'interior/') + k + '.png', import.meta.url).href;
+const url = k => new URL('../../assets/game/' + (FURN_DEFS[k] ? furnitureFolder(k) : 'interior/') + k + '.png', import.meta.url).href;
 
 // Half extents in floor units, including the bench caps and rack feet.
 const fittings = {

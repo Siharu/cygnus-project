@@ -1,3 +1,4 @@
+import {shadowCasterKind,shadowReceiverWeights,staticShadowDescriptor,shadowTagRevision} from './shadow_casters.js';
 // Light-space depth for raised receivers. Existing stencil shadows own flat ground.
 // A detached proxy lives in the owner's local space. Register a static mesh or a
 // group of rigid meshes. Use a rigid proxy for skinned or instanced geometry.
@@ -19,7 +20,7 @@ export function registerShadowCaster(owner, { proxy = owner, dynamic = true } = 
 export const OBJECT_SHADOW_GLSL = `
 uniform sampler2D uFixedDepth, uMovingDepth;
 uniform mat4 uFixedVP, uMovingVP;
-uniform float uObjectShade;
+uniform float uObjectShade, uFlatGroundShade, uGroundShadowSoft;
 float blocker(sampler2D tex, mat4 vp, vec3 world, float texel, float bias) {
   vec3 q=(vp*vec4(world,1.)).xyz*.5+.5;
   float edge=max(abs(q.x-.5),abs(q.y-.5));
@@ -35,18 +36,25 @@ float blocker(sampler2D tex, mat4 vp, vec3 world, float texel, float bias) {
 float objectShade(vec2 screen,float warm,float lum){
   if(uObjectShade<=0. || uAir.x!=2.) return 0.;
   float z=texture2D(uReceiverDepth,screen).r;
+  // Streamed city streets do not write depth. Wet ground can also write
+  // near-zero height depth via a separate receiver. Both paths receive the
+  // same moving building silhouette, not a permanently baked direction.
+  bool flatStreet=uFlatGroundShade>0. && uPer<.5;
   if(z>=1.){
-    // Streamed streets do not write depth. Keep a little of the painted
-    // contact shade and project the live skyline across the pavement.
-    if(uRoofRegion.z<=0. || uPer>.5) return 0.;
+    if(!flatStreet)return 0.;
     vec2 street=g0+gx*screen.x+gy*screen.y;
-    return .72*uObjectShade*(1.-warm)*blocker(uFixedDepth,uFixedVP,vec3(street.x,uGndY,street.y),1./1024.,.0019);
+    return uFlatGroundShade*(1.-warm*.68)*blocker(uFixedDepth,uFixedVP,vec3(street.x,uGndY,street.y),uGroundShadowSoft/1024.,.0017);
   }
   vec4 hit=uIV*vec4(screen*2.-1.,z*2.-1.,1.);
   vec3 world=hit.xyz/hit.w;
   float raised=smoothstep(.05,.38,world.y-uGndY);
+  if(flatStreet && raised<.98){
+    float groundShade=uFlatGroundShade*(1.-warm*.68)*blocker(uFixedDepth,uFixedVP,vec3(world.x,uGndY,world.z),uGroundShadowSoft/1024.,.0017);
+    if(raised<=.02)return groundShade;
+    return mix(groundShade,uObjectShade*blocker(uFixedDepth,uFixedVP,world,uGroundShadowSoft/1024.,.0019)*(1.-warm),raised);
+  }
   if(raised<=0.) return 0.;
-  float fixedShade=blocker(uFixedDepth,uFixedVP,world,1./1024.,.0019);
+  float fixedShade=blocker(uFixedDepth,uFixedVP,world,uGroundShadowSoft/1024.,.0019);
   float movingShade=blocker(uMovingDepth,uMovingVP,world,1./512.,.0012);
   float lamp=warm*smoothstep(.24,.71,lum);
   return uObjectShade*raised*max(fixedShade,movingShade)*(1.-lamp);
@@ -132,48 +140,56 @@ export function createObjectShadows(T,world) {
   const fixed=layer(T,1024,23), moving=layer(T,512,7);
   const uniforms={
     uFixedDepth:{value:null}, uMovingDepth:{value:null},
-    uFixedVP:{value:fixed.vp}, uMovingVP:{value:moving.vp}, uObjectShade:{value:0}
+    uFixedVP:{value:fixed.vp}, uMovingVP:{value:moving.vp}, uObjectShade:{value:0},
+    uFlatGroundShade:{value:0},uGroundShadowSoft:{value:1}
   };
-  const lastDir=new T.Vector3(), anchor=new T.Vector3(), rotation=new T.Quaternion();
-  let lastMap, lastRevision=-1;
-  function update(renderer,cam,P,y,map,sprites,player,light,enabled) {
+  const lastDir=new T.Vector3(), anchor=new T.Vector3(), rotation=new T.Quaternion(),worldCenter=new T.Vector3();
+  let lastMap, lastRevision=-1,lastTagRevision=-1;
+  function update(renderer,cam,P,y,map,sprites,player,light,enabled,weather={}) {
     const dir=light.dir;
-    uniforms.uObjectShade.value=0;
+    uniforms.uObjectShade.value=0;uniforms.uFlatGroundShade.value=0;uniforms.uGroundShadowSoft.value=1;
     if(!enabled || !renderer.capabilities.isWebGL2 || light.castStr<.025 || dir.y<=0) {
       lastMap=undefined;
       return;
     }
-    if(map!==lastMap || revision!==lastRevision || lastDir.dot(dir)<.99996 ||
+    const tagRevision=shadowTagRevision();
+    if(map!==lastMap || revision!==lastRevision || tagRevision!==lastTagRevision || lastDir.dot(dir)<.99996 ||
        Math.abs(rotation.dot(cam.quaternion))<.99999 ||
        (anchor.x-P.x)**2+(anchor.z-P.z)**2+(anchor.y-y)**2>16) {
       // Discover fixed modular shells once per map. Their five painted
       // faces share one solid silhouette and one depth draw per building.
-      if(map!==lastMap){
+      if(map!==lastMap||revision!==lastRevision||tagRevision!==lastTagRevision){
         buildings.length=0;
-        world?.traverseVisible(o=>{
-          if((o.isMesh && o.userData.modularType && o.geometry?.attributes.position) || o.userData.cityPropWrap) buildings.push(o);
+        world?.traverse(o=>{
+          const desc=staticShadowDescriptor(o);if(desc)buildings.push({owner:o,desc});
         });
       }
-      for(const shell of buildings) {
-        const {wx,wz,a,b}=shell.userData;
-        if(shell.userData.cityPropWrap && (shell.position.x-P.x)**2+(shell.position.z-P.z)**2>38**2) continue;
-        if(Number.isFinite(wx) && Number.isFinite(wz) &&
-           (wx-P.x)**2+(wz-P.z)**2>(48+Math.max(a||0,b||0))**2) continue;
-        if(!casters.has(shell)) fixed.model(shell,shell,true);
+      for(const {owner:shell,desc} of buildings) {
+        shell.getWorldPosition(worldCenter);
+        if((worldCenter.x-P.x)**2+(worldCenter.z-P.z)**2>(desc.range+desc.extent)**2)continue;
+        if(!casters.has(shell)) fixed.model(shell,shell,desc.solid);
       }
       const nearby=[];
       for(const s of sprites || []) {
         const u=s.userData;
-        if ((!s.visible && !s.isSprite) || !s.material?.map || !u?.key || u.hide || u.h<1 ||
+        if ((!s.visible && !s.isSprite) || !s.material?.map || !u?.key || u.hide || s.shadowModel?.visible || u.h<1 ||
             /grass|flower|rug|fallen|creeping/.test(u.key) || casters.has(s)) continue;
         const d=(s.position.x-P.x)**2+(s.position.z-P.z)**2;
         if(d<38**2) nearby.push({s,score:d/Math.min(10,u.h)});
       }
       nearby.sort((a,b)=>a.score-b.score);
-      for(const {s} of nearby.slice(0,96)) fixed.sprite(s,cam);
+      for(const {s} of nearby.slice(0,96)) {
+        // The city lamp arm/post already lives in an oriented world-space
+        // mesh; its actual height and offset are encoded in geometry, not
+        // in Object3D.scale. A unit billboard proxy drops almost all of it.
+        const kind=shadowCasterKind(s);
+        if(kind==='proxy')fixed.model(s,s.shadowProxy,true);
+        else if(kind==='mesh')fixed.model(s,s);
+        else fixed.sprite(s,cam);
+      }
       for(const [owner,c] of casters) if(!c.dynamic) fixed.model(owner,c.proxy);
       fixed.bake(renderer,P,y,dir);
-      lastMap=map; lastRevision=revision;
+      lastMap=map; lastRevision=revision;lastTagRevision=tagRevision;
       lastDir.copy(dir); rotation.copy(cam.quaternion); anchor.set(P.x,y,P.z);
     }
     if(player && !casters.has(player)) moving.model(player,player);
@@ -182,7 +198,10 @@ export function createObjectShadows(T,world) {
     // Bind only after the targets have been initialized by WebGL2.
     uniforms.uFixedDepth.value=fixed.target.depthTexture;
     uniforms.uMovingDepth.value=moving.target.depthTexture;
-    uniforms.uObjectShade.value=.32*light.castStr;
+    const receiver=shadowReceiverWeights(weather,light.castStr);
+    uniforms.uObjectShade.value=receiver.raised;
+    uniforms.uFlatGroundShade.value=receiver.ground;
+    uniforms.uGroundShadowSoft.value=receiver.soft;
   }
   return {uniforms,update};
 }

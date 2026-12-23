@@ -40,6 +40,7 @@ const btn=(action,label,cls='',disabled=false)=>`<button type="button" data-a="$
  */
 export function renderThinkThunk(scene, view={}) {
   const thoughts=list(scene?.thoughts), conclusions=list(scene?.conclusions);
+  const privateReview=!!view.privateReview||scene?.privateReview===true;
   const review=!!view.reviewOnly || view.phase==='review';
   const concluding=!review && view.phase==='conclude';
   const current=find(thoughts,view.activeThought) || thoughts[0];
@@ -67,15 +68,15 @@ export function renderThinkThunk(scene, view={}) {
     tray=`<div class="tt-reading" role="status" aria-live="polite" aria-atomic="true">
       <span class="tt-label">My assessment · not proof</span>
       <p>${esc(selected?.report || selected?.text || 'There is no certain answer. Which explanation fits what I have actually seen?')}</p>
-    </div><div class="tt-actions">${btn('think-back','Review clues','tt-secondary')}${btn('think-submit','Submit to WNCORE','tt-primary',!selected)}</div>`;
+    </div><div class="tt-actions">${btn('think-back','Review clues','tt-secondary')}${privateReview&&!scene?.all?btn('think-all','Review all','tt-secondary'):''}${btn('think-submit',privateReview?'Save thought':'Submit to WNCORE','tt-primary',!selected)}</div>`;
   }else {
     tray=`<div class="tt-reading" id="tt-evidence-detail" role="status" aria-live="polite" aria-atomic="true">
       <span class="tt-label">What I remember${current && sourceText(current.source)?' / '+esc(sourceText(current.source)):''}</span>
       <p>${esc(current?.text || scene?.intro || 'I need to consider what I know.')}</p>
-    </div><div class="tt-actions">${btn('think-next','Consider the possibilities','tt-primary',!conclusions.length)}</div>`;
+    </div><div class="tt-actions">${privateReview&&!scene?.all?btn('think-all','Review all','tt-secondary'):''}${btn('think-next','Consider the possibilities','tt-primary',!conclusions.length)}</div>`;
   }
   return `<div class="tt-atmosphere${view.calm?' tt-calm':''}" aria-hidden="true"><i></i><b></b></div>
-    <main class="tt-stage ${phaseClass}${view.calm?' tt-calm':''}" role="dialog" aria-modal="true" aria-labelledby="tt-title"${tutorial?' aria-describedby="tt-tutorial"':''} tabindex="-1">
+    <main class="tt-stage ${phaseClass}${privateReview?' tt-private':''}${view.calm?' tt-calm':''}" role="dialog" aria-modal="true" aria-labelledby="tt-title"${tutorial?' aria-describedby="tt-tutorial"':''} tabindex="-1">
       <header class="tt-heading">
         <div class="tt-heading-copy">
           <div class="tt-kicker"><span class="tt-mark" aria-hidden="true"></span> ThinkThunk <span class="tt-divider">/</span> <span class="tt-phase">${phaseText}</span></div>
@@ -90,6 +91,6 @@ export function renderThinkThunk(scene, view={}) {
         <div class="tt-anchor-space" aria-hidden="true"></div>
         <ul class="tt-orbit tt-orbit-right">${renderItems(right,left.length)}</ul>
       </div>
-      <section class="tt-tray" aria-label="${concluding?'Review and send assessment':'Thought detail'}">${tray}</section>
+      <section class="tt-tray" aria-label="${concluding?(privateReview?'Review and save thought':'Review and send assessment'):'Thought detail'}">${tray}</section>
     </main>`;
 }

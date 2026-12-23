@@ -206,6 +206,16 @@ export const MAP_ENEMIES = {
         zone: 'northwest_alley',
       },
       {
+        // Actual accessible corner-shop door at (-17.1, -114.6) local.
+        // Stand beside the approach, not inside the shop/footprint. The
+        // district builder already reserves this pavement and approaches.
+        id: 'city_infected_trick_shop_contact',
+        kind: 'infected_trick',
+        x: -17.7, z: -112.6,
+        timeOfDay: 'any',
+        zone: 'optional_shop_contact',
+      },
+      {
         id: 'city_infected_glitch_north',
         kind: 'infected_glitch',
         x: -26.0, z: -62.0,

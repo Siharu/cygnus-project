@@ -1,10 +1,12 @@
 // Field notebook presentation over the existing story state. Never change save schema.
-export const LOG_SECTIONS = ['Journal', 'Evidence', 'Radio'];
+import {contactRecords} from './contact_review.js';
+export const LOG_SECTIONS = ['Journal', 'Evidence', 'Radio', 'Contacts'];
 const stamp = n => Number.isFinite(n) ? n : 0;
 const order = (a,b) => b.at-a.at;
 export function logEntries(S, section, questions = [], mysteries = []) {
   const note = n => ({key:'n:'+n.id, at:stamp(n.received), title:n.title, n});
   const notes = S.notes || [], messages = S.msgs || [];
+  if(section==='Contacts')return contactRecords(S).map((c,i)=>({key:'c:'+c.id,at:stamp(c.at),title:'Contact '+String(i+1).padStart(2,'0'),c})).sort(order);
   if (section === 'Journal') return questions.map(id => mysteries.find(m=>m.id===id)).filter(Boolean).map(q=>({key:'q:'+q.id,at:0,title:q.title,q}));
   if (section === 'Radio') {
     const duplicates = new Set(messages.map(m=>(m.dir==='in'?'msg-':'tx-')+m.id));
@@ -14,7 +16,7 @@ export function logEntries(S, section, questions = [], mysteries = []) {
   return notes.filter(n=>!['Reports','Transmissions'].includes(n.cat)).map(note).sort((a,b)=>Number(!!b.n.pinned)-Number(!!a.n.pinned)||order(a,b));
 }
 export function logFilters(section,list) {
-  if (section==='Journal') return [];
+  if (section==='Journal'||section==='Contacts') return [];
   const filters=[['@all','All entries']];
   if(section==='Radio') {
     if(list.some(e=>e.m?.dir==='in')) filters.push(['@in','Received']);
@@ -35,9 +37,9 @@ export function visibleLogEntries(section,list,filter='@all') {
   return list;
 }
 export const unreadLogMessage=(S,m)=>m.dir==='in'&&!m.read&&!S.read?.['m:'+m.id];
-export function freshLogEntry(S,e) {return e.m?unreadLogMessage(S,e.m):!e.q&&!S.read?.[e.key];}
+export function freshLogEntry(S,e) {return e.c?false:e.m?unreadLogMessage(S,e.m):!e.q&&!S.read?.[e.key];}
 export function markLogEntry(S,e) {
-  if(!e) return false;
+  if(!e||e.c) return false;
   S.read ||= {};
   const changed=!S.read[e.key]||(e.m?.dir==='in'&&!e.m.read);
   S.read[e.key]=true;

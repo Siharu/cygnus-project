@@ -3,6 +3,7 @@
 // illuminate the real surface normal and canopy silhouettes attenuate only
 // their direct rays. No postprocessing or edits to the global game palette.
 import {rotateDomeDir} from './day_night.js';
+import {forestHumidity} from './environment_depth.js';
 
 const clamp01=x=>Math.max(0,Math.min(1,x));
 const smooth=(a,b,x)=>{const v=clamp01((x-a)/(b-a));return v*v*(3-2*v);};
@@ -148,13 +149,16 @@ vec2 dwnForestCover(vec2 p){
         #include <fog_fragment>
         #ifdef USE_FOG
           float dwnDistance=length(vDWNLWorld-cameraPosition);
-          float dwnDepth=smoothstep(13.,86.,dwnDistance);
+          // Dry air preserves the playable path and nearby trunks. True mist
+          // still gathers through the foreground and closes the distant stand.
+          float dwnAir=smoothstep(.28,.85,uDWNLHumidity);
+          float dwnDepth=smoothstep(mix(23.,13.,dwnAir),mix(106.,86.,dwnAir),dwnDistance);
           float dwnHaze=dwnDepth*dwnDepth*(.08+.19*dwnCover.x)*(.72+.55*uDWNLHumidity)*(.68+.32*uDWNLDay);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,clamp(dwnHaze,0.,.33));
         #endif
       `);
     };
-    mat.customProgramCacheKey=function(){return oldKey.call(this)+'|deepwood-physical-v2|'+hasCover+'|'+kind+'|'+wind+'|'+useCanopy+'|'+gainKind;};
+    mat.customProgramCacheKey=function(){return oldKey.call(this)+'|deepwood-physical-v3|'+hasCover+'|'+kind+'|'+wind+'|'+useCanopy+'|'+gainKind;};
     mat.needsUpdate=true;
     return mat;
   }
@@ -168,7 +172,7 @@ vec2 dwnForestCover(vec2 p){
     uniforms.uDWNLFlash.value=I.flash;
     uniforms.uDWNLClock.value=t||0;
     uniforms.uDWNLDay.value=clamp01(tod?.daylight??1);
-    uniforms.uDWNLHumidity.value=clamp01(.28+(W?.rain??0)*.57+(W?.mist??0)*.32);
+    uniforms.uDWNLHumidity.value=forestHumidity(W);
     uniforms.uDWNLWind.value=opts?.sway===false?0:Math.min(3,W?.windNow||0);
     return I;
   }

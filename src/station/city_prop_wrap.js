@@ -1,3 +1,4 @@
+import {tagStaticShadow} from '../env/shadow_casters.js';
 // Native, grounded street-prop volumes. Rectify actual painted sprite faces,
 // rather than project the isometric artwork onto a camera-facing billboard.
 export const WRAPPED_CITY_PROPS = new Set(['p63','p66','p71']);
@@ -52,7 +53,7 @@ export function createCityPropWraps(T,raw){
    // Keep geometry in the same conservative circular street collision footprint.
    // Bounds include wheels, rims, and the bags' actual rotated extent.
    if(r>0){const b=new T.Box3().setFromObject(group),extent=Math.hypot(Math.max(Math.abs(b.min.x),Math.abs(b.max.x)),Math.max(Math.abs(b.min.z),Math.abs(b.max.z)));const fac=Math.min(1,r/extent);group.scale.set(fac,1,fac);}
-   group.userData={cityPropWrap:k};templates.set(id,group);
+   group.userData={cityPropWrap:k};tagStaticShadow(group,{solid:true,range:38});templates.set(id,group);
   }
   return templates.get(id).clone(true);
  };

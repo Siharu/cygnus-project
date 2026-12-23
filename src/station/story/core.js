@@ -1,5 +1,6 @@
 // ===== STORY CORE — state, rules and saves. No DOM, no Three.js (tested with node).
 import { normalizeSurvival, restoreSurvival } from '../vitals.js';
+import { normalizeContacts } from './contact_review.js';
 import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS, SUBJECTS, FORUM, huskText, visibleThreads, onlineOperators } from './content.js';
 
 export const SAVE_VERSION = 4, BUILD = 'act1-2026.11.30';
@@ -161,7 +162,7 @@ export function reportingStyle(S) {
 export { visibleThreads, onlineOperators };   // defined in content.js (forum.js may only import content.js)
 
 export function fresh() {
-  return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], thinkthunk: {},
+  return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], thinkthunk: {}, contacts: [],
     book: { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 },
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
     companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8, warmth: 1, wetness: 0, cold: false }, taken: [], settings: cloneSettings(),
@@ -187,6 +188,7 @@ export function ensureV3(s) {
 // version 4: exposure vitals (warmth=1, wetness=0, cold=false defaults for v1-v3 saves; strips transient cue timers).
 export function ensureV4(s) {
   s.thinkthunk = plain(s.thinkthunk, {});
+  s.contacts = normalizeContacts(s.contacts);
   const v = s.vit && typeof s.vit === 'object' && !Array.isArray(s.vit) ? s.vit : {};
   const c01 = (x, d) => Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : d;
   const warn = v.warn && typeof v.warn === 'object' && !Array.isArray(v.warn) ? { ...v.warn } : undefined;

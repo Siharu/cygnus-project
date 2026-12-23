@@ -1,3 +1,4 @@
+import {tagStaticShadow} from '../env/shadow_casters.js';
 // Rain Road's planned lit hut, a weather refuge built from the native cottage turnaround.
 // World coordinates anchor the stilt deck, collision, and ENV shelter to the same site.
 import { buildGableGeometry } from './city_modular.js';
@@ -45,7 +46,7 @@ export async function buildRoadCabin(T,grp,casters,roadY,groundY) {
   const shellGeo=buildGableGeometry(T,{eaveRatio:.67,ridgeAxis:'x',overhang:.055});
   shellGeo.scale(CABIN.halfZ*2,4.65,CABIN.halfX*2).rotateY(Math.PI*.5).translate(x,y+2.325,z);
   const shell=new T.Mesh(shellGeo,[mats[0],mats[1],mats[2],new T.MeshLambertMaterial({color:0x25201b}),mats[3],mats[4]]);
-  shell.receiveShadow=true; shell.userData.modularType='cottage';grp.add(shell);casters.push([shell,null]);
+  shell.receiveShadow=true; shell.userData.modularType='cottage';tagStaticShadow(shell,{solid:true,range:48,extent:10});grp.add(shell);casters.push([shell,null]);
   const dark=new T.MeshLambertMaterial({color:0x3d3024}), aged=new T.MeshLambertMaterial({color:0x665344});
   const box=(w,h,d,px,py,pz,mat=dark)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(px,py,pz);grp.add(m);casters.push([m,null]);return m;};
   // Stilts sit on the real terrain down the bank. Cross members and deck planks remain

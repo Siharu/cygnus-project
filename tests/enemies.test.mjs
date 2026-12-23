@@ -430,3 +430,47 @@ test('Menace Pacing Valve: 10s unspotted linger within 12m forces retreat; Skoth
   assert.equal(playerFacingActor(0, 0, 1, 0, Math.cos(0.52), Math.sin(0.52)), true, '30 deg inside ±38 deg cone');
   assert.equal(playerFacingActor(0, 0, 1, 0, Math.cos(0.87), Math.sin(0.87)), false, '50 deg outside ±38 deg cone');
 });
+
+// The optional conversational Trick has an actual, reachable downtown
+// entrance, with a public escape route. Never alter the original alley id.
+test('optional shop contact occupies clear authored/generated pavement near a genuine doorway', async()=>{
+  const {CITY_INTERIOR_DOORS}=await import('../src/station/city_interiors.js');
+  const {BUILDINGS,PROPS}=await import('../src/station/city_layout.js');
+  const {expand}=await import('../src/station/city_expand.js');
+  const {cityBuildingFootprint}=await import('../src/station/city_modular.js');
+  const {clearContact}=await import('../src/station/enemy_contact.js');
+  const actor=buildMapSpawns(2,{x:0,z:1000}).find(a=>a.id==='city_infected_trick_shop_contact');
+  assert.ok(actor&&actor.kind==='infected_trick');
+  assert.ok(MAP_ENEMIES[2].entries.some(e=>e.id==='city_infected_trick_alley'));
+  const door=CITY_INTERIOR_DOORS.city_shop;
+  assert.ok(Math.hypot(actor.x-door.x,actor.z-door.z)<3);
+  const E=expand(),boxes=[...BUILDINGS,...E.buildings].map(([k,X,Z,f])=>{
+    const {a,b}=cityBuildingFootprint(k,!!f);
+    const x=typeof X==='string'?+X.slice(1)+(X[0]==='e'?-a/2:a/2):X;
+    const z=typeof Z==='string'?+Z.slice(1)+(Z[0]==='s'?-b/2:b/2):Z;
+    return {x,z:z+1000,rx:a/2+.35,rz:b/2+.35};
+  });
+  assert.ok(clearContact(actor,door,{boxes}));
+  const approach={x:actor.x,z:actor.z+7.4};
+  assert.ok(clearContact(actor,approach,{boxes}));
+  assert.equal([...PROPS,...E.props].filter(([k,x,z])=>Math.hypot(x-actor.x,z+1000-actor.z)<3.5).length,0);
+  assert.equal(E.lamps.filter(([x,z])=>Math.hypot(x-actor.x,z+1000-actor.z)<3).length,0);
+  assert.equal(E.green.filter(([k,x,z])=>Math.hypot(x-actor.x,z+1000-actor.z)<3).length,0);
+});
+
+test('legacy humanlike profiles never advertise diagnosis, subtype or invented physical tell in public copy',()=>{
+  const roles=ALL_CREATURE_KINDS.filter(k=>k.startsWith('infected_'));
+  const fields=['name','sightMsg','turnMsg','hitMsg','retreatMsg'];
+  for(const role of roles){
+    const p=ENEMY_PROFILES[role];
+    assert.equal(p.name,'Unknown person');
+    assert.ok(p.authorRole);
+    assert.equal(p.category,'infected','legacy storage category unchanged');
+    for(const f of fields)
+      assert.doesNotMatch(p[f]??'',/\b(?:Strayed|infected|They Think|They Talk|They Trick|They Build|They See|They Glitch|bite scar|eyeshine|neck too long|pale scar|pretence)\b/i);
+  }
+  const talk=ENEMY_PROFILES.infected_talk;
+  assert.equal(talk.neverAttack,true);
+  assert.deepEqual(talk.attacks,[]);
+  assert.equal(talk.hitMsg,undefined);
+});

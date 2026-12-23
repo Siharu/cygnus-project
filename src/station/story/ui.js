@@ -1,3 +1,4 @@
+import {contactScene,contactAssessment} from './contact_review.js';
 import { renderThinkThunk } from './thinkthunk_ui.js';
 import { thoughtReview } from './thinkthunk_state.js';
 import { isPrimaryTouch } from '../touch.js';
@@ -196,7 +197,7 @@ export function createUI(game) {
   const bookBtn=(a,label,cls='')=>btn(esc(a),label,cls);
   function indexRow(e,selected){
     const fresh=freshLogEntry(story.S,e), pin=!!e.n?.pinned;
-    const meta=e.m?(e.m.dir==='in'?'Received'+(e.m.from?' · '+e.m.from:''):(e.m.state||'Outgoing')):e.n?(e.n.cat||'Field notes')+(e.n.disposition==='private'?' · private':''):'';
+    const meta=e.c?'Private recollection':e.m?(e.m.dir==='in'?'Received'+(e.m.from?' · '+e.m.from:''):(e.m.state||'Outgoing')):e.n?(e.n.cat||'Field notes')+(e.n.disposition==='private'?' · private':''):'';
     return `<button type="button" data-a="${esc('sel:'+e.key)}" class="index-entry${e===selected?' on':''}" aria-pressed="${e===selected}" aria-label="${esc(e.title+(fresh?', unread':'')+(pin?', pinned':''))}"><span class="entry-copy"><span class="entry-name">${esc(e.title)}</span>${meta?'<small>'+esc(meta)+'</small>':''}</span><span class="entry-mark" aria-hidden="true">${pin?'★':fresh?'•':''}</span></button>`;
   }
   function timeline(S) {
@@ -232,6 +233,21 @@ export function createUI(game) {
   }
   function page(e) {
     const S = story.S;
+    if(e.c){
+      const c=e.c,scene=contactScene(S,c.id),all=contactScene(S,c.id,{all:true}),saved=contactAssessment(c);
+      const latest=all.thoughts[all.thoughts.length-1];
+      // A practiced Drifter keeps the short entry concise. Detailed facts
+      // remain available through ordinary Review all at every rank.
+      const facts=scene.mode==='brief'?[latest]:scene.thoughts;
+      const label=c.assessment?.factCount===c.facts.length?'My thought · not proof':'Earlier thought · before later observations';
+      return '<span class="book-kicker">Unverified contact · private</span><h4>'+esc(e.title)+'</h4>'+
+        '<p>'+esc(c.location||'Place not recorded')+' · '+esc(when(c.at))+'</p>'+
+        '<h5>What I remember</h5><ul class="book-related">'+facts.map(t=>'<li><b>'+esc(t.phrase)+':</b> '+esc(t.text)+'</li>').join('')+'</ul>'+
+        (saved?'<section class="book-assessment"><small>'+esc(label)+'</small><h5>'+esc(saved.title)+'</h5><p>'+esc(saved.text)+'</p></section>':'')+
+        '<p class="book-empty">A private recollection. Review in a safe shelter, when there is time.</p><div class="acts book-tools">'+
+        (scene.mode==='brief'?'':bookBtn('contact-review:'+c.id,'Review thoughts'))+
+        bookBtn('contact-all:'+c.id,'Review all','quiet')+'</div>';
+    }
     if(e.q){
       const m=e.q, ev=mysteryEvidence(S,m.id), hy=S.hyps.filter(h=>h.mystery===m.id&&!h.assessmentKey), assessments=S.msgs.filter(x=>x.assessment?.mystery===m.id);
       const related=ev.length?'<h5>Related records</h5><ul class="book-related">'+ev.map(n=>arg.theory?`<li><label class="check"><input type="checkbox" data-cite="${esc(m.id)}" value="${esc(n.id)}"> ${esc(n.title)}</label></li>`:`<li>${esc(n.title)}</li>`).join('')+'</ul>':'';
@@ -269,7 +285,7 @@ export function createUI(game) {
       const unread=S.msgs.filter(unreadMessage).length;
       const tabs=(briefOnly?['Journal']:SECTIONS).map(x=>`<button type="button" data-a="tab:${x}" class="${x===tab?'on':''}" aria-pressed="${x===tab}">${x}${x==='Radio'&&unread?' <i aria-label="'+unread+' unread">'+unread+'</i>':''}</button>`).join('');
       const objective=game.objective(),assignments=game.assignments?.()||[],current=assignments.find(a=>a.id==='current');
-      const heading=journal?`<div class="assignment"><small>${current&&!current.tracked?'Tracked destination':'Current objective'}</small><h2>${esc(objective.title)}</h2><p>${esc(objective.text)}</p>${current&&!current.tracked?'<small>Story lead: '+esc(current.next)+' </small>'+bookBtn('assignment:current','Resume current lead','quiet'):''}</div>`:`<h2>${tab==='Evidence'?'Field records':'Radio log'}</h2>`;
+      const heading=journal?`<div class="assignment"><small>${current&&!current.tracked?'Tracked destination':'Current objective'}</small><h2>${esc(objective.title)}</h2><p>${esc(objective.text)}</p>${current&&!current.tracked?'<small>Story lead: '+esc(current.next)+' </small>'+bookBtn('assignment:current','Resume current lead','quiet'):''}</div>`:`<h2>${tab==='Evidence'?'Field records':tab==='Contacts'?'Unverified contacts':'Radio log'}</h2>`;
       const filter=filters.length>1?`<label class="book-filter"><span>Show</span><select data-log-filter aria-label="Filter ${esc(tab)} entries">${filters.map(([key,label])=>`<option value="${esc(key)}"${arg.logFilter===key?' selected':''}>${esc(label)}</option>`).join('')}</select></label>`:'';
       const report=tab==='Radio'&&'OP-09' in S.done?bookBtn('open:report','+ Field report','new'):'';
       const coldNote=S.vit?.cold?'<small class="pgs">Cold — rest indoors to recover.</small>':(S.vit?.warmth??1)<WARMTH_WARN_BELOW?`<small class="pgs">${esc(COLD_WARNING_TEXT)}</small>`:'';
@@ -277,16 +293,16 @@ export function createUI(game) {
       const lead=assignments.find(a=>a.id==='island-survey'), otherAssignments=assignments.filter(a=>!['island-survey','current'].includes(a.id));
       const assignmentBlock=journal&&lead?`<section class="book-assignments"><h5>Original assignment</h5>${arg.logTutorial?'<p class="assignment-tutorial">Track a destination to move your world marker. Follow the story to resume the main lead.</p>':''}${assignmentCard(lead)}${otherAssignments.length?'<details><summary>Other assignments ('+otherAssignments.length+')</summary>'+otherAssignments.map(assignmentCard).join('')+'</details>':''}</section>`:'';
       const journalIndex=journal?`${assignmentBlock}<div class="book-conditions">${game.map.moonLogbookHtml?.()||''}${coldNote}</div>${narrow()?bookBtn('timeline','Recent discoveries ›','recent-link'):''}<h5>Open questions</h5>`:'';
-      const empty=journal?'No open questions yet.':arg.logFilter!=='@all'?'Nothing in this section.':tab==='Radio'?'No transmissions yet.':'No field records yet.';
+      const empty=journal?'No open questions yet.':arg.logFilter!=='@all'?'Nothing in this section.':tab==='Radio'?'No transmissions yet.':tab==='Contacts'?'No contacts recorded.':'No field records yet.';
       const index=list.map(e=>indexRow(e,sel)).join('')||`<p class="book-empty">${empty}</p>`;
       const idx=list.indexOf(sel),reading=!!(sel||(journal&&arg.logRead));
       const prevBtn=idx>0?bookBtn('pg:prev','‹ Prev','pg-nav prev'):'';
       const nextBtn=idx>=0&&idx<list.length-1?bookBtn('pg:next','Next ›','pg-nav next'):'';
-      const detail=sel?page(sel):journal?(briefOnly?'<span class="book-kicker">Logbook Drifters · 010</span><h4>Field commission</h4><p>Survey the island. Can survivors be safely relocated?</p><h5>WNCORE liaison</h5><p>Four technical operators, posted here for months. Field reporting is my job.</p><h5>Reporting rule</h5><p>Facts first. Suspicions separate.</p>':timeline(S)):`<span class="book-kicker">${tab==='Radio'?'Radio log':'Field records'}</span><h4>${all.length?'Choose an entry':'A blank page'}</h4><p class="book-empty">${all.length?'Select a record from the index to read it here.':tab==='Radio'?'Incoming and outgoing messages will appear here.':'Observations and discoveries will be written here as you explore.'}</p>`;
+      const detail=sel?page(sel):journal?(briefOnly?'<span class="book-kicker">Logbook Drifters · 010</span><h4>Field commission</h4><p>Survey the island. Can survivors be safely relocated?</p><h5>WNCORE liaison</h5><p>Four technical operators, posted here for months. Field reporting is my job.</p><h5>Reporting rule</h5><p>Facts first. Suspicions separate.</p>':timeline(S)):`<span class="book-kicker">${tab==='Radio'?'Radio log':tab==='Contacts'?'Unverified contacts':'Field records'}</span><h4>${all.length?'Choose an entry':'A blank page'}</h4><p class="book-empty">${all.length?'Select a record from the index to read it here.':tab==='Radio'?'Incoming and outgoing messages will appear here.':tab==='Contacts'?'Personal observations of people I meet. Claims are not proof.':'Observations and discoveries will be written here as you explore.'}</p>`;
       return `<div class="book ${narrow()?'single':'spread'}${reading?' reading':''} ${tab==='Radio'?'paper-radio':'paper-hand'}" role="region" aria-label="Field Logbook">
         <nav class="tabs" aria-label="Logbook sections">${tabs}</nav>
         <section class="pg left" aria-label="Entry index"><div class="list">${heading}${journalIndex}${filter}${report}<div class="entry-index">${index}</div></div>
-          <div class="pg-foot"><span class="num">${journal?'Field journal':list.length+' '+(list.length===1?'entry':'entries')}</span><span class="num">${journal?'':Math.ceil(story.book().used)+' / '+story.book().notePages+' pages'}</span></div></section>
+          <div class="pg-foot"><span class="num">${journal?'Field journal':list.length+' '+(list.length===1?'entry':'entries')}</span><span class="num">${journal||tab==='Contacts'?'':Math.ceil(story.book().used)+' / '+story.book().notePages+' pages'}</span></div></section>
         <section class="pg right" aria-label="Entry reading"><div class="page" tabindex="-1">${detail}</div>
           <div class="pg-foot"><small class="book-more" hidden title="Scroll for more">↓ <span>More</span></small>${narrow()?bookBtn('log-index','‹ Index','pg-nav'):sel?.q?bookBtn('timeline','Discoveries','pg-nav'):''}${prevBtn}<span class="num">${sel?(idx+1)+' / '+list.length:''}</span>${nextBtn}</div></section>
         ${btn('close',touch?'Close':'<kbd>Esc</kbd> Close','x')}</div>`;
@@ -532,6 +548,11 @@ export function createUI(game) {
     if(k==='assignment'&&screen==='log'){
       if(game.trackAssignment?.(v))draw();return;
     }
+    if((k==='contact-review'||k==='contact-all')&&screen==='log'){
+      const id=a.slice(k.length+1);
+      if(!game.openContactReview(id,k==='contact-all',{...arg}))notify('I need a safe shelter to collect my thoughts.');
+      return;
+    }
     if(k==='think-review'&&screen==='log'){
       const review=thoughtReview(S,v);
       if(review)return open('thinkthunk',{...review,returnLog:{...arg}});
@@ -540,12 +561,14 @@ export function createUI(game) {
     if(k.startsWith('think-')){
       if(screen!=='thinkthunk'||arg.reviewOnly)return;
       const a=arg,view={phase:a.phase,activeThought:a.activeThought,selected:a.selected};
+      if(a.privateReview&&!game.canReviewContact()){close();return;}
+      if(k==='think-all'&&a.privateReview){const scene=a.onReviewAll?.();if(scene){a.scene=scene;draw();}return;}
       if(k==='think-next'&&a.phase==='reflect') view.phase='conclude';
       else if(k==='think-back'&&a.phase==='conclude')view.phase='reflect';
       else if(k==='think-thought'&&a.phase==='reflect'&&a.scene.thoughts.some(t=>t.id===v))view.activeThought=v;
       else if(k==='think-choose'&&a.phase==='conclude'&&a.scene.conclusions.some(c=>c.id===v))view.selected=v;
       else if(k==='think-submit'&&a.phase==='conclude'&&a.scene.conclusions.some(c=>c.id===a.selected)){
-        if(a.onConfirm?.())close();return;
+        if(a.onConfirm?.(a.privateReview?{...view,scene:a.scene}:undefined)){if(a.privateReview&&a.returnLog)open('log',a.returnLog);else close();}return;
       }else return;
       if(a.onChange?.(view)){
         const phaseChanged=view.phase!==a.phase;Object.assign(a,view);draw();
@@ -853,5 +876,5 @@ export function createUI(game) {
     const i=buttons.indexOf(document.activeElement);
     buttons[(i<0?(step>0?0:buttons.length-1):(i+step+buttons.length)%buttons.length)].focus();
   }
-  return { open, close, draw, itemFocus, menuFocus, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get screen() { return screen; } };
+  return { open, close, draw, itemFocus, menuFocus, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get privateContactReview(){return screen==='thinkthunk'&&arg.privateReview===true;}, get screen() { return screen; } };
 }

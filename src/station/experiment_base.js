@@ -1,3 +1,4 @@
+import {tagStaticShadow} from '../env/shadow_casters.js';
 // Isolated experimental destination beyond map 6. Native GLB location kit,
 // weather-driven yard surface, no story state or external assets.
 import {loadLocations} from './locations.js';
@@ -9,6 +10,7 @@ import {hasBaseRoof,createBaseRoofAtlas,createBaseRoofRain,baseRunoffEmitters,ru
 import {showRoofs} from '../env/roof_height.js';
 import {createBaseGroundWater,BASE_GROUND_WATER_GLSL} from './base_ground_water.js';
 import {isCanopyTree,canopyLightState,createCanopyShadowField,CANOPY_SHADOW_GLSL} from './day_canopy_shadow.js';
+import {terrainAtlasCanvas,setTerrainFilters} from './terrain_pixels.js';
 
 export const BASE_ORIGIN=6000;
 export const BASE_BOUNDS={x0:5971,x1:6029,z0:5971,z1:6027};
@@ -74,7 +76,7 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
       sprite.scale.set(w,h,1);sprite.center.set(ax,c);sprite.position.set(x,0,z);sprite.frustumCulled=false;
       group.add(sprite);modelSprites.push(sprite);
       if(h>1.2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,0,O+z),scale:new T.Vector3(w,h,1),userData:{key:'army_'+key,h,ax,c}});
-    }else {group.add(obj);mirrorActors.push(obj);if(isBuilding)glass.building(obj,panes);}
+    }else {group.add(obj);mirrorActors.push(obj);if(isBuilding){glass.building(obj,panes);tagStaticShadow(obj,{solid:true,range:48,extent:14});}}
     if(solid){
       const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
       collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47));
@@ -135,15 +137,8 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
   // ground bake. Procedural masks only decide where the real textures meet
   // and how rain/age affect them; they don't replace the art.
   const terrainAtlas=(type)=>{
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;
-    const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';
-    for(let i=0;i<4;i++){
-      const image=IM['tile_'+type+i];
-      if(!image)throw Error('Missing native ground texture: tile_'+type+i);
-      ctx.drawImage(image,(i%2)*512,(i>>1)*512,512,512);
-    }
-    const tex=new T.CanvasTexture(canvas);
-    tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.anisotropy=4;
+    const tex=setTerrainFilters(T,new T.CanvasTexture(terrainAtlasCanvas(IM,type)));
+    tex.anisotropy=4;
     return tex;
   };
   const terrain={
@@ -167,7 +162,7 @@ ${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}${BASE_GROUND_WATER_G
 vec3 variant(sampler2D tile,vec2 cell,vec2 f,float salt){
  float v=floor(h(cell+vec2(salt,17.)) * 4.);
  vec2 base=vec2(mod(v,2.),1.-floor(v/2.));
- vec2 px=clamp(vec2(f.x,1.-f.y),vec2(.003),vec2(.997));
+ vec2 px=clamp(vec2(f.x,1.-f.y),vec2(.008),vec2(.992));
  return texture2D(tile,(base+px)*.5).rgb;
 }
 vec3 groundTile(sampler2D tile,vec2 x,float salt){

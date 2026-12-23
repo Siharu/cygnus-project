@@ -130,3 +130,39 @@ for(const geometry of [new T.BoxGeometry(),buildGableGeometry(T)]) test('modular
   box.visible=false;
   assert.equal(frame(1)[0].length,0);
 });
+
+test('city ground gets independent stronger directional receiver while softening in rain; resets on travel',()=>{
+  const {pass,cam,P,light,renderer,sprites}=setup();
+  pass.update(renderer,cam,P,0,2,sprites,null,light,true,{rain:0,cloud:.1,groundReceiver:'streamed-flat'});
+  const dry=pass.uniforms.uGroundShadowSoft.value;
+  assert.ok(pass.uniforms.uFlatGroundShade.value>pass.uniforms.uObjectShade.value);
+  pass.update(renderer,cam,P,0,2,sprites,null,light,true,{rain:.8,cloud:.8,groundReceiver:'streamed-flat'});
+  assert.ok(pass.uniforms.uGroundShadowSoft.value>dry);
+  pass.update(renderer,cam,P,0,0,sprites,null,light,true);
+  assert.equal(pass.uniforms.uFlatGroundShade.value,0);
+  pass.update(renderer,cam,P,0,2,sprites,null,light,false);
+  assert.equal(pass.uniforms.uFlatGroundShade.value,0);
+});
+
+test('world-aligned city street lamp projects actual oriented alpha geometry, not a unit billboard',()=>{
+ const {sprites,frame}=setup();
+ const map=new T.Texture(),geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0, 0,6,0, 2,6,0],3));
+ geometry.setAttribute('uv',new T.Float32BufferAttribute([0,0,0,1,1,1],2));
+ const pole=new T.Mesh(geometry,new T.MeshBasicMaterial({map,alphaTest:.4}));
+ pole.position.set(6,0,3);pole.rotation.y=Math.PI/2;
+ pole.userData={key:'city_p59',h:6,w:2,worldAlignedShadow:true,groundShadowWeight:1};sprites.push(pole);
+ const [actual]=frame(2)[0];
+ assert.equal(actual.map,map);
+ pole.updateMatrixWorld();
+ assert.deepEqual(actual.matrix.elements,pole.matrixWorld.elements);
+});
+
+import {tagStaticShadow} from '../src/env/shadow_casters.js';
+test('a static root registered after loading is discovered without moving map and hidden roots do not cast',()=>{
+ const scene=new T.Scene(),{frame}=setup(scene);assert.equal(frame(0)[0].length,0);
+ const group=new T.Group(),box=new T.Mesh(new T.BoxGeometry());group.add(box);scene.add(group);
+ tagStaticShadow(group,{solid:true});assert.equal(frame(0)[0].length,1);
+ group.visible=false;assert.equal(frame(1)[0].length,0);
+ group.visible=true;assert.equal(frame(0)[0].length,1);
+});

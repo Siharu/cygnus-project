@@ -1,3 +1,4 @@
+import {recordContact,finishContact,contactResolved,contactScene,saveContactThought,safeContactReview} from './contact_review.js';
 import {initialMealPending,feedInitialMeal,mealReminder} from './companion_meals.js';
 import {DW_X,DW_Z,DW_LANDMARKS,nextDeepwoodThought} from '../deepwood_layout.js';
 import {isCityInterior} from '../city_interiors.js';
@@ -80,6 +81,7 @@ export function createGame(api) {
   const map = createMap({ images: api.images, bounds, weather: api.weather, tod: api.tod, env: api.env, stationChart:api.stationChart, worldForChart:api.worldForChart });
   const A = () => api.state();
   const atBase = () => A().map === 0;
+  let contactShelter=false;
   let sneak = false, scouting = null, scentT = 0, scentAlertT = 0, safeT = 0, introEnd = null, revealAt = 0;
   let knownTools = null, knownQs = null; // what has already been announced (null until the run is loaded)
   const beat = (k, text) => { if (!S().flags['beat_' + k]) { S().flags['beat_' + k] = true; api.toast(text); } };
@@ -126,6 +128,44 @@ export function createGame(api) {
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
     snapshot() { const a = A(); const st = S(); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope) st.player = { map: a.map, x: a.x, z: a.z, room: a.room, ...(a.room===9&&((a.map===7&&isBaseInterior(a.building))||(a.map===2&&(a.building==='city_underground'||isCityInterior(a.building))))?{building:a.building}:{}) }; return st; },
     logOpened() { story.flag('logbookOpened'); if ('OP-04' in S().done) story.flag('logbookReviewed'); },
+    // No notification, no automatically opened UI, no WNCORE draft. Record
+    // only when the live encounter controller attests the actual observation.
+    recordContact(observation) {
+      if(!A().started||loading||!unlocks(S()).log)return false;
+      const changed=recordContact(S(),observation);
+      if(changed)dirty=true;
+      return changed;
+    },
+    finishContact(id) {
+      const changed=finishContact(S(),id);
+      if(changed)dirty=true;
+      return changed;
+    },
+    contactResolved:id=>contactResolved(S(),id),
+    setContactReviewSafety(safe) { contactShelter=safe===true; },
+    canReviewContact() {
+      const worldSafe=api.contactReviewSafe?api.contactReviewSafe()===true:contactShelter;
+      return ['log','thinkthunk'].includes(ui?.screen)&&safeContactReview({
+        worldSafe,state:A(),danger:enc.danger||api.exitDanger?.(),pursuit:game.pursuit(),radio:radio?.isOpen,intro:introEnd||loading
+      });
+    },
+    openContactReview(id,all=false,returnLog) {
+      if(ui?.screen!=='log'||!game.canReviewContact())return false;
+      const scene=contactScene(S(),id,{all});
+      if(!scene)return false;
+      const onConfirm=view=>{
+        if(!game.canReviewContact()||!saveContactThought(S(),id,view.selected,scene.factCount,{compact:view.scene?.mode==='compact'}))return false;
+        dirty=true;return true;
+      };
+      ui.open('thinkthunk',{scene,phase:'reflect',activeThought:null,selected:null,privateReview:true,returnLog,
+        onChange:()=>game.canReviewContact(),onConfirm,
+        onReviewAll:()=>{
+          if(!game.canReviewContact())return null;
+          return contactScene(S(),id,{all:true});
+        }});
+      return ui.screen==='thinkthunk';
+    },
+
     openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8]) { const b = api.bounds(m); if (b) bounds[m] = b; } const a = A(); map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
     toggleSneak() { if (!unlocks(S()).sneak) return; sneak = !sneak; ui.notify(sneak ? 'Moving quietly.' : 'Moving normally.'); },
     mark() { dirty = true; },
@@ -612,6 +652,7 @@ export function createGame(api) {
       const a = A();
       if (ui.screen === 'map') { map.render(t); }
       if (!a.started) return;
+      if(ui.privateContactReview&&!game.canReviewContact())ui.close();
       story.tick(dt);
       story.track({ map: a.map, room: a.room, x: a.x, z: a.z, connected: game.connected(), bars: game.signal().bars });   // silence: asked about at the next terminal visit
       blackRain(dt, a);

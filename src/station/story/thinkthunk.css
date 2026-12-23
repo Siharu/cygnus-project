@@ -436,3 +436,27 @@ body.on-thinkthunk :is(#shud,#h-right,#h-status,#msg,#pr,#pn,#help-btn,#h-pick,#
 #sui.s-thinkthunk .tt-atmosphere::before,
 #sui.s-thinkthunk .tt-atmosphere::after,
 #sui.s-thinkthunk .tt-atmosphere :is(i,b){display:none}
+
+/* The private field-contact assessment is lightweight. On short screens
+   show concise selectable headings; the tray reads the full selected thought.
+   This avoids duplicating paragraphs and keeps Save thought within reach. */
+@media(max-height:500px) and (orientation:landscape){
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-field{min-height:100px;flex:1 1 auto;grid-template-columns:minmax(0,1fr) minmax(55px,.56fr) minmax(0,1fr);gap:10px;padding:4px 0}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-choice-text{display:none}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-choice{min-height:44px;align-items:center}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-choice-title{font-size:calc(19px * var(--text,1));margin:0}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-tray{gap:8px}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-actions{flex-wrap:wrap}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-action{min-height:44px}
+}
+/* Compact the duplicated choice prose on the smallest portrait screens too.
+   The selected thought is still fully readable in the tray. Preserve the
+   portrait orbit grid and allow scroll at larger accessibility text sizes. */
+@media(max-width:360px) and (max-height:650px) and (orientation:portrait){
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-choice-text{display:none}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-choice{min-height:44px;align-items:center}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-choice-title{font-size:calc(19px * var(--text,1));margin:0}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-field{padding:4px 0;gap:6px}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-anchor-space{min-height:80px}
+  #sui.s-thinkthunk .tt-private.tt-conclude .tt-action{min-height:44px}
+}

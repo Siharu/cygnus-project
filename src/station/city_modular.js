@@ -4,6 +4,7 @@
 // Preserves exact city_layout.js / city_expand.js footprints, colliders, shadows, and lighting compatibility.
 
 import { loadImage } from './safe_img.js';
+import { tagStaticShadow } from '../env/shadow_casters.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
 import {wireClearsLots,serviceWallPoint} from './city_clearance.js';
@@ -486,6 +487,7 @@ export async function loadModularArchitecture(T, baseUrl) {
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.userData = { modularType: typeId, wx, wz, a, b, h: bh };
+    tagStaticShadow(mesh,{solid:true,range:48,extent:Math.max(a,b)});
     return mesh;
   }
 

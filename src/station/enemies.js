@@ -37,6 +37,8 @@ import { MELEE_CFG, recordHeavyStagger } from './combat_melee.js';
 import { LAMP_CFG } from './lamp_mode.js';
 import { streetField, stopPoint, entrance, pursuitAim, pursuitSpeed } from './pursuit.js';
 import { stepEcosystem } from './enemy_ecosystem.js';
+import { factionPlan, stepFaction, cancelFaction, factionOf, cooperativeApproach } from './creature_faction.js';
+import { createAfflictedMind, stepAfflictedMind } from './afflicted_behavior.js';
 
 // Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
 export const COMBAT_FEEL = {
@@ -264,6 +266,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   }
   const cover = {boxes:null, circles:null};
   let list = [];
+  let contactCandidates=[]; // fresh ambient actor evidence; never player-facing taxonomy
   const _elig = []; // reused every frame to enforce MAX_ACTIVE_PER_MAP with zero allocations
 
   function mkActor(spec, mapId) {
@@ -360,12 +363,30 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     };
   }
 
+  function clearStrayedWarning(a,offscreen=false) {
+    if(!a.profile?.friendlyAtRange)return;
+    a.contactHostile=a.contactWarning=a.turned=false;
+    const m=a.afflictedMind;
+    if(m){
+      m.warnedFor=null;m.warningTime=0;
+      if(offscreen){
+        m.socialTime=m.pressure=0;m.mode='idle';m.modeTime=0;
+        if(m.player){m.player.last=null;m.player.age=Infinity;m.player.aggression=0;}
+        if(m.husk){m.husk.last=null;m.husk.age=Infinity;m.husk.aggression=0;}
+      }
+    }
+    if(offscreen){a.atkT=0;a.humanHitPending=false;}
+  }
+
   function hideMap(mapId) {
     const arr = byMap.get(mapId);
     if (!arr) return;
     for (const a of arr) {
       if (a.bones) for (const part of a.bones) part.visible = false;
       cancelSpecial(a);
+      cancelFaction(a);
+      clearStrayedWarning(a,true);
+      a.factionMoving = a.factionRunning = false;
       a.mesh.visible = false;
       a.sh.visible = false;
       hideAquaticRipples(a);
@@ -374,7 +395,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   let blackout=null;
   function hideAll() {
-    blackout=null;
+    blackout=null;contactCandidates=[];
     for (const id of byMap.keys()) hideMap(id);
   }
 
@@ -505,7 +526,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   }
 
   function doSight(a, prof, ctx, customMsg = null) {
-    if (a.warned) return;
+    // Human-shaped actors never unlock a species note by proximity or sight.
+    // Their actual speech/actions belong to the neutral contact record.
+    if (prof.friendlyAtRange || a.warned) return;
     a.warned = true;
     if (say && (customMsg || prof.sightMsg)) say(customMsg || prof.sightMsg);
     if (ctx.onSight) ctx.onSight(a.kind);
@@ -551,11 +574,12 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       a.jolt = COMBAT_FEEL.joltDur;
       a.atkT = 0;
       cancelSpecial(a);
+      cancelFaction(a);
       // Heavy Stagger cancels Bloater swell/scream charge before it wakes the street
       if (isHeavy && a.kind === 'bloater' && (a.state === 'notice' || a.state === 'scream')) {
         a.state = 'idle'; a.mem.alert = 'idle'; a.scream = 6; a.timer = 0;
       }
-      if (prof.friendlyAtRange) a.turned = true;
+      if (prof.friendlyAtRange) a.humanHitPending = true;
       a.hp = Math.max(0, a.hp - dmg);
       const hitElev = elev ? elev(a.x, a.z) : 0;
       if (dmg>0 && prof.category==='husk') {
@@ -577,7 +601,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         if (a.kind === 'noire') { a.state = 'lose'; a.inv = null; }
         if (say) say(prof.retreatMsg || 'Heavy iron stagger. It breaks off and retreats into the dark.');
       } else if (say && !hitCount) {
-        say(isHeavy ? 'Heavy iron stagger! Move while it reels.' : hasCrowbar ? 'Quick iron repel. It staggers back.' : 'Bare hands barely push it back. Need something heavy.');
+        say(prof.friendlyAtRange?'They stagger. Step back.':isHeavy ? 'Heavy iron stagger! Move while it reels.' : hasCrowbar ? 'Quick iron repel. It staggers back.' : 'Bare hands barely push it back. Need something heavy.');
       }
       hitCount++;
     }
@@ -605,6 +629,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const a=concealed ? entry.a : entry;
       if (rear && (a.x-px)*rear.hx+(a.z-pz)*rear.hz>=0) continue;
       if ((!concealed && !a.mesh.visible) || a.departed || a.burst || a.state==='spent') continue;
+      // Companions react to observed hostile behavior, not the hidden kind
+      // of a distant human-shaped caller. Talk never qualifies as danger.
+      if(a.profile?.friendlyAtRange && (a.kind==='infected_talk'||!(a.contactWarning||a.contactHostile||a.atkT>0)))continue;
       const d = Math.hypot(a.x - px, a.z - pz);
       if (d < bd && !ENEMY_PROFILES[a.kind].sightingOnly) { bd = d; best = a; }
     }
@@ -632,7 +659,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   }
 
   function update(dt, ctx) {
-    blackout=null;
+    blackout=null;contactCandidates=[];
     _elig.length=0;
     for(let i=tracks.length-1;i>=0;i--) if((tracks[i].life-=dt)<=0) tracks.splice(i,1);
     reduced=!!ctx.reduced;
@@ -705,7 +732,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       if (!isSpawnEligible(a, env, view)) {
         // The camera can hide the ocean, but it must not freeze the creature.
         advanceAquaticOffscreen(a,dt);
-        cancelSpecial(a);
+        cancelSpecial(a);cancelFaction(a);a.factionMoving=a.factionRunning=false;
+        clearStrayedWarning(a,true);
         if (a.kind === 'noire' && !env.night) {
           // Dawn cancels even a pending attack. Never resume yesterday's
           // hunt when darkness returns.
@@ -725,6 +753,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     for (let i = maxActive; i < _elig.length; i++) {
       const a = _elig[i].a;
       cancelSpecial(a);
+      cancelFaction(a);
+      clearStrayedWarning(a,true);
+      a.factionMoving = a.factionRunning = false;
       a.mesh.visible = false;
       a.sh.visible = false;
       hideAquaticRipples(a);
@@ -735,6 +766,28 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const activeActors = [];
     for (let i = 0; i < activeCount; i++) activeActors.push(_elig[i].a);
     const ecoMap = stepEcosystem(activeActors, dt, { player: P, playerInSafe, env:ctx.env, world:ctx, scripted:!!ctx.pursuit });
+    const factionActors=activeActors.filter(a=>loaded[a.kind]?.ready);
+    const contactEnv={map:mapId,scripted:!!ctx.pursuit||!!ctx.treeLine,
+      calm:obsMood==='calm',view,player:playerState,playerInSafe,env,world:ctx,lights:ctx.lights,
+      safeZones,obsNotice,lampMode};
+    const factionMap=factionPlan(factionActors,dt,contactEnv);
+    // No player hit, camera shake, kill credit or narrative clue: a creature
+    // fight resolves against that actor only. Like existing melee, depletion
+    // triggers a break-off instead of erasing an ambient creature forever.
+    const factionHit=(source,target)=>{
+      if(target.stun||target.retreat)return;
+      const len=Math.hypot(target.x-source.x,target.z-source.z)||1;
+      target.vx=(target.x-source.x)/len*2.9;target.vz=(target.z-source.z)/len*2.9;
+      target.stun=target.kind==='oldbones'?.2:.38;target.flash=.22;target.jolt=.16;
+      target.atkT=0;cancelFaction(target);cancelSpecial(target);
+      target.hp=Math.max(1,target.hp-1);
+      if(target.hp<=1){
+        target.retreat=5;target.hp=target.profile.hp;
+        target.mem.alert='return';
+      }
+      const d=Math.hypot(P.x-target.x,P.z-target.z);
+      if(d<14)sfx?.('impact',Math.max(.12,.36*(1-d/14)));
+    };
 
     for (let idx = 0; idx < activeCount; idx++) {
       const a = _elig[idx].a;
@@ -742,6 +795,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const prof = a.profile;
       const pack = loaded[a.kind];
       if (!pack || !pack.ready) {
+        cancelFaction(a);a.factionMoving=a.factionRunning=false;
         a.mesh.visible = false;
         a.sh.visible = false;
         hideAquaticRipples(a);
@@ -750,7 +804,26 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
       // Breaking the perimeter during a wind-up must stop that hit,
       // even if the player is still in range on the far side of the fence.
-      if (playerInSafe || (a.kind === 'noire' && pLit)) a.atkT = 0;
+      if (playerInSafe || (a.kind === 'noire' && pLit) ||
+          (prof.friendlyAtRange && (prof.neverAttack||a.kind==='infected_talk'||obsMood==='calm'))) a.atkT = 0;
+      // External dialogue control is a local steering directive, not an
+      // authority to make an unseen human attackable. Stale/mismatched
+      // actor IDs or scripted/non-city contexts have no effect.
+      const contactMode=mapId===2&&!ctx.pursuit&&!ctx.treeLine&&!view&&obsMood!=='calm'&&
+        ctx.strayedContact?.actorId===a.id&&['hold','attack','withdraw','retreat'].includes(ctx.strayedContact.mode)
+        ?ctx.strayedContact.mode:null;
+      const contactSense=prof.friendlyAtRange?evaluateSenses({world:ctx,actor:a,player:playerState,env,
+        lights:ctx.lights,profile:prof,obsediaNotice:obsNotice,lampMode}):null;
+      const factionDirective=factionMap.get(a);
+      const actualHuskThreat=!!(prof.friendlyAtRange&&factionDirective&&!factionDirective.remembered&&factionOf(factionDirective.target)==='husk');
+      const contactWithdraw=contactMode==='withdraw'||contactMode==='retreat';
+      if(prof.friendlyAtRange) {
+        a.contactHostile=a.contactWarning=false;
+        if(a.stun||a.retreat||factionDirective||playerInSafe||obsMood==='calm')clearStrayedWarning(a);
+        // A voluntary refusal directs an uncommitted actor away, but cannot
+        // erase an already-committed ordinary melee swing.
+        if(contactWithdraw&&!a.atkT)a.turned=false;
+      }
 
       // Apply inter-species ecosystem directives (pack rally, light recoil, commotion distraction, anti-camping retreat, separation)
       if (!ctx.treeLine && eco && !prof.presenceOnly && !prof.sightingOnly) {
@@ -902,6 +975,19 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         a.retreat = Math.max(0, a.retreat - dt);
         const r = step(a, a.homeX, a.homeZ, 2.6, dt, ctx, { ...stepOpts, avoidLight: !!prof.avoidLight });
         anim = r > 0.6 ? (prof.moveAnim || 'walk') : 'idle';
+      }
+
+      // ---------- 3b. Ambient city faction interaction (separate from all player attacks) ----------
+      else if (factionMap.has(a)) {
+        const directive=factionMap.get(a);
+        // Contact or retreat during a prior actor's step invalidates stale
+        // directives. No target substitution during a swing.
+        if(directive.target.retreat>0 && directive.mode!=='swing')cancelFaction(a);
+        else anim=stepFaction(a,directive,dt,{world:ctx,safeZones,
+          chooseClip:()=>pickAttack(a,prof),
+          move:(x,z,speed,elapsed=dt)=>step(a,x,z,speed,elapsed,ctx,stepOpts),
+          hit:factionHit,
+          notice:()=>playTellSfx(prof,d)});
       }
 
       // ---------- 4. Glowbub (light-bound; stays stuck to player if pulled where no usable light exists) ----------
@@ -1185,73 +1271,46 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         }
       }
 
-      // ---------- 7. Infected (6 variants: calm/friendly from afar, tell at mid-range, turn ONLY if crowded) ----------
+      // ---------- 7. Human-shaped Strayed; identity remains private ----------
       else if (prof.friendlyAtRange) {
-        if (a.atkT > 0) {
+        if (a.atkT > 0 && !prof.neverAttack && a.kind!=='infected_talk') {
+          a.contactHostile=a.turned=true;
           anim = a.atkClip;
-          advanceSwing(a, prof, dt, ctx, 0.25);
-        } else if (!a.turned) {
-          // Calm survivor disguise until crowded inside crowdDist (or struck)
-          const exposed = clearContact(a,P,ctx);
-          const crowded = d < (prof.crowdDist ?? 3.7) && !playerInSafe && exposed;
-          if (d < 12.5 && exposed) {
-            a.hx = dx; a.hz = dz;
-            if (d < 10.5) doSight(a, prof, ctx);
-            anim = prof.tellAnim || 'special';
-          } else {
-            anim = updatePatrol(a, prof, dt, ctx, stepOpts);
-          }
-          if (crowded) {
-            if (a.mem.alert !== 'notice') {
-              a.mem.alert = 'notice';
-              a.mem.noticeT = prof.tellSec;
-              a.mem.lastX = P.x; a.mem.lastZ = P.z; a.mem.hasLast = true;
-              playTellSfx(prof, d);
-            } else {
-              a.mem.noticeT -= dt;
-              if (a.mem.noticeT <= 0) {
-                a.turned = true;
-                a.mem.warned = true;
-                a.mem.alert = 'chase';
-                if (say && prof.turnMsg) say(prof.turnMsg);
-              }
-            }
-          } else if (a.mem.alert === 'notice') {
-            // Player backed off in time -> stays calm!
-            a.mem.alert = 'idle';
-          }
+          advanceSwing(a, prof, dt, ctx, .25);
         } else {
-          // Turned hostile: runs standard E1 alert ladder, resets disguise once it returns home
-          const sense = evaluateSenses({ world:ctx, actor: a, player: playerState, env, lights: ctx.lights, profile: prof, obsediaNotice: obsNotice, lampMode });
-          const tr = stepAlert(a.mem, sense, prof, dt, {
-            actorX: a.x, actorZ: a.z, homeX: a.homeX, homeZ: a.homeZ,
-            playerX: P.x, playerZ: P.z, safeZones,
-          });
-          if (tr.alert === 'notice') {
-            a.hx = tr.targetX-a.x; a.hz = tr.targetZ-a.z;
-            if (tr.entered) playTellSfx(prof, d);
-            anim = prof.tellAnim || 'special';
-          } else if (tr.alert === 'chase') {
-            a.hx = tr.targetX-a.x; a.hz = tr.targetZ-a.z;
-            if (a.mem.seenNow && d < prof.attackRange && a.cool <= 0 && !playerInSafe && clearContact(a, P, ctx)) {
-              a.hx = dx; a.hz = dz;
-              a.atkClip = pickAttack(a, prof);
-              a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
-            } else if (Math.hypot(tr.targetX-a.x,tr.targetZ-a.z)>1.65) {
-              step(a, tr.targetX, tr.targetZ, prof.chaseSpeed * obsHaste, dt, ctx, stepOpts);
-              anim = prof.chaseAnim || 'walk';
-            }
-          } else if (tr.alert === 'search') {
-            const r = sweep(a,tr,prof,dt,ctx,stepOpts);
-            if (r > 0.6) anim = prof.moveAnim || 'walk';
-            else { a.hx = Math.sin(a.t * 0.9); a.hz = Math.cos(a.t * 0.9); anim = prof.tellAnim || 'idle'; }
-          } else if (tr.alert === 'return') {
-            const r = step(a, a.homeX, a.homeZ, prof.returnSpeed, dt, ctx, stepOpts);
-            anim = r > 0.6 ? 'walk' : 'idle';
-            if (r < 0.8) { a.turned = false; a.mem.alert = 'idle'; }
-          } else {
-            a.turned = false;
-            anim = updatePatrol(a, prof, dt, ctx, stepOpts);
+          a.afflictedMind ??= createAfflictedMind(a.kind,{id:a.id});
+          const sense=contactSense;
+          const mind=stepAfflictedMind(a.afflictedMind,{
+            actor:{x:a.x,z:a.z,homeX:a.homeX,homeZ:a.homeZ,health:a.hp,maxHealth:prof.hp,canWithdraw:true},
+            player:{seen:sense.seen,heard:sense.heard,x:P.x,z:P.z,safe:playerInSafe,
+              attacked:!!a.humanHitPending,threatening:false},
+            contactMode, crowdDist:prof.crowdDist,attackRange:prof.attackRange,tellSec:prof.tellSec,
+            calm:obsMood==='calm'
+          },dt);
+          a.humanHitPending=false;
+          a.turned=!!(mind.hostile&&mind.target==='player');
+          a.contactHostile=a.turned;
+          a.contactWarning=mind.mode==='warn'&&mind.target==='player'&&a.kind!=='infected_talk';
+          if(mind.face){a.hx=mind.face.x-a.x;a.hz=mind.face.z-a.z;}
+          if(a.contactWarning){
+            // A readable existing tell, no explanatory creature label.
+            if(mind.cue)playTellSfx(prof,d);
+            anim=prof.noticeAnim||prof.tellAnim||'idle';
+          }else if(mind.goal){
+            const speed=mind.mode==='withdraw'?Math.max(3.2,prof.returnSpeed):prof.returnSpeed;
+            const r=step(a,mind.goal.x,mind.goal.z,speed,dt,ctx,stepOpts);
+            anim=r>.24?(prof.moveAnim||'walk'):'idle';
+          }else if(a.turned&&sense.seen&&!playerInSafe){
+            if(dt>0&&d<prof.attackRange&&a.cool<=0&&clearContact(a,P,ctx)){
+              a.hx=dx;a.hz=dz;a.atkClip=pickAttack(a,prof);a.atkT=prof.attackDur;a.t=0;anim=a.atkClip;
+            }else if(d>prof.attackRange-.12&&Math.hypot(P.x-a.homeX,P.z-a.homeZ)<prof.softLeash){
+              const target=cooperativeApproach(a,factionActors,playerState,contactEnv)||P;
+              const r=step(a,target.x,target.z,Math.min(3.5,prof.chaseSpeed)*obsHaste,dt,ctx,stepOpts);
+              anim=r>.22?(prof.chaseAnim||prof.moveAnim||'walk'):'idle';
+            }else anim=prof.noticeAnim||'idle';
+          }else{
+            a.turned=false;
+            anim=mind.anim??updatePatrol(a,prof,dt,ctx,stepOpts);
           }
         }
       }
@@ -1372,9 +1431,22 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         }
       }
 
+      const factionVelocity=Math.hypot(a.x-fromX,a.z-fromZ)/Math.max(.001,dt);
+      a.factionMoving=factionVelocity>.12;a.factionRunning=factionVelocity>2.7;
       if (a.motion && !a.resting) a.motion.beat = null;
       a.mesh.visible = vis;
       a.sh.visible = vis && showShadow;
+      if(prof.friendlyAtRange&&contactSense&&mapId===2&&!view&&!ctx.pursuit&&!ctx.treeLine) {
+        const visible=vis&&clearContact(P,a,ctx);
+        const roleEligible=a.kind==='infected_trick'||a.kind==='infected_talk';
+        const eligible=roleEligible&&visible&&contactSense.seen&&!playerInSafe&&obsMood!=='calm'&&
+          !a.stun&&!a.retreat&&!actualHuskThreat&&!factionDirective&&!a.contactHostile&&!a.contactWarning&&!a.atkT&&a.afflictedMind?.mode!=='withdraw';
+        contactCandidates.push({actorId:a.id,kind:a.kind,x:a.x,z:a.z,hx:a.hx,hz:a.hz,
+          visible,seenPlayer:contactSense.seen&&visible,heardPlayer:contactSense.heard,
+          actualHuskThreat,eligible,contactHostile:!!a.contactHostile,
+          contactWarning:!!a.contactWarning,attacking:!!a.atkT,stunned:!!a.stun,
+          withdrawing:a.afflictedMind?.mode==='withdraw'||factionDirective?.mode==='withdraw'});
+      }
       if (!vis) continue;
 
       const clipKey = resolveClip(a.kind, anim);
@@ -1404,9 +1476,10 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       if(a.specialMove?.kind==='desperate'&&clipKey==='attack_primary')fi=Math.min(row.length-1,Math.floor((1-a.specialMove.left/DESPERATION.slice)*row.length));
       if (a.jaw) a.jaw.visible = false;
       if (a.kind === 'jawie' && clipKey.startsWith('attack')) {
-        const elapsed = prof.attackDur - a.atkT;
+        const left=a.factionSwing?.left??a.atkT;
+        const elapsed = prof.attackDur - left;
         fi = Math.min(row.length-1,Math.floor(elapsed / prof.attackDur * row.length));
-        const extension = Math.max(0,Math.min(1,(elapsed-.32)/.26,a.atkT/.21));
+        const extension = Math.max(0,Math.min(1,(elapsed-.32)/.26,left/.21));
         if (extension > 0) details.jaw(a,dIdx,fi,extension);
       }
       const tex = row[fi];
@@ -1487,6 +1560,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   function hitMsg(kind, hasCrowbar) {
     if (activeMap === pursuitKey) return 'Keep moving. Head for the trees!';
     const p = ENEMY_PROFILES[kind];
+    // Talk is never an attacker; defensive stale state must not describe
+    // a hit that cannot occur. Human predator copy only plays on contact.
+    if(kind==='infected_talk')return 'Step back and give them room.';
     if (p && p.hitMsg && kind !== 'skoth') return p.hitMsg;
     return hasCrowbar
       ? 'It lunges — press Space to swing the crowbar!'
@@ -1504,6 +1580,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     hitMsg,
     get blackout() { return blackout; },
     get actors() { return list; },
+    get contactCandidates(){return contactCandidates;},
     get loadedKinds() { return Object.keys(loaded); },
     get activeMap() { return activeMap; },
   };

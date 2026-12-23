@@ -1,5 +1,67 @@
 # Current handoff — experiment/area
 
+
+## Post-checkpoint local work — 23 December 2026
+
+**Published gameplay base is still `8904dca` on `experiment/area`.** This checkout may contain unpushed changes. Nothing below implies a release or modification to main / feature/env-bundle. Nexus Engine remains standalone and excluded.
+
+| Workstream | Local state | Acceptance still needed |
+| --- | --- | --- |
+| Renderer and native materials | Bounded depth focus, local practical-light occlusion and contact-shadow refinement; richer station surface detail and higher material sampling; eight native-material prop variants. | Author review of actual views, remaining Blender props and real GPU/device motion. City contact and directional shadows, physical lamp proxies and a shared caster/receiver contract implemented; cross-map and night readability remain acceptance work. |
+| Chapter 1 story | Four-critic debate and expanded screenplay delivered for separate author review; original route already exists in published code. Expanded screenplay is not yet implemented. | Normal-speed fresh player run(s), save interruption/reload, all optional paths, final investigation; author approval and eventual implementation of expanded screenplay. |
+| Ambient city encounters | Revised dialogue bank and optional encounter templates exist; prior defensive-behavior prototype superseded by new author direction. Initial real-time doorway/ordinary contact slice implemented. Actual staged browser play verified optional dialogue, refusal, attack warning and strike, and nonviolent withdrawal. | Larger encounter bank, actual reload, varied group encounters, visual approval and full hardware acceptance remain. |
+| Contact reflection | Private Contacts and safe manual ThinkThunk implemented. Actual staged browser entry and private Save thought verified, keeping WNCORE unchanged; progression/evidence gates unit-tested. | Real varied encounter progression, repeated loads, device accessibility and narrative pacing remain acceptance work. |
+
+### Candidate-specific validation
+
+- Visual-only snapshot **1,002 / 1,002 Node** checks; staged actual station/checkpoint, Silvan, rainy city, and depot views; no missing assets or browser errors. Earlier HD-2D captures were matched in scene position/time/weather but were not complete movement or hardware tests.
+- Old creature + visual snapshot **1,023 / 1,023 Node** checks; old prototype used staged actual actor-to-actor contact. It is superseded, so this is not a claim about current integrated behavior.
+- Four-critic chapter review spent 40+ wall-clock minutes, including two fresh-save browser attempts. The later run reached four initial station clues and terminal return but did not reach the first HQ call or finale. Subsequent story beats were source-reviewed only.
+- Current integrated snapshot **1,073 / 1,073 Node** checks and **4 / 4 Python** offline launcher checks; staged live contact/shelter test, city shadows/lamp captures. No complete chapter or hardware performance claim.
+- Each changed candidate must be retested; track measured results separately. No final Chapter 1, phone/PC FPS, narrative completion or full environment-matrix claim.
+
+### Documentation assets
+The README's five JPEGs under `docs/screenshots/chapter1-*.jpg` are actual reviewed game-renderer captures from the 23 December checkpoint review, restored from the earlier documentation package. They are not source sprite previews, AI images or the latest local build's verified timeline. Internal story and enemy-design drafts are not included in the public gameplay README.
+
+---
+
+## Latest reviewed gameplay checkpoint — 8904dca (2026-12-23)
+
+**Experimental only.** GitHub branch experiment/area currently contains the approved 70-file game update. Never transfer this work to main or feature/env-bundle. The new standalone Nexus Engine is excluded and is not part of this game runtime.
+
+**Chapter 1 implementation:** the complete authored progression exists from the helicopter arrival through the final local-channel receiver/sign-in investigation. This is a playable experimental build, not final release acceptance. The island survey is intentionally ongoing, the operators' fate remains unexplained, and Chapter 1.1 remains a proposal.
+
+### Implemented in this checkpoint
+
+| System | Current behavior |
+| --- | --- |
+| Narrative/commission | 010 is a trained field surveyor sent by the Logbook Drifters to assess whether survivors could be relocated. WNCORE's technicians and the missing shift are separate from the original commission. |
+| ThinkThunk | Station-perimeter and city-return phases; evidence, private recollections and tentative outgoing assessment separated; save-safe drafts and explicit submission. |
+| WNCORE/guide | Knowledge limited to transmitted and read evidence, live return calls, city marker corrections, final receiver/sign-in gate. |
+| Logbook/assignment | Concise skimmable summaries and independent trackable known assignments; required story lead overrides during pursuit and return. |
+| Access and companions | Find rope in utility shed and secure cliff anchor; preserved legacy city access. Optional meal prompts for Bimo and Shu. |
+| Presentation | Frameless keepsake inspection, floating handwritten ThinkThunk, first-use tutorials, keyboard traversal and 100–150% isometric world zoom. |
+| Chart | Native overhead environmental render, approximate region spacing, extended cliff face, transparent controls, cloud veil; speculative road overlays removed. |
+| Atmosphere/city | Shared daytime exposure/lighting refinement, coast wave direction, valley mist, rain onset and shelter warning, city visual clearance and tin-size correction. |
+
+### Verification
+
+- Fresh full Node suite: **972 passed / 0 failed / 0 skipped**. Offline launcher Python suite: **4 passed**. Git diff check clean. Verified published content has the same tree as the reviewed local game files.
+- Actual browser/system checks were staged in multiple individual views and interactions. Do not represent these as a continuous normal-speed end-to-end run or a hardware FPS benchmark.
+- Current hardware/browser-matrix tools require JavaScript Playwright and Chromium; the last full matrix was not rerun on this published tree.
+
+### Next acceptance steps (in order)
+
+1. Complete a fresh-save, uninterrupted Chapter 1 playthrough at normal speed; separately exercise interruption/reload and older saves. Record actual dialogue/scene timing, marker clarity, optional decisions, backtracking and blockers.
+2. Review story, environmental evidence and player agency with the author. Keep the missing-operator, map-size, city and local-channel mysteries unresolved; do not implement Chapter 1.1 yet.
+3. Approve sprite art direction and visual consistency; test small trees, birds/shadows, actual city props, water/mist/rain and indoor/outdoor lighting. No generated map imagery.
+4. Test PC and Android touch devices, sustained performance and repeated travel/memory, controls, reduced motion, saves and audio mix.
+5. Update experimental build and verification documentation on the approved release candidate. Do not promise a finished game merely because automated tests pass.
+
+See [changelog](CHANGELOG.md), [Chapter 1 progression](docs/CHAPTER_ONE_PROGRESSION.md), [assignments](docs/ASSIGNMENT_TRACKING.md), [ThinkThunk](docs/THINKTHUNK_NARRATIVE.md), [field chart](docs/CHART_ATLAS_ART.md) and [offline launch](docs/EXPERIMENT_OFFLINE.md). The sections below are earlier checkpoints, not the latest work list.
+
+---
+
 ## Experimental renderer migration to locally vendored Three.js r187
 
 This checkpoint is for experimentation only; never transfer changes to main or feature/env-bundle. The active browser entry now loads the matching r187 WebGL runtime and glTF loader from `lib/three-r187/`, with a pinned import map and no runtime engine CDN. WebGL2 is required. The numerical RGB and artistic light falloff are intentionally retained while testing the engine change. See [migration notes](docs/EXPERIMENT_THREE_R187.md). Chapter 1 gameplay, story cues, and save format are unchanged.

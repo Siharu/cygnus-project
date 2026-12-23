@@ -6,11 +6,11 @@
 import { CITY_INTERIORS,CITY_LOCATION_DEFS,CITY_RELAY_TEXTURES } from './city_interiors.js';
 import {CITY_UNDERGROUND_ID,CITY_UNDERGROUND_ROOM} from './city_underground.js';
 import { BASE_INTERIORS, BASE_LOCATION_DEFS, BASE_RELAY_TEXTURES } from './base_interiors_layout.js';
-import { FURN_DEFS } from './furniture.js';
+import { FURN_DEFS, furnitureFolder } from './furniture.js';
 import { LAYOUT } from './interior_layout.js';
 export const RESTYLED_SHELLS=new Set([...['school','hospital','army','camp'].flatMap(k=>['wall','window','floor'].map(t=>k+'_'+t)),'mess_table']);
 export const interiorTextureVariant=it=>!it.prop&&RESTYLED_SHELLS.has(it.k)?Math.abs(Math.round((it.x??0)*13+(it.z??0)*17))%2:null;
-export const hubAssetPath=(key,prop=false,variant=null)=>variant!==null&&RESTYLED_SHELLS.has(key)?('assets/game/interior_restyle/'+key+'_'+variant+'.webp'):'assets/game/'+(prop?'props/':FURN_DEFS[key]?'furniture/':(Object.hasOwn(BASE_LOCATION_DEFS,key)||Object.hasOwn(CITY_LOCATION_DEFS,key))?'locations/sprites/':(BASE_RELAY_TEXTURES.includes(key)||CITY_RELAY_TEXTURES.includes(key))?'interior/':'interior_hub/')+key+'.png';
+export const hubAssetPath=(key,prop=false,variant=null)=>variant!==null&&RESTYLED_SHELLS.has(key)?('assets/game/interior_restyle/'+key+'_'+variant+'.webp'):'assets/game/'+(prop?'props/':FURN_DEFS[key]?furnitureFolder(key):(Object.hasOwn(BASE_LOCATION_DEFS,key)||Object.hasOwn(CITY_LOCATION_DEFS,key))?'locations/sprites/':(BASE_RELAY_TEXTURES.includes(key)||CITY_RELAY_TEXTURES.includes(key))?'interior/':'interior_hub/')+key+'.png';
 export const HUB = {
  DEFS: {
   ...BASE_LOCATION_DEFS,

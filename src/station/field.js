@@ -13,6 +13,7 @@
 // for the ground, and the four-frame grass_* strips for the animated grass. Foliage sways with the same vertex wind
 // the overlook uses; the grass also steps through its wind frames.
 import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
+import {terrainAtlasCanvas,setTerrainFilters} from './terrain_pixels.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { createWet, WET_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
@@ -70,8 +71,8 @@ export async function buildField({ T, sc, IM, ren }, progress = () => {}) {
   const moonS = createMoonShadow(T, [-.5, .6, -.54]), casters = [];
 
   // ---------- ground: grass tiles, soil patches, a worn path that grows plainer toward the trees ----------
-  const gcv = canvas(1024, 1024, g => { for (let i = 0; i < 4; i++) g.drawImage(img['tile_grass' + i], (i % 2) * 512, (i >> 1) * 512, 512, 512); });
-  const gtex = new T.Texture(gcv); gtex.wrapS = gtex.wrapT = T.RepeatWrapping; gtex.magFilter = T.LinearFilter; gtex.minFilter = T.LinearMipmapLinearFilter;
+  const gcv = terrainAtlasCanvas(img,'grass');
+  const gtex = new T.Texture(gcv); gtex.wrapS = gtex.wrapT = T.RepeatWrapping; setTerrainFilters(T,gtex);
   gtex.anisotropy = ren ? Math.min(8, ren.capabilities.getMaxAnisotropy()) : 1; gtex.needsUpdate = true;
   const land = new T.PlaneGeometry(700, 560, 175, 140).rotateX(-Math.PI / 2).translate(0, 0, -140);
   { const p = land.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, hill(p.getX(i), p.getZ(i))); }

@@ -6,6 +6,9 @@
 //    lit station windows/doors, swelling organically in mist and heavy rain (W.scatter).
 // 3. Wind-reactive lamp flicker + wet ground bounce boost.
 
+import {makeCityPoolMask} from './city_light_occlusion.js';
+import {practicalRadius,stationPoolOpacity} from './practical_lights.js';
+
 const U = 10, WORLD = 98, HALF = 49;
 const A0 = .12, AMP = .5, PERIOD = 720;
 const SHADOW = '5,8,18'; // deep indigo-violet shadow ink (ART_DIRECTION.md: never neutral grey)
@@ -123,6 +126,9 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     // Soft warm ground light pool (X-Z plane after rotateX(-PI/2): scale X and Z!)
     const pool = new T.Mesh(poolGeo, new T.MeshBasicMaterial({ map: poolTex, color: l.c, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false }));
     const ps = (l.cone ? 8.8 : 6.6) * Math.sqrt(I);
+    if(l.occlusion)pool.material.alphaMap=makeCityPoolMask(T,l.occlusion,ps,l.x,l.z);
+    // Keep physical lamps local as well. R remains the authored gameplay range.
+    if(l.pl)l.pl.distance=practicalRadius(l);
     pool.position.set(l.x, .03, l.z); pool.scale.set(ps, 1, ps); pool.renderOrder = -96; pool.frustumCulled = false; grp.add(pool);
     lamps.push({ l, halo, cone, isStreet: !!l.cone, pool, size, ps, I });
   }
@@ -168,7 +174,7 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
     for (let i = 0; i < LT.length; i++) {
       const l = LT[i], fk = 1 + (.045 * Math.sin(t * 6.1 + i * 1.7) + .03 * Math.sin(t * 15.3 + i * 2.9)) * wf + (Math.random() < .0025 ? -.2 : 0);
       l.fm = (l.fm || 1) + (fk - (l.fm || 1)) * .5;
-      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * l.fm * moodBoost * lampK;
+      if (l.pl && !l.dyn) l.pl.intensity = (l.i0 || 1) * (l.occlusion?1.25:1) * l.fm * moodBoost * lampK;
     }
     if (e.ground) { const k = 1 - .06 * W.wet; e.ground.material.roughness = 1 - .34 * W.wet; e.ground.material.color.setRGB(k * .99, k, k * 1.03); }
     if (e.outer) { const k = 1 - .08 * W.wet; e.outer.material.color.setRGB(.96 * k, .98 * k, 1.00 * k); }
@@ -184,9 +190,9 @@ export function createLighting({ T, sc, SH, LT, glowTex, beaconPos, dl }) {
         q.cone.material.opacity = Math.min(.095, baseOp * (.65 + .95 * sc2 + .15 * cld) * f) * lampK;
       }
       // Keep a dark interval between street lights, even in heavy rain.
-      const pMul = (q.isStreet ? .82 : 1) + .06 * W.wet + .04 * sc2;
+      const pMul = q.l.occlusion?1:(q.isStreet ? .82 : 1) + .06 * W.wet + .04 * sc2;
       q.pool.scale.set(q.ps * pMul, 1, q.ps * pMul);
-      q.pool.material.opacity = Math.min(.19, ((q.isStreet ? .115 : .075) + .035 * W.wet + .025 * sc2 + .015 * cld) * sq * f) * lampK;
+      q.pool.material.opacity = stationPoolOpacity(q.isStreet,q.I,f,W.wet,sc2,cld,lampK);
     }
     bHalo.material.opacity = (e.bOn ? .14 : .014) * (.50 + .85 * sc2) * (.42 + .58 * lampK);
     bHalo.scale.setScalar(11.5 * (1 + .22 * sc2) * (e.bOn ? 1 : .6));

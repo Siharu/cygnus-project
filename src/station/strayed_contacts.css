@@ -1,0 +1,23 @@
+/* Nonmodal world subtitles. Empty space never intercepts movement/touch.
+   Keep the silhouette and Drifter visible around the centre of the view. */
+#ambient-contact{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(620px,calc(100vw - 24px));z-index:6;pointer-events:none;color:#e5d9bd;font:var(--hud-fs,14px)/1.35 Pix,monospace;text-shadow:0 2px 2px #000;box-sizing:border-box}
+#ambient-contact[hidden]{display:none!important}
+.ambient-contact-speech{background:linear-gradient(90deg,transparent,#101519e6 10%,#101519e6 90%,transparent);padding:5px 16px;text-align:center}
+.ambient-contact-who{display:block;color:#baa478;font:10px/1.2 Silk,monospace;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.ambient-contact-line{display:block;overflow-wrap:anywhere}
+.ambient-contact-options{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:3px 4px}
+.ambient-contact-choice{pointer-events:auto;touch-action:manipulation;background:#151b20f0;border:1px solid #84775f;border-radius:2px;color:#dfd4bb;font:var(--hud-fs,14px)/1.3 Pix,monospace;text-align:left;padding:6px 9px;min-height:42px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+.ambient-contact-choice:hover,.ambient-contact-choice:focus-visible{outline:2px solid #e1c681;outline-offset:1px;color:#fff3d9}
+.ambient-contact-choice kbd{font:10px/1.2 Silk,monospace;padding:3px 4px;margin-right:6px;background:#211d14;border:1px solid #9b8050;color:#ead29a;vertical-align:1px}
+@media (pointer:coarse){
+ #ambient-contact{bottom:max(62px,calc(env(safe-area-inset-bottom) + 56px));width:min(390px,calc(100vw - 20px))}
+ .ambient-contact-choice{min-height:44px;min-width:44px}
+ .ambient-contact-choice kbd{display:none}
+}
+@media (max-height:430px) and (pointer:coarse){
+ /* Leave at least 70px of each touch side free for world gestures. */
+ #ambient-contact{bottom:max(8px,env(safe-area-inset-bottom));width:min(540px,calc(100vw - 140px));font-size:min(var(--hud-fs,12px),12px)}
+ .ambient-contact-speech{padding:4px 8px}
+ .ambient-contact-options{gap:3px;padding:2px}
+ .ambient-contact-choice{font-size:min(var(--hud-fs,12px),12px);padding:4px 7px;min-height:44px}
+}

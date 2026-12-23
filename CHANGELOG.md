@@ -2,6 +2,59 @@
 
 Notable changes to the **A Different Sky** field build, newest first.
 
+## Unreleased · Post-checkpoint experimental work (local review)
+
+**Base:** published [8904dca](https://github.com/Siharu/cygnus-project/commit/8904dca61a2d640b0ffd6757247fa01e4aeef98f), `experiment/area` only. These are local candidates and design records, not published changes. Separate full-chapter, art and device acceptance remain in progress.
+
+### Visuals — reviewed local candidate
+- Added player-centered, bounded depth focus and local practical-light footprint/occlusion handling. The existing native art remains intact; no AI map imagery or global screen pixelation. Accessibility and Low graphics retain appropriate bypasses.
+- Reworked relay-station soil/grass/gravel presentation to restore fine native pixels, distinct materials, localized leaf/gravel deposits and wear. Raised outdoor native material sampling density; preserved actual walking geometry, narrative tracks, paving joints and original assets. This supersedes the rejected, overly soft station candidate.
+- Reworked material rendering of eight selected Blender-origin props using native wood/metal/fabric reference samples without changing source PNGs, alpha, anchors, dimensions or collisions. Remaining props and full artist approval are still pending.
+- Refined contact shadow rendering and clear-weather mist. Replaced fixed-direction city footprint casts with actual moving sun/moon silhouettes and baked contact aprons. A shared caster/receiver contract handles real meshes, art cards and compact physical pole proxies; raised surfaces can receive projected shadows. Low-tier and map-specific terrain fallbacks remain intact.
+
+### Story and encounters — controlled local implementation
+- Four-critic Chapter 1 review, exact dialogue/beat audit and expanded four-act screenplay delivered for author review. The expanded script is not implemented. The full normal-speed Chapter 1 route remains acceptance work.
+- Revised human-shaped city contact behavior and local creature interactions. Added an optional, real-time encounter at an existing corner shop doorway and nearby contact variations; dialogue uses actual local sight/hearing, remains skippable, and cannot cause automatic story progression or damage. Actor identity is unverified. The larger dialogue and encounter bank remains author-review material.
+- Added neutral private Logbook Contacts and manually invoked ThinkThunk in a safe shelter. Record actually heard/witnessed observations; experienced fieldwork can condense repeated practical cautions without inferring identity or removing player choices. No automatic transmission and unchanged mandatory WNCORE report flow.
+
+### Verification provenance
+- Visual-only review candidate: 1,002 Node tests passed, with staged actual renderer views of the station, Silvan, rainy city and depot. A separate combined snapshot including an older behavior prototype passed 1,023 tests before that prototype was superseded. These are historical candidate-specific totals. Integrated candidate suite: 1,073 Node checks and four offline launcher tests passed; exact local visual and contact captures are staged diagnostic scenarios.
+- Actual local encounters were tested via normal keyboard and dialogue input after staged prerequisite unlocks. Refusal, warning/strike, withdrawal and private shelter review were observed. Full fresh Chapter 1, all possible encounters, complete save-reload and real hardware acceptance remain open. Earlier five-view comparison and two fresh-save partial story reviews were genuine browser work, not an uninterrupted Chapter 1 completion or a mobile/desktop hardware benchmark.
+- Updated README to show only actual gameplay, not asset contact sheets. No changes to Nexus Engine, protected branches or public release.
+
+---
+
+## 2026-12-23 · Chapter 1 experimental playtest
+
+Gameplay checkpoint: [8904dca](https://github.com/Siharu/cygnus-project/commit/8904dca61a2d640b0ffd6757247fa01e4aeef98f), on **experiment/area** only. The prior checkpoint **cce6c95** already included Deepwood ecology and the Chapter 1 call-and-return revision. This is a review build, not the finished Chapter 1 release; title version remains 0.0.1.
+
+### Narrative, WNCORE and fieldwork
+- Introduce 010's original Logbook Drifters commission: survey the island for possible safe survivor relocation. Separate the commission from WNCORE's relay duties and missing-shift investigation. Completion of a report does not certify safety or resolve an anomaly.
+- Add two evidence-gated **ThinkThunk** scenes (station perimeter and city return). The player recalls observations and consciously selects a tentative interpretation; saved drafts can be resumed. Outgoing reports distinguish observations, attachments and assessments.
+- The relay handover and return calls preserve prior transmitted evidence, skyline-only sightings, optional discoveries and the one-time quiet reaction to Erina's reply. The final receiver/sign-in investigation remains the chapter completion gate. Chapter 1.1 is not implemented.
+- Add a selectable Logbook assignment tracker with compact summaries and distinct progress state. Urgent pursuit and return-report leads take priority; tracking itself grants no access or evidence.
+- The cliff descent requires finding rope in the utility shed and tying it to the anchor. Earlier city saves retain their established access. Correct the ridge objective/marker after the city has been reached.
+- Add an optional initial meal reminder and separate reserved rations for Bimo and Shu. Keep the later companion-care beat and the independent survival inventory.
+
+### Presentation and navigation
+- Replace large keepsake and inspection frames with a simpler object and handwritten detail presentation.
+- ThinkThunk uses floating handwritten thoughts and a focused live scene, avoiding large opaque top/bottom bars; teach thought selection and conclusion choice once.
+- The environmental field chart uses native game artwork and placement data, not AI-created map imagery. It has a wider schematic southbound route, larger cliff escarpment, transparent controls and seamless cloud concealment of unsurveyed terrain. Synthetic road extensions were removed; the original observed road remains.
+- Add isometric world zoom (100–150%) under Display settings, persist the preference and retain independent chart zoom, HUD and perspective framing. Improve settings keyboard traversal and first-use guide hints.
+- Keep the original authored game art direction. Adjust city building/prop clearances and tin scale; do not expose undiscovered locations.
+
+### Atmosphere and environment
+- Balance shared daytime lighting so clear-weather ground and sprites do not inherit an unwanted dark filter; preserve indoor and nighttime differentiation.
+- Correct coastal water movement relative to the shoreline, refine valley mist, and add a staged light-rain onset with Drifter's look-up/shelter warning.
+- The existing experimental Deepwood ecology includes native foliage, branching trees, spreading apple crowns, birds and local shadows; visual approval of newer sprite art still awaits the author's art brief.
+
+### Verification and remaining review
+- **972/972** game Node tests and **4/4** offline launcher tests passed at the published gameplay checkpoint. The committed game tree contains 70 reviewed gameplay, test and documentation files.
+- Actual renderer test captures and staged gameplay checks cover individual systems. Full normal-speed Chapter 1 and older-save runs, sustained physical desktop/mobile performance, final art/audio review and the full environment matrix are still acceptance work.
+- The separately developed Nexus Engine is intentionally excluded from this game checkpoint, and is not wired into Cygnus. Neither main nor feature/env-bundle was changed.
+
+---
+
 ## Unreleased • Chapter 1 continuity
 
 - The station survey and city report now use the same live receiver as the first WNCORE call. Resume interrupted calls at the terminal. Interact advances a single line and leaves multiple replies for the player to choose.

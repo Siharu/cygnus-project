@@ -6,9 +6,9 @@ import { MAP_ENV } from '../src/env/maps_env.js';
 import { moisture } from '../src/env/moisture.js';
 import { buildEmbankment, OX, OZ, channelX, channelW, channelHalfWidth, channelShoreDistance, groundY, CHANNEL_WATER_Y } from '../src/station/embankment.js';
 
-// Only the directional canopy's CanvasTexture needs a canvas; the mesh and
-// reflection checks below exercise real Three.js geometry in Node.
-if(typeof document==='undefined')globalThis.document={createElement:()=>({width:1,height:1,getContext(){return {setTransform(){},clearRect(){},drawImage(){},fillRect(){},strokeRect(){},fillText(){},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}}})};
+// The terrain albedo and directional canopy CanvasTextures need a canvas;
+// the mesh and reflection checks below exercise real Three.js geometry in Node.
+if(typeof document==='undefined')globalThis.document={createElement:()=>({width:1,height:1,getContext(){return {setTransform(){},clearRect(){},drawImage(){},fillRect(){},strokeRect(){},fillText(){},getImageData:(x,y,w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}}})};
 const IM = Object.fromEntries(Object.entries(META).map(([k,m]) => [k,{width:m.w,height:m.h}]));
 IM.tile_soil0={width:300,height:300};
 
@@ -39,7 +39,13 @@ test('experimental extension builds with the real Three.js r187 mesh and existin
     const p=o.geometry.attributes.position;
     assert.ok(p.count>0);
     assert.ok(p.array.every(Number.isFinite));
-    if(o.material.fragmentShader?.includes('vec3 mineralGround')) assert.ok(o.material.uniforms.uSoil.value.isTexture);
+    if(o.material.fragmentShader?.includes('vec3 mineralGround')) {
+      const soil=o.material.uniforms.uSoil.value;
+      assert.ok(soil.isTexture);
+      assert.equal(soil.image.width,80);assert.equal(soil.image.height,80);
+      assert.equal(soil.magFilter,T.NearestFilter);
+      assert.equal(soil.minFilter,T.LinearMipmapLinearFilter);
+    }
     if(o.material.fragmentShader?.includes('float fres=pow')) {
       water++;
       assert.ok(o.material.uniforms.uMirror.value.isTexture);

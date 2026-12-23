@@ -1,3 +1,4 @@
+import {tagStaticShadow} from '../env/shadow_casters.js';
 // The old cottage painting doubles as an atlas. UV landmarks are in its
 // original 333 x 237 pixels. Local +Z is the front, +X the barrel shelter.
 export function buildCottage(T, building, glass) {
@@ -80,6 +81,6 @@ export function buildCottage(T, building, glass) {
   glass(mat);
   const mesh=new T.Mesh(geo,mat);
   mesh.position.copy(building.s.position);
-  mesh.name='Operator cottage';
+  mesh.name='Operator cottage';tagStaticShadow(mesh,{range:43,extent:10});building.s.shadowModel=mesh;
   return mesh;
 }

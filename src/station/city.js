@@ -23,11 +23,15 @@ import { bakeRoofs, showRoofs } from '../env/roof_height.js';
 import { loadModularArchitecture, resolveModularType, buildUtilityWires, cityBuildingFootprint } from './city_modular.js';
 import {createCityPropWraps,WRAPPED_CITY_PROPS,wrappedPropRadius} from './city_prop_wrap.js';
 import {invalidateStaticShadows} from '../env/object_shadows.js';
+import {paintCityContact} from './city_ground_shadows.js';
+import {slenderLampShadowProxy} from '../env/shadow_casters.js';
 import {citySearchPoint} from './story/city_search.js';
 import {buildCityCollapse} from './city_underground.js';
 import {bakeCityLight,makeCityPoolMask} from './city_light_occlusion.js';
+import {createCityFacadeLighting,cityPracticalPower,spriteReceivesPractical} from './practical_lights.js';
 import {CITY_INTERIOR_DOORS} from './city_interiors.js';
-import {softGroundTile} from './soft_ground.js';
+import {softGroundTile,detailedSoilTile} from './soft_ground.js';
+import {drawTerrainTile,terrainTileSource,setTerrainFilters} from './terrain_pixels.js';
 import {treeFitsLots,lampFitsLots,nearestClearSite} from './city_clearance.js';
 
 const OX = 0, OZ = 1000;            // far from the station (0,0) and Silvan (1000,0)
@@ -77,6 +81,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const spr0 = SPR.length, lt0 = LT.length;
   const grp = new T.Group(); grp.visible = false; sc.add(grp);   // ground and light effects
   const architecture = new T.Group(); architecture.visible = false; sc.add(architecture);
+  const facadeLighting=createCityFacadeLighting(T);
   const makePropWrap=createCityPropWraps(T,wrapSources);
   const flares = [];
   const shadows = [], windows = [], lightOccluders=[];
@@ -142,6 +147,7 @@ export async function buildCity(ctx, progress = () => {}) {
       if (mesh) {
         if (reverse) mesh.rotation.y += Math.PI;
         architecture.add(mesh);
+        for(const m of [].concat(mesh.material))facadeLighting.install(m);
         const sign = reverse ? -1 : 1;
         lightX = x + (alongX ? sign * (a/2 + 1) : 0);
         lightZ = z + (alongX ? 0 : sign * (b/2 + 1));
@@ -324,6 +330,7 @@ export async function buildCity(ctx, progress = () => {}) {
   };
   // An upright plane running from the post (on x, z) towards (dx, dz). The art is drawn with its arm level across
   // the screen; laid out like this the post stays vertical and the arm follows the isometric ground axis.
+  const lampShadowGeometry={};
   function lampPost(x, z, dx, dz) {
     const { m, unit, w, h } = dims('p59'), foot = warped('p59', .76, .96), top = warped('p59', .26, .1);
     const at = (u, v) => [(foot[0] - u) * w / .7071, (foot[1] - v) * h / .8165];   // distance along the arm, height
@@ -335,9 +342,12 @@ export async function buildCity(ctx, progress = () => {}) {
     const mat = new T.MeshBasicMaterial({ map: tex('p59'), alphaTest: .4, side: T.DoubleSide, fog: true });
     const s = new T.Mesh(g, mat); s.position.set(OX + x, 0, OZ + z); s.frustumCulled = false;
     const right = dx - dz > 0;                                  // does the arm run to the right on screen?
-    s.userData = { x: OX + x, z: OZ + z, w, h, c: 1 - foot[1], ax: right ? 1 - foot[0] : foot[0], mat, key: 'city_p59' };
+    s.userData = { x: OX + x, z: OZ + z, w, h, c: 1 - foot[1], ax: right ? 1 - foot[0] : foot[0], mat, key: 'city_p59',
+      worldAlignedShadow:true,groundShadowWeight:1 }; // actual alpha-cut plane, not a unit-size billboard
+    shadows.push({x,z,rx:.32,rz:.32,ht:h,lampFoot:true});
     sc.add(s); SPR.push(s); fadeable(s);
     const [t, y] = at(...top);
+    s.shadowProxy=slenderLampShadowProxy(T,{dx,dz,reach:t,height:y},lampShadowGeometry);
     return { x: x + dx * t, z: z + dz * t, y };                 // where the lamp head hangs
   }
   const lamps = [];
@@ -405,14 +415,14 @@ export async function buildCity(ctx, progress = () => {}) {
       }
   };
   const px = v => v * PPU;                         // the canvas is translated so that px(world) lands in place
-  const soilTiles=Array.from({length:4},(_,v)=>softGroundTile(IM,v,'soil',192)),sandTiles=Array.from({length:4},(_,v)=>softGroundTile(IM,v,'sand',192));
+  const soilTiles=Array.from({length:4},(_,v)=>detailedSoilTile(IM,v,192)),sandTiles=Array.from({length:4},(_,v)=>softGroundTile(IM,v,'sand',192));
   function tiles(m, x0, z0, x1, z1) {              // 7-unit tiles on one shared grid, clipped to the rectangle
     paint(x0, z0, x1, z1, (g, cx, cz) => {
       const ax = Math.max(x0, cx), az = Math.max(z0, cz), bx = Math.min(x1, cx + CHUNK), bz = Math.min(z1, cz + CHUNK); if (bx <= ax || bz <= az) return;
       g.save(); g.beginPath(); g.rect(px(ax), px(az), px(bx - ax), px(bz - az)); g.clip();
       for (let z = Math.floor(az / CELL); z * CELL < bz; z++) for (let x = Math.floor(ax / CELL); x * CELL < bx; x++) {
         const v = (x * 7 + z * 13 + (x * z & 3)) & 3;
-        g.drawImage(m==='soil'?soilTiles[v]:m==='sand'?sandTiles[v]:IM['tile_' + m + v], px(x * CELL), px(z * CELL), px(CELL) + 1, px(CELL) + 1);
+        drawTerrainTile(g,m==='soil'?soilTiles[v]:m==='sand'?sandTiles[v]:IM['tile_' + m + v],m,px(x*CELL),px(z*CELL),px(CELL)+1,px(CELL)+1);
       }
       g.restore();
     });
@@ -492,7 +502,7 @@ export async function buildCity(ctx, progress = () => {}) {
   }
   // the way in from the north: leaf litter and soil under the trees, a worn trail, then broken road and paving
   const grass = (x0, z0, x1, z1) => paint(x0, z0, x1, z1, (g, cx, cz) => { g.save(); g.beginPath(); g.rect(px(x0), px(z0), px(x1 - x0), px(z1 - z0)); g.clip();
-    for (let z = Math.floor(Math.max(z0, cz) / CELL); z * CELL < Math.min(z1, cz + CHUNK); z++) for (let x = Math.floor(Math.max(x0, cx) / CELL); x * CELL < Math.min(x1, cx + CHUNK); x++) g.drawImage(IM['tile_grass' + ((x * 7 + z * 13) & 3)], px(x * CELL), px(z * CELL), px(CELL) + 1, px(CELL) + 1);
+    for (let z = Math.floor(Math.max(z0, cz) / CELL); z * CELL < Math.min(z1, cz + CHUNK); z++) for (let x = Math.floor(Math.max(x0, cx) / CELL); x * CELL < Math.min(x1, cx + CHUNK); x++) drawTerrainTile(g,IM['tile_grass' + ((x * 7 + z * 13) & 3)],'grass',px(x*CELL),px(z*CELL),px(CELL)+1,px(CELL)+1);
     g.restore(); });
   grass(GX0, GZ0, GX1, -214);
   for (let i = 0; i < 700; i++) { const z = rr(-222, -196); blot(rr(-60, 60), z, rr(1, 3.5), 'rgba(46,70,40,' + (.55 * wildness(z - 14)).toFixed(2) + ')'); }
@@ -505,10 +515,10 @@ export async function buildCity(ctx, progress = () => {}) {
   edge(GX0, GZ0, -150, SHORE.sand, -150, 0, -174, 0); edge(150, GZ0, GX1, SHORE.sand, 150, 0, 174, 0); edge(-150, GZ0, -52, -190, 0, -190, 0, -212); edge(52, GZ0, 150, -190, 0, -190, 0, -212);
   // cast and contact shadows
   for (const s of shadows) {
-    if (s.rect) {
-      const len = Math.min(8, s.ht * .34);
-      for (let i = 0; i <= 8; i++) { const f = i / 8, k = 1 - .3 * f; fill(s.x + len * f - s.rx * k, s.z + len * .12 * f - s.rz * k, s.x + len * f + s.rx * k, s.z + len * .12 * f + s.rz * k, 'rgba(2,4,8,' + (.085 * (1 - f * .75)).toFixed(3) + ')'); }
-      blot(s.x, s.z, Math.max(s.rx, s.rz) * 1.5, 'rgba(2,4,8,.4)');
+    if(s.lampFoot) {
+      blot(s.x,s.z,.65,'rgba(4,7,12,.52)');
+    } else if (s.rect) {
+      paintCityContact(s,paint,px);
     } else blot(s.x + Math.min(3, s.ht * .12), s.z, Math.max(.7, s.rx * 1.9), 'rgba(2,4,8,.6)');
   }
 
@@ -521,7 +531,7 @@ export async function buildCity(ctx, progress = () => {}) {
     const g = cv.getContext('2d'); g.translate(-x0 * PPU, -z0 * PPU);
     g.beginPath(); g.rect(x0 * PPU, z0 * PPU, CHUNK * PPU, hz * PPU); g.clip();   // nothing is painted on the sea
     for (const fn of ops.get(i + ',' + j) || []) fn(g, x0, z0);
-    const t = new T.CanvasTexture(cv); t.anisotropy = aniso; t.minFilter = T.LinearMipmapLinearFilter;
+    const t = new T.CanvasTexture(cv); t.anisotropy = aniso; setTerrainFilters(T,t);
     const m = new T.Mesh(chunkGeo, new T.MeshBasicMaterial({ map: t, alphaTest: .5, depthWrite: false, depthTest: false, fog: true }));
     ctx.PUD?.patch(m.material,[OX,OZ],true);
     m.position.set(OX + x0 + CHUNK / 2, 0, OZ + z0 + CHUNK / 2); m.renderOrder = -100; m.frustumCulled = true; grp.add(m);
@@ -541,7 +551,7 @@ export async function buildCity(ctx, progress = () => {}) {
   stream(L.SPAWN.x, L.SPAWN.z, 62, 99);
   const flats = [];
   const flat = (w, d, z, color, order) => {         // plain land beyond the painted ground
-    const t = new T.Texture(IM.tile_soil0); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / 7, d / 7); t.needsUpdate = true;
+    const t = new T.Texture(terrainTileSource(IM.tile_soil0,'soil')); setTerrainFilters(T,t); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / 7, d / 7); t.needsUpdate = true;
     const base = new T.Color(color);
     const o = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, color, depthWrite: false, depthTest: false }));
     o.position.set(OX, -.01, OZ + z); o.renderOrder = order; o.frustumCulled = false; o.userData.base = base; grp.add(o); flats.push(o);
@@ -557,8 +567,8 @@ export async function buildCity(ctx, progress = () => {}) {
   const patches=new Map([...fixedLights.map(([l,p])=>[l,p]),...lamps.map(l=>[l.light,l.pool])]);
   const citySprites=SPR.slice(spr0);
   const light = () => { for (const s of citySprites) {
-    const u=s.userData, own=lightOccluders.find(b=>b.x===u.x&&b.z===u.z&&b.ht<4);
-    u.L=cityLights.filter(l=>Math.hypot(u.x-l.x,u.z-l.z)<l.R&&l.occlusion.visible(u.x,u.z,Math.min(1.6,u.h*.45),own));u.city=true;
+    const u=s.userData, own=lightOccluders.find(b=>!b.disabled&&b.x===u.x&&b.z===u.z);
+    u.L=cityLights.filter(l=>spriteReceivesPractical(l,u,own));u.city=true;
   }};
   function refreshCityLightOcclusion(changed=null){
     for(const l of cityLights){
@@ -584,7 +594,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
   const _tc = new T.Color(), _tc2 = new T.Color(), _lk = { fogHex: 0, fogD: 0, amb: [0, 0, 0], fogT: [0, 0, 0] };
   return {
-    reflectionGround: grp, architecture,
+    reflectionGround: grp, architecture, groundShadowReceiver:'streamed-flat',
     objects, notes, habitat, exit, collapsePoint, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.
     surfaceAt(x,z){const lz=z-OZ;return lz>=SHORE.water&&Math.abs(x-OX)<SHORE.pierW/2?'paving':lz>=SHORE.sand?'sand':lz<-230?'earth':'asphalt';},
@@ -594,7 +604,7 @@ export async function buildCity(ctx, progress = () => {}) {
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
     amb: [.66, .64, .8], fog: 0x1d1d2e, fogD: .0128,
     air: { shelter: 1, hiss: 1.3, patter: .75, roar: 1, wind: .9 },     // hard streets: a brighter hiss
-    setVisible(v) { architecture.visible = grp.visible = v; showRoofs(roofs,v); },
+    setVisible(v) { architecture.visible = grp.visible = v; showRoofs(roofs,v); if(!v)facadeLighting.clear(); },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
       // air, haze and sound change with the ground: close green forest -> hard open streets
@@ -624,14 +634,20 @@ export async function buildCity(ctx, progress = () => {}) {
       const power = 1 - (e.starlight || 0);
       for (const [light, patch, intensity, opacity] of fixedLights) {
         light.I = intensity * power;
-        patch.material.opacity = opacity * power;
+        light.renderI = intensity * power * lampK;
+        patch.material.opacity = opacity * power * lampK;
       }
       const wxBoost = 1 + .40 * (e.rain || 0) + .18 * (e.cloud || 0);
       for (const l of lamps) {                      // the lamps sink low as you walk under them
         const target = 1 - .82 * near(P, l, 7.5), flicker = Math.sin(t * 11 + l.ph * 7) > .985 ? .35 : 1;
         l.k += (target - l.k) * Math.min(1, dt * 2.5);
-        const k = disrupted(e.blackout,l) ? 0 : l.k * flicker * lampK * power;
-        l.glow.material.opacity = Math.min(.95, .74 * k * wxBoost); l.pool.material.opacity = Math.min(.48, .30 * k * wxBoost); l.light.I = 1.15 * k;
+        const output=cityPracticalPower(flicker,lampK,power,disrupted(e.blackout,l));
+        const k=l.k*output; // camera-near fade protects the optical halo only
+        l.glow.material.opacity = Math.min(.95, .74 * k * wxBoost);
+        l.pool.material.opacity = Math.min(.40, .30 * output * wxBoost);
+        l.light.I = 1.15 * k; // legacy enemy/gameplay response unchanged
+        l.light.renderI=1.35*output; // visible light remains on while the player walks underneath
+
       }
       for (const w of windows) {
         const dip = w.fl && Math.sin(t * 7.3 + w.ph * 5) * Math.sin(t * 2.9 + w.ph) > .72 ? .15 : 1;   // a tube on its way out
@@ -639,7 +655,8 @@ export async function buildCity(ctx, progress = () => {}) {
       }
       vendGlow.material.opacity = power * (.4 + .08 * Math.sin(t * 17) * (Math.sin(t * .7) > .6 ? 1 : .15)) * (.35 + .65 * lampK);
       const on = Math.sin(t * 2.4 - 2.2) > -.1;     // the station beacon's rhythm, half a beat late
-      mast.material.opacity = power * (on ? .85 : .05); mastLight.I = power * (on ? .8 : .04);
+      mast.material.opacity = power * (on ? .85 : .05); mastLight.I = power * (on ? .8 : .04); mastLight.renderI=mastLight.I*lampK;
+      facadeLighting.update(cityLights,P,e.qualityTier);
     },
   };
 }
