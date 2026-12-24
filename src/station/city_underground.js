@@ -1,4 +1,4 @@
-import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,caveRecoverStand} from './cave_layout.js';
+import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_SOLIDS,CAVE_DISCOVERIES,caveRecoverStand} from './cave_layout.js';
 // Optional forgotten substructure below the western collapsed district.
 export const CITY_UNDERGROUND_ID='city_underground';
 export const CITY_COLLAPSE={x:-116,z:1028.5,r:1.15,returnAt:{x:-108,z:1028.5}};
@@ -11,7 +11,8 @@ export const CITY_UNDERGROUND_ROOM={
  zm:.60,spawn:CAVE_LAYOUT.spawn,exit:CAVE_LAYOUT.exit,exitLabel:'Climb the rusted ladder',tint:0x999e98,
  key:[0x8099aa,.3,0,4,6],acc:[0x7ba699,.42,-10,3,-16],
  items:[{k:'wtower_p_vertical_ladder',x:0,z:8.7,W:1.85}],
- io:CAVE_FUNGI.map(f=>({dx:f.inspect.x,dz:f.inspect.z,n:f.title,t:'n',caveFungus:f.id,undergroundReveal:f.kind==='tower',note:f.note})),
+ io:[...CAVE_FUNGI.map(f=>({dx:f.inspect.x,dz:f.inspect.z,n:f.title,t:'n',caveFungus:f.id,undergroundReveal:f.kind==='tower',note:f.note})),
+     ...CAVE_DISCOVERIES.map(f=>({dx:f.x,dz:f.z,n:f.title,t:'n',caveDiscovery:f.id,note:f.note}))],
  glows:[]
 };
 export const CITY_UNDERGROUND_ENV={id:CITY_UNDERGROUND_ID,name:CITY_UNDERGROUND_ROOM.name,roofKind:'concrete',baseOpenness:0,windows:[],leaks:[],door:{pos:[0,0,8],facing:[0,0,1],exterior:false}};

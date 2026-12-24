@@ -34,8 +34,8 @@ test('pool fan bounds isolate basins and quality budget never allocates more tha
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points,3));const mesh=new T.Mesh(geo);
  const bounds=cavePoolBounds(T,mesh);
  assert.equal(bounds.length,2);assert.ok(bounds.every(s=>Math.abs(s.radius-2)<1e-6));
- assert.equal(caveMirrorBudget(0).enabled,false);assert.equal(caveMirrorBudget(1).width,512);
- assert.ok(caveMirrorBudget(2).interval<caveMirrorBudget(1).interval);
+ assert.equal(caveMirrorBudget(0).enabled,false);assert.equal(caveMirrorBudget(1).width,384);
+ assert.equal(caveMirrorBudget(2).width,640);assert.equal(caveMirrorBudget(1).interval,.34);assert.equal(caveMirrorBudget(2).interval,.18);
 });
 test('existing cave mask is applied after the planar surface contribution; reflection is not additive emission',()=>{
  const material=new T.MeshStandardMaterial();
@@ -90,7 +90,7 @@ test('one shared capture is throttled, never recursive, and restores renderer st
  assert.equal(renderer.alpha,.43);assert.equal(renderer.xr.enabled,true);assert.equal(renderer.shadowMap.autoUpdate,true);
  assert.equal(renderer.shadowMap.needsUpdate,true);assert.equal(renderer.clippingPlanes,planes);assert.equal(renderer.localClippingEnabled,false);
  renderer.onDraw=()=>{throw Error('GPU lost frame');};
- assert.equal(mirror.capture(renderer,scene,camera,{time:1.3,quality:1}),false);
+ assert.equal(mirror.capture(renderer,scene,camera,{time:1.4,quality:1}),false);
  assert.equal(mirror.ready,false);assert.equal(pool.visible,true);assert.equal(renderer.current,renderer.prior);
  assert.equal(mirror.capture(renderer,scene,camera,{time:1.5,quality:0}),false);assert.equal(renderer.calls,2);
  mirror.dispose();

@@ -6,7 +6,10 @@ export function cityReached(S,where=S.player){
 }
 export function cliffRopeState(S,where=S.player){
  const f=S.flags;
- const installed=!f.chapterOne||!!S.settings?.dev||!!f.cliffRopeTied||cityReached(S,where);
+ // A rope is a physical prerequisite on every normal first visit, including
+ // saves from before the Chapter 1 flag existed. A real prior descent and
+ // explicit developer testing still retain a safe return path.
+ const installed=!!S.settings?.dev||!!f.cliffRopeTied||cityReached(S,where);
  return {installed,carried:!!f.cliffRopeCarried&&!installed,planned:!!f.cliffDescentPlanned,
    known:!!f.cliffRopeSeen,raised:installed&&!!f.escaped&&!f.cityCall};
 }

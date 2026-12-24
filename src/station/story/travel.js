@@ -1,18 +1,21 @@
+import {cityMissionReady} from './chapter.js';
 import {cliffRopeState} from './cliff_rope.js';
 import {cityInteriorDoor} from '../city_interiors.js';
 import {CITY_COLLAPSE} from '../city_underground.js';
 import { baseDoorPosition } from '../base_interiors_layout.js';
 // Chapter gates are for a player choosing a road, never for loading a saved area.
 // The physical section graph is a set of branches leading back to WNCORE.
-const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1};
+const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1,9:8};
 
 export function travelBlock(state, from, to, loading = false) {
   if (state.settings.dev || loading) return;
   const f = state.flags;
-  if (f.chapterOne && from===3 && to===2 && !cliffRopeState(state,{map:3}).installed) return 'I need a rope to get down safely.';
+  if (from===3 && to===2 && !cliffRopeState(state,{map:3}).installed) return 'I need a rope to get down safely.';
   if (f.chapterOne && f.escaped && !f.cityCall && to !== RETURN_TOWARD_STATION[from] && to !== 0)
     return 'I need to send that report to HQ.';
   if (from !== 0 || to === 0) return;
+  // Semantic completion wins over stale objective-cache rows in old saves.
+  if(f.chapterOne&&cityMissionReady(state))return;
   if (f.chapterOne && (!f.relayChecked || (f.chapterExpanded&&!f.survey))) return 'I need to finish the station assignment first.';
   if (to === 6) return; // optional embankment walk, no survey map needed
   if (!('OP-07' in state.done)) return 'Not yet. The station needs me first.';

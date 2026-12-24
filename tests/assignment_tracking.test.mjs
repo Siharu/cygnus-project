@@ -94,7 +94,8 @@ test('mapped barrier survey is optional and disappears as a target when inspecte
   assert.equal(selectAssignment(s.S,'barriers',outside),false);
   for(const k of ['bimoScoutDemo','logbookReviewed','shuMet','relayChecked','mapSeen']) s.flag(k);
   assert.equal(selectAssignment(s.S,'barriers',outside),true);
-  assert.deepEqual(guide(s.S,{...outside,x:10}).target,{map:0,room:-1,x:34,z:16.4});
+  assert.deepEqual(guide(s.S,{...outside,x:10}).target,{map:0,room:-1,x:34,z:16.4,barrierSide:'east'});
+  assert.deepEqual(guide(s.S,{...outside,x:-10}).target,{map:0,room:-1,x:-32,z:16.4,barrierSide:'west'});
   s.flag('boulders');
   assert.equal(tracked(s),'current');
   assert.equal(entries(s).find(e=>e.id==='barriers').status,'completed');

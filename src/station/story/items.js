@@ -2,7 +2,7 @@
 // Item data itself still lives where it always did: props.js (world supplies, passed to the bag as a def) and ITEMS in content.js.
 
 // assets/game/props/<id>.png — the same art the world already draws for these objects.
-export const ART = ['fieldkit', 'bean_stew', 'salt_fish', 'dried_apples', 'oat_crackers', 'battery_pack', 'chips_packet', 'crowbar', 'energy_drink', 'fire_extinguisher', 'first_aid_kit', 'flashlight', 'handheld_radio', 'instant_noodles', 'juice_carton', 'medicine_bottle', 'milk_carton', 'sandwich', 'snack_bar', 'soda_can', 'tinned_food', 'water_bottle', 'deepwood_apple', 'deepwood_red_berries', 'deepwood_blue_berries'];
+export const ART = ['crown_shard', 'fieldkit', 'bean_stew', 'salt_fish', 'dried_apples', 'oat_crackers', 'battery_pack', 'chips_packet', 'crowbar', 'energy_drink', 'fire_extinguisher', 'first_aid_kit', 'flashlight', 'handheld_radio', 'instant_noodles', 'juice_carton', 'medicine_bottle', 'milk_carton', 'sandwich', 'snack_bar', 'soda_can', 'tinned_food', 'water_bottle', 'deepwood_apple', 'deepwood_red_berries', 'deepwood_blue_berries'];
 // issue items that have no world sprite on purpose: they use the category icon and do not warn
 export const ART_OPTIONAL = [];
 

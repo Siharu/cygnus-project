@@ -1,4 +1,5 @@
 import { hostileWindupCue } from './sfx.js';
+import {DEVELOPER_ENEMY_KINDS,DEVELOPER_ENEMY_LIMIT,developerEnemyScene,developerEnemyRequest,developerEnemyPositions} from './developer_enemy_spawn.js';
 import {intercept} from './companion_field.js';
 import { crossJunction, phaseMaterial } from './ghuul.js';
 import { huskBlood } from './husk_blood.js';
@@ -263,12 +264,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   let activeMap = -1;
   const tracks=[];
   function distract(p,dog,ready) {
-    return intercept(list,ENEMY_PROFILES,p,dog,ready);
+    return intercept(developerActors.size?list.filter(a=>!a.developerSpawned):list,ENEMY_PROFILES,p,dog,ready);
   }
   const cover = {boxes:null, circles:null};
   let list = [];
   let contactCandidates=[]; // fresh ambient actor evidence; never player-facing taxonomy
   const _elig = []; // reused every frame to enforce MAX_ACTIVE_PER_MAP with zero allocations
+  let developerSeq=0,developerMap=null;const developerActors=new Set();
 
   function mkActor(spec, mapId) {
     const base = ENEMY_PROFILES[spec.kind];
@@ -313,6 +315,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const mem = createMemory(spec.x, spec.z, trait);
     return {
       id: spec.id,
+      developerSpawned:spec.developerSpawned===true,
       kind: spec.kind,
       mapId,
       trait,
@@ -394,8 +397,31 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     }
   }
 
+  function clearDeveloper(){
+    const removed=developerActors.size;
+    for(const a of developerActors){cancelSpecial(a);cancelFaction(a);
+      if(a.jaw){a.mesh.remove(a.jaw);a.jaw.geometry.dispose();a.jaw.material.dispose();}
+      for(const part of a.bones||[]){sc.remove(part);part.material.dispose();}
+      for(const ripple of a.ripples||[]){sc.remove(ripple);ripple.material.dispose();}
+      sc.remove(a.mesh,a.sh);a.mesh.geometry.dispose();a.mat.dispose();a.sh.material.dispose();
+    }
+    if(removed)list=list.filter(a=>!a.developerSpawned);
+    for(let i=_elig.length-1;i>=0;i--)if(_elig[i].a.developerSpawned)_elig.splice(i,1);
+    developerActors.clear();developerMap=null;return removed;
+  }
+  function spawnDeveloper(kind,count,ctx={}){
+    const fail=reason=>({ok:false,count:0,total:developerActors.size,reason});
+    if(developerActors.size&&developerMap!==ctx.map)return fail('scene');
+    const request=developerEnemyRequest(kind,count,ctx,developerActors.size);if(!request.ok)return fail(request.reason);
+    const points=developerEnemyPositions(kind,count,ctx,[...(activeMap===ctx.map?list:[]),...developerActors]);
+    if(points.length!==count)return fail('space');
+    loadKind(kind);const prof=ENEMY_PROFILES[kind];
+    for(const p of points){const a=mkActor({id:'developer-enemy-'+(++developerSeq),kind,...p,w:prof.w,h:prof.h,developerSpawned:true,timeOfDay:'any'},ctx.map);developerActors.add(a);}
+    developerMap=ctx.map;return {ok:true,count,total:developerActors.size,reason:null};
+  }
   let blackout=null;
   function hideAll() {
+    clearDeveloper();
     blackout=null;contactCandidates=[];
     for (const id of byMap.keys()) hideMap(id);
   }
@@ -529,7 +555,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   function doSight(a, prof, ctx, customMsg = null) {
     // Human-shaped actors never unlock a species note by proximity or sight.
     // Their actual speech/actions belong to the neutral contact record.
-    if (prof.friendlyAtRange || a.warned) return;
+    if (prof.friendlyAtRange || a.warned || a.developerSpawned) return;
     a.warned = true;
     if (say && (customMsg || prof.sightMsg)) say(customMsg || prof.sightMsg);
     if (ctx.onSight) ctx.onSight(a.kind);
@@ -543,7 +569,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   // Called when player swings Space (Tap = Quick Repel, Hold = Heavy Stagger).
   // Works on any outdoor map with enemies; ignores scripted sightings (Ghuul / Aquatic).
-  function onPlayerSwing({ P, hasCrowbar, injured = false, elev, tier = 'quick', spec = null, hitSet = null, nowSec = 0 }) {
+  function onPlayerSwing({ P, hasCrowbar, injured = false, elev, tier = 'quick', spec = null, hitSet = null, nowSec = 0, weaponId = null }) {
     let hitCount = 0, point;
     const isHeavy = hasCrowbar && tier === 'heavy';
     let heavyHit = isHeavy;
@@ -584,15 +610,14 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       a.hp = Math.max(0, a.hp - dmg);
       const hitElev = elev ? elev(a.x, a.z) : 0;
       if (dmg>0 && prof.category==='husk') {
-        tracks.push({x:a.x,z:a.z,map:activeMap,life:60});
-        if(tracks.length>16) tracks.shift();
+        if(!a.developerSpawned){tracks.push({x:a.x,z:a.z,map:activeMap,life:60});if(tracks.length>16)tracks.shift();}
         blood.spray(a,hitElev,nx,nz,a.hp<=0 || isHeavy ? 'wound':'cut',reduced);
       }
       const x=P.x+dx*.65, y=hitElev+a.h*.48, z=P.z+dz*.65;
       point ??= {x,y,z};
       spawnHitSparks(x,y,z,nx,nz,hasCrowbar);
       if (!reduced) attackEffects.contact(x,y,z,nx,nz,hasCrowbar);
-      const forcedRetreat = isHeavy && recordHeavyStagger(a, nowSec || (a.t || 0), a.kind);
+      const forcedRetreat = isHeavy && weaponId!=='crown_shard' && recordHeavyStagger(a, nowSec || (a.t || 0), a.kind);
       if (a.hp <= 0 || forcedRetreat) {
         heavyHit = true;
         a.retreat = 9.0; // backs off rather than arcadey death
@@ -600,9 +625,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
         a.mem.alert = 'return';
         a.unanchored = false;
         if (a.kind === 'noire') { a.state = 'lose'; a.inv = null; }
-        if (say) say(prof.retreatMsg || 'Heavy iron stagger. It breaks off and retreats into the dark.');
+        if (say) say(weaponId==='crown_shard'?'It recoils from the cut and backs away.':prof.retreatMsg || 'Heavy iron stagger. It breaks off and retreats into the dark.');
       } else if (say && !hitCount) {
-        say(prof.friendlyAtRange?'They stagger. Step back.':isHeavy ? 'Heavy iron stagger! Move while it reels.' : hasCrowbar ? 'Quick iron repel. It staggers back.' : 'Bare hands barely push it back. Need something heavy.');
+        say(prof.friendlyAtRange?'They stagger. Step back.':weaponId==='crown_shard'?'The shard cuts, but barely stops it.':isHeavy ? 'Heavy iron stagger! Move while it reels.' : hasCrowbar ? 'Quick iron repel. It staggers back.' : 'Bare hands barely push it back. Need something heavy.');
       }
       hitCount++;
     }
@@ -629,7 +654,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     for (const entry of concealed ? _elig : list) {
       const a=concealed ? entry.a : entry;
       if (rear && (a.x-px)*rear.hx+(a.z-pz)*rear.hz>=0) continue;
-      if ((!concealed && !a.mesh.visible) || a.departed || a.burst || a.state==='spent') continue;
+      if (a.developerSpawned||(!concealed && !a.mesh.visible) || a.departed || a.burst || a.state==='spent') continue;
       // Companions react to observed hostile behavior, not the hidden kind
       // of a distant human-shaped caller. Talk never qualifies as danger.
       if(a.profile?.friendlyAtRange && (a.kind==='infected_talk'||!(a.contactWarning||a.contactHostile||a.atkT>0)))continue;
@@ -664,10 +689,12 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     _elig.length=0;
     for(let i=tracks.length-1;i>=0;i--) if((tracks[i].life-=dt)<=0) tracks.splice(i,1);
     reduced=!!ctx.reduced;
-    blood.update(dt,ctx.here && !ctx.view && activeMap===(ctx.pursuit?pursuitKey:ctx.map??2));
-    attackEffects.update(dt,ctx.here && !ctx.view && !reduced,ctx.here && !!ctx.view && !reduced);
+    blood.update(dt,(ctx.here||ctx.devHere) && (!ctx.view||ctx.devHere) && activeMap===(ctx.pursuit?pursuitKey:ctx.map??2));
+    attackEffects.update(dt,(ctx.here||ctx.devHere) && (!ctx.view||ctx.devHere) && !reduced,ctx.here && !!ctx.view && !reduced);
     updateSparks(dt);
     const mapId = ctx.map !== undefined ? ctx.map : 2;
+    if(developerActors.size&&(!developerEnemyScene(ctx)||developerMap!==mapId))clearDeveloper();
+    const devActive=developerActors.size>0&&developerEnemyScene(ctx);
     const desc = MAP_ENEMIES[mapId];
     const unlocked = isMapEnemiesUnlocked(mapId, !!ctx.cityVisited);
     // Once the coast sighting begins it keeps moving in world time even
@@ -676,19 +703,23 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       const aquatic=byMap.get(2)?.find(a=>a.kind==='aquatic');
       if(aquatic)advanceAquaticOffscreen(aquatic,dt);
     }
-    if (!ctx.here || !unlocked || !desc || !desc.entries.length) {
+    const normalActive=!!(ctx.here&&unlocked&&desc?.entries.length);
+    if (!normalActive&&!devActive) {
       hideAll();
       return;
     }
     const origin = ctx.origin || { x: 0, z: 0 };
     cover.boxes = ctx.boxes;
     cover.circles = ctx.circles;
-    const actors = ctx.pursuit ? ensurePursuit(ctx, origin) : ensureMap(mapId, origin);
+    let native=[];
+    if(normalActive)native=ctx.pursuit?ensurePursuit(ctx,origin):ensureMap(mapId,origin);
+    else {hideMap(activeMap);activeMap=mapId;}
+    const actors=devActive?[...native,...developerActors]:native;list=actors;
     const P = ctx.P;
-    const view = ctx.view || 0;
+    const view = devActive&&!normalActive?0:ctx.view||0;
     const env = readEnv(ctx);
-    const safeZones = desc.safeZones || [];
-    const maxActive = ctx.pursuit ? actors.length : desc.maxActive ?? MAX_ACTIVE_PER_MAP;
+    const safeZones = desc?.safeZones || [];
+    const maxActive = ctx.pursuit ? actors.length : desc?.maxActive ?? MAX_ACTIVE_PER_MAP;
     const tone = ctx.tone ?? Math.min(1.1, 0.52 + env.daylight * 0.58);
     const obsMood = ctx.obsedia?.mood || (env.black > 0.3 ? 'calm' : 'normal');
     const obsNotice = ctx.obsedia?.notice ?? 1;
@@ -810,7 +841,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       // External dialogue control is a local steering directive, not an
       // authority to make an unseen human attackable. Stale/mismatched
       // actor IDs or scripted/non-city contexts have no effect.
-      const contactMode=mapId===2&&!ctx.pursuit&&!ctx.treeLine&&!view&&obsMood!=='calm'&&
+      const contactMode=!a.developerSpawned&&mapId===2&&!ctx.pursuit&&!ctx.treeLine&&!view&&obsMood!=='calm'&&
         ctx.strayedContact?.actorId===a.id&&['hold','attack','withdraw','retreat'].includes(ctx.strayedContact.mode)
         ?ctx.strayedContact.mode:null;
       const contactSense=prof.friendlyAtRange?evaluateSenses({world:ctx,actor:a,player:playerState,env,
@@ -1441,7 +1472,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       if (a.motion && !a.resting) a.motion.beat = null;
       a.mesh.visible = vis;
       a.sh.visible = vis && showShadow;
-      if(prof.friendlyAtRange&&contactSense&&mapId===2&&!view&&!ctx.pursuit&&!ctx.treeLine) {
+      if(!a.developerSpawned&&prof.friendlyAtRange&&contactSense&&mapId===2&&!view&&!ctx.pursuit&&!ctx.treeLine) {
         const visible=vis&&clearContact(P,a,ctx);
         const roleEligible=a.kind==='infected_trick'||a.kind==='infected_talk';
         const eligible=roleEligible&&visible&&contactSense.seen&&!playerInSafe&&obsMood!=='calm'&&
@@ -1576,6 +1607,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
   return {
     update,
+    spawnDeveloper,clearDeveloper,get developerKinds(){return DEVELOPER_ENEMY_KINDS;},get developerCount(){return developerActors.size;},get developerCap(){return DEVELOPER_ENEMY_LIMIT;},
     onPlayerSwing,
     contactFX:attackEffects.contact,
     nearestTo, distract,

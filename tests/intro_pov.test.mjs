@@ -160,7 +160,7 @@ test('skipping midair immediately restores the grounded player and orthographic 
 
 test('main reapplies the POV after aim and uses perspective-aware world post processing',()=>{
   const main=readFileSync(new URL('../src/station/main.js',import.meta.url),'utf8');
-  assert.match(main,/aim\(\);const introPOV=CINE\?\.applyCamera\(\)\|\|false/);
+  assert.match(main,/aim\(dt\);const introPOV=CINE\?\.applyCamera\(\)\|\|false/);
   assert.match(main,/LIGHT\.updatePostCloud\(\{[^\n]*view:introPOV\?1:view/);
   assert.match(main,/if\(puddleMirrorFailed\|\|IN>=0\|\|view>0\|\|CINE\?\.firstPerson\(\)/);
 });

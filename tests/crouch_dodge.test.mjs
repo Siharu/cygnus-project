@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createCrouchDodge,installDodgeButton,CROUCH_HOLD_MS} from '../src/station/crouch_dodge.js';
+import {buildKeyList,known,rebindKey} from '../src/station/story/controls.js';
+function fixture(){
+ let now=0,allowed=true,rolls=0,held=[],key='key:KeyC',next=0,timers=new Map();
+ const controller=createCrouchDodge({
+  ready:t=>allowed&&(!t.startsWith('key:')||t===key),onCrouch:v=>held.push(v),onRoll:()=>{rolls++;return true;},
+  now:()=>now,after:(fn,ms)=>{timers.set(++next,{fn,at:now+ms});return next;},cancelTimer:id=>timers.delete(id)
+ });
+ return {controller,held,get rolls(){return rolls;},get allowed(){return allowed;},set allowed(v){allowed=v;},set key(v){key=v;},
+  advance(ms,fire=true){now+=ms;if(fire)for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn();}}};
+}
+test('tap dispatches exactly once and repeat/mismatched releases do not rearm',()=>{
+ const f=fixture(),c=f.controller;assert.ok(c.press('key:KeyC'));assert.equal(c.press('key:KeyC'),false);
+ f.advance(84);assert.equal(c.release('key:KeyV'),false);assert.ok(c.release('key:KeyC'));assert.equal(c.release('key:KeyC'),false);f.advance(200);
+ assert.equal(f.rolls,1);assert.deepEqual(f.held,[]);
+});
+test('hold crouches only once, then stands without a roll',()=>{
+ const f=fixture(),c=f.controller;c.press('key:KeyC');f.advance(CROUCH_HOLD_MS-1);assert.equal(c.held,false);f.advance(1);assert.ok(c.held);
+ f.advance(80);c.sync();assert.deepEqual(f.held,[true]);c.release('key:KeyC');assert.deepEqual(f.held,[true,false]);assert.equal(f.rolls,0);
+});
+test('long press release with delayed timer never accidentally rolls',()=>{
+ const f=fixture(),c=f.controller;c.press('key:KeyC');f.advance(CROUCH_HOLD_MS,false);c.release('key:KeyC');assert.equal(f.rolls,0);assert.deepEqual(f.held,[]);
+});
+test('closing or opening overlays, travel, blur and hidden cancel pending and active hold even when readiness returns before release',()=>{
+ const f=fixture(),c=f.controller;c.press('key:KeyC');f.advance(45);c.cancel();c.release('key:KeyC');assert.equal(f.rolls,0);
+ c.press('key:KeyC');f.advance(200);f.allowed=false;c.sync();f.allowed=true;c.release('key:KeyC');assert.deepEqual(f.held,[true,false]);assert.equal(f.rolls,0);assert.equal(c.token,null);
+});
+test('rebinding cancels old gesture, new binding works and help always shows the action',()=>{
+ const f=fixture(),c=f.controller;c.press('key:KeyC');f.key='key:KeyZ';c.sync();c.release('key:KeyC');assert.equal(f.rolls,0);
+ assert.equal(c.press('key:KeyC'),false);assert.ok(c.press('key:KeyZ'));f.advance(45);c.release('key:KeyZ');assert.equal(f.rolls,1);
+ const r=rebindKey(undefined,'sneak','KeyZ');assert.ok(r.ok);const row=buildKeyList(r.bindings).find(x=>x[1]==='tap roll / hold crouch');assert.equal(row[0],'Z');assert.ok(known(row,{}));
+});
+class Button extends EventTarget{
+ hidden=false;capture=null;attrs={};setPointerCapture(id){this.capture=id;}hasPointerCapture(id){return this.capture===id;}releasePointerCapture(){this.capture=null;}
+ setAttribute(k,v){this.attrs[k]=v;}
+ send(type,p={}){const e=new Event(type,{cancelable:true});Object.assign(e,p);this.dispatchEvent(e);return e;}
+}
+test('mobile button owns one pointer and canceled pointer or lost capture never rolls',()=>{
+ const f=fixture(),button=new Button,ui=installDodgeButton({button,controller:f.controller,ready:()=>f.allowed!==false});
+ const ev={button:0,pointerId:1};button.send('pointerdown',ev);f.advance(40);button.send('pointerup',ev);button.send('click',{detail:1});assert.equal(f.rolls,1);
+ button.send('pointerdown',ev);f.advance(200);ui.sync();assert.equal(button.attrs['aria-pressed'],'true');button.send('lostpointercapture',ev);assert.equal(f.rolls,1);assert.deepEqual(f.held,[true,false]);
+ button.send('pointerdown',ev);button.send('pointercancel',ev);f.advance(200);assert.equal(f.rolls,1);
+ button.send('click',{detail:0});assert.equal(f.rolls,2);
+ button.send('pointerdown',ev);f.advance(200);f.allowed=false;ui.sync();assert.ok(button.hidden);assert.equal(f.controller.held,false);f.allowed=true;ui.sync();button.send('pointerup',ev);assert.equal(f.rolls,2);ui.destroy();
+});
+test('production input calls paid roll from shared controller, keeps V alternate and touch swipe; story no longer consumes crouch as a toggle',()=>{
+ const main=readFileSync(new URL('../src/station/main.js',import.meta.url),'utf8'),game=readFileSync(new URL('../src/station/story/game.js',import.meta.url),'utf8');
+ assert.match(main,/onRoll:tryRoll/);assert.match(main,/roll'\)\|\|'KeyV'\)&&!e.repeat\)tryRoll/);assert.match(main,/roll:tryRoll/);
+ assert.match(main,/crouchDodge\.release\('key:'\+e\.code\)/);assert.match(main,/G\?\.setCrouch\(value\)/);assert.doesNotMatch(game,/toggleSneak|\['sneak', 'sneak'\]/);
+});

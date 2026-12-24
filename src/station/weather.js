@@ -1,5 +1,6 @@
 import {rainOnsetState,stepRainOnset,rainOnsetCap,takeRainOnsetCue} from './rain_onset.js';
 import { clearsToStars, clearingStrength } from './after_rain.js';
+import { initialWeather, weatherHold, nextWeather } from './weather_schedule.js';
 import { GUST_GLSL, windUniforms } from './wind.js';
 import { AIR_COVER_GLSL, groundUniforms } from '../env/ground_air.js';
 import { roofUniforms, ROOF_HEIGHT_GLSL } from '../env/roof_height.js';
@@ -26,22 +27,8 @@ const S = {
 };
 for (const s of Object.values(S)) s.black ??= 0;
 
-const NEXT = {
-  clear:   { cloudy: .6, mist: .4 },
-  cloudy:  { clear: .46, overcast: .24, mist: .08, drizzle: .22 },
-  overcast:{ cloudy: .32, drizzle: .35, rain: .33 },
-  mist:    { clear: .46, cloudy: .34, overcast: .2 },
-  drizzle: { overcast: .3, rain: .5, mist: .2, black: .08 },
-  rain:    { drizzle: .4, storm: .3, overcast: .3, black: .14 },
-  storm:   { rain: .8, drizzle: .2, black: .1 },
-  black:   { rain: .6, drizzle: .4 }
-};
-const HOLD = { clear: [105, 178], cloudy: [40, 90], overcast: [40, 90], mist: [50, 100], drizzle: [40, 80], rain: [60, 120], storm: [35, 70], black: [45, 80] };
 const AIR = { shelter: 1, hiss: 1, patter: 1, roar: 1, wind: 1 };
 const NUM = ['cloud', 'rain', 'fogM', 'fogW', 'hemi', 'sun', 'wind', 'mist', 'shaft', 'black'];
-const rand = ([a, b]) => a + Math.random() * (b - a);
-function weighted(tab) { let r = Math.random() * Object.values(tab).reduce((a, b) => a + b, 0); for (const k in tab) { r -= tab[k]; if (r <= 0) return k; } return Object.keys(tab)[0]; }
-
 const NLAMP = 10;
 
 // Instanced physical raindrop ribbon quad: 3 depth layers (far curtain, mid droplets, near gusts) + lamp illumination + gust waves
@@ -483,16 +470,16 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
   const camUp = new T.Vector3(-0.408248, 0.816497, -0.408248);
   const oil = new T.Color(0x6e5c82), ink = new T.Color(0x0b0912);
   const forced = (search.match(/[?&]weather=(\w+)/) || [])[1];
-  let name = S[forced] ? forced : (Math.random() < .6 ? 'clear' : 'cloudy');
+  let name = S[forced] ? forced : initialWeather();
   let stellar = false;
-  let hold = !!S[forced], timer = rand(HOLD[name]);
+  let hold = !!S[forced], timer = weatherHold(name, stellar);
   const s0 = S[name];
   const prevailing = Math.random() * Math.PI * 2;
   const W = {
     name, label: s0.label, fogT: s0.fogT.slice(), amb: s0.amb.slice(),
     wet: hold ? s0.wet : 0, windNow: s0.wind, wdx: 1, wdz: 0, scatter: 0, flash: 0, flashExterior: 0, wa: 1,
     air: { ...AIR },
-    set(n, h) { if (!S[n]) return false; stellar = false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = rand(HOLD[n]); return true; }
+    set(n, h) { if (!S[n]) return false; stellar = false; name = n; W.name = n; W.label = S[n].label; hold = !!h; timer = weatherHold(n); return true; }
   };
   for (const k of NUM) W[k] = s0[k];
   let rainEvent=rainOnsetState(null,s0.rain>.028);
@@ -504,7 +491,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     if (!d || typeof d !== 'object' || !S[d.name] || forced) return false;
     stellar = d.stellar === true && d.name === 'clear';
     name = d.name; W.name = name; W.label = S[name].label; hold = false;
-    timer = Number.isFinite(d.timer) ? Math.max(5, Math.min(300, d.timer)) : rand(HOLD[name]);
+    timer = Number.isFinite(d.timer) ? Math.max(5, Math.min(300, d.timer)) : weatherHold(name, stellar);
     const t = S[name]; for (const k of NUM) W[k] = t[k];
     rainEvent=rainOnsetState(d.rainEvent,t.rain>.028);
     if(d.rainEvent&&Number.isFinite(d.rain))W.rain=Math.max(0,Math.min(1,d.rain));
@@ -744,8 +731,8 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       timer -= dt;
       if (timer <= 0) {
         stellar = clearsToStars(name, ctx.sunY);
-        name = stellar ? 'clear' : weighted(NEXT[name]);
-        W.name = name; W.label = S[name].label; timer = rand(HOLD[name]);
+        name = stellar ? 'clear' : nextWeather(name);
+        W.name = name; W.label = S[name].label; timer = weatherHold(name, stellar);
       }
     }
     const T0 = S[name], k = 1 - Math.exp(-dt / 5);

@@ -1,3 +1,4 @@
+import {SECRET_MAP,locateSecretPassage} from './secret_access.js';
 // SILVAN / DEEPWOOD. A separate terrain and the original live game's sky,
 // daylight, weather, foliage and ground palette. Everything is real world geometry.
 import {DW_X,DW_Z,DW_BOUNDS,DW_PATHS,DW_LANDMARKS,DW_SPAWN,DW_EXIT,DW_LAKE,dwNearest,dwElevation,dwClampLocal,dwLakeDistance,dwCameraHeading,dwRand,dwRoutePoint} from './deepwood_layout.js';
@@ -549,7 +550,7 @@ ${SKY_GLSL}${WATER_MOTION_GLSL}
  const wildlife=await createDeepwoodWildlife({T,group,ren,naturalLight,canopy,trees:allTreeSites,rockSites:rockSites.concat(pillars.filter(p=>p.z>-260).map(p=>({x:p.x,z:p.z,r:Math.max(p.sx,p.sz)*.92}))),sfx});
  const objects=[{...DW_EXIT,n:'Back through the overgrown trail',t:'f',to:1},
   poi('grove','Trees taller than the station','These trunks are older than any building I have seen here. The canopy is so high I can barely make it out.'),
-  poi('ravine','Moss-choked ravine','The path ends in a wall of wet stone. There are snapped branches wedged between the cliffs. Nothing leads onward.'),
+  poi('ravine','Moss-choked ravine','The path meets a wall of wet stone. Snapped branches are wedged between the cliffs. A thin current of air moves behind their roots.'),
   poi('lake','Limestone lake','The rock faces rise straight out of calm water. Not on the station map.'),
   poi('balance','Balanced stone','A boulder rests on a smaller outcrop, almost impossibly poised. Moss grows over the seam.'),
   poi('vista','The stone forest','A labyrinth of limestone pinnacles stretches farther than I can see. The island makes less sense the farther I walk.'),...fruit.objects];
@@ -560,9 +561,14 @@ ${SKY_GLSL}${WATER_MOTION_GLSL}
    for(let i=0;i<2;i++){for(const s of solids){const dx=q.x-s.x,dz=q.z-s.z,d=Math.hypot(dx,dz),m=r+s.r;if(d<m){const a=d||1;q.x=s.x+(dx||.0001)/a*m;q.z=s.z+dz/a*m;}}dwClampLocal(q,r);}
    o.x=DW_X+q.x;o.z=DW_Z+q.z;
  }
+ // Deliberately unmarked and only discernible up close. The world layout
+ // still owns the cliff collision; inspect the actual gap instead of clipping
+ // the Drifter through the wall or inventing a new compass destination.
+ const tucked=locateSecretPassage(col,{intended:{x:DW_X-54,z:DW_Z-120},from:{x:DW_X-52,z:DW_Z-115}});
+ if(tucked)objects.push({...tucked.gate,n:'Squeeze behind the roots',t:'f',to:SECRET_MAP,hiddenPassage:true});
  // Smooth authored camera swings along forks. The final frame opens downward
  // from raised terrain looking far into the limestone basin.
- const api={objects,owlSighting:wildlife.owlSighting,spawn:DW_SPAWN,bounds:DW_BOUNDS,ground,skyYaw:Math.PI,amb:[1.07,1.05,1.02],fog:0x92a6a2,fogD:.005,air:{shelter:.60,hiss:.50,patter:1.55,roar:.4,wind:.6},get canopyCasterCount(){return canopy.count;},shadowCasters:[],weatherTrees:allTreeSites.map(q=>({position:{x:DW_X+q.x,z:DW_Z+q.z},scale:{x:q.r*6},userData:{key:'fol_slim_canopy_tree'}})),
+ const api={objects,secretEntrance:tucked?.gate,secretReturn:tucked?.returnAt,owlSighting:wildlife.owlSighting,spawn:DW_SPAWN,bounds:DW_BOUNDS,ground,skyYaw:Math.PI,amb:[1.07,1.05,1.02],fog:0x92a6a2,fogD:.005,air:{shelter:.60,hiss:.50,patter:1.55,roar:.4,wind:.6},get canopyCasterCount(){return canopy.count;},shadowCasters:[],weatherTrees:allTreeSites.map(q=>({position:{x:DW_X+q.x,z:DW_Z+q.z},scale:{x:q.r*6},userData:{key:'fol_slim_canopy_tree'}})),
   elev(x,z){return dwElevation(x-DW_X,z-DW_Z);},col,
   surfaceAt(x,z){const q=dwNearest(x-DW_X,z-DW_Z);return q.d<q.path.width+.3?'earth':'grass';},
   routePoint(x,z,gx=DW_EXIT.x,gz=DW_EXIT.z){const q=dwRoutePoint(x-DW_X,z-DW_Z,gx-DW_X,gz-DW_Z);return {x:DW_X+q.x,z:DW_Z+q.z,final:q.final};},

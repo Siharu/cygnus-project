@@ -53,3 +53,27 @@ test('ground residue is world-anchored, deterministic, bounded, varied and exclu
  assert.deepEqual(stationSurfaceFeatures(b,()=>[0,1,0]),[]);
  assert.deepEqual(stationSurfaceFeatures(b,()=>[0,0,1]),[]);
 });
+test('distinct compact and aggregate native paintings use modest local texture scales; neglected verges retain grass art',()=>{
+ const q=stationGroundDetailPlan(B),find=id=>q.find(p=>p.id===id);
+ assert.equal(find('depot:aggregate').tile,'soil2');
+ assert.equal(find('depot:compacted').tile,'soil3');
+ assert.ok(find('depot:aggregate').tileSpan>find('depot:compacted').tileSpan);
+ assert.ok(q.every(p=>p.tileSpan>=6&&p.tileSpan<=7.7));
+ for(const id of ['depot:west-dripline','shed:east-reclaim','wtch:back-verge']){
+   const p=find(id);
+   assert.equal(p.tile,'grass3');
+   assert.equal(patchAlpha(p,p.x,p.z,[0,1,0]),0);
+   assert.equal(patchAlpha(p,p.x,p.z,[0,0,1]),0);
+   assert.ok(patchAlpha(p,p.x,p.z,[.65,0,0])>.5);
+ }
+});
+test('aggregate treatment lifts existing neutral mineral pigment only, leaving roots, greenery and earth untouched',async()=>{
+ const {nativeAggregatePigment}=await import('../src/station/station_ground_detail.js');
+ assert.deepEqual(nativeAggregatePigment(85,48,29),[85,48,29]);
+ assert.deepEqual(nativeAggregatePigment(37,63,28),[37,63,28]);
+ assert.deepEqual(nativeAggregatePigment(24,25,24),[24,25,24]);
+ const a=[89,85,83],b=nativeAggregatePigment(...a);
+ assert.ok(b[0]>a[0]&&b[1]>a[1]&&b[2]>a[2]);
+ assert.ok(b.every((v,i)=>v-a[i]<=9));
+ assert.ok(nativeAggregatePigment(255,255,255).every(v=>v<=255));
+});

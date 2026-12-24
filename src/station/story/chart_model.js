@@ -5,6 +5,8 @@
 //   overlook visited -> the unmarked road is walked (visited)
 // Real states from S.places always win when they rank higher; their source, dx, dy and contradicted are kept.
 
+import {CHART_REGION_IDS,regionSurveyed} from "./chart_exploration.js";
+
 export const RANK = { unknown: 0, reported: 1, scouted: 2, visited: 3, verified: 4 };
 export const LETTER = { reported: 'R', scouted: 'S', visited: 'V', verified: 'X' };
 export const FOG_R = { R: 0, S: 11, V: 17, X: 24 }; // how much ground each state clears (chart units)
@@ -21,6 +23,11 @@ export function effectivePlaces(S, PLACES) {
     const cur = out[id];
     if (!cur || RANK[state] > RANK[cur.state]) out[id] = { ...(cur || {}), state, source: cur?.source || source, derived: !cur };
   };
+  for(const [m,id] of Object.entries(CHART_REGION_IDS)) {
+    if (!PLACES[id] || !regionSurveyed(S?.exploration,Number(m))) continue;
+    const cur=out[id];
+    if (!cur || RANK[cur.state]<RANK.visited) out[id]={state:'visited',source:'My own field survey',derived:true};
+  }
   if (out.meadow && RANK[out.meadow.state] >= RANK.visited) lift('trail', 'visited', 'My own visit');
   if (out.overlook && RANK[out.overlook.state] >= RANK.visited) lift('road', 'visited', 'My own visit');
   return out;
@@ -40,7 +47,7 @@ export function chartModel(S, PLACES) {
   const fog = [['station', STATION_FOG]];
   for (const id in st) if (id !== 'station' && FOG_R[st[id]]) fog.push([id,id==='overlook'?OVERLOOK_FOG_R[st[id]]:FOG_R[st[id]]]);
   return {
-    st, src, off, contra, fog, marks,
+    st, src, off, contra, fog, marks, exploration:S?.exploration||{},
     routes: { // show: drawn at all · known: solid (walked or seen) instead of dashed (hearsay)
       sheetRoad: { show: true, known: true },
       trail: { show: seen('trail'), known: known('trail') },
@@ -76,7 +83,7 @@ export function weatherLook(w = {}, tod = null) {
 }
 
 // ---------- Declutter: visual hierarchy, progressive disclosure by zoom, and zero-overlap label layout ----------
-export const MAJOR_PLACES = new Set(['station', 'city', 'silvan', 'meadow', 'overlook']);
+export const MAJOR_PLACES = new Set(['station', 'city', 'silvan', 'meadow', 'overlook','wetroad','embankment','base','deepwood']);
 
 export function markTier(m) {
   if (!m) return 4;

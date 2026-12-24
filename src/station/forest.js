@@ -1,6 +1,7 @@
 import { detailedSoilTile } from './soft_ground.js';
 import { drawTerrainTile,terrainTileSource,setTerrainFilters } from './terrain_pixels.js';
 import { dryTrailSpur, bridgeApproachPoint } from './silvan_trail.js';
+import {createSilvanTerrain,createSilvanBankCollision,resolveSilvanInspectionStand,SILVAN_WALK_BOUNDS} from './silvan_layout.js';
 import { groundUniforms } from '../env/ground_air.js';
 import { ENV } from '../env/env.js';
 import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
@@ -40,44 +41,12 @@ export async function buildForest(ctx, progress) {
 
   // ---------- map size ----------
   const HX = 128, HZ = 52;      // baked ground half-extent
-  const PX = 116, PZ = 40;      // player walk bounds
+  const PX = SILVAN_WALK_BOUNDS.px, PZ = SILVAN_WALK_BOUNDS.pz;      // player walk bounds
   const FX = 150, FZ = 68;      // sprites are scattered out to here (beyond the ground bake)
 
   // ---------- river (flows west -> east; edit these three functions to reshape it) ----------
-  const zc = x => 9 * Math.sin(x * .034 + .6) + 5 * Math.sin(x * .071 + 2.1) + 2.2 * Math.sin(x * .15 + .4);
-  const dzc = x => 9 * .034 * Math.cos(x * .034 + .6) + 5 * .071 * Math.cos(x * .071 + 2.1) + 2.2 * .15 * Math.cos(x * .15 + .4);
-  const hw = x => 3.2 + .75 * Math.sin(x * .05 + 1) + 2.8 * Math.exp(-(((x - 34) / 15) ** 2)) + .35 * Math.sin(x * .31);
-  const cs = x => 1 / Math.sqrt(1 + dzc(x) ** 2);
-  const riverD = (x, z) => Math.abs(z - zc(x)) * cs(x) - hw(x);   // signed distance to the water edge (<0 = in water)
-
-  // ---------- bridges: pick the flattest spot near each target ----------
-  const BR = [-62, 2, 64].map(t => {
-    let bx = t, best = 9; for (let x = t - 9; x <= t + 9; x += .5) { const s = Math.abs(dzc(x)); if (s < best) { best = s; bx = x; } }
-    const l = Math.hypot(1, dzc(bx)), h = hw(bx);
-    return { bx, cx: bx, cz: zc(bx), tx: 1 / l, tz: dzc(bx) / l, nx: -dzc(bx) / l, nz: 1 / l, hw: h, half: h + 2.6 };
-  });
-  const bridgeFrame = (b, x, z) => { const dx = x - b.cx, dz = z - b.cz; return [dx * b.tx + dz * b.tz, dx * b.nx + dz * b.nz]; }; // [u across deck width, v along crossing]
-  const onDeck = (x, z, pad = 0) => { for (const b of BR) { const [u, v] = bridgeFrame(b, x, z); if (Math.abs(u) < 1.5 + pad && Math.abs(v) < b.half + 1.2 + pad) return b; } return null; };
-
-  // ---------- trail: follows alternating banks, crossing at each bridge ----------
-  const sides = [-1, 1, -1, 1];   // -1 = north bank (smaller z), +1 = south bank
-  const trailSide = (x, s) => [x + Math.sin(x * .2) * 1.6, zc(x) + s * (hw(x) + 6.5 + 2.2 * Math.sin(x * .11 + s))];
-  const trail = [];
-  {
-    let a = -124;
-    for (let k = 0; k < 4; k++) {
-      const b = k < 3 ? BR[k].bx - 11 : 124;
-      for (let x = a; x <= b; x += 5) trail.push(trailSide(x, sides[k]));
-      if (k < 3) {
-        const B = BR[k], e = B.half + 1.8;
-        trail.push([B.cx + B.nx * sides[k] * e, B.cz + B.nz * sides[k] * e], [B.cx, B.cz], [B.cx + B.nx * sides[k + 1] * e, B.cz + B.nz * sides[k + 1] * e]);
-        a = B.bx + 11;
-      }
-    }
-  }
-  const trailD = (x, z) => { let m = 1e9; for (let i = 0; i < trail.length - 1; i++) { const [ax, az] = trail[i], [bx, bz] = trail[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); m = Math.min(m, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return m; };
-  const trailAtX = (x, off = 0) => { let bi = 0, bd = 1e9; trail.forEach((p, i) => { const d = Math.abs(p[0] - x); if (d < bd) { bd = d; bi = i; } }); const p = trail[bi], q = trail[Math.min(trail.length - 1, bi + 1)]; return [p[0], p[1]]; };
-
+  const terrain=createSilvanTerrain();
+  const {zc,dzc,hw,cs,riverD,BR,bridgeFrame,onDeck,trail,trailD,trailAtX,walkTrail}=terrain;
   await report(.07, 'Finding the old trail…');
 
   // ---------- placement ----------
@@ -123,23 +92,37 @@ export async function buildForest(ctx, progress) {
   const microSpots = resolveAllSilvanLandmarkSpots({ px: PX - 5, pz: PZ - 4, trailAtX, riverD });
   const nearMicro = (x, z, r = 7.8) => microSpots.some(s => Math.hypot(x - s.lx, z - s.lz) < r || Math.hypot(x - (s.lx + 5.5), z - (s.lz + 5.5)) < 8.5);
   for (const s of microSpots) addPlaced(s.lx, s.lz, 5.2);
-  // Reserve little harvest clearings beside the actual trail before planting the forest.
+  // The survey notes sit beside, not inside, the walk corridor. Prepare these
+  // before scattering woods; the boulder next to the water needs a dry margin.
+  const SIDE = x => x < BR[0].bx ? -1 : x < BR[1].bx ? 1 : x < BR[2].bx ? -1 : 1;
+  const authoredNotes=[[-84,-SIDE(-84),3.4],[-30,-SIDE(-30),4.2],[34,-SIDE(34),3.6],[94,SIDE(94),5.2],[112,SIDE(112),3.0]];
+  const noteSites=new Map(authoredNotes.map(([x,side,off])=>{
+    const p=trailAtX(x);p[1]+=side*off;
+    if(riverD(...p)<2.8)p[1]=zc(p[0])+SIDE(x)*(hw(p[0])+2.85)/cs(p[0]);
+    return [x,p];
+  }));
+  for(const [x,z] of noteSites.values())addPlaced(x,z,2.2);
+  // Subtle worn side paths reach all existing survey clearings. Only ordinary
+  // camp/fishing branches get labels. The unmarked trail remains unlabelled.
   const guideSpurs=[];
-  const campSpot=microSpots.find(m=>m.def.id==='silvan_camp');
-  if(campSpot) {
-    const plan=dryTrailSpur(trail,[campSpot.lx,campSpot.lz],riverD);
-    if(plan)guideSpurs.push({ ...plan,label:'FORESTRY CAMP' });
+  for(const spot of microSpots){
+    const plan=dryTrailSpur(walkTrail,[spot.lx,spot.lz],riverD,24);
+    if(plan)guideSpurs.push({...plan,label:spot.def.id==='silvan_camp'?'FORESTRY CAMP':'',subtle:spot.def.id!=='silvan_camp'});
+  }
+  for(const target of noteSites.values()){
+    const plan=dryTrailSpur(walkTrail,target,riverD,15);
+    if(plan)guideSpurs.push({...plan,label:'',subtle:true});
   }
   for(const x of [-78,40]){
     const side=x<BR[0].bx?-1:x<BR[1].bx?1:x<BR[2].bx?-1:1;
-    const plan=dryTrailSpur(trail,[x,zc(x)+side*(hw(x)+1.5)/cs(x)],riverD,13);
+    const plan=dryTrailSpur(walkTrail,[x,zc(x)+side*(hw(x)+1.5)/cs(x)],riverD,13);
     if(plan)guideSpurs.push({...plan,label:'FISHING BANK'});
   }
   // A narrow unlabelled deer trail leading away from the river. Reserve it
   // before placing trees, bushes, and rocks so the entrance is truly walkable.
   const hiddenStart=trailAtX(-24),hiddenSide=hiddenStart[1]<zc(hiddenStart[0])?-1:1;
   const hiddenEnd=[hiddenStart[0]-2.5,hiddenStart[1]+hiddenSide*9.2];
-  const hiddenPlan=dryTrailSpur(trail,hiddenEnd,riverD,15);
+  const hiddenPlan=dryTrailSpur(walkTrail,hiddenEnd,riverD,15);
   const hiddenSpur=hiddenPlan||{start:hiddenStart,end:hiddenEnd,length:Math.hypot(hiddenEnd[0]-hiddenStart[0],hiddenEnd[1]-hiddenStart[1])};
   guideSpurs.push({...hiddenSpur,hidden:true,label:''});
   const hiddenClear=(x,z)=>Math.hypot(x-hiddenSpur.end[0],z-hiddenSpur.end[1])<5.3;
@@ -205,13 +188,13 @@ export async function buildForest(ctx, progress) {
   { let n = 0;
     for (let k = 0; k < 8000 && n < 40; k++) {
       const x = rr(-FX + 8, FX - 8), z = rr(-FZ + 8, FZ - 8);
-      if (riverD(x, z) < 2.5 || trailD(x, z) < 2.4 || !free(x, z, 2)) continue;
+      if (riverD(x, z) < 2.5 || trailD(x, z) < 2.4 || spurDistance(x,z)<1.75 || !free(x, z, 2)) continue;
       const b = pick(ROCKB); rock(b, x, z, rr(.021, .03), { r: META[b].w * .022 * .3 }); n++;
     }
     n = 0;
     for (let k = 0; k < 8000 && n < 150; k++) {
       const x = rr(-FX + 4, FX - 4), z = rr(-FZ + 4, FZ - 4);
-      if (riverD(x, z) < .8 || trailD(x, z) < 1.2 || !free(x, z, .8)) continue;
+      if (riverD(x, z) < .8 || trailD(x, z) < 1.2 || spurDistance(x,z)<.85 || !free(x, z, .8)) continue;
       rock(pick(ROCKS.concat(ROCKC.slice(5))), x, z, rr(.014, .022)); n++;
     } }
 
@@ -220,21 +203,20 @@ export async function buildForest(ctx, progress) {
   const deepwoodGate={x:OX+hiddenSpur.end[0],z:OZ+hiddenSpur.end[1],t:'f',to:8,n:'Slip through the hidden forest trail',deepwoodGate:true};
   FOB.push(deepwoodGate);
 
-  const near = (x, off, s) => { const p = trailAtX(x); return [p[0], p[1] + s * off]; };
+  const near = (x, off, s) => { const p = noteSites.get(x)||trailAtX(x); return noteSites.has(x)?[...p]:[p[0], p[1] + s * off]; };
   const landmark = (x, side, off, o) => { const p = near(x, off, side); const w = { x: OX + p[0], z: OZ + p[1] }; Object.assign(w, o); FOB.push(w); return p; };
 
   // cairn at the west end: back to the station
   rock('rok_41', CAIRN.x - .5, CAIRN.z + .4, .022, { sh: .3 }); rock('rok_43', CAIRN.x + .6, CAIRN.z - .2, .02, { sh: .3 }); rock('rok_42', CAIRN.x, CAIRN.z - .9, .02, { sh: .3 });
   rock('rok_08', CAIRN.x + .1, CAIRN.z + .1, .016, { sh: 0 });
-  FOB.push({ x: OX + CAIRN.x, z: OZ + CAIRN.z, n: 'Trail marker', t: 'f', to: 0 });
+  FOB.push({ x: OX + CAIRN.x, z: OZ + CAIRN.z, n: 'Return to the meadow', t: 'f', to: 0 });
 
-  const SIDE = x => x < BR[0].bx ? -1 : x < BR[1].bx ? 1 : x < BR[2].bx ? -1 : 1;
   { const p = landmark(-84, -SIDE(-84), 3.4, { n: 'Fishing line', note: 'A line runs from the bank into the current, still taut. Whatever bit never let go.' }); put('fol_fallen_leafy_branch', p[0], p[1], 1.6, { sp: .6 }); }
   { const x = -30, s = -SIDE(x), p = landmark(x, s, 4.2, { n: 'Mossy boulder', note: 'A frequency is scratched into the moss: 88.7. The cuts are fresh.' }); rock('rok_05', p[0], p[1], .034, { r: META.rok_05.w * .034 * .3, sh: .35 }); }
   { const x = 34, s = -SIDE(x); const p = landmark(x, s, 3.6, { n: 'Still water', note: 'The current slows here. Something large turned in the dark, and the reeds are still swaying.' }); rock('rok_09', p[0], p[1], .02, { sh: .2 }); }
   { const x = 94, s = SIDE(x), p = landmark(x, s, 5.2, { n: 'Hollow banyan', note: 'Cassette tape is wound through the roots. The label says: 88.7, side B.' }); put('fol_banyan_tree', p[0], p[1], 19, { r: .9, sp: 3, sh: .24, sa: .55 }); }
   { const p = landmark(112, SIDE(112), 3.0, { n: 'Sealed trail', note: 'The roots are knotted shut across the path. Beyond them the signal thins to nothing.' }); rock('rok_02', p[0] - 1.5, p[1], .028, { r: META.rok_02.w * .028 * .3 }); rock('rok_03', p[0] + 1.5, p[1] + .5, .026, { r: META.rok_03.w * .026 * .3 });
-    FOB.push({ x: OX + p[0] + 2.8, z: OZ + p[1] - .6, n: 'Wet road beyond the roots', t: 'f', to: 5 }); }   // the way on: a gap where the roots part (rainroad.js)
+    const e=trailAtX(112); FOB.push({ x: OX + e[0], z: OZ + e[1], n: 'Wet road beyond the roots', t: 'f', to: 5 }); }   // the way on: a gap where the roots part (rainroad.js)
   BR.forEach((b, i) => FOB.push({ x: OX + b.cx, z: OZ + b.cz, n: ['Plank bridge', 'Rope bridge', 'Old crossing'][i], note: ['The planks were mended recently. The nails are still bright.', 'The rail is worn smooth on one side only. Someone crosses here every day.', 'It holds. It should not hold. You decide not to look down.'][i] }));
 
   // Fish the existing Silvan river from level, walkable banks near the old line and
@@ -288,16 +270,21 @@ export async function buildForest(ctx, progress) {
     panel.position.set(OX+x,1.65,OZ+z);panel.scale.set(3.18,.73,1);marks.add(panel);
   }
   const arrow=(a,b)=>Math.sign((b[0]-a[0])-(b[1]-a[1]))||1;
-  for(const b of BR)for(const side of [-1,1]){
+  for(const [i,b] of BR.entries())for(const side of [-1,1]){
     const p=bridgeApproachPoint(b,side,b.half+2.45,2.45),toward=[b.cx,b.cz];
-    trailSign(...p,'CROSSING',arrow(p,toward));
+    trailSign(...p,['PLANK BRIDGE','ROPE BRIDGE','OLD CROSSING'][i],arrow(p,toward));
   }
   const head=trailAtX(-110),tail=trailAtX(108);
   trailSign(head[0],head[1]-2.8,'RIVER TRAIL',arrow(head,trailAtX(-100)));
   trailSign(head[0]-3.1,head[1]+2.8,'MEADOW / STATION',arrow(head,[CAIRN.x,CAIRN.z]));
-  trailSign(tail[0],tail[1]+2.8,'RAIN ROAD',arrow(tail,trailAtX(116)));
+  trailSign(tail[0],tail[1]+2.8,'RAIN ROAD',arrow(tail,trailAtX(112)));
+  // A single worn trail-direction post on either side of the middle crossing
+  // makes the east/west choice apparent without covering the forest in UI.
+  const middle=BR[1];
+  for(const side of [-1,1]){const p=bridgeApproachPoint(middle,side,middle.half+3.2,-2.25);
+    const east=side===-1;trailSign(...p,east?'RAIN ROAD':'MEADOW',arrow(p,trailAtX(middle.cx+(east?16:-16))));}
   for(const {start,end,label,length,hidden} of guideSpurs){
-    if(hidden)continue;
+    if(hidden||!label)continue;
     const dx=(end[0]-start[0])/length,dz=(end[1]-start[1])/length;
     trailSign(start[0]+dx*2.3-dz*.9,start[1]+dz*2.3+dx*.9,label,arrow(start,end));
   }
@@ -337,12 +324,12 @@ export async function buildForest(ctx, progress) {
   // trail mask (soft edges via stacked strokes)
   const mk = document.createElement('canvas'); mk.width = W; mk.height = H; const mg = mk.getContext('2d');
   mg.lineJoin = mg.lineCap = 'round';
-  for (const [w, a] of [[5.9, .13], [4.9, .23], [4.05, .40], [3.15, .62], [2.35, .84]]) {
+  for (const [w, a] of [[6.0, .16], [5.0, .30], [4.1, .52], [3.2, .70], [2.4, .90]]) {
     mg.strokeStyle = `rgba(255,255,255,${a})`; mg.lineWidth = w * GPX; mg.beginPath();
     trail.forEach((p, i) => { const X = px(p[0]), Z = pz(p[1]); if (!i) mg.moveTo(X, Z); else mg.lineTo(X,Z); });
     mg.stroke();
   }
-  for(const {start,end} of guideSpurs)for(const [w,a] of [[2.7,.15],[1.95,.28],[1.30,.51]]){
+  for(const {start,end,hidden,subtle} of guideSpurs)for(const [w,a] of hidden?[[1.8,.08],[1.05,.22]]:subtle?[[2.4,.13],[1.65,.30],[1.0,.52]]:[[2.9,.20],[2.05,.37],[1.35,.65]]){
     mg.strokeStyle=`rgba(255,255,255,${a})`;mg.lineWidth=w*GPX;mg.beginPath();
     mg.moveTo(px(start[0]),pz(start[1]));mg.lineTo(px(end[0]),pz(end[1]));mg.stroke();
   }
@@ -380,7 +367,7 @@ export async function buildForest(ctx, progress) {
       const ws = Math.max(wb, wt, wp);
       samp(TG, VGg, cx, cz, tx, tz, hn, ha, vn, va); let R = sr, G = sg, B = sb;
       if (ws > .004) { samp(TS, VGs, cx, cz, tx, tz, hn, ha, vn, va); R += (sr - R) * ws; G += (sg - G) * ws; B += (sb - B) * ws; }
-      let m = .84 + .3 * tn + .10 * wt; if (d < 1.4) m *= .7 + .3 * sm(-.6, 1.4, d);
+      let m = .84 + .3 * tn + .17 * wt; if (d < 1.4) m *= .7 + .3 * sm(-.6, 1.4, d);
       const o = (Y * W + X) * 4; od[o] = R * m; od[o + 1] = G * m; od[o + 2] = B * m; od[o + 3] = 255;
     }
     if (Y % 8 == 0) { await slice(); if (Y % 96 == 0) progress(.5 + .33 * Y / H, 'Laying the ground…'); }
@@ -567,9 +554,19 @@ void main(){
     return H;
   })();
 
+  // Route markers resolve after native scenery is placed. Preserve physical
+  // props in contact metadata and give the player a dry standing point.
+  // A blocked old marker must not become a waypoint inside its own boulder.
+  for(const q of FOB){
+    const physical={x:q.x,z:q.z};
+    const stand=resolveSilvanInspectionStand(physical,terrain,circ,{x:OX,z:OZ});
+    if(stand){q.x=stand.x;q.z=stand.z;if(Math.hypot(q.x-physical.x,q.z-physical.z)>.02)q.contact=physical;}
+    if(q.deepwoodGate)continue; // no public key/label leaks the hidden path
+    q.navKey=q.id||q.forageId||(q.t==='f'?q.to===0?'silvan-west':'silvan-east':q.resource?q.resource+':'+Math.round(physical.x):'silvan:'+q.n.toLowerCase().replace(/[^a-z0-9]+/g,'-'));
+  }
+
   // ---------- runtime API ----------
-  const prev = { x: SPAWN.x, z: SPAWN.z };
-  const blockedAt = (x, z) => riverD(x, z) < -.2 && !onDeck(x, z);
+  const bank=createSilvanBankCollision(terrain,{x:OX,z:OZ});
   const api = {
     objects: FOB,
     deepwoodGate,
@@ -581,13 +578,9 @@ void main(){
     bounds: { x0: OX - PX, x1: OX + PX, z0: OZ - PZ, z1: OZ + PZ },
     amb: [.54, .68, .82], fog: 0x0e1c26, fogD: .0135,
     air: { shelter: .72, hiss: .5, patter: 1.5, roar: .6, wind: .8 },   // under the canopy: less falls, and it patters on leaves
-    reset(x, z) { prev.x = x - OX; prev.z = z - OZ; },
+    reset() { /* collision has no shared previous-actor state */ },
     setVisible(b) { grp.visible = marks.visible = b; for (const q of SHAFT) if (q.s.position.x > OX - 400) q.s.visible = b; },
-    col(o) {   // river blocks the player except on bridges; slide along the bank
-      let lx = o.x - OX, lz = o.z - OZ;
-      if (blockedAt(lx, lz)) { if (!blockedAt(lx, prev.z)) lz = prev.z; else if (!blockedAt(prev.x, lz)) lx = prev.x; else { lx = prev.x; lz = prev.z; } }
-      o.x = OX + lx; o.z = OZ + lz; prev.x = lx; prev.z = lz;
-    },
+    col(o) { bank.project(o); }, // bridge edge and bank projection is independent per actor/probe
     surfaceAt(x, z) {
       const lx=x-OX,lz=z-OZ;
       if(onDeck(lx,lz))return 'board';
@@ -618,7 +611,7 @@ void main(){
       microLandmarks.update(t);
     },
     stats: { sprites: null, ground: [W, H], bridges: BR.map(b => +b.bx.toFixed(1)) },
-    _debug: { zc, hw, riverD, trail, BR, guideSpurs }
+    _debug: { zc, hw, riverD, trail:walkTrail, BR, guideSpurs, circles:circ.slice() }
   };
   await report(1, 'Ready.');
   return api;

@@ -67,7 +67,7 @@ export const MESSAGES = {
   hq_missing: {
     from: 'WNCORE HQ', kind: 'HQ instruction', title: 'Missing operators',
     body: 'What? All four missing? That can’t be. We spoke to them three hours before your scheduled arrival. They should have been waiting for you at the station. Check the surrounding buildings and report back, 010.',
-    replies: [['copy', 'Understood.'], ['who', 'Who did you talk to?'], ['when', 'How long before my scheduled arrival?'], ['what', 'What did they say?']]
+    replies: [['who', 'Who did you talk to?'], ['when', 'How long before my scheduled arrival?'], ['what', 'What did they say?'], ['copy', 'Understood.']]
   },
   hq_missing_copy: { from: 'WNCORE HQ', title: 'Station search', body: 'Good luck, 010.' },
   hq_missing_who: { from: 'WNCORE HQ', title: 'Last contact', body: 'Operator 44367. Erina.' },
@@ -351,7 +351,10 @@ export const SUBJECTS = {
   'sight-figure': { kind: 'person', title: 'A man in the street', text: 'One man, alone in the street ahead of me.', status: 'observed', location: 'city', threads: ['m3', 'm2'] },
 };
 
+import {CROWN_SHARD_ID,CROWN_SHARD_DEF} from '../secret_weapon.js';
+
 export const ITEMS = {
+  [CROWN_SHARD_ID]: CROWN_SHARD_DEF,
   water_bottle: { n: 'Water bottle', cat: 'Supplies', d: 'Drinking water.' },
   fieldkit: { n: 'Drifter field kit', cat: 'Equipment', d: 'Sample envelopes, pencils and a roll of gauze. The straps still hold.', locked: true },
   crowbar: { n: 'Iron crowbar', cat: 'Equipment', d: 'Heavy forged prybar from the utility shed. Leverage for nailed crates, jammed doors, and keeping distance.', locked: true },

@@ -53,18 +53,18 @@ These images are captured from the **actual experimental game renderer during de
 
 ## Chapter 1 status
 
-**The published experimental checkpoint `69e26f1` contains the original playable Chapter 1, but this is not a finished release.** The code contains the route from the opening through the final investigation, with an explorable world afterwards. The wider mysteries and original island survey remain intentionally unresolved. The expanded Chapter 1 candidate adds evidence-driven investigations, documented route checks, optional discoveries, and a more choice-driven city encounter. Continuous pacing and device acceptance are still open.
+**The reviewed experimental branch contains the expanded playable Chapter 1, but this is not a finished release.** The code contains the route from the opening through the final investigation, with an explorable world afterwards. The wider mysteries and original island survey remain intentionally unresolved. The expanded Chapter 1 build includes evidence-driven investigations, documented route checks, optional discoveries, a more choice-driven city encounter, persistent firsthand chart coverage and recovery guidance for out-of-order exploration. Continuous pacing and device acceptance are still open.
 
 | Status | Current state |
 | --- | --- |
 | Chapter 1 | Playable implementation; full normal-speed fresh-save and older-save acceptance still in review |
-| World | Nine registered outdoor scenes, including intersections and the station hub; walk-in interiors and optional exploration |
+| World | Outdoor scenes, including intersections and the station hub; walk-in interiors and optional exploration |
 | Environment | Day/night, weather, lighting, shadows, water, shelter and local wildlife response |
 | Controls | Keyboard and touch, isometric world zoom, accessibility settings |
-| Verification | 1,073 Node tests and 4 offline launcher tests passed on published checkpoint `69e26f1`. The newer candidate passed 1,122 Node tests and 4 offline launcher tests; full fresh-save chapter and hardware acceptance remain open. |
+| Verification | **1,437 Node tests and 4 offline launcher tests passed**; targeted live browser checks also passed. Full fresh-save chapter and hardware acceptance remain open. |
 | Chapter 1.1 | Story planning only; not yet implemented |
 
-The previous published checkpoint added detailed ground materials, shared shadows, optional real-time city conversations and private reflection. The newer local candidate further expands Chapter 1 and improves native lamp/roof geometry, companion reactions, audio and accessibility. The full encounter bank and recorded enemy voices remain future work. No new screenshot is represented as verified on the latest candidate.
+The previous published checkpoint added detailed ground materials, shared shadows, optional real-time city conversations and private reflection. The previous `d28ddbd` checkpoint expanded Chapter 1 and improved native lamp/roof geometry, companion reactions, audio and accessibility. The reviewed follow-up adds quest recovery, custom controls, map exploration, surface contacts, optional encounter improvements, developer-only testing tools and additional regression coverage. The full encounter bank and recorded enemy voices remain future work. The screenshots above remain explicitly historical gameplay capture evidence; no new screenshot is represented as verified on the latest candidate.
 
 Remaining before a release: complete human pacing and continuity playthrough, author approval of sprite visuals, encounter and environment review, physical mobile/PC performance and audio review. No claim of final device FPS is made.
 
@@ -89,7 +89,8 @@ You need Python 3.8+ and a WebGL2-capable browser. The launcher serves the local
 | WASD / Shift | Walk / run |
 | E | Examine, interact, use relevant supply |
 | Tab / B / G | Logbook / field bag / chart |
-| C / Space / V | Sneak / defensive swing / roll |
+| Tap C / hold C | Dodge roll (when available) / crouch while held |
+| Space / V | Defensive swing / alternate immediate roll |
 | F / Q | Bimo scout or recall / quick item |
 | R / T | Rest / note what I see |
 | O / H / Esc | Settings and saves / help / close panel |

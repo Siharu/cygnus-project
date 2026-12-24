@@ -1,3 +1,4 @@
+import {SECRET_MAP,SECRET_BOUNDS} from '../station/secret_access.js';
 import {CITY_INTERIOR_ENV} from '../station/city_interiors.js';
 import {CITY_UNDERGROUND_ENV} from '../station/city_underground.js';
 // ===== A DIFFERENT SKY — PER-MAP ENVIRONMENT DESCRIPTORS =====
@@ -417,6 +418,14 @@ export const MAP_ENV = {
     windShelter:[{box:{x0:6924,x1:7054,z0:6780,z1:7024},factor:.58},{box:{x0:7054,x1:7082,z0:6900,z1:7024},factor:.5}],
     roofZones:[{box:{x0:6924,x1:7054,z0:6790,z1:7024},kind:'canopy',factor:.47},{box:{x0:7054,x1:7082,z0:6900,z1:7024},kind:'canopy',factor:.4}],
     interiors:[],water:{level:.35,reflect:true},rainFloor:0,groundWet:.45,fogBase:.005,ambienceBed:'forest'
+  },
+  [SECRET_MAP]: {
+    id:SECRET_MAP,name:'Uncharted',skyYaw:0,camera:'iso',biome:'forest',
+    bounds:{...SECRET_BOUNDS},
+    environment:{humidity:.71,canopy:.63,windExposure:.44,drainage:.55},
+    debris:{kinds:['leaf','petal','twig'],tint:[[.28,.35,.23],[.48,.40,.28],[.58,.50,.40]],density:.45},
+    windShelter:[],roofZones:[],interiors:[],water:null,
+    rainFloor:0,groundWet:.3,fogBase:.006,ambienceBed:'forest'
   },
 };
 

@@ -1,7 +1,13 @@
+import {SECRET_MAP,SECRET_PARENT,SECRET_ENTRY_RANGE,SECRET_DEFEATED,secretEdgeAllowed,secretResumePosition} from './secret_access.js';
+import {SECRET_SPECIMEN_POS} from './secret_reward.js';
+import {createSecretMusic} from './secret_music.js';
 import {clampWorldZoom,worldZoomForView,worldZoomFocus,worldZoomCompose,updateOrthographicZoom} from './camera_zoom.js';
 import {depthFocusTier,writeFocusAnchor} from '../env/depth_focus.js';
 import {isPlayerStaggered,beginPlayerStagger,staggerPace,staggerLean,clearPlayerStagger} from './player_stagger.js';
 import {crowbarSwingPose} from './crowbar_swing.js';
+import {createDrifterMotionClock,drifterFacingCell} from './drifter_motion.js';
+import {permitFieldSprint,restoreFieldStamina,normalizeStamina} from './player_stamina.js';
+import {playerMotorSlices} from './player_motor.js';
 import {createStrikeRefraction,strikePose,STRIKE_REFRACTION_GLSL} from './strike_vfx.js';
 import {createInteriorActorMaterial,applyInteriorActorMaterial} from './interior_actor.js';
 import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
@@ -21,8 +27,11 @@ import { buildCottage } from './cottage.js';
 import { CABIN } from './rain_cabin.js';
 import { inQuarters } from './interiors_hub_layout.js';
 import {citySearchDestinations} from './story/city_search.js';
+import {chartExteriorAnchor} from './story/chart_exterior_anchor.js';
+import {positionSurveyed} from './story/chart_exploration.js';
+import {createDevAreaNavigator} from './story/dev_areas.js';
 import {CITY_UNDERGROUND_ID,CITY_COLLAPSE,shouldFallInCity,undergroundRestore} from './city_underground.js';
-import {CAVE_LAYOUT,CAVE_FUNGI,caveRouteToExit,moveCavePlayer,caveCanStand} from './cave_layout.js';
+import {CAVE_LAYOUT,CAVE_FUNGI,caveRouteToExit,moveCavePlayer,caveCanStand,canWitnessGiantMushroom} from './cave_layout.js';
 import {caveFloorHeight} from './cave_terrain.js';
 import {caveRevealFrame,caveRevealWeight,caveCinematicPose,canRevealCavern,CAVE_REVEAL_DURATION} from './cave_camera.js';
 import {isCityInterior,CITY_INTERIOR_DOORS,cityInteriorDoor,cityInteriorRestore} from './city_interiors.js';
@@ -36,6 +45,8 @@ import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { bakeStationApproaches, hidesCottageSteps } from './station_yard.js';
 import {stationGateRoute} from './station_gate_route.js';
+import {createCityQuestNavigator} from './city_quest_route.js';
+import {resolveBarrierInspection,barrierInspectionEligible} from './station_barrier_inspection.js';
 import {verifyRidgeRoad,ridgeRoadBlocked,verifyRidgeFootAccess,verifyCityRoadEdge} from './story/ridge_route.js';
 import { moveStationPlayer } from './station_collision.js';
 import {isBaseInterior,baseDoorPosition,baseRoomRestore} from './base_interiors_layout.js';
@@ -47,6 +58,7 @@ import {paintStationGroundDetails,stationPaveVariant,paintStationSurfaceFeatures
 import { createAtmosFx } from './atmos_fx.js';
 import { installTouch, isPrimaryTouch } from './touch.js';
 import { createWorldPrompt } from './world_prompt.js';
+import {placeOverlay,safeViewport,visibleOverlayBoxes} from './story/overlay_coordinator.js';
 import { stepSurvival, exhaustion } from './vitals.js';
 import { createGrass, MEADOW } from './grassland.js';
 import { createBuildingInterior } from './interiors_hub.js';
@@ -74,14 +86,18 @@ import { playIntro } from './story/intro.js';
 import { buildArrivalSet } from './arrival_set.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
 import { picture } from './morning_art.js';
-import { poseAt, poseTexture } from './drifter_poses.js';
+import { poseAt, poseTexture, interactionPoseRig } from './drifter_poses.js';
+import {observationContact,actualContact,projectContact,socketWorld,approachContact,canReachContact,beginPairedLift,lowerPairedLift,samplePairedLift} from './interaction_contact.js';
 import { canRainGlance, rainGlanceCue } from './rain_onset.js';
 import { createPlayerSprites } from './player_sprites.js';
 import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
 import { createEnemies, COMBAT_FEEL } from './enemies.js';
-import { MELEE_CFG, createMeleeState, beginCharge, releaseCharge, stepMelee, beginDefensiveRoll, isOpenCityCombat, canRollInScene, playerCombatPace } from './combat_melee.js';
+import { MELEE_CFG, meleeConfig, meleeConfigForScene, setMeleeConfig, meleeVisualAge, queueRollStrike, consumeRollStrike, clearRollStrike, createMeleeState, beginCharge, releaseCharge, stepMelee, beginDefensiveRoll, canRollCancel, isOpenCityCombat, canRollInScene, playerCombatPace } from './combat_melee.js';
+import {activeMeleeWeapon,weaponMeleeConfig,CROWN_SHARD_CLAIMED} from './secret_weapon.js';
+import {SECRET_CAMERA_YAW,SECRET_CAMERA_ELEV,secretScreenMove,secretCameraShot,separateSecretBody} from './secret_camera.js';
+import {createCrouchDodge,installDodgeButton} from './crouch_dodge.js';
 import { rollEvadesAt,clearContact } from './enemy_contact.js';
 import {createStrayedContacts} from './strayed_contacts.js';
 import {createContactWitness} from './contact_witness.js';
@@ -511,6 +527,7 @@ const _nearL=[{l:null,d:0,s:0},{l:null,d:0,s:0},{l:null,d:0,s:0}];
 const SSH=createSpriteShadows(T,sc),cdir=new T.Vector3(),cpt=new T.Vector3();
 const pL=PL(0,2,0,0xffd6a0,.8,8);
 // Experimental wardrobe preview is opt-in; normal sessions retain the original outfit.
+const DRIFTER_MOTION=createDrifterMotionClock();
 const PSPR=createPlayerSprites(T,IM,{outline:true,outfit:new URLSearchParams(location.search).get('outfit')==='winter-test'?'winter-test':'default'}),FR=PSPR.FR;
 const EXP_FX=createBreathPuff({T,sc});
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
@@ -522,9 +539,10 @@ function shuClamp(o){ // same walk limits as the player: current room, Silvan / 
  if(IN>=0){o.x=Math.max(IX-IRX,Math.min(IX+IRX,o.x));o.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,o.z))}
  else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,.28)}
  else{o.x=Math.max(-BOUND,Math.min(BOUND,o.x));o.z=Math.max(-BOUND,Math.min(BOUND,o.z))}}
-function col(o,r){for(const s of sol){const dx=o.x-s.x,dz=o.z-s.z,hx=s.rx+r,hz=s.rz+r;if(Math.abs(dx)<hx&&Math.abs(dz)<hz){const px=hx-Math.abs(dx),pz=hz-Math.abs(dz);if(px<pz)o.x+=dx<0?-px:px;else o.z+=dz<0?-pz:pz}}
+function stationObstacleCol(o,r){for(const s of sol){const dx=o.x-s.x,dz=o.z-s.z,hx=s.rx+r,hz=s.rz+r;if(Math.abs(dx)<hx&&Math.abs(dz)<hz){const px=hx-Math.abs(dx),pz=hz-Math.abs(dz);if(px<pz)o.x+=dx<0?-px:px;else o.z+=dz<0?-pz:pz}}
  for(const c of circ){const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m){if(d===0)o.x+=m;else{o.x+=dx/d*(m-d);o.z+=dz/d*(m-d)}}}
- if(MAP==1&&FST)FST.col(o,r);if(IN<0&&hill())hill().col(o,r);if(MAP===7&&IN<0)EXBASE?.col(o,r)}
+}
+function col(o,r){stationObstacleCol(o,r);if(MAP==1&&FST)FST.col(o,r);if(IN<0&&hill())hill().col(o,r);if(MAP===7&&IN<0)EXBASE?.col(o,r)}
 // colliders for trees etc. were pushed via circ in place(); building footprints in sol
 // ---------- 4c. bake ground, lights, glows ----------
 await new Promise(r=>requestAnimationFrame(r));
@@ -621,11 +639,12 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
  const mkBus=(v,target=mg)=>{const g=AC.createGain();g.gain.value=v;g.connect(target);return g};
  aud.ambDuck=mkBus(1);aud.amb=mkBus(VOL_BUS.amb,aud.ambDuck);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);aud.music=mkBus(VOL_BUS.music);
  aud.score=createStoryScore({ac:AC,output:aud.music});
+ aud.secretMusic=createSecretMusic({ac:AC,output:aud.music});
  aud.env=createAmbience({ac:AC,amb:aud.amb,radio:aud.radio});WX.audio(AC,aud.amb,aud.env);
  }catch(e){console.warn('audio',e)}}
 // ---------- 6b. wildlife & footsteps (src/station/critters.js) ----------
 // sound effects live in sfx.js; these route them through the Effects bus under master gain
-const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,radio:()=>aud.radio||aud.mg,live:()=>!muted&&st==1,quiet:()=>!muted});
+const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,music:()=>aud.music||aud.mg,radio:()=>aud.radio||aud.mg,live:()=>!muted&&st==1,quiet:()=>!muted});
 const{sfx,breathSfx}=SND;
 const ambientScope=()=>`${MAP}:${IN}:${IN>=0?(BQ||''):''}`;
 const quietOnlyCues=new Set(['stranger','streetSteps','streetDoor','cornerLook','behind','receiverKnock','undergroundFall','mushroomReveal','cavePresence']);
@@ -655,8 +674,8 @@ const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  return H})();
 const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx:wildlifeSfx}),null,null]; // [station, forest, city]
 // ---------- 7. UI ----------
-let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBASE=null,DEEPWOOD=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
-const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:m==8?DEEPWOOD:null,hill=()=>MAP==5?RR:MAP==6?EMB:MAP==8?DEEPWOOD:null;
+let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBASE=null,DEEPWOOD=null,SECRET_AREA=null,SECRET_RUNTIME=null,SECRET_REWARD=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
+const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:m==8?DEEPWOOD:m===SECRET_MAP?SECRET_AREA:null,hill=()=>MAP==5?RR:MAP==6?EMB:MAP==8?DEEPWOOD:MAP===SECRET_MAP?SECRET_AREA:null;
 const lowCamera=m=>(m>=3&&m<=6)||m===8;
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
 const interactionFocus=createInteractionFocus();
@@ -674,8 +693,11 @@ o('wtower',2,3.6,'Water tower','Something taps inside the tank at a slow, even i
 OB.push({x:9.2,z:-24.4,n:'Examine the boot tracks',id:'perimeter-tracks',t:'s',kind:'perimeterTracks'});
 o('cottage',1.65,4.85,'Operator\'s cottage','I knock twice. The door swings open.');
 o('ruin',-2,6.4,'Collapsed building','Fallen long before the outbreak. The vines grow toward the mast.');
-OB.push({x:-32,z:16.4,n:'Road blockade',note:'Piled rock and rubble block the paved road. I can’t verify a vehicle route through here.'});
-OB.push({x:34,z:16.4,n:'Road blockade',note:'The paved road ends at piled rocks. I could continue on foot along the unmarked path, but I wouldn’t send a vehicle this way.'});
+for(const [side,note] of [['west','Piled rock and rubble block the paved road. I can’t verify a vehicle route through here.'],['east','The paved road ends at piled rocks. I could continue on foot along the unmarked path, but I wouldn’t send a vehicle this way.']]){
+ const approach=resolveBarrierInspection(side,stationObstacleCol);
+ if(approach)OB.push({...approach,n:'Road blockade',note});
+ else console.warn('No legal road-side blockade inspection point:',side);
+}
 OB.push({x:TH.x,z:TH.z,n:'Trail south',t:'f',to:4}); // out across the meadow; its far end is the way into Silvan
 OB.push({x:CG.x,z:CG.z,n:'Unmarked road',t:'f',to:3}); // out to the overlook; the rope there leads down into the city
 OB.push({x:-11,z:15,n:'Embankment road (scenic)',t:'f',to:6});
@@ -691,8 +713,19 @@ const keyBind=id=>G?.story?.S?.settings?.keys?.[id];
 const keyDown=id=>{if(touchInput.isDown(id))return true;const c=keyBind(id);if(!c)return false;if(K[c])return true;return c=='ShiftLeft'&&!!K.ShiftRight};
 // logbook entries are keyed, because room interaction objects are recreated on every visit
 function record(k,n,note){if(!found.some(f=>f.k===k))found.push({k,n,note})}
-function toast(t){const m=$('msg');m.textContent=t.replace(/\(C\)/g,TOUCH?'(sneak button)':'('+keyLabel(keyBind('sneak')||'KeyC')+')');m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
-function closeP(){talkingTo=null;if(open==='lines' && motion?.action==='lift')motion=null;$('field-lines')?.remove();open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0)}
+function toast(t){const text=t.replace(/\(C\)/g,TOUCH?'(hold Dodge)':'(hold '+keyLabel(keyBind('sneak')||'KeyC')+')');if(G?.ui?.fieldToast){G.ui.fieldToast(text);return;}const m=$('msg');m.textContent=text;m.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>m.style.opacity=0,4200)}
+const fieldMessageBusy=()=>G?.ui?.fieldBusy?.()??((+$('msg')?.style.opacity||0)>=.1);
+function closeP(preservePair=false){
+ crouchDodge.cancel();
+ // A parenthetical UI callback/event is not permission to preserve a lift.
+ const pair=motion?.pair;
+ if(pair&&preservePair!==true&&!busy&&pair.phase!=='done'){
+  lowerPairedLift(pair,clock,null);
+  $('field-lines')?.remove();open='handling';aud.env?.setRadioStatic(0);return;
+ }
+ talkingTo=null;$('field-lines')?.remove();open='';$('pn').classList.add('hide');aud.env?.setRadioStatic(0);
+ if(fieldReturnFocus?.isConnected){fieldReturnFocus.focus?.({preventScroll:true});fieldReturnFocus=null;}
+}
 // the controls live behind the "?" button instead of on screen
 
 // keys for tools the story has not reached yet stay off the list
@@ -749,7 +782,7 @@ const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
 const PALS=[
  {n:'Shu',get:()=>SHU,home:{x:-6,z:3.5},get with(){return !!G&&G.palWith('Shu')},w:.6,h:.95,pet:'Shu looks up at you and settles beside you.',join:'Shu stretches, then falls in behind you.',stay:'Shu turns her tail up and heads home.'},
  {n:'Bimo',get:()=>BIMO,home:{x:-.5,z:1.5},get with(){return !!G&&G.palWith('Bimo')},w:.85,h:1.35,pet:'Bimo sits proudly beside you, ears up and watching.',join:'Bimo is up at once, ready to scout.',stay:'Bimo looks back once and trots home.'}];
-const palHere=p=>p.get()&&!!G&&G.palVisible(p.n)&&(p.with||(MAP==0&&(G.palPen(p.n)?IN==9&&BQ==G.palPen(p.n):IN<0)));
+const palHere=p=>MAP!==SECRET_MAP&&p.get()&&!!G&&G.palVisible(p.n)&&(p.with||(MAP==0&&(G.palPen(p.n)?IN==9&&BQ==G.palPen(p.n):IN<0)));
 const baseClamp=o=>{o.x=Math.max(-41.5,Math.min(20.5,o.x));o.z=Math.max(-35.5,Math.min(11.8,o.z))}; // inside the base fence (fences.js)
 const pa=new T.Vector3(),pb=new T.Vector3();
 function palAt(mx,my){ // which companion is under this screen point (a box round the body, never smaller than a fingertip)
@@ -818,20 +851,22 @@ let approach=null, motion=null, crouch=0, rainGlance=-1;
 let rainGlanceLine='',rainGlanceSpoken=false;
 function rainGlanceContext(){
  return {speed:Math.hypot(P.vx,P.vz),moveInput:['up','down','left','right','run'].some(keyDown),
-  blocked:!!(motion||approach||P.resting||CINE||busy||open||G.open||IN>=0||G.sneak||G.pursuit()||isFainted()||isPlayerStaggered(P,clock)||MELEE.phase!=='idle'||P.swingUntil>clock||P.rollUntil>clock),
+  blocked:!!(motion||approach||P.resting||CINE||busy||open||G.open||IN>=0||G.sneak||G.pursuit()||(MAP===SECRET_MAP&&SECRET_RUNTIME?.active)||isFainted()||isPlayerStaggered(P,clock)||MELEE.phase!=='idle'||P.swingUntil>clock||P.rollUntil>clock),
   roofed:ENV.exposure.roofed,rain:WX.rain,black:WX.black};
 }
-let talkingTo=null, animalFrame=0, framedRoom=null;
+let talkingTo=null, animalFrame=0, framedRoom=null, fieldReturnFocus=null;
 function palLabel(p){
  const f=G.story.S.flags;
  if(p.n==='Shu'&&!f.shuMet)return 'the cat';
  if(p.n==='Bimo'&&!f.bimoOut)return 'the dog';
  return p.n;
 }
-function fieldLines(p,lines,action,finish,pet=false){
- closeP();open='lines';talkingTo=p;
+function fieldLines(p,lines,action,finish,pet=false,paired=false){
+ const prior=document.activeElement;
+ closeP(paired===true);if(prior&&prior.id!=='field-lines'&&!prior.closest?.('#field-lines'))fieldReturnFocus=prior;
+ open='lines';talkingTo=p;
  const el=document.createElement('div');
- el.id='field-lines';el.setAttribute('aria-live','polite');
+ el.id='field-lines';el.setAttribute('role','dialog');el.setAttribute('aria-label',p.n+' interaction');el.setAttribute('aria-live','polite');
  document.body.append(el);
  let i=0;
  function draw(){
@@ -847,9 +882,10 @@ function fieldLines(p,lines,action,finish,pet=false){
    };
    if(i<lines.length-1)button('Continue ▸',()=>{i++;draw()});
    else{
-     button(action,()=>{closeP();finish()});
+     button(action,()=>{if(paired&&motion?.pair){lowerPairedLift(motion.pair,clock,finish);$('field-lines')?.remove();open='handling';}else{closeP();finish()}});
      if(pet)button('Pet',()=>{closeP();visitPet(p,()=>fieldLines(p,['Good boy.'],action,finish))});
    }
+   el.querySelector('button')?.focus({preventScroll:true});
  }
  draw();
 }
@@ -865,35 +901,62 @@ function firstMeeting(p,scene){
      return;
    }
    visitPet(p,()=>{
-     motion.action='lift';
-     fieldLines(p,scene.inspect,'Put her down',finish);
-     $('field-lines').dataset.lift='true';
-   });
+     // The collar text opens only after the lift reaches a supported cradle.
+     // Experimental GLB-only companions have no native carry art, so inspect
+     // their collar on the ground rather than fake an unsupported lift.
+     const C=p.get(),art=C.carryArt?.();
+     if(!art){fieldLines(p,scene.inspect,'Finish inspection',finish);return;}
+     const c=C.state;
+     motion={action:'lift',start:clock,pet:p.n,pairedArt:art,
+       pair:beginPairedLift(clock,{x:c.x,z:c.z,y:shuElev(c.x,c.z)}),
+       onHeld:()=>fieldLines(p,scene.inspect,'Put her down',finish,false,true)};
+     open='handling';talkingTo=p;P.vx=P.vz=0;
+   },false,true);
  },scene.pet&&!scene.inspect);
 }
-function gesture(target,action,pet){
+function faceContact(target){
+ if(!target)return;
  const dx=target.x-P.x,dz=target.z-P.z,d=Math.hypot(dx,dz);
  if(d>.01){P.hx=dx/d;P.hz=dz/d}
- P.resting=false;
- motion={action,start:clock,pet};
 }
-function visitPet(p,done,inspectOnly=false){
- approach={p,done,inspectOnly,until:clock+2.5};
+function lookAtInteraction(q){
+ const contact=q.contact?{...q.contact,y:1.4}:observationContact(q,{room:IN,ix:IX,iz:IZ});
+ faceContact(contact);P.resting=false;
+ // Reading does not raise a hand or pick a duplicate prop out of the air.
+ // Keep orientation through the observation instead of animating arbitrary
+ // geometry at an aisle focus marker.
+ motion={action:'look',start:clock,target:contact};
+}
+function gesture(target,action,pet){
+ const IS=IN>=0?1.4:1;
+ const floor=shuElev(target.x,target.z);
+ const contact=pet?{x:target.x,z:target.z,y:floor+(pet==='Shu'?.54:1.02)*IS}:
+   actualContact(target,{ground:floor,kind:action});
+ faceContact(contact);P.resting=false;
+ // Actual resource handling uses a height-anchored reachable world contact.
+ // Never fabricate a reach specific to an object that is beyond physical reach.
+ const consume=action==='eat'||action==='drink';
+ if(!consume&&!canReachContact(P,contact,IS)){motion={action:'look',start:clock,target:contact};return;}
+ motion={action,start:clock,pet,target:consume?null:contact};
+}
+function visitPet(p,done,inspectOnly=false,pickup=false){
+ approach={p,done,inspectOnly,pickup,until:clock+3.5};
  P.resting=false;
 }
 function petStep(){
- const {p,until,done,inspectOnly}=approach;
- const c=p.get().state,dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);
- if(!palHere(p)||d>5||clock>until){
+ const {p,until,done,inspectOnly,pickup}=approach;
+ const c=p.get().state,scale=IN>=0?1.4:1;
+ if(!palHere(p)||clock>until){
    approach=null;toast('Walk closer to '+palLabel(p)+'.');return null;
  }
- const gap=d-(IN>=0?1.4:1)*(p.n==='Shu'?.84:1.04);
- if(gap>.12)return [dx/d,dz/d,Math.min(3.1,gap*7)];
- approach=null;
- if(inspectOnly||p.get().pet(P)){
-   P.vx=P.vz=0;
-   gesture(c,inspectOnly?'reach':'pet',inspectOnly?undefined:p.n);
-   done();
+ const result=approachContact(P,c,scale*(p.n==='Shu'?.62:.86));
+ if(result.blocked){approach=null;toast('Walk closer to '+palLabel(p)+'.');return null;}
+ if(result.vector)return result.vector;
+ approach=null;P.vx=P.vz=0;faceContact(c);
+ if(inspectOnly){lookAtInteraction(c);done();}
+ else if(p.get().pet(P)){
+  if(!pickup)gesture(c,'pet',p.n);
+  done();
  }
  return null;
 }
@@ -946,15 +1009,30 @@ function palClick(x,y){if(st!=1||busy||open||G.open)return false;const p=palAt(x
 addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&e.button==0&&e.target==ren.domElement)palClick(e.clientX,e.clientY)});
 addEventListener('pointermove',e=>{if(e.pointerType!='touch')ren.domElement.style.cursor=st==1&&!open&&!busy&&palAt(e.clientX,e.clientY)?'pointer':''});
 const hasCrowbar=()=>!!(G&&G.story.S.bag.some(i=>i.id==='crowbar'));
+const meleeWeapon=()=>G?activeMeleeWeapon(G.story.S):null;
+const hasMeleeWeapon=()=>!!meleeWeapon();
+const secretCombatScene=()=>MAP===SECRET_MAP&&IN<0;
+// Cache profiles per base configuration and currently equipped tool. Equipment
+// menus clear combat actions; never change a committed swing midway.
+let meleeProfileBase=null,meleeProfileWeapon=null,meleeProfile=null;
+function syncMeleeProfile(){
+ const b=meleeConfigForScene(MAP,IN>=0),id=meleeWeapon();
+ if(b!==meleeProfileBase||id!==meleeProfileWeapon||!meleeProfile){meleeProfileBase=b;meleeProfileWeapon=id;meleeProfile=weaponMeleeConfig(b,id);}
+ if(MELEE.phase==='idle')setMeleeConfig(MELEE,meleeProfile);
+ return meleeConfig(MELEE);
+}
 const ENEMIES=createEnemies({T,sc,say:t=>toast(t),sfx,hitSfx:SND.hitSfx});
 const CONTACTS=createStrayedContacts({document,onRecord:o=>G?.recordContact(o),isResolved:id=>G?.contactResolved(id)??false,onResolve:id=>G?.finishContact(id),getBindings:()=>G?.story?.S?.settings?.keys||{}});
 const CONTACT_WITNESS=createContactWitness({onRecord:o=>G?.recordContact(o),onFinish:id=>G?.finishContact(id)});
 const _contactScreen=new T.Vector3();
 const proficiency=createProgression(()=>G.story.S,text=>{
- if(rainGlance>=0||open||busy||G.open||CINE||((+$('msg')?.style.opacity||0)>=.1))return false;
+ if(rainGlance>=0||open||busy||G.open||CINE||fieldMessageBusy())return false;
  toast(text);return true;
 });
 const MELEE=createMeleeState(),LAMP=createLampState();
+let breathCueAt=-1e9,breathLatched=false;
+function breathCue(){if(clock-breathCueAt<6||open||G?.open||busy)return;breathCueAt=clock;toast('Drifter: Need to catch my breath.');}
+
 function takeTool(q){
  const key='tool:'+q.id;
  if(G.story.S.taken.includes(key))return;
@@ -978,25 +1056,30 @@ function pryCrate(q){
  if(!left){const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;}
  toast(got.length?('Took '+got.join(', ')+'.'+(left?' Some supplies are still inside.':'')):left?'The contents are still here. Make room in the bag.':'Nothing left inside.');
 }
-function normalCityCombat(){return isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
-function clearCombatActions(){strikeRefraction.clear();P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();}
+// Optional encounter uses the same committed melee pacing as open city combat, without enrolling its actor in the city enemy registry.
+function developerCombat(){return !!(G?.story.S.settings.dev&&IN<0&&ENEMIES.developerCount>0);}
+function normalCityCombat(){return developerCombat()||MAP===SECRET_MAP&&IN<0||isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
+function clearCombatActions(){strikeRefraction.clear();P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();clearRollStrike(MELEE);}
 function startReleasedSwing(rel){
  if(!rel||isFainted())return;
  P.swingWindup=rel.spec.windup;P.swingStart=clock;
  P.swingUntil=clock+rel.spec.windup+rel.spec.active+rel.spec.recovery;
  P.swingDx=P.hx||0;P.swingDz=P.hz??1;P.resting=false;
- const cb=hasCrowbar();
- if(!normalCityCombat())SND.swingSfx(cb);
+ const c=Math.cos(camAz),s=Math.sin(camAz),sx=P.swingDx*c-P.swingDz*s,sy=-(P.swingDx*s+P.swingDz*c);
+ P.dr=drifterFacingCell(Math.atan2(sx,sy*(secretCombatScene()?Math.sin(secretShot?.elevation??SECRET_CAMERA_ELEV):view>0?1:.577)),P.dr,{committed:true});
+ const cb=MELEE.weaponId==='crowbar'&&hasCrowbar(),armed=!!MELEE.weaponId;
+ if(!normalCityCombat())SND.swingSfx(armed);
  if(cb&&IN>=0){
   const pq=IOB.find(q=>q.t=='pry'&&!G.story.S.flags['pry:'+q.pryId]&&Math.hypot(q.x-P.x,q.z-P.z)<2.7);
   if(pq)pryCrate(pq);
  }
 }
 function doSwing(){
- if(st!=1||open||G?.open||busy||clock<P.rollUntil||isPlayerStaggered(P,clock)||isFainted())return;
- const cb=hasCrowbar();
- if(MELEE.phase==='idle'&&MELEE.stamina<MELEE_CFG.quick.staminaCost){toast('I need to catch my breath.');return;}
- if(beginCharge(MELEE,cb)&&!cb){startReleasedSwing(releaseCharge(MELEE));}
+ if(st!=1||open||G?.open||busy||isPlayerStaggered(P,clock)||isFainted())return;
+ if(clock<P.rollUntil){queueRollStrike(MELEE,{boss:secretCombatScene()&&SECRET_RUNTIME?.state?.stage==='combat',clock,rollUntil:P.rollUntil});return;}
+ const cb=hasMeleeWeapon(),cfg=syncMeleeProfile();
+ if(MELEE.phase==='idle'&&MELEE.stamina<cfg.quick.staminaCost){breathCue();return;}
+ if(beginCharge(MELEE,cb,meleeWeapon())&&!cb){startReleasedSwing(releaseCharge(MELEE));}
 }
 function endSwingHold(){
  if(MELEE.phase==='charge'){if(open||G?.open||busy||isFainted()){MELEE.phase='idle';MELEE.chargeT=0;return;}startReleasedSwing(releaseCharge(MELEE));}
@@ -1007,28 +1090,55 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open||approach||isFainted())return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
- if(open){closeP();return}if(!near)return;
+function act(){if(st!=1||busy||G.open||approach||isFainted()||open==='handling')return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
+ crouchDodge.cancel();if(open){closeP();return}if(!near)return;
+ if(MAP===SECRET_MAP&&near.t==='x'&&!SECRET_RUNTIME?.objects?.includes(near)&&!SECRET_AREA?.objects?.includes(near)&&!(near===secretRewardObject&&SECRET_REWARD?.visible))return;
  if(near.pal)return palMenu(near.pal);
  if(near.undergroundReveal&&!G.story.S.flags.cityMushroomSeen){G.story.flag('cityMushroomSeen');G.mark();ambientBeat('mushroomReveal');}
- const blocked=G.block(near);if(blocked){toast(blocked);return}if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.story.S.settings.dev}))G.mark();if(IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'))gesture(near,near.shift==='ration'?'gather':'reach');if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+ const blocked=G.block(near);if(blocked){toast(blocked);return}if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.story.S.settings.dev}))G.mark();if(near.barrierSide||IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'||near.kind==='relay'||near.kind==='map'))lookAtInteraction(near);if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
- if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){const actualRidge=MAP===0&&IN<0&&near.to===3;if(actualRidge&&ridgeRoadBlocked(G.story.S,MAP,near.to)){toast('I should inspect the blocked east road first. This is a survey, after all.');return;}travel(near.to,actualRidge);return}if(near.t=='d'){go(0,true);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note);return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note)}
+ if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){const actualRidge=MAP===0&&IN<0&&near.to===3;if(actualRidge&&ridgeRoadBlocked(G.story.S,MAP,near.to)){toast('I should inspect the blocked east road first. This is a survey, after all.');return;}travel(near.to,actualRidge);return}if(near.t=='d'){go(0,true);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)});return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)})}
 function tryRoll(){
  if(isFainted()||isPlayerStaggered(P,clock))return false;
- if(st!=1||open||G?.open||busy||!canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)}))return false;
- if(!PSPR.has('rolling')||clock<P.rollUntil+MELEE_CFG.rollCooldown)return false;
- if(MELEE.stamina<MELEE_CFG.rollCost){if(normalCityCombat())toast('I need to catch my breath.');return false;}
+ if(st!=1||open||G?.open||busy||!(developerCombat()||canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)})))return false;
+ const cfg=syncMeleeProfile();
+ if(!PSPR.has('rolling')||clock<P.rollUntil+cfg.rollCooldown)return false;
+ if(MELEE.stamina<cfg.rollCost){breathCue();return false;}
  if(!beginDefensiveRoll(MELEE))return false;
- const moving=Math.hypot(P.vx,P.vz)>.8,dx=moving?P.vx:(P.hx||0),dz=moving?P.vz:(P.hz??1);
+ crouchDodge.cancel();clearRollStrike(MELEE);
+ const held={right:keyDown('right'),left:keyDown('left'),up:keyDown('up'),down:keyDown('down')};
+ const rawX=(held.right?1:0)+(held.down?1:0)-(held.up?1:0)-(held.left?1:0),rawZ=(held.down?1:0)+(held.left?1:0)-(held.up?1:0)-(held.right?1:0);
+ const inputX=rawX-rawZ,inputY=-(rawX+rawZ),cos=Math.cos(camAz),sin=Math.sin(camAz);
+ const intent=secretCombatScene()?secretScreenMove(held):camAz!==AZ0?{x:Math.sign(inputX)*cos-Math.sign(inputY)*sin,z:-Math.sign(inputX)*sin-Math.sign(inputY)*cos}:{x:rawX,z:rawZ};
+ const aimed=Math.hypot(intent.x,intent.z)>.1,moving=Math.hypot(P.vx,P.vz)>.8;
+ const dx=aimed?intent.x:moving?P.vx:(P.hx||0),dz=aimed?intent.z:moving?P.vz:(P.hz??1);
  const l=Math.hypot(dx,dz)||1;
  P.rollDx=dx/l;P.rollDz=dz/l;P.hx=P.rollDx;P.hz=P.rollDz;
  const c=Math.cos(camAz),s=Math.sin(camAz);
- P.dr=(Math.round(Math.atan2(P.hx*c-P.hz*s,-(P.hx*s+P.hz*c)*(view>0?1:.577))/(Math.PI/4))+8)%8;
- P.rollX=P.x;P.rollZ=P.z;P.rollStart=clock;P.rollUntil=clock+MELEE_CFG.rollDuration;P.resting=false;P.swingUntil=-99;
+ P.dr=(Math.round(Math.atan2(P.hx*c-P.hz*s,-(P.hx*s+P.hz*c)*(secretCombatScene()?Math.sin(secretShot?.elevation??SECRET_CAMERA_ELEV):view>0?1:.577))/(Math.PI/4))+8)%8;
+ P.rollX=P.x;P.rollZ=P.z;P.rollStart=clock;P.rollUntil=clock+cfg.rollDuration;P.resting=false;P.swingUntil=-99;
  sfx('clothing',.35);return true;
 }
-addEventListener('keydown',e=>{K[e.code]=1;
+const crouchWorldReady=()=>st===1&&!busy&&!open&&!!G&&!G.open&&!CINE&&!isFainted()&&!isPlayerStaggered(P,clock)&&caveShot<0&&!(MAP===3&&CLIFF?.climb)&&!document.hidden;
+const crouchReady=token=>crouchWorldReady()&&!(P.rollUntil>clock)&&(!token?.startsWith('key:')||codeMatches(token.slice(4),keyBind('sneak')||'KeyC'));
+const crouchDodge=createCrouchDodge({ready:crouchReady,onCrouch:value=>{G?.setCrouch(value);if(value)P.resting=false;},onRoll:tryRoll});
+let dodgeButton=null;
+addEventListener('keydown',e=>{
+ if(open==='lines'||open==='commands'||open==='handling'){
+  if(e.code==='Escape'){e.preventDefault();closeP();return;}
+  if(open==='handling'){e.preventDefault();return;}
+  const controls=[...($('field-lines')?.querySelectorAll('button:not([disabled])')||[])];
+  if(e.code==='Tab'&&controls.length){e.preventDefault();const i=controls.indexOf(document.activeElement);controls[(i+controls.length+(e.shiftKey?-1:1))%controls.length].focus({preventScroll:true});return;}
+  if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE')){e.preventDefault();(controls.includes(document.activeElement)?document.activeElement:controls[0])?.click();return;}
+  // Let Enter/Space activate the focused DOM button normally. No world keys
+  // or movement can leak through the dialog.
+  return;
+ }
+ if(codeMatches(e.code,keyBind('sneak')||'KeyC')){
+  if(st===1){e.preventDefault();if(!e.repeat)crouchDodge.press('key:'+e.code);}
+  return;
+ }
+ K[e.code]=1;
  if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE'))act();
  if(!e.repeat&&codeMatches(e.code,keyBind('focus')||'KeyX')){if(cycleWorldFocus())e.preventDefault();}
  if(codeMatches(e.code,keyBind('note')||'KeyT')&&st==1&&!e.repeat&&G)G.noteKey();
@@ -1041,20 +1151,42 @@ addEventListener('keydown',e=>{K[e.code]=1;
  if(codeMatches(e.code,keyBind('help')||'KeyH')&&!e.repeat)help();
  if(codeMatches(e.code,keyBind('log')||'Tab')){e.preventDefault();if(st==1)open=='l'?closeP():lg(0)}
  if(e.code=='Escape')closeP()});
-addEventListener('keyup',e=>{K[e.code]=0;if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
-addEventListener('blur',()=>{for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}});
+addEventListener('keyup',e=>{K[e.code]=0;crouchDodge.release('key:'+e.code);if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
+addEventListener('blur',()=>{crouchDodge.cancel();dodgeButton?.cancel();for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}clearRollStrike(MELEE);});
 function start(){if(st)return;st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 function toggleRest(){if(st!==1||busy||open||G?.open||isFainted()||isPlayerStaggered(P,clock))return;P.resting=!P.resting;P.vx=P.vz=0;}
 const touchInput=installTouch({surface:ren.domElement,playing:()=>st===1&&!busy&&!open&&!!G&&!G.open&&!CINE&&!isFainted()&&caveShot<0,act,palClick,rest:toggleRest,roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}}});
+
+if(TOUCH){
+ const button=document.createElement('button');
+ button.type='button';button.className='touch-dodge';button.hidden=true;
+ button.setAttribute('aria-label','Dodge: tap to roll, hold to crouch');
+ button.innerHTML='<span>Dodge</span><small>Hold · crouch</small>';
+ document.body.appendChild(button);
+ // Defer first sync until the world has initialized; the button wakes only
+ // in normal movement and never covers a menu or loading screen.
+ dodgeButton=installDodgeButton({button,controller:crouchDodge,ready:()=>!!G&&crouchWorldReady()&&!document.body.classList.contains('dock-open')});
+}
+addEventListener('pagehide',()=>{crouchDodge.cancel();dodgeButton?.cancel();});
 
 // ---------- 7a. TITLE SCENE (src/station/title.js): lives only until play begins ----------
 let TITLE=null;
 let TSND=null,unlock=null;
 const UNLOCK=['pointerdown','keydown','touchend'];
+// Title's unlock listener is intentionally removed at start. The boss media
+// may start much later or resume after a mobile tab suspension, so a trusted
+// gameplay gesture may retry only its existing AudioContext/stream.
+function retryEncounterMusic(e){
+ if(st!==1||MAP!==SECRET_MAP||!e.isTrusted||e.repeat||muted||VOL_BUS.music<=0||!AC)return;
+ if(AC.state==='suspended')AC.resume().then(()=>aud.secretMusic?.retry()).catch(()=>{});
+ else aud.secretMusic?.retry();
+}
+for(const ev of UNLOCK)addEventListener(ev,retryEncounterMusic,true);
+addEventListener('pagehide',()=>aud.secretMusic?.stop());
 function endTitle(){document.body.classList.remove('titling');TSND?.stop();TSND=null;if(unlock){for(const ev of UNLOCK)removeEventListener(ev,unlock,true);unlock=null}if(TITLE){TITLE.dispose();TITLE=null;ren.renderLists.dispose()}}
 async function openTitle(){
  // sound starts at once where the browser allows it; otherwise the first click, key or touch anywhere wakes it
- audioStart();if(AC){unlock=e=>{if(AC.state=='suspended')AC.resume().catch(()=>{});if(e?.isTrusted)SND.prepare()};for(const ev of UNLOCK)addEventListener(ev,unlock,true);unlock()}
+ audioStart();if(AC){unlock=e=>{if(AC.state=='suspended')AC.resume().catch(()=>{});if(e?.isTrusted){SND.prepare();aud.secretMusic?.retry();}};for(const ev of UNLOCK)addEventListener(ev,unlock,true);unlock()}
  try{const [mod,snd]=await Promise.all([import('./title.js'),import('./title_audio.js')]);
   if(AC&&!st){TSND=snd.createTitleAudio(AC,aud.amb||aud.mg);aud.env?.setActive(false)}
   const t=await mod.buildTitle({T,IM,META});if(st){t.dispose();return}TITLE=t;document.body.classList.add('titling')
@@ -1123,7 +1255,7 @@ function updateDrifterLight(){
  pmat.emissive.setHex(0x201a14);
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
 }
-function go(to,testExteriorDoor=false){if(busy)return;clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
+function go(to,testExteriorDoor=false){if(busy)return;crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
  const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);
@@ -1137,7 +1269,7 @@ function go(to,testExteriorDoor=false){if(busy)return;clearPlayerStagger(P);ambi
 window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
-async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;clearPlayerStagger(P);ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
+async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
  if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
    G.story.flag('knocked');G.mark();
    sfx('cottageKnock',.84);
@@ -1169,8 +1301,8 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
   }).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
   P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=caveCamera?P.x-ICX:IX-ICX;cp.z=caveCamera?P.z-ICZ:IZ-ICZ;
   const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name);
-  if(isCityInterior(id)){G.story.flag('cityRoom:'+id);G.mark();}
-  if(id===CITY_UNDERGROUND_ID&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
+  if(isCityInterior(id)&&!G.story.S.settings.dev){G.story.flag('cityRoom:'+id);G.mark();}
+  if(id===CITY_UNDERGROUND_ID&&!G.story.S.settings.dev&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
  updateDrifterLight();
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
  ff.visible=!inn&&!armyRoom;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
@@ -1190,6 +1322,12 @@ const isNote=q=>q.t=='n';
 const TOTAL=OB.filter(q=>!q.t||q.t=='b').length+IO.flat().filter(isNote).length+Object.values(HUB.ROOMS).flatMap(r=>r.io).filter(isNote).length+SILVAN_NOTES+CITY_NOTES;
 // ---------- 7b2. field compass + waypoint (src/station/compass.js) ----------
 let silvanNav=null,silvanNavWorld=null;
+let cityQuestNav=null,cityQuestNavWorld=null;
+function cityQuestPoint(target){
+ if(!CITY||!target)return null;
+ if(cityQuestNavWorld!==CITY){cityQuestNav=createCityQuestNavigator({bounds:CITY.bounds,boxes:sol,circles:circ});cityQuestNavWorld=CITY;}
+ return cityQuestNav?.route(P,target)??null;
+}
 function silvanPoint(target,label='',final=true){
  if(!FST||!target)return null;
  if(silvanNavWorld!==FST){
@@ -1203,10 +1341,14 @@ function silvanPoint(target,label='',final=true){
 function destinations(){
  const out=[],GRP='WNCORE STATION 01';
  OB.forEach((q,i)=>{if(q.t=='x'||q.t=='f')return;const n=q.t=='d'?'Relay station':q.n=='Road blockade'?(q.x<0?'West':'East')+' road blockade':q.src||q.n;out.push({id:'s'+i,group:GRP,name:n,map:0,x:q.x,z:q.z})});
- // Silvan's landmarks are listed once the forest has been visited; before that only its trail marker
+ // Optional survey destinations require nearby actual traversal or a recorded
+ // observation. Keep the real connecting routes and chapter objective independent.
+ const surveyState=G?.story.S;
+ const knownSpot=(map,q)=>!!surveyState&&(positionSurveyed(surveyState,map,q.x,q.z)||
+  surveyState.notes?.some(n=>(typeof q.id==='string'&&n.id===q.id)||(typeof q.n==='string'&&n.title===q.n)));
  out.push({id:'silvan',group:'SILVAN',name:'West entrance · meadow trail',map:1,x:FST&&FST.cairn.x,z:FST&&FST.cairn.z});
  FOB.forEach((q,i)=>{
-  if(!q.t||q.to===5||q.resource==='fish'){
+  if(q.to===5||(!q.t||q.resource==='fish')&&knownSpot(1,q)){
    const name=q.to===5?'East exit · Wet Road':q.resource==='fish'?(q.x<FST.cairn.x+120?'Fishing bank · west':'Fishing pool · east'):q.n;
    out.push({id:'f'+i,group:'SILVAN',name,map:1,x:q.x,z:q.z});
   }
@@ -1215,10 +1357,11 @@ function destinations(){
  if(RR)out.push({id:'rainCabin',group:'RAIN ROAD',name:'Lit road shelter',map:5,...CABIN.entrance});
  if(!G||G.story.placeState('city')=='unknown')return out;
  out.push({id:'city',group:'???',name:'??? city limits',map:2,x:CITY&&CITY.sign.x,z:CITY&&CITY.sign.z});
- if(CITY)CITY.notes.forEach((q,i)=>{if(i)out.push({id:'c'+i,group:'???',name:q.n,map:2,x:q.x,z:q.z})});
+ if(CITY)CITY.notes.forEach((q,i)=>{if(i&&knownSpot(2,q))out.push({id:'c'+i,group:'???',name:q.n,map:2,x:q.x,z:q.z})});
  if(CITY){out.push(...citySearchDestinations(G.story.placeState('city'),G.story.S,CITY.objects));if(G.story.S.flags.cityUndergroundFound)out.push({id:'city-collapse',group:'???',name:'Western collapse · ladder',map:2,...CITY_COLLAPSE.returnAt});for(const [id,d] of Object.entries(CITY_INTERIOR_DOORS))if(G.story.S.flags['cityRoom:'+id])out.push({id,group:'DOWNTOWN',name:d.name.replace('Enter the ',''),map:2,x:d.x,z:d.z});}
  return out}
 function route(id){
+ if(MAP===SECRET_MAP)return null; // No new compass destination reveals this branch.
  const w=destinations().find(q=>q.id==id);if(!w)return null;
  const via=(x,z,label)=>({x,z,label,final:false});
  if(IN==9&&BQ){if(BQ===CITY_UNDERGROUND_ID){const q=caveRouteToExit(P.x-IX,P.z-IZ);return q?via(IX+q.x,IZ+q.z,q.final?'LADDER':'PASSAGE TO LADDER'):null;}const e=BI.layout(BQ).exit;return via(IX+e[0],IZ+e[1],'ROOM EXIT')}
@@ -1237,6 +1380,7 @@ function route(id){
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
 function markAt(t){
+ if(MAP===SECRET_MAP)return null;
  let m=null,label='',y=1.6;const at=(x,z,l='')=>{m={x,z};label=l};
  if(t.pal){const here=PALS.filter(palHere).filter(p=>t.pal=='nearest'||p.n==t.pal);let bd=1e9;for(const p of here){const s=p.get().state,d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;at(s.x,s.z,G.palPen(p.n)?'':p.n.toUpperCase())}}if(!here.length)t={map:0,room:-1,x:0,z:8};else t=null}
  if(t){const tm=t.door?0:t.map,room=t.door?-1:t.room;
@@ -1259,6 +1403,7 @@ function markAt(t){
    else if(t.nearest){let bd=1e9;for(const q of zone(2).notes){const d=Math.hypot(q.x-P.x,q.z-P.z);if(d<bd){bd=d;at(q.x,q.z,'EXAMINE')}}}
    else if(t.treeLine){if(CITY)at(CITY.origin.x,CITY.origin.z+TREE_LINE-2,'TREE LINE')}
    else if(t.figure){if(CITY)at(CITY.origin.x-5,CITY.origin.z+25)}
+   else if(t.barrierSide&&MAP===0){const q=OB.find(q=>q.barrierSide===t.barrierSide);if(q){at(q.x,q.z);m.contact=q.contact;}}
    else if(t.x!==undefined)at(t.x,t.z)}
   else if(MAP==0){const forest=tm===1||tm===4||tm===5||tm===8,g=forest?TH:CG;at(g.x,g.z,forest?'SOUTH TRAIL':'ROAD')}
   else if(MAP==3){const q=CLIFF.objects[tm==2?0:1];at(q.x,q.z,tm==2?'ROPE':'TO STATION')}
@@ -1267,8 +1412,17 @@ function markAt(t){
   else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
  if(!m)return null;
  if(MAP===0&&IN<0){const p=stationGateRoute(P,m,label,CHK?.isUp()!==false);if(p&&!p.final){at(p.x,p.z,p.label);}}
+ if(MAP===2&&IN<0){const p=cityQuestPoint(m);if(p){if(!p.final)at(p.x,p.z,'FOLLOW STREET');m.routeDistance=p.distance;}}
  const gy=IN<0?(MAP==1&&FST?FST.elev(m.x,m.z):hill()?hill().elev(m.x,m.z):0):0;pa.set(m.x,gy+y,m.z).project(cam);
- return{x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(m.routeDistance??Math.hypot(m.x-P.x,m.z-P.z)),label}}
+ const result={x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(m.routeDistance??Math.hypot(m.x-P.x,m.z-P.z)),label,avoidRects:[projectedActorRect()]};
+ if(m.contact){
+  const p=new T.Vector3(m.contact.x,1.2,m.contact.z).project(cam);
+  if(p.z>=-1&&p.z<=1){const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2;
+   // Keep the objective presentation on the road side of the obstruction.
+   // Its world destination remains the resolved collision-safe stand point.
+   result.avoidRects.push({left:x-18,right:x+18,top:y-18,bottom:y+18});}
+ }
+ return result}
 const NAV=createCompass({T,cam,ctx:{turn:()=>MAP==3?180:0,list:destinations,route,toast,close:closeP,isOpen:()=>open=='w',
  panel:html=>{if(st!=1||busy)return false;closeP();open='w';const p=$('pn');p.classList.remove('hide','log');p.innerHTML=html;return true}}});
 // ---------- 7c. SECTION TRAVEL: station <-> forest / city behind a loading screen ----------
@@ -1289,7 +1443,8 @@ const SEC=[
  {name:'THE WET ROAD',sub:'Beyond Section 02',walk:'Pushing through the roots…',card:'THE WET ROAD<small>the rain has been here a long time</small>'},
  {name:'THE EMBANKMENT',sub:'Open country',walk:'Walking out to the dike…',card:'THE EMBANKMENT<small>one tree, still standing</small>'},
  {name:'UNMARKED COMPOUND',sub:'Beyond the embankment',walk:'Through the old perimeter…',card:'UNMARKED COMPOUND<small>the yard has gone quiet</small>'},
- {name:'DEEPWOOD',sub:'A hidden trail beyond Silvan',walk:'Following the old trail…',card:'DEEPWOOD<small>nothing on the map</small>'}];
+ {name:'DEEPWOOD',sub:'A hidden trail beyond Silvan',walk:'Following the old trail…',card:'DEEPWOOD<small>nothing on the map</small>'},
+ {name:'…',sub:'',walk:'Following the passage…',card:''}];
 // Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
 // leaving a map stashes its entries here (sprites hidden, station lamps dimmed) and arriving restores or starts them.
 const WORLD={},ARR={SPR,LT,sol,circ};
@@ -1297,9 +1452,11 @@ function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]|
  for(const k in ARR)a[k]=ARR[k].splice(0);
  for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl){l.pl.intensity=0;l.pl.visible=false;}
  const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
-async function travel(to,walkedRidgeExit=false){
+async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
+ const developer=opts.developer===true&&G?.story.S.settings.dev===true;
  if(MAP===7&&IN>=0){toast('Step outside first.');return;}
- if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to))return;ambientRelease();busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=from==2&&to==3; // ropeUp: coming back from the city, onto the foot of the rope
+ if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to)||(!developer&&!secretEdgeAllowed(MAP,to,P,DEEPWOOD?.secretEntrance,{restoring})))return;
+ crouchDodge.cancel();ENEMIES.clearDeveloper?.();ambientRelease();busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=!developer&&from==2&&to==3;
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
  travelOccluded=true;
@@ -1314,24 +1471,92 @@ async function travel(to,walkedRidgeExit=false){
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
   else if(to==8&&!DEEPWOOD){const mod=await import('./deepwood.js');DEEPWOOD=await mod.buildDeepwood({T,sc,IM,ren,sfx:wildlifeSfx},(p,m)=>LD.set(p,m))}
+  else if(to===SECRET_MAP&&!SECRET_AREA){
+   const [{buildSecretArea},{createSecretRuntime},{createSecretSpecimen}]=await Promise.all([import('./secret_arena.js'),import('./secret_runtime.js'),import('./secret_reward.js')]);
+   const area=await buildSecretArea({T,sc,IM,ren,sfx:wildlifeSfx},(p,m)=>LD.set(.9*p,m));
+   try{
+    SECRET_RUNTIME=createSecretRuntime({T,sc,arena:area,sfx,toast,
+      audio:()=>AC&&aud.mg?{ac:AC,out:aud.music||aud.mg}:null,
+      getBindings:()=>G.story.S.settings.keys,
+      input:{swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}clearRollStrike(MELEE);},roll:tryRoll},
+      onPlayerHit:(damage,event)=>secretPlayerHit(damage,event),
+      onGroundImpact:({x,z,power})=>impact.strike(cam,x,area.elev(x,z)+.12,z,power,0),
+      onDefeat:()=>G.finishOptionalEncounter({x:SECRET_RUNTIME.state.x,z:SECRET_RUNTIME.state.z}),
+      onRetry:()=>secretRetry()});
+    SECRET_REWARD=createSecretSpecimen(T,sc,area);
+    SECRET_AREA=area;
+    LD.set(1,'');
+   }catch(e){SECRET_RUNTIME?.dispose?.();SECRET_RUNTIME=null;SECRET_REWARD?.dispose?.();SECRET_REWARD=null;area.setVisible(false);area.dispose?.();throw e;}
+  }
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
-  MAP=to;P.vx=P.vz=0;clearCombatActions();clearPlayerStagger(P);pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
-  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);DEEPWOOD&&DEEPWOOD.setVisible(to==8);CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
-  const Z=zone(to),far=entersFarSide(from,to);
-  if(Z){const at=to===1&&from===8?(FST.deepwoodReturn||Z.spawn):far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z)}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
+  MAP=to;P.vx=P.vz=0;near=null;interactionFocus.clear();clearCombatActions();clearPlayerStagger(P);pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
+  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);DEEPWOOD&&DEEPWOOD.setVisible(to==8);SECRET_AREA&&SECRET_AREA.setVisible(to===SECRET_MAP);SECRET_RUNTIME?.setVisible(to===SECRET_MAP);SECRET_REWARD?.setVisible(false);if(to!==SECRET_MAP&&from===SECRET_MAP){aud.secretMusic?.stop();SECRET_RUNTIME?.reset({defeated:!!G.story.S.flags[SECRET_DEFEATED]});}CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
+  const Z=zone(to),far=!developer&&entersFarSide(from,to);
+  if(Z){const at=!developer&&to===1&&from===8?(FST.deepwoodReturn||Z.spawn):!developer&&to===SECRET_PARENT&&from===SECRET_MAP?(DEEPWOOD.secretReturn||Z.spawn):far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z);if(to===SECRET_MAP){aud.score?.stop();scoutRun=null;if(developer){delete G.story.S.flags[SECRET_DEFEATED];delete G.story.S.flags[SECRET_SPECIMEN_POS];}SECRET_RUNTIME?.reset({defeated:developer?false:!!G.story.S.flags[SECRET_DEFEATED]});SECRET_RUNTIME?.setVisible(true);SECRET_REWARD?.place(G.story.S.flags[SECRET_SPECIMEN_POS]);}if(from===SECRET_MAP&&to===SECRET_PARENT)Z.col(P,.4);}else if(developer){P.x=EX.x;P.z=EX.z;col(P,.4);}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
   if(ropeUp){CLIFF.setRope({...G.cliffRopeState(),installed:true});P.x=CLIFF.rope.x;P.z=CLIFF.rope.z;CLIFF.grabBottom()}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
-  cp.x=P.x-BIAS;cp.z=P.z-BIAS;view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
+  cp.x=P.x-BIAS;cp.z=P.z-BIAS;secretShot=null;syncMeleeProfile();if(to===SECRET_MAP){camAz=SECRET_CAMERA_YAW;inKeys='';inAz=camAz;}view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
   if(to===3)CLIFF.setRope({...G.cliffRopeState(),...(ropeUp?{installed:true}:{})});
   G.arrived(from,to);
   if(verifyRidgeFootAccess(G.story,{from,to,walkedExit:walkedRidgeExit===true,dev:G.story.S.settings.dev}))G.mark();
   travelOccluded=false; // prime the new scene behind the still-opaque overlay
   await sleep(450);LD.hide();await sleep(500);
-  const t=$('ttl');t.innerHTML=S.card;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200);
+  const t=$('ttl');t.innerHTML=S.card;t.style.opacity=S.card?1:0;if(S.card)setTimeout(()=>t.style.opacity=0,4200);
  }catch(e){console.error(e);if(swapped&&MAP===from){if((to==1&&!FST)||(to==2&&!CITY)){for(const s of SPR)sc.remove(s);for(const k in ARR)ARR[k].length=0} swapWorld(to,from)} // a half-built map is dropped, so a retry starts clean
  travelOccluded=false;LD.set(0,'Failed to load: '+e.message);await sleep(2500);LD.hide()}
  busy=false}
+// The encounter follows the existing nonlethal wound model. A knockout
+// returns to a safe approach before the model/telegraphs can restart.
+const secretRewardObject={x:0,z:0,t:'x',n:'Inspect the curved shard',fn:()=>G.inspectOptionalSpecimen(secretRewardObject)};
+function secretRewardVisible(){
+ if(MAP!==SECRET_MAP||!SECRET_REWARD||!G)return false;
+ const flags=G.story.S.flags;
+ const show=!!flags[SECRET_DEFEATED]&&!flags[CROWN_SHARD_CLAIMED]&&SECRET_RUNTIME?.state?.stage==='defeated';
+ if(show&&!SECRET_REWARD.visible){
+   const point=SECRET_REWARD.place(flags[SECRET_SPECIMEN_POS]);secretRewardObject.x=point.x;secretRewardObject.z=point.z;
+ }
+ SECRET_REWARD.setVisible(show);return show;
+}
+function secretRetry(){
+ if(MAP!==SECRET_MAP||!SECRET_AREA)return;
+ aud.secretMusic?.stop();
+ P.x=SECRET_AREA.spawn.x;P.z=SECRET_AREA.spawn.z;P.vx=P.vz=0;
+ P.resting=false;clearCombatActions();clearPlayerStagger(P);
+ motion=approach=null;near=null;interactionFocus.clear();
+ cp.x=P.x-BIAS;cp.z=P.z-BIAS;secretShot=null;MELEE.sprintEngaged=false;
+ SECRET_AREA.reset?.(P.x,P.z);
+ G.mark();
+}
+function secretPlayerHit(damage,event){
+ if(MAP!==SECRET_MAP||busy||open||G.open||isFainted())return false;
+ const result=G.takeHit({damage,secret:true}); // Existing invulnerability/wounds are authoritative.
+ if(!result)return false;
+ clearCombatActions();motion=approach=null;P.resting=false;
+ const src=event?.attack||event||SECRET_AREA.center||P,
+       dx=P.x-(src.x??P.x),dz=P.z-(src.z??P.z),d=Math.hypot(dx,dz)||1;
+ P.vx=dx/d*4;P.vz=dz/d*4;
+ SND.hitSfx(false,true);impact.strike(cam,P.x+0,shuElev(P.x,P.z)+.8,P.z,.78,.065,true);
+ if(result==='down'){toast('Drifter: Need a moment. I have to get clear.');return true;}
+ return 'hit';
+}
 window.__travel=travel;
+const waitDeveloperTransition=async()=>{const deadline=performance.now()+120000;while(busy&&performance.now()<deadline)await sleep(50);if(busy)throw Error('Area is still loading. Try again when it finishes.');};
+const developerJump=createDevAreaNavigator({
+ getState:()=>({started:st===1,dev:G?.story.S.settings.dev===true,busy,map:MAP,room:IN,building:BQ}),
+ closeMenu:()=>{G.ui.close();closeP();},
+ beginSession:()=>{ENEMIES.clearDeveloper?.();CONTACTS.reset();CONTACT_WITNESS.reset();},
+ leaveInterior:async()=>{if(IN===9)await goB(null);else go(-1);await waitDeveloperTransition();},
+ travel:async to=>{await travel(to,false,false,{developer:true});await waitDeveloperTransition();},
+ enterRelayRoom:async room=>{go(room);await waitDeveloperTransition();},
+ enterBuilding:async id=>{await goB(id);await waitDeveloperTransition();}
+});
+function devEnemyContext(){
+ const dev=G?.story.S.settings.dev===true,bounds=MAP===0?{x0:-BOUND,x1:BOUND,z0:-BOUND,z1:BOUND}:zone(MAP)?.bounds;
+ const devHere=dev&&st===1&&IN<0&&!busy&&!CINE&&!isFainted()&&MAP!==3&&MAP!==SECRET_MAP&&(!view||[4,5,6].includes(MAP));
+ return {dev,devHere,map:MAP,view,P,bounds,col:(q,r)=>{col(q,r);if(bounds){q.x=Math.max(bounds.x0+r,Math.min(bounds.x1-r,q.x));q.z=Math.max(bounds.z0+r,Math.min(bounds.z1-r,q.z));}},boxes:sol,circles:circ,pursuit:false,env:ENV,WX,TOD,daylight:TOD.daylight};
+}
+const devSpawnReasons={scene:'Use a walkable outdoor scene, not the cliff, interior, seafront or optional encounter.',kind:'Choose a native combat actor.',count:'Choose one to three at a time.',limit:'Six test actors maximum. Clear some first.',geometry:'Area collision is unavailable.',night:'This creature appears at night. Set Time of day to Night.',space:'No safe nearby spawn positions. Move to an open area outside protected zones.'};
+
 // ---------- 8. LOOP ----------
 // weather icon (bottom-left) and the quiet-HUD idle fade: the corner text dims after a few seconds without input
 const wxIcon=(n,night)=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-6A4 4 0 0 0 5.6 8 2.6 2.6 0 0 0 5 13z" fill="#0a0e14" stroke="'+c+'" stroke-width="1.3"/>';
@@ -1344,6 +1569,7 @@ const wxIcon=(n,night)=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-
  for(const e of ['keydown','pointerdown','pointermove','touchstart'])addEventListener(e,wake,{passive:true});wake()}
 let clock=0,cp={x:P.x,z:P.z},wrong=0,burstT=18,burstU=0,last=performance.now(),zoomFocusScene='';
 const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#05060c;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(veil);
+let secretShot=null;
 const AZ0=Math.PI/4;let dip=0,view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false,wasHang=false; // view 0: the usual isometric camera, 1: facing the sea (never in between: the building art only suits the first)
 const pv=new T.PerspectiveCamera(52,1,.5,900),tgt=new T.Vector3(),look=new T.Vector3();
 const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between you and the camera
@@ -1357,19 +1583,40 @@ function startStoryReaction(){
 let caveRevealZoom=0,caveShot=-1,caveShotPose=null;
 const caveCut=document.createElement('div');caveCut.style.cssText='position:fixed;inset:0;background:#05070a;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(caveCut);
 const heroFungus=CAVE_FUNGI.find(f=>f.kind==='tower');
+const caveWitnessPoint=new T.Vector3();
+function giantVisibleFromCamera(){
+ const gx=IX+heroFungus.x,gz=IZ+heroFungus.z,y0=caveFloorHeight(heroFungus.x,heroFungus.z);
+ // Check parts of the actual stem rather than rely on world-coordinate
+ // proximity alone. The prior frame camera is already aimed at the player.
+ for(const h of [.25,.52,.80]){
+   caveWitnessPoint.set(gx,y0+heroFungus.size*h,gz).project(cam);
+   if(Math.abs(caveWitnessPoint.x)<=1&&Math.abs(caveWitnessPoint.y)<=1&&Math.abs(caveWitnessPoint.z)<=1)return true;
+ }
+ return false;
+}
 function advanceCaveReveal(dt){
- if(!caveCamera||calm||!setCfg.fxSway||busy||open||G.open||isFainted()){caveShot=-1;caveShotPose=null;caveCut.style.opacity=0;return;}
- if(caveShot<0){
-  if(!G.story.S.flags.cavePanoramaSeen&&canRevealCavern(P.x-IX,P.z-IZ)){
-    G.story.flag('cavePanoramaSeen');G.mark();ambientBeat('mushroomReveal');
-    caveShot=0;P.vx=P.vz=0;P.hx=1;P.hz=0;caveShotPose=caveCinematicPose(P.x-IX,P.z-IZ,heroFungus);
-  }
- }else{caveShot+=dt;if(caveShot>=CAVE_REVEAL_DURATION){caveShot=-1;caveShotPose=null;}}
- caveCut.style.opacity=caveRevealFrame(caveShot).veil;
+ const unavailable=!caveCamera||busy||open||G.open||isFainted();
+ if(unavailable||calm||!setCfg.fxSway){
+   caveShot=-1;caveShotPose=null;caveCut.style.opacity=0;
+ }else{
+   if(caveShot<0&&!G.story.S.flags.cavePanoramaSeen&&canRevealCavern(P.x-IX,P.z-IZ)){
+     G.story.flag('cavePanoramaSeen');G.mark();ambientBeat('mushroomReveal');
+     caveShot=0;P.vx=P.vz=0;P.hx=1;P.hz=0;caveShotPose=caveCinematicPose(P.x-IX,P.z-IZ,heroFungus);
+   }else if(caveShot>=0){
+     caveShot+=dt;if(caveShot>=CAVE_REVEAL_DURATION){caveShot=-1;caveShotPose=null;}
+   }
+   caveCut.style.opacity=caveRevealFrame(caveShot).veil;
+ }
+ // No line for merely entering the cavern, and no interruption of the
+ // panorama or an active dialogue. Reduced-motion players hear it too.
+ if(!unavailable&&caveShot<0&&!G.story.S.flags.caveGiantReaction&&!fieldMessageBusy()&&
+   canWitnessGiantMushroom(P.x-IX,P.z-IZ)&&giantVisibleFromCamera()){
+   G.story.flag('caveGiantReaction');G.mark();toast('Drifter: That’s… a mushroom? I can barely see the top.');
+ }
 }
 function readableWorldZoom(){return worldZoomForView(setCfg.worldZoom,{perspective:view>0||(lowCamera(MAP)&&IN<0),cinematic:!!CINE});}
 function frameMeeting(dt){
- if(CINE)return; // the arrival owns its projection and restores it on exit
+ if(CINE||secretCombatScene())return; // arrival and optional duel own their projections
  const base=readableWorldZoom();
  if(caveCamera){const target=caveRevealWeight(P.x-IX,P.z-IZ);caveRevealZoom+=(target-caveRevealZoom)*(1-Math.exp(-2.2*dt));updateOrthographicZoom(cam,worldZoomCompose(base,{caveReveal:caveRevealZoom,portrait:innerWidth<innerHeight}));return;}
  if(caveRevealZoom>0)caveRevealZoom=0;
@@ -1389,11 +1636,22 @@ function frameMeeting(dt){
  updateOrthographicZoom(cam,worldZoomCompose(base,{meeting}));
 }
 const meetingCenter=new T.Vector3(), reactionCenter=new T.Vector3();
-function aim(){ // the isometric camera, a low perspective look south over the water, or one of the overlook's two shots
+function aim(dt=0){ // the isometric camera, a low perspective look south over the water, or one of the overlook's two shots
  if(caveCamera&&caveShotPose&&caveRevealFrame(caveShot).perspective){
    const q=caveShotPose;camAz=q.azimuth;cam.position.set(IX+q.position.x,q.position.y,IZ+q.position.z);tgt.set(IX+q.target.x,q.target.y,IZ+q.target.z);cam.lookAt(tgt);
    cam.userData.sea=true;pv.far=300;pv.fov=q.fov;pv.aspect=innerWidth/innerHeight;pv.zoom=1;pv.updateProjectionMatrix();cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert();return;
  }
+ if(secretCombatScene()&&SECRET_AREA){
+   const quiet=calm||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches;
+   secretShot=secretCameraShot(P,SECRET_RUNTIME?.state,{aspect:innerWidth/innerHeight,zoom:readableWorldZoom(),arena:SECRET_AREA,previous:secretShot,dt,calm:quiet,elev:SECRET_AREA.elev||(()=>0)});
+   camAz=secretShot.yaw;cam.position.set(secretShot.position.x,secretShot.position.y,secretShot.position.z);
+   tgt.set(secretShot.x,secretShot.y,secretShot.z);cam.lookAt(tgt);
+   cp.x=secretShot.x;cp.z=secretShot.z;
+   const wasSea=cam.userData.sea;cam.userData.sea=false;cam.far=400;
+   if(!updateOrthographicZoom(cam,VH/secretShot.halfHeight)&&wasSea)cam.updateProjectionMatrix();
+   return;
+ }
+ secretShot=null;
  if(lowCamera(MAP)&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
  const headroom=(readableWorldZoom()-1)*PH;
@@ -1415,7 +1673,7 @@ function makeArrivalSky(){
 function perspective(){cam.userData.sea=true;pv.far=MAP===3?3600:900;pv.fov=lowCamera(MAP)&&IN<0?57:52;pv.aspect=innerWidth/innerHeight;pv.zoom=1+(REACTION_ZOOM-1)*reactionFrame;pv.updateProjectionMatrix();
  cam.projectionMatrix.copy(pv.projectionMatrix);cam.projectionMatrixInverse.copy(pv.projectionMatrix).invert()}
 // on the rope: only down and up, until the foot of the cliff (the city) or the lip (back onto the ledge)
-function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyDown('up')?1:0),fast=dir>0&&keyDown('run'),end=CLIFF.move(dir,dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
+function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyDown('up')?1:0),fast=dir>0&&keyDown('run'),end=CLIFF.move(dir,dir<0&&MELEE.stamina<.10?dt*.66:dt,fast);P.slide=fast;P.vx=P.vz=0;P.resting=false;P.swingUntil=0;P.climbV=dir;P.hx=0;P.hz=1; // back to the camera, face to the rock
 
  if(end=='top'){G.ropeTop();CLIFF.haulUp(G.story.S.flags.escaped&&!G.story.S.flags.cityCall);P.x=CLIFF.rope.x;P.z=CLIFF.rope.z+.4;P.hx=0;P.hz=-1}
  if(end=='bottom')travel(2)}
@@ -1472,33 +1730,56 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const rolling=clock<P.rollUntil;
  if(!rope&&!rolling&&!open&&!G.open&&!busy&&!isFainted()&&caveShot<0){ix=(keyDown('right')?1:0)+(keyDown('down')?1:0)-(keyDown('up')?1:0)-(keyDown('left')?1:0);iz=(keyDown('down')?1:0)+(keyDown('left')?1:0)-(keyDown('up')?1:0)-(keyDown('right')?1:0)}
  const kx=ix-iz,ky=-(ix+iz),keys=kx+','+ky;if(keys!==inKeys){inKeys=keys;inAz=camAz} // screen right / up, read against the camera as it was when the keys went down
- if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
- if(ix||iz||rolling||rope||busy||P.swingUntil>clock){motion=null;approach=null}
+ if(secretCombatScene()&&!rope&&!rolling&&!open&&!G.open&&!busy&&!isFainted()&&caveShot<0){const v=secretScreenMove({right:keyDown('right'),left:keyDown('left'),up:keyDown('up'),down:keyDown('down')});ix=v.x;iz=v.z;}
+ else if((kx||ky)&&inAz!==AZ0){const c=Math.cos(inAz),s=Math.sin(inAz),h=Math.sign(kx),v=Math.sign(ky);ix=h*c-v*s;iz=-h*s-v*c}
+ if(ix||iz||rolling||rope||busy||P.swingUntil>clock){if(motion?.pair&&open==='handling'){open='';talkingTo=null;}motion=null;approach=null}
  if(open||G.open)approach=null;
  const stepToPet=approach&&petStep();
  if(stepToPet)[ix,iz]=stepToPet;
  const il=Math.hypot(ix,iz),committed=normalCityCombat()&&['windup','active','recovery'].includes(MELEE.phase);
  if(il){ix/=il;iz/=il;P.resting=false;if(!committed){P.hx=ix;P.hz=iz}}
- if(il||motion||view>0||inView||caveShot>=0){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=(Math.round(Math.atan2(sx,sy*(view>0?1:.577))/(Math.PI/4))+8)%8}inView=view>0;
- const wantRun=keyDown('run')&&!G.sneak&&!isPlayerStaggered(P,clock)&&il>0&&(!normalCityCombat()||MELEE.phase==='idle');
+ if(il||motion||view>0||inView||caveShot>=0||secretCombatScene()){const c=Math.cos(camAz),s=Math.sin(camAz),hx=P.hx||0,hz=P.hz===undefined?1:P.hz,sx=hx*c-hz*s,sy=-(hx*s+hz*c);P.dr=drifterFacingCell(Math.atan2(sx,sy*(secretCombatScene()?Math.sin(secretShot?.elevation??SECRET_CAMERA_ELEV):view>0?1:.577)),P.dr,{committed:committed||rolling})}inView=view>0;
+ const runHeld=keyDown('run'),runIntent=runHeld&&!G.sneak&&!isPlayerStaggered(P,clock)&&il>0&&(!(normalCityCombat()||secretCombatScene())||MELEE.phase==='idle');
+ const wantRun=permitFieldSprint(MELEE,{wanted:runIntent,held:runHeld});P.sprintWanted=wantRun;
  const ex=P.exhaust||0,cpen=P.coldPen||{sprintMul:1,staminaRecMul:1};
- if((ex>0||cpen.sprintMul<1)&&wantRun)P.sprintT=Math.min(5,P.sprintT+dt*(1+ex+(1-cpen.sprintMul)*1.5));else P.sprintT=Math.max(0,P.sprintT-dt*(P.resting?2.5:1.2)*(1-.55*ex)*cpen.staminaRecMul*proficiency.recovery(1));   // hungry, thirsty or cold: breath comes back slower
- const runSp=(ex>0?9.4-1.9*ex-1.1*(P.sprintT/5)*ex:9.4)*cpen.sprintMul*(G.story.S.vit.wound==='Sprained'?.78:1);
+ const runSp=(9.4-1.9*ex-1.1*(1-normalizeStamina(MELEE.stamina))*ex)*cpen.sprintMul*(G.story.S.vit.wound==='Sprained'?.78:1);
  P.sprintCapacity=Math.max(4.8,runSp)*G.obsedia.slow;
- const fightPace=playerCombatPace(MELEE.phase,normalCityCombat());
- const sp=(stepToPet?stepToPet[2]:rolling?7.8:(G.sneak?2.2:wantRun?Math.max(4.8,runSp):4.6)*G.obsedia.slow*fightPace)*staggerPace(P,clock);
- if(rolling){ix=P.rollDx;iz=P.rollDz}
- const k=Math.min(1,dt*(rolling?18:12));P.vx+=(ix*sp-P.vx)*k;P.vz+=(iz*sp-P.vz)*k;const v0=Math.hypot(P.vx,P.vz),px0=P.x,pz0=P.z;
- // Resolve sprint motion in short increments so narrow props cannot push us through a corner.
- if(caveCamera&&IN===9){moveCavePlayer(P,P.vx*dt,P.vz*dt,IX,IZ,.4);}else if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,P.vx*dt,P.vz*dt,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz)}else{const slices=Math.max(1,Math.ceil(v0*dt/.24));for(let i=0;i<slices;i++){P.x+=P.vx*dt/slices;P.z+=P.vz*dt/slices;col(P,.4)}col(P,.4);}
+ const fightPace=playerCombatPace(MELEE.phase,normalCityCombat(),secretCombatScene());
+ const toxinPace=secretCombatScene()&&!rolling&&SECRET_RUNTIME?.state?.stage==='combat'?SECRET_RUNTIME.toxinState.movementMul:1;
+ const sp=(stepToPet?stepToPet[2]:rolling?(meleeConfig(MELEE).rollSpeed||7.8):(G.sneak?2.2:wantRun?Math.max(4.8,runSp):4.6)*G.obsedia.slow*fightPace)*staggerPace(P,clock)*toxinPace;
+ const px0=P.x,pz0=P.z;
+ const motor=playerMotorSlices({vx:P.vx,vz:P.vz,tx:rolling?0:ix*sp,tz:rolling?0:iz*sp,dt,clock,rollStart:P.rollStart,rollUntil:P.rollUntil,rollDx:P.rollDx,rollDz:P.rollDz,rollSpeed:meleeConfig(MELEE).rollSpeed||7.8});
+ P.vx=motor.vx;P.vz=motor.vz;const v0=Math.hypot(P.vx,P.vz);
+ // Integrate exact velocity over each simulation segment, then collide in
+ // short realized-displacement slices so roll end cannot cut corners.
+ for(const m of motor.slices){
+  if(caveCamera&&IN===9)moveCavePlayer(P,m.dx,m.dz,IX,IZ,.4);
+  else if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,m.dx,m.dz,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz);}
+  else{const count=Math.max(1,Math.ceil(Math.hypot(m.dx,m.dz)/.24));for(let i=0;i<count;i++){P.x+=m.dx/count;P.z+=m.dz/count;col(P,.4);}col(P,.4);}
+ }
+ if(secretCombatScene()&&!busy&&!open&&!G.open&&!isFainted()&&SECRET_AREA&&SECRET_RUNTIME?.state){
+ // Roll through the torso only during its actual middle evade interval, not
+ // merely because a roll button was pressed. The boss never deals hidden
+ // collision damage; explicit attack geometry remains authoritative.
+ const evade=rolling&&rollEvadesAt(P.rollStart,P.rollUntil,clock)&&Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25;
+ separateSecretBody(P,SECRET_RUNTIME.state,{evading:evade,clampWorld:SECRET_AREA.col,before:{x:px0,z:pz0}});
+ }
  if(IN>=0){P.x=Math.max(IX-IRX,Math.min(IX+IRX,P.x));P.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,P.z))}else if(MAP){const B=zone(MAP).bounds;P.x=Math.max(B.x0,Math.min(B.x1,P.x));P.z=Math.max(B.z0,Math.min(B.z1,P.z))}else{P.x=Math.max(-BOUND,Math.min(BOUND,P.x));P.z=Math.max(-BOUND,Math.min(BOUND,P.z))}
- if(dt>0){P.vx=(P.x-px0)/dt;P.vz=(P.z-pz0)/dt;const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv}}vitTick(dt);if(CITY?.collapsePoint&&MAP===2)CITY.collapsePoint.n=G.story.S.flags.cityUndergroundFound?'Climb down into the collapse':'Crumbling pavement';
+ if(dt>0){
+  const dx=P.x-px0,dz=P.z-pz0;
+  // Keep the exact endpoint velocity unless collision corrected a component.
+  if(Math.abs(dx-motor.dx)>.0001)P.vx=dx/dt;
+  if(Math.abs(dz-motor.dz)>.0001)P.vz=dz/dt;
+  const v1=Math.hypot(P.vx,P.vz);if(v1>v0&&v1>0){const scv=v0/v1;P.vx*=scv;P.vz*=scv;}
+ }
+ P.sprinting=!!(wantRun&&!rolling&&Math.hypot(P.vx,P.vz)>Math.max(.5,4.6*G.obsedia.slow+.12));
+ vitTick(dt);if(CITY?.collapsePoint&&MAP===2)CITY.collapsePoint.n=G.story.S.flags.cityUndergroundFound?'Climb down into the collapse':'Crumbling pavement';
  if(caveCamera&&!busy&&!open&&!G.open&&!G.story.S.flags.caveMusky&&Math.hypot(P.x-IX-CAVE_LAYOUT.spawn[0],P.z-IZ-CAVE_LAYOUT.spawn[1])>11){
   G.story.flag('caveMusky');G.mark();toast('Drifter: Hard to breathe down here… The air smells musky.');
  }
  if(shouldFallInCity(P,G.story.S.flags,{map:MAP,room:IN,blocked:busy||!!open||G.open||isFainted(),pursuit:G.pursuit()})){enterCityUnderground(true);return;}
- const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP).objects):OB;
- const focus=interactionFocus.update(objects,P,{scene:focusScene(),eligible:q=>(!fleeing||q.t==='f')&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
+ const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:MAP===SECRET_MAP?[...SECRET_AREA.objects,...(SECRET_RUNTIME?.objects||[]),...(secretRewardVisible()?[secretRewardObject]:[])]:zone(MAP).objects):OB;
+ const focus=interactionFocus.update(objects,P,{scene:focusScene(),eligible:q=>barrierInspectionEligible(q,P,col)&&(!fleeing||q.t==='f')&&(!q.hiddenPassage||Math.hypot(P.x-q.x,P.z-q.z)<SECRET_ENTRY_RANGE)&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
  near=focus.target;let bd=Math.min(3,focus.distance);
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(!open && !approach && MAP===0 && !focus.manual){
@@ -1522,7 +1803,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  const VIT=G.story.S.vit;
  setH('dc','DISCOVERIES '+found.length+'/'+TOTAL+'<br><span style="font-size:18px;color:'+(VIT.food<.2?'#d9695a':'#b7aa8d')+'">FOOD '+vbar(VIT.food)+'</span> <span style="font-size:18px;color:'+(VIT.water<.2?'#d9695a':'#b7aa8d')+'">WATER '+vbar(VIT.water)+'</span>');
  const net=G.signal();setH('st','WNCORE NET<br><span class="net b'+net.bars+'" aria-label="Signal '+net.label+'">'+[1,2,3,4,5].map(i=>'<i'+(i<=net.bars?' class="on"':'')+'></i>').join('')+'</span> '+net.label);setH('wx',IN<0?wxIcon(WX.name,TOD.daylight<.45)+TOD.clockStr+moonHudIcon(ENV,TOD)+TOD.phase+' · '+WX.label:'')}
-const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_ambOrigin={x:IX,z:IZ},_ambDuck={radio:false,broadcast:false,story:false,cine:false},_ambCtx={env:ENV,map:0,player:null,interiorOrigin:_ambOrigin,surface:'',air:null,riverDist:999,cityUrban:0,mastDist:999,muted:false,burst:false,duck:_ambDuck};
+const dsq=Math.hypot,_look={fogHex:0,fogD:0,amb:[0,0,0],fogT:[0,0,0]},_ambOrigin={x:IX,z:IZ},_ambDuck={radio:false,broadcast:false,story:false,cine:false,encounter:false},_ambCtx={env:ENV,map:0,player:null,interiorOrigin:_ambOrigin,surface:'',air:null,riverDist:999,cityUrban:0,mastDist:999,muted:false,burst:false,duck:_ambDuck};
 function anim(dt,t){
  const outd=IN<0,asp0=innerWidth/innerHeight,weatherPerspective=view>0||!!CINE?.firstPerson();
  const wxZoom=weatherPerspective||readableWorldZoom()===1?1:cam.zoom;
@@ -1548,11 +1829,25 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;
   // Deepwood uses authored display-valued pixel assets in the existing linear output target.
   // Decode fog consistently with its local sky and surface lighting, not as a dark overlay.
-  if(MAP===8)wxc.setHex(base,T.LinearSRGBColorSpace);else {wxc.set(base);restoreDayDisplayHex(wxc,base,naturalDayFromEnv(ENV,WX));}
+  if(MAP===8||MAP===SECRET_MAP)wxc.setHex(base,T.LinearSRGBColorSpace);else {wxc.set(base);restoreDayDisplayHex(wxc,base,naturalDayFromEnv(ENV,WX));}
   const ft=look?look.fogT:WX.fogT;
   wxc.r+=(ft[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(ft[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(ft[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;}
  LIGHT.updateLights(dt,t,{env:ENV,tod:TOD,wx:WX,map:MAP,outd,dl,hemi});
+ if(MAP===SECRET_MAP&&SECRET_RUNTIME){
+  const state=SECRET_RUNTIME.state,red=Math.max(0,Math.min(1,state?.red||0));
+  // Map-local light for the standard-material creature/player and atmosphere.
+  // Terrain and foliage own their native irradiance; do not multiply them
+  // by another display-space grade. The mist retains contrast and the eye
+  // witnesses emerge against red light, not an opaque screen tint.
+  if(red>0){
+   const final=state?.phase===3?Math.max(0,Math.min(1,state.stage==='transition'?state.progress??0:red)):0;
+   wxc.setHex(0x5d4a50,T.LinearSRGBColorSpace);wxc.r+=(.35-wxc.r)*final;wxc.g+=(.16-wxc.g)*final;wxc.b+=(.21-wxc.b)*final;
+   sc.fog.color.lerp(wxc,red*(.55+.19*final));sc.background.copy(sc.fog.color);
+   wxc.setHex(0xd37572);dl.color.lerp(wxc,red*(.47+.15*final));dl.intensity*=1-.15*red;
+   wxc.setHex(0x967a89);hemi.color.lerp(wxc,red*.35);hemi.intensity*=1-.10*red;
+  }
+ }
  const cameraRight=cam.matrixWorld.elements;
  if(outd)uDaySprite.value.set(...daylightSpriteState(TOD,ENV,WX,cameraRight,MAP));else uDaySprite.value.set(0,0,0,0);
  const sprAmb=outd?look.amb:AMB;
@@ -1563,6 +1858,7 @@ function anim(dt,t){
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
  INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
+ if(MAP===SECRET_MAP&&SECRET_AREA&&outd)SECRET_AREA.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,sway:!calm&&setCfg.fxSway,player:P,dt,camera:cam,storm:ENV.wx.storm,climate:moisture.state(SECRET_MAP)?.climate});
  if(MAP===8&&DEEPWOOD&&outd)DEEPWOOD.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,sway:!calm&&setCfg.fxSway,player:P,pals:livePals,dt,story:G?.story.S,camera:cam,storm:ENV.wx.storm,climate:moisture.state(8)?.climate});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
@@ -1570,7 +1866,7 @@ function anim(dt,t){
  wrong+=((base+(burstU>0?.8*Math.min(1,burstU*3):0))-wrong)*Math.min(1,dt*8);pu.wrong.value=(calm||!setCfg.fxGlitch)?0:wrong;pu.time.value=t;
  pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;
  if(outd){const dk=outdoorDarkness(ENV,TOD.daylight);pu.dark.value+=(dk-pu.dark.value)*Math.min(1,dt*3)}
- pu.kg.value=FXK.kg;pu.kt.value=FXK.kt;
+ pu.kg.value=FXK.kg;pu.kt.value=FXK.kt*(MAP===SECRET_MAP?.32:1); // broad scenic clearing needs the native depth cue, not an exaggerated tilt-shift smear
  const lampK=TOD.lampFactor;
  const on=burstU>0?Math.random()<.4:Math.sin(t*2.4)>-.1;
  beaconLT.cur+=((on?1:.05)*Math.max(.35,lampK)-beaconLT.cur)*Math.min(1,dt*9);beaconL.intensity=(on?1.6:.1)*lampK;bs.beacon.material.opacity=(on?1:.08)*(.35+.65*lampK);bs.beacon.scale.setScalar(on?2.6+Math.sin(t*3)*.3:1.2);
@@ -1578,22 +1874,82 @@ function anim(dt,t){
  PUD.update(WX,0,rt.width,rt.height,reflActive,TOD,sc.fog.color);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=outd?.82*LGT.shade:.88;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
- if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.cave=IN===9&&BQ===CITY_UNDERGROUND_ID;_ambCtx.caveRightX=cam.matrixWorld.elements[0];_ambCtx.caveRightZ=cam.matrixWorld.elements[2];_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
- const mv=Math.hypot(P.vx,P.vz);let an='idle',fr=0,bob=0;const run=keyDown('run')&&!G.sneak&&!isPlayerStaggered(P,clock)&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
- if(P.rollUntil>clock&&PSPR.has('rolling')){an='rolling';fr=Math.min(7,Math.floor((clock-P.rollStart)/MELEE_CFG.rollDuration*8));P.lastStep=-1}
- else if(P.swingUntil>clock){an='swinging';const spec=MELEE_CFG[MELEE.tier]||MELEE_CFG.quick;
-  if(normalCityCombat())fr=MELEE.phase==='windup'?Math.min(1,Math.floor(MELEE.phaseT/spec.windup*2)):MELEE.phase==='active'?2+Math.min(1,Math.floor(MELEE.phaseT/spec.active*2)):4+Math.min(1,Math.floor(MELEE.phaseT/spec.recovery*2));
-  else fr=Math.min(5,Math.floor((clock-P.swingStart)*9));P.lastStep=-1}else if(P.resting&&mv<.25){an='resting';fr=Math.floor(t*3)%6;P.lastStep=-1}
- else if(MAP==3&&CLIFF.climb){an=P.slide?'sliding':'climbing';fr=P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8;P.lastStep=-1} // climb poses follow height: reversed going up, held when still
- else if(mv>.5){an=run?'running':'walking';const gr=G.sneak?1.75:run?1.52:2.608;P.gait=(P.gait||0)+mv*dt*gr;fr=Math.floor(P.gait)%8;bob=run?0:Math.abs(Math.sin(P.gait*Math.PI*.25))*(G.sneak?.02:.045);const stp=Math.floor(P.gait/4);if(stp!==P.lastStep){P.lastStep=stp;footstep(run,G.sneak)}}else{P.gait=0;P.lastStep=-1;fr=Math.floor(t*4)%6;bob=0}
+ if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambDuck.encounter=MAP===SECRET_MAP&&!!SECRET_RUNTIME?.active;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.cave=IN===9&&BQ===CITY_UNDERGROUND_ID;_ambCtx.caveRightX=cam.matrixWorld.elements[0];_ambCtx.caveRightZ=cam.matrixWorld.elements[2];_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
+ const mv=Math.hypot(P.vx,P.vz),run=!!P.sprinting&&mv>.5,runAllowed=!isPlayerStaggered(P,clock)&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
+ let action=null;
+ if(P.rollUntil>clock&&PSPR.has('rolling'))action={an:'rolling',fr:Math.min(7,Math.floor((clock-P.rollStart)/Math.max(.01,P.rollUntil-P.rollStart)*8))};
+ else if(P.swingUntil>clock){const cfg=meleeConfig(MELEE),spec=cfg[MELEE.tier]||cfg.quick;let af;
+  if(normalCityCombat())af=MELEE.phase==='windup'?Math.min(1,Math.floor(MELEE.phaseT/spec.windup*2)):MELEE.phase==='active'?2+Math.min(1,Math.floor(MELEE.phaseT/spec.active*2)):4+Math.min(1,Math.floor(MELEE.phaseT/spec.recovery*2));
+  else af=Math.min(5,Math.floor((clock-P.swingStart)*9));action={an:'swinging',fr:af};
+ }else if(P.resting&&mv<.25)action={an:'resting',fr:Math.floor(t*3)%6};
+ else if(MAP==3&&CLIFF.climb)action={an:P.slide?'sliding':'climbing',fr:P.slide?Math.floor(t*10)%8:(Math.floor(-CLIFF.climb.y/.42)%8+8)%8};
+ const gait=DRIFTER_MOTION.step({x:P.x,z:P.z,scene:focusScene(),dt,speed:mv,action,runWanted:!!P.sprintWanted,runAllowed,sneak:G.sneak,sprintCapacity:P.sprintCapacity,walkCapacity:4.6*G.obsedia.slow});
+ let {an,fr,bob}=gait;for(let i=0;i<gait.contacts;i++)footstep(an==='running',G.sneak);
  crouch=Math.max(0,Math.min(1,crouch+(G.sneak?1:-1)*dt*6));
- let pose=null;
- const holding=motion?.action==='lift' && open==='lines';
- const gestureFrame=motion?poseAt(motion.action,holding?Math.min(.75,clock-motion.start):clock-motion.start):-1;
- if(gestureFrame<0)motion=null;
- if(an==='idle'||an==='walking'){
-   if(motion)pose=poseTexture(T,FR.idle[P.dr][0],P.dr,motion.action,gestureFrame);
-   else if(crouch>.12){
+ let pose=null, pairView=null,contactRig=null,pairedFinish=null;
+ const poseScale=IN>=0?1.4:1, poseHeight=PH*poseScale;
+ const actor={x:P.x,y:shuElev(P.x,P.z)+poseHeight*.5,z:P.z};
+ const right=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0);
+ const up=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
+ let gestureFrame=-1, gestureAction=motion?.action, target=null;
+ if(motion?.pair){
+  const m=motion, sample=samplePairedLift(m.pair,clock);
+  if(sample?.done){
+   motion=null;closeP(true);pairedFinish=sample.finish;
+  }else if(sample){
+   const ground=m.pair.ground,art=m.pairedArt;
+   // Use the actual native crouched frame's opaque center, including its
+   // billboard's own transparent margin, as the initial contact socket.
+   const off=art.planeOffsetY*poseScale;
+   const worldTarget={x:ground.x+up.x*off,y:ground.y+art.groundFrameY*poseScale+up.y*off,z:ground.z+up.z*off};
+   const groundCenter=projectContact(worldTarget,actor,right,up,poseHeight);
+   const artWidth=art.width*98/PH,artHeight=art.height*98/PH;
+   // Hands close on the upper body while the cat is still crouched on the
+   // floor. Weight transfer then raises the entire observed silhouette to
+   // the resolved two-hand socket, continuously from its real ground pose.
+   target={x:groundCenter.x,y:groundCenter.y-artHeight*.26};
+   gestureAction=sample.action;gestureFrame=sample.frame;
+   contactRig=interactionPoseRig(P.dr,gestureAction,gestureFrame,target);
+   const mirror=P.dr>4,w=contactRig.carryWeight,grip=contactRig.gripCenter;
+   const center={x:groundCenter.x+(grip.x-groundCenter.x)*w,y:groundCenter.y+(grip.y-groundCenter.y)*w};
+   const fits=Math.abs(center.x)+artWidth/2<=48&&center.y-artHeight/2>=1&&center.y+artHeight/2<=97;
+   // Early lift may extend beyond the 98px actor canvas. Render its own
+   // native cropped sprite at that exact attachment point until it fits;
+   // composition between the two support arms then takes over with no jump.
+   const socket=socketWorld(center,actor,right,up,poseHeight);
+   const normal=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,2);
+   const depth=((worldTarget.x-actor.x)*normal.x+(worldTarget.y-actor.y)*normal.y+(worldTarget.z-actor.z)*normal.z)*(1-w);
+   const world={x:socket.x+normal.x*depth,y:socket.y+normal.y*depth,z:socket.z+normal.z*depth};
+   pairView={ground,mirror,weight:w,airborne:w>0,composited:w>0&&fits,world,
+    art:{image:art.image,width:artWidth,height:artHeight,mirror,offsetX:center.x-grip.x,offsetY:center.y-grip.y}};
+   if(sample.ready)m.onHeld?.();
+  }
+ }else if(motion){
+  if(motion.action==='look'){
+   // No arms or fake object while reading. The normal idle sprite stays
+   // planted and turns toward the authored prop for the duration of the view.
+   if(!G.open&&!open&&clock-motion.start>.65)motion=null;
+  }else{
+   gestureFrame=poseAt(motion.action,clock-motion.start);
+   if(gestureFrame<0)motion=null;
+   else if(motion.target){
+    let worldTarget=motion.target;
+    if(motion.action==='pet'&&motion.pet){
+     const pal=PALS.find(q=>q.n===motion.pet)?.get(),c=pal?.state;
+     const h=pal?.petSocket?.(P,Math.round((camAz-AZ0)/(Math.PI/4)));
+     if(c&&h){
+      const u=h.planeOffsetX*poseScale,v=h.planeOffsetY*poseScale;
+      worldTarget={x:c.x+right.x*u+up.x*v,y:shuElev(c.x,c.z)+h.frameY*poseScale+right.y*u+up.y*v,z:c.z+right.z*u+up.z*v};
+     }
+    }
+    target=projectContact(worldTarget,actor,right,up,poseHeight);
+    contactRig=interactionPoseRig(P.dr,motion.action,gestureFrame,target);
+   }
+  }
+ }
+ if(an==='idle'||an==='walking'||pairView){
+   if(motion&&gestureFrame>=0)pose=poseTexture(T,FR.idle[P.dr][0],P.dr,gestureAction,gestureFrame,target,pairView?.composited?pairView.art:null);
+   else if(crouch>.12&&!pairView){
      const walking=an==='walking'&&crouch>.8;
      pose=poseTexture(T,FR.idle[P.dr][0],P.dr,walking?'sneak':'crouch',walking?fr:Math.round(crouch*4));
    }
@@ -1608,31 +1964,33 @@ function anim(dt,t){
      if(step==='speak'){
        rainGlanceSpoken=true;
        // Never displace an authored remark or urgent warning while looking up.
-       if((+$('msg')?.style.opacity||0)<.1)toast(rainGlanceLine);
+       if(!fieldMessageBusy())toast(rainGlanceLine);
      }
    }
  }
  let rawtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);
  // Dedicated armed keyframes turn the painted torso and sweep the rigid
  // iron across it, rather than attaching it to a forward bare-hand shove.
- const armedMotion=hasCrowbar()&&!pose&&!CINE&&(an==='swinging'||(MELEE.phase==='charge'&&an==='idle'))
-  ?crowbarSwingPose(P.dr,clock-P.swingStart,P.swingWindup>.3,MELEE.phase==='charge'?MELEE.chargeT:null):null;
+ const weaponId=MELEE.phase==='idle'?meleeWeapon():MELEE.weaponId,mcfg=meleeConfig(MELEE),mHeavy=MELEE.tier==='heavy';
+ const visualAge=meleeVisualAge(clock-P.swingStart,mcfg[MELEE.tier]||mcfg.quick,MELEE_CFG[MELEE.tier]||MELEE_CFG.quick);
+ const armedMotion=!!weaponId&&!pose&&!CINE&&(an==='swinging'||(MELEE.phase==='charge'&&an==='idle'))
+  ?crowbarSwingPose(P.dr,visualAge,mHeavy,MELEE.phase==='charge'?MELEE.chargeT*MELEE_CFG.holdThreshold/mcfg.holdThreshold:null):null;
  if(armedMotion)rawtex=FR[armedMotion.state][armedMotion.dir][armedMotion.frame];
- const dtex=rawtex&&hasCrowbar()&&!pose&&!CINE&&['idle','walking','running','swinging'].includes(an)
-   ?armedMotion?PSPR.crowbarFrame(rawtex,armedMotion.state,armedMotion.dir,armedMotion.frame,armedMotion.weapon)
-      :PSPR.crowbarFrame(rawtex,an,P.dr,fr%fa.length):rawtex;
+ const dtex=rawtex&&weaponId&&!pose&&!CINE&&['idle','walking','running','swinging'].includes(an)
+   ?armedMotion?PSPR.crowbarFrame(rawtex,armedMotion.state,armedMotion.dir,armedMotion.frame,armedMotion.weapon,weaponId)
+      :PSPR.crowbarFrame(rawtex,an,P.dr,fr%fa.length,null,weaponId):rawtex;
  const armedFrame=!!dtex?.userData?.crowbar;
  const armedAspect=armedFrame?dtex.image.width/dtex.image.height:PSPR.aspectOf(an);
  const weaponShadowWidth=armedFrame?armedAspect/PSPR.aspectOf(an):1;
  if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
  updateDrifterLight();
  IMOOD.applyScene(dt,ENV,_imoodRefs);
- const low=view>0,artRoom=IN===9&&!caveCamera;ps.material=artRoom?imat:low?cmat:pmat;
+ const low=view>0,artRoom=IN===9&&!caveCamera,artActor=low||secretCombatScene();ps.material=artRoom?imat:artActor?cmat:pmat;
  if(artRoom){roomActorColor.setHex(BI.layout(BQ)?.tint??0xffffff);applyInteriorActorMaterial(imat,roomActorColor.toArray(),IMOOD.mood.spriteTintMul,pmat.map,IMOOD.state.windowLight);}
- if(low&&!artRoom){ // every low shot (meadow, overlook, seafront) uses the art-lit drifter
+ if(artActor&&!artRoom){ // native painted light for low shots and the fixed-angle duel, preserving the sprite's own colour and silhouette
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+shv.dx,PH*IS/2+bob+shv.dy+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+(contactRig?0:shv.dx),PH*IS/2+(contactRig?0:bob+shv.dy)+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8||MAP===SECRET_MAP?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
@@ -1690,13 +2048,22 @@ function anim(dt,t){
  if(isFainted())veil.style.opacity=+setCfg.fxSway*.92*Math.min(1,(P.faintUntil-clock)*1.8,(4-P.faintUntil+clock)*2.8);
  else if(P.faintUntil){P.faintUntil=0;if(!dip)veil.style.opacity=0;}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
- aud.score?.update(G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
- advanceCaveReveal(dt);frameMeeting(dt);aim();const introPOV=CINE?.applyCamera()||false;STORM.applyShake(cam,view>0||introPOV);if(!introPOV)thinkFx.reframe({active:G.ui.screen==='thinkthunk',calm:calm||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches,dt,cam,sprite:ps,width:innerWidth,height:innerHeight,root:$('sui')});
+ aud.score?.update(MAP!==SECRET_MAP&&G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
+ advanceCaveReveal(dt);frameMeeting(dt);aim(dt);const introPOV=CINE?.applyCamera()||false;STORM.applyShake(cam,view>0||introPOV);if(!introPOV)thinkFx.reframe({active:G.ui.screen==='thinkthunk',calm:calm||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches,dt,cam,sprite:ps,width:innerWidth,height:innerHeight,root:$('sui')});
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
+ // Poison is a bounded visual stumble, not an altered input axis or a
+ // moving hitbox. Reduced-motion players receive the static peripheral cue.
+ if(secretCombatScene()&&SECRET_RUNTIME?.state?.stage==='combat'&&P.rollUntil<=clock&&!busy&&!open&&!G.open&&!calm&&setCfg.fxSway&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const tx=SECRET_RUNTIME?.toxinState;
+   if(tx?.dizziness>0)ps.rotateZ(Math.sin(tx.time*3.2)*.095*tx.dizziness);
+ }
  const stumble=staggerLean(P,clock,calm||!setCfg.fxSway);if(stumble){const d=(P.staggerX||0)*Math.cos(camAz)-(P.staggerZ||0)*Math.sin(camAz);ps.rotateZ(-stumble*(d<0?-1:1));}
  LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
- const lensTier=depthFocusTier({tier:ENV.quality.tier,calm,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
-   motionEnabled:setCfg.fxSway,zoom:readableWorldZoom(),cinematic:!!CINE,suspended:!!hang,outdoor:outd});
+ // Native HD-2D lens belongs to the quiet scenic approach. During the actual
+ // duel all depth cues stay sharp so neither combatant nor warnings get blurred.
+ const duelLens=secretCombatScene()&&!!SECRET_RUNTIME?.active;
+ const lensTier=depthFocusTier({tier:secretCombatScene()?Math.min(1,ENV.quality.tier):ENV.quality.tier,calm,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+   motionEnabled:setCfg.fxSway&&!duelLens,zoom:readableWorldZoom(),cinematic:!!CINE,suspended:!!hang,outdoor:outd});
  pu.uFocusTier.value=lensTier;
  if(lensTier>0){
    focusProjection.copy(ps.position).project(cam);
@@ -1705,31 +2072,49 @@ function anim(dt,t){
  updateSunFlare(pu.uSunFlare.value,{env:ENV,cam,view,outdoors:outd,hang,reduced:calm||!setCfg.fxSway||!setCfg.fxFlash||!!CINE,halos:setCfg.qHalos,quality:setCfg.qWeather});
  const turn=Math.round((camAz-AZ0)/(Math.PI/4)); // sprite facings (0..7) shift as the camera comes round
  const swAge=clock-P.swingStart-(P.swingWindup||.22),heavyStrike=P.swingWindup>.3;
- const strike=hasCrowbar()&&P.swingUntil>clock&&!hang&&!busy&&!open&&!G.open&&!isFainted()&&G.ui.screen!=='map'&&!CINE
+ const strike=hasMeleeWeapon()&&P.swingUntil>clock&&!hang&&!busy&&!open&&!G.open&&!isFainted()&&G.ui.screen!=='map'&&!CINE
   ?strikePose(swAge,heavyStrike,calm||!setCfg.fxSway||!setCfg.fxFlash):null;
  if(strike){
   const dx=normalCityCombat()?(P.swingDx||0):(P.hx||0),dz=normalCityCombat()?(P.swingDz??1):(P.hz??1);
   strikeRefraction.update(cam,pu.px.value,{x:P.x,y:EL+.98,z:P.z,dx,dz,pose:strike});
  }else strikeRefraction.clear();
- const mev=stepMelee(MELEE,open||G.open||busy?0:dt,{running:run,rolling:P.rollUntil>clock,coldPenalty:(G.story.S.vit.wound==='Bruised'?.7:1)*(G.story.S.vit.cold?.8:1)*proficiency.recovery(0)*(normalCityCombat()?Math.max(.5,1-.32*(P.exhaust||0)):1)});
+ syncMeleeProfile();
+ const rollingCounter=consumeRollStrike(MELEE,{boss:secretCombatScene()&&SECRET_RUNTIME?.state?.stage==='combat',clock,rollUntil:P.rollUntil,armed:hasMeleeWeapon(),weaponId:meleeWeapon(),blocked:!!(open||G.open||busy||isFainted()||isPlayerStaggered(P,clock)||document.hidden)});
+ if(rollingCounter)startReleasedSwing(rollingCounter);
+ const effortDt=open||G.open||busy||CINE||isFainted()||document.hidden?0:dt;
+ const recoveryMul=(G.story.S.vit.wound==='Bruised'?.7:1)*(P.coldPen?.staminaRecMul??1)*proficiency.recovery(0)*Math.max(.45,1-.38*(P.exhaust||0));
+ const mev=stepMelee(MELEE,effortDt,{running:run,rolling:P.rollUntil>clock,moving:mv>.5,resting:P.resting&&mv<.25,climbing:!!(MAP===3&&CLIFF?.climb&&P.climbV<0),coldPenalty:recoveryMul});
+ P.staminaLow=MELEE.stamina<.12;
+ if(!breathLatched&&P.staminaLow&&(run||MELEE.phase!=='idle'||P.rollUntil>clock)){breathLatched=true;breathCue();}
+ if(MELEE.stamina>.23)breathLatched=false;
  if(mev.released)startReleasedSwing(mev.released);
  if(mev.enterActive&&IN<0){
   if(normalCityCombat())SND.swingSfx(mev.enterActive.hasCrowbar);
   const attackP=normalCityCombat()?{...P,hx:P.swingDx,hz:P.swingDz}:P;
-  const res=ENEMIES.onPlayerSwing({P:attackP,injured:G.story.S.vit.wound === "Injured arm",hasCrowbar:mev.enterActive.hasCrowbar,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock});
+  const attack={P:attackP,injured:G.story.S.vit.wound === "Injured arm",hasCrowbar:mev.enterActive.hasCrowbar,weaponId:mev.enterActive.weaponId,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock};
+  const res=MAP===SECRET_MAP?SECRET_RUNTIME?.onPlayerSwing(attack):ENEMIES.onPlayerSwing(attack);
   if(res&&res.hit){proficiency.hit();impact.strike(cam,res.point.x,res.point.y,res.point.z,res.shake*4,res.hitStop);}
  }
  if(mev.bufferedRoll)tryRoll();
+ if(MAP===SECRET_MAP&&SECRET_RUNTIME&&outd){
+  const paused=busy||!!open||G.open||!!CINE||isFainted()||document.hidden;
+  SECRET_RUNTIME.update(paused?0:dt,{P,clock,rolling:P.rollUntil>clock,
+    evading:age=>Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock-(age||0)),
+    paused,calm:calm||!setCfg.fxSway||!setCfg.fxFlash,reducedMotion:calm||!setCfg.fxSway||!setCfg.fxFlash,camera:cam,
+    shadowDir:ENV.key.dir,shadowStrength:ENV.key.shadowStrength*(1-WX.rain*.75)*(1-ENV.cloud.coverage*.55),shadowQuality:setCfg.qShadows?ENV.quality.tier:-1,
+    showCombatStamina:G.story.S.settings.showCombatStamina===true,combatCueContrast:G.story.S.settings.combatCueContrast===true,
+    stamina:MELEE.stamina,hp:G.story.S.vit.hp??100,rollReady:clock>=P.rollUntil+meleeConfig(MELEE).rollCooldown&&MELEE.stamina>=meleeConfig(MELEE).rollCost&&canRollCancel(MELEE),hasCrowbar:hasMeleeWeapon(),weaponId:meleeWeapon(),muted,rainFx:setCfg.fxRain&&setCfg.qWeather>0});
+ }
  const lev=stepLamp(LAMP,G.open||busy?0:dt,{indoors:IN>=0&&!caveCamera,atStation:MAP===0});
  if(lev.depleted)toast('Field lamp ran dry. Refill indoors at Station 01.');
  const enemyDt=G.open||busy?0:dt;
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
  const contactWorld={boxes:sol,circles:circ};
- const contactEligible=outd&&MAP===2&&!!CITY&&!view&&!G.pursuit()&&!!G.story.S.flags.cityCall&&G.enemiesAllowed()&&G.unlocked().log&&!busy&&!open&&!G.open&&!CINE&&!isFainted();
+ const contactEligible=!G.story.S.settings.dev&&outd&&MAP===2&&!!CITY&&!view&&!G.pursuit()&&!!G.story.S.flags.cityCall&&G.enemiesAllowed()&&G.unlocked().log&&!busy&&!open&&!G.open&&!CINE&&!isFainted();
  const visibleContactActor=a=>{_contactScreen.set(a.x,1.2+shuElev(a.x,a.z),a.z).project(cam);return Math.abs(_contactScreen.x)<1.03&&Math.abs(_contactScreen.y)<1.03&&_contactScreen.z>=-1&&_contactScreen.z<=1;};
- const localDanger=contactEligible&&ENEMIES.actors.some(a=>a.profile?.category==='husk'&&a.mesh?.visible&&(a.atkT>0||a.mem?.alert==='chase')&&Math.hypot(a.x-P.x,a.z-P.z)<7&&visibleContactActor(a)&&clearContact(a,P,contactWorld));
+ const localDanger=contactEligible&&ENEMIES.actors.some(a=>!a.developerSpawned&&a.profile?.category==='husk'&&a.mesh?.visible&&(a.atkT>0||a.mem?.alert==='chase')&&Math.hypot(a.x-P.x,a.z-P.z)<7&&visibleContactActor(a)&&clearContact(a,P,contactWorld));
  const contactDirective=CONTACTS.step(enemyDt,{eligible:contactEligible,P,actors:ENEMIES.contactCandidates||[],world:contactWorld,flags:G.story.S.flags,env:ENV,threatened:!!localDanger,playerFighting:MELEE.phase!=='idle'||P.rollUntil>clock||isPlayerStaggered(P,clock),isOnScreen:visibleContactActor});
- ENEMIES.update(enemyDt,{strayedContact:contactDirective,
+ ENEMIES.update(enemyDt,{strayedContact:contactDirective,dev:G.story.S.settings.dev===true,devHere:G.story.S.settings.dev===true&&devEnemyContext().devHere,
   pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:disrupted(ENEMIES.blackout,P)?'off':LAMP.mode,glitch:setCfg.fxGlitch,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,surface:surface(),rolling:P.rollUntil>clock,fighting:MELEE.phase==='active'||(MELEE.phase==='recovery'&&MELEE.phaseT<.12),
   isPlayerEvading:age=>normalCityCombat()&&Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock-age),
@@ -1756,23 +2141,23 @@ function anim(dt,t){
    SND.hitSfx(false,true);
    if(!calm&&setCfg.fxSway)ENEMIES.contactFX(P.x,EL+1,P.z,dx/d,dz/d,false);
    impact.strike(cam,P.x,EL+1,P.z,a.kind==='jawie'?1.16:.93,.072,true);
-   toast(ENEMIES.hitMsg?.(a.kind,hasCrowbar())||(hasCrowbar()?'It lunges — press Space to swing the crowbar!':'It lunges at you! Run, sneak (C), or find a weapon in the utility shed.'));
+   toast(ENEMIES.hitMsg?.(a.kind,hasMeleeWeapon())||(hasMeleeWeapon()?'It lunges — press Space to strike!':'It lunges at you! Run, hold C to crouch, or find a weapon in the utility shed.'));
   },
  });
- CONTACT_WITNESS.step(enemyDt,{eligible:contactEligible,P,actors:ENEMIES.actors,world:contactWorld,isOnScreen:visibleContactActor,activeActorId:contactDirective?.actorId});
+ CONTACT_WITNESS.step(enemyDt,{eligible:contactEligible,P,actors:ENEMIES.developerCount?ENEMIES.actors.filter(a=>!a.developerSpawned):ENEMIES.actors,world:contactWorld,isOnScreen:visibleContactActor,activeActorId:contactDirective?.actorId});
  ghuulRefraction.update(cam,pu.px.value,{actor:ENEMIES.blackout,time:t,enabled:outd&&MAP===2&&!calm&&setCfg.fxGlitch&&setCfg.fxSway&&!CINE&&!busy&&!open&&!G.open&&G.ui.screen!=='map'});
  const partner=G.story.S.companion;
  const liveHusk=partner && outd && !view && !G.pursuit()
    ? ENEMIES.nearestTo(P.x,P.z,42,true,partner==='Bimo'?P:null) : null;
  const visPals=PALS.filter(palHere).map(p=>({p,s:p.get().state}));
- const activePois=IN>=0?IOB:MAP?(MAP==1?FOB:zone(MAP)?.objects||[]):OB;
+ const activePois=IN>=0?IOB:MAP?(MAP==1?FOB:MAP===SECRET_PARENT?(zone(MAP)?.objects||[]).filter(q=>!q.hiddenPassage):zone(MAP)?.objects||[]):OB;
  const activeCritters=(outd&&CRIT[MAP]?.list)||[];
  const viewRect={cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH};
  let dbgText='';
  for(const p of PALS){const C=p.get();if(!C)continue;
   if(!palHere(p)||hang){if(C.hide)C.hide();continue}
   // at the base a companion idles round its own spot; recruited, it tracks the player through every map and room
-  const run=p.with&&keyDown('run'),ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
+  const run=p.with&&!!P.sprinting,ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
    :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   // Keep the actor's spawn, the person it watches and the goal of its
@@ -1842,20 +2227,14 @@ function anim(dt,t){
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:castLen,quat:cam.quaternion,others,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   if(outd && p.with && !scoutRun && !busy && st===1){ctx.habitat=moisture.state(MAP);ctx.environment=ENV}
-  if(approach?.p===p || (holding && p.n==='Shu'))ctx.scene='waitForPet';
+  if(approach?.p===p||motion?.pet===p.n){ctx.scene=motion?.action==='pet'?'pet':'waitForPet';ctx.drifter=P;}
+  if(p.n==='Shu'&&pairView)ctx.pairContact=pairView;
+  if(motion?.pet===p.n&&motion.action==='pet')ctx.petContact=true;
   C.update(t,dt,ctx);
-  if(p.n==='Shu' && holding){
-    const lift=Math.min(1,Math.max(0,(clock-motion.start-.25)*2.4));
-    // Ease the sprite to the near side of the chest, even when facing away.
-    const m=C.mesh.position;
-    const hand=P.dr>4?-.34:.34;
-    const e=cam.matrixWorld.elements;
-    m.x+=(P.x+hand*e[0]+.32*e[8]-m.x)*lift;
-    m.z+=(P.z+hand*e[2]+.32*e[10]-m.z)*lift;
-    m.y+=(1.35-m.y)*lift;
-    if(lift>.45)C.sh.visible=false;
-  }
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
+ // Only after the final ground-contact frame has been restored may the story
+ // mark the collar inspection complete or photograph the animal.
+ pairedFinish?.();
  brainDbgEl.style.display=brainDebugOn&&dbgText?'block':'none';if(brainDebugOn&&dbgText)brainDbgEl.textContent=dbgText.trim();
  NAV.update(P,{hud:st==1&&!G.open&&G.unlocked().compass,mark:!busy&&!open&&!G.open});
  // cull + tint sprites
@@ -1917,13 +2296,22 @@ const worldForChart=m=>{
  return {bounds:{...z.bounds},surfaceAt:z.surfaceAt?.bind(z),elev:z.elev?.bind(z),objects:chartObjects(entries?.SPR||[]),lamps:chartLamps(entries?.LT||[])};
 };
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,stationChart,worldForChart,
+ developerTravel:developerJump,
+ developerEnemyStatus:()=>{const c=devEnemyContext();return {kinds:ENEMIES.developerKinds,count:ENEMIES.developerCount,cap:ENEMIES.developerCap,allowed:c.devHere,reason:c.devHere?'Place test actors on open ground. Existing story actors are not activated.':devSpawnReasons.scene};},
+ developerSpawn:(kind,count)=>{const result=ENEMIES.spawnDeveloper(kind,count,devEnemyContext());return result.ok?result:{...result,reason:devSpawnReasons[result.reason]||'Could not spawn here.'};},
+ developerClear:()=>ENEMIES.clearDeveloper(),
  deepwoodOwlSighting:()=>MAP===8&&IN<0&&!!DEEPWOOD?.owlSighting(),
  skylineSight:()=>MAP===3&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CLIFF?.skylineSight(P,cam,TOD)??null:null,
  cityStreetLightObservation:()=>MAP===2&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CITY?.streetLightObservation(P,cam,TOD,WX)??null:null,
- state:()=>({started:st==1,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
- exitDanger:()=>MAP===2&&IN<0&&ENEMIES.actors.some(a=>isPlayerExitDanger(a,P)),
+ state:()=>({started:st==1,stamina:MELEE.stamina,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,worldDialogue:['lines','commands','handling'].includes(open),swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
+ exitDanger:()=>MAP===SECRET_MAP?!!SECRET_RUNTIME?.active&&!SECRET_RUNTIME.state?.defeated:MAP===2&&IN<0&&ENEMIES.actors.some(a=>isPlayerExitDanger(a,P)),
  contactReviewSafe:()=>st===1&&IN>=0&&!caveCamera&&!busy&&!CINE&&!isFainted()&&!G.pursuit()&&!P.resting&&!motion&&!approach&&!isPlayerStaggered(P,clock)&&MELEE.phase==='idle'&&!(P.rollUntil>clock||P.swingUntil>clock)&&(MAP===0||MAP===2&&isCityInterior(BQ)||MAP===5&&BQ==='rain_cabin'||MAP===7&&isBaseInterior(BQ)),
- bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,exteriorPos:()=>isBaseInterior(BQ)?{map:7,...baseDoorPosition(BQ),indoors:true}:BQ==='rain_cabin'?{map:5,...CABIN.entrance}:null,
+ bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,cancelCrouchDodge:()=>crouchDodge.cancel(),dodgeTap:tryRoll,
+ exteriorPos:()=>chartExteriorAnchor({map:MAP,room:IN,building:BQ,
+   door:IN===9&&BQ?(BDOOR[BQ]||baseDoorPosition(BQ)||cityInteriorDoor(BQ)||
+     (BQ===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:BQ==='rain_cabin'?CABIN.entrance:
+       MAP===0&&BLD[BQ]?{x:BLD[BQ].x,z:BLD[BQ].z+BLD[BQ].rz+1.6}:null)):null,
+   stationDoor:OB.find(q=>q.t==='d')}),
  prompt(title,text,label,action){
   this.say(title,text);
   const row=document.createElement('div'),button=document.createElement('button');
@@ -1936,7 +2324,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  $('wp-close').onclick=closeP},
  campRest:()=>{if(MAP!==1||!FST?.campAt(P.x,P.z)||isFainted())return false;P.resting=true;P.vx=P.vz=0;return true;},
  campFire:()=>FST?.lightCampfire(),
- rainLookUp:line=>{if(typeof line!=='string'||!canRainGlance(rainGlanceContext())||((+$('msg')?.style.opacity||0)>=.1))return false;rainGlance=clock;rainGlanceLine=line;rainGlanceSpoken=false;return true;},
+ rainLookUp:line=>{if(typeof line!=='string'||!canRainGlance(rainGlanceContext())||fieldMessageBusy())return false;rainGlance=clock;rainGlanceLine=line;rainGlanceSpoken=false;return true;},
  resourceGesture:(q,action)=>gesture(q,action),
  consume:action=>{
    gesture(P,action);
@@ -1947,7 +2335,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
    if(!p||!c||!palHere(p)||Math.hypot(c.state.x-P.x,c.state.z-P.z)>2.2){toast('Walk closer to '+name+'.');return false;}
    gesture(c.state,'gather');c.feed();return true;
  },
- ambientMessageFree:()=>rainGlance<0&&((+$('msg')?.style.opacity||0)<.1),
+ ambientMessageFree:()=>rainGlance<0&&!fieldMessageBusy(),
  distractDog:()=>{
    if(!BIMO) return false;
    const response=ENEMIES.distract(P,BIMO.state,clock>=nextBark);
@@ -1972,7 +2360,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   if(aud.amb)aud.amb.gain.setTargetAtTime(VOL_BUS.amb,now,.03);
   if(aud.radio)aud.radio.gain.setTargetAtTime(VOL_BUS.radio,now,.03);
   if(aud.sfx)aud.sfx.gain.setTargetAtTime(VOL_BUS.sfx,now,.03);
-  if(aud.music)aud.music.gain.setTargetAtTime(VOL_BUS.music,now,.03);
+  if(aud.music)aud.music.gain.setTargetAtTime(VOL_BUS.music,now,.03);syncSecretMusic();
   if(aud.ambDuck&&VOL_BUS.music<=0){aud.ambDuck.gain.cancelScheduledValues(now);aud.ambDuck.gain.setTargetAtTime(1,now,.12)}},
  sfx:(k,v)=>sfx(k,v),storyReaction:startStoryReaction,ambientBeat,ambientRelease,storyScore:name=>{ambientBeat(name);if(name!=='stranger'&&!muted&&VOL_BUS.music>0)aud.score?.cue(name)},res:setRes,retreat:()=>travel(3),
  calm:v=>{calm=!!v;pu.kn.value=calm?0:FXK.kn;pu.kb.value=calm?FXK.kb*.4:FXK.kb},
@@ -1995,33 +2383,61 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>buildArrivalSet({T,ground,images:IM,buildings:BLD,trees:SPR.map(o=>o.userData),depot:depotMesh,cottage:cottageMesh})},()=>{CINE=null;done()});return CINE.skip},
- async restore(save){CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
-  if(q.map!==MAP)await travel(q.map);
-  const pos=savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
+ async restore(save){crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
+  if(q.map!==MAP)await travel(q.map,false,true);
+  const pos=q.map===SECRET_MAP&&MAP===SECRET_MAP?secretResumePosition(q,!!save.flags?.[SECRET_DEFEATED]):savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
  const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);if(IN===9&&BQ===cr.id){P.x=cr.x;P.z=cr.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
  const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=P.x-ICX;cp.z=P.z-ICZ;return true;}}
  const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);if(IN===9&&BQ===br.id){P.x=br.x;P.z=br.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
-  if(pos){P.x=pos.x;P.z=pos.z}
+  if(pos){P.x=pos.x;P.z=pos.z;if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);
 // Desktop text can adapt around the Drifter. Touch interaction buttons use
 // one predictable CSS safe-area slot, not the projected character position.
-const _pf=new T.Vector3(),_ph=new T.Vector3();let prMode=0;
-function placePr(){const el=$('pr');if(!promptUI.visible||promptUI.holding)return;
- if(el.classList.contains('pr-touch')){if(el.style.bottom)el.style.removeProperty('bottom');prMode=0;return;}
- const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.scrollWidth;
- const py=IN<0&&hill()?hill().elev(P.x,P.z):0;_pf.set(P.x,py,P.z).project(cam);_ph.set(P.x,py+PH,P.z).project(cam);
- const fx=(_pf.x*.5+.5)*W,fy=(1-(_pf.y*.5+.5))*H,hy=(1-(_ph.y*.5+.5))*H,half=Math.max(18,Math.abs(fy-hy)*.35);
- const base=Math.max(H*.16,92),lo=8,hi=H-8,bx=Math.abs(fx-W/2)<w/2+half;
- const msg=$('msg'),message=msg?.textContent&&Number(getComputedStyle(msg).opacity)>.08?msg.getBoundingClientRect():null;
- const fits=(top)=>top>=lo&&top+h<=hi,hit=(top)=>bx&&top<fy+6&&top+h>hy-6,
-  overlapsMessage=top=>!!message&&top<message.bottom+5&&top+h>message.top-5;
- const top0=H-base-h,topA=hy-14-h,topB=fy+14,cand=[[0,top0],[1,topA],[2,topB]];
- let pick=cand.find(c=>c[0]==prMode&&fits(c[1])&&!hit(c[1])&&!overlapsMessage(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1])&&!overlapsMessage(c[1]))||cand.find(c=>fits(c[1])&&!hit(c[1]))||cand[1];
- prMode=pick[0];el.style.bottom=(H-pick[1]-h)+'px'}
+const _pf=new T.Vector3(),_ph=new T.Vector3(),_prTarget=new T.Vector3();let prPosition=null;
+function projectedActorRect(){
+ const W=innerWidth,H=innerHeight,scale=IN>=0?1.4:1,py=shuElev(P.x,P.z);
+ _pf.set(P.x,py,P.z).project(cam);_ph.set(P.x,py+PH*scale,P.z).project(cam);
+ const x=(_pf.x*.5+.5)*W,fy=(1-(_pf.y*.5+.5))*H,hy=(1-(_ph.y*.5+.5))*H;
+ const half=Math.max(18,Math.abs(fy-hy)*.37);
+ return {left:x-half,right:x+half,top:Math.min(hy,fy)-5,bottom:Math.max(hy,fy)+5};
+}
+function placePr(){
+ const el=$('pr');if(!promptUI.visible){prPosition=null;return;}if(promptUI.holding)return;
+ if(el.classList.contains('pr-touch')){
+  el.style.removeProperty('bottom');el.style.removeProperty('left');prPosition=null;return;
+ }
+ const H=innerHeight,W=innerWidth,h=el.offsetHeight,w=el.offsetWidth;
+ if(!h||!w)return;
+ const actor=projectedActorRect();
+ const world=[actor];
+ // Keep the label away from the object itself, not just its aisle marker.
+ // The prop socket is independent of the ground diamond on the selected aisle.
+ const q=near?.pal?near.pal.get()?.state:near;
+ if(q&&Number.isFinite(q.x)&&Number.isFinite(q.z)){
+  const target=q.contact||observationContact(q,{room:IN,ix:IX,iz:IZ});
+  _prTarget.set(target.x,shuElev(target.x,target.z)+(target.y??.7),target.z).project(cam);
+  if(_prTarget.z>=-1&&_prTarget.z<=1){
+   const x=(_prTarget.x*.5+.5)*W,y=(1-(_prTarget.y*.5+.5))*H;
+   const r=Math.max(14,(actor.bottom-actor.top-10)*.28);world.push({left:x-r,right:x+r,top:y-r,bottom:y+r});
+  }
+ }
+ const avoid=visibleOverlayBoxes(['msg','h-unlock','snote','h-obj','h-left','h-right','h-dock','log-tip','help-btn','nav-hud','h-mark','h-pick']);
+ const viewport=safeViewport(),size={width:w,height:h};
+ const baseline={x:W/2,y:H-Math.max(H*.16,92)-h/2};
+ const prefer=prPosition||baseline;
+ const pos=placeOverlay(prefer,size,viewport,[...world,...avoid],{gap:7,margin:8})
+  ||placeOverlay(baseline,size,viewport,world,{gap:5,margin:6});
+ if(!pos){
+  // On an impossibly small viewport retain an actionable E/NEXT control in
+  // the safe strip; never let a rejected coordinate push it off-screen.
+  el.style.left=W/2+'px';el.style.bottom=Math.max(8,H-viewport.bottom+6)+'px';prPosition=null;return;
+ }
+ prPosition=pos;el.style.left=pos.x+'px';el.style.bottom=(H-pos.y-h/2)+'px';
+}
 let FT=16,tabPaused=false;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)ambientRelease();if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
+document.addEventListener('visibilitychange',()=>{syncSecretMusic();if(document.hidden){crouchDodge.cancel();dodgeButton?.cancel();ambientRelease();if(MAP===SECRET_MAP)sfx.stopSecret?.();}if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 const _reflCC=new T.Color();
 function livePuddles(){
  if(puddleMirrorFailed||IN>=0||view>0||CINE?.firstPerson()||!setCfg.qShadows)return false;
@@ -2059,9 +2475,13 @@ function renderPuddleReflections(){
 }
 // r187 itself restores the stencil write mask before a clear. Retain this
 // explicit reset as a safeguard for the game's test-only stencil materials.
+function syncSecretMusic(){
+ const state=st===1&&MAP===SECRET_MAP&&IN<0?SECRET_RUNTIME?.state:null;
+ aud.secretMusic?.update(state,{paused:!!(busy||open||G?.open||CINE||document.hidden||isFainted()),enabled:!muted&&VOL>0&&VOL_BUS.music>0});
+}
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
 function updateThinkThunkFx(dt){const active=st===1&&G?.ui?.screen==='thinkthunk';thinkFx.update({active,calm:calm||!setCfg.fxGlitch||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches,dt,cam,sprite:ps,planeWidth:PW,planeHeight:PH,width:innerWidth,height:innerHeight,root:$('sui')})}
-function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){thinkFx.update({active:false,root:$('sui')});strikeRefraction.clear();ghuulRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
+function loop(now){requestAnimationFrame(loop);syncSecretMusic();crouchDodge.sync();dodgeButton?.sync();fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){thinkFx.update({active:false,root:$('sui')});strikeRefraction.clear();ghuulRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
  touchInput.sync();
  if(travelOccluded){strikeRefraction.clear();ghuulRefraction.clear();return;}
  if(busy||open||G.open||st!==1||CINE?.inFlight()||G.ui.screen==='map'){strikeRefraction.clear();ghuulRefraction.clear();}
@@ -2072,12 +2492,13 @@ function loop(now){requestAnimationFrame(loop);fixStencilMask();if(tabPaused&&se
  }
  dt=worldDt;
  if(st==1&&G.ui.screen!='map')upd(dt);
+ syncSecretMusic(); // phase changes are heard on the committed state, not the next render
  anim(dt,now/1000);
  updateThinkThunkFx(dt);
  impact.sync(setCfg,calm);
- if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov())ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
+ if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===SECRET_MAP&&SECRET_AREA)SECRET_AREA.renderReflections?.(ren,cam,{quality:setCfg.qShadows?ENV.quality.tier:0});if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov())ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();
 requestAnimationFrame(loop);
 openTitle();

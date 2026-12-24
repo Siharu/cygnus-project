@@ -13,8 +13,12 @@ const C={
  gill:[[.075,.23,.22],[.31,.54,.44]],fibre:[[.13,.19,.14],[.40,.43,.27]],
 };
 class Patch {
- constructor(){this.p=[];this.c=[];this.u=[];this.i=[];}
+ constructor(){this.p=[];this.c=[];this.u=[];this.i=[];this.detail=1;}
  grid(rows,cols,fn,flip=false){
+  // Same native surface, irregular pigment and roots, fewer vertices on
+  // ordinary clusters. The monumental hero keeps its original tessellation.
+  rows=Math.max(1,Math.ceil(rows*this.detail));
+  cols=Math.min(cols,Math.max(4,Math.ceil(cols*this.detail)));
   const start=this.p.length/3;
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const v=fn(j/rows,i/cols,j,i);this.p.push(...v.p);this.c.push(...v.c);this.u.push(...v.u);
@@ -258,8 +262,8 @@ export function buildCaveFungi(T,parent,placements=[],groundAt=null){
  const P={stems:new Patch(),caps:new Patch(),canopy:new Patch(),canopyStem:new Patch(),canopyGills:new Patch(),dark:new Patch(),gills:new Patch(),cups:new Patch(),amber:new Patch(),fibre:new Patch(),canopyFibre:new Patch()};
  const {stems,caps,canopy,canopyStem,canopyGills,dark,gills,cups,amber,fibre,canopyFibre}=P;
  const hero=placements.find(p=>p.kind==='tower');
- const pulseBatches=new Map();
- function localPatch(kind,bucket){const key='pulse-'+kind+'-'+bucket;if(!P[key]){P[key]=new Patch();pulseBatches.set(key,{kind,delay:bucket*.42});}return P[key];}
+ const pulseBatches=new Map();let placementDetail=1;
+ function localPatch(kind,bucket){const key='pulse-'+kind+'-'+bucket;if(!P[key]){P[key]=new Patch();P[key].detail=placementDetail;pulseBatches.set(key,{kind,delay:bucket*.42});}return P[key];}
  const map=grain(T,91,false),filament=grain(T,112,true),mapGlow=radial(T),heroSkin=giantSkin(T);
  const capLight=pulseTexture(T,'cap'),gillLight=pulseTexture(T,'gill'),heroGillLight=pulseTexture(T,'heroGill'),stemLight=pulseTexture(T,'stem');
  const spillGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
@@ -272,6 +276,8 @@ export function buildCaveFungi(T,parent,placements=[],groundAt=null){
  }
  for(let k=0;k<placements.length;k++){
   const p=placements[k],x=p.x,z=p.z,seed=30+k*57.71;if(!Number.isFinite(x)||!Number.isFinite(z))continue;
+  placementDetail=p.kind==='tower'?1:p.decorative?.60:p.kind==='spire'?.82:.72;
+  for(const b of Object.values(P))b.detail=placementDetail;
   const s=clamp(Number(p.size)||1,.4,2.3);placementGround=Number(p.groundY)||0;const offsets=new Map(Object.entries(P).map(([k,v])=>[k,v.p.length]));
   const distance=hero?Math.hypot(x-hero.x,z-hero.z):Infinity;
   const delay=p.kind==='tower'?0:fungalPulseDelay(distance),local=delay!==null;
@@ -381,7 +387,8 @@ export function buildCaveFungi(T,parent,placements=[],groundAt=null){
   if(hero)M.canopy.userData.caveFade.value=1; // crown now above the perspective view, never dither its huge silhouette
   picked.fill(-1);dist.fill(Infinity);
   for(let i=0;i<lightsAt.length;i++){
-   const c=lightsAt[i],d=pathDistance?Math.max(Math.hypot(px-c.x,pz-c.z),pathDistance(c.x,c.z)):Math.hypot(px-c.x,pz-c.z);if(d>c.range+4.3)continue;const influence=d/(1+c.power*1.6);
+   const c=lightsAt[i],d=pathDistance?Math.max(Math.hypot(px-c.x,pz-c.z),pathDistance(c.x,c.z)):Math.hypot(px-c.x,pz-c.z);c.spill.visible=d<Math.max(c.range+10,px>=38?42:23);
+   if(d>c.range+4.3)continue;const influence=d/(1+c.power*1.6);
    for(let j=0;j<lights.length;j++)if(influence<dist[j]){for(let k=lights.length-1;k>j;k--){dist[k]=dist[k-1];picked[k]=picked[k-1];}dist[j]=influence;picked[j]=i;break;}
   }
   for(let i=0;i<lights.length;i++){

@@ -60,9 +60,10 @@ test('mobile interaction buttons always anchor in the lower safe area; desktop p
  const {readFileSync}=await import('node:fs');
  const main=readFileSync(new URL('../src/station/main.js',import.meta.url),'utf8');
  const css=readFileSync(new URL('../src/station/story/hud.css',import.meta.url),'utf8');
- const start=main.indexOf('function placePr()'),mobile=main.indexOf("if(el.classList.contains('pr-touch'))",start),projection=main.indexOf('_pf.set(',start);
+ const start=main.indexOf('function placePr()'),mobile=main.indexOf("if(el.classList.contains('pr-touch'))",start),projection=main.indexOf('const actor=projectedActorRect()',start);
  assert.ok(start>=0&&mobile>start&&projection>mobile,'mobile controls return before player projection');
- assert.match(main.slice(mobile,projection),/el\.style\.removeProperty\('bottom'\);prMode=0;return;/);
+ assert.match(main.slice(mobile,projection),/el\.style\.removeProperty\('bottom'\);el\.style\.removeProperty\('left'\);prPosition=null;return;/);
+ assert.match(main.slice(projection),/placeOverlay\(/);
  assert.match(css,/#pr\.pr-touch\{bottom:max\(54px,8vh,calc\(env\(safe-area-inset-bottom\)/);
  assert.match(css,/@media\(max-height:500px\) and \(orientation:landscape\)\{\s*#pr\.pr-touch\{bottom:max\(14px,/);
 });

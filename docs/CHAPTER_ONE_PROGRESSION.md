@@ -1,6 +1,6 @@
 # Chapter 1 • Field experience and the missing shift
 
-**Spoilers.** The original historical guide follows below. The expanded local candidate is based on published `experiment/area` commit `69e26f1`; it has not been pushed. The protected development branch is unchanged.
+**Spoilers.** The original historical guide follows below. The expanded chapter was published on `experiment/area` at `d28ddbd`, based on `69e26f1`. The protected development branch is unchanged.
 
 ## Expanded experimental candidate
 

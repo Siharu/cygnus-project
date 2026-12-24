@@ -319,7 +319,7 @@ export function stepOpennessRamp(current, target, dt, rampSec = OPENNESS_RAMP_SE
 }
 
 // Master mix ducking so radio / broadcast / story / music stay clear
-export function computeDucking({ radio = false, broadcast = false, story = false, music = false, cine = false } = {}, out = null) {
+export function computeDucking({ radio = false, broadcast = false, story = false, music = false, cine = false, encounter = false } = {}, out = null) {
   const res = out || { gain: 1, lp: 18000 };
   let gain = 1;
   let lp = 18000;
@@ -330,6 +330,12 @@ export function computeDucking({ radio = false, broadcast = false, story = false
   if (cine) {
     gain = Math.min(gain, 0.35);
     lp = Math.min(lp, 2600);
+  }
+  // The isolated encounter begins with a deliberate near-silence. No
+  // other cinematic is changed; the standard release ramp restores nature.
+  if (encounter) {
+    gain = Math.min(gain, 0.035);
+    lp = Math.min(lp, 1250);
   }
   if (story || music) {
     gain = Math.min(gain, 0.55);

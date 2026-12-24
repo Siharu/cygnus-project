@@ -1,3 +1,4 @@
+import {nativePetHead} from '../../src/station/interaction_contact.js';
 // ===== DRIFTER — BIMO, THE SCOUT DOG =====
 // Bimo ranges a little ahead of the player, checks back, and investigates the ground.
 // He uses all eight directional movement sets plus the original eight-row pose atlas:
@@ -209,6 +210,13 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
     if (!placed || ctx.zone !== zone) {
       zone = ctx.zone;
       place(ctx);
+    }
+    if(ctx.petContact){
+      speed=0;running=false;detour=null;appear=1;
+      const person=ctx.drifter||P;dir=dirOf(person.x-c.x,person.z-c.z);
+      if(mode!=='idle'||act!=='sit')setAct('sit',4.2);
+      actT+=dt;
+      return finish(ctx,t,dt,0,1,{f:frames.row[7][0],mirror:((dir+(ctx.turn||0)+16)%8)>=5,unit:rowUnit});
     }
     if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: headingX, z: headingZ }, dt, ctx });
@@ -511,6 +519,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
     mesh: rig ? rig.root : mesh,
     sh: shadow,
     castSh: rig ? rig.castG : castSh,
+    petSocket(P,turn=0){const facing=(dirOf(P.x-c.x,P.z-c.z)+turn+16)%8;return nativePetHead(frames.row[7][0],rowUnit,facing>=5,.015);},
     pet, feed:driver.onFeed,
     rig,
     hide() { mesh.visible = shadow.visible = castSh.visible = false; if (rig) rig.hide(); },

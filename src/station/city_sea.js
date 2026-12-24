@@ -4,6 +4,7 @@ import { ENV, setCloudDensityFn } from '../env/env.js';
 import { CLOUD_PARAMS, CLOUD_FIELD_GLSL, cloudDensity, octavesForTier } from '../env/cloud_field.js';
 import { rotateDomeDir } from './day_night.js';
 import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
+import { CITY_PIER_INLAND_METERS } from './city_shore_contact.js';
 
 let gameClock;
 export function bindGameSky(tod) {
@@ -887,7 +888,7 @@ function pier({ T, grp, ox, oz, water, pierW, pierEnd, aniso }) {
   };
 
   // deck: canvas top = north end, one canvas for the whole length
-  const z0 = water - 9, len = pierEnd - z0, W = 512, H = 2048, sx = W / (pierW * 2), sz = H / len;
+  const z0 = water - CITY_PIER_INLAND_METERS, len = pierEnd - z0, W = 512, H = 2048, sx = W / (pierW * 2), sz = H / len;
   const [dc, g] = canvas(W, H);
   const X = x => (x + pierW) * sx, Z = z => (z - z0) * sz;
   g.fillStyle = '#070508'; g.fillRect(0, 0, W, H);

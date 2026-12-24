@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const brain = await import(url(readFileSync(new URL('../assets/companion/brain.js', import.meta.url), 'utf8')));
-const contentUrl = url(readFileSync(new URL('../src/station/story/content.js', import.meta.url), 'utf8'));
-const core = await import(url(readFileSync(new URL('../src/station/story/core.js', import.meta.url), 'utf8').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(contentUrl))));
+const contentUrl = url(readFileSync(new URL('../src/station/story/content.js', import.meta.url), 'utf8').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)));
+const core = await import(url(readFileSync(new URL('../src/station/story/core.js', import.meta.url), 'utf8').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(contentUrl))));
 
 function seeded(seed) {
   let a = seed >>> 0;

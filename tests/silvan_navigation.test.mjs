@@ -52,3 +52,17 @@ test('short same-bank targets can be reached directly without a trail detour',()
  const nav=make(),p={x:22,z:8},q={x:25,z:9,label:'Wet Road'};
  const r=nav.route(p,q);assert.equal(r.final,true);assert.equal(r.label,'Wet Road');assert.equal(r.distance,distance(p,q));
 });
+
+test('an obstacle that blocks the authored trail requires a physically clear detour',()=>{
+ const n=make([{x:-18,z:-8,r:3.5}]),a={x:-25,z:-8},b={x:-11,z:-8};
+ let p={...a},detoured=false;
+ for(let i=0;i<70;i++){
+  const r=n.route(p,b);
+  assert.ok(r); if(r.final&&distance(p,b)<.25){assert.ok(detoured);return;}
+  detoured ||= Math.abs(p.z+8)>2;
+  const d=distance(p,r); assert.ok(d>.1);
+  const u=Math.min(.75,d)/d,q={x:p.x+u*(r.x-p.x),z:p.z+u*(r.z-p.z)};
+  assert.ok(n.clear(p,q),'waypoint crosses the rock'); p=q;
+ }
+ assert.fail('detour looped');
+});

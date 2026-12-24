@@ -1,4 +1,5 @@
 import { createPhysicalAudio } from './physical_audio.js';
+import { SECRET_EFFECT_CUES, SECRET_MUSIC_CUES } from './secret_audio.js';
 // Procedural sound effects: one-shot calls (SFX table), footsteps by surface, breath, drips.
 // Split out of main.js (Wave 3). Pure Web Audio; nothing here knows about the map or the player.
 //   const S = createSfx({ ctx: () => AC, out: () => bus, amb: () => ambBus, live: () => playing, quiet: () => !muted });
@@ -123,11 +124,29 @@ export const COMBAT_SFX_CFG = {
   bareHitGain: 0.12,
 };
 
-export function createSfx({ctx,out,amb,radio=out,live,quiet,physical=createPhysicalAudio()}){
+export function createSfx({ctx,out,amb,radio=out,music=out,live,quiet,physical=createPhysicalAudio()}){
+// Only private encounter voices are tracked/cancelled. Never stop wildlife,
+// weather, player interaction or other score sources when the encounter exits.
+const secretVoices=new Set();
+function stopSecret(){
+ const AC=ctx(),now=AC?.currentTime??0;
+ for(const v of secretVoices){
+  secretVoices.delete(v);
+  try {
+   const gain=v.g.gain;
+   if(now<v.start){gain.cancelScheduledValues(now);gain.setValueAtTime(0,now);v.source.stop(now);}
+   else {
+    if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
+    else {const level=Math.max(0,gain.value);gain.cancelScheduledValues(now);gain.setValueAtTime(level,now);}
+    gain.linearRampToValueAtTime(0,now+.025);v.source.stop(now+.035);
+   }
+  }catch(_){try{v.source.stop(now);}catch(_){}v.cleanup();}
+ }
+}
 // A detail layer is short and bounded. Noise is off-centred so successive
 // inspections do not replay the identical piece of the shared noise buffer.
 // All parts use the Effects destination and leave ambience/settings untouched.
-function detailSfx(AC,layers,v,dst=out(),pan=0){if(!dst||!Number.isFinite(v))return;
+function detailSfx(AC,layers,v,dst=out(),pan=0,secret=false){if(!dst||!Number.isFinite(v))return;
  const gainScale=Math.max(0,Math.min(1,v)),sfxBuf=noise(AC),now=AC.currentTime;
  for(const layer of layers){
   const {at,len,hz,q,to,level,shape,attack}=layer;
@@ -153,12 +172,17 @@ function detailSfx(AC,layers,v,dst=out(),pan=0){if(!dst||!Number.isFinite(v))ret
   if(Number.isFinite(pan)&&Math.abs(pan)>.001&&AC.createStereoPanner){
    p=AC.createStereoPanner();p.pan.value=Math.max(-.8,Math.min(.8,pan));g.connect(p);p.connect(dst);
   }else g.connect(dst);
-  source.onended=()=>{source.disconnect();fl.disconnect();g.disconnect();p?.disconnect();};
-  if(shape)source.start(t);else source.start(t,Math.random()*Math.max(0,1-len-.02));
-  source.stop(end+.012);
+  let cleaned=false;const voice={source,g,start:t,cleanup:()=>{
+   if(cleaned)return;cleaned=true;secretVoices.delete(voice);source.disconnect();fl.disconnect();g.disconnect();p?.disconnect();
+  }};source.onended=voice.cleanup;
+  try{if(shape)source.start(t);else source.start(t,Math.random()*Math.max(0,1-len-.02));
+   source.stop(end+.012);if(secret)secretVoices.add(voice);
+  }catch(e){voice.cleanup();throw e;}
  }
 }
 function sfx(kind,v,opts={}){const AC=ctx();if(!AC||!live()||v<=.02)return;try{
+ if(Object.hasOwn(SECRET_MUSIC_CUES,kind)){detailSfx(AC,SECRET_MUSIC_CUES[kind],v,music(),0,true);return;}
+ if(Object.hasOwn(SECRET_EFFECT_CUES,kind)){detailSfx(AC,SECRET_EFFECT_CUES[kind],v,out(),0,true);return;}
  const dst=kind==='radioClick'?radio():out();
  const sample=SAMPLE_EVENT[kind];
  if(sample&&physical.play(AC,dst,sample,v,{lp:kind==='distantDoor'?850:undefined,pitch:kind==='page'?1.09:1}))return;
@@ -266,4 +290,5 @@ function hitSfx(hasCrowbar,heavy=false){const AC=ctx();if(!AC||!live())return;tr
  }
 }catch(e){/* optional */}}
 
+sfx.stopSecret=stopSecret;
 return{sfx,footstep,breathSfx,dripSfx,swingSfx,hitSfx,prepare:()=>physical.prepare(ctx())}}

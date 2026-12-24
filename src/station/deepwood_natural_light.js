@@ -17,7 +17,7 @@ function tint(rgb,amount){
 }
 function asArray(v,fallback){if(!v)return fallback;return v.x===undefined?v:[v.x,v.y,v.z];}
 function scaled(v,amount){return v.map(x=>x*amount);}
-export function deepwoodIrradiance(tod={},wx={},skyU=null){
+export function deepwoodIrradiance(tod={},wx={},skyU=null,{skyYaw=Math.PI}={}){
   // Dome uniforms are synchronized before this call; using them also respects
   // celestial events. They are expressed in the canonical sky coordinate frame.
   const sun=asArray(skyU?.uSun?.value,asArray(tod.sunDir,[0,.68,1]));
@@ -47,13 +47,13 @@ export function deepwoodIrradiance(tod={},wx={},skyU=null){
   const skyTint=tint(rgbHex(ambientHex),mix(.62,.21,day));
   const sunTint=tint(rgbHex(tod.sunHex??0xfaf0dc),mix(.22,.48,twil));
   const lunarTint=tint(rgbHex(0x86a6d0),.66);
-  return {sun:rotateDomeDir(sun,Math.PI),moon:rotateDomeDir(moon,Math.PI),
+  return {sun:rotateDomeDir(sun,skyYaw),moon:rotateDomeDir(moon,skyYaw),
     ambient:scaled(skyTint,ambientI),solar:scaled(sunTint,sunI),
     lunar:scaled(lunarTint,moonI),flash:clamp01(wx.flash??skyU?.uFlash?.value??0),
     ambientI,sunI,moonI};
 }
 
-export function createDeepwoodNaturalLighting(T,{skyU=null,canopy=null,shadeWeight=null,origin=[0,0]}={}){
+export function createDeepwoodNaturalLighting(T,{skyU=null,canopy=null,shadeWeight=null,origin=[0,0],skyYaw=Math.PI,correctModelNormals=false}={}){
   const uniforms={
     uDWNLDiffuseSky:{value:new T.Vector3(1.6,1.6,1.6)},
     uDWNLSun:{value:new T.Vector3()},uDWNLMoon:{value:new T.Vector3()},
@@ -94,6 +94,7 @@ uniform vec2 uDWNLLocalOrigin;uniform float uDWNLClock,uDWNLWind;
         dwnNorm=dwnInstance*(dwnNorm/max(vec3(.00001),vec3(dot(dwnInstance[0],dwnInstance[0]),dot(dwnInstance[1],dwnInstance[1]),dot(dwnInstance[2],dwnInstance[2]))));
         dwnPosition=instanceMatrix*dwnPosition;
       #endif
+      ${correctModelNormals?'mat3 dwnModel=mat3(modelMatrix); dwnNorm=dwnNorm/max(vec3(.00001),vec3(dot(dwnModel[0],dwnModel[0]),dot(dwnModel[1],dwnModel[1]),dot(dwnModel[2],dwnModel[2])));':''}
       vDWNLNormal=normalize(mat3(modelMatrix)*dwnNorm);
       vDWNLWorld=(modelMatrix*dwnPosition).xyz;
       vDWNLXZ=vDWNLWorld.xz-uDWNLLocalOrigin;
@@ -158,12 +159,12 @@ vec2 dwnForestCover(vec2 p){
         #endif
       `);
     };
-    mat.customProgramCacheKey=function(){return oldKey.call(this)+'|deepwood-physical-v3|'+hasCover+'|'+kind+'|'+wind+'|'+useCanopy+'|'+gainKind;};
+    mat.customProgramCacheKey=function(){return oldKey.call(this)+'|deepwood-physical-v3|'+hasCover+'|'+kind+'|'+wind+'|'+useCanopy+'|'+gainKind+(correctModelNormals?'|normalScale':'');};
     mat.needsUpdate=true;
     return mat;
   }
   function update(tod,W,t,opts={}){
-    const I=deepwoodIrradiance(tod,W,skyU);
+    const I=deepwoodIrradiance(tod,W,skyU,{skyYaw});
     uniforms.uDWNLDiffuseSky.value.fromArray(I.ambient);
     uniforms.uDWNLSun.value.fromArray(I.sun).normalize();
     uniforms.uDWNLMoon.value.fromArray(I.moon).normalize();

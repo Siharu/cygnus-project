@@ -1,3 +1,4 @@
+import {hqHandoverState} from './core.js';
 // ===== WNCORE RECEIVER — a degraded television link laid over the existing story messages.
 // It never creates, receives or edits a message: it reads story.S.msgs, sets `read`, and replies through story.reply().
 
@@ -20,7 +21,7 @@ export function describe(m, S) {
 
 // pure: link strength to the WNCORE network, 0-5, from where the receiver is (tested with node)
 export function netSignal({ map = 0, room = -1, rain = 0 } = {}) {
-  const base = map === 0 ? (room === 0 ? 5 : 4) : ({ 1: 1, 2: 1, 3: 3, 4: 2 })[map] ?? 2;
+  const base = map === 0 ? (room === 0 ? 5 : 4) : ({ 1: 1, 2: 1, 3: 3, 4: 2, 9: 0 })[map] ?? 2;
   const n = Math.max(0, Math.min(5, base - (rain > .6 && !(map === 0 && room === 0) ? 1 : 0)));
   return { bars: n, label: ['NO LINK', 'FAINT', 'WEAK', 'FAIR', 'GOOD', 'STRONG'][n] };
 }
@@ -71,7 +72,7 @@ function noise() {
 }
 
 export function createRadio({ handover, story, audio, connected, signal = () => netSignal(), calm, onChange, cue = () => {} }) {
-  let stopCall = null;
+  let stopCall = null, focusOrigin = null;
   let box = null, id = null, face = null, raf = 0, shown = 0, last = 0, drawn = 0, sound = null, art = null, lost = 0;
   const find = () => story.S.msgs.find(m => m.id === id);
 
@@ -210,6 +211,7 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
 
   function open(msgId, conversation = null) {
     const m = story.S.msgs.find(m => m.id === msgId); if (!m) return false;
+    if(!box)focusOrigin=document.activeElement;
     close(false);
     cue(.68);
     id = msgId; shown = 0; lost = 0;
@@ -221,6 +223,7 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
       return true;
     }
     render(m);
+    box.querySelector('button:not([disabled])')?.focus?.({preventScroll:true});
     box.addEventListener('click', e => {
       const b = e.target.closest('[data-r]'), cur = find();
       if (!b) { if (cur?.dir === 'in' && e.target.closest('.rx-text')) shown = cur.body.length; return; }
@@ -240,8 +243,25 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
     stopCall?.(); stopCall = null;
     cancelAnimationFrame(raf); sound?.stop(); sound = null; box.remove(); box = null; id = null;
     document.body.classList.remove('radio-on'); tone(520, 0, .08, .04); tone(330, .1, .14, .04);
+    if(click){if(focusOrigin?.isConnected)focusOrigin.focus?.({preventScroll:true});focusOrigin=null;}
   }
   return { open, close,
+    focusStep(delta=1){
+      if(!box)return false;
+      const controls=[...box.querySelectorAll('button:not([disabled])')].filter(b=>!b.hidden&&(!b.getClientRects||b.getClientRects().length));
+      if(!controls.length)return false;
+      const current=controls.indexOf(document.activeElement),index=current<0?(delta<0?controls.length-1:0):(current+delta+controls.length)%controls.length;
+      controls[index].focus?.();return true;
+    },
+    scroll(key){
+      if(!box)return false;
+      const target=[...box.querySelectorAll('.comms,.field-set,.rx-main,.rx-text,.rx-att')].find(e=>e.scrollHeight>e.clientHeight+1);
+      if(!target)return false;
+      if(key==='Home')target.scrollTop=0;
+      else if(key==='End')target.scrollTop=target.scrollHeight;
+      else target.scrollTop+=(key==='ArrowDown'?40:key==='ArrowUp'?-40:key==='PageDown'?target.clientHeight*.85:-target.clientHeight*.85);
+      return true;
+    },
     advance() {
       const row = box?.querySelector('.field-set .answers');
       if (!row) return close();
@@ -251,7 +271,7 @@ export function createRadio({ handover, story, audio, connected, signal = () => 
     receiving(key) {
       if (!box) return false;
       return key === 'hq_missing' ? find()?.type === 'station' :
-        id === 'hq_missing' && key === 'hq_missing_' + find()?.answered;
+        id === 'hq_missing' && key === 'hq_missing_' + hqHandoverState(story.S).pending?.key;
     },
     ping(local) {
     if (local) {

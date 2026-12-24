@@ -6,8 +6,8 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function caveMirrorBudget(quality,aspect=16/9){
  const tier=clamp(Math.floor(Number(quality)||0),0,2);
  if(!tier)return {enabled:false,width:0,height:0,interval:Infinity};
- const width=tier>1?768:512;
- return {enabled:true,width,height:Math.round(width/clamp(aspect,.8,2.4)),interval:tier>1?.10:.18};
+ const width=tier>1?640:384;
+ return {enabled:true,width,height:Math.round(width/clamp(aspect,.8,2.4)),interval:tier>1?.18:.34};
 }
 export function cavePerspective(camera){
  return Math.abs(camera.projectionMatrix.elements[15])<1e-5 || !!camera.userData?.sea;

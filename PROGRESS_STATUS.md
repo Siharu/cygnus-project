@@ -1,8 +1,45 @@
 # Current handoff — experiment/area
 
-## Current local Chapter 1 completion candidate — based on 69e26f1
+## Overall experimental release review — December 24, 2026
 
-The six implementation areas have been worked on locally, followed by four independent reviewers. The expanded story is playable in source: evidence-confirmation actions, report previews, practical route inspections, cautious/direct figure choice, and honest observation gates. It is not a measured 35–50 minute playthrough or final release. Final integrated automated checks: 1,122/1,122 Node and 4/4 offline launcher tests. A subsequent narrow input guard was rechecked with its three focused tests. The earlier published commit is intact. See [the candidate review](docs/CHAPTER_ONE_PROGRESSION.md#expanded-experimental-candidate).
+Six independent reviewers examined the cumulative game candidate. The audit corrected two recovery-guidance bugs (legacy rope retrieval and loading during a watched figure encounter), aligned shore contact to the actual pier deck, moved parasite construction out of combat frames into the arena's loading stage, corrected clipping in their attack poses, and repaired compact chart hit targets for touch/desktop hybrids. Developer-only review files are excluded from deployment, not version control. Final validation: **1,437/1,437 Node tests and 4/4 offline launcher tests passed**, with targeted real-browser checks and no observed live page/request errors. See [release audit and acceptance boundaries](docs/RELEASE_AUDIT_2026-12-24.md). This is the owner-approved experimental iteration for branch-only publication; no production integration or Nexus Engine changes.
+
+
+## Adaptive optional encounter, parasites and soundtrack — December 24, 2026
+
+Continues the developer-sandbox local build. Shorter dodge, press/hold C control, faster grounded pursuit, locked pool emergence leap, travelling ground-pound wave, bounded recovery, organic four-move parasite swarms, posture and toxin, adaptive boss outcomes, and two owner-supplied phase tracks. All 1,431 integrated Node tests passed; actual keyboard, real encounter trigger and audio checks passed for their targeted behaviors. [Review and acceptance limits](docs/BOSS_POND_AND_DODGE_REVIEW.md). No branch push or Nexus integration.
+
+## Developer sandbox tools — December 24, 2026
+
+Continues the 1,371-test local candidate, restored from the verified cumulative archive. Added guarded dev-only area/room jumps, runtime weather overrides and native combat spawn/clear controls, with isolated test progress and no overwrite of real save slots. See [developer sandbox](docs/DEVELOPER_SANDBOX.md). All 1,387 Node and 4/4 offline tests passed; real browser test verified weather, two native enemies, clear, new cave interior jump and ending sandbox with the original save unchanged. No push or Nexus integration.
+
+## Reported issues follow-up — December 24, 2026
+
+The owner asked to resume the paused screenshot corrections on the current local build, not start over. The new integrated candidate keeps the quest and weather baseline, adds genuine chart exploration, Silvan navigation, cave optimization and optional observations, simple evidence caption UI, faster grounded encounter pursuit, shoreline foot contacts, localized native ground material variation and depot finish. See [reported issues and acceptance limits](docs/CHAPTER1_REPORTED_ISSUES_RECHECK.md). The integrated suite passed **1,371/1,371** Node tests and 4/4 offline launcher tests. Actual keyboard shore movement produced three impressions and advanced real chart coverage; no page errors. Remaining actual gameplay/device acceptance, flattened city lamp shape, foreground building detail, and source roll frame crop remain explicit. No push and no Nexus Engine integration.
+
+## Ordinary rainfall tuning — December 24, 2026
+
+The reviewed quest candidate now also has a targeted dynamic weather adjustment. Ordinary showers occur more often, without changing quest triggers or forcing the city visit to night. Dry weather, rare storms and black rain, starry-night clearing, reduced-effects settings and existing saved weather remain supported. Seeded gameplay-clock simulations estimate 57% see rain within five minutes (previously 36%); actual onset, load and forced-weather behavior are tested. No branch push.
+
+## Chapter 1 quest recovery priority — December 24, 2026
+
+Owner explicitly paused further aesthetic/encounter/cavern/chart/Silvan changes until quest progression is reliable. A separate quest-only candidate fixes the semantic city encounter readiness, the previously non-occluded figure route ending, out-of-order returns and lost packet timers, and safe city objective routing. The prior reviewed Chapter 1 interaction/UI/rock build is preserved; pending prototypes remain isolated. All **1,344/1,344** final integrated tests passed. Staged live city choice, corrected figure disappearance and early-city return passed via normal input; actual legacy first-overlook runtime has no rope mesh or climb action until collection and binding. Full fresh-save chapter and device acceptance remain separate. See [quest recovery review](docs/CHAPTER1_QUEST_RECOVERY.md). No branch push.
+
+## Chapter 1 interaction and UI correction — December 24, 2026
+
+A local candidate addresses the ten-reviewer acceptance failures: sequential operator inquiry and confirmation, restrained HUD notifications and inspection overlays, custom styled semantic controls, target-aware native anatomical poses and paired companion handling, and reachable east/west rock inspections. The rock anchors use the actual obstacle collision layout and maintain separate notes plus the east ridge evidence gate. See [requirement-level review and evidence](docs/CHAPTER1_ACCEPTANCE_REVIEW.md). Do not treat a targeted regression pass as full chapter acceptance; no push before owner review.
+
+## Local combat and player-control remake — December 24, 2026
+
+Private experimental candidate only; previous archived tree is unchanged. See [current remake validation](docs/UNSAINTED_REMAKE_STATUS.md) for the separate implementation gate. The larger organism, three-phase moving contacts, learned-cue difficulty, simpler HUD, body shadows and actual soil response are local. Drifter's motor integrates exact movement/roll intervals and derives native gait from realized motion. Hidden universal stamina is one reserve across maps. The complete automated suite is **1,292/1,292**; ordinary-input field stamina and transition continuity were observed in Chromium. Human combat/continuous Chapter 1 play, real phone performance, native roll asset clipping and environmental art feedback remain open. Do not push without John’s approval.
+
+## Local experimental content candidate — based on d28ddbd
+
+Optional discovery content is intentionally not described here. It is isolated from Chapter 1 progression and Nexus Engine. Keep the experimental work local pending review and never merge into protected branches. Initial twenty-agent review followed by independent action-combat, camera, arena, reward and native-art review: 1,230 Node tests, 4 offline launcher tests, and headless native-scene encounter lifecycle and difficulty checks passed. Actual Three.js WebGL2 offscreen shader captures covered scenic, combat, portrait and weather states. Full browser-input playthrough, physical device performance and mixed audio listening remain pending.
+
+## Published Chapter 1 expanded checkpoint — d28ddbd
+
+The six implementation areas have been implemented and reviewed by four independent reviewers. The expanded story is playable in source: evidence-confirmation actions, report previews, practical route inspections, cautious/direct figure choice, and honest observation gates. It is not a measured 35–50 minute playthrough or final release. Final integrated automated checks: 1,122/1,122 Node and 4/4 offline launcher tests. A subsequent narrow input guard was rechecked with its three focused tests. The reviewed checkpoint was published to experiment/area. See [the candidate review](docs/CHAPTER_ONE_PROGRESSION.md#expanded-experimental-candidate).
 
 Remaining: real browser/visual comparison (local Chromium and cloud preview failed), continuous chapter play, physical device testing and listening, larger optional dialogue bank/recorded voices, finer animations and remaining prop art. Nexus and Chapter 1.1 are not included.
 

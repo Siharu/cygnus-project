@@ -10,7 +10,13 @@ const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 export function stationGroundDetailPlan(b) {
   const plan=[];
   const add=(id,x,z,rx,rz,angle,tile,surface,opacity=.84)=>{
-    plan.push({id,x,z,rx,rz,angle,tile,surface,opacity,phase:plan.length*1.618});
+    // Soil 2 is the original darker mineral/aggregate plate; soil 3 is
+    // the more compact, lighter brown plate. Give these local material
+    // families their own physical motif size, instead of cycling all four
+    // soil paintings at exactly the same 7m interval.
+    const tileSpan=surface==='soil'?(tile==='soil2'?7.7:tile==='soil3'?6.0:7):
+      surface==='shoulder'?6.3:surface==='earth-edge'?6.5:7;
+    plan.push({id,x,z,rx,rz,angle,tile,surface,opacity,tileSpan,phase:plan.length*1.618});
   };
   const on=(id,dx,dz,rx,rz,angle,tile,surface,opacity)=>{
     const [building]=id.split(':');const p=b[building];
@@ -54,6 +60,14 @@ export function stationGroundDetailPlan(b) {
   add('trail:silvan',-21.05,27.2,1.3,3.15,.04,'soil3','soil',.85);
   add('trail:unmarked',32.15,27,1.35,3.4,-.07,'soil1','soil',.82);
   add('ruin:weathered',28.5,-8,2.1,1.2,-.23,'soil2','paver-edge',.7);
+  // Small transitions in the actual gaps around the outbuildings. These
+  // reuse the existing grass3's native sparse leaf/soil artwork, not
+  // uniform green scatter or random pixel noise. Keep the middle of
+  // the paved yard/road and the water-tower evidence trail untouched.
+  on('depot:west-dripline',-6.75,-.7,.55,1.75,.08,'grass3','earth-edge',.74);
+  on('shed:east-reclaim',4.95,-.85,.83,1.38,-.14,'grass3','earth-edge',.71);
+  on('wtch:back-verge',-1.8,-3.35,1.32,.77,.16,'grass3','earth-edge',.72);
+  on('cottage:side-aggregate',4.65,3.05,.66,1.25,-.35,'soil2','soil',.85);
   return plan;
 }
 
@@ -85,9 +99,21 @@ export function patchAlpha(p,x,z,zone) {
   }
   return clamp(w*material*p.opacity);
 }
+// Isolate the original mineral pixels in the dark native gravel tile.
+// Bright neutral stones gain a restrained lift while rust-brown earth and
+// green growth stay unchanged. This is a local palette treatment in the
+// existing aggregate patches, not sharpening, synthetic grain or a global
+// colour filter.
+export function nativeAggregatePigment(r,g,b) {
+  if(g>r+3)return [r,g,b];
+  const l=.299*r+.587*g+.114*b,w=(1-smooth(12,35,Math.max(r,g,b)-Math.min(r,g,b)))*smooth(35,78,l)*.48;
+  if(w<=0)return [r,g,b];
+  const neutral=l+12;
+  return [Math.round(r+(neutral-r)*w),Math.round(g+(neutral-g)*w),Math.round(b+(neutral-b)*w)].map(v=>clamp(v,0,255));
+}
 export function paintStationGroundDetails(g,px,ppu,IM,b,zoneW) {
-  const tileSpan=7;
   for(const patch of stationGroundDetailPlan(b)){
+    const tileSpan=patch.tileSpan;
     // A conservative rotated patch rectangle; mask tested in world coordinates.
     const c=Math.cos(patch.angle),s=Math.sin(patch.angle);
     const w=(Math.abs(c)*patch.rx+Math.abs(s)*patch.rz)*1.25,h=(Math.abs(s)*patch.rx+Math.abs(c)*patch.rz)*1.25;
@@ -98,8 +124,9 @@ export function paintStationGroundDetails(g,px,ppu,IM,b,zoneW) {
     if(!source)throw new Error('Missing station detail tile: '+patch.tile);
     const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingQuality='high';
-    // Reuse the native texture at the original 7m frequency. Offset different
-    // patches deterministically so the same stone/grass pattern is not repeated.
+    // Keep the base 7m tile lattice, but let the local aggregate and
+    // compacted soil use slightly different source spacing. Offset each
+    // patch deterministically so the same stone/grass pattern isn't repeated.
     const ox=(patch.phase*2.73)%tileSpan,oz=(patch.phase*4.13)%tileSpan;
     for(let z=Math.floor((worldZ-oz)/tileSpan)*tileSpan+oz;z<worldZ+H/ppu;z+=tileSpan)
       for(let x=Math.floor((worldX-ox)/tileSpan)*tileSpan+ox;x<worldX+W/ppu;x+=tileSpan)
@@ -119,8 +146,12 @@ export function paintStationGroundDetails(g,px,ppu,IM,b,zoneW) {
         const m=(x+.5)/W*(mx-1),ix=Math.min(mx-2,Math.floor(m)),f=m-ix;
         const a=field[iy*mx+ix]*(1-f)+field[iy*mx+ix+1]*f;
         const b=field[(iy+1)*mx+ix]*(1-f)+field[(iy+1)*mx+ix+1]*f;
-        const k=(y*W+x)*4+3;
-        pixels.data[k]=Math.round(pixels.data[k]*(a*(1-fy)+b*fy));
+        const k=(y*W+x)*4+3,mask=a*(1-fy)+b*fy;
+        if(mask>0&&patch.tile==='soil2'&&(patch.surface==='soil'||patch.surface==='shoulder')){
+          const [r,g,b]=nativeAggregatePigment(pixels.data[k-3],pixels.data[k-2],pixels.data[k-1]);
+          pixels.data[k-3]=r;pixels.data[k-2]=g;pixels.data[k-1]=b;
+        }
+        pixels.data[k]=Math.round(pixels.data[k]*mask);
       }
     }
     ctx.putImageData(pixels,0,0);

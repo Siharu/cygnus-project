@@ -1,11 +1,12 @@
+import {completeHqInquiries} from './hq_inquiries_fixture.mjs';
 // node --test tests/story.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
-const content = url(read('content.js'));
-const core = await import(url(read('core.js').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
+const content = url(read('content.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)));
+const core = await import(url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
 const C = await import(content);
 import * as G from '../src/station/story/guide.js';
 const run = (s, sec) => { for (let i = 0; i < sec * 2; i++) s.tick(.5); };
@@ -167,8 +168,7 @@ test('first assignment gates the search and sends four distinct HQ answers', () 
     s.transmit(s.draft({type:'station'}).id, true);
     run(s, 8);
     assert.equal(s.S.msgs.find(m => m.id === 'hq_missing').replies.length, 4);
-    s.reply('hq_missing', key, true);
-    run(s, 14);
+    completeHqInquiries(s,key);
     assert.match(s.S.msgs.find(m => m.id === 'hq_missing_' + key).body, expected);
     s.flag('barking');
     assert.equal(chapter.chapterDoor(s.S.flags, 'shed'), undefined);
@@ -206,11 +206,7 @@ test('solo chapter leads through both animal checks to Erina’s local transmiss
   toChoice(s);
   for (const k of ['stationReport','barking','bimoOut','bimoOutside','wtower','wtch','survey','mapSeen','beyond','encounter','escaped','cityCall']) s.flag(k);
   s.receive('hq_missing');
-  s.reply('hq_missing', 'who', true);
-  run(s, 15);
-  const answer = s.S.msgs.find(m => m.id.startsWith('hq_missing_'));
-  assert.ok(answer);
-  answer.read = true;
+  completeHqInquiries(s);
   const objective = () => G.guide(s.S, { map:0, room:0 });
   assert.ok(!s.S.flags.chosen);
   assert.match(objective().text,/check on Bimo and Shu/i);

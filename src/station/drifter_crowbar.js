@@ -1,3 +1,4 @@
+import {CROWN_SHARD_ID,crownShardPixels} from './secret_weapon.js';
 // Pixel-registered crowbar, composed onto the existing player plane. Coordinates
 // below refer to the original 64x96 art (before the one-pixel outline padding).
 // The fist is drawn over the handle; the back-facing body occludes the metal.
@@ -86,12 +87,12 @@ export function crowbarMetal(width,height,pose){
  }
  return out;
 }
-export function composeCrowbarPixels(source,width,height,state,dir,frame,override=null){
+export function composeCrowbarPixels(source,width,height,state,dir,frame,override=null,weaponId='crowbar'){
  const pose=override||crowbarPose(state,dir,frame);
  if(!pose||width!==66||height!==98)return null;
  const pad=CROWBAR_SIDE_PAD,w=width+pad*2;
  const grip={...pose,x:pose.x+pad};
- const metal=crowbarMetal(w,height,grip),out=new Uint8ClampedArray(metal);
+ const metal=weaponId===CROWN_SHARD_ID?crownShardPixels(w,height,grip):crowbarMetal(w,height,grip),out=new Uint8ClampedArray(metal);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const i=(y*width+x)*4,j=(y*w+x+pad)*4;
   if(!source[i+3])continue;
@@ -105,13 +106,13 @@ export function composeCrowbarPixels(source,width,height,state,dir,frame,overrid
 }
 export function createCrowbarFrame(T){
  let texture,canvas,ctx,lastSource,lastVersion,lastKey;
- return function crowbarFrame(source,state,dir,frame,override=null){
+ return function crowbarFrame(source,state,dir,frame,override=null,weaponId='crowbar'){
   if(!source?.image||!crowbarPose(state,dir,frame))return source;
-  const {width,height}=source.image,key=state+':'+dir+':'+frame+(override?':'+override.x+':'+override.y+':'+override.angle+':'+override.length+':'+(+override.behind):'');
+  const {width,height}=source.image,key=weaponId+':'+state+':'+dir+':'+frame+(override?':'+override.x+':'+override.y+':'+override.angle+':'+override.length+':'+(+override.behind):'');
   if(width!==66||height!==98)return source;
   if(source===lastSource&&source.version===lastVersion&&key===lastKey)return texture;
   const src=source.image.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
-  const result=composeCrowbarPixels(src,width,height,state,dir,frame,override);if(!result)return source;
+  const result=composeCrowbarPixels(src,width,height,state,dir,frame,override,weaponId);if(!result)return source;
   if(!texture){
    canvas=document.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
    ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;

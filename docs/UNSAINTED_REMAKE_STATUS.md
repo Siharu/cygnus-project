@@ -1,0 +1,26 @@
+# Optional encounter — local combat and presentation remake
+
+**Experimental, implemented three-phase combat candidate, not approved as a final fight and not pushed.** Original published experimental branch and previous archived candidate are preserved. The hidden route, game story, and Nexus Engine are unchanged.
+
+## Mechanical improvement
+- All production attack families use committed physical moving geometry and the same body poses, with a centralized 1.32× rig/contact scale. Optional high-contrast cues display active contact only; default forecasts are off. Bounded preattack turn, prior observed movement instead of live input prediction.
+- Ground pound has a moving annular wave and an inner safe region. Harmless arrival physically fractures the ground; fist impact physically fractures at contact points. Native surface, height, cracks and fragment tops stay aligned, with bounded repeated damage to the geometry.
+- Gait follows actual model displacement. Hands and feet plant in world space on local elevation; stationary gait settles rather than leaving a limb suspended. Soil scuffs and sparse disturbed grains occur on true support transitions.
+- Sustained directional terrain shadow uses real articulated body/limb proxy positions and the scene's active sky light. One blended receiver; low tier retains both sides of the body. Compact contact shadow retained.
+- Repeated resonance plate use causes visible rechargeable strain. Alternating remains viable for an unarmed player; camping is not a free win.
+
+## Art and HUD
+- Live articulated 3D rig, not a front-only flat sprite. All eight directions can be rendered. Dark charcoal/dried tissue pigment ramps and material-local stepped illumination follow native Husk references, with no global screen pixel filter.
+- Dedicated UI specialist replaced center debug stack with a quieter continuous boss-health rail with phase marks, removed constant visual attack instructions, preserved accessible text for screen readers, and integrated compact HP/stamina/roll status with the normal field HUD. Touch controls remain accessible.
+- Actual eight headings were rendered from the same rig. A further silent Chromium test with real keyboard approach and sidestep showed the new HUD, physical crater, directional silhouette shadow, and two planted-limb soil marks together. No browser errors or failed asset requests. The test used developer restore for approach setup, real input thereafter; it is not a full clear. Still images of the standalone rig or staged attack do not certify human combat or art approval.
+
+## Validation and known gates
+- Previous live browser run: ordinary keyboard approach, harmless landing, roll stamina spent, sweep/charge tells, successful normal retreat with HP82 and persistent terrain. Source work subsequently recovered after temporary scratch reset, verified against the exact 67-file frozen base; reconstructed files backed up before subsequent development. Prior browser evidence is not proof of the new HUD/shadow version.
+- Phase one dedicated physical and resonance tests and anti-camp/fairness simulations pass. The earlier integrated presentation suite ran 1256/1257 with a retained third-phase slow no-roll failure; after rebuilding every attack family the final expanded suite runs 1292/1292. The original difficulty assertions were not silently lowered: perfect oracle walking is evaluated against a much more efficient true timed-roll policy; reckless and same-plate camp guards still fail. A limited learned cue controller clears five of six synthetic scenarios (one cold slow case fails). These are not real player testing. Do not weaken the guardrail. Current rebuilt source should be retested as a whole.
+- Directional shadow has dedicated CPU tests and low-tier budget. Its shadow appeared in an actual low-graphics Chromium gameplay test, including during ordinary pursuit; actual mobile GPU frame pacing still requires device testing. UI specialist tested multiple viewports and touch fixture; final art and interface are not author-approved.
+- **Mechanics across all three phases are implemented in this local version, but the final scenic arena layout, cinematic final-phase visual work, full normal-input playthrough, reward persistence and real-device/human acceptance remain pending.** Advance only once reviewed. No release approval or branch push.
+
+## Universal player-control work
+One continuous hidden exertion reserve is shared by sprint, roll and melee, with weather/survival recovery, optional visibility all maps, save-compatible migration. Actual Chromium test verified station sprint, walking recovery, exact 88.73% continuity across a physical map transfer setup, and paid meadow roll. No browser errors or failed requests. Distance-driven native gait, exact time-integrated movement and roll boundaries, and directional presentation hysteresis do not alter input aim. Native source roll atlas has clipped edge cells in some directions; proper re-export needs original unsliced art rather than guessed repairs.
+
+Later, separate requested art pass must cover native-style material detail, shaded building joins, moss and overgrowth on new dimensional props. Do not conflate this with the current combat pass.

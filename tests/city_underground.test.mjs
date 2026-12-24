@@ -3,7 +3,7 @@ import {CITY_UNDERGROUND_ID,CITY_UNDERGROUND_ROOM,CITY_UNDERGROUND_ENV,CITY_COLL
 import {HUB,hubAssetPath} from '../src/station/interiors_hub_layout.js';
 import {getInteriorEnv} from '../src/env/maps_env.js';
 import {savedWorldPosition} from '../src/station/story/travel.js';
-import {CAVE_LAYOUT,CAVE_FUNGI,caveCanStand,caveRouteToExit} from '../src/station/cave_layout.js';
+import {CAVE_LAYOUT,CAVE_FUNGI,CAVE_DISCOVERIES,caveCanStand,caveRouteToExit} from '../src/station/cave_layout.js';
 test('hidden collapse triggers only at authored side route before discovery, never during pursuit or indoors',()=>{
  const p=CITY_COLLAPSE,ctx={map:2,room:-1};
  assert.ok(shouldFallInCity(p,{},ctx));
@@ -18,7 +18,7 @@ test('native underground layout is dry and its spawn, inspection and exit remain
  const e=getInteriorEnv(2,CITY_UNDERGROUND_ID);assert.equal(e.id,CITY_UNDERGROUND_ENV.id);
  assert.equal(e.door.exterior,false);assert.equal(e.windows.length,0);
  for(const i of r.items)assert.ok(fs.existsSync(new URL('../'+hubAssetPath(i.k,!!i.prop),import.meta.url)),i.k);
- assert.equal(r.io.length,CAVE_FUNGI.length);assert.ok(r.io.every(i=>i.t==='n'));
+ assert.equal(r.io.length,CAVE_FUNGI.length+CAVE_DISCOVERIES.length);assert.ok(r.io.every(i=>i.t==='n'));
  assert.ok(caveCanStand(...r.spawn,.4));assert.ok(caveCanStand(...r.exit,.4));
  for(const i of r.io){assert.ok(caveCanStand(i.dx,i.dz,.4),i.n);assert.ok(caveRouteToExit(i.dx,i.dz),i.n);}
  assert.equal(r.io.filter(i=>i.undergroundReveal).length,1);

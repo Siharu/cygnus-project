@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../lib/three-r187/build/three.module.js';
 import {createEnemies} from '../src/station/enemies.js';
+import {weaponMeleeConfig,CROWN_SHARD_ID} from '../src/station/secret_weapon.js';
+import {MELEE_CFG} from '../src/station/combat_melee.js';
 import {createContactSession,opaqueContactId} from '../src/station/strayed_contacts.js';
 
 // Exercise actual actor update and encounter controller against a small
@@ -124,4 +126,18 @@ test('actual locally seen Husk interrupts a held Trick exchange without fake cla
  tick();assert.equal(session.phase,null);
  assert.ok(!records.some(r=>['claim','attack'].includes(r.kind)));
  assert.equal(hits.length,0);
+});
+
+test('real enemy contact uses crown shard reach/damage tradeoff, not the normal crowbar',t=>{
+ const {enemies,P,shop}=simulation(t);
+ shop.x=P.x;shop.z=P.z-3.35;shop.mesh.visible=true;P.hx=0;P.hz=-1;
+ const startHp=shop.hp;
+ const miss=enemies.onPlayerSwing({P,hasCrowbar:true,weaponId:'crowbar',tier:'quick',spec:MELEE_CFG.quick,elev:()=>0,hitSet:new Set(),nowSec:2});
+ assert.ok(!miss?.hit);
+ const profile=weaponMeleeConfig(MELEE_CFG,CROWN_SHARD_ID);
+ const hit=enemies.onPlayerSwing({P,hasCrowbar:true,weaponId:CROWN_SHARD_ID,tier:'quick',spec:profile.quick,elev:()=>0,hitSet:new Set(),nowSec:3});
+ assert.equal(hit?.hit,true);
+ assert.equal(shop.stun,profile.quick.staggerCrowbar);
+ assert.ok(Math.abs(shop.vz+profile.quick.knockbackCrowbar)<1e-7);
+ assert.ok(Math.abs(shop.hp-(startHp-profile.quick.dmgCrowbar))<1e-7);
 });

@@ -1,0 +1,33 @@
+# Chapter 1 interaction and UI acceptance review
+
+This work responds to the December 24 owner-reported screenshots and the ten-reviewer regression audit. It is experimental and local until the owner approves the branch update. Combat candidate and standalone engine are separate concerns, and this review does not certify the complete chapter or the secret encounter.
+
+## Scope and gates
+
+| ID | Requirement | Acceptance evidence |
+|---|---|---|
+| C1-RADIO-01 | Ask each of the three opening HQ questions in any order, then acknowledge | Six permutations, queued/disconnected reply, save/reopen, no premature progression, legacy saves, real radio UI replay |
+| C1-UI-01 | Compact, restrained mystery notifications, no competing modal/field messages | One visible notification, priority and queue behavior; overlapping HUD and character-proof placement |
+| C1-UI-02 | Shared native-semantic, game-styled sliders and chart controls | Desktop and phone visuals; keyboard/touch input and persisted values; chart navigation without UA scrollbar or blue selection |
+| C1-RIG-01 | Articulated native appearance of Drifter during object interactions | Eight-direction pose contact sheet, realistic joints, stable feet, real target/socket alignment and prop-specific behavior |
+| C1-RIG-02 | Paired petting, Shu pickup, support, inspection and put-down | Eight-direction synchronized pose/contact and grounded release; no fixed camera-relative cat displacement; interruption safety |
+| C1-RIG-03 | Reachable east/west blockade inspection | Both real E interactions verify distinct notes, only east earns ridge evidence |
+| C1-UX-01 | Accessible radio/field UI, readable text and focus | Portrait, landscape, desktop sizes; 130% text; visible focus and no keyboard shortcut leakage |
+
+A green unit test count does not certify visual acceptance. Each requirement must be traced to source implementation and tests and, where possible, actual entry-point footage. No branch push from this review.
+
+## Evidence
+
+### Functional and visual checks completed
+
+- **C1-RADIO-01:** all six three-question sequences and final acknowledgement passed targeted state tests, including queue/reconnection, migration, and no early grounds progression. An isolated Chromium run mounted the real radio and story modules, used actual buttons, closed/reloaded after one question, asked the rest, and selected Understood. The final receipt enabled the station grounds objective. Browser layout checks at phone portrait, short landscape and desktop sizes, including increased text, passed. Latest focus-cycle/scroll check used actual Tab/Shift+Tab and Home/PageDown/End, without selecting an unconfirmed inquiry.
+- **C1-UI-01:** prioritized overlay queue and safer screen placement covered by unit tests and production DOM checks. Live game field toast and later mystery toast captured separately; real item paper inspection no longer draws the browser's full-screen focus rectangle. The reading article scrolls separately on compact viewports so the action remains available.
+- **C1-UI-02:** 17/17 custom-control component browser checks (desktop and touch portrait/landscape, 100/130% text), range taps/drags, Home/End/Arrow, persisted values, chart-only horizontal scroll, visible keyboard focus, and the first-open chart guide no longer blocks Station navigation. Real game title and in-game volume slider captures. Native semantic inputs and native opened select pickers retained intentionally.
+- **C1-RIG-01:** 8-direction actual production-source artwork render shows target-aware limb articulation, grounded feet and articulated kneeling, holding and reversal. Four rig tests cover independent hand sockets, inverse sequence, planted feet, native limb lengths and under two pixel error on the nominal reachable target. Ordinary look-only observations are separated from reachable resource gestures. This is a 2D pixel-layer joint rig, not a new full 3D character mesh. Live interaction verification is one facing; eight-direction render sheet does not certify every gameplay collision or clothing variant.
+- **C1-RIG-02:** isolated setup save at the depot followed by genuine normal input into the actual game room, approached the cat, clicked the pickup and collar dialogue and put-down. Held state was paired/carried with the story flag not yet set. During lowering, the story flag remained unset. On release, Shu returned to independent grounded behavior at the original position and only then was the collar inspection committed. Zero browser or failed asset requests in this staged live test. Actual carried image and enlarged crop also reviewed. All eight source-rendered paired poses visually reviewed. Other facing/obstacle combinations and full natural chapter playthrough still need broader gameplay coverage.
+- **C1-RIG-03 (additional report):** collision-aware road marker resolution. Fresh staged outdoor saves near each road approach, with no barrier flags or notes preseeded. Actual world focus resolved east (30.5,16.15), and normal E produced verified east plus ridge-obstruction evidence. Separate west attempt resolved (-30,16.4); normal E produced only the verified west note and did not earn east evidence. Both passed with no page errors; the first west software-rendered retry timed out, successful subsequent retry recorded. The marker stays a field stand target, chart retains physical rock location. No real rocks or fences moved.
+- **C1-UX-01:** compact field dialogue, 44px controls, custom range chrome, preserved keyboard activation, focus and scroll with text zoom; true browser checks and isolated production DOM fixtures. Individual platform-native selects intentionally remain semantic. Physical device/browser cross-engine and 200% browser zoom are not fully certified.
+
+### Integrated regression
+
+The integrated candidate passed 1,332/1,332 Node checks before the last compact-paper refinement. The exact final run passed 1,331/1,332; the sole failure was the existing wall-clock interior-lighting microbenchmark (0.3482 ms versus a 0.3 ms budget while concurrent Chromium QA was active). The same unchanged benchmark passed when rerun alone. All behavioral tests passed, and the offline launcher passed 4/4. This is not a real-device FPS claim. The last compact paper fixture passed: at 640×360 and 130% text, the short note fully fits and the complete 44px Continue button is hit-testable; long note Home/End scrolling does not move the action row. No full-length beginning-to-end human playthrough, phone GPU performance claim, story rewrite, or branch release; Nexus Engine remains untouched.

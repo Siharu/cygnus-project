@@ -33,8 +33,12 @@ function patchSafe(x,z){
     && !CAVE_FUNGI.some(f=>f.inspect&&Math.hypot(x-f.inspect.x,z-f.inspect.z)<.7);
 }
 class Batch{
- constructor(){this.p=[];this.u=[];this.c=[];this.i=[];}
+ constructor(detail=1){this.p=[];this.u=[];this.c=[];this.i=[];this.detail=detail;}
  grid(rows,cols,fn,flip=false){
+  if(this.simplifyRows)rows=Math.max(1,Math.ceil(rows*this.detail));
+  // Retain every terrain-sampled longitudinal root point; reduce only
+  // circumferential tessellation for the small cross-sections.
+  cols=Math.min(cols,Math.max(4,Math.ceil(cols*this.detail)));
   const start=this.p.length/3;
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const {p,c,u}=fn(j/rows,i/cols,j,i);this.p.push(...p);this.c.push(...c);this.u.push(...u);
@@ -207,7 +211,8 @@ function tendrils(stem,x,y,z,s,a,seed){
 
 export function buildCaveGrowth(T,parent,{layout=CAVE_LAYOUT,ground=caveFloorHeight,patches=CAVE_GROWTH_PATCHES,runs=CAVE_ROOT_RUNS,hero=HERO}={}){
  const group=new T.Group();group.name='rootbound mycelial understory';parent.add(group);
- const roots=new Batch(),stems=new Batch(),flora=new Batch(),veins=Array.from({length:4},()=>new Batch());
+ const roots=new Batch(.7),stems=new Batch(.65),flora=new Batch(.64),veins=Array.from({length:4},()=>new Batch(.75));
+ flora.simplifyRows=true;
  const stats={rootRuns:0,veinRuns:0,colonies:0,plants:0,kinds:{},vertices:0,triangles:0};
  const sites=[];
  for(let i=0;i<runs.length;i++){

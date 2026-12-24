@@ -656,6 +656,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       sightPoint.set(OX+CITY.x,FLOOR+26,OZ+CITY.z).project(camera);
       return visibleSkyline({x:sightPoint.x,y:sightPoint.y,z:sightPoint.z,mist:u.uMistAir.value,storm:u.uStormAir.value,daylight:tod?.daylight,twilight:tod?.twilight,moon:tod?.moonBounce,light:Math.max(winA.material.opacity,winB.material.opacity,roadDots.material.opacity)});
     }, climb: null, installed:false, carried:false, planned:false,
+    ropeAppearance(){return {anchor:anchor.visible,tie:tie.visible,lead:lead.visible,descending:knots.some(m=>m.visible)};},
     setRope(r){
       API.installed=!!r.installed;API.carried=!!r.carried;API.planned=!!r.planned;
       API.haulUp(!!r.raised);

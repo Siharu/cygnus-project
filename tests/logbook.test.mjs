@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
-const content = url(read('content.js'));
-const core = await import(url(read('core.js').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
+const content = url(read('content.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)));
+const core = await import(url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
 
 test('a new save carries the page counter: 509 pages, 9 reserved, 500 for notes', () => {
   const s = core.fresh();
@@ -174,7 +174,7 @@ test("Sen's follow-up: each reply to a sighting gets its own answer and closes t
 
 test('the note key is bound by default and can be rebound with the others', async () => {
   assert.equal(core.DEFAULT_KEYS.note, 'KeyT');
-  const controls = await import(url(read('controls.js').replace("'./core.js'", JSON.stringify(url(read('core.js').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content)))))));
+  const controls = await import(url(read('controls.js').replace("'./core.js'", JSON.stringify(url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content)))))));
   assert.ok(controls.KEY_ACTIONS.some(a => a.id === 'note'));
   assert.ok(controls.buildKeyList().some(r => r[1] === 'note what I see' && r[0] === 'T'));
 });

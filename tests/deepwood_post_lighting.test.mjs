@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createLightSystem,sceneOwnsLighting,ATMOSPHERE_GLSL,CLOUD_SHADOW_GLSL} from '../src/env/light.js';
 import fs from 'node:fs';
 
-test('Only the physically lit Deepwood outdoor scene opts out of duplicate display grading',()=>{
+test('Only the physically lit Deepwood and clearing outdoor scenes opts out of duplicate display grading',()=>{
  const system=createLightSystem();
  const env={cloud:{coverage:.5,offsetX:0,offsetZ:0},wx:{mist:.1,rain:.1,storm:0,fog:0}};
  const cam={isOrthographicCamera:true,updateMatrixWorld(){}};
@@ -11,15 +11,17 @@ test('Only the physically lit Deepwood outdoor scene opts out of duplicate displ
  system.state.cloudShadowStrength=.4;
  for(const map of [0,1,2,3,4,5,6,7,8,9,0]){
    system.updatePostCloud({env,cam,pu,outd:true,map});
-   assert.equal(pu.uNativeLighting.value,map===8?1:0);
-   assert.equal(sceneOwnsLighting(map),map===8);
+   assert.equal(pu.uNativeLighting.value,(map===8||map===9)?1:0);
+   assert.equal(sceneOwnsLighting(map),map===8||map===9);
    assert.equal(pu.ck.value,.4,'physical cloud shadow still active');
    assert.equal(pu.uExperimentGrade.value,map===6||map===7?1:0);
  }
- system.updatePostCloud({env,cam,pu,outd:false,map:8});
- assert.equal(pu.uNativeLighting.value,0);
- system.updatePostCloud({env,cam,pu,outd:true,map:8,hang:true});
- assert.equal(pu.uNativeLighting.value,0);
+ for(const map of [8,9]){
+   system.updatePostCloud({env,cam,pu,outd:false,map});
+   assert.equal(pu.uNativeLighting.value,0);
+   system.updatePostCloud({env,cam,pu,outd:true,map,hang:true});
+   assert.equal(pu.uNativeLighting.value,0);
+ }
 });
 test('Depth-based mist and real directional beams remain outside optional grade',()=>{
  assert.match(CLOUD_SHADOW_GLSL,/uniform float [^;]*uNativeLighting/);

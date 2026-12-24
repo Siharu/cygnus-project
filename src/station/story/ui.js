@@ -1,3 +1,4 @@
+import {CROWN_SHARD_ID,activeMeleeWeapon,ownsCrownShard} from '../secret_weapon.js';
 import {contactScene,contactAssessment} from './contact_review.js';
 import { renderThinkThunk } from './thinkthunk_ui.js';
 import { thoughtReview, thoughtPacket } from './thinkthunk_state.js';
@@ -11,12 +12,16 @@ import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport, my
 import { unlocks, openQuestions, saveObjective } from './guide.js';
 import { icon, itemIcon, onArt, loadArt } from './icons.js';
 import { kindOf, effects, supplyAction, kindsPresent, createFeed, groupedBag, serving } from './items.js';
+import { observationPresentation, renderSceneObservation } from './observation_presentation.js';
+import { EXTRA_CHART_PLACES } from './chart_exploration.js';
 import { keyLabel } from './controls.js';
 import { renderAudioSection, renderDisplaySection, renderControlsSection, applySettingAction, handleRebindKeydown, fsEl } from './settings_ui.js';
 import { picture } from './art.js';
 import { picture as keepsakeArt } from '../morning_art.js';
 import { creatureFieldIntel } from '../creature_intel.js';
 import { createMiniWeather } from './hud_weather_mini.js';
+import { createStaminaHud } from './hud_stamina.js';
+import { createOverlayQueue, placeOverlay, safeViewport, visibleOverlayBoxes } from './overlay_coordinator.js';
 import { ENV } from '../../env/env.js';
 import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { LOG_SECTIONS as SECTIONS, logEntries, logFilters, visibleLogEntries, unreadLogMessage, freshLogEntry, markLogEntry } from './logbook_view.js';
@@ -32,9 +37,9 @@ const EXP_ICO = {
 const when = t => t == null ? 'unknown' : 'field time ' + Math.floor(t / 60) + 'm ' + String(Math.floor(t % 60)).padStart(2, '0') + 's';
 
 const TOOLS = { log: ['Logbook', 'Tab', 'open:log', 'Your records, kept as you find them.'], bag: ['Bag', 'B', 'open:bag', 'What you are carrying.'],
-  map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Sneak', 'C', 'sneak', 'Move quietly. You are harder to notice.'],
+  map: ['Chart', 'G', 'open:map', 'Ground you have seen, drawn out.'], sneak: ['Dodge', 'C', 'sneak', 'Tap to roll when possible. Hold the key to crouch and move quietly.'],
   scout: ['Scout', 'F', 'scout', 'Send Bimo ahead or call him back.'], compass: ['Wayfinder', 'N', null, 'Set your own waypoint (top left).'] };
-const MAP_HELP = '<p>Overhead survey of known terrain. Shrouded ground is unsurveyed; distances between regions are approximate.</p><p>Drag to move. Scroll or pinch to zoom.<br>Select a mark to read it.<br>Double-click to place a personal pin.</p><p>Cyan square = tracked Logbook destination.</p>';
+const MAP_HELP = '<p>The chart fills in as you walk. Shrouded ground is unsurveyed; report and scout marks are approximate. Distances between regions are schematic.</p><p>Drag to move. Scroll or pinch to zoom.<br>Select a mark to read it.<br>Double-click to place a personal pin.</p><p>Cyan square = tracked Logbook destination.</p>';
 const NEEDS = { log: 'log', bag: 'bag', map: 'map' };
 const MENU_TABS = ['Saves', 'Audio', 'Display', 'Controls'], MENU_ICON = { Saves: 'save', Audio: 'audio', Display: 'display', Controls: 'controls' };
 const STATUS = ['unverified', 'reported', 'observed', 'corroborated', 'contradicted', 'field-verified'];
@@ -46,7 +51,7 @@ export function createUI(game) {
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
   hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
-  side.innerHTML = '<div id="h-obj" class="px-box hide"></div><aside id="field-help" hidden aria-label="Field help"><div><strong id="field-help-title"></strong><p id="field-help-copy" role="status"></p></div><button type="button" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" class="px-box hide"></div><div id="snote" class="px-box"></div>';
+  side.innerHTML = '<div id="h-obj" class="px-box hide"></div><aside id="field-help" hidden aria-label="Field help"><div><strong id="field-help-title"></strong><p id="field-help-copy" role="status"></p></div><button type="button" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" role="status" aria-live="polite" class="hide"></div><div id="snote" role="status" aria-live="polite" hidden></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = isPrimaryTouch();
   const dockToggle = $('h-dock-toggle');
   const fieldHelp = $('field-help');
@@ -62,6 +67,7 @@ export function createUI(game) {
     fieldHelp.hidden=true;currentHelp=null;
   });
   const setDockOpen = open => {
+    if(open)game.cancelCrouchDodge?.();
     document.body.classList.toggle('dock-open', open);
     if (dockToggle) dockToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
@@ -97,6 +103,7 @@ export function createUI(game) {
   cluster.insertAdjacentHTML('beforeend', '<div id="wx-meta"><b id="wx-time"></b><span id="wx-cond"></span></div>');
   for (const id of ['wx', 'st']) if ($(id)) cluster.appendChild($(id));
   cluster.insertAdjacentHTML('beforeend', '<div id="h-exp" role="status"></div><div id="h-vit" role="group" aria-label="Food and water reserves"></div>');
+  const staminaHud = createStaminaHud(document, cluster);
   // ---------- pickup feed: icon, name, kind and quantity; identical pickups merge; at most three rows ----------
   const feedEl = el('h-pick'), feed = createFeed(3, 3.4), rowEl = {}, rowT = {};
   feedEl.setAttribute('aria-live', 'polite');
@@ -120,7 +127,7 @@ export function createUI(game) {
   }
   onArt(() => { if (screen === 'bag' || screen === 'inspect') draw(); for (const r of feed.rows) if (rowEl[r.key]) rowEl[r.key].innerHTML = rowHtml(r); });
 
-  let noteT, unlockT, autoT, autoIv, doneTitle = null, doneT = 0, glow = {}, flash = {};
+  let autoT, autoIv, doneTitle = null, doneT = 0, glow = {}, flash = {};
   const autoEl = el('autosave-ind');
   autoEl.setAttribute('aria-live', 'polite');
   autoEl.innerHTML = '<canvas width="28" height="24"></canvas><div><b>AUTOSAVED</b><span>LOGBOOK</span></div>';
@@ -195,14 +202,66 @@ export function createUI(game) {
     }
     autoT = setTimeout(() => { autoEl.classList.remove('on'); clearInterval(autoIv); autoIv = null; }, 3400);
   }
-  function notify(text) { note.textContent = text; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 3200); }
+  const overlays = createOverlayQueue(), worldMessage = $('msg'), unlockBox = $('h-unlock');
+  let overlayMode = 'blocked', shownOverlay = null;
+  // The body owns the actual legacy field-dialogue/radio panels. Menus still
+  // need feedback from Save/Settings buttons, but world lines and discoveries
+  // wait until the field is visible. Only one transient rail is ever drawn.
+  function currentOverlayMode(show = true) {
+    if (document.hidden || document.body.classList.contains('radio-on') ||
+        document.body.classList.contains('cine') || $('field-lines') ||
+        ($('pn') && !$('pn').classList.contains('hide'))) return 'blocked';
+    if (screen) return 'menu';
+    return show ? 'world' : 'blocked';
+  }
+  function renderOverlay(next = overlays.update(performance.now(), overlayMode)) {
+    if (shownOverlay === next) return;
+    shownOverlay = next;
+    // Clear first: the old notification cannot crossfade underneath a new one.
+    worldMessage?.classList.add('coordinated-toast');
+    if (worldMessage) {
+      worldMessage.textContent = '';
+      worldMessage.style.opacity = 0;
+      worldMessage.setAttribute('role', 'status');
+      worldMessage.setAttribute('aria-live', 'polite');
+    }
+    note.textContent = ''; note.classList.remove('on'); note.hidden = true;
+    unlockBox.classList.add('hide'); unlockBox.innerHTML = '';
+    if (!next) return;
+    if (next.kind === 'field' && worldMessage) {
+      worldMessage.textContent = next.content; worldMessage.style.opacity = 1;
+    } else if (next.kind === 'notice') {
+      note.hidden = false; note.textContent = next.content; note.classList.add('on');
+    } else if (next.kind === 'unlock') {
+      unlockBox.classList.remove('hide'); unlockBox.innerHTML = next.content;
+    }
+  }
+  function queueOverlay(kind, key, content, duration) {
+    const now = performance.now();
+    // Distinguish a management action from a world notice immediately, even
+    // before the next frame; this also prevents a one-frame overlap.
+    overlayMode = currentOverlayMode(overlayMode === 'world');
+    overlays.update(now, overlayMode);
+    renderOverlay(overlays.push(kind, key, content, duration, now));
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      overlayMode = 'blocked';
+      renderOverlay();
+    }
+  });
+  function notify(text) { queueOverlay('notice', String(text), String(text), 3200); }
+  function fieldToast(text) { queueOverlay('field', String(text), String(text), 4200); }
   function completed(title) { doneTitle = title; doneT = performance.now() + 2600; }
   function announce(kind, text) {
     if (kind === 'log'||kind==='assignments') return; // The persistent menu hint replaces this transient toast.
-    const box = $('h-unlock'), t = TOOLS[kind];
-    box.innerHTML = icon(kind) + (t ? `<div><small>Unlocked</small><b>${t[0]}</b><span>${t[3]}${touch ? '' : ' [' + t[1] + ']'}</span></div>` : `<div><small>A new question</small><b>${esc(text)}</b><span>Kept in the Logbook.</span></div>`);
-    box.classList.remove('hide'); if (t) glow[kind] = performance.now() + 9000;
-    clearTimeout(unlockT); unlockT = setTimeout(() => box.classList.add('hide'), 5200);
+    const t = TOOLS[kind];
+    const key = t ? kind : 'question:'+text;
+    const html = '<div class="unlock-copy">'+(t
+      ? `<b><small>Unlocked</small> ${esc(t[0])}</b><span>${esc(t[3])}${touch ? '' : ' · ' + esc(keyLabel(story.S.settings.keys?.[kind] || t[1]))}</span>`
+      : `<b><small>New question</small> ${esc(text)}</b><span>Recorded in Logbook</span>`)+'</div>';
+    if (t) glow[kind] = performance.now() + 9000;
+    queueOverlay('unlock', key, '<i aria-hidden="true">'+icon(t ? kind : 'question')+'</i>'+html, 5200);
   }
   const btn = (a, label, cls = '') => `<button type="button" class="${cls}" data-a="${a}">${label}</button>`;
   const frame = (title, tabs, body, cls = '') => `<header><b>${title}</b>${btn('close', '×', 'x')}</header>${tabs ? '<nav class="tabs">' + tabs + '</nav>' : ''}<main class="${cls}">${body}</main>`;
@@ -326,20 +385,22 @@ export function createUI(game) {
         ${btn('close',touch?'Close':'<kbd>Esc</kbd> Close','x')}</div>`;
     },
     inspect() {
-      const d=arg.def, supply=arg.type==='supply', keepsake=arg.type==='keepsake';
-      const label=supply?'Found item':keepsake?'Keepsake':arg.type==='evidence'?'Evidence':'Observation';
-      const art=supply?itemIcon(arg.id,d,'lg'):keepsake?'<img class="keepsake-image" alt="" src="'+keepsakeArt(arg.shift).c.toDataURL()+'">':'';
-      const stow=supply&&arg.canTake?.(), eff=supply?effects(d):[];
-      return `<main class="inspect-surface" role="dialog" aria-modal="true" aria-labelledby="inspect-title" tabindex="-1"><article class="inspect-detail ${art?'with-art':'read-only'} ${keepsake?'keepsake':''}">
+      const presentation=observationPresentation(arg);
+      if(presentation==='scene')return renderSceneObservation(arg,{btn,esc});
+      const d=arg.def, reward=arg.type==='reward', supply=arg.type==='supply', keepsake=arg.type==='keepsake';
+      const label=reward?'Recovered weapon':supply?'Found item':keepsake?'Keepsake':arg.type==='evidence'?'Evidence':'Observation';
+      const art=(supply||reward)?itemIcon(arg.id,d,'lg'):keepsake?'<img class="keepsake-image" alt="" src="'+keepsakeArt(arg.shift).c.toDataURL()+'">':'';
+      const stow=(supply||reward)&&arg.canTake?.(), eff=supply?effects(d):[];
+      return `<main class="inspect-surface ${presentation==='document'?'document-view':'item-view'}" role="dialog" aria-modal="true" aria-labelledby="inspect-title" tabindex="-1"><article class="inspect-detail ${art?'with-art':'read-only'} ${keepsake?'keepsake':''}">
         ${art?'<div class="inspect-art">'+art+'</div>':''}
         <div class="inspect-slip"><div class="inspect-text">
         <small class="specimen-kind">${supply?esc(kindOf(d))+' / 1 item':esc(label)}</small>
         <h4 id="inspect-title">${esc(arg.title)}</h4>
         ${arg.text?'<p class="specimen-note">'+esc(arg.text)+'</p>':''}
         ${eff.length?'<dl class="specimen-data"><dt>One serving</dt><dd>'+eff.join(' · ')+'</dd></dl>':''}
-        ${supply?'<p class="specimen-stow">'+(stow?'Stow for later. You will not consume it.':'No room in the field bag.')+'</p>':''}
+        ${(supply||reward)?'<p class="specimen-stow">'+(stow?(reward?'Equip from the field bag after recovery.':'Stow for later. You will not consume it.'):'No room in the field bag.')+'</p>':''}
         </div></div></article>
-        <div class="acts inspect-actions">${supply?(stow?btn('inspect-take','Take into bag','primary'):'<button type="button" disabled>Bag full</button>')+btn('close','Leave it here'):arg.confirmLabel?btn('inspect-confirm',esc(arg.confirmLabel),'primary')+btn('close','Leave it for now'):btn('close',keepsake?'Put it down':'Continue','primary')}</div></main>`;
+        <div class="acts inspect-actions">${supply?(stow?btn('inspect-take','Take into bag','primary'):'<button type="button" disabled>Bag full</button>')+btn('close','Leave it here'):reward&&!stow?'<button type="button" disabled>Bag full</button>'+btn('close','Leave it here'):arg.confirmLabel?btn('inspect-confirm',esc(arg.confirmLabel),'primary')+btn('close','Leave it for now'):btn('close',keepsake?'Put it down':'Continue','primary')}</div></main>`;
     },
     bag() {
       const S = story.S, defOf = i => story.itemDef(i), kinds = kindsPresent(S.bag, defOf);
@@ -353,12 +414,13 @@ export function createUI(game) {
       const cells = shown.map(it => btn('item:' + esc(it.id), itemIcon(it.id, it.def) + `<span class="nm">${esc(it.def.n)}</span>` + (it.qty > 1 ? `<em class="qt">×${it.qty}</em>` : '') + (S.quick === it.id ? '<i class="qk">'+quickKey+'</i>' : ''), 'slot' + (it === sel ? ' on' : '')));
       const confirm = sel && arg.drop === sel.id;
       const consumable=d?.use&&(d.use.food||d.use.water), use=consumable?(eff.length?btn('use:'+esc(sel.id),supplyAction(d)+' one','primary'):'<button type="button" disabled>'+esc(supplyAction(d))+' (not needed)</button>'):'';
-      const acts = !d ? '' : confirm ? `<div class="discard-warning">Leave one here permanently? It cannot be recovered from this bag.</div>`+btn('drop:'+esc(sel.id),'Leave one behind','warn')+btn('cancel-drop','Keep it') : use + (consumable?btn('quick:' + esc(sel.id), S.quick === sel.id ? 'Clear quick slot' : 'Assign to '+quickKey):'') + (d.locked ? '' : btn('drop:' + esc(sel.id), 'Leave behind'));
+      const equipped=activeMeleeWeapon(S),weaponButton=sel?.id===CROWN_SHARD_ID&&ownsCrownShard(S)?btn('equip-weapon:'+ (equipped===CROWN_SHARD_ID?'stow':CROWN_SHARD_ID),equipped===CROWN_SHARD_ID?'Stow weapon':'Equip weapon','primary'):sel?.id==='crowbar'&&ownsCrownShard(S)&&equipped!=='crowbar'?btn('equip-weapon:crowbar','Equip crowbar','primary'):'';
+      const acts = !d ? '' : confirm ? `<div class="discard-warning">Leave one here permanently? It cannot be recovered from this bag.</div>`+btn('drop:'+esc(sel.id),'Leave one behind','warn')+btn('cancel-drop','Keep it') : weaponButton + use + (consumable?btn('quick:' + esc(sel.id), S.quick === sel.id ? 'Clear quick slot' : 'Assign to '+quickKey):'') + (d.locked ? '' : btn('drop:' + esc(sel.id), 'Leave behind'));
       const detail = sel?.id === 'fieldkit' ? `<article class="det field-kit">
         <img src="${new URL('../../../assets/game/props/fieldkit_open.png', import.meta.url).href}" alt="Open field kit">
         <div><h4>${esc(d.n)}</h4><p>${esc(d.d)}</p>
         <p class="dim">Rations ×${S.bag.reduce((n,it) => n + (kindOf(defOf(it)) === 'Food' ? it.qty : 0), 0)} · Drinks ×${S.bag.reduce((n,it) => n + (kindOf(defOf(it)) === 'Drink' ? it.qty : 0), 0)}</p>
-        ${unlocks(S).log ? btn('open:log', 'Open logbook') : ''}</div></article>` : d ? `<article class="det"><div class="big">${itemIcon(sel.id, d, 'lg')}</div><div><small>${esc(kindOf(d))} · ${sel.qty} carried</small><h4>${esc(d.n)}</h4>${d.d ? '<p>' + esc(d.d) + '</p>' : ''}<dl><dt>Bag space</dt><dd>${sel.slots} stack${sel.slots===1?'':'s'}</dd>${consumable?'<dt>Useful now</dt><dd>'+(eff.length?eff.join(' · '):'No recovery needed')+'</dd>':''}</dl>${d.locked ? '<p><i>Issue equipment. It stays with me.</i></p>' : ''}<div class="acts">${acts}</div></div></article>` : '';
+        ${unlocks(S).log ? btn('open:log', 'Open logbook') : ''}</div></article>` : d ? `<article class="det"><div class="big">${itemIcon(sel.id, d, 'lg')}</div><div><small>${esc(kindOf(d))} · ${sel.qty} carried${equipped===sel.id?' · Equipped':''}</small><h4>${esc(d.n)}</h4>${d.d ? '<p>' + esc(d.d) + '</p>' : ''}<dl><dt>Bag space</dt><dd>${sel.slots} stack${sel.slots===1?'':'s'}</dd>${consumable?'<dt>Useful now</dt><dd>'+(eff.length?eff.join(' · '):'No recovery needed')+'</dd>':''}</dl>${d.locked ? '<p><i>'+ (sel.id===CROWN_SHARD_ID?'Unique equipment. It stays with me.':'Issue equipment. It stays with me.')+'</i></p>' : ''}<div class="acts">${acts}</div></div></article>` : '';
       const bars = v => '▮'.repeat(Math.ceil(Math.max(0, Math.min(1, v)) * 5)) + '▯'.repeat(5 - Math.ceil(Math.max(0, Math.min(1, v)) * 5));
       const cond = S.vit.cold ? ' &nbsp; Cold (rest indoors)' : (S.vit.wetness ?? 0) >= HUD_WET_SHOW ? ' &nbsp; Wet' : '';
       return frame('FIELD BAG · ' + S.bag.length + '/' + BAG_SLOTS+' stacks', tabs, `<p class="bag-vitals">Food ${bars(S.vit.food)} &nbsp; Water ${bars(S.vit.water)} &nbsp; Warmth ${bars(S.vit.warmth ?? 1)}${cond}</p>${S.bag.length ? '' : '<p class="dim">The bag is empty.</p>'}<div class="slots">${cells.join('')}</div>${detail}`);
@@ -407,8 +469,9 @@ export function createUI(game) {
     forum() { return forumView(arg, story.S.read, story.S); },
     map() {
       const layer = (k, label) => btn('layer:' + k, label, 'm-btn' + (game.map.layers[k] ? ' on' : ''));
-      const known = id => story.placeState(id) !== 'unknown';
-      const jumps = [['station', 'Station'], ['meadow', 'Meadow'], ['silvan', 'Silvan'], ['overlook', 'Overlook'], ['city', ['visited','verified'].includes(story.placeState('city')) ? 'City' : '???']]
+      const state = id => game.map.model?.st?.[id] || ({reported:'R',scouted:'S',visited:'V',verified:'X'})[story.placeState(id)];
+      const known = id => !!state(id);
+      const jumps = [['station', 'Station'], ['meadow', 'Meadow'], ['silvan', 'Silvan'], ['overlook', 'Overlook'], ['city', ['V','X'].includes(state('city')) ? 'City' : '???'],['wetroad','Rain Road'],['embankment','Embankment'],['base','Base'],['deepwood','Deepwood']]
         .filter(([id]) => id === 'station' || known(id))
         .map(([id, label]) => btn('mfocus:' + id, label, 'm-jump')).join('');
       return `<header><b>${icon("map")} FIELD CHART <small>Station sheet · 010 notes</small></b><span class="m-grp">${layer('old', 'Sheet')}${layer('field', 'Field notes')}</span><span class="m-grp">${btn('zoom:1.25', '+', 'm-btn')}${btn('zoom:0.8', '−', 'm-btn')}${btn('reset', 'Reset', 'm-btn')}${btn('me', 'Locate', 'm-btn')}</span><span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x m-close')}</header><div id="map-legend" aria-label="Chart legend"><span><i class="lg-me">▲</i>You</span><span><i class="lg-pin">◆</i>Pin</span><span><i class="lg-track">□</i>Tracked</span><span><i class="lg-x">✓</i>Verified</span><span><i class="lg-v">●</i>Visited</span><span><i class="lg-s">◌</i>Scouted</span><span><i class="lg-r">?</i>Reported</span></div><aside id="map-info" class="${arg.mapTutorial?"":"collapsed"}"><button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="${!!arg.mapTutorial}"><span>Chart guide</span><i>${arg.mapTutorial?"▾":"▴"}</i></button><div class="m-info-body">${MAP_HELP}</div></aside>`;
@@ -424,7 +487,7 @@ export function createUI(game) {
       }
       let body;
       if (tab === 'Audio') body = renderAudioSection(t);
-      else if (tab === 'Display') body = renderDisplaySection(t, { confirmReset: !!arg.rs });
+      else if (tab === 'Display') body = renderDisplaySection(t, { confirmReset: !!arg.rs,devTools:game.developerStatus?.() });
       else if (tab === 'Controls') {
         // Keyboard users can read the very same status in the accessible
         // menu, without relying on pointing at the receiver during play.
@@ -443,10 +506,10 @@ export function createUI(game) {
       else {
         const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
           const info = st ? `${esc(saveObjective(st, OBJECTIVES))} · ${when(st.play)} · ${esc(new Date(st.savedAt).toLocaleString())}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
-          return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
+          return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation&&!game.inDeveloperSandbox?.() ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
         body = (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal. Autosave runs after discoveries and area changes.</p>') +
           saves.list().map(row).join('') +
-          `<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`;
+          (game.inDeveloperSandbox?.()?'<p class="dim">Developer sandbox: save, export, import and restart are disabled. End dev mode or return to title.</p>':`<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`);
       }
       const session = `<article><h4>Session</h4><div class="acts">${btn('close', 'Resume')}${btn('leave:title', 'Return to title')}${btn('leave:quit', 'Quit game')}</div></article>`;
       return frame('SAVE AND SETTINGS', tabs, session + body, 'menu');
@@ -510,6 +573,7 @@ export function createUI(game) {
     if (!screen) return;
     stopFlip();
     const oldItemFocus=['inspect','bag','thinkthunk'].includes(screen)&&root.contains(document.activeElement)?document.activeElement.dataset.a:null;
+    const oldChartFocus=screen==='map'&&root.contains(document.activeElement)?document.activeElement.dataset.a:null;
     const oldInspectSurfaceFocus=screen==='inspect'&&document.activeElement===root.querySelector('.inspect-surface');
     const previousTab = root.querySelector('.book .tabs .on')?.dataset.a;
     const oldIndex=root.querySelector('.book .list');if(screen==='log'&&previousTab==='tab:'+arg.tab&&oldIndex?.getClientRects().length)arg.logScroll=oldIndex.scrollTop;
@@ -517,10 +581,13 @@ export function createUI(game) {
     const menuKey=menuActive&&(menuActive.dataset.setAct?['setAct',menuActive.dataset.setAct]:menuActive.dataset.setRange?['setRange',menuActive.dataset.setRange]:menuActive.dataset.a?['a',menuActive.dataset.a]:null);
     const active = document.activeElement, bookAction = screen==='log'&&root.contains(active)?active?.dataset?.a:null;
     const filterFocused=screen==='log'&&root.contains(active)&&active?.matches?.('[data-log-filter]');
-    const keep = ['main', '.list', '.page'].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
+    const keep = ['main', '.list', '.page', ...(screen==='inspect'?['.inspect-detail']:[])].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
     root.innerHTML = SCREENS[screen](); root.className = 's-' + screen;
     if (screen === 'log') bind();
-    if (screen === 'map') root.prepend(game.map.el);
+    if (screen === 'map') {
+      root.prepend(game.map.el);
+      if(oldChartFocus)[...root.querySelectorAll('button[data-a]')].find(b=>b.dataset.a===oldChartFocus)?.focus({preventScroll:true});
+    }
     if(screen==='log'){
       const singleReading=root.querySelector('.book.single.reading');
       let target=filterFocused?root.querySelector('[data-log-filter]'):bookAction?[...root.querySelectorAll('.book [data-a]')].find(x=>x.dataset.a===bookAction&&x.getClientRects().length):null;
@@ -543,6 +610,7 @@ export function createUI(game) {
   }
   function open(name, a = {}) {
     if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]] && !(name==='log'&&unlocks(story.S).assignments))) return;
+    game.cancelCrouchDodge?.();
     if(name==='bag')seenHelp('bag');
     if(name==='map')seenHelp('chart');
     closeDock();
@@ -565,11 +633,14 @@ export function createUI(game) {
     draw();
     if(name==='inspect'){
       const surface=root.querySelector('.inspect-surface');
-      if(surface)surface.scrollTop=0;
-      // Long notes open at the top, not at the offscreen close button.
-      const first=surface&&surface.scrollHeight>surface.clientHeight+1?surface:root.querySelector('[data-a=close]');
+      const reading=surface?.querySelector('.inspect-detail');
+      if(reading)reading.scrollTop=0;
+      // Actions stay visible; the initial focus reaches the dialog itself for
+      // long copy so a screen reader can announce the heading before action.
+      const first=reading&&reading.scrollHeight>reading.clientHeight+1?surface:root.querySelector('[data-a=close]');
       first?.focus({preventScroll:true});
-    }else if(name==='thinkthunk')root.querySelector('.tt-stage')?.focus({preventScroll:true});
+    }else if(name==='map')root.querySelector('header button:not(:disabled)')?.focus({preventScroll:true});
+    else if(name==='thinkthunk')root.querySelector('.tt-stage')?.focus({preventScroll:true});
     else if(name==='bag')root.querySelector('[data-a=close]')?.focus();
     if(name==='inspect'&&a.type==='keepsake'){
       const art=keepsakeArt(a.shift);
@@ -641,7 +712,7 @@ export function createUI(game) {
       return screen === 'decide' ? close() : draw();
     }
     if (k === 'open') return screen === v ? close() : open(v);
-    if (k === 'sneak') return game.toggleSneak();
+    if (k === 'sneak') return game.dodgeTap();
     if (k === 'scout') return game.scout();
     if (k === 'attach') return open('report', { attach: a.slice(7) });
     if(k==='timeline'){arg.sel=null;arg.theory=false;arg.memo=null;arg.logRead=true;pendingFlip=-1;return draw();}
@@ -684,6 +755,7 @@ export function createUI(game) {
     else if (k === 'leave-cancel') { const mode = arg.exit; arg.exit = null; arg.exitError = ''; draw(); root.querySelector(`[data-a="leave:${mode}"]`)?.focus(); return; }
     else if (k === 'leave-confirm' && arg.exit && ['save','discard'].includes(v)) { const res = game.leaveSession(arg.exit, v === 'save'); if (!res.ok) { arg.exitError = res.error; draw(); root.querySelector('[data-a="leave-cancel"]')?.focus(); } else for (const b of root.querySelectorAll('button')) b.disabled = true; return; }
     else if (k === 'export') {
+      if(game.inDeveloperSandbox?.())return notify('Developer sandbox cannot be exported as a normal save.');
       try {
         const blob = new Blob([exportSaveData(game.snapshot())], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'a-different-sky-save.json';
@@ -693,18 +765,21 @@ export function createUI(game) {
       return;
     }
     else if (k === 'import') {
+      if(game.inDeveloperSandbox?.())return notify('Leave developer mode before importing a save.');
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
       inp.onchange = () => {
         const f = inp.files?.[0]; if (!f) return;
         f.text().then(txt => {
           const res = parseSaveImport(txt);
           if (!res.ok) return notify(res.error);
+          if(game.inDeveloperSandbox?.())return notify('Leave developer mode before importing a save.');
           if (!saves.write('auto', res.state)) return notify('Could not store imported save.');
           notify('Save imported. Reloading…'); game.load('auto');
         }, () => notify('Could not read that file.'));
       };
       inp.click(); return;
     }
+    else if(k==='equip-weapon'){game.equipWeapon?.(v==='stow'?null:v);}
     else if (k === 'use') { if(game.use(v)) return close(); }
     else if (k === 'quick') { const it=S.bag.find(i=>i.id===v); if(it&&story.itemDef(it).use){S.quick = S.quick===v?null:v;game.mark();} }
     else if(k==='cancel-drop'){arg.drop=null;}
@@ -748,11 +823,11 @@ export function createUI(game) {
     else if (k === 'me') { game.map.centreOnMe(); return; }
     else if (k === 'mfocus') { game.map.focus?.(v); return; }
     else if (k === 'minfo') { const info = root.querySelector('#map-info'); if (info) { const col = info.classList.toggle('collapsed'); arg.mapTutorial=!col; const tg = info.querySelector('.m-info-toggle'); if (tg) { tg.setAttribute('aria-expanded', String(!col)); const ic = tg.querySelector('i'); if (ic) ic.textContent = col ? '▴' : '▾'; } } return; }
-    else if (k === 'delpin') { const i = +v; if (i >= 0 && i < story.S.pins.length) { story.S.pins.splice(i, 1); game.openMap(true); } return; }
-    else if (k === 'save') notify(saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
+    else if (k === 'delpin') { const i = +v; if (i >= 0 && i < story.S.pins.length) { story.S.pins.splice(i, 1); game.mark(); game.openMap(true); } return; }
+    else if (k === 'save') notify(game.inDeveloperSandbox?.()?'Developer sandbox cannot be saved.':saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
     else if (k === 'load') return game.load(v);
     else if (k === 'set') { const t = S.settings; if (v === 'calm' || v === 'mute') t[v] = !t[v]; else if (v === 'gfx') t.gfx = +w; game.applySettings(); game.savePrefs(); }
-    else if (k === 'new') { if (!arg.confirm) arg.confirm = true; else return game.newGame(); }
+    else if (k === 'new') { if(game.inDeveloperSandbox?.())return notify('End developer mode first.'); if (!arg.confirm) arg.confirm = true; else return game.newGame(); }
     draw();
   }
   root.addEventListener('change',e=>{const f=e.target.closest?.('[data-log-filter]');if(!f||screen!=='log')return;arg.logFilter=f.value;arg.sel=null;arg.theory=false;arg.memo=null;arg.logRead=false;draw();arg.logScroll=0;root.querySelector('.book .list')?.scrollTo({top:0});});
@@ -782,16 +857,51 @@ export function createUI(game) {
       try { const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); p?.catch?.(() => notify('The browser blocked fullscreen.')); } catch { notify('The browser blocked fullscreen.'); }
       return;
     }
-    if (res.goMap !== undefined) { window.__travel?.(res.goMap); return; }
+    if (res.goArea!==undefined) {
+      game.developerTravel?.(res.goArea).then(r=>{if(!r?.ok)notify(r?.reason||'Could not jump.');});
+      return;
+    }
+    if(res.devAction){
+      const r=game.developerAction?.(res.devAction,res.value);
+      if(!r?.ok)notify(r?.reason||'Developer action unavailable.');
+      else if(res.devAction==='dev-spawn'){notify('Spawned '+(r.count||0)+' test actors.');close();return;}
+      else if(res.devAction==='dev-clear')notify('Cleared test actors.');
+      // Preserve focus/scroll when selecting and changing controls.
+      const scroll=root.querySelector('main')?.scrollTop;draw();if(Number.isFinite(scroll)&&root.querySelector('main'))root.querySelector('main').scrollTop=scroll;
+      [...root.querySelectorAll('[data-set-act]')].find(b=>b.dataset.setAct===sb.dataset.setAct)?.focus({preventScroll:true});
+      return;
+    }
     if (res.notice) notify(res.notice);
     if (res.changed) { game.applySettings(); game.savePrefs(); }
     if (res.redraw) draw();
   });
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (screen === 'menu') draw(); });
-  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(box!==root||!['inspect','bag','log','menu'].includes(screen))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });
+  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(box!==root||!['inspect','bag','log','menu','map'].includes(screen))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });
+
+  // Keep destination focus within the actual horizontal strip. Native mobile
+  // scrolling moves the strip, but some browsers focus an offscreen child
+  // without revealing it; avoid scrolling the rest of the chart.
+  root.addEventListener('focusin',e=>{
+    if(screen!=='map')return;
+    const button=e.target.closest?.('.m-focus .m-jump');
+    const strip=button?.closest('.m-focus');
+    if(!strip)return;
+    const b=strip.getBoundingClientRect(),r=button.getBoundingClientRect(),pad=4;
+    if(r.left<b.left+pad)strip.scrollLeft+=r.left-b.left-pad;
+    else if(r.right>b.right-pad)strip.scrollLeft+=r.right-b.right+pad;
+  });
+  root.addEventListener('wheel',e=>{
+    if(screen!=='map'||e.ctrlKey||e.shiftKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+    const strip=e.target.closest?.('.m-focus');
+    if(!strip||strip.scrollWidth<=strip.clientWidth)return;
+    const before=strip.scrollLeft;
+    const scale=e.deltaMode===1?16:e.deltaMode===2?strip.clientWidth:1;
+    strip.scrollLeft+=e.deltaY*scale;
+    if(strip.scrollLeft!==before)e.preventDefault();
+  },{passive:false});
 
   // chart: the map handles pan and zoom itself; pins and mark details come back here
-  game.map.on.pin = p => { const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.openMap(true); };
+  game.map.on.pin = p => { const S = story.S; S.pins.push({ x: p[0], y: p[1] }); if (S.pins.length > 5) S.pins.shift(); game.mark(); game.openMap(true); };
   game.map.on.select = it => {
     const info = root.querySelector('#map-info'); if (!info) return;
     const setInfo = (title, html, expand) => {
@@ -800,6 +910,7 @@ export function createUI(game) {
     };
     arg.mapTutorial=false;
     if (!it) { setInfo('Chart guide', MAP_HELP, false); return; }
+    const desc=PLACES[it.id]||EXTRA_CHART_PLACES[it.id];
     const linked = story.S.notes.filter(n => n.location === it.id);
     const sec = game.map.gridRef ? game.map.gridRef(it.x, it.y) : '';
     const me = game.map.items?.find(m => m.id === 'me');
@@ -819,7 +930,7 @@ export function createUI(game) {
         ? 'Current field fix.'
         : it.state === 'assignment'
           ? 'Current tracked assignment destination, not a new field observation.'
-          : `${it.source ? 'Source: ' + esc(it.source) + '<br>' : ''}${PLACES[it.id]?.onOldMap ? 'Marked on station sheet.' : 'Not on station sheet.'}${it.optional ? '<br>Optional ground in this act.' : ''}${linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
+          : `${it.source ? 'Source: ' + esc(it.source) + '<br>' : ''}${desc?.onOldMap ? 'Marked on station sheet.' : 'Not on station sheet.'}${desc?.optional ? '<br>Optional ground in this act.' : ''}${linked.map(n => '<br>• ' + esc(n.title)).join('')}`;
     setInfo(esc(it.name), `${meta}${body}`, true);
   };
 
@@ -832,6 +943,8 @@ export function createUI(game) {
   const wxTimeEl = $('wx-time'), wxCondEl = $('wx-cond');
   function hudUpdate(s) {
     const now = performance.now();
+    overlayMode = currentOverlayMode(s.show);
+    renderOverlay(overlays.update(now, overlayMode));
     if(helpSave!==story.S){helpSave=story.S;helpShown.clear();currentHelp=null;helpReshowAt=0;helpLastFrame=now;}
     const helpDt=Math.min(250,Math.max(0,now-helpLastFrame));helpLastFrame=now;
     hud.classList.toggle('hide', !s.show);
@@ -850,7 +963,7 @@ export function createUI(game) {
     const g = s.guide, ticking = !s.focused && doneTitle && now < doneT;
     $('h-obj').classList.toggle('hide', !s.show || !g); $('h-obj').classList.toggle('done', !!ticking);
     if (g) set('h-obj', ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>${g.trackedAssignment?'Tracked destination':'Objective'}</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`);
-    const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && (s.tools[k]||(k==='log'&&s.tools.assignments)));
+    const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && (k==='sneak' ? !touch : (s.tools[k]||(k==='log'&&s.tools.assignments))));
     const unread = story.S.msgs.some(unreadMessage) || story.S.notes.some(n => !['Reports','Transmissions'].includes(n.cat) && !story.S.read['n:' + n.id]);
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
     const kb = story.S.settings.keys || {};
@@ -880,9 +993,10 @@ export function createUI(game) {
     const reserves = s.show ? fieldReserves(vit,cluster.classList.contains('expanded')) : [];
     set('h-vit', reserves.map(({key,percent,level}) => `<span class="v ${level}" role="meter" aria-label="${key} reserve" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i>${key}<span>${percent}%</span></i><b aria-hidden="true"><u style="width:${percent}%"></u></b></span>`).join(''));
     cluster.classList.toggle('warning',!!ex?.any||reserves.some(r=>r.level!=='normal'));
+    staminaHud.update(s.stamina, {show:s.show, visible:story.S.settings.showCombatStamina===true});
     // Discrete, non-modal first-use guidance. Never interrupts a spoken line,
     // pursuit, loading screen, open management screen or story response.
-    const speaking=Number(($('msg')?.style.opacity)||0)>.1;
+    const speaking=!!shownOverlay;
     let candidate=fieldHelpCandidate({
       eligible:!!s.helpEligible&&s.show&&!s.focused&&!s.mode&&!speaking&&!ticking&&now>=helpReshowAt&&!document.body.classList.contains('dock-open'),
       flags:story.S.flags,tools:s.tools,vit,ex,guide:g,marker:s.marker,touch,
@@ -913,16 +1027,19 @@ export function createUI(game) {
     let { x, y } = m; if (m.behind) { x = W - x; y = H - y; }
     const on = !m.behind && x > 40 && x < W - 40 && y > 70 && y < H - 110;
     let turn = 0;
-    if (!on) { const dx = x - cx, dy = y - cy, k = Math.min((cx - 44) / Math.abs(dx || 1e-6), (cy - 130) / Math.abs(dy || 1e-6), 1); x = cx + dx * k; y = cy + dy * k; turn = Math.atan2(dy, dx) * 180 / Math.PI - 90; }
+    if (!on) { const dx = x - cx, dy = y - cy, k = Math.min(Math.max(0,cx - 44) / Math.abs(dx || 1e-6), Math.max(0,cy - 130) / Math.abs(dy || 1e-6), 1); x = cx + dx * k; y = cy + dy * k; turn = Math.atan2(dy, dx) * 180 / Math.PI - 90; }
     box.classList.toggle('near', on && m.dist < 8);
     set('h-mark', `<i>${icon('mark')}</i><span>${m.label ? esc(m.label) + ' ' : ''}${m.dist}m</span>`);
-    const hw = box.offsetWidth / 2, hh = box.offsetHeight / 2;
-    x = Math.max(hw + 6, Math.min(W - hw - 6, x)); y = Math.max(hh + 6, Math.min(H - hh - 6, y - (on ? hh : 0)));
-    for (const id of ['h-obj', 'h-unlock', 'field-help', 'h-pick', 'snote', 'nav-hud', 'h-status', 'autosave-ind', 'help-btn', 'h-dock', 'h-left', 'pr', 'msg', 'ttl']) { // never sit on top of the rest of the HUD
-      const e = $(id), r = e?.getBoundingClientRect(); if (!r?.width || !e.textContent.trim() && !e.children.length || getComputedStyle(e).opacity === '0') continue;
-      if (x + hw > r.left && x - hw < r.right && y + hh > r.top && y - hh < r.bottom) y = r.top < cy ? r.bottom + hh + 6 : r.top - hh - 6;
-    }
-    box.style.left = x + 'px'; box.style.top = y + 'px'; box.firstChild.style.transform = `rotate(${turn}deg)`;
+    const width = box.offsetWidth, height = box.offsetHeight;
+    const position = placeOverlay({x, y: y-(on ? height/2 : 0)}, {width,height}, safeViewport(), [...(m.avoidRects || []), ...visibleOverlayBoxes([
+      'h-obj','h-unlock','field-help','h-pick','snote','nav-hud','h-status','autosave-ind','help-btn',
+      'h-dock','h-dock-toggle','log-tip','h-left','pr','msg','ttl','h-mode'
+    ])]);
+    // The objective itself remains visible when no safe marker slot exists;
+    // never put the marker offscreen or on top of another control.
+    box.style.visibility = position ? '' : 'hidden';
+    if (!position) return;
+    box.style.left = position.x + 'px'; box.style.top = position.y + 'px'; box.firstChild.style.transform = `rotate(${turn}deg)`;
   }
   function focusLog(step){
     if(screen!=='log')return;
@@ -950,9 +1067,21 @@ export function createUI(game) {
   }
   function itemFocus(step){
     const buttons=[...root.querySelectorAll('button:not(:disabled)')];
+    if(screen==='map'){
+      // Small-screen chart uses wrapping/reordered groups. Keyboard order
+      // follows the visible toolbar rows rather than the desktop DOM order.
+      const header=root.querySelector('header');
+      for(let i=buttons.length-1;i>=0;i--)if(!buttons[i].getClientRects().length)buttons.splice(i,1);
+      buttons.sort((a,b)=>{
+        const group=Number(!header?.contains(a))-Number(!header?.contains(b));
+        if(group)return group;
+        const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();
+        return Math.abs(ar.top-br.top)>6?ar.top-br.top:ar.left-br.left;
+      });
+    }
     if(!buttons.length)return;
     const i=buttons.indexOf(document.activeElement);
     buttons[(i<0?(step>0?0:buttons.length-1):(i+step+buttons.length)%buttons.length)].focus();
   }
-  return { open, close, draw, itemFocus, menuFocus, notify, autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get privateContactReview(){return screen==='thinkthunk'&&arg.privateReview===true;}, get screen() { return screen; } };
+  return { open, close, draw, itemFocus, menuFocus, notify, fieldToast, fieldBusy:()=>overlays.has('field'), autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get privateContactReview(){return screen==='thinkthunk'&&arg.privateReview===true;}, get screen() { return screen; } };
 }

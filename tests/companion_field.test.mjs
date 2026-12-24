@@ -88,3 +88,10 @@ test('Shu holds a warning pose at the edge of the ordinary follow radius',()=>{
  assert.equal(r.intent.lookAt,ctx.target);
  assert.ok(!r.moveDir);
 });
+
+test('an undiscovered hidden passage cannot be named in a companion scout report',()=>{
+ const run={x:2,z:0},dog={x:0,z:0},hidden={x:1,z:0,t:'f',n:'Concealed opening',hiddenPassage:true},ordinary={x:3,z:0,t:'f',n:'Ordinary trail'};
+ sampleTrail(run,dog,null,[hidden,ordinary],[],null);
+ assert.equal(run.route,ordinary);
+ assert.ok(!scoutReport(run).includes(hidden.n));
+});

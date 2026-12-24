@@ -46,3 +46,35 @@ test('the terminal cavern expands well past the preserved approach',()=>{
  for(const [x,z] of [[57,-15],[83,-19],[87,10],[50,14],[92,-9]])
   assert.ok(caveCanStand(x,z,1.25),`spacious peripheral lane at ${x},${z}`);
 });
+
+import {CAVE_DISCOVERIES,canWitnessGiantMushroom} from '../src/station/cave_layout.js';
+test('ecology observations are distinct reachable sites and use honest field note language',()=>{
+ const ids=new Set();
+ assert.ok(CAVE_DISCOVERIES.length>=4);
+ for(const q of CAVE_DISCOVERIES){
+  assert.ok(!ids.has(q.id));ids.add(q.id);
+  assert.ok(caveCanStand(q.x,q.z,.4),q.id);
+  assert.ok(caveRouteToExit(q.x,q.z),q.id);
+  assert.ok(q.note.length>50);
+ }
+});
+test('giant mushroom reaction requires the real cavern approach and works from alternative routes',()=>{
+ assert.equal(canWitnessGiantMushroom(0,8),false);
+ assert.equal(canWitnessGiantMushroom(30,-8),false);
+ assert.equal(canWitnessGiantMushroom(52,-9),true);
+ assert.equal(canWitnessGiantMushroom(90,5),true);
+ assert.equal(canWitnessGiantMushroom(69,-7),false,'solid trunk');
+ assert.equal(canWitnessGiantMushroom(NaN,-7),false);
+});
+test('cached ladder guidance is stable at rest and remains traversable after small movements',()=>{
+ let p={x:63.5,z:-9};
+ const a=caveRouteToExit(p.x,p.z);
+ assert.ok(a);
+ for(let i=0;i<40;i++)assert.deepEqual(caveRouteToExit(p.x,p.z),a);
+ p.x+=.07;p.z+=.07;
+ const b=caveRouteToExit(p.x,p.z);
+ assert.ok(b&&caveCanStand(b.x,b.z));
+ let i=0;
+ while(i++<40){const n=caveRouteToExit(p.x,p.z);assert.ok(n);p=n;if(n.final)break;}
+ assert.deepEqual([p.x,p.z],CAVE_LAYOUT.exit);
+});

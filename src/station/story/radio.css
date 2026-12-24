@@ -33,53 +33,74 @@ body.radio-on #pn,body.radio-on #pr,body.radio-on #msg,body.radio-on #help-btn,b
   #radio button{padding:3px 8px;min-height:30px}
 }
 
-/* Relay 07. The interference is confined to the glass. */
-#radio:has(.field-set){background:#000}
+/* Relay 07: one instrument, readable portrait, and a distinct question footer. */
+#radio:has(.field-set){background:#030605f2}
 #radio .field-set {
- width:min(100%,clamp(400px,36vw,680px));max-height:100%;overflow:auto;box-sizing:border-box;
- padding:0 4px 4px;background:
+ width:min(100%,clamp(440px,45vw,720px));max-height:100%;overflow:auto;box-sizing:border-box;
+ padding:0 5px 5px;background:
  linear-gradient(113deg,#ffffff0c,transparent 40%,#0002),
  repeating-linear-gradient(92deg,#222b27 0 2px,#242c28 3px 4px);
  border:2px solid;border-color:#626555 #131714 #090d0c #42483e;
  box-shadow:0 5px 0 #080b0a,0 12px 50px #000;
+ color:#e6e2d5;scrollbar-width:thin;scrollbar-color:#59685d #0a100f;
 }
 .field-set .plate,.field-set .channel,.field-set .monitor span,.field-set time{
- font:12px/1.3 Silk,monospace;letter-spacing:1px;color:#b2b4a3;
+ font:calc(12px * var(--text,1))/1.3 Silk,monospace;letter-spacing:1px;color:#b2b4a3;
 }
-.field-set .plate{display:flex;align-items:center;gap:8px;height:26px;padding-left:5px}
+.field-set .plate{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 5px}
 .field-set .plate b{color:#d2cdb3;letter-spacing:3px}
 .field-set .plate i{flex:1;height:11px;background:repeating-linear-gradient(109deg,#0e1212 0 3px,#41473e 4px,transparent 5px 9px)}
-#radio .plate button{padding:0;width:29px;min-height:24px;color:#ded6bc}
+#radio .plate button{padding:0;width:44px;min-height:44px;color:#ded6bc}
 .field-set .monitor{position:relative;background:#040706;overflow:hidden;
  border:2px solid;border-color:#0a0d0b #41483e #41483e #0c100e}
-#radio .monitor canvas{display:block;position:static;width:100%;height:min(52vw,48vh,clamp(216px,19.8vw,374px));object-fit:cover;object-position:50% 38%;image-rendering:pixelated}
+#radio .monitor canvas{display:block;position:static;width:100%;height:min(48vw,39vh,clamp(190px,19.8vw,350px));object-fit:cover;object-position:50% 38%;image-rendering:pixelated}
 .field-set .monitor:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 2px,#0002 2px 3px);box-shadow:inset 0 0 26px #000;pointer-events:none}
 .field-set .monitor span,.field-set time{position:absolute;top:7%;left:5%;color:#96d8b7;text-shadow:0 0 6px #57977e}
 .field-set .monitor span:before{content:'\25aa  '}
 .field-set time{left:auto;right:5%}
-/* Keep the full video clear. Only the footer expands for replies. */
-.field-set .comms{
- display:grid;grid-template-columns:1fr 1fr;column-gap:3px;align-items:center;
- background:#0a100f;padding:2px 7px 6px;
-}
-.field-set .channel{color:#e6b979;font-size:10px;letter-spacing:0}
+.field-set .comms{display:grid;gap:7px;background:#0a100f;padding:9px 12px 12px}
+.field-set .channel{color:#e6b979;font-size:calc(10px * var(--text,1));letter-spacing:.08em}
 .field-set .channel.local{color:#96d8b7}
-.field-set p{
- grid-column:1/-1;margin:0;color:#e6e2d5;
- font:calc(15px * var(--text,1))/1.2 Pix,monospace;
-}
-.field-set .answers{display:contents}
+.field-set .comms>p{margin:0;color:#e6e2d5;font:calc(16px * var(--text,1))/1.4 Pix,monospace;overflow-wrap:anywhere}
+.field-set .answers{display:grid;gap:6px;min-width:0}
 #radio .answers button{
- padding:2px 4px;min-height:24px;text-align:left;font-size:13px;
- background:#131b18;border:1px solid #35433b;color:#dad9c8;
+ min-height:44px;padding:7px 11px;font:calc(15px * var(--text,1))/1.35 Pix,monospace;
+ text-align:left;background:#131b18;border:1px solid #35433b;color:#e6e2d5;
+ white-space:normal;overflow-wrap:anywhere;min-width:0;
 }
-#radio .answers button:last-child{
- grid-area:1/2;justify-self:end;background:transparent;border-color:transparent;color:#e6b979;
+#radio .answers button.hq-line-next{justify-self:end;color:#e6b979;border-color:#86734c;background:#25251a}
+#radio .answers button:enabled:is(:hover,:focus-visible){background:#29372e;outline:2px solid #ddbd77;outline-offset:-2px}
+.hq-inquiry-heading{display:flex;align-items:center;justify-content:space-between;gap:9px;padding-top:8px;border-top:1px solid #394a3c;color:#b1c4b9;font:calc(11px * var(--text,1))/1.35 Silk,monospace;letter-spacing:.03em}
+.hq-inquiry-heading span:last-child{white-space:nowrap;color:#c3a970}
+.hq-inquiry-list{display:grid;gap:5px}
+#radio .answers .hq-inquiry{display:grid;grid-template-columns:1.7em minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;border-color:#49584d;background:#14211c}
+.hq-question-num,.hq-question-state{font:calc(11px * var(--text,1))/1.25 Silk,monospace;color:#a9c6b4}
+.hq-question-num{color:#c2ae80}
+.hq-question-text{min-width:0}
+#radio .answers .hq-inquiry:disabled{color:#a0aaa1;background:#111915;border-color:#2f3e32;cursor:default}
+.hq-inquiry.answered .hq-question-num,.hq-inquiry.answered .hq-question-state{color:#88b29c}
+.hq-footer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding-top:8px;margin-top:1px;border-top:1px solid #394a3c}
+.hq-footer .hq-confirm-hint{grid-column:1/-1;margin:0;color:#a8b3a4;font:calc(12px * var(--text,1))/1.3 Pix,monospace}
+#radio .answers .hq-close{justify-self:start;background:transparent;border-color:transparent;color:#a9b6aa}
+#radio .answers .hq-confirm{justify-self:end;text-align:center;background:#b69a66;color:#101611;border:1px solid #dbc68e;font-weight:bold}
+#radio .answers .hq-confirm:enabled:is(:hover,:focus-visible){background:#dfc78c;color:#101611}
+#radio .answers .hq-confirm:disabled{background:#202a23;color:#a2ada4;border-color:#394a3c;cursor:not-allowed}
+.hq-wait{padding-top:6px;color:#9db6a5;font:calc(13px * var(--text,1))/1.3 Pix,monospace}
+@media(max-width:500px){.field-set .comms{padding:8px}.hq-question-state{font-size:calc(10px * var(--text,1))}.hq-inquiry-heading{font-size:calc(10px * var(--text,1))}}
+/* A wide, short screen fits the portrait beside controls rather than forcing
+   the last answer below the glass. Keep the arrangement stable across every
+   line, not just when the question menu is visible. */
+@media (min-width:500px) and (max-height:720px) and (orientation:landscape){
+ #radio .field-set{width:min(100%,900px);display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:44px minmax(0,1fr);overflow:hidden;gap:5px;align-items:start}
+ .field-set .plate{grid-column:1/-1}
+ .field-set .monitor{margin:0;align-self:start}
+ #radio .monitor canvas{height:auto;max-height:calc(100vh - 80px);object-fit:contain;background:#040706}
+ .field-set .comms{min-width:0;max-height:calc(100vh - 80px);overflow-y:auto;overflow-x:hidden;padding:9px 10px;gap:6px;scrollbar-width:thin;scrollbar-color:#59685d #0a100f;box-sizing:border-box}
 }
-#radio .answers button:not(:last-child){margin-top:3px}
-#radio .answers button:is(:hover,:focus-visible){background:#29372e;outline:1px solid #ab9a70}
-@media(max-height:330px){
- #radio .monitor canvas{height:40vh}
+@media (max-width:499px) and (max-height:680px){
+ #radio .monitor canvas{height:min(36vw,25vh);object-fit:contain;background:#040706}
+ .field-set .comms>p{font-size:calc(15px * var(--text,1))}
+ #radio .answers button{padding:6px 8px}
 }
 .rx-assessment {border-left:2px solid #a99364;padding:.4rem .7rem;margin:.6rem 0;color:#e0d4b4;}
 .rx-assessment b {display:block;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;}

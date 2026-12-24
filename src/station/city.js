@@ -16,6 +16,7 @@ import * as L from './city_layout.js';
 import { CITY_FOOD, PROPS, PROP_SIZE, supplySpriteMetrics } from './props.js';
 import { retouch, straighten, GLARE } from './city_shade.js';
 import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
+import {cityShoreContact} from './city_shore_contact.js';
 import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 import { loadImage } from './safe_img.js';
@@ -611,7 +612,8 @@ export async function buildCity(ctx, progress = () => {}) {
       }
       return best;
     },
-    surfaceAt(x,z){const lz=z-OZ;return lz>=SHORE.water&&Math.abs(x-OX)<SHORE.pierW/2?'paving':lz>=SHORE.sand?'sand':lz<-230?'earth':'asphalt';},
+    surfaceAt(x,z){return cityShoreContact(x,z,SHORE,{x:OX,z:OZ}).surface;},
+    footprintCondition(x,z){return cityShoreContact(x,z,SHORE,{x:OX,z:OZ});},
     view(P, now) { return P.z - OZ > (now ? 121 : 123.5) ? 1 : 0; },
     sign: { x: OX + L.SIGN.x + 3.2, z: OZ + L.SIGN.z + .6 },
     spawn: { x: OX + L.SPAWN.x, z: OZ + L.SPAWN.z },

@@ -16,8 +16,10 @@ const P=[
 const STEM=[[.12,.13,.12],[.34,.31,.26]],MOSS=[[.075,.14,.13],[.22,.35,.27]];
 const tint=(p,t)=>p[0].map((v,i)=>mix(v,p[1][i],clamp(t)));
 class Batch{
- constructor(){this.p=[];this.c=[];this.u=[];this.i=[];}
+ constructor(){this.p=[];this.c=[];this.u=[];this.i=[];this.detail=1;}
  surface(rows,cols,fn,flip=false){
+  rows=Math.max(1,Math.ceil(rows*this.detail));
+  cols=Math.min(cols,Math.max(4,Math.ceil(cols*this.detail)));
   const base=this.p.length/3;
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const q=fn(j/rows,i/cols,j,i);this.p.push(...q.p);this.c.push(...q.c);this.u.push(...q.u);
@@ -129,7 +131,11 @@ export function buildCaveGrove(T,parent,{ground=caveFloorHeight,sites=groveSites
  const batches=Array.from({length:5},()=>new Batch()),stems=new Batch(),carpet=new Batch();
  const stats={plants:sites.length,kinds:{},triangles:0,vertices:0,draws:0};
  for(const p of sites){
-  const y=ground(p.x,p.z),crown=batches[p.hero?p.band:4];stats.kinds[p.kind]=(stats.kinds[p.kind]||0)+1;
+  const y=ground(p.x,p.z),crown=batches[p.hero?p.band:4];
+  // The small understory is seen at native game scale, retain every
+  // planted site and exact height/rim but use efficient smooth anatomy.
+  crown.detail=stems.detail=carpet.detail=p.s>1?.82:.64;
+  stats.kinds[p.kind]=(stats.kinds[p.kind]||0)+1;
   if(p.kind==='cap')mushroom(crown,stems,p,y,ground);
   else if(p.kind==='flower')flower(crown,stems,p,y,ground);
   else if(p.kind==='cup')cup(crown,stems,p,y,ground);

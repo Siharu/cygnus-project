@@ -5,7 +5,10 @@ import { createOverheadArt, buildOverheadLayer } from './overhead_map_art.js';
 // a knowledge fog, live weather, time-of-day cartographic grade, and 16-day moon phase.
 // WHAT is shown comes from chart_model.js (story state); environment comes from src/env/chart_env.js (ENV -> TOD/WX fallback).
 // One conversion: chart = REGION[map].at + (world position inside that map) scaled. Nothing else offsets positions.
-import { PLACES as STORY_PLACES } from './content.js';
+import { PLACES as BASE_STORY_PLACES } from './content.js';
+import { EXTRA_CHART_PLACES, CHART_REGION_IDS, regionSurveyed, surveyCells } from './chart_exploration.js';
+export const CHART_PLACES={...BASE_STORY_PLACES,...EXTRA_CHART_PLACES};
+const STORY_PLACES=CHART_PLACES;
 import { chartModel, weatherLook, layoutChartMarks } from './chart_model.js';
 import { readChartEnv, moonPhaseSvg, moonLogbookLine } from '../../env/chart_env.js';
 
@@ -45,8 +48,9 @@ export function trackedChartPoint(target, model, bounds, flags={}) {
     || target.room>=0) return null;
   const area={1:'silvan',2:'city',3:'overlook',4:'meadow'}[target.map];
   const known=target.map===0 || area && ['V','X'].includes(model?.st?.[area])
-    || [5,6,7].includes(target.map)&&!!bounds[target.map]
-    || target.map===8 && !!flags.deepwoodVisited && !!bounds[8];
+    || regionSurveyed(model?.exploration,target.map)
+    || target.map===7 && !!flags.baseVisited
+    || target.map===8 && !!flags.deepwoodVisited;
   if(!known || target.map!==0 && !bounds[target.map]) return null;
   if(target.map!==0){
     const b=bounds[target.map];
@@ -126,6 +130,34 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // world extent & cartographic sector grid
 const X0=-112,X1=112,Y0=-74,Y1=185,WW=X1-X0,WH=Y1-Y0;
 const COLS=Math.ceil(WW/30),ROWS=Math.ceil(WH/28);
+// Rasterise only the actual sampled cells once, on opening a changed chart.
+// No per-pixel scan across every recorded cell; the same lookup masks both
+// the overhead artwork and opaque shroud, including when maps are unloaded.
+export function buildExplorationCoverage(exploration={}){
+  const ppu=2,w=WW*ppu,h=WH*ppu,data=new Uint8Array(w*h);
+  let samples=0;
+  for(const [key,rec] of Object.entries(exploration)){
+    const m=Number(key);
+    if(!REGION[m]||!Number.isInteger(m))continue;
+    const b=rec?.bounds;if(!b)continue;
+    for(const cell of surveyCells(rec)){
+      const [cx,cy]=project(m,cell.x,cell.z,{[m]:b});
+      if(!Number.isFinite(cx)||!Number.isFinite(cy))continue;
+      samples++;
+      const r=m===0?2.4:3.25,ix=(cx-X0)*ppu,iy=(cy-Y0)*ppu,rr=r*ppu;
+      const x0=Math.max(0,Math.floor(ix-rr)),x1=Math.min(w-1,Math.ceil(ix+rr));
+      const y0=Math.max(0,Math.floor(iy-rr)),y1=Math.min(h-1,Math.ceil(iy+rr));
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+        const v=Math.round(255*(1-sm(.69,1,Math.hypot(x-ix,y-iy)/rr)));
+        const j=y*w+x;if(v>data[j])data[j]=v;
+      }
+    }
+  }
+  return {samples,at(x,y){
+    const i=Math.round((x-X0)*ppu),j=Math.round((y-Y0)*ppu);
+    return i>=0&&i<w&&j>=0&&j<h?data[j*w+i]/255:0;
+  }};
+}
 export function gridRef(x,y) {
   const col = String.fromCharCode(65 + Math.max(0, Math.min(COLS-1,Math.floor((x-X0)/30))));
   const row = String(1 + Math.max(0, Math.min(ROWS-1,Math.floor((y-Y0)/28)))).padStart(2, '0');
@@ -153,7 +185,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
   const cv = document.createElement('canvas'); el.appendChild(cv); const ctx = cv.getContext('2d');
   const view = { x: 0, y: 10, z: 8 }, layers = { old: true, field: true }, on = { select: null, pin: null };
 
-  let ground=null,lampLayer=null,sceneStats={},artRevision=-1;
+  let ground=null,lampLayer=null,sceneStats={},artRevision=-1,regionData=[],knowledge=null;
   const art=createOverheadArt(images||{});
   let cloudTile=null,cloudPixels=null;
   let tracked = null, trackedFlags = {}, fogC = null, marks = [], placed = [], CUR = null, sel = null, hover = null;
@@ -161,7 +193,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
   let layerOld = true, layerField = true, storySettings = null, qualityOverride = null;
   let LOOK = weatherLook(WXIN, TODIN);
   let CENV = readChartEnv({ env: ENVIN, tod: TODIN, wx: WXIN });
-  const found = { over: false, city: false, wet: false, emb: false, river: false, deep: false };
+  const found = { over: false, city: false, wet: false, emb: false, base: false, river: false, deep: false };
   const perfStats = { lastFrameMs: 0, avgFrameMs: 0, reliefBakes: 0, lastReliefMs: 0 };
 
   const PLACES = {};
@@ -215,12 +247,11 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
     if(CUR.routes.cityRoute.known&&found.city&&found.over)knownRoutes.push(ROUTES.cityRoute);
     if(found.wet&&visited('silvan'))knownRoutes.push(ROUTES.wetRoute);
     if(found.emb)knownRoutes.push(ROUTES.embRoute);
-    const areas=[[1,visited('silvan')],[2,found.city],[3,found.over],[4,visited('meadow')],[5,found.wet],[6,found.emb],[7,!!trackedFlags.baseVisited&&!!bounds[7]],[8,found.deep]];
-    const regions=areas.filter(([,known])=>known).map(([id])=>[id,worldForChart?.(id)]).filter(([,info])=>info);
+    const regions=regionData;
     const riverPoints=[];
     for(let i=0;i<=24;i++){const u=i/24;riverPoints.push([REGION[1].at[0]-18+u*36,REGION[1].at[1]+Math.sin(u*5)*2.2+1.6]);}
-    const {holes,corridors}=chartKnowledge();
-    const result=buildOverheadLayer({art,station:stationChart,regions,project,bounds,extent:{x0:X0,y0:Y0,x1:X1,y1:Y1},knownRoutes,river:CUR.river,riverPoints,nearRoute:(x,y,r)=>nearRoute([x,y],r),regionOf,overlook:found.over?REGION[3].at:null,knownCover:(x,y)=>surveyCoverage(x,y,holes,corridors)});
+    const {holes,corridors,footprint}=knowledge||chartKnowledge();
+    const result=buildOverheadLayer({art,station:stationChart,regions,project,bounds,extent:{x0:X0,y0:Y0,x1:X1,y1:Y1},knownRoutes,river:found.river,riverPoints,nearRoute:(x,y,r)=>nearRoute([x,y],r),regionOf,overlook:found.over?REGION[3].at:null,knownCover:(x,y)=>Math.max(surveyCoverage(x,y,holes,corridors),footprint.at(x,y))});
 
     ground=result.land;lampLayer=result.lights;sceneStats=result.stats;artRevision=art.revision;
     perfStats.reliefBakes++;perfStats.lastReliefMs=+(performance.now()-t0).toFixed(2);
@@ -228,10 +259,15 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
 
   // ---------- survey knowledge mask (same evidence holes, opaque unsurveyed ground) ----------
   function chartKnowledge(){
-    const holes = CUR.fog.map(([id,r])=>{const o=CUR.off[id]||[0,0],p=PLACES[id].p;return [[p[0]+o[0],p[1]+o[1]],r];});
-    if (found.wet) holes.push([REGION[5].at,14]);
-    if (found.emb) holes.push([REGION[6].at,13]);
-    if (found.deep) holes.push([REGION[8].at,16]);
+    const holes = CUR.fog.filter(([id])=>{
+      if(id==='station')return true; // known original station sheet
+      if(CUR.st[id]==='S'||CUR.st[id]==='R')return false; // approximate lead, not firsthand terrain
+      const m=STORY_PLACES[id]?.map;
+      // Specific physical observations retain their own modest reveal;
+      // regional visits use the actual walking survey, except old saves.
+      return m===0 || CUR.exploration?.[m]?.prior===true;
+    }).map(([id,r])=>{const o=CUR.off[id]||[0,0],p=PLACES[id].p;return [[p[0]+o[0],p[1]+o[1]],r];});
+    const footprint=buildExplorationCoverage(CUR.exploration);
     // Join only genuinely walked/known route segments with ink wash.
     // A report without observation never earns a painted corridor.
     const corridors=[];
@@ -243,7 +279,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
     if(found.wet&&visited('silvan'))join(ROUTES.wetRoute.pts);
     if(found.emb)join(ROUTES.embRoute.pts);
 
-    return {holes,corridors};
+    return {holes,corridors,footprint};
   }
   function buildCloudTile(){
     if(cloudTile)return;
@@ -262,10 +298,10 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
     const PPU = 2, w = WW * PPU | 0, h = WH * PPU | 0;
     fogC = document.createElement('canvas'); fogC.width = w; fogC.height = h;
     const g = fogC.getContext('2d'), img = g.createImageData(w, h), d = img.data;
-    const {holes,corridors}=chartKnowledge();
+    const {holes,corridors,footprint}=knowledge||chartKnowledge();
     for (let py=0;py<h;py++) for(let px=0;px<w;px++){
       const x=X0+px/PPU,y=Y0+py/PPU;
-      const cover=surveyCoverage(x,y,holes,corridors);
+      const cover=Math.max(surveyCoverage(x,y,holes,corridors),footprint.at(x,y));
       const i=(py*w+px)*4;
       const size=CLOUD_SPAN*CLOUD_PPU;
       const ci=((py%size)*size+(px%size))*4;
@@ -483,9 +519,10 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
       marks.push({ id: m.id, x, y, n: P.n, name: P.n, k: m.k, state: m.state, source: m.source, contra: m.contradicted, contradicted: m.contradicted, sheet: !!P.onOldMap });
     }
     story.S.pins.forEach((q, i) => marks.push({ id: 'pin' + i, pinIndex: i, x: q.x, y: q.y, n: 'Pin ' + (i + 1), name: 'My pin ' + (i + 1), k: 'pin', state: 'pin' }));
-    if (player) {
+    if (player && REGION[player.map]) { // An uncharted encounter has no player marker.
       let [x, y] = project(player.map, player.x, player.z, bounds);
-      if (player.indoors) { x += 7; y += 3.4; } // inside the tower: stand beside its mark, not under it
+      // Exterior anchor already corresponds to the actual building/entrance.
+      // Layout collision avoidance puts the label beside it without changing coordinates.
       marks.push({ id: 'me', x, y, n: 'You', name: 'You', k: 'me', state: 'me' });
     }
   }
@@ -501,11 +538,19 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
     storySettings = story?.S?.settings || storySettings;
     CUR=chartModel(story.S,STORY_PLACES);
     trackedFlags=story.S.flags||{};
-    found.over=['V','X'].includes(CUR.st.overlook);found.city=CUR.city==='ruins';found.wet=!!bounds[5];found.emb=!!bounds[6];found.river=!!CUR.river;
-    found.deep=!!trackedFlags.deepwoodVisited&&!!bounds[8];
-    const key=[...Object.entries(CUR.st).map(v=>v.join(':')),found.wet,found.emb,found.deep,found.river,...Object.keys(bounds)].join(',');
-    if(key!==groundKey||!ground||art.ready&&art.revision!==artRevision){groundKey=key;buildGround();}
-    buildMarks(story, player); setTrackedTarget(tracked?.target,tracked?.label); buildFog();
+    found.over=['V','X'].includes(CUR.st.overlook);found.city=CUR.city==='ruins';
+    found.wet=regionSurveyed(CUR.exploration,5);found.emb=regionSurveyed(CUR.exploration,6);
+    found.base=regionSurveyed(CUR.exploration,7)||!!trackedFlags.baseVisited;
+    found.deep=regionSurveyed(CUR.exploration,8)||!!trackedFlags.deepwoodVisited;
+    found.river=['V','X'].includes(CUR.st.silvan);
+    const visited=id=>['V','X'].includes(CUR.st[id]);
+    const areas=[[1,visited('silvan')],[2,found.city],[3,found.over],[4,visited('meadow')],[5,found.wet],[6,found.emb],[7,found.base],[8,found.deep]];
+    regionData=areas.filter(([,known])=>known).map(([id])=>[id,worldForChart?.(id)]).filter(([,info])=>info);
+    const key=JSON.stringify([CUR.st,CUR.off,CUR.exploration,found,bounds,regionData.map(([id])=>id)]);
+    if(key!==groundKey||!ground||!fogC||art.ready&&art.revision!==artRevision){
+      groundKey=key;knowledge=chartKnowledge();buildGround();buildFog();
+    }
+    buildMarks(story, player); setTrackedTarget(tracked?.target,tracked?.label);
   }
 
   function resize() {
@@ -646,10 +691,9 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
   function centre() { reset(); if(!found.over&&!found.river&&!found.city&&!found.wet&&!found.emb){view.x=0;view.y=1;view.z=Math.max(3.6,Math.min(15,innerHeight/49,innerWidth/57));} const m = marks.find(m => m.id === 'me'); if (m && Math.hypot(m.x, m.y) > 20) { view.x = m.x; view.y = m.y; } }
   function centreOnMe() { const m = marks.find(m => m.id === 'me'); if (m) { view.x = m.x; view.y = m.y; } }
   function focus(id) {
-    const p = id === 'wetroad' ? REGION[5].at : id === 'embankment' ? REGION[6].at : (PLACES[id]?.p || REGION[0].at);
-    view.x = p[0]; view.y = p[1]; view.z = Math.max(view.z, id === 'station' ? 12.5 : 10.5);
-    const hitM = marks.find(m => m.id === id);
-    if (hitM) { sel = hitM.id; on.select?.(hitM); }
+    const hitM = marks.find(m => m.id === id); if(!hitM)return;
+    view.x = hitM.x; view.y = hitM.y; view.z = Math.max(view.z, id === 'station' ? 12.5 : 10.5);
+    sel = hitM.id; on.select?.(hitM);
   }
   function toggle(name) { layers[name] = !layers[name]; layerOld = layers.old; layerField = layers.field; return layers[name]; }
   const hit = e => [...marks].reverse().find(m => m.box && e.clientX >= m.box[0] && e.clientX <= m.box[0] + m.box[2] && e.clientY >= m.box[1] && e.clientY <= m.box[1] + m.box[3]);

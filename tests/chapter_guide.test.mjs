@@ -1,3 +1,4 @@
+import {completeHqInquiries} from './hq_inquiries_fixture.mjs';
 import { traceAction, traceSignal, erinaReaction } from '../src/station/story/chapter.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,10 +49,7 @@ test('HQ reply outside the tower points back to the relay until transmitted, inc
 
 test('save labels reflect pet care and local radio progress even once numbered objectives are complete', () => {
   let s = report();
-  s.reply('hq_missing', 'copy', true);
-  s.tick(2);
-  s.tick(8);
-  s.S.msgs.find(m => m.id === 'hq_missing_copy').read = true;
+  completeHqInquiries(s);
   for (const k of ['barking', 'bimoOut', 'bimoScoutDemo', 'bimoOutside', 'logbookReviewed', 'shuMet',
     'wtower', 'wtch', 'survey', 'relayChecked', 'mapSeen', 'beyond', 'cityRecorded', 'encounter',
     'escaped', 'cityCall', 'fieldReport']) s.flag(k);

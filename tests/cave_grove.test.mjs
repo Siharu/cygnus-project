@@ -50,7 +50,7 @@ test('grove geometry has dimensional gills, petals, rooted stems, moss and texel
  const parent=new T.Group(),g=buildCaveGrove(T,parent);
  assert.ok(parent.children.includes(g.group));
  assert.equal(g.stats.plants,groveSites().length);
- assert.ok(g.stats.triangles>140000&&g.stats.triangles<190000,g.stats.triangles);
+ assert.ok(g.stats.triangles>85000&&g.stats.triangles<115000,g.stats.triangles);
  assert.equal(g.stats.draws,7);
  assert.ok(g.group.children.every(o=>o.isMesh&&!o.isSprite&&!o.isLight));
  for(const mesh of g.group.children){

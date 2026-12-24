@@ -26,6 +26,7 @@
 //   the game's own player material is passed as `pmat` so Shu gets the same night / interior tint
 
 import { loadShuFrames } from './companion_assets.js';
+import {nativePetHead} from '../../src/station/interaction_contact.js';
 import { createBrainDriver } from './brain_driver.js';
 import { PERSONALITIES } from './brain.js';
 import { separate, moveAlong } from './nav.js';
@@ -94,7 +95,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
   let idleT = 0, placed = false, zone = null, appear = 0;
   let blockedT = 0, stuckT = 0, detour = null, detourSign = 1;
   let faceRight = true, swingSeen = false, startleX = 0, startleZ = 0, pounceX = 0, pounceZ = 0;
-  let curFrame = null;
+  let curFrame = null, carryCrop = null, paired = false;
   const driver = createBrainDriver({ kind: 'shu', radius: RADIUS, maxSpeed: MAX_SPEED, rnd });
 
   const row = r => frames.row[r];
@@ -199,11 +200,76 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     return { a: best, t: 0.55 };
   }
 
+  // The native crouched body (row 6, fourth frame) is a low, horizontal
+  // silhouette with tucked paws. Crop only transparent margins; never stretch
+  // a standing cat into a carry pose. Main's rig draws this between support arms.
+  function carryArt() {
+    if (carryCrop) return carryCrop;
+    const image = row(6)?.[3]?.tex?.image;
+    if (!image) return null;
+    const w=image.width,h=image.height;
+    const source=document.createElement('canvas');source.width=w;source.height=h;
+    const sourceCtx=source.getContext('2d',{willReadFrequently:true});
+    sourceCtx.drawImage(image,0,0);
+    const data=sourceCtx.getImageData(0,0,w,h).data;
+    let x0=w,x1=-1,y0=h,y1=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]>12){
+      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    }
+    if(x1<x0)return null;
+    const crop=document.createElement('canvas');crop.width=x1-x0+1;crop.height=y1-y0+1;
+    const g=crop.getContext('2d');g.imageSmoothingEnabled=false;
+    g.drawImage(source,x0,y0,crop.width,crop.height,0,0,crop.width,crop.height);
+    const tex=new T.CanvasTexture(crop);tex.magFilter=tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;
+    carryCrop={image:crop,tex,width:crop.width/PPU,height:crop.height/PPU,groundFrameY:(row(6)[3].by-h/2)/PPU,planeOffsetY:(h/2-(y0+y1+1)/2)/PPU};
+    return carryCrop;
+  }
+
+  function finishPair(ctx,t,dt) {
+    const q=ctx.pairContact;
+    paired=true;
+    // Feet and the AI position remain at the valid original floor contact. The
+    // carried cat belongs to Drifter's posed texture until put down; navigation
+    // never advances underneath the carrying animation.
+    c.x=q.ground.x;c.z=q.ground.z;
+    sp=0;running=false;detour=null;blockedT=stuckT=0;
+    mode='paired';act=q.airborne?'carried':'brace';appear=1;
+    if(q.composited){
+      mesh.visible=sh.visible=castSh.visible=false;if(rig)rig.hide();
+      return;
+    }
+    if(q.airborne){
+      const art=carryArt(),K=ctx.scale||1;
+      if(art){
+        mesh.visible=true;curFrame=null;mat.map=art.tex;
+        if(pmat){mat.emissive.copy(pmat.emissive);mat.emissiveIntensity=pmat.emissiveIntensity;mat.color.copy(pmat.color);}
+        mesh.scale.set((q.mirror?-1:1)*art.width*K,art.height*K,1);
+        mesh.quaternion.copy(ctx.quat);mesh.position.set(q.world.x,q.world.y,q.world.z);
+        castSh.visible=false;sh.visible=q.weight<.85;
+        sh.position.set(c.x,q.ground.y+.035,c.z);sh.scale.set(1.15*K,.62*K,1);
+        sh.material.opacity=.82*(ctx.shade??1)*(1-q.weight);
+        return;
+      }
+    }
+    finish(ctx,t,dt,0,1,{f:row(6)[3],mirror:!!q.mirror});
+  }
+
   function update(t, dt, ctx) {
     dt = Math.min(dt, 0.05);
     if (!(dt > 0)) return;
     const P = ctx.P;
     if (!placed || ctx.zone !== zone) { zone = ctx.zone; place(ctx); }
+    if(ctx.pairContact){finishPair(ctx,t,dt);return;}
+    if(paired){paired=false;viewDir=dir=dirOf((ctx.drifter||P).x-c.x,(ctx.drifter||P).z-c.z);setAct('sit');appear=1;idleT=0;}
+    // Genuine contact stroke freezes the companion's ground footprint while
+    // Drifter's reaching fingers follow the head. AI resumes on release.
+    if(ctx.petContact && !rig){
+      sp=0;running=false;detour=null;appear=1;mode='act';act='purr';
+      viewDir=dir=dirOf((ctx.drifter||P).x-c.x,(ctx.drifter||P).z-c.z);
+      actT+=dt;const R=row(8);
+      return finish(ctx,t,dt,0,1,{f:R[0],mirror:viewDir>=5});
+    }
+
     if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: hx, z: hz }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
@@ -447,7 +513,8 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     mesh: rig ? rig.root : mesh,
     sh,
     castSh: rig ? rig.castG : castSh,
-    pet, feed:driver.onFeed,
+    pet, feed:driver.onFeed, carryArt,
+    petSocket(P){const facing=dirOf(P.x-c.x,P.z-c.z);return nativePetHead(row(8)[0],1/PPU,facing>=5);},
     rig,
     hide() { mesh.visible = sh.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },

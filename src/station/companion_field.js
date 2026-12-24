@@ -24,7 +24,7 @@ export function sampleTrail(run,dog,enemy,objects,tracks,person) {
   if (close(person,10)) run.human=true;
   if (tracks.some(q=>close(q,5))) run.blood=true;
   if (!run.find) run.find=objects.find(q=>q.t==='c' && close(q,5));
-  if (!run.route) run.route=objects.find(q=>['f','d','b'].includes(q.t) && close(q,6));
+  if (!run.route) run.route=objects.find(q=>!q.hiddenPassage && ['f','d','b'].includes(q.t) && close(q,6));
 }
 
 export function scoutReport(r) {

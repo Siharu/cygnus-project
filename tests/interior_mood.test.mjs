@@ -244,7 +244,9 @@ test('a new moon gives less doorway light than a half moon', () => {
 });
 
 test('cottage shafts follow window exposure and fade in rain', () => {
-  const win = getInteriorEnv(9, 'cottage').windows[0];
+  // Cottage is station map 0, interior room 9. Map 9 is now an actual outdoor map.
+  const win = getInteriorEnv(0, 'cottage').windows[0];
+  assert.equal(getInteriorEnv(9, 'cottage'), null);
   const opacity = (hour, weather) => computeWindowLight(makeEnv(hour, weather), win, 10).shaftOpacity;
   const morning = opacity(7, 'clear');
   assert.ok(morning > 0.015);

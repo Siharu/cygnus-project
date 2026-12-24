@@ -1,3 +1,4 @@
+import {completeHqInquiries} from './hq_inquiries_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStory,migrate} from '../src/station/story/core.js';
@@ -11,8 +12,7 @@ function stationComplete(){
  const s=createStory();s.flag('chapterOne');s.flag('arrived');
  for(const a of ['control','equipment','briefing','cottage'])s.search(a);
  s.transmit(s.draft({type:'station'}).id,true);s.tick(2);s.tick(4);
- s.reply('hq_missing','copy',true);s.tick(2);s.tick(8);
- s.S.msgs.find(m=>m.id==='hq_missing_copy').read=true;
+ completeHqInquiries(s);
  for(const k of ['barking','bimoOut','bimoScoutDemo','bimoOutside','logbookReviewed','shuMet','wtower','wtch','survey','relayChecked','mapSeen'])s.flag(k);
  return s;
 }
@@ -58,12 +58,48 @@ test('existing city saves retain return rope and remove stale ridge marker',()=>
  s.flag('sighted');
  assert.equal(guide(s.S,city).target.figure,true);
 });
-test('city presence outranks missing legacy station flags, including a pursuit',()=>{
+test('early city arrival routes back to actual missing station work, but preserves a witnessed pursuit',()=>{
  const s=createStory();s.flag('chapterOne');
- assert.equal(guide(s.S,city).title,'Search the city');
+ assert.equal(guide(s.S,city).title,'Find the four operators');
+ assert.equal(guide(s.S,city).target.map,0);
  s.flag('encounter');s.flag('chase');
  assert.equal(guide(s.S,city).title,'Survive');
  assert.equal(guide(s.S,city).target.treeLine,true);
  s.flag('treeLine');
  assert.equal(guide(s.S,city).target.door,true);
+});
+test('old non-chapter save is not granted a visible rope merely for reaching the overlook',()=>{
+ const s=createStory();
+ s.S.player={map:3,room:-1,x:2000,z:2005};s.S.flags.mapSeen=true;s.S.done['OP-09']=1;
+ assert.equal(s.S.flags.chapterOne,undefined);
+ observeSkyline(s,false);
+ assert.equal(cliffRopeState(s.S,cliff).installed,false);
+ assert.match(travelBlock(s.S,3,2),/rope/);
+ assert.equal(useCliffAnchor(s,cliff),'plan-search');
+ assert.equal(useShedRope(s,shed),'collected');
+ assert.match(travelBlock(s.S,3,2),/rope/);
+ assert.equal(useCliffAnchor(s,cliff),'tied');
+ assert.equal(travelBlock(s.S,3,2),undefined);
+ const oldCity=createStory();oldCity.S.player={map:2,room:-1,x:0,z:708};
+ assert.equal(cliffRopeState(oldCity.S,city).installed,true);
+ assert.equal(travelBlock(oldCity.S,2,3),undefined);
+});
+
+test('legacy rope recovery targets the shed entrance until actually inside the shed',()=>{
+ const s=createStory();
+ // A legitimate older save with all station tasks complete and the ridge reached.
+ s.S.flags.sentRegion=true;
+ s.S.flags.mapSeen=true;
+ for(let n=0;n<=9;n++)s.S.done['OP-'+String(n).padStart(2,'0')]=1;
+ assert.equal(s.S.flags.chapterOne,undefined);
+ assert.equal(useCliffAnchor(s,cliff),'plan-search');
+ const outside={map:0,room:-1,x:0,z:7};
+ const tower={map:0,room:2,x:300,z:300};
+ const exterior={map:0,room:-1,x:2.15,z:-11.95};
+ assert.deepEqual(guide(s.S,outside).target,exterior);
+ assert.deepEqual(guide(s.S,tower).target,exterior);
+ assert.deepEqual(guide(s.S,cliff).target,exterior);
+ assert.deepEqual(guide(s.S,shed).target,{map:0,room:9,building:'shed',prop:'Climbing rope'});
+ assert.equal(useShedRope(s,shed),'collected');
+ assert.equal(guide(s.S,outside).target.cliffRope,true);
 });

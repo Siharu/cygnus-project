@@ -1,3 +1,4 @@
+import {hqHandoverState} from './core.js';
 import { prepareThoughtDraft, setThoughtDraftView, submitThoughtDraft } from './thinkthunk_state.js';
 import { recordRouteCaution } from './field_observations.js';
 // First assignment. The terminal saves each outgoing report in the regular outbox.
@@ -24,12 +25,24 @@ const reports = {
   ]
 };
 
-// The operator answers the question the player actually pursued on the first call.
+// Follow up only details actually heard during the opening call.
 const followUp = {
   who: 'I tried Erina’s desk again. It’s ringing in an empty room, isn’t it?',
   when: 'I checked that time again. Three hours and twelve minutes before your scheduled arrival. No call after that.',
   what: 'Our end still shows normal traffic. It looked just like this when they told us they were waiting for you.'
 };
+
+// Pure semantic readiness: numbered objective cache is never the encounter gate.
+// A witnessed encounter is already in progress; preserve that save even if it
+// predates some of the station checklist. A city visit alone is not evidence
+// that the assignment was completed.
+export function cityMissionReady(S){
+  const f=S.flags;
+  return !!(f.sighted||f.figureApproach||f.encounter||f.escaped||f.cityCall||f.signalTraced||
+    (f.stationReport&&f.barking&&f.bimoOut&&f.bimoScoutDemo&&f.bimoOutside&&f.shuMet&&
+     f.wtower&&f.wtch&&f.survey&&f.relayChecked&&f.mapSeen&&
+     (!f.chapterExpanded||f.perimeterTracksObserved)));
+}
 
 export function chapterDoor(f, id) {
   if (!f.chapterOne || id === 'cottage') return;
@@ -57,7 +70,10 @@ function assessmentReply(a) {
 function callLines(key, context, prior = {}, assessment) {
   const lines = reports[key].slice(2).map(line=>[...line]);
   if (key === 'survey') {
-    const shared=context.legacyAcknowledged?'Two sets of tracks. That still leaves two people unaccounted for.':context.tracks===false?'Mud at the ladder and binoculars trained on the ridge. We don’t know who left.':lines[0][1], extra=followUp[context.question];
+    const questions=Array.isArray(context.questions)?context.questions:[context.question];
+    const heard=questions.filter(k=>Object.hasOwn(followUp,k));
+    const extra=heard.length===3?'Erina’s desk is still ringing out. No contact since the call three hours and twelve minutes before your scheduled arrival. Our end still shows normal traffic.':heard.map(k=>followUp[k]).join(' ');
+    const shared=context.legacyAcknowledged?'Two sets of tracks. That still leaves two people unaccounted for.':context.tracks===false?'Mud at the ladder and binoculars trained on the ridge. We don’t know who left.':lines[0][1];
     if(context.legacyAcknowledged)lines[0]=['WNCORE HQ',shared];
     if(extra) lines[0]=['WNCORE HQ',context.legacyAcknowledged?extra:extra+' '+shared];
     if(assessment){lines[0][1]+=assessmentReply(assessment);lines[1]=['WNCORE HQ',context.relayPrechecked?'Keep the relay online. We have your diagnostic reading, and still need your field survey.':'Run diagnostics and keep the relay online. We still need your field survey. Keep us updated on the missing crew.'];if(context.relayPrechecked)lines[2]=['Drifter','The traffic is passing. I’ll keep the relay running.'];}
@@ -98,7 +114,11 @@ function callLines(key, context, prior = {}, assessment) {
 
 export function chapterTerminal(story, api, mark, radio, presentThought) {
   const { flags:f, msgs } = story.S;
-  const key = f.wtower && f.wtch && (!f.chapterExpanded||f.perimeterTracksObserved) && !f.survey ? 'survey' : f.escaped && !f.cityCall ? 'cityCall' : null;
+  // Debrief a completed city encounter first, including an older save that
+  // lacked a perimeter report. Never steal the terminal with an obsolete
+  // station-stage call after the city debrief.
+  const key = f.escaped && !f.cityCall ? 'cityCall' :
+    !f.cityCall && f.wtower && f.wtch && (!f.chapterExpanded||f.perimeterTracksObserved) && !f.survey ? 'survey' : null;
   if (!key) return false;
   const [title, report] = reports[key];
   const msg = msgs.find(m => m.type === key);
@@ -106,7 +126,7 @@ export function chapterTerminal(story, api, mark, radio, presentThought) {
   // calls keep their cursor length; never infer HQ knowledge from unsent drafts.
   const baseReported = key === 'cityCall' && (msg ? msg.attach?.includes('army-base-sighting') : f.baseSeen);
   const context = msg?.callContext || {
-    question: msgs.find(m => m.id === 'hq_missing')?.answered,
+    questions: hqHandoverState(story.S).asked,
     treeLine: !!f.treeLine, base: !!baseReported, streetDark: !!f.streetDark,
     dog: !!f.bimoOut, cat: !!f.shuMet,
     tracks:!!(f.perimeterTracksObserved||(!f.chapterExpanded&&f.wtower)),
@@ -144,7 +164,7 @@ export function chapterTerminal(story, api, mark, radio, presentThought) {
       onChange(view){ if(setThoughtDraftView(story.S,draft,view)){mark();return true;}return false; },
       onConfirm(){
         const f=story.S.flags;
-        if(f[key] || (key==='survey' ? !(f.wtower&&f.wtch) : !f.escaped))return false;
+        if(f[key] || (key==='survey' ? !(f.wtower&&f.wtch&&(!f.chapterExpanded||f.perimeterTracksObserved)) : !f.escaped))return false;
         if(!submitThoughtDraft(story,draft))return false;
         mark();return true;
       }
@@ -157,7 +177,15 @@ export function chapterTerminal(story, api, mark, radio, presentThought) {
       story.transmit(draft.id,true);
       mark();
     });
-  } else if (!f[key+'Sent']) api.toast('Transmitting…');
+  } else if (!f[key+'Sent']) {
+    // An interrupted draft is still the same report. Do not generate a new
+    // draft or leave a permanent "Transmitting…" toast with no timer.
+    if(['Draft','Queued','Failed'].includes(msg.state)){
+      const resume=()=>{story.transmit(msg.id,true);mark();};
+      if(api.prompt)api.prompt(title,'Resume the existing report to WNCORE.','Transmit',resume);
+      else resume();
+    }else api.toast('Transmitting…');
+  }
   else {
     // For older pending calls reconstruct only knowledge available before the
     // saved transmission, and preserve any already acknowledged line count.

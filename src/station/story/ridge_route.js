@@ -2,7 +2,13 @@
 // of the cause of the island's geography. Only real interaction earns it.
 export const EAST_ROAD={x:34,z:16.4};
 export function isEastRoadInspection(q){
- return q?.n==='Road blockade'&&Number.isFinite(q.x)&&Number.isFinite(q.z)&&Math.hypot(q.x-EAST_ROAD.x,q.z-EAST_ROAD.z)<.8;
+ if(q?.n!=='Road blockade'||!Number.isFinite(q.x)||!Number.isFinite(q.z))return false;
+ // Authored contact remains at the obstruction; the usable marker is now on
+ // clear asphalt. Legacy authored points can still be recognized.
+ if(q.barrierSide!==undefined)return q.barrierSide==='east'&&Number.isFinite(q.contact?.x)&&Number.isFinite(q.contact?.z)&&
+   Math.hypot(q.contact.x-EAST_ROAD.x,q.contact.z-EAST_ROAD.z)<.8&&
+   Math.hypot(q.x-q.contact.x,q.z-q.contact.z)<=5.7;
+ return Math.hypot(q.x-EAST_ROAD.x,q.z-EAST_ROAD.z)<.8;
 }
 export function verifyRidgeRoad(story,point,{map,room,dev}={}){
  const f=story.S.flags;

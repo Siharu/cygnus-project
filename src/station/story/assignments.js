@@ -1,5 +1,6 @@
 import {initialMealStatus} from './companion_meals.js';
-import {cliffRopeState} from './cliff_rope.js';
+import {cityMissionReady} from './chapter.js';
+import {cliffRopeState,cityReached} from './cliff_rope.js';
 import {DW_X,DW_Z,DW_LANDMARKS} from '../deepwood_layout.js';
 // Assignment tracking is separate from progression: these entries describe
 // known work and select navigable guides; selecting one never grants access,
@@ -7,7 +8,7 @@ import {DW_X,DW_Z,DW_LANDMARKS} from '../deepwood_layout.js';
 const spot = (x,z,room=-1) => ({map:0,room,x,z});
 const COTTAGE = spot(16.65,1.85);
 const RECORDS = spot(-3.45,-.65,0);
-const SILVAN_ROUTE = {map:1,room:-1}, WEST_BARRIER=spot(-32,16.4), EAST_BARRIER=spot(34,16.4);
+const SILVAN_ROUTE = {map:1,room:-1}, WEST_BARRIER={...spot(-32,16.4),barrierSide:'west'}, EAST_BARRIER={...spot(34,16.4),barrierSide:'east'};
 const step = (title,text,target=null,count=null) => ({title,text,target,count});
 
 const row = (id,title,text,status,next,trackable=true) => ({
@@ -26,7 +27,7 @@ function needsUrgentRoute(S,where) {
   // A pinned optional destination cannot divert someone during the pursuit or
   // reveal an escape route before the story makes it available.
   const localPending=f.cityCall&&!f.signalTraced&&S.msgs?.some(m=>m.id==='erina'||m.id==='erina_where');
-  return !!(f.encounter&&!f.escaped || f.escaped&&!f.cityCall || localPending || (where.map===2&&f.sighted&&!f.encounter));
+  return !!((cityReached(S,where)&&!cityMissionReady(S)) || f.encounter&&!f.escaped || f.escaped&&!f.cityCall || localPending || (where.map===2&&f.sighted&&!f.encounter));
 }
 
 function build(S,where,current) {

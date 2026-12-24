@@ -49,6 +49,14 @@
   padding:clamp(10px,2vw,18px);
   scrollbar-width:thin;
 }
+/* A programmatically focused, frameless inspection dialog is not a big
+ * interactive button. Keep keyboard focus on its content, not a native
+ * browser rectangle around the entire scene; real buttons retain outlines. */
+#sui.s-inspect main.inspect-surface:focus{outline:none}
+#sui.s-inspect main.inspect-surface:focus-visible .inspect-text h4{
+  border-bottom-color:#81603b;
+  box-shadow:0 1px 0 #a6804e66;
+}
 #sui.s-inspect .inspect-detail{
   display:grid;grid-template-columns:minmax(0,1fr);gap:16px;
   border:0;margin:0;padding:4px 3px 6px;
@@ -180,3 +188,97 @@
 .book-assessment h5,.book-assignments h5,.book-assignments p{margin:.25em 0;}
 .book-assignment small,.book-assessment small{font-size:.8em;}
 .book-assignments .assignment-entry button{max-width:100%;white-space:normal;margin-top:.35em;}
+
+/* Keep the action visible on compact and zoomed displays. Scroll the paper
+ * itself when necessary, not a half-clipped Continue button below the fold. */
+#sui.s-inspect main.inspect-surface{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+#sui.s-inspect .inspect-detail{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;align-content:start;scrollbar-width:thin;scrollbar-color:#987c59 transparent;overscroll-behavior:contain}
+#sui.s-inspect .inspect-actions{flex:0 0 auto;margin-top:5px}
+@media(max-height:500px){
+ #sui.s-inspect main.inspect-surface{padding:7px}
+ #sui.s-inspect .inspect-detail{margin-top:0;padding:3px 6px 6px}
+ #sui.s-inspect .inspect-text{min-height:0;padding:28px 28px 23px}
+ #sui.s-inspect .inspect-text h4{margin-bottom:8px;padding-bottom:6px}
+ #sui.s-inspect .specimen-note{font-size:calc(19px * var(--text,1));line-height:1.22}
+ #sui.s-inspect .inspect-actions{padding:3px 0 0;margin:3px 0 0}
+}
+
+/* Field observation: a quiet caption, not a prop lifted in front of the
+ * player. Keep the center of the scene visible at every viewport. The
+ * author-provided description remains intact; the record action is explicit. */
+#sui.s-inspect:not(.s-log):not(.s-map):has(.scene-observation){
+  top:auto;bottom:max(12px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  width:min(600px,calc(100vw - 24px));
+  max-height:min(46dvh,280px);
+}
+#sui.s-inspect .scene-observation{
+  padding:12px 18px 7px;
+  color:#eee8d9;
+  background:linear-gradient(0deg,#070b10d9,#070b10b8 75%,#070b1000);
+  text-shadow:0 2px 3px #000,0 0 3px #000;
+}
+#sui.s-inspect .scene-observation .inspect-detail{
+  width:100%;max-width:none;box-sizing:border-box;
+  align-content:start;margin:0;padding:1px 3px 3px;
+  scrollbar-width:thin;scrollbar-color:#857b61 transparent;
+}
+#sui.s-inspect .scene-observation .observation-copy{min-width:0}
+#sui.s-inspect .scene-observation h4{
+  font:calc(10px * var(--text,1))/1.4 Silk,monospace;
+  letter-spacing:.09em;text-transform:uppercase;
+  margin:0 0 5px;color:#e0b879;
+}
+#sui.s-inspect .scene-observation .specimen-note{
+  font:calc(15px * var(--text,1))/1.36 Pix,monospace;
+  color:#f4ecdc;margin:0;white-space:pre-line;
+  overflow-wrap:anywhere;
+}
+#sui.s-inspect .scene-observation .inspect-detail.read-only+.inspect-actions{
+  justify-content:flex-end;gap:14px;margin:3px 0 0;padding:0;
+}
+#sui.s-inspect .scene-observation button{
+  border:0;border-bottom:1px solid transparent;
+  background:none;box-shadow:none;border-radius:0;
+  min-height:44px;min-width:44px;padding:6px 10px;
+  font:calc(13px * var(--text,1))/1.25 Pix,monospace;
+  color:#d5caba;text-shadow:0 2px 3px #000;
+}
+#sui.s-inspect .scene-observation button.primary{color:#efce92;border-bottom-color:#a88b545c}
+#sui.s-inspect .scene-observation button:hover:not(:disabled){color:#fff3d0;border-bottom-color:#c9ac6b}
+#sui.s-inspect .scene-observation button:focus-visible{outline:1px solid #e0bc7e;outline-offset:-3px}
+#sui.s-inspect .scene-observation:focus-visible h4{color:#ffdd9c;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:500px){
+  #sui.s-inspect:not(.s-log):not(.s-map):has(.scene-observation){width:calc(100vw - 16px);max-height:min(52dvh,330px)}
+  #sui.s-inspect .scene-observation{padding:8px 9px 5px}
+  #sui.s-inspect .scene-observation .inspect-actions{gap:4px}
+  #sui.s-inspect .scene-observation button{padding:5px 8px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #sui.s-inspect:not(.s-log):not(.s-map):has(.scene-observation){max-height:55dvh;bottom:max(5px,env(safe-area-inset-bottom))}
+  #sui.s-inspect .scene-observation{padding-top:7px;padding-bottom:2px}
+}
+
+/* Real physical item art can be inspected closely; the adjacent description
+ * is plain field copy, not another artificial parchment. Actual document
+ * mode above keeps the original painted sheet and its reading treatment. */
+#sui.s-inspect .item-view .inspect-slip{
+  filter:none;transform:none;
+}
+#sui.s-inspect .item-view .inspect-text{
+  min-height:0;padding:15px 16px 12px;
+  border:0;border-image:none;
+  background:linear-gradient(90deg,#080d13b8,#080d1388 85%,transparent);
+  color:#f0e8d4;text-shadow:0 2px 3px #000;
+}
+#sui.s-inspect .item-view .specimen-kind{color:#e0b879}
+#sui.s-inspect .item-view .inspect-text h4{
+  color:#f0e8d4;font:calc(12px * var(--text,1))/1.35 Silk,monospace;
+  border-bottom:1px solid #c8a66b55;margin-bottom:8px;padding-bottom:5px;
+}
+#sui.s-inspect .item-view .specimen-note{
+  color:#f0e8d4;font:calc(15px * var(--text,1))/1.36 Pix,monospace;
+  overflow-wrap:anywhere;
+}
+#sui.s-inspect .item-view .specimen-data,#sui.s-inspect .item-view .specimen-stow{color:#e0c99e}
+#sui.s-inspect .item-view .specimen-data dd{color:#f0e8d4}

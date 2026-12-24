@@ -5,13 +5,15 @@ import { readFileSync } from 'node:fs';
 
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
-const contentUrl = url(read('content.js'));
-const coreUrl = url(read('core.js').replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(contentUrl)));
+const contentUrl = url(read('content.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)));
+const coreUrl = url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(contentUrl)));
 const controlsUrl = url(read('controls.js').replace("'./core.js'", JSON.stringify(coreUrl)));
 const settingsUiUrl = url(
   read('settings_ui.js')
     .replace("'./core.js'", JSON.stringify(coreUrl))
     .replace("'./controls.js'", JSON.stringify(controlsUrl))
+    .replace("'./dev_areas.js'",JSON.stringify(new URL('../src/station/story/dev_areas.js',import.meta.url).href))
+    .replace("'./dev_session.js'",JSON.stringify(new URL('../src/station/story/dev_session.js',import.meta.url).href))
 );
 
 const core = await import(coreUrl);
@@ -274,4 +276,38 @@ test('isometric world zoom is independent of text/HUD and is clamped and migrate
  assert.equal(settings.worldZoom,1.35);
  sui.applySettingAction(settings,'reset',{confirmReset:true});
  assert.equal(settings.worldZoom,1);
+});
+
+test('combat cue contrast is opt-in, validates and persists, independently of reduced effects',ctx=>{
+ globalThis.document={documentElement:{}};ctx.after(()=>{delete globalThis.document;});
+ const s=core.cloneSettings();
+ assert.equal(s.combatCueContrast,false);
+ assert.equal(core.cloneSettings({combatCueContrast:'true'}).combatCueContrast,false);
+ assert.equal(core.migrate({...core.fresh(),settings:{}}).settings.combatCueContrast,false);
+ assert.match(sui.renderDisplaySection(s),/data-set-act="toggle:combatCueContrast" class="" aria-pressed="false">High-contrast combat cues: off/);
+ assert.equal(sui.applySettingAction(s,'toggle:combatCueContrast').changed,true);
+ assert.equal(s.combatCueContrast,true);assert.equal(s.calm,false);
+ core.applyCalmPreset(s,true);
+ assert.equal(s.combatCueContrast,true);
+ const restored=core.cloneSettings(JSON.parse(JSON.stringify(s)));
+ assert.equal(restored.combatCueContrast,true);
+ assert.match(sui.renderDisplaySection(restored),/data-set-act="toggle:combatCueContrast" class="on" aria-pressed="true">High-contrast combat cues: on/);
+ sui.applySettingAction(restored,'preset:Low');assert.equal(restored.combatCueContrast,true);
+ sui.applySettingAction(restored,'reset',{confirmReset:true});assert.equal(restored.combatCueContrast,false);
+});
+
+test('combat stamina display defaults hidden, persists independently and resets',ctx=>{
+ globalThis.document={documentElement:{}};ctx.after(()=>{delete globalThis.document;});
+ const s=core.cloneSettings();
+ assert.equal(s.showCombatStamina,false);
+ assert.equal(core.cloneSettings({showCombatStamina:1}).showCombatStamina,false);
+ assert.match(sui.renderDisplaySection(s),/data-set-act="toggle:showCombatStamina" class="" aria-pressed="false">Show stamina: off/);
+ sui.applySettingAction(s,'toggle:showCombatStamina');
+ assert.equal(s.showCombatStamina,true);assert.equal(s.combatCueContrast,false);
+ core.applyCalmPreset(s,true);
+ assert.equal(s.showCombatStamina,true);
+ const restored=core.migrate({...core.fresh(),settings:JSON.parse(JSON.stringify(s))}).settings;
+ assert.equal(restored.showCombatStamina,true);
+ assert.match(sui.renderDisplaySection(restored),/data-set-act="toggle:showCombatStamina" class="on" aria-pressed="true">Show stamina: on/);
+ sui.applySettingAction(restored,'reset',{confirmReset:true});assert.equal(restored.showCombatStamina,false);
 });

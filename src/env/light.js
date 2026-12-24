@@ -13,6 +13,7 @@ import { moisture } from './moisture.js';
 import { getMapEnv } from './maps_env.js';
 import { shaftAim, shaftAimOrtho } from '../station/atmos_fx.js';
 import {updateCityRoadOcclusion} from '../station/city_light_occlusion.js';
+import {SECRET_MAP} from '../station/secret_access.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -49,10 +50,10 @@ export const CLEAR_SKY_CLOUD_FLOOR = 0.14;
 // The experimental landscape alone receives extra colour accents. Physical
 // key strength/geometry, weather response and cloud shadows remain shared.
 export const experimentDayGrade = map => map === 6 || map === 7;
-// Deepwood's painted world materials already respond to the actual sun,
+// Deepwood and the experimental clearing's painted materials respond to the actual sun,
 // moon and skylight. Do not duplicate that with display-space grading.
 // Depth-aware cloud transmission, mist, beams and optical bloom still apply.
-export const sceneOwnsLighting = map => map === 8;
+export const sceneOwnsLighting = map => map === 8 || map === SECRET_MAP;
 export function cloudOpticalDayWeight(env) {
   if (env?.key?.body !== 'sun' || env.events?.length) return 0;
   return smoothstep(.075,.32,env.sun?.dir?.y ?? env.key.dir?.y ?? 0) *

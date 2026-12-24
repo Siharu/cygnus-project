@@ -1,6 +1,8 @@
 // ===== STORY CORE — state, rules and saves. No DOM, no Three.js (tested with node).
+import { normalizeEquippedWeapon } from '../secret_weapon.js';
 import { normalizeSurvival, restoreSurvival } from '../vitals.js';
 import { normalizeContacts } from './contact_review.js';
+import { normalizeExploration } from './chart_exploration.js';
 import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS, SUBJECTS, FORUM, huskText, visibleThreads, onlineOperators } from './content.js';
 
 export const SAVE_VERSION = 4, BUILD = 'act1-2026.11.30';
@@ -79,6 +81,7 @@ export const DEFAULT_SETTINGS = {
   volAmb: 1, volRadio: 1, volSfx: 1, volMusic: .65,
   bright: 1,
   fxRain: true, fxFlash: true, fxGlitch: true, fxSway: true,
+  combatCueContrast: false, showCombatStamina: false,
   envTier: -1, qWeather: 1, qShadows: true, qHalos: true,
   outline: true,
   pauseBlur: true,
@@ -162,9 +165,9 @@ export function reportingStyle(S) {
 export { visibleThreads, onlineOperators };   // defined in content.js (forum.js may only import content.js)
 
 export function fresh() {
-  return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], thinkthunk: {}, contacts: [],
+  return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], exploration: {}, thinkthunk: {}, contacts: [],
     book: { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 },
-    bag: [{ id: 'fieldkit', qty: 1 }], quick: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
+    bag: [{ id: 'fieldkit', qty: 1 }], quick: null, equippedWeapon: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
     companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8, warmth: 1, wetness: 0, cold: false }, taken: [], settings: cloneSettings(),
     time: { day: 0, hour: 7.4 },
     // version 3: last Husk sighting, terminal visits, messages held for the next visit, silence watch, forum unlocks, report keys, named-thread states
@@ -182,13 +185,55 @@ export function ensureV3(s) {
   s.forum = plain(s.forum, { fired: {}, shown: {} }); s.forum.fired = plain(s.forum.fired, {}); s.forum.shown = plain(s.forum.shown, {});
   s.reported = plain(s.reported, {}); s.threads = plain(s.threads, {});
   s.timers = Array.isArray(s.timers) ? s.timers : [];
+  normalizeEquippedWeapon(s);
   return s;
+}
+
+// The opening handover is a question thread, not a single-choice message.
+export const HQ_INQUIRY_KEYS = Object.freeze(['who','when','what']);
+const HQ_INQUIRY_VERSION = 1;
+const hqAdvanced = f => !!(f?.barking || f?.bimoOut || f?.bimoScoutDemo || f?.shuMet || f?.wtower || f?.wtch || f?.survey || f?.cityCall);
+function normalizeHqHandover(S) {
+  const message=S.msgs?.find(m=>m.id==='hq_missing');
+  if(!message || !S.flags?.chapterOne || message.inquiryVersion===HQ_INQUIRY_VERSION)return;
+  message.inquiryVersion=HQ_INQUIRY_VERSION;
+  // Never re-lock a character who already left the original handover.
+  // Do not manufacture answers, notes or a new outgoing transmission.
+  if(hqAdvanced(S.flags)){message.inquiryGrandfathered=true;return;}
+  // A legacy choice is recoverable via its real saved outbox / incoming record.
+  // An early "copy" remains in the log, but must be explicitly acknowledged
+  // after all inquiries. The already-sent message is never transmitted twice.
+  delete message.answered;
+  delete message.inquiryAcknowledged;
+}
+export function hqHandoverState(S) {
+  const msgs=S.msgs||[], message=msgs.find(m=>m.id==='hq_missing');
+  const row=key=>{
+    const outgoing=msgs.find(m=>m.dir==='out'&&m.replyTo==='hq_missing'&&m.replyKey===key);
+    const response=msgs.find(m=>m.dir==='in'&&m.id==='hq_missing_'+key);
+    const label=message?.replies?.find(r=>r[0]===key)?.[1]||MESSAGES.hq_missing.replies.find(r=>r[0]===key)?.[1];
+    const status=outgoing?(response?.read?'read':response?'received':'pending'):'available';
+    return {key,label,outgoing,response,status};
+  };
+  const rows=HQ_INQUIRY_KEYS.map(row), confirmation=row('copy');
+  const answeredCount=rows.filter(r=>r.status==='read').length;
+  // Legacy progression without a complete thread is intentionally preserved,
+  // but never implies that three unasked questions have been answered.
+  const grandfathered=!!message?.inquiryGrandfathered || (!!message&&message.inquiryVersion!==HQ_INQUIRY_VERSION&&hqAdvanced(S.flags));
+  const acknowledged=!!message?.inquiryAcknowledged;
+  const ready=answeredCount===rows.length;
+  const complete=grandfathered || (ready&&acknowledged&&confirmation.status==='read');
+  const pending=complete?null:(rows.find(r=>r.status==='pending'||r.status==='received')
+    || (acknowledged?confirmation:null));
+  const asked=rows.filter(r=>r.status==='read').sort((a,b)=>msgs.indexOf(a.outgoing)-msgs.indexOf(b.outgoing)).map(r=>r.key);
+  return {message,rows,confirmation,answeredCount,ready,acknowledged,grandfathered,complete,pending,asked};
 }
 
 // version 4: exposure vitals (warmth=1, wetness=0, cold=false defaults for v1-v3 saves; strips transient cue timers).
 export function ensureV4(s) {
   s.thinkthunk = plain(s.thinkthunk, {});
   s.contacts = normalizeContacts(s.contacts);
+  s.exploration = normalizeExploration(s.exploration,s.places,s.flags);
   const v = s.vit && typeof s.vit === 'object' && !Array.isArray(s.vit) ? s.vit : {};
   const c01 = (x, d) => Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : d;
   const warn = v.warn && typeof v.warn === 'object' && !Array.isArray(v.warn) ? { ...v.warn } : undefined;
@@ -203,6 +248,7 @@ export function ensureV4(s) {
     ...(warn ? { warn } : {}),
     // Optional v4 fields: legacy saves begin at zero rather than inheriting an unknown fasting duration.
     ...(v.survival ? { survival: normalizeSurvival(v.survival) } : {}),
+    ...(Number.isFinite(v.stamina) ? { stamina: c01(v.stamina, 1) } : {}),
     ...(Number.isFinite(v.hp) ? { hp: Math.max(1, Math.min(100, v.hp)) } : {}),
     ...(Number.isFinite(v.hp) && v.hp < 100 &&
       ['Bruised', 'Sprained', 'Injured arm', 'Bleeding', 'Exhausted'].includes(v.wound)
@@ -249,6 +295,14 @@ export function mysteryThreads(id) {
   if (/^(cityCall|wn_city_.*|wn_skyline(?:_known)?|wn_base(?:_known)?|hq_city|hq_region(?:_.*)?)$/.test(key)) return ['m2'];
   return [];
 }
+// Both road blockades share the prop label, but represent distinct locations.
+export function examineRecordId(S,name,location) {
+  const base='ex-'+name;
+  if(!/blockade/i.test(name)||!['block_w','block_e'].includes(location))return base;
+  // Keep the original ID (and any photo/attachment/memo referring to it) on
+  // whichever barrier was recorded before the location-specific keys existed.
+  return S.notes.some(n=>n.id===base&&n.location===location)?base:base+'-'+location;
+}
 export function readableEvidence(S,n) {
   if (!n.id.startsWith('msg-')) return true;
   const id = n.id.slice(4);
@@ -258,8 +312,33 @@ export function mysteryEvidence(S, mystery) {
   return S.notes.filter(n => readableEvidence(S,n) && [...(n.threads || []), ...mysteryThreads(n.id)].includes(mystery));
 }
 
+// Recover an interrupted persisted outbox, without replaying an acknowledged
+// message or manufacturing a missing question, answer or observation.
+function repairChapterPackets(S) {
+  if(!S.flags?.chapterOne)return;
+  const delivered=m=>['Sent','Acknowledged','Replied'].includes(m.state);
+  const inbound=key=>S.msgs.some(m=>m.dir==='in'&&m.id===key)||S.timers.some(t=>t.kind==='in'&&String(t.arg).split('#')[0]===key);
+  const schedule=(kind,arg,delay)=>{if(!S.timers.some(t=>t.kind===kind&&t.arg===arg))S.timers.push({kind,arg,at:S.play+delay});};
+  for(const m of S.msgs){
+    if(m.dir!=='out')continue;
+    const reply=m.type==='reply'&&['hq_missing','erina'].includes(m.replyTo);
+    if(!reply&&!['station','survey','cityCall'].includes(m.type))continue;
+    if(m.state==='Transmitting')schedule('sent',m.id,2);
+    if(!delivered(m))continue;
+    if(m.type==='station')S.flags.stationReport=true;
+    if(['survey','cityCall'].includes(m.type))S.flags[m.type+'Sent']=true;
+    if(reply){
+      const key=m.replyTo+'_'+m.replyKey;
+      if(MESSAGES[key]&&!inbound(key))schedule('in',key+'#'+m.id,.65);
+    }
+  }
+  if(S.flags.stationReport&&!hqAdvanced(S.flags)&&!inbound('hq_missing'))schedule('in','hq_missing',4);
+}
+
 export function createStory(state = fresh(), on = () => {}) {
   let S = ensureV4(ensureV3(state));
+  normalizeHqHandover(S);
+  repairChapterPackets(S);
   const emit = (name, data) => on(name, data);
 
   function sync() {
@@ -382,6 +461,7 @@ export function createStory(state = fresh(), on = () => {}) {
     if (k < 0 || (!force && itemDef(S.bag[k]).locked)) return false;
     if (--S.bag[k].qty <= 0) S.bag.splice(k, 1);
     if (!S.bag.some(i => i.id === S.quick)) S.quick = null;
+    normalizeEquippedWeapon(S);
     emit('bag'); return true;
   }
   function useItem(id) {
@@ -395,12 +475,12 @@ export function createStory(state = fresh(), on = () => {}) {
   // ---------- companions ----------
   function choose(name, atBase) {
     if (!atBase) return { ok: false, why: 'The choice can only change at the base.' };
-    if (name && !('OP-06' in S.done)) return { ok: false, why: 'Not yet. There is more to learn here first.' };
+    if (name && (S.flags.chapterOne?!S.flags.shuMet:!('OP-06' in S.done))) return { ok: false, why: 'Not yet. There is more to learn here first.' };
     if (name === 'Bimo' && S.bimoExp) return { ok: false, why: 'Bimo is out on an expedition.' };
     S.companion = name; S.locked = false; if (name) flag('chosen'); emit('companion'); return { ok: true };
   }
   function sendBimoExpedition(area, durationSec = 45) {
-    if (!('OP-06' in S.done)) return { ok: false, why: 'Not yet. There is more to learn here first.' };
+    if (S.flags.chapterOne?!S.flags.shuMet:!('OP-06' in S.done)) return { ok: false, why: 'Not yet. There is more to learn here first.' };
     if (S.bimoExp) return { ok: false, why: 'Bimo is already out on an expedition.' };
     if (!BIMO_EXP_AREAS.includes(area) || !PLACES[area]) return { ok: false, why: 'Unknown area.' };
     if (S.companion === 'Bimo') S.companion = null;
@@ -456,7 +536,7 @@ export function createStory(state = fresh(), on = () => {}) {
     const key = !S.msgs.some(m => m.id === base) ? base : uid ? base + '#' + uid : null;
     if (!key) return;
     const sentStation=base==='hq_missing'&&S.msgs.find(m=>m.dir==='out'&&m.type==='station');
-    S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false, ...(S.flags.chapterOne&&base==='hq_missing'?{handoverVersion:2,...(sentStation&&Object.hasOwn(sentStation,'shiftFind')?{shiftFind:sentStation.shiftFind}:{})}:{}) });
+    S.msgs.push({ id: key, dir: 'in', from: d.from, kind: d.kind, title: d.title, body: d.body, replies: d.replies || null, event: null, received: S.play, read: false, ...(S.flags.chapterOne&&base==='hq_missing'?{handoverVersion:2,inquiryVersion:HQ_INQUIRY_VERSION,...(sentStation&&Object.hasOwn(sentStation,'shiftFind')?{shiftFind:sentStation.shiftFind}:{})}:{}) });
     record({ id: 'msg-' + key, cat: 'Reports', title: d.title, text: d.body, source: d.from, status: 'reported', disposition: 'sent', threads: mysteryThreads(key) });
     if (base === 'silence_spot') after(SILENCE_ANSWER_SEC, 'noans', key);   // 10.8D: no answer -> "Noted. Waiting."
     if (d.next) after(6, 'in', d.next + '#' + (uid || key));   // a second desk follows on its own (spec 10.3: Ilyas asks Sen, Sen answers)
@@ -477,10 +557,30 @@ export function createStory(state = fresh(), on = () => {}) {
   function flushQueue(connected) { if (connected) for (const m of S.msgs) if (m.state === 'Queued') transmit(m.id, true); }
   function reply(msgId, key, connected) {
     const m = S.msgs.find(m => m.id === msgId), r = m?.replies?.find(r => r[0] === key);
-    if (!r || m.answered) return null;
-    // The terminal can answer directly, without opening the receiver first.
-    if (S.flags.chapterOne) m.read = true;
-    m.answered = key;
+    if (!r) return null;
+    if (msgId==='hq_missing'&&S.flags.chapterOne) {
+      normalizeHqHandover(S);
+      const thread=hqHandoverState(S);
+      if(thread.complete||thread.pending||thread.acknowledged)return null;
+      if(key==='copy'){
+        if(!thread.ready)return null;
+        m.answered='copy';m.inquiryAcknowledged=true;
+        // Old unprogressed save may already contain an early acknowledgment.
+        // Reconfirm it now without duplicating its outgoing/receipt record.
+        if(thread.confirmation.outgoing){
+          m.read=true;
+          const previous=thread.confirmation.outgoing;
+          if(['Draft','Failed','Queued'].includes(previous.state))transmit(previous.id,connected);
+          emit('outbox',previous);return previous;
+        }
+      } else if(!thread.rows.some(row=>row.key===key&&row.status==='available'))return null;
+      m.read=true;
+    }else {
+      if(m.answered)return null;
+      // The terminal can answer directly, without opening the receiver first.
+      if (S.flags.chapterOne) m.read = true;
+      m.answered = key;
+    }
     const d = draft({ type: 'reply', title: 'Reply: ' + m.title, observation: r[1], replyTo: msgId, replyKey: key });
     transmit(d.id, connected); return d;
   }
@@ -580,7 +680,7 @@ export function createStory(state = fresh(), on = () => {}) {
       const t = S.timers[i]; if (t.at > S.play) continue;
       S.timers.splice(i--, 1);
       const m = S.msgs.find(m => m.id === t.arg);
-      if (t.kind === 'sent' && m) onSent(m);
+      if (t.kind === 'sent' && m && m.state==='Transmitting') onSent(m);
       else if (t.kind === 'ack' && m && m.state === 'Sent') m.state = 'Acknowledged';
       else if (t.kind === 'in') {
         receive(t.arg);
@@ -596,7 +696,7 @@ export function createStory(state = fresh(), on = () => {}) {
   }
 
   scheduleForum();
-  return { get S() { return S; }, priorKnowledge:(before,exclude)=>priorReportKnowledge(S,before,exclude), load(s) { S = ensureV4(ensureV3(s)); syncThreads(); sync(); }, book: () => bookState(S), noteSubject, encore, decide, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync, huskReport, track, terminalVisit, hold, style: () => reportingStyle(S), threads: () => S.threads };
+  return { get S() { return S; }, priorKnowledge:(before,exclude)=>priorReportKnowledge(S,before,exclude), load(s) { S = ensureV4(ensureV3(s)); normalizeHqHandover(S); repairChapterPackets(S); syncThreads(); sync(); }, book: () => bookState(S), noteSubject, encore, decide, flag, search, current, record, hypothesis, place, placeState, addItem, removeItem, useItem, itemDef, choose, sendBimoExpedition, completeBimoExpedition, depart, returnToBase, receive, draft, transmit, flushQueue, reply, tick, sync, huskReport, track, terminalVisit, hold, style: () => reportingStyle(S), threads: () => S.threads };
 }
 
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------
@@ -607,13 +707,15 @@ export function migrate(s) {
   // the saved section and coordinates before it reaches the world loader.
   // Room was optional in earlier saves; interiors still restore outside.
   const q = s.player;
-  if (typeof q !== 'object' || !Number.isInteger(q.map) || q.map < 0 || q.map > 8 ||
+  if (typeof q !== 'object' || !Number.isInteger(q.map) || q.map < 0 || q.map > 9 ||
       !Number.isFinite(q.x) || !Number.isFinite(q.z) ||
-      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1))) return null;
+      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || (q.map === 9 && q.room >= 0)) return null;
   const hasId = n => n && typeof n === 'object' && typeof n.id === 'string' && n.id.length > 0;
   if (!s.notes.every(hasId) || !s.msgs.every(hasId)) return null;
   if (s.taken !== undefined && (!Array.isArray(s.taken) || !s.taken.every(k => typeof k === 'string'))) return null;
   const out = { ...fresh(), ...s };
+  // An absent history is a legacy save, not a freshly unexplored chart.
+  out.exploration=normalizeExploration(s.exploration,out.places,out.flags);
   out.flags.searched ||= {};
   out.settings = cloneSettings(s.settings); // older saves lack the newer options
   out.companions = cloneCompanions(s.companions);
@@ -628,6 +730,7 @@ export function migrate(s) {
   };
   const uniq = a => [...new Map(a.map(x => [x.id, x])).values()];
   out.notes = uniq(out.notes); out.msgs = uniq(out.msgs);
+  normalizeHqHandover(out);
   // version 2: every note gains disposition, kind and pages; the save gains the page counter. Nothing is dropped, and old notes are not
   // asked about retroactively (disposition stays null) except those WNCORE already has.
   out.notes = out.notes.map(n => {
@@ -660,6 +763,7 @@ export function createSaves(storage, prefix = 'drifter.') {
   const read = k => { try { const raw = storage.getItem(prefix + k); return raw ? migrate(JSON.parse(raw)) : null; } catch { return null; } };
   const raw = k => { try { return storage.getItem(prefix + k); } catch { return null; } };
   function write(k, state) {
+    if(state?.settings?.dev===true)return false;
     try {
       const text = JSON.stringify(saveSnapshot(state));
       storage.setItem(prefix + 'tmp', text);
@@ -689,6 +793,7 @@ export function parseSaveImport(text) {
     const raw = JSON.parse(text);
     const state = migrate(raw);
     if (!state) return { ok: false, state: null, error: 'That file is not a valid save for this build.' };
+    if(state.settings?.dev===true)return {ok:false,state:null,error:'Developer sandbox files cannot be imported into a normal save.'};
     return { ok: true, state, error: null };
   } catch {
     return { ok: false, state: null, error: 'Could not read JSON from that file.' };

@@ -79,3 +79,24 @@ test('compositor reuses one texture, rebuilds on mutable wind version and skips 
  assert.equal(frame(source,'walking',0,1),a);assert.equal(draws,3);
  assert.equal(frame(source,'climbing',0,0),source);assert.equal(reads,3);
 });
+test('crown shard keeps native hand registration in all carried and attack facings without clipping', async()=>{
+ const {crownShardPixels,CROWN_SHARD_ID}=await import('../src/station/secret_weapon.js');
+ const margin=16,w=66+2*CROWBAR_SIDE_PAD+2*margin,h=98+2*margin;
+ let count=0;
+ for(const [state,file,cols] of [['idle','player_idle.png',6],['walking','player.png',8],['running','player_run.png',8],['swinging','player_swing.png',6]]){
+  const atlas=png(file);
+  for(let dir=0;dir<8;dir++)for(let frame=0;frame<cols;frame++){
+   const src=cell(atlas,dir,frame),pose=crowbarPose(state,dir,frame),a=composeCrowbarPixels(src,66,98,state,dir,frame,null,CROWN_SHARD_ID);
+   const raw=crownShardPixels(w,h,{...pose,x:pose.x+CROWBAR_SIDE_PAD+margin,y:pose.y+margin});
+   let held=0,visible=0;
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(raw[(y*w+x)*4+3])assert.ok(x>=margin&&x<w-margin&&y>=margin&&y<h-margin,state+' clipped '+dir+':'+frame);
+   for(let y=0;y<98;y++)for(let x=0;x<a.width;x++){
+    const i=(y*a.width+x)*4,sx=x-CROWBAR_SIDE_PAD,j=(y*66+sx)*4,inCell=sx>=0&&sx<66;
+    if(Math.abs(sx-pose.x)<=3&&Math.abs(y-pose.y)<=4&&inCell&&src[j+3]>128){held++;assert.deepEqual(a.pixels.subarray(i,i+4),src.subarray(j,j+4));}
+    if(a.pixels[i+3]&&(!inCell||!src[j+3]||a.pixels[i]!==src[j]||a.pixels[i+1]!==src[j+1]||a.pixels[i+2]!==src[j+2]))visible++;
+   }
+   assert.ok(held>=5);assert.ok(visible>=12,state+' visible shard '+dir+':'+frame);count++;
+  }
+ }
+ assert.equal(count,224);
+});

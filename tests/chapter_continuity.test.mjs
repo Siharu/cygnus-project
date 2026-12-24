@@ -1,3 +1,4 @@
+import {completeHqInquiries} from './hq_inquiries_fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStory, migrate} from '../src/station/story/core.js';
@@ -13,8 +14,7 @@ function search(choice) {
   for(const k of ['control','equipment','briefing','cottage']) s.search(k);
   s.transmit(s.draft({type:'station'}).id,true);
   s.tick(2);s.tick(4);
-  s.reply('hq_missing',choice,true);s.tick(2);s.tick(8);
-  s.S.msgs.find(m=>m.id==='hq_missing_'+choice).read=true;
+  completeHqInquiries(s,choice);
   for(const k of ['barking','bimoOut','bimoScoutDemo','logbookReviewed','bimoOutside','shuMet'])s.flag(k);
   return s;
 }

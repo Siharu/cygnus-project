@@ -1,3 +1,4 @@
+import {completeHqInquiries} from './hq_inquiries_fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {streetCue, afterCorner, TREE_LINE} from '../src/station/story/pace.js';
@@ -72,8 +73,7 @@ for(const reverse of [false,true])test('station to local signal with interrupted
   const rooms=['cottage','control','equipment','briefing'];
   for(const r of reverse?rooms.reverse():rooms)s.search(r);
   s.transmit(s.draft({type:'station'}).id,true);s.tick(2);s.tick(4);
-  s.reply('hq_missing','who',true);s.tick(2);s.tick(8);
-  s.S.msgs.find(m=>m.id==='hq_missing_who').read=true;
+  completeHqInquiries(s);
   for(const k of ['barking','bimoOut','bimoScoutDemo','logbookReviewed','bimoOutside','shuMet']){
     s.flag(k);s=reload(s);
   }

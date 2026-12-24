@@ -1,6 +1,8 @@
 // ===== UNIFIED SETTINGS UI — shared renderer and handlers for both the title menu and in-game menu.
 import { DEFAULT_KEYS, cloneSettings, applyCalmPreset } from './core.js';
 import { KEY_ACTIONS, TAPS, keyLabel, rebindKey } from './controls.js';
+import {DEV_AREA_GROUPS,devAreaById} from './dev_areas.js';
+import {DEV_WEATHER,validDevWeather} from './dev_session.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
@@ -11,8 +13,32 @@ export const fsSupported = () => {
 };
 export const fsOn = () => !!fsEl();
 
+// Paint the genuine native range input (never substitute a div with fake slider
+// semantics). Both settings screens share these coordinates; zoom/brightness/
+// accessibility values have nonzero minima, so the fill is range-relative.
+export function rangeFill(value, min, max) {
+  const lo = Number(min), hi = Number(max), n = Number(value);
+  return Number.isFinite(n) && Number.isFinite(lo) && Number.isFinite(hi) && hi > lo
+    ? Math.min(100, Math.max(0, (n-lo)/(hi-lo)*100)) : 0;
+}
+
 const slider = (key, label, min, max, step, val, unit = '%') =>
-  `<div class="set"><label for="s-${key}">${label}</label><input type="range" id="s-${key}" data-set-range="${key}" min="${min}" max="${max}" step="${step}" value="${val}" aria-valuetext="${val}${unit}"><output for="s-${key}">${val}${unit}</output></div>`;
+  `<div class="set"><label for="s-${key}">${label}</label><input type="range" id="s-${key}" data-set-range="${key}" min="${min}" max="${max}" step="${step}" value="${val}" aria-valuetext="${val}${unit}" style="--range-fill:${rangeFill(val,min,max)}%"><output for="s-${key}">${val}${unit}</output></div>`;
+
+// A single delegated painter updates the track from the actual native value on
+// click, drag, touch, keyboard or browser accessibility input. The existing
+// title/in-game handlers still own settings persistence and announced values.
+export function syncRangeFill(input) {
+  input.style.setProperty('--range-fill', rangeFill(input.value,input.min,input.max)+'%');
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  const paint = e => {
+    const input = e.target;
+    if (input?.matches?.('input[type="range"][data-set-range]')) syncRangeFill(input);
+  };
+  document.addEventListener('input', paint, true);
+  document.addEventListener('change', paint, true);
+}
 
 const toggleBtn = (key, label, on, warnWhenOn = false) =>
   `<button type="button" data-set-act="toggle:${key}" class="${on ? (warnWhenOn ? 'warn' : 'on') : ''}" aria-pressed="${!!on}">${label}: ${on ? 'on' : 'off'}</button>`;
@@ -37,7 +63,7 @@ export const graphicsPresets = {
   High: { gfx:2, envTier:2, qWeather:1, qShadows:true, qHalos:true }
 };
 
-export function renderDisplaySection(t, { confirmReset = false } = {}) {
+export function renderDisplaySection(t, { confirmReset = false, devTools = null } = {}) {
   const pct = v => Math.round((v ?? 1) * 100);
   const presets = Object.keys(graphicsPresets);
   const active = presets.find(name => Object.entries(graphicsPresets[name]).every(([key,v]) => t[key] === v));
@@ -60,6 +86,10 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     slider('hud', 'HUD size', 85, 130, 5, pct(t.hud)) +
     `<p class="dim">Text size enlarges menus and subtitles. HUD size enlarges the receiver, objective and interaction labels. Touch targets stay at least 44 pixels.</p>` +
     slider('bright', 'Brightness', 75, 135, 5, pct(t.bright)) +
+    `<p class="row">${toggleBtn('combatCueContrast', 'High-contrast combat cues', !!t.combatCueContrast)}</p>` +
+    `<p class="dim">Makes supported creature movements easier to distinguish. No attack predictions or timing instructions.</p>` +
+    `<p class="row">${toggleBtn('showCombatStamina', 'Show stamina', !!t.showCombatStamina)}</p>` +
+    `<p class="dim">Optional numeric stamina in the receiver in every area. Stamina still matters when hidden.</p>` +
     `<h4>Reduced effects</h4><p class="row">${toggleBtn('calm', 'Reduced effects (all)', !!t.calm)}</p>` +
     `<p class="row">${toggleBtn('fxRain', 'Rain overlay', t.fxRain !== false)}${toggleBtn('fxFlash', 'Flashes', t.fxFlash !== false)}${toggleBtn('fxGlitch', 'Signal glitch', t.fxGlitch !== false)}${toggleBtn('fxSway', 'Motion / sway', t.fxSway !== false)}</p>` +
     `<h3>Graphics</h3><h4>Quality preset${active ? '' : ' · Custom'}</h4>
@@ -74,9 +104,35 @@ export function renderDisplaySection(t, { confirmReset = false } = {}) {
     `<p class="row">${toggleBtn('qShadows', 'Shadows', t.qShadows !== false)}${toggleBtn('qHalos', 'Light halos', t.qHalos !== false)}${toggleBtn('outline', 'Drifter outline', t.outline !== false)}</p>` +
     `<p class="row">${toggleBtn('pauseBlur', 'Pause on tab switch', t.pauseBlur !== false)}</p>` +
     `<p class="row"><button type="button" data-set-act="reset" class="${confirmReset ? 'warn' : ''}">${confirmReset ? 'Press again to reset' : 'Reset all settings'}</button></p>` +
-    `<details class="devbox"${t.dev ? ' open' : ''}><summary aria-label="Developer options"><span class="pen"></span></summary><p class="row">${toggleBtn('dev', 'Dev mode', !!t.dev)}</p>` +
-    (t.dev ? `<p class="row">${['Station', 'Silvan', 'City', 'Overlook', 'Meadow', 'Rain Road', 'Embankment', 'Military Base'].map((n, i) => `<button type="button" data-set-act="go:${i}">${n}</button>`).join('')}</p><p class="dim">Pick a place in game, then close this menu.</p>` : '') + `</details>`
+    renderDeveloper(t,devTools)
   );
+}
+
+// The title screen may enable the sandbox, but cannot spawn or teleport.
+// Render native buttons with accessible labels, not a browser dropdown.
+export function renderDeveloper(t,tools=null){
+ const title='<details class="devbox"'+(t.dev?' open':'')+'><summary aria-label="Developer options"><span class="pen"></span><span>Developer options</span></summary>';
+ const toggle=t.dev&&tools?.started?
+  '<button type="button" data-set-act="toggle:dev" class="warn" aria-pressed="true">End dev session · return to title</button>':
+  toggleBtn('dev','Dev mode',!!t.dev);
+ if(!t.dev)return title+'<p class="row">'+toggle+'</p><p class="dim">Test mode does not save progress. Save normal progress before enabling.</p></details>';
+ const intro='<p class="row">'+toggle+'</p><p class="dim">Sandbox only. No normal save writes. End the session to return to normal play.</p>';
+ if(!tools?.started)return title+intro+'<p class="dim">Start or continue a sandbox session, then open Display settings for area, weather and enemy tools.</p></details>';
+ const ready=!!tools.ready,disabled=ready?'':' disabled';
+ const button=(action,label,on=false,blocked=false)=>
+  '<button type="button" data-set-act="'+esc(action)+'" class="'+(on?'on':'')+'" aria-pressed="'+!!on+'"'+(blocked?' disabled':disabled)+'>'+esc(label)+'</button>';
+ const groups=DEV_AREA_GROUPS.filter(g=>!g.areas.some(a=>a.spoiler)).map(g=>'<h4>'+esc(g.label)+'</h4><p class="dev-grid">'+g.areas.map(a=>button('go:'+a.id,a.label)).join('')+'</p>').join('');
+ const spoiler=DEV_AREA_GROUPS.find(g=>g.areas.some(a=>a.spoiler));
+ const enemies=Array.isArray(tools.enemyKinds)?tools.enemyKinds:[];
+ const spawnOk=tools.spawnAllowed===true;
+ const selected=enemies.find(x=>x.id===tools.enemyKind)?.id||enemies[0]?.id;
+ const count=Math.min(3,Math.max(1,Number(tools.spawnCount)||1));
+ return title+intro+'<h3>Area jump</h3>'+groups+
+   (spoiler?'<details class="dev-spoilers"><summary>Optional test · spoilers</summary><p class="dim">Direct test entry, no route is displayed.</p><p class="dev-grid">'+spoiler.areas.map(a=>button('go:'+a.id,a.label)).join('')+'</p></details>':'')+
+   '<h3>Weather</h3><p class="dim">Current: '+esc(tools.weatherNow||'—')+' · '+(tools.weatherOverride==='auto'?'dynamic':'override')+'. Existing rain/flash accessibility effects still apply.</p><p class="dev-grid">'+DEV_WEATHER.map(w=>button('dev-weather:'+w.id,w.label,tools.weatherOverride===w.id)).join('')+'</p>'+
+   '<h3>Enemy spawning</h3><p class="dim">'+esc(tools.spawnReason||'Spawn nearby on safe, legal ground. Test actors are removed when changing area.')+'</p><p class="dev-grid">'+enemies.map(k=>button('dev-kind:'+k.id,k.label,k.id===selected,!spawnOk)).join('')+'</p>'+
+   '<p class="dev-grid">'+[1,2,3].map(n=>button('dev-number:'+n,n+' at a time',count===n,!spawnOk)).join('')+'</p>'+
+   '<p role="status" class="dim">Test actors: '+esc(tools.enemyCount||0)+' / '+esc(tools.enemyCap||6)+'</p><p class="dev-grid">'+button('dev-spawn','Spawn selected',false,!spawnOk||!selected)+button('dev-clear','Clear test actors',false,!tools.enemyCount)+'</p></details>';
 }
 
 export function renderControlsSection(t, { touch = false, unlocked = null, listening = null, rebindMsg = '', fieldStatus = '' } = {}) {
@@ -140,7 +196,15 @@ export function applySettingAction(settings, act, state = {}) {
   if (kind === 'rebind') {
     return { changed: false, listening: state.listening === key ? null : key, rebindMsg: '', redraw: true };
   }
-  if (kind === 'go') return { changed: false, goMap: +key, redraw: false };
+  if (kind==='go') return settings.dev===true&&devAreaById(key)?{changed:false,goArea:key,redraw:false}:{changed:false,redraw:false};
+  if (kind.startsWith('dev-')) {
+    if(settings.dev!==true)return {changed:false,redraw:false};
+    if(kind==='dev-weather'&&validDevWeather(key))return {changed:false,devAction:kind,value:key,redraw:true};
+    if(kind==='dev-kind'&&/^[a-z0-9_-]+$/.test(key||''))return {changed:false,devAction:kind,value:key,redraw:true};
+    if(kind==='dev-number'&&['1','2','3'].includes(key))return {changed:false,devAction:kind,value:+key,redraw:true};
+    if(['dev-spawn','dev-clear'].includes(kind))return {changed:false,devAction:kind,redraw:true};
+    return {changed:false,redraw:false};
+  }
   if (kind === 'fs') {
     return { changed: false, fs: true, redraw: false };
   }

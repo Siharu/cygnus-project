@@ -1,9 +1,10 @@
+import {cityMissionReady} from './chapter.js';
 // ===== THE FIGURE — the unknown man, first met in the city: a blank, black cut-out of the Drifter's own frames, taller and thinner.
 // He is asked one question, walks away round a corner, and is gone once the building really is between him and the camera.
 // Nothing here says who he is.
 
 // route, in the city's own coordinates: where he stands, the pavement, the corner of the shop row, then behind it
-export const ROUTE = [[-5, 25], [-6.9, 20.5], [-7, 13.7], [-14, 13.7], [-21, 15.6]];
+export const ROUTE = [[-5, 25], [-6.9, 20.5], [-7, 13.7], [-14, 13.7], [-18, 15.6]];
 const PACE = 2.5;
 
 // Does a building stand between a point and the isometric camera? The view ray climbs .707 for each unit it travels
@@ -32,6 +33,13 @@ export function figureVisible(player,figure,boxes,maxDistance=24){
 // Two short flashes and a long one on the coat as he turns to answer.
 export function radioBlink(t) {
   return (t >= .25 && t < .41) || (t >= .55 && t < .71) || (t >= .85 && t < 1.42);
+}
+
+// The semantic station preparation gate and guide agree. A stale OP-09 cache
+// must not suppress the encounter; a genuinely unfinished station assignment
+// has a real recovery route instead.
+export function canStartFigure(S,here){
+  return !!(here&&!S.flags.encounter&&!S.flags.escaped&&!S.flags.cityCall&&!S.flags.signalTraced&&(S.flags.chapterOne?cityMissionReady(S):'OP-09' in S.done));
 }
 
 export function createEncounter({ T, sc, story, frames, say, onBeat }) {
@@ -107,7 +115,7 @@ export function createEncounter({ T, sc, story, frames, say, onBeat }) {
     // ctx: { here, origin (the city's offset), boxes (solid footprints), P, t }
     update(dt, ctx) {
       if (lines.length) { f.t += dt; if (f.t >= lines[0][0]) say(lines.shift()[1]); }
-      if (done() || !ctx.here || !('OP-09' in story.S.done)) { if (!done() && f.state !== 'idle') reset(); else s.visible = shadow.visible = false; return; }
+      if (!canStartFigure(story.S,ctx.here)) { if (!done() && f.state !== 'idle') reset(); else s.visible = shadow.visible = false; return; }
       if (!dt) return;
       const o = ctx.origin, P = ctx.P;
       if (f.state === 'idle') { f.x = o.x + ROUTE[0][0]; f.z = o.z + ROUTE[0][1]; f.state = 'wait'; f.leg = 1; f.t = 0; }

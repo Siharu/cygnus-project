@@ -2,9 +2,105 @@
 
 Notable changes to the **A Different Sky** field build, newest first.
 
-## Unreleased · Chapter 1 expanded experimental candidate
+## Experimental branch review · December 24, 2026
 
-**Base:** `69e26f1`, experiment/area only. Not yet pushed or release-approved.
+- Six independent release reviews across quest flow, controls, save compatibility, visuals, performance, combat and deployment.
+- Fixed old-save shed-rope routing and stale figure guidance after loading the city encounter; no canon or progression bypass.
+- Match the whole authored pier to board footsteps; prebuild native parasite variants during encounter loading, with at most five active; correct terrain penetration during attack and stagger poses.
+- Ensure chart controls on narrow and hybrid touch layouts have 44px minimum targets.
+- Keep development reviews out of the deployed runtime while retaining them in the repository.
+- Final integrated validation: 1,437 Node tests and 4 offline launcher tests passed. [Release audit and remaining acceptance gaps](docs/RELEASE_AUDIT_2026-12-24.md). This is not a production release.
+
+---
+
+## Unreleased · Adaptive optional encounter, parasites and soundtrack
+
+- Faster grounded pursuit and tighter combo links, shorter paid rolls; tap C to dodge, hold C to crouch, release to stand. V remains an alternate immediate dodge.
+- Actual pool emergence and committed leap; ground-pound shockwave travels across the arena.
+- Interruptible late-phase recovery at the water and staggered waves of up to five softly sculpted native parasites. Four attack patterns, five-light-hit posture break and a bounded toxin episode from confirmed bites.
+- Outcome-adaptive boss tactics and internal attack stages. Distinct physical tells remain readable; no inflated boss health.
+- Uploaded Throne of Black Iron continues through I/II; Last Rites of a Titan takes over in III via an audio-clock crossfade, with mixer settings and pause/resume.
+- See [combat iteration](docs/BOSS_POND_AND_DODGE_REVIEW.md). The 1,431-test checkpoint passed before the subsequent release audit. Experimental branch only; no production release.
+
+---
+
+## Unreleased · Developer sandbox tools
+
+- Developer-only jumps for all ordinary exteriors and interiors, with an explicitly spoiler-labelled optional test entry; actual loading and interior exits are respected.
+- Dynamic and all eight weather-state overrides; choose existing native land enemies, spawn up to three per action and six at a time on legal nearby ground, or clear only test actors. Test actors clear on travel; no normal quest unlock.
+- Guard against sandbox save contamination: no normal progress writes/exports, no destructive fresh game in dev mode, disabling live dev mode returns to title. See [developer sandbox](docs/DEVELOPER_SANDBOX.md). Final integrated **1,387/1,387** Node and 4/4 offline launcher tests passed; real UI rain, spawn/clear, cave jump and return-to-title save isolation passed.
+
+---
+
+## Unreleased · Reported issue follow-up
+
+Continues the current local quest, rope and weather build; no level remake or branch push. Final integrated verification: **1,371/1,371 Node tests and 4/4 offline launcher tests passed**; actual shore walk and chart sampling, separate production UI and depot renderer comparisons verified. See [reported issues recheck](docs/CHAPTER1_REPORTED_ISSUES_RECHECK.md).
+
+- Persistent firsthand survey cells and optional landmark discovery; correct indoor exterior anchors and map position. Scouting and reported locations remain distinct.
+- Improved Silvan bridge collision/routing, dry secondary routes and reachable observation spots.
+- Reduced cave secondary geometry, reflection recapture overhead and redundant exit route computation. Four optional ecology observations and a one-time, physically witnessed mushroom reaction.
+- Routine evidence uses a restrained scene caption with explicit confirmation/defer; physical maps, documents and keepsakes retain their artwork.
+- Optional encounter grounded pursuit speed and visual anticipation increased without shortening reaction or counter windows.
+- Existing coastline and pier retained; sand impressions are surface-sensitive, visibly shallow, and shorter-lived at the wash. Boardwalk contact uses wood and leaves no false sand mark.
+- Incremental native station terrain variation and localized weathering/creeping foliage on existing depot surfaces. No global recolor or AI-generated map. Flattened city lamp shape and clipped roll source art remain separate concerns.
+
+---
+
+## Unreleased · Ordinary rainfall tuning
+
+- Ordinary drizzle and rain begin sooner through shorter dry intervals and more likely cloud-to-shower transitions. In seeded daytime simulations, the median first shower moves from roughly 7.1 to 4.3 gameplay minutes; the five-minute chance rises from roughly 36% to 57%.
+- Existing gradual rain onset, shelter, accessibility toggles, weather saves and rare clear-night respite are retained. Storm and black-rain transition weights are adjusted to keep their approximate long-run prevalence rather than making severe events commonplace.
+- No scripted nighttime city visit, quest logic changes or branch push in this follow-up.
+
+---
+
+## Unreleased · Chapter 1 quest recovery priority
+
+**Local quest-only candidate after the prior reviewed interaction correction.** No visual, cavern, map-exploration, Silvan or encounter-tempo prototypes are included. See [quest recovery review](docs/CHAPTER1_QUEST_RECOVERY.md).
+
+- The actual station evidence and acknowledged reports now drive Chapter 1 city encounter eligibility, rather than a stale numbered achievement. Early city visits remain recoverable; the player receives the real missing step and can return by the rope. Previously witnessed encounters and completed debriefs remain intact.
+- The unknown figure's route now terminates behind the current modular city footprint, with swept path clearance and a genuine witnessed loss of visual contact. Outdoor search, optional road evidence, interior detours and returning to the last witnessed location retain actionable guidance.
+- Lost persisted packet timers are reconstructed only from genuine drafts/transmissions/receipts; the chapter debrief resumes the same queued transmission. Actual map and companion discoveries unlock the relevant tools independently of obsolete numbered achievement cache.
+- City objective markers use the actual collider-based cached street route, including a path around the central mast, rather than directing through buildings.
+- First overlook visits in normal legacy and current saves require the actual climbing rope from the shed and explicit binding at the post. Only a genuine earlier city visit or explicit developer testing keeps a pre-existing return rope.
+- Existing reviewed radio/rock/interaction fixes remain intact. **1,344/1,344** final integrated tests passed. Actual stale-cache city choice, corrected witnessed figure disappearance, premature-city return and legacy first-overlook rope visibility/interaction state verified in staged saves. Continuous fresh-save playthrough and real-device acceptance are separate. Do not push without approval.
+
+---
+
+## Unreleased · Chapter 1 interaction and interface correction
+
+**Local experimental candidate; awaiting owner review.** See [the acceptance record](docs/CHAPTER1_ACCEPTANCE_REVIEW.md).
+
+- The opening HQ call supports three independent questions in any order, returning to the remaining inquiries after each reply. Understood becomes available only after all three receipts are read; the next chapter beat waits for the final acknowledged reply. In-progress and legacy saves retain their appropriate state.
+- The radio inquiry menu, field dialogue, shared notification queue, chart controls, and native-semantic range controls have been restyled for the game. World prompts avoid actor, target and HUD rectangles; the compact mystery notice no longer competes with field speech. Item inspection remains frameless.
+- Drifter's native pixel art is articulated at both arms and legs for target-aware interaction poses; observations stay look-only where there is no actual object to hold. Shu's pickup, supported hold and lowering synchronize paired native artwork with contact sockets, and companion petting uses grounded head contact.
+- East and west road-blockade inspection points are resolved on collision-safe, reachable asphalt instead of inside the rock obstruction. The story/objective guide and inspection focus share the resolved point; the two observations are recorded separately. The east inspection still earns the actual ridge-approach evidence, not a map shortcut.
+- Verification: full prior run 1,332/1,332; exact final run 1,331/1,332 plus successful isolated rerun of the pre-existing interior-lighting microbenchmark; 4/4 offline launcher tests. Actual east/west road observations and complete staged Shu pickup/release passed. No final chapter-release or real-device performance claim; preserve all experimental branch restrictions.
+
+---
+
+## Unreleased · Combat, motion and accessibility development checkpoint
+
+**Local development candidate only; based on d28ddbd. No branch push or production release.** Encounter details intentionally withheld.
+
+- Player locomotion uses frame-rate-independent velocity integration, exact roll-end displacement, distance-driven eight-direction native animation and footsteps, and visual-only directional hysteresis. Real input remains authoritative; committed actions retain their timing.
+- A shared hidden stamina reserve now governs sprinting, climbing, rolls and melee, recovers without exertion, responds to survival condition, survives normal travel and saves, and has an optional universal visible readout. No separate map refill.
+- Optional encounter rebuilt with a larger articulated organism, moving physical contacts across its phases, readable bodily preparation instead of default forecast overlays, persistent ground fracture and motion tracks, and native-material stepped shading and directional shadow. Readability and accessibility settings, HUD and responsive framing revised.
+- Integrated Node suite: **1,292/1,292 passed**. Separate observed-cue controller simulations demonstrate demanding but mechanically learnable combat; they do not establish human difficulty or enjoyment. Fresh browser tests verified ordinary sprint, recovery, reserve continuity on map transfer and roll cost. Human full-fight and actual-device performance, native roll-art re-export, and broader world art review remain open.
+
+---
+
+## Unreleased · Additional experimental content
+
+**Base:** `d28ddbd`, experiment/area only. New optional exploration content and encounter systems; details deliberately omitted to preserve discovery. No Nexus Engine integration or production changes.
+
+- Initial twenty-agent implementation followed by dedicated combat, camera, reward and native artwork redesign. The arena now uses original painted terrain and foliage, grounded geometry, shared native environmental lighting and water, and separate scenic and combat framing. Integrated verification: 1,230 Node tests and 4 offline launcher tests passed. Actual Three.js WebGL2 offscreen shader rendering and native encounter simulations were checked, including a simulated active attack and legal player roll. Full browser-input playthrough, physical device performance and mixed audio listening remain unverified.
+
+---
+
+## 2026-12-23 · Chapter 1 expanded experimental checkpoint
+
+**Published checkpoint:** `d28ddbd` on experiment/area. Not a final release.
 
 - Earn initial handover clues through physical inspections and explicit evidence confirmation; delayed mugs no longer imply persistent warmth. The first HQ report previews actual facts and an optional keepsake. Early genuine relay diagnostics count without repeating the inspection.
 - Record the two outdoor boot trails separately from the ladder. Verify the east road obstruction, use the ridge path and optionally inspect the city's road edge. Route notes describe local foot access, not verified relocation safety. Save-compatible guide routes through the real checkpoint.

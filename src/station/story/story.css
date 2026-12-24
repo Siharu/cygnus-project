@@ -450,3 +450,76 @@ body.on-chart #h-unlock{visibility:hidden}
 #sui.s-map #map-info.collapsed .m-info-toggle{background:transparent;color:#d8e7d7;border-bottom:1px solid #8cab9366;text-shadow:0 1px 3px #091c20}
 #sui.s-map #map-info:not(.collapsed){background:#14282cd9;border-color:#738a7569}
 #sui.s-map #map-info:not(.collapsed) .m-info-toggle{background:#20363970}
+
+/* Shared UI chrome is not document text. Keep the real journal contents and
+ * editing fields selectable; stop dragging/tapping navigation labels into a
+ * browser text selection. Scroll regions keep native motion, not OS arrows. */
+#sui :is(button,summary,select,input[type=range],.set label,.set output,header,nav.tabs),
+#sui.s-map :is(.m-focus,#map-info .m-info-toggle,#map-legend){
+ -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#sui .book :is(.page,.list),#sui :is(textarea,input[type=text],.txt){user-select:text;-webkit-user-select:text}
+#sui .book :is(.page,.list) :is(button,summary,select){user-select:none;-webkit-user-select:none}
+#sui main,#sui fieldset,#map-info .m-info-body,#sui .book .tabs{
+ scrollbar-width:thin;scrollbar-color:#807056 #151c22;
+}
+#sui .book :is(.page,.list,.tabs){scrollbar-color:#987c59 transparent}
+#sui :is(main,fieldset,.page,.list,.tabs)::-webkit-scrollbar,
+#map-info .m-info-body::-webkit-scrollbar{width:7px;height:7px}
+#sui :is(main,fieldset,.page,.list,.tabs)::-webkit-scrollbar-thumb,
+#map-info .m-info-body::-webkit-scrollbar-thumb{background:#807056;border:1px solid #302820;border-radius:0}
+#sui :is(main,fieldset,.page,.list,.tabs)::-webkit-scrollbar-button,
+#map-info .m-info-body::-webkit-scrollbar-button{display:none;width:0;height:0}
+
+/* Chart jump destinations form an X-only scrolling strip. Nothing in this
+ * row may compress into a dual-axis browser scrollbar, even at large text. */
+#sui.s-map header{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden}
+#sui.s-map .m-focus{
+ flex:0 1 auto;min-width:0;max-width:32vw;flex-wrap:nowrap;align-items:center;
+ overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+ padding-block:4px;scroll-padding-inline:4px;touch-action:pan-x;
+}
+#sui.s-map .m-focus::-webkit-scrollbar{display:none;width:0;height:0}
+#sui.s-map .m-jump{flex:none;white-space:nowrap;min-width:max-content}
+#sui.s-map .m-focus .m-jump:focus-visible{outline-offset:-2px}
+#sui.s-map header :is(button,.m-jump){white-space:nowrap}
+@media(max-width:1280px){
+ #sui.s-map .m-focus{max-width:100%;flex-basis:100%;padding-inline:2px}
+}
+@media(max-width:700px){
+ #sui.s-map header b{min-width:0;flex:1 1 auto;white-space:normal}
+ #sui.s-map header .m-grp{min-width:0;max-width:100%;gap:2px}
+}
+/* Narrow viewports and hybrid touch screens need the same 44px chart
+ * targets even when the primary pointer is a mouse. Keep wide, mouse-only
+ * desktop charts compact. */
+@media(pointer:coarse),(any-pointer:coarse),(max-width:700px){
+ #sui.s-map header :is(button,.m-jump),#map-info .m-info-toggle{min-height:44px;min-width:44px}
+}
+
+/* Chart labels use the player's text setting, so readability improvements
+ * actually reach the toolbar and legend. Wrapping/scrolling absorbs growth. */
+#sui.s-map header{padding-top:max(6px,env(safe-area-inset-top));padding-inline:max(9px,env(safe-area-inset-left)) max(9px,env(safe-area-inset-right))}
+#sui.s-map header :is(.m-btn,.m-jump){font-size:calc(12px * var(--text,1))}
+#sui.s-map header b{font-size:calc(13px * var(--text,1))}
+#sui.s-map header small,#sui.s-map #chart-wx{font-size:calc(10px * var(--text,1))}
+#sui.s-map .m-close{font-size:calc(16px * var(--text,1))}
+#sui.s-map #map-info .m-info-toggle{font-size:calc(10px * var(--text,1))}
+#sui.s-map #map-info .m-info-body{font-size:calc(13px * var(--text,1))}
+#sui.s-map #map-legend{font-size:calc(11px * var(--text,1))}
+@media(max-width:700px){
+ #sui.s-map header b{font-size:calc(11px * var(--text,1))}
+ #sui.s-map #chart-wx{font-size:calc(8px * var(--text,1))}
+ #sui.s-map #map-legend{font-size:calc(10px * var(--text,1))}
+}
+
+/* First-use guide must never intercept the chart's controls in short
+ * landscape viewports. Toolbar always wins hit-testing; the guide uses a
+ * small scrollable body rather than growing up into the jump strip. */
+#sui.s-map header{z-index:4}
+@media(max-height:480px){
+ #sui.s-map #map-info:not(.collapsed) .m-info-body{
+  max-height:clamp(52px,calc(100dvh - 225px - env(safe-area-inset-bottom)),140px);
+  overflow-y:auto;overflow-x:hidden;
+ }
+}

@@ -62,6 +62,28 @@ export const CAVE_FUNGI=Object.freeze([
   {id:'spire-south',x:80,z:8,kind:'spire',size:6.7,inspect:{x:77.5,z:9.5},title:'Bent fungal spire',note:'A tall, twisted stem rises out of the wet rock.'},
   {id:'satellites',x:78,z:-22,kind:'ink',size:2.2,inspect:{x:76,z:-20.7},title:'Inkcaps below the canopy',note:'Small caps have taken root at the edge of the older mycelium.'},
 ]);
+// Independent signs of an unusual ecosystem: all are existing authored
+// features (seep crevice, radial root fibres, wet grove, smaller pulse).
+// They do not imply the fungus is sentient or explain the larger mystery.
+export const CAVE_DISCOVERIES=Object.freeze([
+ {id:'seep-flow',x:-26,z:-14,title:'Water seeping through limestone',note:'Water is collecting along the western shelf. I can see the damp seam leading back into the rock. I don’t know if it’s safe to drink.'},
+ {id:'root-network',x:55,z:-12,title:'Threads across the passage',note:'Fine pale fibres run over the limestone and between the smaller stems. Some disappear into the cracks. I can’t tell where the network ends.'},
+ {id:'living-light',x:72,z:-17,title:'Light beneath the canopy',note:'The purple glow rises and falls. The smaller fruiting bodies brighten a little later. I should note the pattern, not guess what causes it.'},
+ {id:'far-seep',x:87,z:12,title:'Life at the far seep',note:'Tiny plants and caps crowd the damp edges while bare stone remains around the pool. There is water in this chamber; I still can’t verify a safe supply.'}
+]);
+export function canWitnessGiantMushroom(x,z){
+ if(!Number.isFinite(x)||!Number.isFinite(z)||x<45||!caveCanStand(x,z,.30))return false;
+ const f=CAVE_FUNGI.find(q=>q.kind==='tower'),dx=f.x-x,dz=f.z-z,d=Math.hypot(dx,dz);
+ if(d>27||d<.4)return false;
+ // The trunk itself occludes its centre, not the huge cap. Trace to
+ // the outer buttress instead of demanding entry into solid geometry.
+ const reach=Math.max(0,d-4.8),n=Math.max(1,Math.ceil(reach/.45));
+ for(let i=0;i<=n;i++){
+   const t=reach/d*i/n;
+   if(!caveWalkable(x+dx*t,z+dz*t))return false;
+ }
+ return true;
+}
 const occupied=(x,z)=>tiles.has(key(Math.floor((x+1)/2)*2,Math.floor((z+1)/2)*2));
 export function caveWalkable(x,z,pad=0){
  if(!Number.isFinite(x)||!Number.isFinite(z)||!occupied(x,z))return false;
@@ -163,7 +185,51 @@ export function caveRoute(x,z,tx,tz){
  }
  return null;
 }
-export function caveRouteToExit(x,z){return caveRoute(x,z,...CAVE_LAYOUT.exit);}
+// The ladder is a static target. A single reverse traversal replaces a full
+// room-wide BFS per HUD frame. Cache the nearby clear steering leg until the
+// player reaches it or changes their local anchor; collision is still checked.
+let exitTree=null,lastExitLeg=null;
+function ladderTree(){
+ if(exitTree)return exitTree;
+ const target=routeAnchors(...CAVE_LAYOUT.exit),queue=target.map(q=>[...q]);
+ const tree=new Map(target.map(q=>[key(...q),null]));
+ for(let i=0;i<queue.length;i++){
+   const [a,b]=queue[i],id=key(a,b);
+   for(const [nx,nz,ni] of caveNeighbors(a,b,id)){
+     if(tree.has(ni))continue;
+     tree.set(ni,id);queue.push([nx,nz]);
+   }
+ }
+ return exitTree=tree;
+}
+export function caveRouteToExit(x,z){
+ if(!caveCanStand(x,z,.36))return null;
+ const [ex,ez]=CAVE_LAYOUT.exit,id=key(snap(x),snap(z));
+ if(lastExitLeg?.final&&Math.hypot(x-ex,z-ez)<.4)return {...lastExitLeg.point,final:true};
+ if(lastExitLeg?.cell===id&&Math.hypot(x-lastExitLeg.point.x,z-lastExitLeg.point.z)>.4
+   &&Math.hypot(x-lastExitLeg.fromX,z-lastExitLeg.fromZ)<.75
+   &&(Math.hypot(x-lastExitLeg.fromX,z-lastExitLeg.fromZ)<1e-5||lineClear(x,z,lastExitLeg.point.x,lastExitLeg.point.z))){
+   return {...lastExitLeg.point,final:lastExitLeg.final};
+ }
+ const remember=(px,pz,final=false)=>{
+   const point={x:px,z:pz};lastExitLeg={cell:id,point,fromX:x,fromZ:z,final};return {...point,final};
+ };
+ if(Math.hypot(x-ex,z-ez)<30&&lineClear(x,z,ex,ez))return remember(ex,ez,true);
+ const tree=ladderTree();
+ const anchor=routeAnchors(x,z).find(q=>tree.has(key(...q)));
+ if(!anchor)return null;
+ const chain=[anchor];let node=tree.get(key(...anchor));
+ // A bounded local lookahead cannot search the whole cave every rendered
+ // frame. The reverse tree guarantees each selected leg leads to the ladder.
+ for(let i=0;node&&i<12;i++){
+   chain.push(node.split(',').map(Number));node=tree.get(node);
+ }
+ for(let i=chain.length-1;i>=0;i--){
+   const [px,pz]=chain[i];
+   if(Math.hypot(px-x,pz-z)>.4&&lineClear(x,z,px,pz))return remember(px,pz);
+ }
+ return null;
+}
 
 // Secondary, non-interactive colonies keep passages alive without crowding
 // route centers. Coordinates are deliberately at the edges of walkable cells.

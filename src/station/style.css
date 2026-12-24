@@ -142,7 +142,7 @@ body.titling #st,body.titling #wx,body.titling #dc,body.titling #pr,body.titling
 /* pixel pen cursor (native hidden when animated peacock fountain pen overlay is active) */
 html,body,body *{cursor:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA1ElEQVR4nO2VsQ3CMBQFHwgQS2QEUqOsgcQSlHSpER1bUCHRsAISUMMILIGgcKoHxIrBBJtvrFyb5Nt3thSgwTN5mqk8zZTpefuXm6mi5WuwyXp+3JXWjK/Aq/N+hiXiKXBYTUvmm9m+8r347oBursMSujkRL9Cp++E7c2IyJ+IFPr4DtubD8cJq9v8UcG1Owi/gy5yEV6Db6ysA2C4nVgPqmpNwCxBTiW/NiXgB47/gfFoDAJLBCMCjhCtzIl7gbsOzpzlhAXK7XiIvoOPaWEe8QEMBbedD47KRLlkAAAAASUVORK5CYII=) 2 29,auto!important}
 body.pen-cursor-on,body.pen-cursor-on *{cursor:none!important}
-.devbox summary{list-style:none;width:20px;opacity:.45}.devbox summary::-webkit-details-marker{display:none}
+.devbox summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;opacity:.8}.devbox summary::-webkit-details-marker{display:none}
 .devbox .pen{display:block;width:20px;height:20px;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA1ElEQVR4nO2VsQ3CMBQFHwgQS2QEUqOsgcQSlHSpER1bUCHRsAISUMMILIGgcKoHxIrBBJtvrFyb5Nt3thSgwTN5mqk8zZTpefuXm6mi5WuwyXp+3JXWjK/Aq/N+hiXiKXBYTUvmm9m+8r347oBursMSujkRL9Cp++E7c2IyJ+IFPr4DtubD8cJq9v8UcG1Owi/gy5yEV6Db6ysA2C4nVgPqmpNwCxBTiW/NiXgB47/gfFoDAJLBCMCjhCtzIl7gbsOzpzlhAXK7XiIvoOPaWEe8QEMBbedD47KRLlkAAAAASUVORK5CYII=) center/contain;image-rendering:pixelated}
 body textarea,body input[type=text],body.pen-cursor-on textarea,body.pen-cursor-on input[type=text]{cursor:text!important}
 
@@ -199,15 +199,27 @@ body.cinematic-bars:not(.titling) #cinema-bars{
   border-block:clamp(4vh,calc(50vh - 20.92vw),10vh) solid #000;
 }
 
-/* Field dialogue lives on the scene, above the safe area. */
-#field-lines{position:fixed;z-index:8;inset:auto 0 0;text-align:center;padding:6vh 4vw max(5vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#05090dde);font:clamp(18px,2vw,29px)/1.35 TPix,monospace;color:#f3ecda;text-shadow:0 2px 2px #000}
-#field-lines small{display:block;font:11px TSilk,monospace;letter-spacing:.18em;color:#dfbf87;margin:0 0 8px}
-#field-lines button{color:#efd29d;font:clamp(15px,1.25vw,20px) TPix,monospace;background:none;border:0;padding:12px 16px;text-shadow:0 2px 2px #000}
-#field-lines button:hover,#field-lines button:focus-visible{color:white;text-decoration:underline}
+/* Field dialogue reads like a subtitle, not a floating browser card.
+ * Safe-area padding, text enlargement and one compact action row keep the
+ * physical pickup/pet animation visible above it on both orientations. */
+#field-lines{
+ position:fixed;z-index:8;inset:auto 0 0;text-align:center;
+ padding:clamp(12px,3vh,30px) max(12px,4vw,env(safe-area-inset-right)) max(clamp(12px,3vh,30px),env(safe-area-inset-bottom)) max(12px,4vw,env(safe-area-inset-left));
+ background:linear-gradient(0deg,rgba(5,9,13,.86),rgba(5,9,13,.46) 70%,transparent);
+ font:calc(clamp(14px,1.4vw,19px) * var(--text,1))/1.4 TPix,monospace;color:#f3ecda;text-shadow:0 2px 2px #000;
+ max-height:58vh;max-height:min(58dvh,calc(100dvh - env(safe-area-inset-top) - 12px));
+ overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#807056 transparent;
+}
+#field-lines small{display:block;font:calc(9px * var(--text,1))/1.25 TSilk,monospace;letter-spacing:.12em;color:#dfbf87;margin:0 0 4px}
+#field-lines div{max-width:min(46ch,100%);margin:auto;text-wrap:pretty;overflow-wrap:anywhere}
+#field-lines button{
+ color:#efd29d;font:calc(clamp(14px,1.15vw,16px) * var(--text,1))/1.25 TPix,monospace;
+ background:none;border:0;box-shadow:none;min-height:44px;min-width:44px;max-width:100%;
+ padding:6px 14px;text-shadow:0 2px 2px #000;overflow-wrap:anywhere;cursor:pointer;user-select:none;
+}
+#field-lines button:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+#field-lines button:focus-visible{color:#fff;outline:2px solid #efd292;outline-offset:-2px;text-decoration:underline;text-underline-offset:3px}
 body:has(#field-lines) :is(#msg,#pr,#h-obj,#h-left,#h-mark,#log-tip,#autosave-ind,#h-unlock,#snote,#h-pick){visibility:hidden}
-#field-lines{max-height:76vh;overflow:auto}
-#field-lines div{max-width:36em;margin:auto;text-wrap:balance}
-#field-lines button{min-height:42px}
 
 /* Input ownership: only the world canvas disables native gestures (touch.js).
  * Every UI scroll container keeps browser panning, including title options. */
@@ -245,3 +257,112 @@ html,body{overscroll-behavior:none}
 @media(pointer:coarse){
  #tp button,#tp .keyrow button,#tp .field-guide-ref summary,#tp input[type=range]{min-height:44px}
 }
+
+/* Shared instrument controls. Real HTML inputs retain platform accessibility,
+ * pointer/touch hit-testing and keyboard semantics; only the chrome is painted.
+ * Both title and in-game settings render the same data-set-range markup. */
+#tp input[type=range][data-set-range],#sui input[type=range][data-set-range]{
+ --range-ink:#e3c48c;--range-edge:#86694a;--range-well:#151d22;
+ --range-fill:0%;--range-thumb-size:18px;
+ -webkit-appearance:none;appearance:none;
+ display:block;min-width:0;width:100%;height:44px;min-height:44px;
+ border:0;padding:0;margin:0;background:transparent;border-radius:0;
+ box-shadow:none;cursor:pointer;touch-action:pan-y;user-select:none;
+ -webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+:is(#tp,#sui) input[data-set-range]::-webkit-slider-runnable-track{
+ height:10px;border:1px solid #695c46;border-radius:0;
+ background:
+  repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#080d1166 calc(25% - 1px) 25%),
+  linear-gradient(90deg,var(--range-edge),var(--range-ink) var(--range-fill),var(--range-well) var(--range-fill),var(--range-well));
+ box-shadow:inset 0 2px 0 #090d104f,0 1px 0 #090d10;
+}
+:is(#tp,#sui) input[data-set-range]::-moz-range-track{
+ height:8px;border:1px solid #695c46;border-radius:0;
+ background:
+  repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#080d1166 calc(25% - 1px) 25%),
+  linear-gradient(90deg,var(--range-edge),var(--range-ink) var(--range-fill),var(--range-well) var(--range-fill),var(--range-well));
+ box-shadow:inset 0 2px 0 #090d104f,0 1px 0 #090d10;
+}
+:is(#tp,#sui) input[data-set-range]::-webkit-slider-thumb{
+ -webkit-appearance:none;appearance:none;
+ width:var(--range-thumb-size);height:22px;margin-top:-7px;border-radius:0;
+ border:1px solid #302b22;background:linear-gradient(90deg,#9c7951 0 2px,#dcc194 2px calc(100% - 3px),#9c7951 calc(100% - 3px));
+ box-shadow:inset 0 2px 0 #f3dbad,inset 0 -2px 0 #725939,0 2px 1px #000a;
+}
+:is(#tp,#sui) input[data-set-range]::-moz-range-thumb{
+ width:var(--range-thumb-size);height:22px;border-radius:0;
+ border:1px solid #302b22;background:linear-gradient(90deg,#9c7951 0 2px,#dcc194 2px calc(100% - 3px),#9c7951 calc(100% - 3px));
+ box-shadow:inset 0 2px 0 #f3dbad,inset 0 -2px 0 #725939,0 2px 1px #000a;
+}
+:is(#tp,#sui) input[data-set-range]:is(:hover,:focus-visible,:active)::-webkit-slider-thumb{background:#efd4a1}
+:is(#tp,#sui) input[data-set-range]:is(:hover,:focus-visible,:active)::-moz-range-thumb{background:#efd4a1}
+:is(#tp,#sui) input[data-set-range]:focus-visible{outline:2px solid #efd292;outline-offset:1px}
+:is(#tp,#sui) input[data-set-range]:disabled{opacity:.55;cursor:default}
+:is(#tp,#sui) .set output{font-variant-numeric:tabular-nums}
+
+/* The closed choice control matches the brass/paper UI without losing a real
+ * select (its opened picker remains native for keyboard and mobile users). */
+:is(#sui,.wp-panel) select:not([multiple]){
+ -webkit-appearance:none;appearance:none;
+ color-scheme:dark;cursor:pointer;min-width:0;
+ padding-inline-end:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 8'%3E%3Cpath fill='%23d8bd90' d='M0 0h13v2h-2v2H9v2H7v2H5V6H3V4H1V2H0z'/%3E%3C/svg%3E");
+ background-size:12px 8px;background-position:right 10px center;background-repeat:no-repeat;
+ border-radius:0;user-select:none;-webkit-user-select:none;
+}
+:is(#sui,.wp-panel) select:focus-visible{outline:2px solid #efd292;outline-offset:1px}
+#sui .book .book-filter select:not([multiple]){color-scheme:light;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 8'%3E%3Cpath fill='%23574430' d='M0 0h13v2h-2v2H9v2H7v2H5V6H3V4H1V2H0z'/%3E%3C/svg%3E");background-size:12px 8px;background-position:right 10px center;background-repeat:no-repeat;padding-inline-end:32px}
+@media(pointer:coarse){
+ :is(#sui,.wp-panel) select:not([multiple]),#sui .book .book-filter select:not([multiple]){min-height:44px}
+}
+@media(forced-colors:active){
+ :is(#tp,#sui) input[data-set-range]{--range-ink:Highlight;--range-edge:Highlight;--range-well:ButtonFace;forced-color-adjust:none}
+ :is(#tp,#sui) input[data-set-range]::-webkit-slider-runnable-track{border-color:ButtonText}
+ :is(#tp,#sui) input[data-set-range]::-moz-range-track{border-color:ButtonText}
+ :is(#tp,#sui) input[data-set-range]::-webkit-slider-thumb{background:ButtonText;border-color:ButtonFace}
+ :is(#tp,#sui) input[data-set-range]::-moz-range-thumb{background:ButtonText;border-color:ButtonFace}
+ :is(#tp,#sui) input[data-set-range]:focus-visible{outline-color:Highlight}
+ :is(#sui,.wp-panel) select:not([multiple]),#sui .book .book-filter select:not([multiple]){appearance:auto;background-image:none}
+}
+
+/* Report attachment checkmarks and the title's scroll rails use the same
+ * square instrument language. The actual checkbox remains keyboard-native. */
+#sui input[type=checkbox]{
+ -webkit-appearance:none;appearance:none;display:inline-grid;place-content:center;
+ width:18px;height:18px;min-width:18px;margin:0 2px 2px 0;flex:none;border:1px solid #806a47;
+ border-radius:0;background:#101820;box-shadow:inset 0 1px 0 #090c10;cursor:pointer;
+}
+#sui input[type=checkbox]:checked{background:#d5b985;border-color:#e7ce9f}
+#sui input[type=checkbox]:checked::after{content:'';width:10px;height:6px;border-left:2px solid #25332e;border-bottom:2px solid #25332e;transform:rotate(-45deg) translateY(-1px)}
+#sui input[type=checkbox]:focus-visible{outline:2px solid #efd292;outline-offset:2px}
+#sui label.check{cursor:pointer}
+#menu,#tp .body,#pn{scrollbar-width:thin;scrollbar-color:#807056 #101820}
+:is(#menu,#tp .body,#pn)::-webkit-scrollbar{width:7px;height:7px}
+:is(#menu,#tp .body,#pn)::-webkit-scrollbar-thumb{background:#807056;border:1px solid #302820;border-radius:0}
+:is(#menu,#tp .body,#pn)::-webkit-scrollbar-button{display:none;width:0;height:0}
+@media(pointer:coarse){#sui label.check{min-height:44px;align-items:center}}
+@media(forced-colors:active){#sui input[type=checkbox]{appearance:auto;box-shadow:none}#sui input[type=checkbox]:checked::after{content:none}}
+
+/* Developer-only native button groups, independent of the normal settings row. */
+.devbox .dev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:6px;margin:5px 0 12px;min-width:0}
+.devbox .dev-grid button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;margin:0;text-align:center}
+.devbox .dev-spoilers{border:1px solid #69604b55;padding:5px 8px;margin:8px 0 14px}
+.devbox .dev-spoilers summary{display:list-item;opacity:1}
+
+/* Mobile world-only dodge/crouch control; no native gesture or scroll
+   handling is inherited from the browser. Leave the bottom help and
+   interaction prompt clear. */
+.touch-dodge{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(128px,calc(8dvh + 76px),calc(env(safe-area-inset-bottom) + 92px));z-index:7;min-width:82px;min-height:48px;padding:6px 11px;border:1px solid #bda67599;border-radius:7px;background:#0c121bc7;color:#eddfbf;box-shadow:0 2px 9px #0008;touch-action:none;user-select:none;-webkit-touch-callout:none;font:16px/1.05 TPix,VT323,monospace;text-align:center;cursor:pointer}
+.touch-dodge[hidden]{display:none!important}
+.touch-dodge span,.touch-dodge small{display:block}
+.touch-dodge small{font-size:10px;color:#c4b18e;margin-top:4px}
+.touch-dodge[aria-pressed=true]{background:#514425e8;border-color:#e0c18f}
+.touch-dodge:focus-visible{outline:2px solid #e0c18f;outline-offset:3px}
+body:is(.titling,.cine,.on-screen,.radio-on) .touch-dodge{visibility:hidden}
+
+@media (orientation:landscape) and (max-height:500px){.touch-dodge{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 62px)}}
+
+/* Encounter-only toxin sensation: preserve the center and all world inputs. */
+#secret-toxin-effect{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;
+ background:radial-gradient(ellipse at 50% 50%,transparent 42%,rgba(43,42,17,.16) 67%,rgba(24,34,17,.65) 91%,rgba(9,14,6,.84) 100%);}
+#secret-toxin-effect[hidden],body:is(.titling,.cine,.radio-on,.on-screen,.on-chart,.on-book,.on-thinkthunk) #secret-toxin-effect{display:none!important}

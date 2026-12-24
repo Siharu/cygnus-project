@@ -5,6 +5,14 @@ legacy/
 tests/
 scripts/
 tools/
+# Development reviews and spoiler details, not runtime assets.
+docs/
+ATMOSPHERE_PLAN.md
+CLEANUP_PLAN.md
+ENEMY_PLAN.md
+ENVIRONMENT_2.0.md
+IMPROVEMENTS.md
+PROGRESS_STATUS.md
 *.zip
 *.blend
 *.blend1
