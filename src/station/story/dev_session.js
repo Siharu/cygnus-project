@@ -9,14 +9,17 @@ export function createDevSession(weather){
  return {
   get override(){return override;},
   get latched(){return latched;},
-  active:settings=>latched||settings?.dev===true,
+  active:()=>latched,
+  // The diagnostic preference belongs to the device, not a save slot.
+  // A distinct marker makes the actual sandbox impossible to write/import.
+  snapshot:state=>({...state,settings:{...state.settings,dev:false},developerSandbox:latched}),
   enter(settings,started){if(settings?.dev===true&&started)latched=true;return latched;},
   requestFresh(settings){if(settings?.dev!==true)return false;fresh=true;return true;},
-  consumeFresh(settings){const yes=fresh&&settings?.dev===true;fresh=false;return yes;},
+  consumeFresh(settings){const yes=fresh&&settings?.dev===true;fresh=false;if(yes)latched=true;return yes;},
   setWeather(id,settings,ready){
    if(settings?.dev!==true||!ready||!validDevWeather(id)||!weather?.set)return false;
-   latched=true;
    if(!weather.set(id==='auto'?weather.name:id,id!=='auto'))return false;
+   if(id!=='auto')latched=true;
    override=id;return true;
   },
   clearWeather(){if(override!=='auto')weather?.set?.(weather.name,false);override='auto';}

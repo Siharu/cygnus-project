@@ -134,7 +134,8 @@ canvas{display:block;position:fixed;inset:0}
 .ov:has(#tp:not([hidden])) #gt .title-prefix{font-size:clamp(19px,min(2.3vw,4vh),33px);}
 @media(max-aspect-ratio:3/4){.ov{--title-inset:clamp(20px,7vw,42px);padding-top:max(5vh,env(safe-area-inset-top));}.ov.live{background:linear-gradient(90deg,#05080cc7 0%,#05080c8e 44%,#05080c18 95%),linear-gradient(0deg,#030709b3,transparent 45%);}#menu{width:min(280px,100%);margin-top:clamp(16px,3.3vh,32px);}#menu button{min-height:43px;font-size:20px;}#tp{font-size:16px;}}
 @media(max-height:520px){.ov{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(29px,env(safe-area-inset-bottom));}.ov .series{margin-bottom:8px;}.ov>header::after{margin-top:10px;}#gt .title-prefix{font-size:clamp(20px,4.8vh,29px);}#gt .title-name{font-size:clamp(48px,11.5vh,76px);}#menu{margin-top:12px;gap:2px;}#menu button{min-height:36px;padding:6px 12px;font-size:18px;}#foot{bottom:max(9px,env(safe-area-inset-bottom));font-size:9px;}#tp{margin-top:10px;gap:7px;padding:10px 12px;}#tp h2{font-size:14px;}}
-@media(max-height:420px) and (min-aspect-ratio:4/3){#menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(415px,100%);gap:3px 10px;}#menu button[data-m="settings"]{margin-top:0;}.ov:has(#tp:not([hidden]))>header::after{display:none;}.ov:has(#tp:not([hidden])) .series{display:none;}.ov:has(#tp:not([hidden])) h1{flex-direction:row;align-items:baseline;gap:.5em;}.ov:has(#tp:not([hidden])) #gt .title-name{font-size:29px;}.ov:has(#tp:not([hidden])) #gt .title-prefix{font-size:20px;}}
+/* Keep a single ordered action list on short landscape screens. The existing themed scroll area keeps every action reachable without shrinking touch targets. */
+@media(max-height:420px) and (min-aspect-ratio:4/3){#menu{width:min(270px,100%);gap:2px;margin-top:8px;min-height:0;scrollbar-gutter:stable;}#menu button[data-m="settings"]{margin-top:0;}.ov:has(#tp:not([hidden]))>header::after{display:none;}.ov:has(#tp:not([hidden])) .series{display:none;}.ov:has(#tp:not([hidden])) h1{flex-direction:row;align-items:baseline;gap:.5em;}.ov:has(#tp:not([hidden])) #gt .title-name{font-size:29px;}.ov:has(#tp:not([hidden])) #gt .title-prefix{font-size:20px;}}
 @media(max-width:380px){.ov .series{font-size:9px;}#foot{font-size:9px;gap:6px;}#foot span+span{padding-left:7px;}#tp p{font-size:15px;}#tp .set{gap:5px;}#tp button{font-size:16px;}}
 @media(prefers-reduced-motion:reduce){#menu button{transition:none;}.ov h1.glitch{text-shadow:0 3px 18px #030508d9;}}
 body.titling #st,body.titling #wx,body.titling #dc,body.titling #pr,body.titling #shud,body.titling #h-right,body.titling #h-pick,body.titling #nav-hud,body.titling #help-btn{visibility:hidden}
@@ -366,3 +367,29 @@ body:is(.titling,.cine,.on-screen,.radio-on) .touch-dodge{visibility:hidden}
 #secret-toxin-effect{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;
  background:radial-gradient(ellipse at 50% 50%,transparent 42%,rgba(43,42,17,.16) 67%,rgba(24,34,17,.65) 91%,rgba(9,14,6,.84) 100%);}
 #secret-toxin-effect[hidden],body:is(.titling,.cine,.radio-on,.on-screen,.on-chart,.on-book,.on-thinkthunk) #secret-toxin-effect{display:none!important}
+
+/* Optional read-only playtest inspector. No layout or pointer changes outside it. */
+#playtest-debugger{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:1000;max-width:min(92vw,430px);font:14px/1.35 TPix,VT323,monospace;color:#e9dfc6;pointer-events:none;text-align:left}
+#playtest-debugger[hidden],#playtest-debugger [hidden]{display:none!important}
+#playtest-debugger button,#playtest-debugger textarea{pointer-events:auto;font:inherit;box-sizing:border-box;border:1px solid #82745a;background:#1b252d;color:#e9dfc6;border-radius:2px;padding:7px 9px;min-height:36px;cursor:pointer}
+#playtest-debugger button:hover,#playtest-debugger button[aria-pressed=true]{background:#4d4739;border-color:#d3b57c;color:#fff0ca}
+#playtest-debugger button:focus-visible,#playtest-debugger textarea:focus-visible{outline:2px solid #e0c18f;outline-offset:2px}
+#playtest-debugger .ptd-toggle{display:block;margin-left:auto;background:#101b22eb;border-left:3px solid #bca16e;text-align:left;box-shadow:0 2px 9px #0009}
+#playtest-debugger .ptd-count{display:block;font-size:11px;color:#c5b89d}
+#playtest-debugger .ptd-panel{pointer-events:auto;margin-top:5px;background:#10191ef5;border:1px solid #9c8863;padding:10px;width:min(430px,90vw);max-height:76dvh;overflow:auto;box-sizing:border-box;box-shadow:0 7px 25px #000b;scrollbar-color:#82745a #10191e;scrollbar-width:thin;overscroll-behavior:contain}
+#playtest-debugger .ptd-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+#playtest-debugger .ptd-head strong{color:#e0bc80}
+#playtest-debugger .ptd-head small{color:#a4b7b6;flex:1}
+#playtest-debugger .ptd-actions,#playtest-debugger .ptd-filters{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}
+#playtest-debugger .ptd-note{display:flex;align-items:stretch;gap:5px}
+#playtest-debugger textarea{width:100%;min-width:0;resize:vertical;cursor:text;user-select:text;touch-action:auto;background:#0b141b}
+#playtest-debugger .ptd-note button{flex-shrink:0}
+#playtest-debugger .ptd-status{color:#b6c1bb;font-size:12px;margin:7px 0}
+#playtest-debugger .ptd-list{list-style:none;margin:0;padding:0;max-height:36dvh;overflow:auto;scrollbar-color:#82745a #10191e;scrollbar-width:thin;overscroll-behavior:contain}
+#playtest-debugger .ptd-list li{padding:7px 9px;border-bottom:1px solid #65706a40;border-left:3px solid #648b91;overflow-wrap:anywhere}
+#playtest-debugger .ptd-list li.ptd-error{border-left-color:#e16b62}
+#playtest-debugger .ptd-list li.ptd-review{border-left-color:#dda95e}
+#playtest-debugger .ptd-list li.ptd-note{border-left-color:#b0a0e0}
+#playtest-debugger .ptd-list li>b,#playtest-debugger .ptd-list li>span,#playtest-debugger .ptd-list li>small{display:block}
+#playtest-debugger .ptd-list li>small{color:#9eaeaf;font-size:11px}
+@media(pointer:coarse){#playtest-debugger button{min-height:44px}}

@@ -509,7 +509,7 @@ export function createUI(game) {
           return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation&&!game.inDeveloperSandbox?.() ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
         body = (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal. Autosave runs after discoveries and area changes.</p>') +
           saves.list().map(row).join('') +
-          (game.inDeveloperSandbox?.()?'<p class="dim">Developer sandbox: save, export, import and restart are disabled. End dev mode or return to title.</p>':`<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`);
+          (game.inDeveloperSandbox?.()?'<p class="dim">Developer sandbox: save, export, import and restart are disabled. End test sandbox or return to title.</p>':`<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`);
       }
       const session = `<article><h4>Session</h4><div class="acts">${btn('close', 'Resume')}${btn('leave:title', 'Return to title')}${btn('leave:quit', 'Quit game')}</div></article>`;
       return frame('SAVE AND SETTINGS', tabs, session + body, 'menu');
@@ -755,7 +755,7 @@ export function createUI(game) {
     else if (k === 'leave-cancel') { const mode = arg.exit; arg.exit = null; arg.exitError = ''; draw(); root.querySelector(`[data-a="leave:${mode}"]`)?.focus(); return; }
     else if (k === 'leave-confirm' && arg.exit && ['save','discard'].includes(v)) { const res = game.leaveSession(arg.exit, v === 'save'); if (!res.ok) { arg.exitError = res.error; draw(); root.querySelector('[data-a="leave-cancel"]')?.focus(); } else for (const b of root.querySelectorAll('button')) b.disabled = true; return; }
     else if (k === 'export') {
-      if(game.inDeveloperSandbox?.())return notify('Developer sandbox cannot be exported as a normal save.');
+      const status=game.checkpointStatus({exporting:true});if(!status.canSave)return notify(status.reason);
       try {
         const blob = new Blob([exportSaveData(game.snapshot())], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'a-different-sky-save.json';
@@ -824,7 +824,7 @@ export function createUI(game) {
     else if (k === 'mfocus') { game.map.focus?.(v); return; }
     else if (k === 'minfo') { const info = root.querySelector('#map-info'); if (info) { const col = info.classList.toggle('collapsed'); arg.mapTutorial=!col; const tg = info.querySelector('.m-info-toggle'); if (tg) { tg.setAttribute('aria-expanded', String(!col)); const ic = tg.querySelector('i'); if (ic) ic.textContent = col ? '▴' : '▾'; } } return; }
     else if (k === 'delpin') { const i = +v; if (i >= 0 && i < story.S.pins.length) { story.S.pins.splice(i, 1); game.mark(); game.openMap(true); } return; }
-    else if (k === 'save') notify(game.inDeveloperSandbox?.()?'Developer sandbox cannot be saved.':saves.write(v, game.snapshot()) ? 'Saved.' : 'Could not save in this browser.');
+    else if (k === 'save') {const res=game.writeCheckpoint(v,'manual');notify(res.ok?'Saved.':res.reason);}
     else if (k === 'load') return game.load(v);
     else if (k === 'set') { const t = S.settings; if (v === 'calm' || v === 'mute') t[v] = !t[v]; else if (v === 'gfx') t.gfx = +w; game.applySettings(); game.savePrefs(); }
     else if (k === 'new') { if(game.inDeveloperSandbox?.())return notify('End developer mode first.'); if (!arg.confirm) arg.confirm = true; else return game.newGame(); }
@@ -872,8 +872,15 @@ export function createUI(game) {
       return;
     }
     if (res.notice) notify(res.notice);
-    if (res.changed) { game.applySettings(); game.savePrefs(); }
-    if (res.redraw) draw();
+    if (res.changed) { if(!sb.dataset.setAct?.startsWith('toggle:dev'))game.applySettings(); game.savePrefs(); }
+    if (res.redraw) {
+      const preserve=sb.dataset.setAct?.startsWith('toggle:dev');
+      const scroll=preserve?root.querySelector('main')?.scrollTop:null;
+      draw();
+      if(preserve){const details=root.querySelector('details.devbox');if(details)details.open=true;
+       if(Number.isFinite(scroll)&&root.querySelector('main'))root.querySelector('main').scrollTop=scroll;
+       [...root.querySelectorAll('[data-set-act]')].find(b=>b.dataset.setAct===sb.dataset.setAct)?.focus({preventScroll:true});}
+    }
   });
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (screen === 'menu') draw(); });
   for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(box!==root||!['inspect','bag','log','menu','map'].includes(screen))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });

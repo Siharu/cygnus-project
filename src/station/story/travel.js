@@ -7,8 +7,8 @@ import { baseDoorPosition } from '../base_interiors_layout.js';
 // The physical section graph is a set of branches leading back to WNCORE.
 const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1,9:8};
 
-export function travelBlock(state, from, to, loading = false) {
-  if (state.settings.dev || loading) return;
+export function travelBlock(state, from, to, loading = false, sandbox = false) {
+  if (sandbox || loading) return;
   const f = state.flags;
   if (from===3 && to===2 && !cliffRopeState(state,{map:3}).installed) return 'I need a rope to get down safely.';
   if (f.chapterOne && f.escaped && !f.cityCall && to !== RETURN_TOWARD_STATION[from] && to !== 0)
