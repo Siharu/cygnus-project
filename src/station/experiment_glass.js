@@ -2,6 +2,7 @@
 // Each visible facade renders a reflected camera with a wall-plane clip.
 // The building shell, reveals and overhangs are present in the mirror scene.
 import { SKY_GLSL, createSkyUniforms, createSky, syncSkyUniforms } from './city_sea.js';
+import {opaqueYardMaterial} from './painted_yard.js';
 
 const GLASS_SHADER = `
 uniform sampler2D uGlassMirror;
@@ -180,7 +181,7 @@ export function createExperimentGlass(T,sc,origin){
      mat.name='experiment_planar_recessed_glass';o.material=mat;
    }
  }
- function sources(ground,foliage,props){
+ function sources(ground,foliage,props,yardActors=[]){
    const floor=ground.clone();
    // ShaderMaterial doesn't receive global clipping automatically. Keep the
    // reflective copy of the yard on the exterior side of the recessed pane.
@@ -194,6 +195,12 @@ export function createExperimentGlass(T,sc,origin){
    reflectionGroup.add(floor);
    for(const s of foliage)if(s.scale.y>2.6){const q=s.clone();q.frustumCulled=true;reflectionGroup.add(q);}
    for(const s of props)if(s.scale.y>1.5){const q=s.clone();q.frustumCulled=true;reflectionGroup.add(q);}
+   const opaqueYard=new Map();
+   for(const obj of new Set(yardActors)){
+     const q=obj.clone(true);
+     q.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>opaqueYardMaterial(m,opaqueYard)):opaqueYardMaterial(o.material,opaqueYard);});
+     reflectionGroup.add(q);
+   }
    for(const obj of buildings){
      const q=obj.clone(true);q.traverse(o=>{if(o.userData.experimentGlass)o.visible=false;});
      for(const name of ["fan_rotor_L","fan_rotor_R"]){const src=obj.getObjectByName(name);if(src)fanMirrors.push([src,q.getObjectByName(name)]);}

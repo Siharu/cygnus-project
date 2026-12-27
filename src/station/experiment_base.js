@@ -1,4 +1,5 @@
 import {yardKit,buildYard} from './base_yard.js';
+import {loadPaintedYard} from './painted_yard.js';
 import {loadPaintedBase} from './painted_base.js';
 import {tagStaticShadow} from '../env/shadow_casters.js';
 // Isolated experimental destination beyond map 6. Native GLB location kit,
@@ -47,10 +48,10 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
   // The geometry library remains the authoritative collision source. The fixed
   // isometric camera uses Blender-rendered, inked and graded sprite bakes
   // matching the existing station building treatment, isolated to this map.
-  const [spriteSet,painted]=await Promise.all([loadArmyStyle(T),loadPaintedBase(T)]);
+  const [spriteSet,painted,paintedYard]=await Promise.all([loadArmyStyle(T),loadPaintedBase(T),loadPaintedYard(T)]);
   let fanPower;
   const glass=createExperimentGlass(T,sc,O);
-  const modelSprites=[], shadowCasters=[];
+  const modelSprites=[], shadowCasters=[],yardActors=[];
   const baseWater=createBaseGroundWater(T,PUD,O),mirrorActors=[];
   group.position.set(O,0,O);group.visible=false;
   const solids=[],roofPlacements=[],environmentObjects=[];
@@ -91,11 +92,11 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
   };
   for(const spec of yardKit)put(...spec);
   buildYard(T,m=>{
-    group.add(m);mirrorActors.push(m);tagStaticShadow(m,{solid:true,range:42,extent:5});
+    group.add(m);mirrorActors.push(m);yardActors.push(m);tagStaticShadow(m,{solid:true,range:42,extent:5});
   },(x,z,rx,rz,height)=>{
     collider(x,z,rx,rz);
     environmentObjects.push({kind:'solid',x:O+x,z:O+z,rx,rz,height,nativeShadow:true});
-  });
+  },(key,x,z,turn)=>paintedYard?.model(key,x,z,turn));
   // A broken timber-and-wire perimeter. Rails stop at visible breaks;
   // the ground collider tracks the visible stretches, not a hidden gate.
   const rusty=new T.MeshStandardMaterial({color:0x42382c,roughness:.93});
@@ -304,7 +305,7 @@ void main(){
   const fxStart=group.children.length;
   const runoff=createBaseRoofRain(T,roofPlacements,group),reflectionFx=group.children.slice(fxStart);
   contact.finish();
-  glass.sources(ground,foliage,modelSprites);
+  glass.sources(ground,foliage,modelSprites,yardActors);
   sc.add(group);progress(1,'The yard lies silent.');
   const objects=[
     {x:O,z:O+BACK_Z,n:'Return to the embankment',t:'f',to:6},
@@ -317,6 +318,7 @@ void main(){
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
     environmentObjects,reflectionGround:ground,reflectionSprites:[...foliage,...modelSprites],reflectionActors:mirrorActors,reflectionFx,get puddleWater(){return baseWater.state;},
+    get paintedYardCount(){return yardActors.filter(o=>o.userData.paintedYardModel).length;},
     get canopyCasterCount(){return canopy.count;},
     setFanPower(on){fanPower=on==null?undefined:!!on;},
     get runoffCounts(){return {drops:runoff.dropCount,impacts:runoff.impactCount};},
@@ -334,6 +336,7 @@ void main(){
       o.x=x+O;o.z=z+O;
     },
     update(t,cam,W,tod,fog=null,lighting=null){
+      paintedYard?.setLowQuality(lighting?.qualityTier===0);
       painted?.update(lighting?.dt,W.windNow,fanPower,!group.visible||lighting?.reducedMotion);
       glass.update(t,W,tod,fog,lighting);
       baseWater.update(t,W,tod,fog,lighting);
