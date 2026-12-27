@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "source_ref": "cdada7fb8e39fbd4fba2db2daa74cdc02f3627d2",
+  "model": "relay_power.glb",
+  "sha256": "9f97c6cd16e87787043e9e852b32b31d4daf4305cb2d474a4873fdb10ef293b8",
+  "turbine": {
+    "node": "StationWindTurbine",
+    "yaw": "TurbineYaw",
+    "rotor": "TurbineRotor",
+    "yaw_axis": [
+      0,
+      1,
+      0
+    ],
+    "rotor_axis": [
+      0,
+      0,
+      1
+    ],
+    "front": [
+      0,
+      0,
+      1
+    ],
+    "preview_clip": "RotorPreview_15rpm",
+    "preview_clip_duration": 4.0,
+    "swept_horizontal_radius": 4.6194297762418985,
+    "blade_clearance_y": 8.652669973373223,
+    "max_height": 17.54733078956623,
+    "foundation_half_extent": [
+      1.075,
+      1.075
+    ],
+    "candidate_position": [
+      -3,
+      0,
+      -28
+    ]
+  },
+  "solar": {
+    "node": "StationSolarArray",
+    "glass_material": "ADS solar cell glass laminate",
+    "modules": 6,
+    "bounds": [
+      [
+        -2.174999952316284,
+        0.0,
+        -1.5429645776748657
+      ],
+      [
+        2.745000123977661,
+        2.1077961921691895,
+        1.5266938209533691
+      ]
+    ],
+    "candidate_position": [
+      15.7,
+      0,
+      -22.5
+    ],
+    "candidate_collision_rect_xz": [
+      13.525000047683715,
+      -24.042964577674866,
+      18.44500012397766,
+      -20.97330617904663
+    ]
+  },
+  "placement_status": "Static source layout clearance checked; dynamic foliage/lighting/path playtest pending. Candidate only, no runtime changes."
+}

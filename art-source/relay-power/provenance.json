@@ -1,0 +1,8 @@
+{
+  "art": "OpenAI built-in image generation: original UV material sheet based on existing project painted pixel sprites, trimmed into 6 padded 248px tiles.",
+  "atlas_sha256": "b6a68e2e89e453c114aff80a1ed4a9cbb6f4ad1972837a3a2380a6e8f8bce150",
+  "raw_sheet_sha256": "3330de7f75cfc7805c975b8bab90e1cc4dabd64d87bd968d1da8843e3f7c1aa9",
+  "geometry": "Original Blender script; game scale from station BLD values; all art is game-specific.",
+  "recipe": "blender -b -P art-source/relay-power/build.py -- /absolute/output/folder",
+  "note": "Offline source atlas is not referenced by the game; runtime GLB embeds the same one image for both distinct root nodes."
+}

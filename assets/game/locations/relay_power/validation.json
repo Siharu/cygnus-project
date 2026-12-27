@@ -1,0 +1,67 @@
+{
+  "asset_bytes": 904760,
+  "embedded_atlas": [
+    1024,
+    512
+  ],
+  "images": 1,
+  "triangles": {
+    "tower": 776,
+    "nacelle": 184,
+    "rotor": 284,
+    "solar": 588
+  },
+  "animation": {
+    "name": "RotorPreview_15rpm",
+    "duration": 4.0,
+    "samples": 97,
+    "same_start_end": true,
+    "full_rotation": true,
+    "rotation_axis": "local Z"
+  },
+  "bounds": {
+    "turbine_max_height": 17.54733078956623,
+    "blade_lowest_point": 8.652669973373223,
+    "turbine_sweep_radius": 4.6194297762418985,
+    "solar_bounds": [
+      [
+        -2.174999952316284,
+        0.0,
+        -1.5429645776748657
+      ],
+      [
+        2.745000123977661,
+        2.1077961921691895,
+        1.5266938209533691
+      ]
+    ]
+  },
+  "source_clearances": {
+    "turbine_horizontal_sweep_to_bld": {
+      "relay": 8.702732210462813,
+      "shed": 4.3805702237581015,
+      "depot": 24.67630370151899,
+      "water_tower": 4.980570223758101,
+      "watchtower": 33.935466151512856,
+      "booth": 30.711293397788946,
+      "cottage": 20.95321185500144,
+      "ruin": 25.89695926309236
+    },
+    "solar_footprint_to_bld": {
+      "relay": 24.61591897209292,
+      "shed": 10.708387520070696,
+      "depot": 41.68684615720115,
+      "water_tower": 4.1434437607299,
+      "watchtower": 45.63466147234738,
+      "booth": 35.5249465087753,
+      "cottage": 14.373306179046631,
+      "ruin": 7.949545055033515
+    },
+    "solar_east_fence": 3.0549998760223396,
+    "solar_water_tower_path": 2.025000047683715,
+    "turbine_north_fence": 3.880570223758099
+  },
+  "checks": "GLB buffers, indices, nondegenerate triangles, valid UVs, unique shared atlas, true 360-degree seamless glTF rotation, PBR glazing, source building/fence/path envelopes passed. No browser game integration.",
+  "source_rebuild_sha256_exact": true,
+  "source_rebuild_sha256": "9f97c6cd16e87787043e9e852b32b31d4daf4305cb2d474a4873fdb10ef293b8"
+}
