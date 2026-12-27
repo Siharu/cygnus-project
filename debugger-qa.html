@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Isolated Playtest Debugger UI QA</title><link rel="stylesheet" href="./src/station/style.css"></head>
+<body style="background:#172325;color:#e7dabe;padding:20px"><h1>Isolated debugger QA</h1><p>Simulation only; no world, settings or saves loaded.</p><button id="enable">Enable diagnostics</button> <button id="fault">Simulate error</button> <button id="review">Simulate review</button><script type="module">
+import {createPlaytestDebugger} from './src/station/playtest_debugger.js';
+const debug=createPlaytestDebugger();let state=false;
+document.getElementById('enable').onclick=()=>{state=!state;debug.setEnabled(state);debug.sample(()=>({map:0,started:true,begun:true,room:-1,x:4,z:8,objective:'Find the four operators',weather:'rain',time:'18:21',flags:{chapterOne:true,chapterExpanded:true}}));};
+document.getElementById('fault').onclick=()=>debug.report('error','qa-error','Simulated resource failure');
+document.getElementById('review').onclick=()=>debug.report('review','qa-review','Simulated uncertain overlap');
+</script></body></html>
