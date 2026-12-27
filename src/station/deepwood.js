@@ -6,7 +6,7 @@ import {createSky,createSkyUniforms,syncSkyUniforms,SKY_GLSL} from './city_sea.j
 import {createWaterMotion,WATER_MOTION_GLSL} from './water_motion.js';
 import {canopyLightState} from './day_canopy_shadow.js';
 import {createDeepwoodForestField} from './deepwood_atmosphere.js';
-import {moisture} from '../env/moisture.js';
+import {groundUniforms,GROUND_AIR_GLSL,AIR_COVER_GLSL} from '../env/ground_air.js';
 import {attachNativeDeepwoodArt,nativeCutoutTexture,paintedRelief} from './deepwood_native_art.js';
 import {createDeepwoodNaturalLighting} from './deepwood_natural_light.js';
 import {planDeepwoodUnderstory,DW_UNDERSTORY_KEYS} from './deepwood_understory.js';
@@ -79,7 +79,7 @@ export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
  const canopy=createDeepwoodForestField(T,{x0:-125,z0:-285,x1:135,z1:45,width:768,height:960,elev:dwElevation});
  const trees=[],rockSites=[],foliage=[],limbs=[],trunks=[];
  const plane=new T.PlaneGeometry(1,1),dummy=new T.Object3D(),color=new T.Color();
- const shadeWeight={value:0},wet={value:0},localTime={value:0},cloudAmount={value:0},day={value:1},sunTA=new T.Vector3(0,1,0);
+ const shadeWeight={value:0},localTime={value:0},cloudAmount={value:0},day={value:1},sunTA=new T.Vector3(0,1,0);
  function inst(geo,mat,list,name){
   if(!list.length)return null;
   const m=new T.InstancedMesh(geo,mat,list.length);m.name=name;
@@ -216,7 +216,7 @@ export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
  function stone(x,z,w,h,d,opts={}){
   const y=opts.y??dwElevation(x,z)-h*.1,idx=opts.idx??Math.floor(R()*5);
   stoneList[idx].push({x,y,z,sx:w,sy:h,sz:d,ry:opts.ry??rr(0,TAU),c:opts.c??0xffffff});
-  if(opts.solid!==false)rockSites.push({x,z,r:Math.min(w,d)*.66});
+  if(opts.solid!==false)rockSites.push({x,z,r:Math.min(w,d)*.66,height:h*.9});
  }
  // Closed mossy ravine: a compressed sound and view corridor between rough walls.
  for(let i=0;i<8;i++){
@@ -346,7 +346,7 @@ export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
   if(q.d<1.65||q.d>13)continue;
   const key=['rok_05','rok_08','rok_14','rok_35'][i%4],im=IM[key],h=q.d>4.6&&i%4===0?.48+debrisR()*.86:.20+debrisR()*.35,w=h*im.width/im.height*1.5;
   debris.push({k:key,x,z,y:dwElevation(x,z)+h*.31,sx:w,sy:h,sz:1,ry:debrisR()*TAU});
-  if(h>.7)rockSites.push({x,z,r:w*.32});
+  if(h>.7)rockSites.push({x,z,r:w*.32,height:h});
  }
  for(const key of [...new Set(debris.map(a=>a.k))]){
   embedRockBatch(key,debris.filter(a=>a.k===key),'Rocky ridge debris '+key);
@@ -382,11 +382,12 @@ export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
   const c=(near?.86:1)*rockContact*broad;vc.set([c,c,c],i*3);
  }
  geo.setAttribute('aPath',new T.BufferAttribute(path,1));geo.setAttribute('color',new T.BufferAttribute(vc,3));geo.computeVertexNormals();
+ const dwRain={value:0};
  const groundMat=new T.MeshBasicMaterial({map:grass,vertexColors:true});
  groundMat.onBeforeCompile=sh=>{
-  Object.assign(sh.uniforms,{uSoil:{value:soil},uMoss:{value:moss},uGrassFloor:{value:grassFloor},uRockFloor:{value:rockFloor},uDWWet:wet});
+  Object.assign(sh.uniforms,{uSoil:{value:soil},uMoss:{value:moss},uGrassFloor:{value:grassFloor},uRockFloor:{value:rockFloor},...groundUniforms,uDWOrigin:{value:new T.Vector2(DW_X,DW_Z)},uDWTime:localTime,uDWRain:dwRain});
   sh.vertexShader='attribute float aPath;varying float vPath;varying vec2 vLocal;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPath=aPath; vLocal=position.xz;');
-  sh.fragmentShader='varying float vPath;varying vec2 vLocal;uniform sampler2D uSoil,uMoss,uGrassFloor,uRockFloor;uniform float uDWWet;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  sh.fragmentShader=GROUND_AIR_GLSL+'uniform vec2 uDWOrigin;uniform float uDWTime,uDWRain;varying float vPath;varying vec2 vLocal;uniform sampler2D uSoil,uMoss,uGrassFloor,uRockFloor;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    float mossPatch=smoothstep(-.32,.72,sin(vLocal.x*.32+sin(vLocal.y*.19))*cos(vLocal.y*.28));
    vec3 mossColor=texture2D(uMoss,vMapUv*vec2(-.92,1.08)+vec2(.23,.37)).rgb;
    diffuseColor.rgb=mix(diffuseColor.rgb,mossColor,mossPatch*.61);
@@ -403,7 +404,15 @@ export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
    diffuseColor.rgb=mix(diffuseColor.rgb,dirt,clamp(vPath*.94*(1.-oldTrack*trackGrowth),0.,1.));
    // Exposed gritty rock ribs continue onto the ridge path, not pure flat soil.
    diffuseColor.rgb=mix(diffuseColor.rgb,rocky,highland*vPath*(.26+.40*rockVeins));
-   diffuseColor.rgb*=1.-uDWWet*(.11+.13*vPath);
+   vec3 moistureDW=groundWater(vLocal+uDWOrigin);
+   float basin=.5+.25*sin(vLocal.x*2.3+sin(vLocal.y*3.))+.25*cos(vLocal.y*2.5);
+   float filmDW=moistureDW.x;
+   float pool=smoothstep(.72,1.,basin*uPond+.28*uPond)*moistureDW.z*vPath;
+   vec2 cell=vLocal*1.9;
+   float phase=fract(uDWTime*1.7+fract(sin(dot(floor(cell),vec2(12.7,43.5)))*347.));
+   float ring=(1.-smoothstep(.01,.065,abs(length(fract(cell)-.5)-phase*.46)))*(1.-phase)*uDWRain;
+   diffuseColor.rgb*=1.-filmDW*(.11+.13*vPath);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.28,.35,.39)+ring*.45,pool*.42);
   `);
 
  };
@@ -472,11 +481,11 @@ export async function buildDeepwood({T,sc,IM,ren,sfx},progress=()=>{}){
  const bedStart=new T.Vector2(bed.getX(0)-DW_LAKE.x,bed.getZ(0)-DW_LAKE.z);
  const bedSpan=new T.Vector2(bed.getX(bedW-1)-bed.getX(0),bed.getZ(bed.count-1)-bed.getZ(0));
  const waterMotion=createWaterMotion(T),mirrorRT=new T.WebGLRenderTarget(640,360,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),mirrorVP=new T.Matrix4(),mirrorReady={value:0};
- const waterU={...skyU,...waterMotion.uniforms,uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady,uBed:{value:bedTex},uBedStart:{value:bedStart},uBedSpan:{value:bedSpan},uBedGrid:{value:new T.Vector2(bedW,bedH)}};
+ const waterU={...groundUniforms,...skyU,...waterMotion.uniforms,uMirror:{value:mirrorRT.texture},uMirrorVP:{value:mirrorVP},uMirrorReady:mirrorReady,uBed:{value:bedTex},uBedStart:{value:bedStart},uBedSpan:{value:bedSpan},uBedGrid:{value:new T.Vector2(bedW,bedH)}};
  const wg=new T.PlaneGeometry(63,61).rotateX(-Math.PI/2);const lake=new T.Mesh(wg,new T.ShaderMaterial({uniforms:waterU,side:T.FrontSide,transparent:true,depthWrite:false,
  vertexShader:'varying vec3 w;varying vec2 vlocal;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;vlocal=position.xz;gl_Position=projectionMatrix*viewMatrix*p;}',
  fragmentShader:`varying vec3 w;varying vec2 vlocal;uniform float uT,uRain;uniform vec3 uFog;uniform sampler2D uMirror,uBed;uniform mat4 uMirrorVP;uniform float uMirrorReady;uniform vec2 uBedStart,uBedSpan,uBedGrid;
-${SKY_GLSL}${WATER_MOTION_GLSL}
+${SKY_GLSL}${AIR_COVER_GLSL}${WATER_MOTION_GLSL}
  void main(){
  vec2 q=vlocal;vec2 e=q/vec2(27.,26.);float a=atan(e.y,e.x);
  // A slightly irregular boundary, shared with the carved lake terrain.
@@ -492,7 +501,7 @@ ${SKY_GLSL}${WATER_MOTION_GLSL}
  float deep=smoothstep(.12,2.1,depth);
  float dist=length(cameraPosition-w);
  vec3 eye=normalize(cameraPosition-w);
- vec3 chop=waterChop(q,.62),rain=waterRain(q,uT,1.-smoothstep(25.,95.,dist));
+ vec3 chop=waterChop(q,.62),rain=waterRain(q,uT,(1.-smoothstep(25.,95.,dist))*(1.-airCover(w,0.)));
  // Even sheltered, windless lake water has minute surface movement.
  vec2 calm=vec2(sin(q.y*1.31+q.x*.27+uT*.48)+.35*cos(q.x*2.4-q.y*.75-uT*.33),
                  cos(q.y*1.65-q.x*.24+uT*.53)+.33*sin(q.x*2.15+q.y*.56+uT*.39))*.48;
@@ -569,6 +578,8 @@ ${SKY_GLSL}${WATER_MOTION_GLSL}
  // Smooth authored camera swings along forks. The final frame opens downward
  // from raised terrain looking far into the limestone basin.
  const api={objects,secretEntrance:tucked?.gate,secretReturn:tucked?.returnAt,owlSighting:wildlife.owlSighting,spawn:DW_SPAWN,bounds:DW_BOUNDS,ground,skyYaw:Math.PI,amb:[1.07,1.05,1.02],fog:0x92a6a2,fogD:.005,air:{shelter:.60,hiss:.50,patter:1.55,roar:.4,wind:.6},get canopyCasterCount(){return canopy.count;},shadowCasters:[],weatherTrees:allTreeSites.map(q=>({position:{x:DW_X+q.x,z:DW_Z+q.z},scale:{x:q.r*6},userData:{key:'fol_slim_canopy_tree'}})),
+  environmentObjects:rockSites.filter(q=>q.height>.2&&q.r>.15).map(q=>({kind:'solid',x:q.x+DW_X,z:q.z+DW_Z,rx:q.r,rz:q.r,height:q.height})),
+  waterAt(x,z){return dwLakeDistance(x-DW_X,z-DW_Z)<=0?DW_LAKE.y:null;},
   elev(x,z){return dwElevation(x-DW_X,z-DW_Z);},col,
   surfaceAt(x,z){const q=dwNearest(x-DW_X,z-DW_Z);return q.d<q.path.width+.3?'earth':'grass';},
   routePoint(x,z,gx=DW_EXIT.x,gz=DW_EXIT.z){const q=dwRoutePoint(x-DW_X,z-DW_Z,gx-DW_X,gz-DW_Z);return {x:DW_X+q.x,z:DW_Z+q.z,final:q.final};},
@@ -586,7 +597,7 @@ ${SKY_GLSL}${WATER_MOTION_GLSL}
   },
   update(t,cam,W,TOD,fog,opts){
    syncSkyUniforms(skyU,TOD,W,t,fog);sky.position.set(cam.x-DW_X,cam.y,cam.z-DW_Z);waterMotion.update(W,t);
-   localTime.value=t;cloudAmount.value=W.cloud||0;day.value=TOD.daylight;flashLight.value=W.flash||0;leafWind.value=opts?.sway===false?0:Math.min(3,W.windNow||0);wet.value=moisture.state(8)?.open[0]??W.wet??0;
+   dwRain.value=W.rain;localTime.value=t;cloudAmount.value=W.cloud||0;day.value=TOD.daylight;flashLight.value=W.flash||0;leafWind.value=opts?.sway===false?0:Math.min(3,W.windNow||0);
    TOD.dirForYaw(TOD.lightDir,Math.PI,sunTA);lightDir.value.copy(sunTA);const cast=canopyLightState(TOD,sunTA,W,opts);shadeWeight.value=cast.weight;canopy.update(sunTA,t,cast.weight);const wildlifeIrradiance=naturalLight.update(TOD,W,t,opts);nativeArt.update(cam);grassCarpet.update(t,cam,W,opts);turnEmbeddedRocks(cam);updateBeams(cam,W,TOD,opts);fruit.update(opts?.story,TOD);wildlife.update(t,cam,W,TOD,opts?.player,{...opts,irradiance:wildlifeIrradiance,shadowWeight:cast.weight});
   },renderReflections,setVisible(v){group.visible=v;},_debug:{trees,rockSites,fruitSites,fruit,wildlife,understoryCount:wildFloor.length,grassCount:grassCarpet.count,grassChunks:grassCarpet.chunkCount,secondaryLake,secondaryForest,paths:DW_PATHS}
  };

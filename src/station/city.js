@@ -89,6 +89,7 @@ export async function buildCity(ctx, progress = () => {}) {
   const facadeLighting=createCityFacadeLighting(T);
   const makePropWrap=createCityPropWraps(T,wrapSources);
   const flares = [];
+  let environmentRevision=0;
   const shadows = [], windows = [], lightOccluders=[];
   const fadeable = s => {           // tall things dither out when they cover the player (same trick as forest.js)
     const m = s.material; s.userData.f = 1;
@@ -276,7 +277,7 @@ export async function buildCity(ctx, progress = () => {}) {
         s.scale.set(width,width*.29,1);
         s.center.set(.5,.5);
         Object.assign(s.userData,{w:width,h:width*.29,c:.5});
-        if(!lightBlock.disabled){lightBlock.disabled=true;refreshCityLightOcclusion(lightBlock);}
+        if(!lightBlock.disabled){lightBlock.disabled=true;environmentRevision++;refreshCityLightOcclusion(lightBlock);}
       };
       circ.push(obstacle);
       shadows.push({ x, z, rx: r * 1.2, rz: r, ht: h });
@@ -597,6 +598,8 @@ export async function buildCity(ctx, progress = () => {}) {
   const sightBoxes={boxes:lightOccluders};
   const _tc = new T.Color(), _tc2 = new T.Color(), _lk = { fogHex: 0, fogD: 0, amb: [0, 0, 0], fogT: [0, 0, 0] };
   return {
+    get environmentRevision(){return environmentRevision;},
+    get environmentObjects(){return lightOccluders.filter(b=>!b.disabled&&b.ht>0&&b.rx>0&&b.rz>0).map(b=>({...b,height:b.ht,kind:'solid',nativeShadow:true}));},
     reflectionGround: grp, architecture, groundShadowReceiver:'streamed-flat',
     objects, notes, habitat, exit, collapsePoint, ground: null, origin: { x: OX, z: OZ }, urban: 0,
     // on the sand the view cuts to face the sea; out here no building is left in frame. The gap between the two lines stops flicker.

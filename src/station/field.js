@@ -107,9 +107,11 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
   progress(.15, 'Sowing the grass…'); await wait();
 
   // ---------- upright cut-outs: trees, bushes, flowers, stones ----------
+  const environmentCards=[];
   const cards = (list, key, tint, lift, { rim = 0, sway = 0 } = {}) => {   // list of [x, y, z, w, h, shade]
     const pos = [], uv = [], sh = [], ix = [];
     list.forEach(([x, y, z, w, h, s], i) => { const f = R() < .5;
+      if(/tree|pine|banyan|rok_/.test(key))environmentCards.push({position:{x:OX+x,z:OZ+z},scale:{x:w,y:h},userData:{key,h}});
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z);
       uv.push(f ? 1 : 0, 0, f ? 0 : 1, 0, f ? 0 : 1, 1, f ? 1 : 0, 1); sh.push(s, s, s, s);
       const b = i * 4; ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
@@ -284,6 +286,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       const width = 1.7 * (1 + smooth(-90, -125, localZ));
       return Math.abs(x - OX - trailX(localZ)) < width * .72 ? 'earth' : 'grass';
     },
+    environmentCards,elev:(x,z)=>hill(x-OX,z-OZ),
     bounds: { x0: OX - X_HALF, x1: OX + X_HALF, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .0045,
     skyYaw: SKY_YAW,
@@ -294,18 +297,18 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       pos.set(OX + x, 7.6, OZ + z + 12.5); tgt.set(OX + x, tall > 1.5 ? 2.6 : 3.6, OZ + z - 28); return 0;
     },
     air: { shelter: 1, hiss: .6, patter: 1.45, roar: .75, wind: 1.15, splash: [OX - 40, OZ - 100, OX + 40, OZ + 50] },
-    update(t, cam, fog, W, P, tod = null) {
+    update(t, cam, fog, W, P, tod = null, shadows=true) {
       const { rain, flash } = W, wind = windUniforms.uSwayW.value, dry = 1 - .12 * W.wet;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0;
       const amb = [W.amb[0] * dry * (1 + day * .55 + twil * .28), W.amb[1] * dry * (1 + day * .55 + twil * .18), W.amb[2] * dry * (1 + day * .42 + twil * .20)];
       wx.update(W, 1, 0, 0, false, tod);
       if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.6, -0.54);
-      if (ren) moonS.update(ren, _lightW, t);
+      if (ren&&shadows) moonS.update(ren, _lightW, t);
       const wxSh = Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
       const film = wx.uniforms.uWaterState.value[0];
       const sheen = film * day * wxSh * (.34 + .66 * Math.max(0, -_lightW.z));
       dew.value.set(.88*sheen,.97*sheen,sheen*(1-.5*twil));
-      moonS.uniforms.uMoon.value = (tod ? tod.shadowStrength : 1) * wxSh;
+      moonS.uniforms.uMoon.value = shadows ? (tod ? tod.shadowStrength : 1) * wxSh : 0;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);
       gTime.value = t; gWind.value = Math.min(3.4, wind); walker.value.set(P.x - OX, P.z - OZ); camL.value.set(cam.x - OX, cam.z - OZ);

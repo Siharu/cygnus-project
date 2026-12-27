@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Exterior shader checks</title>
+<script type="module">
+import * as T from '../lib/three-r187/build/three.module.js';
+import {createWeather} from '../src/station/weather.js';
+import {prepareExterior,groundUniforms,updateGroundAir,GROUND_AIR_GLSL} from '../src/env/ground_air.js';
+import {createBaseRoofAtlas} from '../src/station/base_roof_rain.js';
+import {showRoofs} from '../src/env/roof_height.js';
+import {MAP_ENV} from '../src/env/maps_env.js';
+import {computeExposure} from '../src/env/exposure.js';
+import {moisture} from '../src/env/moisture.js';
+const ren=new T.WebGLRenderer(),sc=new T.Scene(),cam=new T.PerspectiveCamera(55,1,.1,100);
+ren.setSize(256,256);document.body.append(ren.domElement);
+cam.position.set(5991,4,6000);cam.lookAt(5991,0,5989);cam.updateMatrixWorld();
+const env={sun:{dir:{x:0,y:1,z:0}},cloud:{coverage:1},wx:{name:'storm',rain:.78,wet:1},wind:{speed:1,dirx:1,dirz:0}};
+const roof=createBaseRoofAtlas(T,[{key:'command_post',x:-9,z:-14,turn:0,scale:1}],MAP_ENV[7].bounds,6000);
+showRoofs(roof,true);
+prepareExterior(T,env,7,null,[]);
+updateGroundAir(T,2,env,7);
+const player={x:5991,z:5991};
+if(computeExposure(env,{map:7,player}).wetFall!==0||moisture.sample(7,env,player.x,player.z,{}).standingWater!==0)throw Error('porch');
+const weather=createWeather({T,sc,FXK:{rn:400,sp:300,ff:50},search:'?weather=storm'});
+const ctx={out:true,map:7,cx:5991,cz:5991,hw:10,hh:10,ppu:25,persp:{cam,ppu:128,ground:true},lamps:[{x:5990,z:5990,cc:[1,1,1],renderI:0},{x:5992,z:5992,cc:[1,1,1],renderI:1}]};
+weather.update(.05,1,ctx);
+const plane=new T.Mesh(new T.PlaneGeometry(18,18),new T.ShaderMaterial({uniforms:groundUniforms,vertexShader:'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',fragmentShader:GROUND_AIR_GLSL+'varying vec3 w;void main(){gl_FragColor=vec4(groundWater(w.xz)*.3,1.);}'}));
+plane.rotation.x=-Math.PI/2;plane.position.set(5991,0,5991);sc.add(plane);
+for(const m of weather.fxMeshes)m.visible=true;
+ren.render(sc,cam);
+if(ren.getContext().getError())throw Error('WebGL error');
+if(weather.fxMeshes[0].material.uniforms.uLamp.value[0].x!==5992)throw Error('disabled light');
+document.title='PASS '+ren.info.programs.length;
+</script>

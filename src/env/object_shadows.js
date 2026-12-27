@@ -1,3 +1,4 @@
+import {receiverProxies} from './receivers.js';
 import {shadowCasterKind,shadowReceiverWeights,staticShadowDescriptor,shadowTagRevision} from './shadow_casters.js';
 // Light-space depth for raised receivers. Existing stencil shadows own flat ground.
 // A detached proxy lives in the owner's local space. Register a static mesh or a
@@ -20,7 +21,7 @@ export function registerShadowCaster(owner, { proxy = owner, dynamic = true } = 
 export const OBJECT_SHADOW_GLSL = `
 uniform sampler2D uFixedDepth, uMovingDepth;
 uniform mat4 uFixedVP, uMovingVP;
-uniform float uObjectShade, uFlatGroundShade, uGroundShadowSoft;
+uniform float uTerrainReceiver,uObjectShade, uFlatGroundShade, uGroundShadowSoft;
 float blocker(sampler2D tex, mat4 vp, vec3 world, float texel, float bias) {
   vec3 q=(vp*vec4(world,1.)).xyz*.5+.5;
   float edge=max(abs(q.x-.5),abs(q.y-.5));
@@ -47,7 +48,7 @@ float objectShade(vec2 screen,float warm,float lum){
   }
   vec4 hit=uIV*vec4(screen*2.-1.,z*2.-1.,1.);
   vec3 world=hit.xyz/hit.w;
-  float raised=smoothstep(.05,.38,world.y-uGndY);
+  float raised=max(uTerrainReceiver,smoothstep(.05,.38,world.y-uGndY));
   if(flatStreet && raised<.98){
     float groundShade=uFlatGroundShade*(1.-warm*.68)*blocker(uFixedDepth,uFixedVP,vec3(world.x,uGndY,world.z),uGroundShadowSoft/1024.,.0017);
     if(raised<=.02)return groundShade;
@@ -132,7 +133,13 @@ function layer(T,size,extent) {
       count=0;
     }
   }
-  return {target,vp,sprite,model,bake};
+  const box=new T.BoxGeometry();
+  function footprint(b){
+    const m=slot(box,{});
+    m.matrix.makeScale(2*b.rx,b.height,2*b.rz);
+    m.matrix.setPosition(b.x,b.y+b.height*.5,b.z);
+  }
+  return {target,vp,sprite,model,bake,footprint};
 }
 
 export function createObjectShadows(T,world) {
@@ -141,10 +148,10 @@ export function createObjectShadows(T,world) {
   const uniforms={
     uFixedDepth:{value:null}, uMovingDepth:{value:null},
     uFixedVP:{value:fixed.vp}, uMovingVP:{value:moving.vp}, uObjectShade:{value:0},
-    uFlatGroundShade:{value:0},uGroundShadowSoft:{value:1}
+    uTerrainReceiver:{value:0},uFlatGroundShade:{value:0},uGroundShadowSoft:{value:1}
   };
   const lastDir=new T.Vector3(), anchor=new T.Vector3(), rotation=new T.Quaternion(),worldCenter=new T.Vector3();
-  let lastMap, lastRevision=-1,lastTagRevision=-1;
+  let lastProxies,lastMap, lastRevision=-1,lastTagRevision=-1;
   function update(renderer,cam,P,y,map,sprites,player,light,enabled,weather={}) {
     const dir=light.dir;
     uniforms.uObjectShade.value=0;uniforms.uFlatGroundShade.value=0;uniforms.uGroundShadowSoft.value=1;
@@ -152,8 +159,10 @@ export function createObjectShadows(T,world) {
       lastMap=undefined;
       return;
     }
+    uniforms.uTerrainReceiver.value=weather.groundReceiver==='terrain'?1:0;
+    const proxies=receiverProxies(map);
     const tagRevision=shadowTagRevision();
-    if(map!==lastMap || revision!==lastRevision || tagRevision!==lastTagRevision || lastDir.dot(dir)<.99996 ||
+    if(proxies!==lastProxies || map!==lastMap || revision!==lastRevision || tagRevision!==lastTagRevision || lastDir.dot(dir)<.99996 ||
        Math.abs(rotation.dot(cam.quaternion))<.99999 ||
        (anchor.x-P.x)**2+(anchor.z-P.z)**2+(anchor.y-y)**2>16) {
       // Discover fixed modular shells once per map. Their five painted
@@ -168,6 +177,15 @@ export function createObjectShadows(T,world) {
         shell.getWorldPosition(worldCenter);
         if((worldCenter.x-P.x)**2+(worldCenter.z-P.z)**2>(desc.range+desc.extent)**2)continue;
         if(!casters.has(shell)) fixed.model(shell,shell,desc.solid);
+      }
+      lastProxies=proxies;
+      // Descriptor fallback for solids without a renderable mesh, including
+      // instanced rock clusters. Bound the additional depth draws.
+      if(proxies?.length){
+        const distance=b=>(b.x-P.x)**2+(b.z-P.z)**2;
+        const visible=proxies.filter(b=>distance(b)<(32+Math.max(b.rx,b.rz))**2);
+        visible.sort((a,b)=>distance(a)-distance(b));
+        for(const b of visible.slice(0,48))fixed.footprint(b);
       }
       const nearby=[];
       for(const s of sprites || []) {

@@ -1,5 +1,6 @@
 // ===== THE EMBANKMENT ROAD: a gravel track on a grass dike over open green country =====
 // Same low perspective shot and interface as rainroad.js. A scenic place: no story hooks.
+import {groundUniforms,AIR_COVER_GLSL} from '../env/ground_air.js';
 import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
@@ -156,7 +157,7 @@ export async function buildEmbankment({ T, sc, IM, ren }, progress = () => {}) {
   // shared atmospheric sky dome (level horizon, facing -Z)
   const waterMotion=createWaterMotion(T);
   const u = createSkyUniforms(T, {
-    ...waterMotion.uniforms,uRoadPond:{value:0},
+    ...groundUniforms,...waterMotion.uniforms,uRoadPond:{value:0},
     uRoadWet: { value: 0 },
     uDropRain: { value: 0 },
     uDull: { value: 0 },
@@ -192,7 +193,7 @@ export async function buildEmbankment({ T, sc, IM, ren }, progress = () => {}) {
   land.setAttribute('slopeZ', new T.BufferAttribute(slopeZ, 1));
   grp.add(new T.Mesh(land, mat(
     'attribute float road,shore,slopeX,slopeZ;varying vec3 w;varying float d,rd,sx,sz,shor;void main(){rd=road;shor=shore;sx=slopeX;sz=slopeZ;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform vec3 uLightW;uniform float uShStr,uRoadWet,uRoadPond;varying vec3 w;varying float d,rd,sx,sz,shor;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}${WATER_MOTION_GLSL}${SOFT_GROUND_GLSL}
+    `uniform vec3 uLightW;uniform float uShStr,uRoadWet,uRoadPond;varying vec3 w;varying float d,rd,sx,sz,shor;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${AIR_COVER_GLSL}${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}${WATER_MOTION_GLSL}${SOFT_GROUND_GLSL}
 void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(25.,90.,d);
  float dayK=surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y);
  vec3 g=mix(vec3(.235,.345,.145),vec3(.44,.53,.245),fb(p*.07));g=mix(g,vec3(.58,.58,.29),smoothstep(.52,.75,fb(p*.19+4.))*.55);
@@ -258,9 +259,10 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
  // Diffuse skylight remains in shade, rather than treating it as black ink.
  c*=mix(vec3(1.)+vec3(.12,.09,.025)*uNaturalDay,vec3(.47,.61,.70),treeShade);
  vec3 lit=sunlight(c,p);
- float wet=clamp(uRoadWet,0.,1.)*onr;
+ float throughfall=1.-airCover(w,.0);
+ float wet=clamp(uRoadWet,0.,1.)*onr*throughfall;
  float retention=mix(.24,.94,flood); // elevated gravel approach drains faster than low floodplain
- float level=max(wet*.46,clamp(uRoadPond,0.,1.)*retention);
+ float level=max(wet*.46,clamp(uRoadPond,0.,1.)*retention*throughfall);
  if(max(wet,level)>.001){
    float catchment=fb(p*vec2(.44,.16)+13.);
    float threshold=mix(.83,.53,smoothstep(.09,.83,level));
@@ -268,7 +270,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
    float puddle=onr*rut*smoothstep(threshold,threshold+.05,catchment)*smoothstep(.16,.62,level)*retention*near;
    lit*=1.-wet*(.055+.125*flood);
    if(puddle>.001){
-     vec3 eye=normalize(cameraPosition-w);vec3 impact=waterRain(p,uT,near),chop=waterChop(p,.55);
+     vec3 eye=normalize(cameraPosition-w);vec3 impact=waterRain(p,uT,near*throughfall),chop=waterChop(p,.55);
      vec2 wob=chop.xy*.065+impact.xy*.12;
      vec3 Nw=normalize(vec3(wob.x,1.,wob.y));float slick=pow(1.-max(eye.y,0.),3.);
      vec3 reflectedSky=skyCol(uSky*reflect(-eye,Nw),uFog,uRain,uT);
@@ -300,13 +302,13 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);float a=abs(rd),fade=1.-smoothstep(2
   waterG.setAttribute('uv', new T.Float32BufferAttribute(waterUv, 2));
   const water = new T.Mesh(waterG, mat(
     'varying vec3 w;varying vec2 q;varying float d;void main(){q=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;d=length(w-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
-    `uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uDropRain,uMirrorReady;varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${WATER_MOTION_GLSL}
+    `uniform sampler2D uMirror;uniform mat4 uMirrorVP;uniform float uDropRain,uMirrorReady;varying vec3 w;varying vec2 q;varying float d;${SKY_GLSL}${SUN}${FLOODPLAIN_MOOD}${AIR_COVER_GLSL}${WATER_MOTION_GLSL}
 void main(){
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);
  vec3 view=normalize(cameraPosition-w);
  float ripple=fb(p*vec2(.9,2.6)+vec2(uT*.13,-uT*.22));
  // Wind and short capillary waves follow actual wind. Rain adds circular slopes.
- vec3 chop=waterChop(p,1.03),impact=waterRain(p,uT,1.-smoothstep(18.,80.,d));
+ vec3 chop=waterChop(p,1.03),impact=waterRain(p,uT,(1.-smoothstep(18.,80.,d))*(1.-airCover(w,0.)));
  float rainRing=impact.z,rough=uWaterMotion.z;
  vec3 norm=normalize(vec3((ripple-.5)*.18+chop.x*.22+impact.x*.12,1.,(n(p*vec2(1.2,5.)+uT*.3)-.5)*.14+chop.y*.22+impact.y*.12));
  vec3 reflected=reflect(-view,norm);
@@ -548,6 +550,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       const d = Math.abs(x - OX - roadX(z - OZ));
       return d < RW + .26 ? 'earth' : 'grass';
     },
+    waterAt(x,z){return channelShoreDistance(x-OX,z-OZ)<0?CHANNEL_WATER_Y:null;},
     elev(x, z) { return groundY(x - OX, z - OZ); },
     col(o) { const c = OX + roadX(o.z - OZ); o.x = Math.max(c - WALK, Math.min(c + WALK, o.x)); },
     pose(P, pos, tgt) {

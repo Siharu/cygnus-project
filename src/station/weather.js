@@ -3,7 +3,9 @@ import { clearsToStars, clearingStrength } from './after_rain.js';
 import { initialWeather, weatherHold, nextWeather } from './weather_schedule.js';
 import { GUST_GLSL, windUniforms } from './wind.js';
 import { AIR_COVER_GLSL, groundUniforms } from '../env/ground_air.js';
-import { roofUniforms, ROOF_HEIGHT_GLSL } from '../env/roof_height.js';
+import {receiverUniforms} from '../env/receivers.js';
+import {moisture} from '../env/moisture.js';
+import { roofUniforms } from '../env/roof_height.js';
 import { MAX_DEBRIS_INSTANCES as MAX_DEBRIS, MAX_TREE_SWIRLS as NTREE_SWIRL, MAX_SHELTER_ZONES as NSHELTER } from '../env/storm.js';
 // ===== DRIFTER — WEATHER =====
 // Dynamic weather for the station and Silvan: clear -> overcast -> mist -> drizzle -> rain -> storm.
@@ -35,15 +37,30 @@ const NLAMP = 10;
 // Trace toward the incoming rain. Short first steps catch eaves, longer
 // steps keep a drop from reappearing beyond the lee wall of a tall house.
 const RAIN_COVER_GLSL = `
-${ROOF_HEIGHT_GLSL}
-bool rainBlocked(vec3 p,vec2 slope){
-  if(uRoofRegion.z<=0.) return false;
-  if(roofHeight(p.xz)>p.y) return true;
+${AIR_COVER_GLSL}
+bool rainBlocked(vec3 p,vec2 slope,float seed){
+  vec4 d=siteData(p.xz);
+  if(p.y<d.g || (p.y<d.b&&seed<d.r))return true;
+  float h=roofHeight(p.xz);
+  if(h>0.&&h>p.y)return true;
   for(int i=1;i<=4;i++){
     float dy=.5*float(i*(i+1));
-    if(roofHeight(p.xz+slope*dy)>p.y+dy) return true;
+    vec2 q=p.xz+slope*dy;
+    float roof=roofHeight(q);
+    if(roof>0.&&roof>p.y+dy)return true;
+    vec4 local=siteData(q);
+    if(p.y+dy<local.b&&seed<local.r)return true;
   }
   return false;
+}
+float scatterPath(vec3 p,vec3 lamp){
+  for(int i=1;i<=4;i++){
+    vec3 q=mix(p,lamp,float(i)*.2);
+    if(siteData(q.xz).a>q.y+.08)return 0.;
+    float h=roofHeight(q.xz);
+    if(h>0.&&min(p.y,lamp.y)<h&&max(p.y,lamp.y)>h)return 0.;
+  }
+  return 1.;
 }
 `;
 
@@ -90,11 +107,11 @@ void main(){
   for(int i=0;i<${NLAMP};i++){
     vec3 dl=baseP-uLamp[i];
     float d2=dot(dl,dl);
-    lit+=uLCol[i]/(1.+d2*.11);
+    if(d2<196.)lit+=uLCol[i]*scatterPath(baseP,uLamp[i])/(1.+d2*.11);
   }
   vLit=min(vec3(1.4),lit);
   vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.88,1.,ph))*mix(.38,.95,tier)*(0.86+0.26*gw*uStorm);
-  if(rainBlocked(baseP,gustJit)) vA=0.;
+  if(rainBlocked(baseP,gustJit,fract(aSeed.x*73.91))) vA=0.;
   if(uPersp>.5){float d=length(p-cameraPosition);vA*=smoothstep(3.5,10.,d)*mix(1.,.32,smoothstep(16.,40.,d));}
   if(aSeed.w>uDens){gl_Position=vec4(2.,2.,2.,1.);vA=0.;return;}
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -134,7 +151,7 @@ void main(){
   vec2 xz=(uPersp>.5?v:vec2((v.x/.7071-v.y/.4082)*.5,(-v.x/.7071-v.y/.4082)*.5))+uWind*y;
   xz.x+=sin(uT*1.7+aSeed.w*40.)*.09;
   vNear=near; vA=smoothstep(0.,.04,ph)*(1.-smoothstep(.9,1.,ph));
-  if(rainBlocked(vec3(xz.x,uBase+y,xz.y),uWind)) vA=0.;
+  if(rainBlocked(vec3(xz.x,uBase+y,xz.y),uWind,fract(aSeed.x*73.91))) vA=0.;
   gl_Position=projectionMatrix*viewMatrix*vec4(xz.x,uBase+y,xz.y,1.);
   float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
   gl_PointSize=min(48.,(.28+.48*near*near)*ppu);
@@ -172,12 +189,12 @@ void main(){
   vec2 v=mod(f-uC+uW*.5,uW)-uW*.5+uC;
   float x=uPersp>.5?v.x:(v.x/.7071-v.y/.4082)*.5;
   float z=uPersp>.5?v.y:(-v.x/.7071-v.y/.4082)*.5;
-  vec3 wp=vec3(x,uBase+.04,z);
+  vec3 wp=vec3(x,siteData(vec2(x,z)).g+.04,z);
   vec3 lit=vec3(0.);
-  for(int i=0;i<${NLAMP};i++){vec3 dl=wp-uLamp[i];lit+=uLCol[i]/(1.+dot(dl,dl)*.14);}
+  for(int i=0;i<${NLAMP};i++){vec3 dl=wp-uLamp[i];if(dot(dl,dl)<196.)lit+=uLCol[i]*scatterPath(wp,uLamp[i])/(1.+dot(dl,dl)*.14);}
   vLit=min(vec3(1.3),lit);
   vPh=ph; vA=uAlpha*(1.-ph)*(1.-ph*.65);
-  if(rainBlocked(wp,uWind)||aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
+  if(rainBlocked(wp,uWind,fract(aSeed.x*73.91))||aSeed.w>uDens||(uPersp>.5&&(x<uClip.x||z<uClip.y||x>uClip.z||z>uClip.w))){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
   float ppu=uPersp>.5?uPPU*projectionMatrix[1][1]/max(1.,gl_Position.w):uPPU;
   gl_PointSize=min(72.,uSize*ppu*(.22+.78*ph));
@@ -486,9 +503,10 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
   W.takeRainOnsetCue=(context,play)=>takeRainOnsetCue(rainEvent,{...context,rain:W.rain,black:W.black},play);
   const opts = { rain: true, density: 1, flashes: true, sway: true };
   W.setOpts = o => { if (o) Object.assign(opts, o); };
-  W.save = () => ({ name, ...(stellar ? {stellar:true} : {}), timer: +timer.toFixed(1), wet: +W.wet.toFixed(3), rain:+W.rain.toFixed(4), rainEvent:{...rainEvent} });
+  W.save = () => ({ name, moisture:moisture.save(), ...(stellar ? {stellar:true} : {}), timer: +timer.toFixed(1), wet: +W.wet.toFixed(3), rain:+W.rain.toFixed(4), rainEvent:{...rainEvent} });
   W.load = d => {
     if (!d || typeof d !== 'object' || !S[d.name] || forced) return false;
+    moisture.load(d.moisture);
     stellar = d.stellar === true && d.name === 'clear';
     name = d.name; W.name = name; W.label = S[name].label; hold = false;
     timer = Number.isFinite(d.timer) ? Math.max(5, Math.min(300, d.timer)) : weatherHold(name, stellar);
@@ -533,7 +551,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) },
       uColor: { value: new T.Color(0xb4cae0) }, uLamp: { value: lampPos }, uLCol: { value: lampCol }
     };
-    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms}, vertexShader: DROP_V, fragmentShader: DROP_F, transparent: true, depthWrite: false, side: T.DoubleSide }));
+    const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms,...receiverUniforms}, vertexShader: DROP_V, fragmentShader: DROP_F, transparent: true, depthWrite: false, side: T.DoubleSide }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 10; sc.add(m);
     return { m, g, u, maxN: n };
   })() : null;
@@ -546,7 +564,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     g.setAttribute('aSeed', new T.BufferAttribute(seed, 4));
     const u = { uT: { value: 0 }, uH: { value: H * UPH }, uDens: { value: 0 }, uAlpha: { value: 1 }, uPersp: { value: 0 }, uBase: { value: 0 },
       uPPU: { value: 40 }, uWind: { value: new T.Vector2() }, uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 60) } };
-    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms}, vertexShader: BLK_V, fragmentShader: BLK_F, transparent: true, depthWrite: false }));
+    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms,...receiverUniforms}, vertexShader: BLK_V, fragmentShader: BLK_F, transparent: true, depthWrite: false }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 11; sc.add(m);
     return { m, u };
   })() : null;
@@ -561,7 +579,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
       uPersp: { value: 0 }, uBase: { value: 0 }, uWind: {value:new T.Vector2()}, uSquash: { value: .577 }, uBlack: { value: 0 }, uClip: { value: new T.Vector4() },
       uC: { value: new T.Vector2() }, uW: { value: new T.Vector2(60, 40) }, uColor: { value: new T.Color(0xc0d6e8) },
       uLamp: { value: lampPos }, uLCol: { value: lampCol } };
-    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms}, vertexShader: SPL_V, fragmentShader: SPL_F, transparent: true, depthWrite: false }));
+    const m = new T.Points(g, new T.ShaderMaterial({ uniforms: {...u,...roofUniforms,...receiverUniforms}, vertexShader: SPL_V, fragmentShader: SPL_F, transparent: true, depthWrite: false }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 9; sc.add(m);
     return { m, u };
   })() : null;
@@ -727,7 +745,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
   }
 
   W.update = (dt, t, ctx) => {
-    if (!hold) {
+    if (dt>0&&!hold) {
       timer -= dt;
       if (timer <= 0) {
         stellar = clearsToStars(name, ctx.sunY);
@@ -769,13 +787,14 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
     for (const p in AIR) W.air[p] += ((to[p] ?? AIR[p]) - W.air[p]) * ka;
 
     // Update closest active lamps around camera for raindrop & splash light scattering
-    const L = ctx.lamps || [];
+    const power=l=>l.renderI??((l.I??1)*(l.dyn?(l.cur??0):(l.fm??1))*(ctx.lampFactor??1));
+    const L = ctx.out&&W.rain>.001?(ctx.lamps||[]).filter(l=>l.cc&&power(l)>.001):[];
     const nearL = L.length <= NLAMP ? L : L.slice().sort((a, b) => ((a.x - ctx.cx) ** 2 + (a.z - ctx.cz) ** 2) - ((b.x - ctx.cx) ** 2 + (b.z - ctx.cz) ** 2));
     for (let i = 0; i < NLAMP; i++) {
       const l = nearL[i];
       if (l && l.cc) {
-        const mul = (l.I || 1) * (l.dyn ? (l.cur ?? 1) : (l.fm || 1)) * .92;
-        lampPos[i].set(l.x, l.y || 2.5, l.z);
+        const mul = power(l)*.92;
+        lampPos[i].set(l.x, l.y ?? 2.5, l.z);
         lampCol[i].set(l.cc[0] * mul, l.cc[1] * mul, l.cc[2] * mul);
       } else {
         lampPos[i].set(1e5, -99, 1e5);
@@ -785,12 +804,11 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
 
     const swell = 1 + .14 * Math.sin(t * .17) + .08 * Math.sin(t * .47 + 2);
     const densOpt = Math.max(0, Math.min(1, opts.density));
-    const rn = ctx.out && opts.rain ? W.rain * W.air.shelter * swell * densOpt : 0, on = rn > (rainEvent.normal&&rainEvent.age<6.5?.008:.03), pc = ctx.persp;
-    let cu = (ctx.cx - ctx.cz) * .7071, cv = -(ctx.cx + ctx.cz) * .4082, floor = 0;
+    const rn = ctx.out && opts.rain ? W.rain * swell * densOpt : 0, on = rn > (rainEvent.normal&&rainEvent.age<6.5?.008:.03), pc = ctx.persp;
+    let cu = (ctx.cx - ctx.cz) * .7071, cv = -(ctx.cx + ctx.cz) * .4082;
     if (pc) {
       pc.cam.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1;
       cu = pc.cam.position.x + dir.x / l * 17; cv = pc.cam.position.z + dir.z / l * 17;
-      floor = to.floor || 0;
       camRight.setFromMatrixColumn(pc.cam.matrixWorld, 0);
     } else {
       camRight.set(Math.SQRT1_2, 0, -Math.SQRT1_2);
@@ -807,7 +825,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
         u.uReadPixels.value=readable.pixels;u.uRainPPU.value=pc?pc.ppu:ctx.ppu;
         u.uColor.value.setHex(readable.pixels>0?0xaabdd0:0xbfd4ea).lerp(oil, W.black);
         u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uLen.value = (1.85 + .95 * rn) * (pc ? .65 : 1)*readable.len;
-        u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? Math.min(floor, pc.cam.position.y - 12) : 0;
+        u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? pc.cam.position.y - 12 : 0;
         u.uC.value.set(cu, pc ? cv : cv - h * .5);
         if (pc) u.uW.value.set(34, 34); else u.uW.value.set(2 * ctx.hw + 6, 2 * ctx.hh + h + 6);
         u.uAlpha.value *= 1 - .85 * W.black;
@@ -819,7 +837,7 @@ export function createWeather({ T, sc, FXK, search = globalThis.location?.search
         const u = blk.u, h = pc ? H : H * UPH;
         u.uT.value = t % 997; u.uDens.value = Math.min(1, rn * (.85 + .2 * Math.sin(t * .53))); u.uAlpha.value = Math.min(1, W.black * 1.4);
         u.uWind.value.set(-W.wdx * slant, -W.wdz * slant); u.uH.value = h;
-        u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? Math.min(floor, pc.cam.position.y - 12) : 0;
+        u.uPersp.value = pc ? 1 : 0; u.uBase.value = pc ? pc.cam.position.y - 12 : 0;
         u.uPPU.value = pc ? pc.ppu : ctx.ppu;
         u.uC.value.set(cu, pc ? cv : cv - h * .5);
         if (pc) u.uW.value.set(30, 30); else u.uW.value.set(2 * ctx.hw + 6, 2 * ctx.hh + h + 6);

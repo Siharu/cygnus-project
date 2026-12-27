@@ -2,7 +2,7 @@ import { detailedSoilTile } from './soft_ground.js';
 import { drawTerrainTile,terrainTileSource,setTerrainFilters } from './terrain_pixels.js';
 import { dryTrailSpur, bridgeApproachPoint } from './silvan_trail.js';
 import {createSilvanTerrain,createSilvanBankCollision,resolveSilvanInspectionStand,SILVAN_WALK_BOUNDS} from './silvan_layout.js';
-import { groundUniforms } from '../env/ground_air.js';
+import { groundUniforms,AIR_COVER_GLSL } from '../env/ground_air.js';
 import { ENV } from '../env/env.js';
 import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
 // ===== DRIFTER — SILVAN (forest section) =====
@@ -420,13 +420,13 @@ export async function buildForest(ctx, progress) {
   const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.BufferAttribute(pos, 3)); wg.setAttribute('uv', new T.BufferAttribute(uvs, 2)); wg.setIndex(idx);
   const waterMotion=createWaterMotion(T);
   const wu = T.UniformsUtils.merge([T.UniformsLib.fog, { time: { value: 0 }, uDay: { value: 0 }, uTwil: { value: 0 } }]);
-  Object.assign(wu,waterMotion.uniforms);
+  Object.assign(wu,groundUniforms,waterMotion.uniforms);
   wu.uPond = groundUniforms.uPond;
   wu.uPour = ctx.PUD?.uniforms.uPour ?? { value: 0 };
   const water = new T.Mesh(wg, new T.ShaderMaterial({
     uniforms: wu, transparent: true, depthTest: true, depthWrite: false, fog: true, side: T.DoubleSide,   // transparent pass runs after opaque: depth test keeps bridges/sprites/player above the water
     vertexShader: `varying vec2 vUv,vWaterXZ;\n#include <fog_pars_vertex>\nvoid main(){vUv=uv;vWaterXZ=position.xz;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `uniform float time,uDay,uTwil,uPond,uPour;varying vec2 vUv,vWaterXZ;\n#include <fog_pars_fragment>\n${WATER_MOTION_GLSL}
+    fragmentShader: `${AIR_COVER_GLSL}uniform float time,uDay,uTwil,uPond,uPour;varying vec2 vUv,vWaterXZ;\n#include <fog_pars_fragment>\n${WATER_MOTION_GLSL}
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.55+vn(p*2.07+3.1)*.3+vn(p*4.3+7.7)*.15;}
@@ -454,7 +454,8 @@ void main(){
  col=mix(col,col*vec3(.65,.72,.68),wash);
  float lip=1.-smoothstep(.004,.035,abs(shore-(.82+.075*uPond)));
  col+=spec*lip*smoothstep(.39,.73,n3)*(.18+.32*uPond);
- vec3 impact=waterRain(vWaterXZ,time,1.);
+ vec4 riverSite=siteData(vWaterXZ+vec2(${OX}.,${OZ}.));
+ vec3 impact=waterRain(vWaterXZ,time,(1.-riverSite.r)*(1.-step(.06,riverSite.g)));
  col+=spec*(impact.z*.45+dot(impact.xy,vec2(.33,.67))*.10)*(1.-.75*uWaterMotion.w);
  float alpha=(1.-smoothstep(.86+.04*uPond,1.,shore))*.94;
  gl_FragColor=vec4(col,alpha);
@@ -587,6 +588,7 @@ void main(){
       return trailD(lx,lz)<2.1||spurDistance(lx,lz)<1.10||riverD(lx,lz)<1.4?'earth':'grass';
     },
     elev(x, z) { const b = onDeck(x - OX, z - OZ); if (!b) return 0; const [, v] = bridgeFrame(b, x - OX, z - OZ); return .3 * Math.min(1, Math.max(0, (b.half + 1.2 - Math.abs(v)) / 1.2)); },
+    waterAt(x,z){return riverD(x-OX,z-OZ)<=0?.03:null;},
     riverDist: (x, z) => Math.max(0, riverD(x - OX, z - OZ)),
     landmarkZones: microLandmarks.zones,
     campAt: microLandmarks.campAt, lightCampfire: microLandmarks.lightCampfire,

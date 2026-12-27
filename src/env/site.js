@@ -1,5 +1,6 @@
 // Static map configuration is resolved once by the caller on map entry.
 // Read live, post-event ENV on each sample. Never modify player exposure.
+import {coverAt,windLee} from './receivers.js';
 import { sampleRoofZones, sampleWindShelter } from './exposure.js';
 
 const grounds = {
@@ -36,7 +37,7 @@ export function resolveProfile(map = {}) {
 // World X/Z. Caller owns out. Shelter, rain and wetness are fractions.
 // Wetness here is global. Use moisture.sample for local film and soil history.
 // Explicit indoor flag lets an exterior emitter keep sampling during room visits.
-export function sampleSite(profile, env, x, z, out, indoor = false) {
+export function sampleSite(profile, env, x, z, out, indoor = false, baking = false) {
   sampleRoofZones(profile.map, x, z, out);
   let shelter = indoor ? 1 : out.factor;
   for (const zone of profile.zones) {
@@ -48,13 +49,14 @@ export function sampleSite(profile, env, x, z, out, indoor = false) {
       out.kind = 'shelter';
     }
   }
+  if(!indoor&&!baking)shelter=Math.max(shelter,coverAt(profile.map.id,x,z));
   if (indoor) out.kind = 'indoor';
   out.factor = out.shelter = shelter;
   out.material = profile.ground;
   out.rain = env.wx.rain * (1-shelter);
   out.wetness = env.wx.wet;
   const speed = indoor ? 0 : env.wind.speed * profile.windExposure *
-    (1-sampleWindShelter(profile.map, x, z));
+    (1-Math.max(sampleWindShelter(profile.map,x,z),baking?0:windLee(profile.map.id,x,z,env.wind)));
   out.windX = speed * env.wind.dirx;
   out.windZ = speed * env.wind.dirz;
   return out;

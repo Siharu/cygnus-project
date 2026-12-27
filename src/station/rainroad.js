@@ -153,9 +153,11 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
   progress(.15, 'Laying the asphalt…'); await wait();
 
   // ---------- upright cut-outs (a list of [x, y, z, w, h, shade]) ----------
+  const environmentCards=[];
   const cards = (list, key, tint, lift, { rim = 0, sway = 0, rimc = [.12, .2, .3], hz = 1, near = 1 } = {}) => {
     const pos = [], uv = [], sh = [], ix = [];
     list.forEach(([x, y, z, w, h, s], i) => { const f = R() < .5;
+      if(/tree|pine|banyan|rok_/.test(key))environmentCards.push({position:{x:OX+x,z:OZ+z},scale:{x:w,y:h},userData:{key,h}});
       pos.push(x - w / 2, y, z, x + w / 2, y, z, x + w / 2, y + h, z, x - w / 2, y + h, z);
       uv.push(f ? 1 : 0, 0, f ? 0 : 1, 0, f ? 0 : 1, 1, f ? 1 : 0, 1); sh.push(s, s, s, s);
       const b = i * 4; ix.push(b, b + 1, b + 2, b, b + 2, b + 3); });
@@ -284,6 +286,10 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   const API = {
     objects,
     spawn: { x: OX + roadX(Z_START - 7), z: OZ + Z_START - 7 },
+    environmentCards,
+    environmentObjects:[{kind:'solid',x:CABIN.x,z:CABIN.z,rx:CABIN.halfX,rz:CABIN.halfZ,height:4.65},
+      {kind:'awning',x:CABIN.x+CABIN.halfX+.875,z:CABIN.z,rx:.875,rz:1.7,height:2.95}],
+    environmentLights:[{...lit.uLampP.value,cc:[1,.62,.28],R:11,get renderI(){return lit.uLamp.value;}}],
     bounds: { x0: OX - 40, x1: OX + 40, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [.68, .76, .95], fog: 0x14223a, fogD: .0105,
     skyYaw: SKY_YAW,
@@ -301,14 +307,14 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       pos.set(OX + x, roadY(pz + 3) + 5.6, P.z + 11);
       tgt.set(OX + (P.x - OX) * .35 + ahead * .65, roadY(pz - 30) + (tall > 1.5 ? 1.0 : 1.9), P.z - 30); return 0;
     },
-    update(t, cam, fog, W, P, tod = null) {
+    update(t, cam, fog, W, P, tod = null, shadows=true) {
       const { rain, flash } = W, dry = 1 - .12 * W.wet;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
       wx.update(W, 1, 0, 0, false, tod);
       if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.68, -0.54);
-      if (ren) moonS.update(ren, _lightW, t);
+      if (ren&&shadows) moonS.update(ren, _lightW, t);
       const wxSh = Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
-      lit.uMoon.value = (tod ? tod.shadowStrength : 1) * wxSh;
+      lit.uMoon.value = shadows ? (tod ? tod.shadowStrength : 1) * wxSh : 0;
       lit.uLamp.value = (Math.random() < .012 ? .35 : 1) * lampK;   // lamp stutters at night/dusk
       if (lampHalo) lampHalo.material.opacity = .55 * lampK;
       if (hutHalo) hutHalo.material.opacity = .22 * lampK; cabin.update(lampK);

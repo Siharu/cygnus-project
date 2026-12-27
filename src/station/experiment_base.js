@@ -50,7 +50,7 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
   const modelSprites=[], shadowCasters=[];
   const baseWater=createBaseGroundWater(T,PUD,O),mirrorActors=[];
   group.position.set(O,0,O);group.visible=false;
-  const solids=[],roofPlacements=[];
+  const solids=[],roofPlacements=[],environmentObjects=[];
   const contact=createDayContactField(T,{x0:-60,z0:-60,x1:60,z1:60,width:384,height:384});
   const canopy=createCanopyShadowField(T,{x0:-60,z0:-60,x1:60,z1:60,width:768,height:768});
   const collider=(x,z,rx,rz)=>{
@@ -79,6 +79,7 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
     }else {group.add(obj);mirrorActors.push(obj);if(isBuilding){glass.building(obj,panes);tagStaticShadow(obj,{solid:true,range:48,extent:14});}}
     if(solid){
       const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
+      if(!hasBaseRoof(key)&&d.y>.1)environmentObjects.push({kind:'solid',x:O+c.x,z:O+c.z,rx:Math.max(.12,d.x*.47),rz:Math.max(.12,d.z*.47),height:Math.max(.1,box.max.y),nativeShadow:true});
       collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47));
     }
     return obj;
@@ -308,7 +309,7 @@ void main(){
   ];
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
-    reflectionGround:ground,reflectionSprites:[...foliage,...modelSprites],reflectionActors:mirrorActors,reflectionFx,get puddleWater(){return baseWater.state;},
+    environmentObjects,reflectionGround:ground,reflectionSprites:[...foliage,...modelSprites],reflectionActors:mirrorActors,reflectionFx,get puddleWater(){return baseWater.state;},
     get canopyCasterCount(){return canopy.count;},
     get runoffCounts(){return {drops:runoff.dropCount,impacts:runoff.impactCount};},
     setVisible(v){group.visible=v;showRoofs(roofs,v);for(const caster of shadowCasters)caster.visible=v;if(!v)runoff.update(0,{},null,false);},

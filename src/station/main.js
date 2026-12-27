@@ -71,11 +71,12 @@ import { createWeather } from './weather.js';
 import { createLighting } from './lighting.js';
 import {stationPracticalVisibility,practicalAttenuation,practicalRadius} from './practical_lights.js';
 import {isPlayerExitDanger} from './creature_faction.js';
+import {lightVisible} from '../env/receivers.js';
 import { moisture } from '../env/moisture.js';
 import { createProgression } from './progression.js';
 import { installProgressMenu } from './progress_menu.js';
 import { createFootfalls } from '../env/footfalls.js';
-import { groundUniforms, updateGroundAir } from '../env/ground_air.js';
+import { groundUniforms, updateGroundAir, prepareExterior } from '../env/ground_air.js';
 import { createWet } from './wet.js';
 import { createCompanion } from '../../assets/companion/companion.js';
 import { createBimo } from '../../assets/companion/bimo.js';
@@ -747,6 +748,7 @@ function eat(q){
  if(q.take)q.take();else{INT.take(p.id);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1)}
  near=null;return !had;
 }
+const stationShells=['station','shed','depot','cottage','booth'].map(id=>BLD[id]);
 const CAMP_SHELTER={roof:.94,lee:.55};
 const isFainted=()=>clock<(P.faintUntil||0);
 const worldClockRuns=()=>st===1&&!open&&!G.open&&!busy&&!CINE&&!isFainted();
@@ -1193,7 +1195,7 @@ async function openTitle(){
  }catch(e){console.warn('title scene',e)}
  try{const m=await import('./title_menu.js');if(st)return;$('menu').hidden=false;window.__W.menu=m.createTitleMenu({game:G,start,touch:TOUCH});m.revealTitle()}
  catch(e){console.warn('menu',e);$('ovs').textContent='Click to begin';$('ov').addEventListener('click',start)}}
-function titleFrame(dt,t){WX.update(dt,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(0,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
+function titleFrame(dt,t){WX.update(0,t,{cx:0,cz:0,hw:10,hh:10,ppu:20,out:false,lamps:[]});TOD.update(0,WX);TITLE.update(t,WX,innerWidth/innerHeight,TOD);TSND?.update(WX.windNow);
  pu.time.value=t;pu.wrong.value=0;pu.dark.value=0;pu.uAir.value.x=0;pu.uNativeLighting.value=0;pu.uNaturalDay.value=0;pu.ck.value=0;pu.uFocusTier.value=0;pu.uDay.value=TOD.daylight;pu.uTwil.value=TOD.twilight;const kt=pu.kt.value;pu.kt.value=0;
  ren.setRenderTarget(rt);ren.render(TITLE.scene,TITLE.camera);ren.setRenderTarget(null);ren.render(pS,pC);pu.kt.value=kt}
 // ---------- 7b. INTERIOR: cutaway rooms inside the relay tower ----------
@@ -1227,7 +1229,7 @@ function updateDrifterLight(){
   let nearL=0;
   for(const l of LT){
    if(!l.pl||l.dyn||!l.pl.intensity)continue;
-   if(l.occlusion&&!l.occlusion.visible(P.x,P.z,1.2))continue;
+   if(!lightVisible(l,P.x,P.z,1.2))continue;
    const dist=Math.hypot(P.x-l.x,1.2-(l.y||2.6),P.z-l.z),R=Math.max(5,l.occlusion?practicalRadius(l):l.R||14);
    if(dist<R){const k=1-dist/R;nearL+=l.pl.intensity*k*k}
   }
@@ -1813,16 +1815,19 @@ function anim(dt,t){
  beaconL.visible=outd&&MAP===0;pL.visible=outd||caveCamera;iL.visible=!outd&&!caveCamera;
  // weather & 24h cycle: state machine, rain, wind, lightning, daylight/twilight/night -> fog & lights
  const Zw=outd?zone(MAP):null;
- WX.update(dt,t,{map:MAP,daylight:TOD.daylight,sunY:TOD.sunDir.y,cx:cp.x,cz:cp.z,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),out:outd,air:Zw&&Zw.air,lamps:LT,
+ const localLights=Zw?.environmentLights?LT.concat(Zw.environmentLights):LT;
+ const simDt=worldClockRuns()&&G.ui.screen!=='map'?dt:0;
+ if(outd)prepareExterior(T,ENV,MAP,Zw,SPR,MAP===0?stationShells:undefined);
+ WX.update(simDt,t,{map:MAP,lampFactor:TOD.lampFactor,daylight:TOD.daylight,sunY:TOD.sunDir.y,cx:cp.x,cz:cp.z,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),out:outd,air:Zw&&Zw.air,lamps:localLights,
   persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
  // the 24h clock waits for the player: it stays at the opening dusk through the title screen and the arrival cinematic
  const oldHour=TOD.day*24+TOD.hour;
- TOD.update(worldClockRuns()?dt:0,WX);
+ TOD.update(simDt,WX);
  const newHour=TOD.day*24+TOD.hour;
  survivalClock(newHour-oldHour,Math.floor(newHour)!==Math.floor(oldHour));
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg,localShelter:MAP===1&&outd&&FST?.campAt(P.x,P.z)?CAMP_SHELTER:null});
- updateGroundAir(T,st===1&&G.ui.screen!=='map'?dt:0,ENV,MAP);
+ updateGroundAir(T,simDt,ENV,MAP);
  steps.update(st===1?dt:0,MAP,IN);
  IMOOD.compute(dt,t,ENV,P,G?.story.S.flags);
  const look=TOD.mapLook(MAP,WX,_look);
@@ -1857,7 +1862,7 @@ function anim(dt,t){
  CRIT.forEach((c,i)=>{if(!c)return;c.setVisible(outd&&MAP==i);if(outd&&MAP==i)c.update(t,dt,{P,pals:livePals,climate:moisture.state(i)?.climate,tier:ENV.quality.tier,disturbance:moisture.state(i)?.disturbance,name:WX.name,black:WX.black,storm:ENV.wx.storm,rain:WX.rain,wet:WX.wet,wind:WX.windNow,wdx:WX.wdx,wdz:WX.wdz,flash:WX.flash,shade:LGT.shade,shadows:setCfg.qShadows,hush:i==0&&wrong>.35,tint:wild,lampFactor:TOD.lampFactor})});
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
  if(MAP===SECRET_MAP&&SECRET_AREA&&outd)SECRET_AREA.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,sway:!calm&&setCfg.fxSway,player:P,dt,camera:cam,storm:ENV.wx.storm,climate:moisture.state(SECRET_MAP)?.climate});
  if(MAP===8&&DEEPWOOD&&outd)DEEPWOOD.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,sway:!calm&&setCfg.fxSway,player:P,pals:livePals,dt,story:G?.story.S,camera:cam,storm:ENV.wx.storm,climate:moisture.state(8)?.climate});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
@@ -2003,14 +2008,14 @@ function anim(dt,t){
  pls.scale.z=Math.max(.85,Math.min(2.35+1.65*LS.dayContrast,1.25*castLen));
  // Up to 3 additional practical-light cast shadows (4x realistic multi-source shadows near lamps/buildings)
  _nearL[0].s=_nearL[1].s=_nearL[2].s=0;_nearL[0].l=_nearL[1].l=_nearL[2].l=null;
- const extraOn=setCfg.qShadows&&!hang&&IN<0&&!CINE&&MAP==0&&lampK>.06;
+ const extraOn=setCfg.qShadows&&!hang&&IN<0&&!CINE&&lampK>.06;
  if(extraOn){
-  for(let i=0;i<LT.length;i++){
-   const L=LT[i];if(L.dyn&&!(L.cur>.15))continue;
-   if(L.occlusion&&!L.occlusion.visible(P.x,P.z,1.0))continue;
+  for(let i=0;i<localLights.length;i++){
+   const L=localLights[i];if((L.renderI??(L.dyn?L.cur:L.I)??1)<=0)continue;
+   if(!lightVisible(L,P.x,P.z,EL+1.0))continue;
    const dx=P.x-L.x,dz=P.z-L.z,d=Math.hypot(dx,dz),R=(L.occlusion?practicalRadius(L):L.R||15)*.95;
    if(d<.22||d>=R)continue;
-   const fall=1-d/R,sc0=fall*fall*(L.I||1)*(L.dyn?L.cur:(L.fm||1));
+   const fall=1-d/R,sc0=fall*fall*(L.renderI??((L.I??1)*(L.dyn?L.cur:(L.fm??1))*lampK));
    if(sc0<=_nearL[2].s)continue;
    if(sc0>_nearL[0].s){_nearL[2].l=_nearL[1].l;_nearL[2].d=_nearL[1].d;_nearL[2].s=_nearL[1].s;_nearL[1].l=_nearL[0].l;_nearL[1].d=_nearL[0].d;_nearL[1].s=_nearL[0].s;_nearL[0].l=L;_nearL[0].d=d;_nearL[0].s=sc0}
    else if(sc0>_nearL[1].s){_nearL[2].l=_nearL[1].l;_nearL[2].d=_nearL[1].d;_nearL[2].s=_nearL[1].s;_nearL[1].l=L;_nearL[1].d=d;_nearL[1].s=sc0}
@@ -2020,8 +2025,8 @@ function anim(dt,t){
  for(let i=0;i<3;i++){
   const m=plsExtra[i],hit=_nearL[i];
   if(!extraOn||!hit.l||hit.s<.04){m.visible=false;continue}
-  const L=hit.l,dx=P.x-L.x,dz=P.z-L.z,ly=Math.max(1.8,L.y||2.6);
-  const op=Math.min(.36,hit.s*.44*lampK);
+  const L=hit.l,dx=P.x-L.x,dz=P.z-L.z,ly=Math.max(1.8,(L.y??2.6)-EL);
+  const op=Math.min(.36,hit.s*.44);
   if(op<.025){m.visible=false;continue}
   m.visible=true;m.material.map=pmat.map;m.material.opacity=op;m.scale.x=weaponShadowWidth;
   m.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
@@ -2263,13 +2268,13 @@ function anim(dt,t){
   for(const L of (u.flat?[]:u.L||LT)){
    const local=(MAP===0||MAP===2)&&!L.dyn&&L.occlusion;
    const d=Math.hypot(u.x-L.x,u.z-L.z),R=local?practicalRadius(L):L.R;
-   if(d<R){const f=1-d/R,k=(local?practicalAttenuation(d,R):f*(.35+.65*f))*(L.renderI??(L.I*(L.dyn?L.cur:(L.fm||1))*lampK))*.75;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k;}
+   if(d<R&&lightVisible(L,u.x,u.z,s.position.y+u.h*.5)){const f=1-d/R,k=(local?practicalAttenuation(d,R):f*(.35+.65*f))*(L.renderI??(L.I*(L.dyn?L.cur:(L.fm||1))*lampK))*.75;r+=L.cc[0]*k;g+=L.cc[1]*k;b+=L.cc[2]*k;}
   }
   u.mat.color.setRGB(Math.min(1.65,r),Math.min(1.65,g),Math.min(1.65,b));
   if(!u.mat.transparent&&!u.mat.stencilWrite){u.mat.stencilWrite=true;u.mat.stencilRef=1;u.mat.stencilZPass=T.ReplaceStencilOp}}
  if(depotMesh)depotMesh.visible=MAP===0&&IN<0&&BLD.depot.s.visible;
  cottageMesh.visible=MAP===0&&IN<0&&BLD.cottage.s.visible;
- objectShadows.update(ren,cam,P,EL,MAP,Zw?.shadowCasters??SPR,ps,LS,outd&&!hang&&setCfg.qShadows&&ENV.quality.tier>0,{rain:WX.rain,cloud:WX.cloud,groundReceiver:Zw?.groundShadowReceiver});
+ objectShadows.update(ren,cam,P,EL,MAP,Zw?.shadowCasters??SPR,ps,LS,outd&&!hang&&setCfg.qShadows&&ENV.quality.tier>0,{rain:WX.rain,cloud:WX.cloud,groundReceiver:Zw?.groundShadowReceiver??(Zw?.elev?'terrain':undefined)});
  LIGHT.updateShafts(dt,t,{env:ENV,outd,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir,shaftQuality:calm?0:setCfg.qWeather});
  updateFireflies(t,dt,MAP,ENV,TOD,P,outd&&!calm&&setCfg.qWeather>0);
  for(const m of MIST){m.s.visible=outd&&!view&&setCfg.qWeather>.25;
@@ -2281,7 +2286,7 @@ function anim(dt,t){
   m.s.position.set(wx,m.y+Math.sin(t*.4+m.ph)*.18,wz);
   // Mist banks glow softly with warm/crimson volumetric scatter as they drift past lamps & beacon
   let mr=(.74+TOD.daylight*.18+TOD.twilight*.20)+WX.flash*.35,mg=(.82+TOD.daylight*.15+TOD.twilight*.04)+WX.flash*.38,mb=(.92+TOD.daylight*.10+TOD.twilight*.02)+WX.flash*.45;
-  for(let li=0;li<LT.length;li++){const L=LT[li],dxL=wx-L.x,dzL=wz-L.z,d2=dxL*dxL+dzL*dzL;if(d2<140&&L.cc&&(!L.occlusion||L.occlusion.visible(wx,wz,m.y))){const k=(1-Math.sqrt(d2)/11.8)*(L.renderI??((L.I||1)*(L.dyn?(L.cur??1):(L.fm||1))*lampK))*.28;if(k>0){mr+=L.cc[0]*k;mg+=L.cc[1]*k;mb+=L.cc[2]*k}}}
+  for(let li=0;li<localLights.length;li++){const L=localLights[li],dxL=wx-L.x,dzL=wz-L.z,d2=dxL*dxL+dzL*dzL;if(d2<140&&L.cc&&lightVisible(L,wx,wz,m.y)){const k=(1-Math.sqrt(d2)/11.8)*(L.renderI??((L.I||1)*(L.dyn?(L.cur??1):(L.fm||1))*lampK))*.28;if(k>0){mr+=L.cc[0]*k;mg+=L.cc[1]*k;mb+=L.cc[2]*k}}}
   m.s.material.color.setRGB(Math.min(1.4,mr),Math.min(1.4,mg),Math.min(1.4,mb));
   m.s.material.opacity=Math.min(.42,m.o*WX.mist*setCfg.qWeather*(.88+.12*Math.sin(t*.55+m.ph)))}}
 // The exterior chart reads actual immutable placement metadata, never mesh
