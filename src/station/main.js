@@ -103,6 +103,7 @@ import {createStrayedContacts} from './strayed_contacts.js';
 import {createContactWitness} from './contact_witness.js';
 import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.js';
 import { flushFieldPhoto, queueFieldPhoto } from './story/field_photo.js';
+import { createAssetDiagnostics } from './dev_asset_diagnostics.js';
 import { moonHudIcon } from '../env/chart_env.js';
 import { bindGameSky, createSky, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
 import { ENV, updateEnv } from '../env/env.js';
@@ -1057,7 +1058,7 @@ function pryCrate(q){
  toast(got.length?('Took '+got.join(', ')+'.'+(left?' Some supplies are still inside.':'')):left?'The contents are still here. Make room in the bag.':'Nothing left inside.');
 }
 // Optional encounter uses the same committed melee pacing as open city combat, without enrolling its actor in the city enemy registry.
-function developerCombat(){return !!(G?.story.S.settings.dev&&IN<0&&ENEMIES.developerCount>0);}
+function developerCombat(){return !!(G?.inDeveloperSandbox()&&IN<0&&ENEMIES.developerCount>0);}
 function normalCityCombat(){return developerCombat()||MAP===SECRET_MAP&&IN<0||isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
 function clearCombatActions(){strikeRefraction.clear();P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();clearRollStrike(MELEE);}
 function startReleasedSwing(rel){
@@ -1095,9 +1096,9 @@ function act(){if(st!=1||busy||G.open||approach||isFainted()||open==='handling')
  if(MAP===SECRET_MAP&&near.t==='x'&&!SECRET_RUNTIME?.objects?.includes(near)&&!SECRET_AREA?.objects?.includes(near)&&!(near===secretRewardObject&&SECRET_REWARD?.visible))return;
  if(near.pal)return palMenu(near.pal);
  if(near.undergroundReveal&&!G.story.S.flags.cityMushroomSeen){G.story.flag('cityMushroomSeen');G.mark();ambientBeat('mushroomReveal');}
- const blocked=G.block(near);if(blocked){toast(blocked);return}if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.story.S.settings.dev}))G.mark();if(near.barrierSide||IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'||near.kind==='relay'||near.kind==='map'))lookAtInteraction(near);if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+ const blocked=G.block(near);if(blocked){toast(blocked);return}if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.inDeveloperSandbox()}))G.mark();if(near.barrierSide||IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'||near.kind==='relay'||near.kind==='map'))lookAtInteraction(near);if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
- if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){const actualRidge=MAP===0&&IN<0&&near.to===3;if(actualRidge&&ridgeRoadBlocked(G.story.S,MAP,near.to)){toast('I should inspect the blocked east road first. This is a survey, after all.');return;}travel(near.to,actualRidge);return}if(near.t=='d'){go(0,true);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)});return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)})}
+ if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){const actualRidge=MAP===0&&IN<0&&near.to===3;if(actualRidge&&ridgeRoadBlocked(G.story.S,MAP,near.to,G.inDeveloperSandbox())){toast('I should inspect the blocked east road first. This is a survey, after all.');return;}travel(near.to,actualRidge);return}if(near.t=='d'){go(0,true);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)});return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)})}
 function tryRoll(){
  if(isFainted()||isPlayerStaggered(P,clock))return false;
  if(st!=1||open||G?.open||busy||!(developerCombat()||canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)})))return false;
@@ -1301,8 +1302,8 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
   }).concat([{x:IX+L.exit[0],z:IZ+L.exit[1],n:L.exitLabel,t:'x',fn:()=>goB(null)}]);
   P.x=IX+L.spawn[0];P.z=IZ+L.spawn[1];cp.x=caveCamera?P.x-ICX:IX-ICX;cp.z=caveCamera?P.z-ICZ:IZ-ICZ;
   const first=!BSEEN[id];BSEEN[id]=1;toast(first&&q&&q.note?q.note:L.name);
-  if(isCityInterior(id)&&!G.story.S.settings.dev){G.story.flag('cityRoom:'+id);G.mark();}
-  if(id===CITY_UNDERGROUND_ID&&!G.story.S.settings.dev&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
+  if(isCityInterior(id)&&!G.inDeveloperSandbox()){G.story.flag('cityRoom:'+id);G.mark();}
+  if(id===CITY_UNDERGROUND_ID&&!G.inDeveloperSandbox()&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
  updateDrifterLight();
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
  ff.visible=!inn&&!armyRoom;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
@@ -1453,7 +1454,7 @@ function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]|
  for(const s of a.SPR)s.visible=false;for(const l of a.LT)if(l.pl){l.pl.intensity=0;l.pl.visible=false;}
  const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
 async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
- const developer=opts.developer===true&&G?.story.S.settings.dev===true;
+ const developer=opts.developer===true&&G?.inDeveloperSandbox()===true;
  if(MAP===7&&IN>=0){toast('Step outside first.');return;}
  if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to)||(!developer&&!secretEdgeAllowed(MAP,to,P,DEEPWOOD?.secretEntrance,{restoring})))return;
  crouchDodge.cancel();ENEMIES.clearDeveloper?.();ambientRelease();busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=!developer&&from==2&&to==3;
@@ -1464,7 +1465,7 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
  try{
   if(to!=from){swapWorld(from,to);swapped=true}
   if(to==1&&!FST){const mod=await import('./forest.js');FST=await mod.buildForest({T,sc,IM,META,spr,glow,LT,circ,SHAFT,shaftTex,ren,PUD},(p,m)=>LD.set(p,m));FOB=FST.objects;for(const q of FOB)if(q.t=='f'&&q.to==0)q.to=4;CRIT[1]=createCritters({T,sc,habitat:FST.habitat,sfx:wildlifeSfx});const n=FOB.filter(q=>!q.t).length;if(n!=SILVAN_NOTES)console.warn('SILVAN_NOTES is '+SILVAN_NOTES+', forest.js has '+n)}
-  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CITY.collapsePoint.fn=()=>enterCityUnderground(false);for(const q of CITY.objects.filter(o=>o.cityAccessEdge)){q.fn=()=>{if(G.pursuit()||busy)return;G.showObservation('Road edge','Pavement starts here. The road continues into town. I’d bring people down a proper road, not over a cliff.',{type:'evidence',confirmLabel:'Record foot access',onConfirm(){if(verifyCityRoadEdge(G.story,{map:MAP,room:IN,x:P.x,z:P.z,dev:G.story.S.settings.dev}))G.mark();}});};}for(const q of CITY.objects.filter(o=>o.cityInterior)){q.fn=()=>{if(G.pursuit()||busy)return;BDOOR[q.cityInterior]=cityInteriorDoor(q.cityInterior);goB(q.cityInterior,q);};}CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx:wildlifeSfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
+  else if(to==2&&!CITY){const mod=await import('./city.js');CITY=await mod.buildCity({T,sc,PUD,IM,META,spr,SPR,sol,circ,LT,viewPt,glowTex,ren},(p,m)=>LD.set(p,m));CITY.collapsePoint.fn=()=>enterCityUnderground(false);for(const q of CITY.objects.filter(o=>o.cityAccessEdge)){q.fn=()=>{if(G.pursuit()||busy)return;G.showObservation('Road edge','Pavement starts here. The road continues into town. I’d bring people down a proper road, not over a cliff.',{type:'evidence',confirmLabel:'Record foot access',onConfirm(){if(verifyCityRoadEdge(G.story,{map:MAP,room:IN,x:P.x,z:P.z,dev:G.inDeveloperSandbox()}))G.mark();}});};}for(const q of CITY.objects.filter(o=>o.cityInterior)){q.fn=()=>{if(G.pursuit()||busy)return;BDOOR[q.cityInterior]=cityInteriorDoor(q.cityInterior);goB(q.cityInterior,q);};}CRIT[2]=createCritters({T,sc,habitat:CITY.habitat,sfx:wildlifeSfx});for(const q of CITY.objects)if(q.t=='f'&&q.to==0){q.to=3;q.n='Climb the rope back up'}const n=CITY.notes.length;if(n!=CITY_NOTES)console.warn('CITY_NOTES is '+CITY_NOTES+', city.js has '+n)}
   else if(to==3&&!CLIFF){const mod=await import('./cliff.js');CLIFF=await mod.buildCliff({T,sc,IM},(p,m)=>LD.set(p,m))}
   else if(to==4&&!FIELD){const mod=await import('./field.js');FIELD=await mod.buildField({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==5&&!RR){const mod=await import('./rainroad.js');RR=await mod.buildRainRoad({T,sc,IM,ren,enterCabin:()=>{BDOOR.rain_cabin={x:CABIN.entrance.x+.48,z:CABIN.entrance.z};goB('rain_cabin');}},(p,m)=>LD.set(p,m))}
@@ -1498,7 +1499,7 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
   cp.x=P.x-BIAS;cp.z=P.z-BIAS;secretShot=null;syncMeleeProfile();if(to===SECRET_MAP){camAz=SECRET_CAMERA_YAW;inKeys='';inAz=camAz;}view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
   if(to===3)CLIFF.setRope({...G.cliffRopeState(),...(ropeUp?{installed:true}:{})});
   G.arrived(from,to);
-  if(verifyRidgeFootAccess(G.story,{from,to,walkedExit:walkedRidgeExit===true,dev:G.story.S.settings.dev}))G.mark();
+  if(verifyRidgeFootAccess(G.story,{from,to,walkedExit:walkedRidgeExit===true,dev:G.inDeveloperSandbox()}))G.mark();
   travelOccluded=false; // prime the new scene behind the still-opaque overlay
   await sleep(450);LD.hide();await sleep(500);
   const t=$('ttl');t.innerHTML=S.card;t.style.opacity=S.card?1:0;if(S.card)setTimeout(()=>t.style.opacity=0,4200);
@@ -1542,7 +1543,7 @@ function secretPlayerHit(damage,event){
 window.__travel=travel;
 const waitDeveloperTransition=async()=>{const deadline=performance.now()+120000;while(busy&&performance.now()<deadline)await sleep(50);if(busy)throw Error('Area is still loading. Try again when it finishes.');};
 const developerJump=createDevAreaNavigator({
- getState:()=>({started:st===1,dev:G?.story.S.settings.dev===true,busy,map:MAP,room:IN,building:BQ}),
+ getState:()=>({started:st===1,dev:G?.inDeveloperSandbox()===true,busy,map:MAP,room:IN,building:BQ}),
  closeMenu:()=>{G.ui.close();closeP();},
  beginSession:()=>{ENEMIES.clearDeveloper?.();CONTACTS.reset();CONTACT_WITNESS.reset();},
  leaveInterior:async()=>{if(IN===9)await goB(null);else go(-1);await waitDeveloperTransition();},
@@ -1550,8 +1551,8 @@ const developerJump=createDevAreaNavigator({
  enterRelayRoom:async room=>{go(room);await waitDeveloperTransition();},
  enterBuilding:async id=>{await goB(id);await waitDeveloperTransition();}
 });
-function devEnemyContext(){
- const dev=G?.story.S.settings.dev===true,bounds=MAP===0?{x0:-BOUND,x1:BOUND,z0:-BOUND,z1:BOUND}:zone(MAP)?.bounds;
+function devEnemyContext(permitTools=false){
+ const dev=G?.inDeveloperSandbox()===true||(permitTools&&G?.story.S.settings.dev===true),bounds=MAP===0?{x0:-BOUND,x1:BOUND,z0:-BOUND,z1:BOUND}:zone(MAP)?.bounds;
  const devHere=dev&&st===1&&IN<0&&!busy&&!CINE&&!isFainted()&&MAP!==3&&MAP!==SECRET_MAP&&(!view||[4,5,6].includes(MAP));
  return {dev,devHere,map:MAP,view,P,bounds,col:(q,r)=>{col(q,r);if(bounds){q.x=Math.max(bounds.x0+r,Math.min(bounds.x1-r,q.x));q.z=Math.max(bounds.z0+r,Math.min(bounds.z1-r,q.z));}},boxes:sol,circles:circ,pursuit:false,env:ENV,WX,TOD,daylight:TOD.daylight};
 }
@@ -2110,11 +2111,11 @@ function anim(dt,t){
  const enemyDt=G.open||busy?0:dt;
  const cityVisited=!!(MAP===2||G?.story?.S?.flags?.cityVisited||G?.story?.S?.flags?.cityRecorded);
  const contactWorld={boxes:sol,circles:circ};
- const contactEligible=!G.story.S.settings.dev&&outd&&MAP===2&&!!CITY&&!view&&!G.pursuit()&&!!G.story.S.flags.cityCall&&G.enemiesAllowed()&&G.unlocked().log&&!busy&&!open&&!G.open&&!CINE&&!isFainted();
+ const contactEligible=!G.inDeveloperSandbox()&&outd&&MAP===2&&!!CITY&&!view&&!G.pursuit()&&!!G.story.S.flags.cityCall&&G.enemiesAllowed()&&G.unlocked().log&&!busy&&!open&&!G.open&&!CINE&&!isFainted();
  const visibleContactActor=a=>{_contactScreen.set(a.x,1.2+shuElev(a.x,a.z),a.z).project(cam);return Math.abs(_contactScreen.x)<1.03&&Math.abs(_contactScreen.y)<1.03&&_contactScreen.z>=-1&&_contactScreen.z<=1;};
  const localDanger=contactEligible&&ENEMIES.actors.some(a=>!a.developerSpawned&&a.profile?.category==='husk'&&a.mesh?.visible&&(a.atkT>0||a.mem?.alert==='chase')&&Math.hypot(a.x-P.x,a.z-P.z)<7&&visibleContactActor(a)&&clearContact(a,P,contactWorld));
  const contactDirective=CONTACTS.step(enemyDt,{eligible:contactEligible,P,actors:ENEMIES.contactCandidates||[],world:contactWorld,flags:G.story.S.flags,env:ENV,threatened:!!localDanger,playerFighting:MELEE.phase!=='idle'||P.rollUntil>clock||isPlayerStaggered(P,clock),isOnScreen:visibleContactActor});
- ENEMIES.update(enemyDt,{strayedContact:contactDirective,dev:G.story.S.settings.dev===true,devHere:G.story.S.settings.dev===true&&devEnemyContext().devHere,
+ ENEMIES.update(enemyDt,{strayedContact:contactDirective,dev:G.inDeveloperSandbox()===true,devHere:G.inDeveloperSandbox()===true&&devEnemyContext().devHere,
   pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:disrupted(ENEMIES.blackout,P)?'off':LAMP.mode,glitch:setCfg.fxGlitch,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,surface:surface(),rolling:P.rollUntil>clock,fighting:MELEE.phase==='active'||(MELEE.phase==='recovery'&&MELEE.phaseT<.12),
   isPlayerEvading:age=>normalCityCombat()&&Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock-age),
@@ -2297,8 +2298,8 @@ const worldForChart=m=>{
 };
 G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:IM,stationChart,worldForChart,
  developerTravel:developerJump,
- developerEnemyStatus:()=>{const c=devEnemyContext();return {kinds:ENEMIES.developerKinds,count:ENEMIES.developerCount,cap:ENEMIES.developerCap,allowed:c.devHere,reason:c.devHere?'Place test actors on open ground. Existing story actors are not activated.':devSpawnReasons.scene};},
- developerSpawn:(kind,count)=>{const result=ENEMIES.spawnDeveloper(kind,count,devEnemyContext());return result.ok?result:{...result,reason:devSpawnReasons[result.reason]||'Could not spawn here.'};},
+ developerEnemyStatus:()=>{const c=devEnemyContext(true);return {kinds:ENEMIES.developerKinds,count:ENEMIES.developerCount,cap:ENEMIES.developerCap,allowed:c.devHere,reason:c.devHere?'Place test actors on open ground. Existing story actors are not activated.':devSpawnReasons.scene};},
+ developerSpawn:(kind,count)=>{const result=ENEMIES.spawnDeveloper(kind,count,devEnemyContext(true));return result.ok?result:{...result,reason:devSpawnReasons[result.reason]||'Could not spawn here.'};},
  developerClear:()=>ENEMIES.clearDeveloper(),
  deepwoodOwlSighting:()=>MAP===8&&IN<0&&!!DEEPWOOD?.owlSighting(),
  skylineSight:()=>MAP===3&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CLIFF?.skylineSight(P,cam,TOD)??null:null,
@@ -2481,14 +2482,44 @@ function syncSecretMusic(){
 }
 function fixStencilMask(){ren.state.buffers.stencil.setMask(0xff)}
 function updateThinkThunkFx(dt){const active=st===1&&G?.ui?.screen==='thinkthunk';thinkFx.update({active,calm:calm||!setCfg.fxGlitch||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches,dt,cam,sprite:ps,planeWidth:PW,planeHeight:PH,width:innerWidth,height:innerHeight,root:$('sui')})}
-function loop(now){requestAnimationFrame(loop);syncSecretMusic();crouchDodge.sync();dodgeButton?.sync();fixStencilMask();if(tabPaused&&setCfg.pauseBlur){last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){thinkFx.update({active:false,root:$('sui')});strikeRefraction.clear();ghuulRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
+// Read-only Dev overlay. Separate post-composite scene: never a shadow caster,
+ // collision actor, story interaction, screenshot or puddle reflection.
+const assetDiagnostics=createAssetDiagnostics(T);
+let assetDiagnosticActive=false,assetDiagnosticHud=null,assetDiagnosticLast=-1;
+function hideAssetDiagnostics(){
+ if(!assetDiagnosticActive)return;
+ assetDiagnosticActive=false;assetDiagnostics.update({enabled:false});
+ if(assetDiagnosticHud)assetDiagnosticHud.hidden=true;
+ assetDiagnosticLast=-1;
+}
+function drawAssetDiagnostics(now){
+ const cfg=G?.story.S.settings;
+ if(!cfg?.dev||st!==1||busy||travelOccluded||CINE||G.ui.screen==='map'){hideAssetDiagnostics();return;}
+ assetDiagnosticActive=true;
+ assetDiagnostics.update({enabled:true,placement:cfg.devPlacement,overlap:cfg.devOverlap,oversize:cfg.devOversize,scene:sc,sprites:IN<0?SPR:[],footprints:IN<0&&MAP===0?BLD:null,sol,circ,player:P,elev:(x,z)=>IN<0?(zone(MAP)?.elev?.(x,z)??0):0,mapKey:MAP+':'+IN+':'+BQ,now});
+ assetDiagnostics.render(ren,cam);
+ // Small independent readout; never overwrite the normal objective or field HUD.
+ if(!assetDiagnosticHud){assetDiagnosticHud=document.createElement('aside');assetDiagnosticHud.id='asset-diagnostics-readout';assetDiagnosticHud.setAttribute('aria-live','off');assetDiagnosticHud.style.cssText='position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:5;pointer-events:none;max-width:min(88vw,360px);padding:8px 10px;color:#e6d9b8;background:#0a1019ec;border:1px solid #71664c;font:14px/1.35 VT323,monospace;white-space:pre-wrap';document.body.appendChild(assetDiagnosticHud);}
+ assetDiagnosticHud.hidden=false;
+ const r=assetDiagnostics.inspect();
+ if(r.refreshes!==assetDiagnosticLast){
+  assetDiagnosticLast=r.refreshes;
+  const mb=n=>((n||0)/1048576).toFixed(1);
+  assetDiagnosticHud.textContent='ASSET INSPECTION  •  AREA '+MAP+(IN>=0?' / ROOM '+IN:'')+'\n'+
+   'Cyan placement: '+r.candidates+'  Coral suspected overlap: '+r.overlap+'\n'+
+   'Amber unusual footprint: '+r.oversize+'  (review only)\n'+
+   'Sample geometry: '+mb(r.geometryAttributeBytes)+' MiB | texture RGBA base est.: '+mb(r.estimatedRgbaBaseBytes)+' MiB'+(r.truncated?'\nSample capped; move closer for more.':'')+((r.issues||[]).length?'\nNearby issues:\n'+r.issues.slice(0,4).map(v=>(v.category==='overlap'?'Coral ':'Amber ')+v.name+' ('+v.x+', '+v.z+')').join('\n'):'');
+ }
+}
+
+function loop(now){requestAnimationFrame(loop);syncSecretMusic();crouchDodge.sync();dodgeButton?.sync();fixStencilMask();if(tabPaused&&setCfg.pauseBlur){hideAssetDiagnostics();last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){hideAssetDiagnostics();thinkFx.update({active:false,root:$('sui')});strikeRefraction.clear();ghuulRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);return}
  touchInput.sync();
- if(travelOccluded){strikeRefraction.clear();ghuulRefraction.clear();return;}
+ if(travelOccluded){hideAssetDiagnostics();strikeRefraction.clear();ghuulRefraction.clear();return;}
  if(busy||open||G.open||st!==1||CINE?.inFlight()||G.ui.screen==='map'){strikeRefraction.clear();ghuulRefraction.clear();}
  if(busy||G.open||st!==1||CINE?.inFlight())impact.clear();
  const worldDt=impact.advance(dt);
  if(worldDt===0 && dt>0){
-  updateThinkThunkFx(dt);impact.sync(setCfg,calm);ren.setRenderTarget(null);ren.render(pS,pC);return;
+  hideAssetDiagnostics();updateThinkThunkFx(dt);impact.sync(setCfg,calm);ren.setRenderTarget(null);ren.render(pS,pC);return;
  }
  dt=worldDt;
  if(st==1&&G.ui.screen!='map')upd(dt);
@@ -2496,9 +2527,9 @@ function loop(now){requestAnimationFrame(loop);syncSecretMusic();crouchDodge.syn
  anim(dt,now/1000);
  updateThinkThunkFx(dt);
  impact.sync(setCfg,calm);
- if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===SECRET_MAP&&SECRET_AREA)SECRET_AREA.renderReflections?.(ren,cam,{quality:setCfg.qShadows?ENV.quality.tier:0});if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov())ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now)}G.frame(dt,now/1000)}
+ if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===SECRET_MAP&&SECRET_AREA)SECRET_AREA.renderReflections?.(ren,cam,{quality:setCfg.qShadows?ENV.quality.tier:0});if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov())ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now);drawAssetDiagnostics(now)}else hideAssetDiagnostics();G.frame(dt,now/1000)}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={assetDiagnostics:()=>assetDiagnostics.inspect(),get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();
 requestAnimationFrame(loop);
 openTitle();

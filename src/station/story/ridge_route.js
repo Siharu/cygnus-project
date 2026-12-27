@@ -17,9 +17,9 @@ export function verifyRidgeRoad(story,point,{map,room,dev}={}){
  story.record({id:'survey-ridge-road-obstruction',cat:'Field notes',title:'Resettlement · east road',text:'The paved continuation ends at piled rocks. No vehicle access verified here. The separate unmarked path remains to be checked on foot.',location:'block_e',source:'My own observation',status:'observed',threads:['m2']});
  return true;
 }
-export function ridgeRoadBlocked(state,from,to){
+export function ridgeRoadBlocked(state,from,to,sandbox=false){
  const f=state.flags;
- return !state.settings.dev&&from===0&&to===3&&f.chapterOne&&f.chapterExpanded&&!f.ridgeRoadObserved&&!f.beyond&&!f.cityVisited&&!f.ridgeFootAccess;
+ return !sandbox&&from===0&&to===3&&f.chapterOne&&f.chapterExpanded&&!f.ridgeRoadObserved&&!f.beyond&&!f.cityVisited&&!f.ridgeFootAccess;
 }
 export function verifyRidgeFootAccess(story,{from,to,walkedExit,dev}={}){
  const f=story.S.flags;

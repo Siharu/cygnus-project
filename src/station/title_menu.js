@@ -44,7 +44,6 @@ export function createTitleMenu({ game, start, touch }) {
     if (focus) (name === 'New game' || name === 'Quit game' ? panel.querySelector('[data-p="back"]') : panel.querySelector('.body button:not([disabled]),.body input') || panel.querySelector('[data-p="back"]'))?.focus({ preventScroll: true });
   }
   function newGame(sure) {
-    if(settings().dev){if(game.startDeveloperFresh?.())go();return;}
     if (!sure && (saves.latest() || saves.corrupt('auto'))) return show('New game', '<p>This erases the autosave and its backup. Manual slots are kept.</p><button type="button" data-p="erase">Erase and start over</button>');
     try { for (const k of ['auto', 'backup', 'pending']) localStorage.removeItem('drifter.' + k); } catch { /* no storage */ }
     go();
@@ -62,6 +61,7 @@ export function createTitleMenu({ game, start, touch }) {
     show('Settings', renderAllSettingsSections(t, { touch, confirmReset, listening, rebindMsg }), !keep);
     if (keep) {
       const body = panel.querySelector('.body');
+      if (keep.includes('toggle:dev')) {const details=panel.querySelector('details.devbox');if(details)details.open=true;}
       if (body) body.scrollTop = top;
       panel.querySelector(keep)?.focus({ preventScroll: true });
     }
@@ -100,7 +100,7 @@ export function createTitleMenu({ game, start, touch }) {
         q?.then?.(() => options('[data-set-act="fs"]'), () => {});
         return;
       }
-      if (res.changed) { game.applySettings(); game.savePrefs(); }
+      if (res.changed) { if(!act.startsWith('toggle:dev'))game.applySettings(); game.savePrefs(); }
       if (res.redraw) options(`[data-set-act="${act}"]`);
       return;
     }

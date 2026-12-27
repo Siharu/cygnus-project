@@ -108,16 +108,24 @@ export function renderDisplaySection(t, { confirmReset = false, devTools = null 
   );
 }
 
-// The title screen may enable the sandbox, but cannot spawn or teleport.
-// Render native buttons with accessible labels, not a browser dropdown.
+// Dev mode is a read-only visual inspection preference. Test controls enter a
+// separate, explicitly non-saving sandbox; merely displaying diagnostics never does.
+const diagnosticLayers=[
+ {key:'devPlacement', label:'Placement bounds', color:'#42d8f0', meaning:'Cyan · asset footprint and anchor'},
+ {key:'devOverlap', label:'Suspected overlap', color:'#ff5757', meaning:'Coral · footprint intersection (not proof of mesh collision)'},
+ {key:'devOversize', label:'Unusual footprint', color:'#ffc04d', meaning:'Amber · unusually large bounds for review'}
+];
 export function renderDeveloper(t,tools=null){
- const title='<details class="devbox"'+(t.dev?' open':'')+'><summary aria-label="Developer options"><span class="pen"></span><span>Developer options</span></summary>';
- const toggle=t.dev&&tools?.started?
-  '<button type="button" data-set-act="toggle:dev" class="warn" aria-pressed="true">End dev session · return to title</button>':
-  toggleBtn('dev','Dev mode',!!t.dev);
- if(!t.dev)return title+'<p class="row">'+toggle+'</p><p class="dim">Test mode does not save progress. Save normal progress before enabling.</p></details>';
- const intro='<p class="row">'+toggle+'</p><p class="dim">Sandbox only. No normal save writes. End the session to return to normal play.</p>';
- if(!tools?.started)return title+intro+'<p class="dim">Start or continue a sandbox session, then open Display settings for area, weather and enemy tools.</p></details>';
+ const on=t.dev===true, sandbox=tools?.sandbox===true;
+ const title='<details class="devbox"'+((on||sandbox)?' open':'')+'><summary aria-label="Developer options"><span class="pen"></span><span>Developer options</span></summary>';
+ const toggle=toggleBtn('dev','Dev mode',on);
+ const intro='<p class="row">'+toggle+'</p><p class="dim">Inspect the island without changing objectives, progress, saves or story. Switch diagnostics on or off at any time.</p>';
+ const endSandbox=sandbox?'<p role="status" class="dim">Test sandbox active. Normal progress is protected; test progress is not saved.</p><p class="row"><button type="button" class="warn" data-set-act="dev-end">End test sandbox · return to title</button></p>':'';
+ if(!on)return title+intro+endSandbox+'</details>';
+ const layers='<h3>Asset diagnostics</h3><p class="dim">Show color-coded asset placement and possible issues in the active area. These are inspection hints, not automatic fixes.</p>'+diagnosticLayers.map(layer=>
+   '<p class="row">'+toggleBtn(layer.key,layer.label,t[layer.key]!==false)+'<span class="dim"><span aria-hidden="true" style="color:'+layer.color+'">■ </span>'+esc(layer.meaning)+'</span></p>'
+ ).join('');
+ if(!tools?.started)return title+intro+layers+endSandbox+'<p class="dim">Diagnostics apply after you start or continue the game. Area, weather and enemy testing is available separately in-game.</p></details>';
  const ready=!!tools.ready,disabled=ready?'':' disabled';
  const button=(action,label,on=false,blocked=false)=>
   '<button type="button" data-set-act="'+esc(action)+'" class="'+(on?'on':'')+'" aria-pressed="'+!!on+'"'+(blocked?' disabled':disabled)+'>'+esc(label)+'</button>';
@@ -127,12 +135,13 @@ export function renderDeveloper(t,tools=null){
  const spawnOk=tools.spawnAllowed===true;
  const selected=enemies.find(x=>x.id===tools.enemyKind)?.id||enemies[0]?.id;
  const count=Math.min(3,Math.max(1,Number(tools.spawnCount)||1));
- return title+intro+'<h3>Area jump</h3>'+groups+
+ const sandboxIntro='<details class="dev-spoilers" open><summary>Separate test sandbox · changes are not saved</summary><p class="dim">Area jumps, weather overrides and enemy spawns enter a non-saving test sandbox. Save normal progress before using these actions. Turning the visual diagnostics off does not end an active sandbox.</p>';
+ return title+intro+layers+endSandbox+sandboxIntro+'<h3>Area jump</h3>'+groups+
    (spoiler?'<details class="dev-spoilers"><summary>Optional test · spoilers</summary><p class="dim">Direct test entry, no route is displayed.</p><p class="dev-grid">'+spoiler.areas.map(a=>button('go:'+a.id,a.label)).join('')+'</p></details>':'')+
    '<h3>Weather</h3><p class="dim">Current: '+esc(tools.weatherNow||'—')+' · '+(tools.weatherOverride==='auto'?'dynamic':'override')+'. Existing rain/flash accessibility effects still apply.</p><p class="dev-grid">'+DEV_WEATHER.map(w=>button('dev-weather:'+w.id,w.label,tools.weatherOverride===w.id)).join('')+'</p>'+
    '<h3>Enemy spawning</h3><p class="dim">'+esc(tools.spawnReason||'Spawn nearby on safe, legal ground. Test actors are removed when changing area.')+'</p><p class="dev-grid">'+enemies.map(k=>button('dev-kind:'+k.id,k.label,k.id===selected,!spawnOk)).join('')+'</p>'+
    '<p class="dev-grid">'+[1,2,3].map(n=>button('dev-number:'+n,n+' at a time',count===n,!spawnOk)).join('')+'</p>'+
-   '<p role="status" class="dim">Test actors: '+esc(tools.enemyCount||0)+' / '+esc(tools.enemyCap||6)+'</p><p class="dev-grid">'+button('dev-spawn','Spawn selected',false,!spawnOk||!selected)+button('dev-clear','Clear test actors',false,!tools.enemyCount)+'</p></details>';
+   '<p role="status" class="dim">Test actors: '+esc(tools.enemyCount||0)+' / '+esc(tools.enemyCap||6)+'</p><p class="dev-grid">'+button('dev-spawn','Spawn selected',false,!spawnOk||!selected)+button('dev-clear','Clear test actors',false,!tools.enemyCount)+'</p></details></details>';
 }
 
 export function renderControlsSection(t, { touch = false, unlocked = null, listening = null, rebindMsg = '', fieldStatus = '' } = {}) {
@@ -173,7 +182,10 @@ export function applySettingAction(settings, act, state = {}) {
     if (key === 'calm') {
       applyCalmPreset(settings, !settings.calm);
     } else {
-      settings[key] = !settings[key];
+      if (diagnosticLayers.some(layer=>layer.key===key)) {
+        if (settings.dev!==true) return {changed:false,redraw:false};
+        settings[key] = settings[key]===false;
+      } else settings[key] = !settings[key];
       if (['fxRain', 'fxFlash', 'fxGlitch', 'fxSway'].includes(key)) {
         settings.calm = !settings.fxRain && !settings.fxFlash && !settings.fxGlitch && !settings.fxSway;
       }
@@ -197,6 +209,7 @@ export function applySettingAction(settings, act, state = {}) {
     return { changed: false, listening: state.listening === key ? null : key, rebindMsg: '', redraw: true };
   }
   if (kind==='go') return settings.dev===true&&devAreaById(key)?{changed:false,goArea:key,redraw:false}:{changed:false,redraw:false};
+  if (kind==='dev-end') return {changed:false,devAction:kind,redraw:false};
   if (kind.startsWith('dev-')) {
     if(settings.dev!==true)return {changed:false,redraw:false};
     if(kind==='dev-weather'&&validDevWeather(key))return {changed:false,devAction:kind,value:key,redraw:true};

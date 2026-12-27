@@ -509,7 +509,7 @@ export function createUI(game) {
           return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation&&!game.inDeveloperSandbox?.() ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
         body = (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal. Autosave runs after discoveries and area changes.</p>') +
           saves.list().map(row).join('') +
-          (game.inDeveloperSandbox?.()?'<p class="dim">Developer sandbox: save, export, import and restart are disabled. End dev mode or return to title.</p>':`<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`);
+          (game.inDeveloperSandbox?.()?'<p class="dim">Developer sandbox: save, export, import and restart are disabled. End test sandbox or return to title.</p>':`<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`);
       }
       const session = `<article><h4>Session</h4><div class="acts">${btn('close', 'Resume')}${btn('leave:title', 'Return to title')}${btn('leave:quit', 'Quit game')}</div></article>`;
       return frame('SAVE AND SETTINGS', tabs, session + body, 'menu');
@@ -872,8 +872,15 @@ export function createUI(game) {
       return;
     }
     if (res.notice) notify(res.notice);
-    if (res.changed) { game.applySettings(); game.savePrefs(); }
-    if (res.redraw) draw();
+    if (res.changed) { if(!sb.dataset.setAct?.startsWith('toggle:dev'))game.applySettings(); game.savePrefs(); }
+    if (res.redraw) {
+      const preserve=sb.dataset.setAct?.startsWith('toggle:dev');
+      const scroll=preserve?root.querySelector('main')?.scrollTop:null;
+      draw();
+      if(preserve){const details=root.querySelector('details.devbox');if(details)details.open=true;
+       if(Number.isFinite(scroll)&&root.querySelector('main'))root.querySelector('main').scrollTop=scroll;
+       [...root.querySelectorAll('[data-set-act]')].find(b=>b.dataset.setAct===sb.dataset.setAct)?.focus({preventScroll:true});}
+    }
   });
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (screen === 'menu') draw(); });
   for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(box!==root||!['inspect','bag','log','menu','map'].includes(screen))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });

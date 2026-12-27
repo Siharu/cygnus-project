@@ -86,7 +86,7 @@ export const DEFAULT_SETTINGS = {
   outline: true,
   pauseBlur: true,
   cinematicBars: false,
-  tod: 'cycle', mood: true, dev: false,
+  tod: 'cycle', mood: true, dev: false, devPlacement: true, devOverlap: true, devOversize: true,
   keys: { ...DEFAULT_KEYS },
 };
 export function cloneSettings(src) {
@@ -760,10 +760,10 @@ function saveSnapshot(state) {
 }
 
 export function createSaves(storage, prefix = 'drifter.') {
-  const read = k => { try { const raw = storage.getItem(prefix + k); return raw ? migrate(JSON.parse(raw)) : null; } catch { return null; } };
+  const read = k => { try { const raw = storage.getItem(prefix + k); if(!raw)return null; const parsed=JSON.parse(raw); return parsed?.developerSandbox===true?null:migrate(parsed); } catch { return null; } };
   const raw = k => { try { return storage.getItem(prefix + k); } catch { return null; } };
   function write(k, state) {
-    if(state?.settings?.dev===true)return false;
+    if(state?.developerSandbox===true||state?.settings?.dev===true)return false;
     try {
       const text = JSON.stringify(saveSnapshot(state));
       storage.setItem(prefix + 'tmp', text);
@@ -793,7 +793,7 @@ export function parseSaveImport(text) {
     const raw = JSON.parse(text);
     const state = migrate(raw);
     if (!state) return { ok: false, state: null, error: 'That file is not a valid save for this build.' };
-    if(state.settings?.dev===true)return {ok:false,state:null,error:'Developer sandbox files cannot be imported into a normal save.'};
+    if(raw.developerSandbox===true||state.settings?.dev===true)return {ok:false,state:null,error:'Developer sandbox files cannot be imported into a normal save.'};
     return { ok: true, state, error: null };
   } catch {
     return { ok: false, state: null, error: 'Could not read JSON from that file.' };

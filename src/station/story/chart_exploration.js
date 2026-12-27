@@ -57,7 +57,7 @@ function cellIndex(b,x,z){
   return [Math.min(SURVEY_GRID-1,Math.floor(u*SURVEY_GRID)),Math.min(SURVEY_GRID-1,Math.floor(v*SURVEY_GRID))];
 }
 export function recordExploration(S,a,bounds) {
-  if(!a?.started||!validMap(a.map)||!(a.room<0)||a.busy||a.rope||a.fainted||S?.settings?.dev||
+  if(!a?.started||!validMap(a.map)||!(a.room<0)||a.busy||a.rope||a.fainted||S?.developerSandbox===true||
      !Number.isFinite(a.x)||!Number.isFinite(a.z))return false;
   const m=a.map,b=m===0?STATION_BOUNDS:bounds;
   if(!validBounds(b)||a.x<b.x0-.1||a.x>b.x1+.1||a.z<b.z0-.1||a.z>b.z1+.1)return false;
