@@ -11,16 +11,16 @@ atlas=bpy.data.images.load(str(root/'power_atlas.png'));atlas.pack()
 def mat(name,rough,metal,coat=0):
  m=bpy.data.materials.new(name);m.use_nodes=True;nt=m.node_tree
  bs=nt.nodes.get('Principled BSDF');bs.inputs['Roughness'].default_value=rough;bs.inputs['Metallic'].default_value=metal
- bs.inputs['Coat Weight'].default_value=coat;bs.inputs['Coat Roughness'].default_value=.24
+ bs.inputs['Coat Weight'].default_value=coat;bs.inputs['Coat Roughness'].default_value=.34
  tex=nt.nodes.new('ShaderNodeTexImage');tex.image=atlas;tex.interpolation='Closest';nt.links.new(tex.outputs['Color'],bs.inputs['Base Color'])
  return m
 opaque=mat('ADS weathered painted surfaces',.86,.12)
-cells=mat('ADS solar cell glass laminate',.27,.18,.67)
-# Texture atlas is 1024x512, a 4x2 grid with 4 px gutters. Six cells left to right.
+cells=mat('ADS solar cell glass laminate',.34,.12,.48)
+# True low-resolution 512x256 atlas: 120x120 paint clusters, 4-texel bleed.
 tiles={'tower':(0,0),'steel':(1,0),'concrete':(2,0),'blade':(0,1),'cell':(1,1),'cabinet':(2,1)}
 def UV(tile,u,v):
- x,y=tiles[tile];W=1024;H=512
- return ((x*256+4+.5+max(0,min(1,u))*247)/W,1-(y*256+4+.5+max(0,min(1,1-v))*247)/H)
+ x,y=tiles[tile];W=512;H=256
+ return ((x*128+4+.5+max(0,min(1,u))*119)/W,1-(y*128+4+.5+max(0,min(1,1-v))*119)/H)
 class Build:
  def __init__(self):self.V=[];self.F=[];self.A=[];self.M=[]
  def face(self,coords,tile,uvs=None):
@@ -31,11 +31,18 @@ class Build:
   x,y,z=[v/2 for v in size];v=[(-x,-y,-z),(x,-y,-z),(x,y,-z),(-x,y,-z),(-x,-y,z),(x,-y,z),(x,y,z),(-x,y,z)]
   v=[(rot@Vector(p) if rot else Vector(p))+Vector(c) for p in v]
   for i,f in enumerate([(0,3,2,1),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,6,7)]):
-   self.face([v[j] for j in f],top_tile if i==5 and top_tile else front_tile if i==1 and front_tile else tile)
+   face_tile=top_tile if i==5 and top_tile else front_tile if i==1 and front_tile else tile
+   coords=[v[j] for j in f]
+   if face_tile in ('steel','concrete','tower','blade'):
+    w=(coords[1]-coords[0]).length; h=(coords[3]-coords[0]).length
+    su=min(1,max(3/120,w*38/120));sv=min(1,max(3/120,h*38/120))
+    u0=(1-su)*.48;v0=(1-sv)*.42
+    self.face(coords,face_tile,[(u0,v0),(u0+su,v0),(u0+su,v0+sv),(u0,v0+sv)])
+   else:self.face(coords,face_tile)
  def cylinder(self,c,z0,z1,r0,r1,tile,N=16):
   cx,cy=c;lo=[Vector((cx+r0*math.cos(2*math.pi*i/N),cy+r0*math.sin(2*math.pi*i/N),z0)) for i in range(N)];hi=[Vector((cx+r1*math.cos(2*math.pi*i/N),cy+r1*math.sin(2*math.pi*i/N),z1)) for i in range(N)]
   for i in range(N):
-   j=(i+1)%N;u0=(i%4)/4;u1=u0+.25
+   j=(i+1)%N;u0=i/N;u1=(i+1)/N
    self.face([lo[i],lo[j],hi[j],hi[i]],tile,[(u0,0),(u1,0),(u1,1),(u0,1)])
    self.face([(cx,cy,z0),lo[j],lo[i]],tile,[(.5,.5),(0,0),(1,0)])
    self.face([(cx,cy,z1),hi[i],hi[j]],tile,[(.5,.5),(0,0),(1,0)])
@@ -160,10 +167,26 @@ rack.box((2.42,-.36,1.0),(.61,.47,.075),'steel')
 rack.beam((2.18,-.36,.51),(1.69,-.36,.78),.065,.065,'steel')
 rack.create('SolarRack_and_six_glazed_modules',solar_root)
 
+# Compact battery enclosure beside the utility shed, purely a visual prop.
+battery_root=empty('StationBatteryCabinet',(0,0,0));bat=Build()
+bat.box((0,0,.15),(1.76,1.14,.30),'concrete')
+bat.box((0,0,.38),(1.53,.93,.17),'steel')
+bat.box((0,0,.985),(1.46,.86,1.10),'steel')
+bat.box((0,0,1.57),(1.56,.97,.13),'steel')
+# Two separately modeled sealed doors and seams; no arbitrary text.
+for x in (-.35,.35):
+ bat.box((x,-.453,.98),(.668,.055,1.04),'steel',front_tile='cabinet')
+ bat.box((x+.23,-.502,1.0),(.045,.04,.15),'steel')
+ for z in (.62,1.35):bat.box((x-.31,-.495,z),(.065,.044,.092),'steel')
+# Cable-entry shroud and dark side cooling grille.
+bat.box((.765,.18,.49),(.14,.34,.28),'steel')
+for z in (.65,.76,.87,.98):bat.box((.754,.16,z),(.035,.40,.04),'steel')
+bat.create('Battery_cabinet_and_footing',battery_root)
+
 # Keep separate models in one packed editable source scene. Review scene built separately.
 bpy.ops.file.pack_all()
 bpy.ops.object.select_all(action='DESELECT')
-for o in [tower_root,solar_root]+list(tower_root.children_recursive)+list(solar_root.children_recursive):o.select_set(True)
+for o in [tower_root,solar_root,battery_root]+list(tower_root.children_recursive)+list(solar_root.children_recursive)+list(battery_root.children_recursive):o.select_set(True)
 bpy.context.view_layer.objects.active=tower_root
 bpy.ops.export_scene.gltf(filepath=str(dest/'relay_power.glb'),export_format='GLB',use_selection=True,export_animations=True,export_materials='EXPORT',export_yup=True,export_image_format='AUTO')
 print('ASSETS_READY',flush=True)

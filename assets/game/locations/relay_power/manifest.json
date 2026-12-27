@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "source_ref": "cdada7fb8e39fbd4fba2db2daa74cdc02f3627d2",
   "model": "relay_power.glb",
-  "sha256": "9f97c6cd16e87787043e9e852b32b31d4daf4305cb2d474a4873fdb10ef293b8",
+  "sha256": "7e47a576b1ef6196273e4efc34a246efe4272c6891d3801f2d50e1f0b2572e81",
   "turbine": {
     "node": "StationWindTurbine",
     "yaw": "TurbineYaw",
@@ -63,7 +63,123 @@
       -24.042964577674866,
       18.44500012397766,
       -20.97330617904663
-    ]
+    ],
+    "candidate_positions": [
+      [
+        15.7,
+        0,
+        -22.5
+      ],
+      [
+        15.7,
+        0,
+        -17.1
+      ]
+    ],
+    "candidate_collision_rects_xz": [
+      [
+        13.525000047683715,
+        -24.042964577674866,
+        18.44500012397766,
+        -20.97330617904663
+      ],
+      [
+        13.525000047683715,
+        -18.642964577674867,
+        18.44500012397766,
+        -15.573306179046632
+      ]
+    ],
+    "modules_total": 12,
+    "instances": 2
   },
-  "placement_status": "Static source layout clearance checked; dynamic foliage/lighting/path playtest pending. Candidate only, no runtime changes."
+  "placement_status": "Static source layout, 2 solar racks, battery cabinet and original tower envelopes checked. Dynamic foliage and gameplay checks pending; candidate only.",
+  "pixel_atlas": {
+    "dimensions": [
+      512,
+      256
+    ],
+    "tile_grid": [
+      120,
+      120
+    ],
+    "sampling": "nearest magnification; keep mip filtering to avoid subpixel shimmer",
+    "tiles": {
+      "tower": {
+        "grid": [
+          120,
+          120
+        ],
+        "palette_colors": 48,
+        "padding": 4
+      },
+      "steel": {
+        "grid": [
+          120,
+          120
+        ],
+        "palette_colors": 40,
+        "padding": 4
+      },
+      "concrete": {
+        "grid": [
+          120,
+          120
+        ],
+        "palette_colors": 40,
+        "padding": 4
+      },
+      "blade": {
+        "grid": [
+          120,
+          120
+        ],
+        "palette_colors": 40,
+        "padding": 4
+      },
+      "cell": {
+        "grid": [
+          120,
+          120
+        ],
+        "palette_colors": 28,
+        "padding": 4
+      },
+      "cabinet": {
+        "grid": [
+          120,
+          120
+        ],
+        "palette_colors": 48,
+        "padding": 4
+      }
+    }
+  },
+  "battery": {
+    "node": "StationBatteryCabinet",
+    "candidate_position": [
+      0,
+      0,
+      -20.5
+    ],
+    "bounds": [
+      [
+        -0.8799999952316284,
+        0.0,
+        -0.5699999928474426
+      ],
+      [
+        0.8799999952316284,
+        1.6349999904632568,
+        0.5699999928474426
+      ]
+    ],
+    "candidate_collision_rect_xz": [
+      -0.8799999952316284,
+      -21.06999969482422,
+      0.8799999952316284,
+      -19.93000030517578
+    ],
+    "visual_only": true
+  }
 }

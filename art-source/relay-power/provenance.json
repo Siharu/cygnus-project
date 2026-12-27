@@ -1,8 +1,9 @@
 {
   "art": "OpenAI built-in image generation: original UV material sheet based on existing project painted pixel sprites, trimmed into 6 padded 248px tiles.",
-  "atlas_sha256": "b6a68e2e89e453c114aff80a1ed4a9cbb6f4ad1972837a3a2380a6e8f8bce150",
+  "atlas_sha256": "e323b1c27c24ab6eed18bb7309c43db12edf8391956f4e659a9ead6899974ebc",
   "raw_sheet_sha256": "3330de7f75cfc7805c975b8bab90e1cc4dabd64d87bd968d1da8843e3f7c1aa9",
-  "geometry": "Original Blender script; game scale from station BLD values; all art is game-specific.",
+  "geometry": "Original turbine and solar triangles/animations unchanged; third independent weathered battery cabinet model added. Two solar instances share mesh and material.",
   "recipe": "blender -b -P art-source/relay-power/build.py -- /absolute/output/folder",
-  "note": "Offline source atlas is not referenced by the game; runtime GLB embeds the same one image for both distinct root nodes."
+  "note": "Offline source atlas is not referenced by the game; runtime GLB embeds the same one image for both distinct root nodes.",
+  "refinement": "Version 2: 120\u00d7120 native painted texel clusters per surface, adaptive 28\u201348 colour palettes, no dithering, 4-pixel atlas bleed; cylinder wraps at true density, small trim UVs world-scaled; revised solar roughness and clearcoat."
 }

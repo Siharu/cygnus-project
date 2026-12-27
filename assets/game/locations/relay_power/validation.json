@@ -1,67 +1,118 @@
 {
-  "asset_bytes": 904760,
+  "asset_bytes": 328296,
+  "old_asset_bytes": 904760,
+  "reduction_percent": 63.71,
+  "atlas": {
+    "tower": {
+      "grid": [
+        120,
+        120
+      ],
+      "palette_colors": 48,
+      "padding": 4
+    },
+    "steel": {
+      "grid": [
+        120,
+        120
+      ],
+      "palette_colors": 40,
+      "padding": 4
+    },
+    "concrete": {
+      "grid": [
+        120,
+        120
+      ],
+      "palette_colors": 40,
+      "padding": 4
+    },
+    "blade": {
+      "grid": [
+        120,
+        120
+      ],
+      "palette_colors": 40,
+      "padding": 4
+    },
+    "cell": {
+      "grid": [
+        120,
+        120
+      ],
+      "palette_colors": 28,
+      "padding": 4
+    },
+    "cabinet": {
+      "grid": [
+        120,
+        120
+      ],
+      "palette_colors": 48,
+      "padding": 4
+    }
+  },
   "embedded_atlas": [
-    1024,
-    512
+    512,
+    256
   ],
   "images": 1,
+  "nearest_mag_filter": true,
+  "clearcoat_preserved": true,
+  "old_mesh_geometry_identical_by_triangles": true,
+  "original_animation_identical": true,
   "triangles": {
-    "tower": 776,
-    "nacelle": 184,
-    "rotor": 284,
-    "solar": 588
+    "Tower_and_footing": 776,
+    "Nacelle": 184,
+    "Rotor_blades_and_hub": 284,
+    "SolarRack_and_six_glazed_modules": 588,
+    "Battery_cabinet_and_footing": 204
   },
-  "animation": {
-    "name": "RotorPreview_15rpm",
-    "duration": 4.0,
-    "samples": 97,
-    "same_start_end": true,
-    "full_rotation": true,
-    "rotation_axis": "local Z"
-  },
-  "bounds": {
-    "turbine_max_height": 17.54733078956623,
-    "blade_lowest_point": 8.652669973373223,
-    "turbine_sweep_radius": 4.6194297762418985,
-    "solar_bounds": [
-      [
-        -2.174999952316284,
-        0.0,
-        -1.5429645776748657
-      ],
-      [
-        2.745000123977661,
-        2.1077961921691895,
-        1.5266938209533691
-      ]
+  "two_solar_racks": {
+    "modules": 12,
+    "shared_mesh": true,
+    "between_racks_m": 2.3303416013717637,
+    "water_tower_path_min_m": 2.025000047683715,
+    "east_fence_min_m": 3.0549998760223396,
+    "nearest_building_each_m": [
+      4.143443760729901,
+      7.55499987602234
     ]
   },
-  "source_clearances": {
-    "turbine_horizontal_sweep_to_bld": {
-      "relay": 8.702732210462813,
-      "shed": 4.3805702237581015,
-      "depot": 24.67630370151899,
-      "water_tower": 4.980570223758101,
-      "watchtower": 33.935466151512856,
-      "booth": 30.711293397788946,
-      "cottage": 20.95321185500144,
-      "ruin": 25.89695926309236
-    },
-    "solar_footprint_to_bld": {
+  "battery_nearest_building_m": 0.9300003051757812,
+  "source_clearance_exact": [
+    {
       "relay": 24.61591897209292,
       "shed": 10.708387520070696,
       "depot": 41.68684615720115,
-      "water_tower": 4.1434437607299,
+      "water_tower": 4.143443760729901,
       "watchtower": 45.63466147234738,
       "booth": 35.5249465087753,
       "cottage": 14.373306179046631,
       "ruin": 7.949545055033515
     },
-    "solar_east_fence": 3.0549998760223396,
-    "solar_water_tower_path": 2.025000047683715,
-    "turbine_north_fence": 3.880570223758099
-  },
-  "checks": "GLB buffers, indices, nondegenerate triangles, valid UVs, unique shared atlas, true 360-degree seamless glTF rotation, PBR glazing, source building/fence/path envelopes passed. No browser game integration.",
+    {
+      "relay": 24.325000047683716,
+      "shed": 10.525000047683715,
+      "depot": 40.76029239100786,
+      "water_tower": 9.205656345934438,
+      "watchtower": 42.94334198641325,
+      "booth": 31.466650881808874,
+      "cottage": 8.973306179046633,
+      "ruin": 7.55499987602234
+    },
+    {
+      "relay": 10.288794828077895,
+      "shed": 0.9300003051757812,
+      "depot": 27.540285991618777,
+      "water_tower": 8.680973825981928,
+      "watchtower": 33.69390570896225,
+      "booth": 27.891097041206308,
+      "cottage": 16.736286793961177,
+      "ruin": 25.160670560139877
+    }
+  ],
+  "checks": "Raw GLB structure, true low-resolution palette clusters, UVs, original triangles/animations, indices, nondegenerate triangles, reflective material and candidate static clearance passed. Gameplay integration pending.",
   "source_rebuild_sha256_exact": true,
-  "source_rebuild_sha256": "9f97c6cd16e87787043e9e852b32b31d4daf4305cb2d474a4873fdb10ef293b8"
+  "source_rebuild_sha256": "7e47a576b1ef6196273e4efc34a246efe4272c6891d3801f2d50e1f0b2572e81"
 }
