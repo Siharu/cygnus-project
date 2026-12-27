@@ -1,0 +1,11 @@
+{
+  "source": "OpenAI built-in image generation, geometry-registered paint, edited and baked on the source meshes",
+  "style_reference": "Original project utility shed, checkpoint booth, ruined building and barrel pixel sprites",
+  "model_source": "src/station/base_yard.js at cdada7fb8e39fbd4fba2db2daa74cdc02f3627d2",
+  "raw_sheet_sha256": {
+    "trucks": "357aa5958629f59b0c6b92b97ffaf9e6f4438b342cb3409e885581b3bb96bd12",
+    "posts": "1b2152d5760811a8d568de66967fdc0b5af20c8585d844c9a120d3b03bc245a7",
+    "utility": "eee324a711e6ae3dde7e2158aae81fba2db7fde2bdce065d764b2914d8ddd4c5"
+  },
+  "note": "Non-runtime source images. Alpha records accepted projected pixels, not object silhouette or runtime transparency. Rejected thin-mast frontal paint is deliberately empty; native swatch material fallback in final GLB."
+}
