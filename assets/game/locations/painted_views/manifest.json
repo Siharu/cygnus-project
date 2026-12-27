@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "source_field_sha256": "4ee7e9ad5dae2f0fbe225f9ed9f7ddafd23a5e11d60dda411b28c8bb30dcc28d",
+  "source_window_generator_blob": "c0930422d1fbafbf4089d85af90d5ed2733970f8",
+  "coordinate_conventions": {
+    "geometry": "Three.js local model metres X/Y-up/Z",
+    "projection_manifest": "Blender camera_world_matrix: convert Three position (x,y,z) to Blender (x,-z,y), then inverse camera matrix; normalized UV: (.5+cameraX/orthoScale,.5+cameraY/orthoScale)",
+    "texture_files": "top-left raster origin; nearest sample; choose flipY / atlas placement consistently",
+    "depth": "RGB: depth=((R*255)*256+G*255)*50/65535 meters, B=255 visible hit, B=0 empty; compare actual camera-local negative Z with decoded distance; blend to original native surface when occluded. threshold ~.045\u2013.15m",
+    "mask": "white=exclude projection, use actual physical pane or rotor assembly; black=normal projection"
+  },
+  "models": {
+    "command_post": {
+      "resolution": 384,
+      "faces": {
+        "front": "command_post/faces/front.png",
+        "right": "command_post/faces/right.png",
+        "back": "command_post/faces/back.png",
+        "left": "command_post/faces/left.png",
+        "roof": "command_post/faces/roof.png"
+      },
+      "depth": {
+        "front": "command_post/depth/front.png",
+        "right": "command_post/depth/right.png",
+        "back": "command_post/depth/back.png",
+        "left": "command_post/depth/left.png",
+        "roof": "command_post/depth/roof.png"
+      },
+      "glass_masks": {
+        "front": "command_post/masks/front_glass_exclusion.png",
+        "right": "command_post/masks/right_glass_exclusion.png",
+        "back": "command_post/masks/back_glass_exclusion.png",
+        "left": "command_post/masks/left_glass_exclusion.png",
+        "roof": "command_post/masks/roof_glass_exclusion.png"
+      },
+      "projection_manifest": "command_post/projection_manifest.json",
+      "glass_sidecar": "command_post/sidecars/glass_panes.glb",
+      "glass_pane_count": 18,
+      "source_triangles": 4892,
+      "rotor_mask": "command_post/masks/roof_rotor_exclusion.png",
+      "fan_sidecar": "command_post/sidecars/roof_fan_rotors.glb",
+      "fan_cut_manifest": "command_post/sidecars/fan_cut_manifest.json",
+      "fan_count": 2,
+      "nominal_rpm": 60,
+      "rotor_power_gated": true
+    },
+    "mess_hut": {
+      "resolution": 320,
+      "faces": {
+        "front": "mess_hut/faces/front.png",
+        "right": "mess_hut/faces/right.png",
+        "back": "mess_hut/faces/back.png",
+        "left": "mess_hut/faces/left.png",
+        "roof": "mess_hut/faces/roof.png"
+      },
+      "depth": {
+        "front": "mess_hut/depth/front.png",
+        "right": "mess_hut/depth/right.png",
+        "back": "mess_hut/depth/back.png",
+        "left": "mess_hut/depth/left.png",
+        "roof": "mess_hut/depth/roof.png"
+      },
+      "glass_masks": {
+        "front": "mess_hut/masks/front_glass_exclusion.png",
+        "right": "mess_hut/masks/right_glass_exclusion.png",
+        "back": "mess_hut/masks/back_glass_exclusion.png",
+        "left": "mess_hut/masks/left_glass_exclusion.png",
+        "roof": "mess_hut/masks/roof_glass_exclusion.png"
+      },
+      "projection_manifest": "mess_hut/projection_manifest.json",
+      "glass_sidecar": "mess_hut/sidecars/glass_panes.glb",
+      "glass_pane_count": 12,
+      "source_triangles": 8684
+    }
+  }
+}

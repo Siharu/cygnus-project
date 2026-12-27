@@ -101,7 +101,7 @@ export function createExperimentGlass(T,sc,origin){
  const reflectionSky=createSky(T,sky);reflectionScene.add(reflectionSky);
  const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();
  sun.target.position.set(origin,0,origin);reflectionScene.add(hemi,sun,sun.target);
- const buildings=[],allPlanes=[];
+ const buildings=[],allPlanes=[],fanMirrors=[];
  let time=0,revision=0,weatherKey='',ready=false,lastCaptureTime=-Infinity;
  function makePlane(obj,localPoint,localNormal){
    const rt=new T.WebGLRenderTarget(640,360,{format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false,depthBuffer:true});
@@ -196,6 +196,7 @@ export function createExperimentGlass(T,sc,origin){
    for(const s of props)if(s.scale.y>1.5){const q=s.clone();q.frustumCulled=true;reflectionGroup.add(q);}
    for(const obj of buildings){
      const q=obj.clone(true);q.traverse(o=>{if(o.userData.experimentGlass)o.visible=false;});
+     for(const name of ["fan_rotor_L","fan_rotor_R"]){const src=obj.getObjectByName(name);if(src)fanMirrors.push([src,q.getObjectByName(name)]);}
      // Actual owner buildings are deliberately included. Only the panes are
      // hidden, not the awning or frame that occludes the ray.
      reflectionGroup.add(q);
@@ -207,6 +208,7 @@ export function createExperimentGlass(T,sc,origin){
  let next=0;
  function render(renderer,camera){
    if(!ready||!allPlanes.length)return;
+   for(const [src,dst] of fanMirrors)dst.quaternion.copy(src.quaternion);
    for(const p of allPlanes)camera.getWorldDirection(p.uniforms.uGlassView.value).negate();
    for(let i=0;i<allPlanes.length;i++){
      const index=(next+i)%allPlanes.length;

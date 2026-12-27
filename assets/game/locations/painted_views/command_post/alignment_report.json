@@ -1,0 +1,117 @@
+{
+  "front": {
+    "geometry_bbox": [
+      33,
+      108,
+      478,
+      404
+    ],
+    "painted_bbox": [
+      32,
+      107,
+      479,
+      406
+    ],
+    "mask_iou": 0.977,
+    "geometry_covered": 0.9992,
+    "pixel_offset_bbox": [
+      -1,
+      -1,
+      1,
+      2
+    ],
+    "filled_inside_pixels": 6
+  },
+  "right": {
+    "geometry_bbox": [
+      19,
+      108,
+      435,
+      404
+    ],
+    "painted_bbox": [
+      19,
+      107,
+      436,
+      406
+    ],
+    "mask_iou": 0.9818,
+    "geometry_covered": 0.9996,
+    "pixel_offset_bbox": [
+      0,
+      -1,
+      1,
+      2
+    ],
+    "filled_inside_pixels": 2
+  },
+  "back": {
+    "geometry_bbox": [
+      34,
+      108,
+      479,
+      404
+    ],
+    "painted_bbox": [
+      32,
+      107,
+      480,
+      406
+    ],
+    "mask_iou": 0.9778,
+    "geometry_covered": 0.9994,
+    "pixel_offset_bbox": [
+      -2,
+      -1,
+      1,
+      2
+    ],
+    "filled_inside_pixels": 4
+  },
+  "left": {
+    "geometry_bbox": [
+      77,
+      108,
+      493,
+      404
+    ],
+    "painted_bbox": [
+      77,
+      107,
+      493,
+      405
+    ],
+    "mask_iou": 0.9816,
+    "geometry_covered": 0.9992,
+    "pixel_offset_bbox": [
+      0,
+      -1,
+      0,
+      1
+    ],
+    "filled_inside_pixels": 25
+  },
+  "roof": {
+    "geometry_bbox": [
+      33,
+      77,
+      478,
+      493
+    ],
+    "painted_bbox": [
+      33,
+      76,
+      479,
+      493
+    ],
+    "mask_iou": 0.9904,
+    "geometry_covered": 0.998,
+    "pixel_offset_bbox": [
+      0,
+      -1,
+      1,
+      0
+    ],
+    "filled_inside_pixels": 86
+  }
+}

@@ -1,3 +1,5 @@
+import {yardKit,buildYard} from './base_yard.js';
+import {loadPaintedBase} from './painted_base.js';
 import {tagStaticShadow} from '../env/shadow_casters.js';
 // Isolated experimental destination beyond map 6. Native GLB location kit,
 // weather-driven yard surface, no story state or external assets.
@@ -45,7 +47,8 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
   // The geometry library remains the authoritative collision source. The fixed
   // isometric camera uses Blender-rendered, inked and graded sprite bakes
   // matching the existing station building treatment, isolated to this map.
-  const spriteSet=await loadArmyStyle(T);
+  const [spriteSet,painted]=await Promise.all([loadArmyStyle(T),loadPaintedBase(T)]);
+  let fanPower;
   const glass=createExperimentGlass(T,sc,O);
   const modelSprites=[], shadowCasters=[];
   const baseWater=createBaseGroundWater(T,PUD,O),mirrorActors=[];
@@ -66,7 +69,9 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
     // Both building shells need real geometry for recessed windows and actual
     // slab occlusion in the planar mirrors; props keep the painted bakes.
     const isBuilding=key==='mess_hut'||key==='command_post';
+    if(isBuilding)painted?.prepare(key,obj);
     const panes=isBuilding?recessExperimentWindows(T,obj,key):[];
+    if(isBuilding)painted?.finish(key,obj);
     const baked=isBuilding?null:spriteSet.get(key+'_'+((turn%4+4)%4));
     if(baked){
       const m=baked.meta,mat=new T.SpriteMaterial({map:baked.tex,alphaTest:.4,transparent:false,fog:true});
@@ -84,23 +89,13 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
     }
     return obj;
   };
-  // Deliberate groups: guarded road, canvas quarters, cold mess and unloading bay.
-  put('command_post',-9,-14);
-  put('mess_hut',12,1,1);
-  put('ridge_tent',14,-15.3,1);
-  put('ridge_tent',20.6,-15.3,1);
-  put('sandbags',-4,17,1);put('sandbags',4,17,1);
-  put('sandbags',-12.4,-7);put('sandbags',-5.6,-7);put('sandbags',-15.5,-8.5,1);
-  put('fuel_drums',15.8,5.8);put('fuel_drums',17.1,6.1);
-  put('fuel_drums',20.2,-9.7);
-  put('log_bench',-14.4,2.1);put('log_bench',-10,3.7);put('fire_ring',-12,2.2);
-  put('mess_hut',-15,11,2,true,.78);
-  put('kit_lockers',-18.45,11.6,1);
-  put('fuel_drums',-19.2,9.9);put('fuel_drums',-20.5,10);
-  put('sandbags',-20.65,12.4,1);put('sandbags',-20.65,15.2,1);
-  put('aid_chest',-18.7,8.1,1);put('munitions_case',-20,8.1,3);
-  put('kit_lockers',17,-3.8,2);put('munitions_case',18.6,-3.8,1);
-  put('sandbags',20.4,-6.4);put('sandbags',17.25,-7.3);
+  for(const spec of yardKit)put(...spec);
+  buildYard(T,m=>{
+    group.add(m);mirrorActors.push(m);tagStaticShadow(m,{solid:true,range:42,extent:5});
+  },(x,z,rx,rz,height)=>{
+    collider(x,z,rx,rz);
+    environmentObjects.push({kind:'solid',x:O+x,z:O+z,rx,rz,height,nativeShadow:true});
+  });
   // A broken timber-and-wire perimeter. Rails stop at visible breaks;
   // the ground collider tracks the visible stretches, not a hidden gate.
   const rusty=new T.MeshStandardMaterial({color:0x42382c,roughness:.93});
@@ -124,9 +119,9 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
       collider(mx,mz,Math.abs(dx)*.5+.15,Math.abs(dz)*.5+.15);
     }
   };
-  fence(-23,19,10,0,-3,[5]);fence(24,19,12,0,-3,[7,8]);
-  fence(-23,-20,15,3,0,[6,7]);fence(-23,19,6,3,0,[5]);
-  fence(6,19,6,3,0,[3]);
+  fence(-24,19,13,0,-3,[6]);fence(24,19,13,0,-3,[10]);
+  fence(-24,-20,16,3,0,[13]);fence(-24,19,7,3,0);
+  fence(3,19,7,3,0);
   const dripWet=createDayContactField(T,{x0:-60,z0:-60,x1:60,z1:60,width:384,height:384});
   for(const e of baseRunoffEmitters(roofPlacements)){
     const p=runoffPoint(e,runoffFallTime(e),{dx:1,dz:0,speed:0});
@@ -180,7 +175,7 @@ void main(){
  float sh=n(q*.21),grain=h(floor(q*14.));
  float edge=abs(q.x)+.9*(sh-.5);
  float road=1.-smoothstep(3.4,4.9,edge);
- float slab=(1.-smoothstep(17.2,20.,abs(q.x)))*(1.-smoothstep(10.,13.,abs(q.y+1.)));
+ float slab=(1.-smoothstep(18.2,21.,abs(q.x)))*(1.-smoothstep(12.,15.,abs(q.y)));
  float concrete=max(road,slab);
  float field=n(q*.075+31.);
  float broken=smoothstep(.47,.69,n(q*.31)*.39+field*.61);
@@ -206,14 +201,23 @@ void main(){
  c=mix(c,soil*.82,silt*.28);
  float smudge=n(q*2.7+9.)*.65;
  float stain=1.-smoothstep(.5,1.5,length((q-vec2(-19.6,9.8))*vec2(.65,1.3))+smudge);
- stain=max(stain,1.-smoothstep(.5,1.6,length((q-vec2(16.4,6.0))*vec2(.75,1.15))+smudge));
- float ash=1.-smoothstep(.44,1.8,length(q-vec2(-12.,2.2))+smudge);
+ stain=max(stain,1.-smoothstep(.5,1.6,length((q-vec2(12.,10.))*vec2(.75,1.15))+smudge));
+ float ash=1.-smoothstep(.44,1.8,length(q-vec2(19.,-4.))+smudge);
  c=mix(c,c*vec3(.57,.60,.61),max(stain,ash)*.31);
  c*=.91+.13*sh;
  float moss=smoothstep(.53,.72,n(q*.66+13.))*broken*apron;
  c=mix(c,grass*.85,moss*.36);
  float drains=(1.-smoothstep(.09,.31,abs(abs(q.x)-4.58)))*smoothstep(.08,.31,abs(q.y+1.));
  c*=1.-drains*.24;
+ // Flaked lane edges, stop bar, loading bays and storm-drain grates.
+ float line=(1.-step(.078,abs(abs(q.x)-3.27)))*step(-16.,q.y);
+ line=max(line,(1.-step(.09,abs(q.y-18.35)))*(1.-step(3.23,abs(q.x))));
+ float bay=step(5.95,q.x)*step(q.x,18.08)*step(5.8,q.y)*step(q.y,13.5);
+ line=max(line,bay*max(1.-step(.1,abs(mod(q.x,4.)-2.)),1.-step(6.,q.y)));
+ float dash=(1.-step(.085,abs(q.x)))*step(1.9,mod(q.y,3.))*step(-16.,q.y)*step(q.y,13.);
+ float wear=smoothstep(.26,.69,grain*.44+sh*.25+n(q*2.)*.31);
+ c=mix(c,vec3(.65,.53,.30),max(line,dash)*wear*.65);
+ c*=1.-drains*step(.16,mod(q.y,.36))*.38;
  float dayK=surfaceDay(dayRaw,dayTwil,dayBlack,daySunY);
  if(dayK>.001){
    c=dayMaterial(c,dayK,1.-concrete);
@@ -255,7 +259,7 @@ void main(){
     }
   }
   // Layered woodland and old drainage reclaim the cracked perimeter.
-  const entrances=[[-9,-7.3,1.65,1.35],[17.5,1,1.65,1.45],[-15,6.6,1.45,1.2],[-11.8,.9,.75,.8]];
+  const entrances=[[-9,-7.3,1.65,1.35],[5.5,-2,1.65,1.45],[-10.6,3,1.45,1.2],[19,-2.6,.75,.8]];
   const clearRoot=(x,z,r=.35)=>Math.abs(x)>4.45 && !entrances.some(([a,b,rx,rz])=>Math.abs(x-a)<rx+r&&Math.abs(z-b)<rz+r) && !solids.some(b=>Math.abs(x-b.x)<b.rx+r&&Math.abs(z-b.z)<b.rz+r);
   const trunks=[];
   const tree=(key,x,z,h)=>{
@@ -291,10 +295,10 @@ void main(){
     herbs(x,z,i,.28+hash(i+700)*.66);
   }
   // Rusted orange marker from the old base, no intact power or personnel.
-  box(-2.7,1.2,16.1,.13,2.4,.13,rusty);
-  const sign=box(-2.7,2.18,16.1,1.45,.74,.09,rusty);
+  box(-4.6,1.2,17.9,.13,2.4,.13,rusty);
+  const sign=box(-4.6,2.18,17.9,1.45,.74,.09,rusty);
   sign.rotation.z=-.10;
-  const board=box(-2.7,2.18,16.155,1.25,.55,.021,new T.MeshStandardMaterial({color:0x67533a,roughness:.96}));
+  const board=box(-4.6,2.18,17.955,1.25,.55,.021,new T.MeshStandardMaterial({color:0x67533a,roughness:.96}));
   board.rotation.z=-.10;
   const roofs=createBaseRoofAtlas(T,roofPlacements,BASE_BOUNDS,O);
   const fxStart=group.children.length;
@@ -305,16 +309,20 @@ void main(){
   const objects=[
     {x:O,z:O+BACK_Z,n:'Return to the embankment',t:'f',to:6},
     ...baseDoorObjects(O),
-    {x:O-11.8,z:O+.9,n:'Fire ring',note:'The ash is grey mud now.'},
+    {x:O+12,z:O+13.4,n:'Abandoned truck',note:'The tailgate is up. Only three cases made it aboard.'},
+    {x:O-4.7,z:O+14.3,n:'Guard post',note:'Both barriers face the yard. Who were they trying to keep in?'},
+    {x:O-17,z:O-9.4,n:'Field generator',note:'The starter cable has been cut clean through.'},
+    {x:O+19,z:O-2.6,n:'Fire ring',note:'The ash is grey mud now.'},
   ];
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
     environmentObjects,reflectionGround:ground,reflectionSprites:[...foliage,...modelSprites],reflectionActors:mirrorActors,reflectionFx,get puddleWater(){return baseWater.state;},
     get canopyCasterCount(){return canopy.count;},
+    setFanPower(on){fanPower=on==null?undefined:!!on;},
     get runoffCounts(){return {drops:runoff.dropCount,impacts:runoff.impactCount};},
     setVisible(v){group.visible=v;showRoofs(roofs,v);for(const caster of shadowCasters)caster.visible=v;if(!v)runoff.update(0,{},null,false);},
     renderReflections(renderer,camera){if(group.visible)glass.render(renderer,camera);},
-    surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<19&&lz>-13&&lz<11?'paving':lx<6.2?'earth':'grass';},
+    surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<20&&Math.abs(lz)<13?'paving':lx<6.2?'earth':'grass';},
     col(o,r=.4){
       let x=o.x-O,z=o.z-O;
       for(const b of solids){
@@ -326,6 +334,7 @@ void main(){
       o.x=x+O;o.z=z+O;
     },
     update(t,cam,W,tod,fog=null,lighting=null){
+      painted?.update(lighting?.dt,W.windNow,fanPower,!group.visible||lighting?.reducedMotion);
       glass.update(t,W,tod,fog,lighting);
       baseWater.update(t,W,tod,fog,lighting);
       if(group.visible)runoff.update(t,W,tod,lighting?.rainFx!==false,lighting?.rainDensity??1);

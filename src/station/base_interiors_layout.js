@@ -3,8 +3,8 @@
 // replenishing stock, mission gates or lore answers hiding inside.
 export const BASE_DOOR_APPROACHES=Object.freeze({
   army_command:Object.freeze([-9,-7.3]),
-  army_mess:Object.freeze([17.5,1]),
-  army_stores:Object.freeze([-15,6.6]),
+  army_mess:Object.freeze([5.5,-2]),
+  army_stores:Object.freeze([-10.6,3]),
 });
 export function isBaseInterior(id){return typeof id==='string'&&Object.hasOwn(BASE_DOOR_APPROACHES,id);}
 export function baseDoorPosition(id,origin=6000){
