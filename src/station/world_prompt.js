@@ -18,7 +18,7 @@ export function createWorldPrompt(root,{touch=false,snapshot,onBegin=()=>{},onAc
   plain.hidden=interact;action.hidden=!interact;cycle.hidden=!interact||count<2;
   if(!interact)plain.textContent=text;
   else{badge.textContent=actionKey;label.textContent=text;if(touch)action.setAttribute('aria-label',text);}
-  if(count>1){cycle.textContent=`${cycleKey} · ${index}/${count}`;cycle.setAttribute('aria-label',`Select next nearby interaction (${index} of ${count})`);}
+  if(count>1){cycle.textContent=touch?`↻ ${index}/${count}`:`${cycleKey} · ${index}/${count}`;cycle.setAttribute('aria-label',`Select next nearby interaction (${index} of ${count})`);}
   model=next;
  };
  function resetPress({discard=false}={}){

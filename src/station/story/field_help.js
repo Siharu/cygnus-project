@@ -16,8 +16,9 @@ export function fieldHelpCandidate({eligible=false,flags={},tools={},vit,ex,guid
  const rows=fieldReserves(vit);
  if(rows.length&&!has('reserves'))return offer('reserves','Food & water','The bars show your reserves, not a countdown. Eat or drink before they run low.');
  if(ex?.any&&!has('exposure'))return offer('exposure','Weather exposure','Damp clothes cool you down. Find shelter; rest indoors if you catch a cold.');
- if(!has('status'))return offer('status','Pocket receiver','Time and weather at the top. The five pips are radio signal, not health. '+(touch?'Tap':'Select')+' the receiver for details.');
- if(hasFocus&&!has('interact'))return offer('interact','Inspect what is nearby',touch?'Tap the prompt to inspect. NEXT changes the selected object.':`Press ${keys.act||'E'} to inspect; ${keys.focus||'X'} changes the selected object.`);
+ if(touch&&(tools.log||tools.assignments)&&!(tools.log?flags.logbookOpened:flags.assignmentBriefOpened)&&!has(tools.log?'log-menu':'assignment-menu'))return offer(tools.log?'log-menu':'assignment-menu',tools.log?'Logbook':'Assignment',tools.log?'Open Menu → Logbook to read your findings.':'Open Menu → Assignment to read your instructions.');
+ if(!has('status'))return offer('status','Pocket receiver',touch?'Time, weather and radio signal. Tap for details.':'Time and weather at the top. The five pips are radio signal, not health. Select the receiver for details.');
+ if(hasFocus&&!has('interact'))return offer('interact','Inspect what is nearby',touch?'Tap the action. ↻ selects another nearby object.':`Press ${keys.act||'E'} to inspect; ${keys.focus||'X'} changes the selected object.`);
  if(marker&&!has('marker'))return offer('marker','Field marker','The amber arrow points to your next route step. Its distance reads in metres.');
  if(tools.compass&&!has('compass'))return offer('compass','Wayfinder',touch?'Tap the compass to choose your own destination.':'Select the compass or press '+(keys.compass||'N')+' to choose a destination.');
  if(tools.bag&&!has('bag'))return offer('bag','Field bag',(touch?'Menu → Bag':'Press '+(keys.bag||'B'))+' to check supplies and select food or water.');
