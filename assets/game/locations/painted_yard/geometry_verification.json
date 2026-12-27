@@ -1,0 +1,86 @@
+{
+  "truck_covered": {
+    "verified_preserved_vertices": 1692,
+    "model_vertices": 3708,
+    "triangle_count": 1236,
+    "original_bounds_delta_max_m": 0.0008326098322868347,
+    "uv_in_bounds": true,
+    "normals_unit": true,
+    "all_triangles_non_degenerate": true,
+    "all_indices_unique": true,
+    "glb_sha256_verified": true,
+    "separate_glazing": true
+  },
+  "truck_open": {
+    "verified_preserved_vertices": 1512,
+    "model_vertices": 3528,
+    "triangle_count": 1176,
+    "original_bounds_delta_max_m": 0.0008326098322868347,
+    "uv_in_bounds": true,
+    "normals_unit": true,
+    "all_triangles_non_degenerate": true,
+    "all_indices_unique": true,
+    "glb_sha256_verified": true,
+    "separate_glazing": true
+  },
+  "guard_post": {
+    "verified_preserved_vertices": 900,
+    "model_vertices": 900,
+    "triangle_count": 300,
+    "original_bounds_delta_max_m": 0.0,
+    "uv_in_bounds": true,
+    "normals_unit": true,
+    "all_triangles_non_degenerate": true,
+    "all_indices_unique": true,
+    "glb_sha256_verified": true,
+    "separate_glazing": true
+  },
+  "watchtower": {
+    "verified_preserved_vertices": 972,
+    "model_vertices": 972,
+    "triangle_count": 324,
+    "original_bounds_delta_max_m": 0.0,
+    "uv_in_bounds": true,
+    "normals_unit": true,
+    "all_triangles_non_degenerate": true,
+    "all_indices_unique": true,
+    "glb_sha256_verified": true,
+    "separate_glazing": false
+  },
+  "barrier": {
+    "verified_preserved_vertices": 324,
+    "model_vertices": 324,
+    "triangle_count": 108,
+    "original_bounds_delta_max_m": 0.0,
+    "uv_in_bounds": true,
+    "normals_unit": true,
+    "all_triangles_non_degenerate": true,
+    "all_indices_unique": true,
+    "glb_sha256_verified": true,
+    "separate_glazing": false
+  },
+  "signal_mast": {
+    "verified_preserved_vertices": 612,
+    "model_vertices": 612,
+    "triangle_count": 204,
+    "original_bounds_delta_max_m": 0.0,
+    "uv_in_bounds": true,
+    "normals_unit": true,
+    "all_triangles_non_degenerate": true,
+    "all_indices_unique": true,
+    "glb_sha256_verified": true,
+    "separate_glazing": false
+  },
+  "generator": {
+    "verified_preserved_vertices": 360,
+    "model_vertices": 360,
+    "triangle_count": 120,
+    "original_bounds_delta_max_m": 0.0,
+    "uv_in_bounds": true,
+    "normals_unit": true,
+    "all_triangles_non_degenerate": true,
+    "all_indices_unique": true,
+    "glb_sha256_verified": true,
+    "separate_glazing": false
+  }
+}

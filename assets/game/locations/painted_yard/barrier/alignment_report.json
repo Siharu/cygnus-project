@@ -1,0 +1,87 @@
+{
+  "front": {
+    "registered_IoU": 0.9762,
+    "coverage": 0.9902,
+    "accepted": true,
+    "geometry_bbox": [
+      21,
+      99,
+      235,
+      157
+    ],
+    "raw_bbox": [
+      20,
+      100,
+      237,
+      158
+    ]
+  },
+  "right": {
+    "registered_IoU": 0.984,
+    "coverage": 0.9922,
+    "accepted": true,
+    "geometry_bbox": [
+      106,
+      99,
+      150,
+      157
+    ],
+    "raw_bbox": [
+      106,
+      100,
+      150,
+      158
+    ]
+  },
+  "back": {
+    "registered_IoU": 0.9776,
+    "coverage": 0.992,
+    "accepted": true,
+    "geometry_bbox": [
+      21,
+      99,
+      235,
+      157
+    ],
+    "raw_bbox": [
+      20,
+      100,
+      236,
+      158
+    ]
+  },
+  "left": {
+    "registered_IoU": 0.9804,
+    "coverage": 0.988,
+    "accepted": true,
+    "geometry_bbox": [
+      106,
+      99,
+      150,
+      157
+    ],
+    "raw_bbox": [
+      107,
+      100,
+      151,
+      158
+    ]
+  },
+  "roof": {
+    "registered_IoU": 0.9955,
+    "coverage": 0.9955,
+    "accepted": true,
+    "geometry_bbox": [
+      21,
+      106,
+      235,
+      150
+    ],
+    "raw_bbox": [
+      21,
+      106,
+      236,
+      151
+    ]
+  }
+}

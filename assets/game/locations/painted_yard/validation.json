@@ -1,0 +1,202 @@
+{
+  "truck_covered": {
+    "triangles": 1236,
+    "vertices": 3708,
+    "glass_triangles": 12,
+    "atlas": [
+      1024,
+      1024
+    ],
+    "painted_texels": 69152,
+    "eligible_texels": 213741,
+    "projection_fraction": 0.3235,
+    "semantics": {
+      "iron": 114,
+      "olive": 60,
+      "glass": 6,
+      "rust": 42,
+      "black": 198,
+      "cream": 12,
+      "tail": 12,
+      "canvas": 18
+    },
+    "bytes": 616476,
+    "sha256": "80c296541dbfd824c3ef97cbb40462be4a10076eaf5cc0b918e8ea747bf75f66",
+    "source_position_sha256": "244de7c85332b89edc4531a7cf332d9949cd848a3a599bd2c5cbfb540d9ed0d9",
+    "source_vertices": 2772,
+    "wheel_cleanup": true,
+    "bounds_delta": [
+      0.0,
+      0.0008326098322868347,
+      0.0
+    ]
+  },
+  "truck_open": {
+    "triangles": 1176,
+    "vertices": 3528,
+    "glass_triangles": 12,
+    "atlas": [
+      1024,
+      1024
+    ],
+    "painted_texels": 57506,
+    "eligible_texels": 182014,
+    "projection_fraction": 0.3159,
+    "semantics": {
+      "iron": 84,
+      "olive": 60,
+      "glass": 6,
+      "rust": 48,
+      "black": 198,
+      "cream": 12,
+      "tail": 12,
+      "canvas": 12
+    },
+    "bytes": 530368,
+    "sha256": "ad82c1515752a76771d18c8f5cdd22f5e645fb7c65336139851e0a519c240a66",
+    "source_position_sha256": "b8aad5b98e268cae0c238759d561b398fbf328ab467167a9ba3da8fbd09ebba8",
+    "source_vertices": 2592,
+    "wheel_cleanup": true,
+    "bounds_delta": [
+      0.0,
+      0.0008326098322868347,
+      0.0
+    ]
+  },
+  "guard_post": {
+    "triangles": 300,
+    "vertices": 900,
+    "glass_triangles": 12,
+    "atlas": [
+      1024,
+      512
+    ],
+    "painted_texels": 41162,
+    "eligible_texels": 92500,
+    "projection_fraction": 0.445,
+    "semantics": {
+      "iron": 108,
+      "olive": 30,
+      "glass": 6,
+      "cream": 6
+    },
+    "bytes": 274232,
+    "sha256": "e442fdd6c3699ad740b8fbc4ab0d9da8938fcb9a8af29c41c74387026832655f",
+    "source_position_sha256": "307b512abb5c66c976c372ef022038c4d06532d08d57019c6148251793896c16",
+    "source_vertices": 900,
+    "wheel_cleanup": false,
+    "bounds_delta": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "watchtower": {
+    "triangles": 324,
+    "vertices": 972,
+    "glass_triangles": 0,
+    "atlas": [
+      1024,
+      512
+    ],
+    "painted_texels": 49147,
+    "eligible_texels": 114428,
+    "projection_fraction": 0.4295,
+    "semantics": {
+      "iron": 108,
+      "olive": 30,
+      "rust": 24
+    },
+    "bytes": 251992,
+    "sha256": "d0483c4af96d1fa596fa5517794090a1015ee8e5f43ce02e8e7966573c0b2de5",
+    "source_position_sha256": "b4760e865ceac13f552fa54c81bea70d11b3c193644fc11b8f77a80c244229d0",
+    "source_vertices": 972,
+    "wheel_cleanup": false,
+    "bounds_delta": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "barrier": {
+    "triangles": 108,
+    "vertices": 324,
+    "glass_triangles": 0,
+    "atlas": [
+      512,
+      256
+    ],
+    "painted_texels": 16178,
+    "eligible_texels": 27595,
+    "projection_fraction": 0.5863,
+    "semantics": {
+      "grey": 12,
+      "cream": 24,
+      "iron": 18
+    },
+    "bytes": 90300,
+    "sha256": "469c8c5c4ef91b1f24bca2865ccce16a968b6dd2f8c2801460535e6f9b810c5b",
+    "source_position_sha256": "8a3b4f03ccf6f9a0be4ec02f3b7a3b07f79810929aab5643e3e0914b35dad982",
+    "source_vertices": 324,
+    "wheel_cleanup": false,
+    "bounds_delta": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "signal_mast": {
+    "triangles": 204,
+    "vertices": 612,
+    "glass_triangles": 0,
+    "atlas": [
+      512,
+      512
+    ],
+    "painted_texels": 3155,
+    "eligible_texels": 18201,
+    "projection_fraction": 0.1733,
+    "semantics": {
+      "iron": 72,
+      "rust": 30
+    },
+    "bytes": 65052,
+    "sha256": "dfc6bea56c3924e26041fcffd966eab570d76be2aef5eddbba9cdaf6f14895e4",
+    "source_position_sha256": "d8e828380f43d205e6f36746dc2f98aae3f9b60c517b53cca33a769bb8990abb",
+    "source_vertices": 612,
+    "wheel_cleanup": false,
+    "bounds_delta": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "generator": {
+    "triangles": 120,
+    "vertices": 360,
+    "glass_triangles": 0,
+    "atlas": [
+      512,
+      256
+    ],
+    "painted_texels": 22491,
+    "eligible_texels": 29881,
+    "projection_fraction": 0.7527,
+    "semantics": {
+      "olive": 6,
+      "rust": 6,
+      "black": 42,
+      "iron": 6
+    },
+    "bytes": 86064,
+    "sha256": "a53296e910c3f6a7d457193705ebe9f91af53bbb100dab480e598b82eea375ec",
+    "source_position_sha256": "d35fc983977be1cf67ca1824dc95d756f1142d54471d176c1741d6110536d28e",
+    "source_vertices": 360,
+    "wheel_cleanup": false,
+    "bounds_delta": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}
