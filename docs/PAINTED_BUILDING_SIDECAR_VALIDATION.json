@@ -1,0 +1,32 @@
+{
+  "command_post": {
+    "panes": 18,
+    "glass_coords_and_metadata_match_runtime": true,
+    "transmission": true,
+    "bytes": 18052
+  },
+  "mess_hut": {
+    "panes": 12,
+    "glass_coords_and_metadata_match_runtime": true,
+    "transmission": true,
+    "bytes": 12204
+  },
+  "rotor": {
+    "two_rotors": true,
+    "source_triangles_per_rotor": 144,
+    "pivot_matches": true,
+    "seamless_spin_tracks": [
+      {
+        "node": "fan_rotor_L",
+        "duration": 0.9999999403953552,
+        "samples": 25
+      },
+      {
+        "node": "fan_rotor_R",
+        "duration": 0.9999999403953552,
+        "samples": 25
+      }
+    ],
+    "bytes": 34176
+  }
+}
