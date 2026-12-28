@@ -70,7 +70,7 @@ export function createReceiverPanel(root,{onClose,onLog,onBag,onMap,onSettings,w
   return {
     stow,
     key(code){if(code==='ArrowLeft'||code==='ArrowRight'){turn(code==='ArrowLeft'?-1:1);return true;}return false;},
-    update(readings,now){data=readings;effects.update(data.weatherEffects);
+    update(readings,now){data=readings;effects.update({...data.weatherEffects,shine:data.lighting?.caseBrightness});
       if(now-frame<40)return;frame=now;
       const v=data.lighting;
       const style=dev.style;
