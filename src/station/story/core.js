@@ -705,7 +705,7 @@ export function migrate(s) {
   if (!Array.isArray(s.notes) || !Array.isArray(s.msgs) || !Array.isArray(s.bag) || !s.player || !s.flags) return null;
   // The restore path intentionally bypasses Chapter 1 travel gates. Validate
   // the saved section and coordinates before it reaches the world loader.
-  // Room was optional in earlier saves; interiors still restore outside.
+  // Room was optional in earlier saves; known interiors restore in place.
   const q = s.player;
   if (typeof q !== 'object' || !Number.isInteger(q.map) || q.map < 0 || q.map > 9 ||
       !Number.isFinite(q.x) || !Number.isFinite(q.z) ||
@@ -759,6 +759,13 @@ function saveSnapshot(state) {
   return ensureV4({ ...state, savedAt: new Date().toISOString() });
 }
 
+export function selectCheckpoint(saves,requested){
+  if(requested!==null&&requested!==undefined){
+    const state=['auto','backup',...SLOTS].includes(requested)?saves.read(requested):null;
+    return {state,missing:!state,explicit:true};
+  }
+  return {state:saves.latest(),missing:false,explicit:false};
+}
 export function createSaves(storage, prefix = 'drifter.') {
   const read = k => { try { const raw = storage.getItem(prefix + k); if(!raw)return null; const parsed=JSON.parse(raw); return parsed?.developerSandbox===true?null:migrate(parsed); } catch { return null; } };
   const raw = k => { try { return storage.getItem(prefix + k); } catch { return null; } };

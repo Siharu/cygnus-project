@@ -5,11 +5,12 @@ import { thoughtReview, thoughtPacket } from './thinkthunk_state.js';
 import { stationHandoverPacket } from './field_observations.js';
 import { morning } from './morning.js';
 import { isPrimaryTouch } from '../touch.js';
-import { fieldHelpCandidate, fieldHelpFlag, fieldReserves } from './field_help.js';
+import { fieldHelpCandidate, fieldHelpFlag, fieldReserves, receiverLogPath } from './field_help.js';
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
-import { OBJECTIVES, MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
+import { MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
 import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport, mysteryEvidence, readableEvidence } from './core.js';
-import { unlocks, openQuestions, saveObjective } from './guide.js';
+import { unlocks, openQuestions } from './guide.js';
+import {checkpointName,checkpointSummary} from './checkpoint_label.js';
 import { icon, itemIcon, onArt, loadArt } from './icons.js';
 import { kindOf, effects, supplyAction, kindsPresent, createFeed, groupedBag, serving } from './items.js';
 import { observationPresentation, renderSceneObservation } from './observation_presentation.js';
@@ -537,11 +538,11 @@ export function createUI(game) {
         body=renderControlsSection(t,{touch,unlocked:game.unlocked(),listening:arg.listening,rebindMsg:arg.rebindMsg||'',fieldStatus:status.join(' · ')});
       }
       else {
-        const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
-          const info = st ? `${esc(saveObjective(st, OBJECTIVES))} · ${when(st.play)} · ${esc(new Date(st.savedAt).toLocaleString())}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
-          return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation&&!game.inDeveloperSandbox?.() ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load') : ''}</article>`; };
+        const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = checkpointName(s.key), summary=st?checkpointSummary(st):null;
+          const info = summary ? `${esc(summary.location)}<br>${esc(summary.objective)}<br>${esc(summary.time)} · ${esc(summary.stamp)}` : s.corrupt ? 'Damaged. Use another save.' : 'Empty';
+          return `<article><h4>${label}</h4><p>${info}</p>${SLOTS.includes(s.key) ? (arg.atStation&&!game.inDeveloperSandbox?.() ? btn('save:' + s.key, 'Save here') : '') : ''}${st ? btn('load:' + s.key, 'Load checkpoint') : ''}</article>`; };
         body = (arg.atStation ? '' : '<p>Manual saves are made at the relay station terminal. Autosave runs after discoveries and area changes.</p>') +
-          saves.list().map(row).join('') +
+          '<p class="dim">Loading rebuilds the world from a checkpoint. Confirm the selected checkpoint on the title screen.</p>'+saves.list().map(row).join('') +
           (game.inDeveloperSandbox?.()?'<p class="dim">Developer sandbox: save, export, import and restart are disabled. End test sandbox or return to title.</p>':`<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`);
       }
       const session = `<article><h4>Session</h4><div class="acts">${btn('close', 'Resume')}${btn('leave:title', 'Return to title')}${btn('leave:quit', 'Quit game')}</div></article>`;
@@ -1037,7 +1038,7 @@ export function createUI(game) {
     hint.hidden = touch || !s.show || s.focused || !(s.tools.log||s.tools.assignments) || !!(s.tools.log?story.S.flags.logbookOpened:story.S.flags.assignmentBriefOpened);
     if (!hint.hidden) {
       const label=s.tools.log?'Logbook':'Assignment';
-      set('log-tip', touch ? 'Menu → '+label : 'Receiver → '+label+' · '+esc(toolKey('log')));
+      set('log-tip', esc(receiverLogPath({touch,logKey:toolKey('log'),assignment:label==='Assignment'})));
       dockToggle.classList.add('guide-log');
     } else dockToggle.classList.toggle('guide-log',!!assignmentHintDue);
     set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + esc(k==='log'?'RX':toolKey(k)) + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>' + esc(keyLabel(kb.menu || 'KeyO')) + '</kbd>'}</button>`);
@@ -1065,7 +1066,7 @@ export function createUI(game) {
     let candidate=fieldHelpCandidate({
       eligible:!!s.helpEligible&&s.show&&!s.focused&&!s.mode&&!speaking&&!ticking&&(!touch||!objectiveState.expanded)&&!objectiveState.manual&&now>=helpReshowAt&&!document.body.classList.contains('dock-open'),
       flags:story.S.flags,tools:s.tools,vit,ex,guide:g,marker:s.marker,touch,
-      keys:Object.fromEntries(['act','focus','compass','bag','map'].map(k=>[k,keyLabel(kb[k]||({act:'KeyE',focus:'KeyX',compass:'KeyN',bag:'KeyB',map:'KeyG'})[k])])),
+      keys:Object.fromEntries(['act','focus','compass','bag','map','log'].map(k=>[k,keyLabel(kb[k]||({act:'KeyE',focus:'KeyX',compass:'KeyN',bag:'KeyB',map:'KeyG',log:'Tab'})[k])])),
       hasFocus:!$('pr')?.hidden&&!!$('pr')?.querySelector('.pr-label')?.textContent,
     });
     // Accumulate only visible, safe time, never wall-clock time in a menu or

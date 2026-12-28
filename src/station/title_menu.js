@@ -1,8 +1,7 @@
 // ===== MAIN MENU — New game / Continue / Load / Settings / Credits / Exit, over the title scene.
 // Uses act one's own saves and settings (story/core.js through the game object) and the shared settings_ui.js renderer.
 import { SLOTS } from './story/core.js';
-import { OBJECTIVES } from './story/content.js';
-import { saveObjective } from './story/guide.js';
+import {checkpointName,checkpointSummary} from './story/checkpoint_label.js';
 import { renderAllSettingsSections, applySettingAction, handleRebindKeydown, fsEl } from './story/settings_ui.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,10 +23,13 @@ export function createTitleMenu({ game, start, touch }) {
   let confirmReset = false, listening = null, rebindMsg = '';
   const saves = game.saves, settings = () => game.story.S.settings;
   const go = () => { if (over) return; over = true; clearTimeout(timer); removeEventListener('keydown', key, true); start(); };
-  const when = st => { const p = Math.floor(st.play || 0), d = new Date(st.savedAt); return `${Math.floor(p / 60)} min played${isNaN(d) ? '' : ' · ' + esc(d.toLocaleString())}`; };
+  const summaryHtml=st=>{const q=checkpointSummary(st);return `${esc(q.location)}<br>${esc(q.objective)}<br>${esc(q.time)} · ${esc(q.stamp)}`;};
+  const pendingKey=()=>{try{return localStorage.getItem('drifter.pending');}catch{return null;}};
+  const clearPending=()=>{try{localStorage.removeItem('drifter.pending');}catch{/* storage unavailable */}};
   const hasAny = () => saves.list().some(s => s.state || s.corrupt);
 
   function home() {
+    clearPending();
     view = null; confirmReset = false; listening = null; rebindMsg = '';
     panel.hidden = true; panel.innerHTML = ''; nav.hidden = false;
     const resume = nav.querySelector('[data-m="continue"]'), fresh = nav.querySelector('[data-m="new"]');
@@ -50,11 +52,17 @@ export function createTitleMenu({ game, start, touch }) {
   }
   function load() {
     const rows = saves.list().filter(s => s.state || s.corrupt || SLOTS.includes(s.key)).map(s => {
-      const st = s.state, label = s.key === 'auto' ? 'Autosave' : s.key === 'backup' ? 'Previous autosave' : 'Slot ' + s.key.slice(4);
-      const info = st ? esc(saveObjective(st, OBJECTIVES)) + '<br>' + when(st) : s.corrupt ? 'Damaged. It cannot be loaded.' : 'Empty';
+      const st = s.state, label = checkpointName(s.key);
+      const info = st ? summaryHtml(st) : s.corrupt ? 'Damaged. It cannot be loaded.' : 'Empty';
       return `<button type="button" class="slot" data-p="load" data-k="${s.key}"${st ? '' : ' disabled'}><b>${label}</b><span>${info}</span></button>`;
     }).join('');
     show('Load game', (hasAny() ? '' : '<p>No saved games yet.</p>') + rows);
+  }
+  function confirmPending(key) {
+    const valid=['auto','backup',...SLOTS].includes(key);
+    const st=valid?saves.read(key):null;
+    if (!st) return show('Load checkpoint','<p role="alert">The selected checkpoint is missing or damaged. Nothing else will load automatically.</p><button type="button" data-p="choose-slot">Choose another checkpoint</button>');
+    show('Load checkpoint',`<p>Selected: <b>${checkpointName(key)}</b><br>${summaryHtml(st)}</p><button type="button" data-p="resume-pending">Resume selected checkpoint</button><p class="dim">The game will restore this slot, not the latest autosave.</p>`);
   }
   function options(keep) {
     const t = settings(), top = panel.querySelector('.body')?.scrollTop || 0;
@@ -107,6 +115,8 @@ export function createTitleMenu({ game, start, touch }) {
     const b = e.target.closest('[data-p]'); if (!b) return;
     const p = b.dataset.p;
     if (p === 'back') home(); else if (p === 'erase') newGame(true); else if (p === 'close-game') closeGame();
+    else if (p === 'resume-pending') {const k=pendingKey();if(k&&['auto','backup',...SLOTS].includes(k)&&saves.read(k))go();else confirmPending(k);}
+    else if (p === 'choose-slot') {clearPending();load();}
     else if (p === 'load') { if (!saves.read(b.dataset.k)) return; try { localStorage.setItem('drifter.pending', b.dataset.k); } catch { return; } go(); }
   });
   panel.addEventListener('input', e => {
@@ -162,10 +172,11 @@ export function createTitleMenu({ game, start, touch }) {
     setTimeout(() => title.classList.remove('glitch'), ms);
   }
   (function later() { timer = setTimeout(() => { if (over) return; glitch(); later(); }, 20000 + Math.random() * 26000); })();
-  home();
+  const selected=pendingKey();
+  if(selected)confirmPending(selected);else home();
   let quitRequested = false;
   try { quitRequested = sessionStorage.getItem('drifter.quit') === '1'; if (quitRequested) sessionStorage.removeItem('drifter.quit'); } catch { /* storage may be blocked */ }
   try { const url = new URL(location.href); if (url.searchParams.get('quit') === '1') { quitRequested = true; url.searchParams.delete('quit'); history.replaceState(history.state, '', url); } } catch { /* browser history may be restricted */ }
-  if (quitRequested) exit(true);
+  if (quitRequested) {clearPending();exit(true);}
   return { glitch };
 }

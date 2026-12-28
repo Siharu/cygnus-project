@@ -103,6 +103,8 @@ export function storeFieldPhoto(storyState, key, entry) {
 }
 
 let fpCam = null, fpRT = null, fpBuf = null;
+// Read-only scheduling query: presentation-only avatar outline must never enter a field photo.
+export function fieldPhotoDue(nowMs){return !!pending&&nowMs>=pending.atMs;}
 
 /**
  * Call right after ren.render(pS, pC) in main.js loop().

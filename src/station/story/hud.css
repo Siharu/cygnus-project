@@ -175,9 +175,9 @@ body.titling #help-btn,body.cine #help-btn,body.radio-on #help-btn,body.on-book 
 #wp-mark span,#wp-mark small{background:var(--hud-glass2);border:1px solid var(--border-hair);font:var(--hud-label) Silk,monospace;letter-spacing:.08em;padding:2px 5px;color:var(--hud-ink);text-shadow:none;font-variant-numeric:tabular-nums}
 #wp-mark.at{opacity:.52}
 #h-mark{gap:4px;font:var(--hud-label) Silk,monospace;transition:opacity .3s}
-#h-mark img{width:18px;height:18px;filter:drop-shadow(0 1px 0 #000)}
-#h-mark span{padding:1px 3px;max-width:min(66vw,240px);white-space:normal;overflow-wrap:anywhere;text-align:center;background:none;border:0;letter-spacing:.055em;color:var(--hud-ink);text-shadow:var(--hud-shadow)}
-#h-mark.near{opacity:.45}
+#h-mark img{width:18px;height:18px;filter:drop-shadow(0 1px 0 #03080d) drop-shadow(0 0 2px #dbaf7380)}
+#h-mark span{padding:1px 3px;max-width:min(66vw,240px);white-space:normal;overflow-wrap:anywhere;text-align:center;background:none;border:0;letter-spacing:.055em;color:#fff0cf;text-shadow:-1px 0 #071016,1px 0 #071016,0 1px #071016,0 -1px #071016,0 0 5px #000}
+#h-mark.near{opacity:.75}
 
 @media(max-width:700px){
  #h-status{width:60px;padding:3px}
@@ -534,18 +534,22 @@ body.touch-hud #log-tip{display:none!important}
    No large "TAP" border, no two stacked card faces, no change in input logic. */
 body.touch-hud #pr.pr-touch{
  left:var(--hud-edge);right:auto;transform:none;bottom:var(--hud-bottom);
- width:max-content;max-width:calc(100vw - var(--hud-edge) - var(--hud-right) - 62px);padding:0;gap:8px;
- align-items:stretch;min-width:0
+ /* The cycle target must stay in the same place between taps, even when the action wraps. */
+ width:min(520px,calc(100vw - var(--hud-edge) - var(--hud-right) - 62px));max-width:none;padding:0;gap:8px;
+ display:grid;grid-template-columns:minmax(0,1fr) 64px;align-items:end;min-width:0
 }
 body.touch-hud #pr.pr-touch .pr-act{
  border:0;border-left:1px solid #d3ad78;box-shadow:none;border-radius:0;background:linear-gradient(90deg,#11191ee8,#11191db0);
  min-height:44px;min-width:44px;padding:5px 9px;font:var(--hud-fs)/1.22 Pix,monospace;
 }
+body.touch-hud #pr.pr-touch .pr-act{grid-column:1;overflow-wrap:anywhere}
+body.touch-hud #pr.pr-touch .pr-act:has(+.pr-cycle[hidden]){grid-column:1/-1;justify-self:start;max-width:100%}
 body.touch-hud #pr.pr-touch .pr-key{display:none}
 body.touch-hud #pr.pr-touch .pr-label{font:inherit;color:#f2e3c6}
 body.touch-hud #pr.pr-touch .pr-cycle{
  background:#10191da6;border:0;border-radius:0;padding:4px 7px;min-width:44px;min-height:44px;box-shadow:none;
  font:var(--hud-label)/1 Pix,monospace;color:#e2be86;
+ width:64px;height:48px;white-space:nowrap;grid-column:2;align-self:end;
 }
 body.touch-hud #pr.pr-touch :is(.pr-act,.pr-cycle):active{background:#68543a;color:#fff}
 body.touch-hud #pr.pr-touch :is(.pr-act,.pr-cycle):focus-visible{outline:2px solid #e8c397;outline-offset:-2px}
@@ -570,7 +574,7 @@ body.touch-hud #playtest-debugger .ptd-count{font:9px/1.1 Pix,monospace}
 @media(max-height:480px) and (orientation:landscape){
  body.touch-hud #h-right{width:min(270px,40vw)}
  body.touch-hud #h-status:is(.warning,.expanded){display:flex;flex-wrap:wrap;width:min(38vw,calc(196px * var(--hud,1)))}
- body.touch-hud #pr.pr-touch{left:50%;transform:translateX(-50%);max-width:min(60vw,calc(100vw - 128px))}
+ body.touch-hud #pr.pr-touch{left:50%;transform:translateX(-50%);width:min(520px,60vw,calc(100vw - 128px));max-width:none}
  body.touch-hud #h-left{max-width:22vw}
  body.touch-hud #msg{max-width:min(56vw,640px)}
 }

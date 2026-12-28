@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Serve repo on http://localhost; navigate /tools/avatar_occlusion_fixture.html.
+     Isolated 128x128 real renderer test; never loads game or touches saves. -->
+<html><body><pre id="result">Testing…</pre><script type="module">
+import * as T from '../lib/three-r187/build/three.module.js';
+import {createAvatarOcclusion} from '../src/station/avatar_occlusion.js';
+const ren=new T.WebGLRenderer({antialias:false});
+ren.outputColorSpace=T.LinearSRGBColorSpace;
+const cam=new T.OrthographicCamera(-2,2,2,-2,.1,400);cam.position.z=22;
+const scene=new T.Scene();scene.background=new T.Color(0x05070b);
+const pix=new Uint8Array(8*8*4);
+for(let y=1;y<7;y++)for(let x=1;x<7;x++){
+ if(x===4&&y===4)continue;
+ pix.set([66,123,155,255],(y*8+x)*4);
+}
+const tex=new T.DataTexture(pix,8,8);tex.needsUpdate=true;
+const actor=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:tex,alphaTest:.5,side:T.DoubleSide}));
+scene.add(actor);
+const wall=new T.Mesh(new T.BoxGeometry(1,4,.2),new T.MeshBasicMaterial({color:0x222222}));wall.position.set(-.5,0,1);scene.add(wall);
+const pass=createAvatarOcclusion(T);
+const out=[];
+for(const samples of [0,Math.min(4,ren.capabilities.maxSamples)]){
+ const target=new T.WebGLRenderTarget(128,128,{samples,stencilBuffer:true,resolveDepthBuffer:true,resolveStencilBuffer:true});
+ target.depthTexture=new T.DepthTexture(128,128,T.UnsignedInt248Type);target.depthTexture.format=T.DepthStencilFormat;
+ function pixels(){ren.setRenderTarget(null);const bytes=new Uint8Array(128*128*4);ren.readRenderTargetPixels(target,0,0,128,128,bytes);return bytes;}
+ function frame(occluded,overlay,spriteBlocker=false){
+  wall.visible=occluded;
+  if(spriteBlocker){
+   const v=new Uint8Array([255,255,255,255,255,255,255,0]);
+   const map=new T.DataTexture(v,2,1);map.needsUpdate=true;
+   wall.geometry=new T.PlaneGeometry(2,4);wall.material=new T.MeshBasicMaterial({map,color:0x222222,alphaTest:.5});wall.position.x=0;
+  }
+  ren.setRenderTarget(target);ren.render(scene,cam);
+  if(overlay)pass.render(ren,cam,actor,target);
+  return pixels();
+ }
+ const unobstructed=frame(false,false),unobstructedOverlay=frame(false,true);
+ const baseline=frame(true,false),marked=frame(true,true);
+ let changed=0,visibleChanged=0,outside=0;
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+ const i=(y*128+x)*4;
+ if(unobstructed.slice(i,i+4).some((v,j)=>v!==unobstructedOverlay[i+j]))visibleChanged++;
+ if(baseline.slice(i,i+4).some((v,j)=>v!==marked[i+j])){changed++;if(x<39||x>=64||y<39||y>=89)outside++;}
+ }
+ out.push({samples,changed,visibleChanged,outside,example:Array.from(marked.slice((48*128+40)*4,(48*128+40)*4+4))});
+ const alphaBase=frame(true,false,true),alphaMarked=frame(true,true);
+ let left=0,right=0;
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+ const i=(y*128+x)*4;if(alphaBase.slice(i,i+4).some((v,j)=>v!==alphaMarked[i+j])){if(x<64)left++;else right++;}
+ }
+ out.push({samples,alphaLeft:left,alphaRight:right});
+ target.dispose();
+ // reset wall geometry
+ wall.geometry=new T.BoxGeometry(1,4,.2);wall.material=new T.MeshBasicMaterial({color:0x222222});wall.position.x=-.5;
+}
+window.result=out;
+const passed=out.every(r=>
+  "changed" in r ? r.changed>100&&r.visibleChanged===0&&r.outside===0
+                 : r.alphaLeft>100&&r.alphaRight===0);
+document.getElementById("result").textContent=(passed?"PASS":"FAIL")+"\n"+JSON.stringify(out,null,2);
+if(!passed)throw new Error("Avatar occlusion GPU depth regression");
+pass.dispose();ren.dispose();
+</script></body></html>

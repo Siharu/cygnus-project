@@ -1,3 +1,4 @@
+import {collisionSegmentClear} from './collision_navigation.js';
 // Station-only walking solver. Colliders inflated by the same player radius as main.js.
 // Unlike sequential depenetration, an accepted step never moves across an adjacent
 // solid's face or gets pushed from one obstacle into the next. Preserve wall slides.
@@ -36,20 +37,31 @@ export function moveStationPlayer(o,dx,dz,r,boxes,circles,x0,x1,z0,z1) {
   const legal=(x,z)=>stationPositionClear(x,z,r,boxes,circles,x0,x1,z0,z1);
   if(!legal(o.x,o.z)&&!recover(o,legal,x0,x1,z0,z1))return;
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/STEP)),sx=dx/n,sz=dz/n;
-  const slide=(axis,delta,lo,hi)=>{
-    const p=o[axis],goal=clamp(p+delta,lo,hi);
-    if(goal===p)return;
-    const clear=axis==='x'?(v)=>legal(v,o.z):(v)=>legal(o.x,v);
-    if(clear(goal)){o[axis]=goal;return;}
-    let a=0,b=1;
-    for(let i=0;i<6;i++){const m=(a+b)/2;if(clear(p+(goal-p)*m))a=m;else b=m;}
-    o[axis]=p+(goal-p)*a;
-  };
-  for(let i=0;i<n;i++) {
-    const x=clamp(o.x+sx,x0,x1),z=clamp(o.z+sz,z0,z1);
-    if(legal(x,z)){o.x=x;o.z=z;continue;}
-    // Resolve the larger movement axis first for consistent corner sliding.
-    if(Math.abs(sx)>=Math.abs(sz)){slide('x',sx,x0,x1);slide('z',sz,z0,z1);}
-    else{slide('z',sz,z0,z1);slide('x',sx,x0,x1);}
+  const nearbyBoxes=boxes.filter(b=>Math.abs(o.x-b.x)<b.rx+r+Math.abs(dx)+Math.abs(dz)+.1&&Math.abs(o.z-b.z)<b.rz+r+Math.abs(dx)+Math.abs(dz)+.1);
+  const nearbyCircles=circles.filter(c=>Math.hypot(o.x-c.x,o.z-c.z)<c.r+r+Math.hypot(dx,dz)+.1);
+  const swept=(a,b)=>stationPositionClear(b.x,b.z,r,nearbyBoxes,nearbyCircles,x0,x1,z0,z1)&&collisionSegmentClear(a,b,nearbyBoxes,nearbyCircles,r);
+  const angle=Math.atan2(sz,sx),len=Math.hypot(sx,sz);
+  if(!len)return;
+  for(let i=0;i<n;i++){
+    const a={x:o.x,z:o.z}, goal={x:clamp(a.x+sx,x0,x1),z:clamp(a.z+sz,z0,z1)};
+    if(swept(a,goal)){Object.assign(o,goal);continue;}
+    // At a round obstacle, x/z-only slides leave a legal player wedged at
+    // a diagonal contact. Search forward tangent directions with no motion
+    // opposite to input. Every accepted segment is collision-checked, and
+    // the projected displacement is capped by the intended step.
+    let best=a,score=0;
+    for(const delta of [0,15,-15,30,-30,45,-45,60,-60,75,-75]){
+      const rad=delta*Math.PI/180,d=angle+rad,travel=len*Math.cos(rad);
+      const x=Math.cos(d)*travel,z=Math.sin(d)*travel;
+      let b={x:clamp(a.x+x,x0,x1),z:clamp(a.z+z,z0,z1)};
+      if(!swept(a,b)){
+        let lo=0,hi=1;
+        for(let k=0;k<9;k++){const m=(lo+hi)/2,q={x:a.x+(b.x-a.x)*m,z:a.z+(b.z-a.z)*m};if(swept(a,q))lo=m;else hi=m;}
+        b={x:a.x+(b.x-a.x)*lo,z:a.z+(b.z-a.z)*lo};
+      }
+      const f=((b.x-a.x)*sx+(b.z-a.z)*sz)/len;
+      if(f>score+1e-8){score=f;best=b;}
+    }
+    o.x=best.x;o.z=best.z;
   }
 }

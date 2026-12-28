@@ -13,7 +13,7 @@ import {createInteriorActorMaterial,applyInteriorActorMaterial} from './interior
 import { daylightSpriteState, installDaylightSprite, DAYLIGHT_ACCENT_GLSL } from './daylight_sprite.js';
 import { updateSunFlare, SUN_FLARE_DECL_GLSL, SUN_FLARE_GLSL } from '../env/sun_flare.js';
 import { withPuddleReflection } from './puddle_reflection_state.js';
-import { entersFarSide, stationReturnGate, savedWorldPosition } from './story/travel.js';
+import { entersFarSide, stationReturnGate, savedWorldPosition, stationRestorePlan, safeStationRestorePosition } from './story/travel.js';
 import { reactionWeight, REACTION_ZOOM } from './story_beat.js';
 import { createStoryScore } from './story_score.js';
 import {relayMirror} from './relay_mirror.js';
@@ -45,10 +45,13 @@ import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { bakeStationApproaches, hidesCottageSteps } from './station_yard.js';
 import {stationGateRoute} from './station_gate_route.js';
+import {createCollisionNavigator} from './collision_navigation.js';
 import {createCityQuestNavigator} from './city_quest_route.js';
 import {resolveBarrierInspection,barrierInspectionEligible} from './station_barrier_inspection.js';
 import {verifyRidgeRoad,ridgeRoadBlocked,verifyRidgeFootAccess,verifyCityRoadEdge} from './story/ridge_route.js';
-import { moveStationPlayer } from './station_collision.js';
+import { moveStationPlayer, stationPositionClear } from './station_collision.js';
+import {createAvatarOcclusion} from './avatar_occlusion.js';
+import {createBootProgress} from './boot_progress.js';
 import {isBaseInterior,baseDoorPosition,baseRoomRestore} from './base_interiors_layout.js';
 import { createStationFences, clearScenery } from './fences.js';
 import {loadRelayPower} from './relay_power.js';
@@ -106,7 +109,7 @@ import { rollEvadesAt,clearContact } from './enemy_contact.js';
 import {createStrayedContacts} from './strayed_contacts.js';
 import {createContactWitness} from './contact_witness.js';
 import { createLampState, cycleLampMode, stepLamp, lampSpec } from './lamp_mode.js';
-import { flushFieldPhoto, queueFieldPhoto } from './story/field_photo.js';
+import { flushFieldPhoto, queueFieldPhoto, fieldPhotoDue } from './story/field_photo.js';
 import { createAssetDiagnostics } from './dev_asset_diagnostics.js';
 import { createPlaytestDebugger } from './playtest_debugger.js';
 import { moonHudIcon } from '../env/chart_env.js';
@@ -204,6 +207,7 @@ ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domE
 const FOG=0x0c1520,sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,.019);
 const cam=new T.OrthographicCamera(-1,1,1,-1,.1,400),OFF=new T.Vector3(22,22,22);
 const rt=new T.WebGLRenderTarget(4,4,{stencilBuffer:true,samples:Math.min(4,ren.capabilities.maxSamples),resolveDepthBuffer:true,resolveStencilBuffer:true}),reflRT=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,magFilter:T.LinearFilter}),pS=new T.Scene(),pC=new T.OrthographicCamera(-1,1,1,-1,0,1);
+const avatarOcclusion=createAvatarOcclusion(T);
 // r187 WebGLRenderer requires WebGL2. Preserve the resolved depth-stencil receiver pass.
 rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.format=T.DepthStencilFormat;
 rt.texture.userData.sunFlareMask=true;
@@ -301,7 +305,9 @@ const EXTRA={
 };
 const ALL_ASSETS=Object.assign({},A,EXTRA);
 const loadImg=k=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('asset '+k));i.src=ALL_ASSETS[k]});
-await Promise.all(Object.keys(ALL_ASSETS).map(k=>loadImg(k).catch(()=>loadImg(k)).then(i=>{IM[k]=i},e=>{if(REQ.test(k))throw e;console.warn(e.message+' failed to load, using a blank');MISSING.push(k);IM[k]=BLANK})));
+const allAssetKeys=Object.keys(ALL_ASSETS),bootProgress=createBootProgress(document.getElementById('boot-status'),allAssetKeys.length);
+await Promise.all(allAssetKeys.map(k=>loadImg(k).catch(()=>loadImg(k)).then(i=>{IM[k]=i},e=>{if(REQ.test(k))throw e;console.warn(e.message+' failed to load, using a blank');MISSING.push(k);IM[k]=BLANK}).finally(()=>bootProgress.settled())));
+bootProgress.phase('Assembling world');
 const TEX={},FLIP={};
 function stex(k){if(TEX[k])return TEX[k];const t=new T.Texture(IM[k]);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return TEX[k]=t}
 function ftex(k){if(FLIP[k])return FLIP[k];const t=new T.Texture(IM[k]);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.wrapS=T.RepeatWrapping;t.repeat.x=-1;t.offset.x=1;t.needsUpdate=true;return FLIP[k]=t}
@@ -1450,26 +1456,45 @@ function destinations(){
  if(CITY)CITY.notes.forEach((q,i)=>{if(i&&knownSpot(2,q))out.push({id:'c'+i,group:'???',name:q.n,map:2,x:q.x,z:q.z})});
  if(CITY){out.push(...citySearchDestinations(G.story.placeState('city'),G.story.S,CITY.objects));if(G.story.S.flags.cityUndergroundFound)out.push({id:'city-collapse',group:'???',name:'Western collapse · ladder',map:2,...CITY_COLLAPSE.returnAt});for(const [id,d] of Object.entries(CITY_INTERIOR_DOORS))if(G.story.S.flags['cityRoom:'+id])out.push({id,group:'DOWNTOWN',name:d.name.replace('Enter the ',''),map:2,x:d.x,z:d.z});}
  return out}
+// Shared collision approach resolver: same limits and solid footprints as
+// movement. Existing objective/compass eligibility is preserved upstream.
+let collisionNav=null,collisionNavKey='',collisionNavBoxes=[],collisionNavCircles=[],lastObjectiveRoute=null;
+function stationNavPoint(target,label='',final=true){
+ if(!target||!Number.isFinite(target.x)||!Number.isFinite(target.z))return null;
+ const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;
+ const key=[MAP,IN,IX,IZ,BQ,rx,rz,CHK?.isUp()].join('|');
+ // Geometry edits/room transitions replace collider entries; check identities
+ // as well as lengths so a toggled barrier cannot leave a stale path.
+ if(!collisionNav||collisionNavKey!==key||sol.length!==collisionNavBoxes.length||circ.length!==collisionNavCircles.length||sol.some((b,i)=>b!==collisionNavBoxes[i])||circ.some((c,i)=>c!==collisionNavCircles[i])){
+  collisionNavKey=key;collisionNavBoxes=sol.slice();collisionNavCircles=circ.slice();
+  collisionNav=createCollisionNavigator({bounds:{x0:cx-rx,x1:cx+rx,z0:cz-rz,z1:cz+rz},boxes:sol,circles:circ});
+ }
+ const gate=MAP===0&&IN<0?stationGateRoute(P,target,label,CHK?.isUp()!==false):null;
+ const goal=gate&&!gate.final?gate:target, gLabel=gate&&!gate.final?gate.label:label;
+ const p=collisionNav.route(P,goal,{reach:gate&&!gate.final&&gLabel!=='RAISE BARRIER'?0:2.65});
+ return p?{...p,label:gate&&!gate.final?gLabel:p.final?gLabel:'FOLLOW PATH',final:final&&(!gate||gate.final)&&p.final,routeDistance:p.distance+(gate&&!gate.final?Math.hypot(goal.x-target.x,goal.z-target.z):0)}:null;
+}
 function route(id){
  if(MAP===SECRET_MAP)return null; // No new compass destination reveals this branch.
  const w=destinations().find(q=>q.id==id);if(!w)return null;
  const via=(x,z,label)=>({x,z,label,final:false});
- if(IN==9&&BQ){if(BQ===CITY_UNDERGROUND_ID){const q=caveRouteToExit(P.x-IX,P.z-IZ);return q?via(IX+q.x,IZ+q.z,q.final?'LADDER':'PASSAGE TO LADDER'):null;}const e=BI.layout(BQ).exit;return via(IX+e[0],IZ+e[1],'ROOM EXIT')}
- if(IN>=0){const e=IO[IN].find(q=>q.t=='g'&&q.to<IN);return via(IX+e.dx,IZ+e.dz,IN?'STAIRS DOWN':'STATION EXIT')}
+ if(IN==9&&BQ){if(BQ===CITY_UNDERGROUND_ID){const q=caveRouteToExit(P.x-IX,P.z-IZ);return q?via(IX+q.x,IZ+q.z,q.final?'LADDER':'PASSAGE TO LADDER'):null;}const e=BI.layout(BQ).exit;return MAP===0||MAP===7?stationNavPoint({x:IX+e[0],z:IZ+e[1]},'ROOM EXIT',false):via(IX+e[0],IZ+e[1],'ROOM EXIT')}
+ if(IN>=0){const e=IO[IN].find(q=>q.t=='g'&&q.to<IN);return stationNavPoint({x:IX+e.dx,z:IZ+e.dz},IN?'STAIRS DOWN':'STATION EXIT',false)}
  if(MAP===1&&FST){
   if(w.map===1)return silvanPoint(w,w.name,true);
   const exit=w.map===8?FST.deepwoodGate:w.map===5?FOB.find(e=>e.to===5):FST.cairn;
   return silvanPoint(exit,w.map===8?'HIDDEN TRAIL':w.map===5?'EAST EXIT · WET ROAD':'WEST EXIT · MEADOW',false);
  }
  if(MAP===8&&DEEPWOOD){const p=w.map===8?DEEPWOOD.routePoint(P.x,P.z,w.x,w.z):DEEPWOOD.routePoint(P.x,P.z);return {...p,label:p.final&&w.map===8?w.name:'FOLLOW THE TRAIL',final:p.final&&w.map===8};}
- if(w.map==MAP)return MAP===0?stationGateRoute(P,w,w.name,CHK?.isUp()!==false):{x:w.x,z:w.z,label:w.name,final:true};
- if(MAP==0){const ridge=w.map===2||w.map===3,embankment=w.map===6||w.map===7,gate=ridge?CG:embankment?OB.find(q=>q.to===6):TH;const point=stationGateRoute(P,gate,ridge?'UNMARKED ROAD':embankment?'EMBANKMENT ROAD':'SILVAN ENTRANCE',CHK?.isUp()!==false);return point?{...point,final:false}:null;}
+ if(w.map==MAP)return MAP===0?stationNavPoint(w,w.name):{x:w.x,z:w.z,label:w.name,final:true};
+ if(MAP==0){const ridge=w.map===2||w.map===3,embankment=w.map===6||w.map===7,gate=ridge?CG:embankment?OB.find(q=>q.to===6):TH;const point=stationNavPoint(gate,ridge?'UNMARKED ROAD':embankment?'EMBANKMENT ROAD':'SILVAN ENTRANCE',false);return point?{...point,final:false}:null;}
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const forest=w.map==1||w.map==5||w.map==8,q=FIELD.objects[forest?1:0];return via(q.x,q.z,forest?'FOREST TRAIL':'BACK TO STATION')}
  if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP==8?'BACK TO SILVAN':MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
 function markAt(t){
+ lastObjectiveRoute=null;
  if(MAP===SECRET_MAP)return null;
  let m=null,label='',y=1.6;const at=(x,z,l='')=>{m={x,z};label=l};
  if(t.pal){const here=PALS.filter(palHere).filter(p=>t.pal=='nearest'||p.n==t.pal);let bd=1e9;for(const p of here){const s=p.get().state,d=Math.hypot(s.x-P.x,s.z-P.z);if(d<bd){bd=d;at(s.x,s.z,G.palPen(p.n)?'':p.n.toUpperCase())}}if(!here.length)t={map:0,room:-1,x:0,z:8};else t=null}
@@ -1501,7 +1526,7 @@ function markAt(t){
   else if(MAP>=5){const q=zone(MAP).objects[0];at(q.x,q.z,'BACK')}
   else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
  if(!m)return null;
- if(MAP===0&&IN<0){const p=stationGateRoute(P,m,label,CHK?.isUp()!==false);if(p&&!p.final){at(p.x,p.z,p.label);}}
+ if(MAP===0||(MAP===7&&IN>=0)){const p=stationNavPoint(m,label);if(!p)return null;const contact=m.contact;at(p.x,p.z,p.label);m.routeDistance=p.routeDistance;m.contact=contact;lastObjectiveRoute={x:p.x,z:p.z,label:p.label,distance:p.routeDistance,final:p.final};}
  if(MAP===2&&IN<0){const p=cityQuestPoint(m);if(p){if(!p.final)at(p.x,p.z,'FOLLOW STREET');m.routeDistance=p.distance;}}
  const gy=IN<0?(MAP==1&&FST?FST.elev(m.x,m.z):hill()?hill().elev(m.x,m.z):0):0;pa.set(m.x,gy+y,m.z).project(cam);
  const result={x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(m.routeDistance??Math.hypot(m.x-P.x,m.z-P.z)),label,avoidRects:[projectedActorRect()]};
@@ -2511,6 +2536,18 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>{const set=buildArrivalSet({T,ground,outerGround:OUTER,images:IM,buildings:BLD,scenery:SPR,depot:depotMesh,cottage:cottageMesh,barrierRaised:CHK?.isUp()??true});return relayPower?.decorateArrival(set)??set;}},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map!==MAP)await travel(q.map,false,true);
+  // Restore Station rooms by semantic identity and the same actual movement bounds/colliders.
+  // The saved indoor coordinate origin is shared, so legacy room9 without a building ID
+  // cannot be guessed safely. go/goB without a door interaction does not record a discovery.
+  if(q.map===0&&MAP===0){const plan=stationRestorePlan(q,MAP);
+   if(plan.kind==='relay'){go(plan.room);await waitDeveloperTransition();if(IN!==plan.room)return false;}
+   else if(plan.kind==='building'){const door=OB.find(d=>d.t==='b'&&d.b===plan.id);if(!door)return false;BDOOR[plan.id]=door.returnAt||{x:door.x+.8,z:door.z+.8};await goB(plan.id);await waitDeveloperTransition();if(IN!==9||BQ!==plan.id)return false;}
+   const indoor=IN>=0,rx=indoor?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=indoor?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=indoor?IX:0,cz=indoor?IZ:0;
+   const spawn=indoor?{x:P.x,z:P.z}:EX;
+   const restored=safeStationRestorePosition(plan.position,spawn,(x,z)=>stationPositionClear(x,z,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz));if(!restored)return false;
+   P.x=restored.x;P.z=restored.z;P.vx=P.vz=0;cp.x=indoor?IX-ICX:P.x-BIAS;cp.z=indoor?IZ-ICZ:P.z-BIAS;
+   return restored.relocated?{relocated:true,message:plan.message||(plan.label?'Loaded in '+plan.label+' at a safe position.':'Loaded at a safe station position.')}:true;
+  }
   const pos=q.map===SECRET_MAP&&MAP===SECRET_MAP?secretResumePosition(q,!!save.flags?.[SECRET_DEFEATED]):savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
  const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);if(IN===9&&BQ===cr.id){P.x=cr.x;P.z=cr.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
@@ -2670,11 +2707,12 @@ function loop(now){requestAnimationFrame(loop);playtest.frame(now-last);syncSecr
  anim(dt,now/1000);
  updateThinkThunkFx(dt);
  impact.sync(setCfg,calm);
- if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===SECRET_MAP&&SECRET_AREA)SECRET_AREA.renderReflections?.(ren,cam,{quality:setCfg.qShadows?ENV.quality.tier:0});if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov())ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now);drawAssetDiagnostics(now)}else hideAssetDiagnostics();G.frame(dt,now/1000);samplePlaytest()}
+ if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===SECRET_MAP&&SECRET_AREA)SECRET_AREA.renderReflections?.(ren,cam,{quality:setCfg.qShadows?ENV.quality.tier:0});if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov()){ren.render(sc,cam);avatarOcclusion.render(ren,cam,ps,rt,st===1&&MAP===0&&setCfg.outline&&!busy&&!open&&!G.open&&!CINE&&!travelOccluded&&!fieldPhotoDue(now));}ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now);drawAssetDiagnostics(now)}else hideAssetDiagnostics();G.frame(dt,now/1000);samplePlaytest()}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={drifterB8State:()=>({meta:lastB8Meta,scale:{x:ps.scale.x,y:ps.scale.y},position:{y:ps.position.y},loader:B8.inspect(),greeting:motion?.action==='greeting'?motion.pet:null}),assetDiagnostics:()=>assetDiagnostics.inspect(),get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),relayPowerState:()=>relayPower?.inspect()??null,mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={objectiveRoute:()=>lastObjectiveRoute?{...lastObjectiveRoute}:null,stationColliders:()=>({boxes:sol.map(b=>({...b})),circles:circ.map(c=>({...c}))}),drifterB8State:()=>({meta:lastB8Meta,scale:{x:ps.scale.x,y:ps.scale.y},position:{y:ps.position.y},loader:B8.inspect(),greeting:motion?.action==='greeting'?motion.pet:null}),assetDiagnostics:()=>assetDiagnostics.inspect(),get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),relayPowerState:()=>relayPower?.inspect()??null,mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();
 requestAnimationFrame(loop);
+bootProgress.phase('Preparing title');
 openTitle();
 }
 

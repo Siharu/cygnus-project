@@ -1,8 +1,8 @@
 import {cityMissionReady} from './chapter.js';
 import {cliffRopeState} from './cliff_rope.js';
-import {cityInteriorDoor} from '../city_interiors.js';
+import {cityInteriorDoor,isCityInterior} from '../city_interiors.js';
 import {CITY_COLLAPSE} from '../city_underground.js';
-import { baseDoorPosition } from '../base_interiors_layout.js';
+import { baseDoorPosition,isBaseInterior } from '../base_interiors_layout.js';
 // Chapter gates are for a player choosing a road, never for loading a saved area.
 // The physical section graph is a set of branches leading back to WNCORE.
 const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1,9:8};
@@ -31,6 +31,51 @@ export function entersFarSide(from, to) {
 
 export function stationReturnGate(from, {overlook, meadow, embankment}) {
   return from === 2 || from === 3 ? overlook : from === 6 ? embankment : meadow;
+}
+
+// Station buildings all reuse the same interior coordinate origin; never guess
+// an unidentified legacy room from local player coordinates.
+export const STATION_BUILDINGS=Object.freeze({
+  shed:'Utility shed',depot:'Maintenance depot',wtower:'Water tower',wtch:'Watchtower',
+  booth:'Checkpoint booth',cottage:'Operator cottage',ruin:'Collapsed building'
+});
+export function isStationBuilding(id){return typeof id==='string'&&Object.hasOwn(STATION_BUILDINGS,id);}
+export function checkpointPlayerPosition(a){
+  const out={map:a.map,x:a.x,z:a.z,room:a.room};
+  if(a.room===9&&((a.map===0&&isStationBuilding(a.building))||
+    (a.map===7&&isBaseInterior(a.building))||
+    (a.map===2&&(a.building==='city_underground'||isCityInterior(a.building)))))out.building=a.building;
+  return out;
+}
+export function stationRestorePlan(q,loadedMap){
+  if(q.map!==0||loadedMap!==0)return null;
+  const position={x:q.x,z:q.z};
+  if(q.room===undefined||q.room===-1)return {kind:'exterior',position};
+  if(Number.isInteger(q.room)&&q.room>=0&&q.room<=2)return {kind:'relay',room:q.room,position,label:'Relay station, floor '+(q.room+1)};
+  if(q.room===9&&isStationBuilding(q.building))return {kind:'building',room:9,id:q.building,position,label:STATION_BUILDINGS[q.building]};
+  return {kind:'legacy',message:'This older checkpoint does not identify its room. Restored at the relay station entrance; progress retained.'};
+}
+// Use the active room's real bounds and colliders (same validator as movement).
+// A stale/blocked saved point uses the entrance spawn, never another building.
+// Last resort: a small deterministic search centered on that authored spawn.
+export function safeStationRestorePosition(saved,spawn,clear){
+  const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&clear(p.x,p.z);
+  if(valid(saved))return {x:saved.x,z:saved.z,relocated:false};
+  if(valid(spawn))return {x:spawn.x,z:spawn.z,relocated:true};
+  if(!spawn||!Number.isFinite(spawn.x)||!Number.isFinite(spawn.z))return null;
+  for(let i=1;i<=24;i++){
+    const d=i*.25,n=Math.max(16,Math.ceil(2*Math.PI*d/.25));
+    for(let j=0;j<n;j++){
+      const angle=j*2*Math.PI/n,p={x:spawn.x+d*Math.cos(angle),z:spawn.z+d*Math.sin(angle)};
+      if(valid(p))return {...p,relocated:true};
+    }
+  }
+  return null;
+}
+// Keep relocated checkpoints inert until the player actually leaves their
+// resume position/room, avoiding discovery from the loader's own movement.
+export function resumeRelocationActive(anchor,a){
+  return !!anchor&&anchor.map===a.map&&anchor.room===a.room&&(anchor.building??null)===(a.building??null)&&Math.hypot(a.x-anchor.x,a.z-anchor.z)<.5;
 }
 
 // Undefined means the saved section did not load. Null deliberately keeps the

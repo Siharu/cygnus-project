@@ -36,7 +36,7 @@ test('autosave frequent 4s checkpoint cadence produces at most one brief notice 
 test('mobile first-use guidance is brief, scaled and does not reveal game locations',()=>{
  const args={eligible:true,guide,tools:{assignments:true},touch:true,flags:{},vit:{water:1,food:1}};
  const a=fieldHelpCandidate(args);
- assert.equal(a.id,'assignment-menu');assert.match(a.text,/Menu → Assignment/);
+ assert.equal(a.id,'assignment-menu');assert.match(a.text,/RX → LOG → Logbook \(Assignment\)/);
  assert.equal(fieldHelpCandidate({...args,flags:{[fieldHelpFlag(a.id)]:true}}).id,'status');
  assert.equal(fieldHelpCandidate({...args,eligible:false}),null);
  const b=fieldHelpCandidate({...args,flags:{assignmentBriefOpened:true}});

@@ -72,7 +72,7 @@ test('the independent set shares existing ground/depot/cottage images without di
 test('the opening renders the set only in POV, with ordinary world render and weather in the alternate path',()=>{
  const intro=readFileSync(new URL('../src/station/story/intro.js',import.meta.url),'utf8');
  const main=readFileSync(new URL('../src/station/main.js',import.meta.url),'utf8');
- assert.match(main,/else if\(!CINE\?\.renderPov\(\)\)ren\.render\(sc,cam\)/);
+ assert.match(main,/else if\(!CINE\?\.renderPov\(\)\)\{?ren\.render\(sc,cam\)/);
  assert.match(main,/weatherMeshes:\(\)=>WX\.fxMeshes\|\|\[\]/);
  assert.match(intro,/if\(ended\|\|!pov\.perspective\|\|!povSet\)return false/);
  assert.match(intro,/povSet\.render\(sc,\[[^\n]*weatherMeshes/);
