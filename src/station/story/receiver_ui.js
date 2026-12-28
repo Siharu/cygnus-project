@@ -1,6 +1,7 @@
 // Live pocket receiver. Presentation only: never discovers clues, creates
 // radio connections or alters survival, time, weather, or save state.
 import {receiverLighting,receiverFlicker} from './receiver_lighting.js';
+import {receiverWeather,createReceiverEffects} from './receiver_physics.js';
 import {fieldReserves} from './field_help.js';
 import {exposureHudState} from '../vitals.js';
 const art = new URL('../../../assets/game/ui/field-receiver.webp',import.meta.url).href;
@@ -18,24 +19,26 @@ export function receiverReadings(env,signal,vit,guide,light={}){
   const hour=Number.isFinite(env?.time?.hour)?((env.time.hour%24)+24)%24:12;
   const minute=Math.floor(hour*60+1e-8);
   const clock=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
-  const indoors=!!env?.interior?.id, weather=indoors?'Indoors':String(env?.wx?.name||'clear');
+  const indoors=!!env?.interior?.id, weather=indoors?'Indoors':String(env?.wx?.name==='black'?'Black rain':env?.wx?.name||'clear');
   const ex=vit?exposureHudState(vit):null;
   const wet=ex?.wet>1?'Wet':ex?.wet?'Damp':'Dry';
   const bars=Math.max(0,Math.min(5,Math.round(Number(signal?.bars)||0)));
   const daylight=clamp(light.daylight??env?.sun?.intensity),twilight=clamp(light.twilight??(daylight*(1-daylight)*3));
   const lighting=receiverLighting({daylight,twilight,moon:clamp(env?.moon?.intensity),cloud:clamp(env?.cloud?.coverage),indoors,openness:env?.interior?.openness??0,shade:light.shade??1,visibleLamp:light.visibleLamp??0,lampColor:light.lampColor});
-  return {hour,clock,weather,wet,bars,signal:signal?.label||'NO LINK',lighting,reserves:fieldReserves(vit,true),objective:guide?.title||'No active assignment'};
+  return {hour,clock,weather,wet,bars,signal:signal?.label||'NO LINK',lighting,weatherEffects:receiverWeather(env,light),reserves:fieldReserves(vit,true),objective:guide?.title||'No active assignment'};
 }
-export function createReceiverPanel(root,{onClose,onLog,onBag,onMap,onSettings,waitForPose=false,reduced=()=>false}={}){
+export function createReceiverPanel(root,{onClose,onLog,onBag,onMap,onSettings,waitForPose=false,reduced=()=>false,allowRain=()=>true,allowGlitch=()=>true,state}={}){
   let page='status', last='', data=null, drag=null, skipClick=false, rolling=null;
-  let t0=performance.now(), frame=0, timer=0;
+  let t0=performance.now(), frame=0, timer=0, exitTimer=0, exiting=false, shown=false;
   root.className='s-receiver';
-  root.innerHTML='<section class="field-receiver" aria-label="Pocket receiver" role="dialog" aria-modal="true"><div class="receiver-case"><img src="'+art+'" alt="Weathered metal pocket receiver"><div class="receiver-lcd" aria-live="polite"></div><div class="receiver-wheel-face" aria-hidden="true"></div><button class="receiver-wheel" type="button" aria-label="Roll or press dial to change page"></button><div class="receiver-sub-lcd"><div class="receiver-keys">'+pages.map(k=>'<button type="button" data-receiver-page="'+k+'" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg><span>'+k.toUpperCase()+'</span></button>').join('')+'</div><span class="receiver-reserves"></span></div></div><div class="receiver-foot"><button class="receiver-log-open" type="button" hidden>Logbook</button><button class="receiver-bag-open" type="button" hidden>Bag</button><button class="receiver-map-open" type="button" hidden>Chart</button><button class="receiver-settings-open" type="button" hidden>Settings</button><button class="receiver-close" type="button">Stow</button></div></section>';
+  root.innerHTML='<section class="field-receiver" aria-label="Pocket receiver" role="dialog" aria-modal="true"><div class="receiver-case"><div class="receiver-sidewall" aria-hidden="true"></div><img class="receiver-body" src="'+art+'" alt="Weathered metal pocket receiver"><div class="receiver-lanyard" aria-hidden="true"></div><canvas class="receiver-rain" width="960" height="640" aria-hidden="true"></canvas><div class="receiver-lcd" aria-live="polite"></div><div class="receiver-wheel-face" aria-hidden="true"></div><button class="receiver-wheel" type="button" aria-label="Roll or press dial to change page"></button><div class="receiver-sub-lcd"><div class="receiver-keys">'+pages.map(k=>'<button type="button" data-receiver-page="'+k+'" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg><span>'+k.toUpperCase()+'</span></button>').join('')+'</div><span class="receiver-reserves"></span></div></div><div class="receiver-foot"><button class="receiver-log-open" type="button" hidden>Logbook</button><button class="receiver-bag-open" type="button" hidden>Bag</button><button class="receiver-map-open" type="button" hidden>Chart</button><button class="receiver-settings-open" type="button" hidden>Settings</button><button class="receiver-close" type="button">Stow</button></div></section>';
   const panel=root.querySelector('.field-receiver'), dev=panel.querySelector('.receiver-case'),lcd=panel.querySelector('.receiver-lcd'),wheel=panel.querySelector('.receiver-wheel'),face=panel.querySelector('.receiver-wheel-face');
   const closeBtn=panel.querySelector('.receiver-close'),logBtn=panel.querySelector('.receiver-log-open');
   dev.querySelector('img').addEventListener('error',()=>dev.classList.add('receiver-art-fallback'),{once:true});
   const bagBtn=panel.querySelector('.receiver-bag-open'),mapBtn=panel.querySelector('.receiver-map-open'),settingsBtn=panel.querySelector('.receiver-settings-open');
-  closeBtn.onclick=onClose;logBtn.onclick=onLog;bagBtn.onclick=onBag;mapBtn.onclick=onMap;settingsBtn.onclick=onSettings;
+  const effects=createReceiverEffects(dev,{reduced,allowRain,allowGlitch,state});
+  function stow(){if(exiting)return;if(reduced()||!shown){onClose?.();return;}exiting=true;effects.tug(105);panel.classList.add('receiver-stowing');exitTimer=setTimeout(()=>onClose?.(),260);}
+  closeBtn.onclick=stow;logBtn.onclick=onLog;bagBtn.onclick=onBag;mapBtn.onclick=onMap;settingsBtn.onclick=onSettings;
   const barsHtml=()=>'<div class="receiver-signal" aria-label="'+data.bars+' of 5 signal bars">'+[1,2,3,4,5].map(x=>'<i class="'+(x<=data.bars?'on':'')+'" style="--h:'+(1+x*.8)+'cqw"></i>').join('')+'</div>';
   function render(){
     if(!data)return;
@@ -47,7 +50,7 @@ export function createReceiverPanel(root,{onClose,onLog,onBag,onMap,onSettings,w
     panel.querySelectorAll('[data-receiver-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.receiverPage===page)));
   }
   function turn(dir){
-    page=pages[(pages.indexOf(page)+dir+pages.length)%pages.length];render();
+    page=pages[(pages.indexOf(page)+dir+pages.length)%pages.length];render();effects.tug(dir*18);
     if(reduced()||!face.animate)return;
     rolling?.cancel();
     rolling=face.animate([{opacity:1,backgroundPositionY:'30.58%'},{opacity:1,backgroundPositionY:'calc(30.58% + '+(dir*1.8)+'cqw)'},{opacity:0,backgroundPositionY:'calc(30.58% + '+(dir*3.4)+'cqw)'}],{duration:190,easing:'ease-out'});
@@ -58,15 +61,16 @@ export function createReceiverPanel(root,{onClose,onLog,onBag,onMap,onSettings,w
   wheel.onpointerup=e=>{if(drag?.id===e.pointerId){skipClick=drag.moved;drag=null;}};
   wheel.onpointercancel=()=>{drag=null;skipClick=false;};
   wheel.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaY)>1)turn(e.deltaY>0?1:-1);},{passive:false});
-  panel.querySelectorAll('[data-receiver-page]').forEach(b=>b.onclick=()=>{page=b.dataset.receiverPage;render();});
+  panel.querySelectorAll('[data-receiver-page]').forEach(b=>b.onclick=()=>{page=b.dataset.receiverPage;render();effects.tug(12);});
   // Input focus stays in the modal so Tab cannot reach hidden gameplay controls.
   panel.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();turn(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1);return;}if(e.key==='Tab'&&e.shiftKey){const a=[...panel.querySelectorAll('button:not([hidden])')];e.preventDefault();const i=a.indexOf(document.activeElement);a[(i-1+a.length)%a.length]?.focus();}};
-  const reveal=()=>{clearTimeout(timer);panel.hidden=false;closeBtn.focus({preventScroll:true});};
+  const reveal=()=>{if(shown)return;shown=true;clearTimeout(timer);panel.hidden=false;effects.start();closeBtn.focus({preventScroll:true});};
   if(reduced()||!waitForPose)reveal();
   else {panel.hidden=true;document.addEventListener('cygnus:receiver-ready',reveal,{once:true});timer=setTimeout(reveal,8000);}
   return {
+    stow,
     key(code){if(code==='ArrowLeft'||code==='ArrowRight'){turn(code==='ArrowLeft'?-1:1);return true;}return false;},
-    update(readings,now){data=readings;
+    update(readings,now){data=readings;effects.update(data.weatherEffects);
       if(now-frame<40)return;frame=now;
       const v=data.lighting;
       const style=dev.style;
@@ -74,6 +78,6 @@ export function createReceiverPanel(root,{onClose,onLog,onBag,onMap,onSettings,w
       style.setProperty('--control-light',v.controlBrightness.toFixed(3));style.setProperty('--lcd-tint',v.lcdTint.join(','));style.setProperty('--backlight',v.backlight.toFixed(3));
       style.setProperty('--lcd-flicker',receiverFlicker((now-t0)/1000,data.bars,!reduced()&&!document.hidden).toFixed(3));render();
     },
-    dispose(){clearTimeout(timer);document.removeEventListener('cygnus:receiver-ready',reveal);rolling?.cancel();},
+    dispose(){clearTimeout(timer);clearTimeout(exitTimer);effects.dispose();document.removeEventListener('cygnus:receiver-ready',reveal);rolling?.cancel();},
   };
 }

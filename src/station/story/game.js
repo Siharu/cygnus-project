@@ -1096,8 +1096,8 @@ export function createGame(api) {
     if(A().started&&ui.screen==='receiver'){
       e.stopImmediatePropagation();
       if(e.code==='Tab'&&e.shiftKey){e.preventDefault();ui.itemFocus(-1);return;}
-      if(e.code==='Tab'||codeMatches(e.code,S().settings.keys?.log)){e.preventDefault();if(!e.repeat)ui.close();return;}
-      if(e.code==='Escape'){e.preventDefault();if(!e.repeat)ui.close();return;}
+      if(e.code==='Tab'||codeMatches(e.code,S().settings.keys?.log)){e.preventDefault();if(!e.repeat)ui.stowReceiver();return;}
+      if(e.code==='Escape'){e.preventDefault();if(!e.repeat)ui.stowReceiver();return;}
       if(ui.receiverKey(e.code)){e.preventDefault();return;}
       if(e.code==='ArrowUp'||e.code==='ArrowDown'){e.preventDefault();ui.itemFocus(e.code==='ArrowUp'?-1:1);return;}
       if(!['Enter','NumpadEnter','Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.code))e.preventDefault();

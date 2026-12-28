@@ -1306,7 +1306,7 @@ function publishReceiverLight(sum,rgb,shade){
  receiverLightAt=clock;
  document.dispatchEvent(new CustomEvent('cygnus:receiver-light',{detail:{
   visibleLamp:Math.max(0,Math.min(1,1-Math.exp(-Math.max(0,sum)*.5))),
-  lampColor:rgb,shade:Math.max(.28,Math.min(1,shade??1)),daylight:TOD?.daylight??0,twilight:TOD?.twilight??0
+  lampColor:rgb,shade:Math.max(.28,Math.min(1,shade??1)),daylight:TOD?.daylight??0,twilight:TOD?.twilight??0,blackRain:WX?.black??0
  }}));
 }
 function updateDrifterLight(){

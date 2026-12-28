@@ -20,3 +20,10 @@ Scope: `experiment/area`, based on `ee2fc9382f90c77f989968120e5d98e69e6c7791`. T
 ## Cutscenes and coordination
 
 No new Third Great War or Ending 3/Obesdia cutscene was committed or overwritten. Codex's latest cutscene implementation and actual story triggers should be reviewed separately. Proposed creative placement (not canon until John decides): a short war fragment before the helicopter and full historical material later as a discoverable archive, leaving the island's mystery unresolved.
+
+## Receiver physical details (follow-up)
+
+- The original receiver atlas is reused without duplication. The anchored lanyard is a separately clipped original-art layer, with a damped pendulum and short impulses on draw, dial/button operation and stow. The metal body remains stationary until the stow transition. Reduced motion disables the swing and exit animation.
+- `receiver_physics.js` samples the canonical local `ENV.exposure.wetFall` (including intact roofs and partially open ruins), shared wind/lee and actual `WX.black` blend published by the local receiver lighting adapter. Only the handheld presentation gets wet. Fabric darkens, beads form and slide down the case, and previous wetness carries between receiver openings and decays while sheltered/stowed. Rain FX and reduced-motion settings are honored; no global rain filter or new weather system is introduced.
+- Black rain leaves transient oily moisture and intermittent bounded, eased LCD interference. It changes the display presentation, never underlying readouts, real network signal, controls, character stats or save data. `fxGlitch` and calm/reduced-motion settings disable interference. The device remains operable, including Tab/RX stow and the original menus.
+- Added focused deterministic exposure/pendulum/interference tests and actual Chromium component QA against clear, rain, black rain and shelter. Full game testing uses the existing `WX` weather controls in a disposable local test session.

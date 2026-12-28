@@ -25,6 +25,7 @@ import { createObjectivePresentation, createAutosavePulse, fieldTipDuration } fr
 import { createOverlayQueue, placeOverlay, safeViewport, visibleOverlayBoxes } from './overlay_coordinator.js';
 import { ENV } from '../../env/env.js';
 import { createReceiverPanel, receiverReadings } from './receiver_ui.js';
+import {newReceiverPhysics,stepReceiverPhysics} from './receiver_physics.js';
 import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { LOG_SECTIONS as SECTIONS, logEntries, logFilters, visibleLogEntries, unreadLogMessage, freshLogEntry, markLogEntry } from './logbook_view.js';
 import { forumView, quoteText } from './forum.js';
@@ -53,6 +54,7 @@ export function createUI(game) {
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
   let receiver=null, receiverGuide=null, receiverSample={}, receiverEligible=false;
+  const receiverState=newReceiverPhysics();let receiverLastAt=performance.now();
   document.addEventListener('cygnus:receiver-light',e=>{receiverSample=e.detail||{};});
   hud.innerHTML = '<div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
   side.innerHTML = '<div id="h-mode"></div><button id="h-obj" class="px-box hide" type="button" aria-expanded="false" title="Toggle objective details"></button><aside id="field-help" hidden aria-label="Field help"><div><strong id="field-help-title"></strong><p id="field-help-copy" role="status"></p></div><button type="button" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" role="status" aria-live="polite" class="hide"></div><div id="snote" role="status" aria-live="polite" hidden></div>';
@@ -122,7 +124,7 @@ export function createUI(game) {
   toggleWeather.setAttribute('aria-controls','sui');
   toggleWeather.addEventListener('click', () => {
     if(!receiverEligible)return;
-    if(screen==='receiver')close();
+    if(screen==='receiver')receiver?.stow();
     else open('receiver');
   });
   cluster.appendChild(toggleWeather);
@@ -604,7 +606,7 @@ export function createUI(game) {
     if (!screen) return;
     if(screen==='receiver'){
       receiver?.dispose();
-      receiver=createReceiverPanel(root,{waitForPose:!!arg.waitForPose,onClose:close,onLog:unlocks(story.S).log||unlocks(story.S).assignments?()=>{close();open('log');}:undefined,onBag:unlocks(story.S).bag?()=>{close();open('bag');}:undefined,onMap:unlocks(story.S).map?()=>{close();open('map');}:undefined,onSettings:()=>{close();open('menu');},reduced:()=>!!story.S.settings.calm||story.S.settings.fxSway===false||matchMedia('(prefers-reduced-motion: reduce)').matches});
+      receiver=createReceiverPanel(root,{state:receiverState,waitForPose:!!arg.waitForPose,onClose:close,onLog:unlocks(story.S).log||unlocks(story.S).assignments?()=>{close();open('log');}:undefined,onBag:unlocks(story.S).bag?()=>{close();open('bag');}:undefined,onMap:unlocks(story.S).map?()=>{close();open('map');}:undefined,onSettings:()=>{close();open('menu');},reduced:()=>!!story.S.settings.calm||story.S.settings.fxSway===false||matchMedia('(prefers-reduced-motion: reduce)').matches,allowRain:()=>story.S.settings.fxRain!==false&&story.S.settings.qWeather>0,allowGlitch:()=>story.S.settings.fxGlitch!==false});
       receiver.update(receiverReadings(ENV,game.signal?.(),story.S.vit,receiverGuide,receiverSample),performance.now());
       return;
     }
@@ -999,6 +1001,7 @@ export function createUI(game) {
     receiverEligible=!!s.show&&!!s.helpEligible;
     if(s.show)receiverGuide=s.guide;
     if(receiver)receiver.update(receiverReadings(ENV,game.signal?.(),story.S.vit,receiverGuide,receiverSample),now);
+    else if(receiverState.wet>.001||receiverState.oil>.001)stepReceiverPhysics(receiverState,(now-receiverLastAt)/1000,{},false);receiverLastAt=now;
     overlayMode = currentOverlayMode(s.show);
     renderOverlay(overlays.update(now, overlayMode));
     if(helpSave!==story.S){helpSave=story.S;helpShown.clear();currentHelp=null;helpReshowAt=0;helpLastFrame=now;}
@@ -1146,5 +1149,5 @@ export function createUI(game) {
     const i=buttons.indexOf(document.activeElement);
     buttons[(i<0?(step>0?0:buttons.length-1):(i+step+buttons.length)%buttons.length)].focus();
   }
-  return { open, close, draw, receiverKey:code=>receiver?.key(code), itemFocus, menuFocus, notify, fieldToast, fieldBusy:()=>overlays.has('field'), autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get privateContactReview(){return screen==='thinkthunk'&&arg.privateReview===true;}, get screen() { return screen; } };
+  return { open, close, draw, receiverKey:code=>receiver?.key(code),stowReceiver:()=>receiver?.stow(), itemFocus, menuFocus, notify, fieldToast, fieldBusy:()=>overlays.has('field'), autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get privateContactReview(){return screen==='thinkthunk'&&arg.privateReview===true;}, get screen() { return screen; } };
 }
