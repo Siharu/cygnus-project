@@ -442,3 +442,194 @@ body.dock-open #log-tip{visibility:hidden}
  body:has(#h-stamina:not(.stamina-sr):not([hidden])) #nav-hud{left:auto;right:calc(max(10px,env(safe-area-inset-right)) + 48px);transform:none}
  body:has(#h-stamina:not(.stamina-sr):not([hidden])) #nav-compass canvas{width:min(160px,34vw)!important}
 }
+
+/* ===== Compact Cygnus field HUD — mobile and desktop presentation =====
+   This is a real control layout, not a second gameplay HUD. Existing receiver,
+   action, dodge, tool dock and save hooks are retained. Actual 44px hit areas
+   are never traded for smaller visible artwork. */
+:root{
+ --hud-right:max(10px,env(safe-area-inset-right));
+ --hud-bottom:max(10px,env(safe-area-inset-bottom));
+ --hud-touch-action-h:44px;
+ --hud-touch-extra-h:0px;
+ --hud-status-bottom:calc(var(--hud-top) + 50px);
+}
+#h-obj{box-sizing:border-box;appearance:none;width:100%;min-width:0;color:inherit;font:inherit;border-radius:0;text-align:left;pointer-events:auto;cursor:pointer;padding:3px 18px 3px 2px;position:relative}
+#h-obj:focus-visible{outline:1px solid #e2ba86;outline-offset:3px}
+#h-obj::after{content:"";display:block;width:5px;height:5px;position:absolute;right:5px;top:12px;border-right:1px solid #dbbc88;border-bottom:1px solid #dbbc88;transform:rotate(45deg)}
+#h-obj.expanded-details::after{transform:rotate(225deg)}
+#h-obj:not(.expanded-details) :is(span,em){display:none!important}
+#h-obj.expanded-details :is(span,em){display:block;max-height:none!important;opacity:1!important;margin-top:3px;overflow:visible}
+#h-obj.expanded-details em{display:flex}
+#h-obj.done::after{display:none}
+body.hud-idle #h-obj{opacity:.87}
+#autosave-ind{background:none!important;backdrop-filter:none!important;border:none!important;box-shadow:none!important;border-radius:0;padding:2px;gap:4px;-webkit-backdrop-filter:none}
+#autosave-ind canvas{width:19px;height:16px}
+#autosave-ind b{font:10px/1 Pix,monospace;color:#e7dfca;letter-spacing:0;text-transform:none;text-shadow:var(--hud-shadow)}
+/* Even on desktop the diagnostic toggle should not sit over Menu. */
+#playtest-debugger{top:calc(var(--hud-top) + 46px)}
+body.dock-open #playtest-debugger{right:calc(var(--hud-right) + 50px)}
+
+body.touch-hud{
+ --hud-fs:calc(13px * max(var(--hud,1),var(--text,1)));
+ --hud-label:calc(10px * max(var(--hud,1),var(--text,1)));
+ --subtitle-fs:calc(13px * var(--text,1));
+}
+body.touch-hud #h-status{
+ display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:1px 6px;
+ box-sizing:border-box;width:min(50vw,calc(136px * var(--hud,1)));min-height:44px;padding:5px 6px;
+ background:linear-gradient(105deg,#10191dd9,#10191d91);border:0;border-bottom:1px solid #8e765b80;
+ border-radius:2px;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1;
+}
+body.touch-hud #h-status #wx-mini{width:38px;height:auto;flex:none;aspect-ratio:54/23;image-rendering:pixelated}
+body.touch-hud #h-status #wx-meta{width:auto;flex:0 1 auto;align-items:center;flex-direction:row;gap:3px}
+body.touch-hud #h-status #wx-time{font:calc(12px * var(--hud,1))/1 Pix,monospace;color:#efe2c6;text-shadow:var(--hud-shadow)}
+body.touch-hud #h-status>#st{grid-column:auto;grid-row:auto;flex:0 1 auto;width:auto;margin:0;padding:0;border:0;align-items:center}
+body.touch-hud #h-status .net{height:9px;gap:2px}
+body.touch-hud #h-status #h-exp{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 5px;flex:1 0 100%;padding:2px 0 0;border:0;margin:0}
+body.touch-hud #h-status #h-exp:empty,body.touch-hud #h-status #h-vit:empty{display:none}
+body.touch-hud #h-status #h-exp .ex{border:0;background:none;padding:1px 0;gap:1px}
+body.touch-hud #h-status #h-vit{display:flex;flex-direction:row;flex-wrap:wrap;width:100%;flex:1 0 100%;padding:1px 0 0;margin:0;gap:4px 6px;border:0}
+body.touch-hud #h-status #h-vit .v{flex:1 1 65px;width:auto}
+body.touch-hud #h-status.expanded{width:min(62vw,calc(196px * var(--hud,1)));gap:5px 6px;background:#10191df5;padding:7px}
+body.touch-hud #h-status.expanded #wx-mini{width:54px;max-width:35%;height:auto}
+body.touch-hud #h-status.expanded #wx-meta{flex-direction:column}
+body.touch-hud #h-status.expanded>#st:before{content:none}
+body.touch-hud #h-status.expanded #wx-cond{max-width:100%;font-size:calc(9px * var(--hud,1))}
+body.touch-hud #h-status.warning{border-bottom-color:#c08860;background:#10191dea}
+body.touch-hud #h-status #wx-toggle{min-width:44px;min-height:44px}
+body.touch-hud #h-right{width:min(252px,calc(100vw - var(--hud-edge) - var(--hud-right) - 72px));gap:2px;left:var(--hud-edge)}
+body.touch-hud #h-obj{min-height:44px;padding:4px 17px 4px 2px}
+body.touch-hud #h-obj:not(.done,.tracked) small{display:none}
+body.touch-hud #h-obj.tracked small,body.touch-hud #h-obj.done small{font-size:var(--hud-label);letter-spacing:.035em}
+body.touch-hud #h-obj b{font-size:var(--hud-fs);margin:0;line-height:1.1}
+body.touch-hud #h-obj b::before{content:"◆";font-size:8px;color:#d2a56c;display:inline-block;margin-right:5px;vertical-align:1px}
+body.touch-hud #h-obj.done b::before{content:none}
+body.touch-hud #h-obj span{font-size:calc(var(--hud-fs) - 1px);line-height:1.25}
+body.touch-hud #h-right #field-help{
+ display:flex;position:relative;inset:auto;width:100%;padding:4px 0 4px 6px;gap:2px;
+ border-left:1px solid #ac8d62;border-radius:0;box-shadow:none;
+ background:linear-gradient(90deg,#10191ddf,#10191d00);
+ font:calc(12px * max(var(--hud,1),var(--text,1)))/1.25 Pix,monospace;align-items:center;
+}
+body.touch-hud #field-help-title{font-size:var(--hud-label);margin:0 0 2px;color:#d9ba8a}
+body.touch-hud #field-help button{flex:none;min-width:44px;min-height:44px;border:0;background:transparent;padding:0;font-size:17px;opacity:.9}
+body.touch-hud #h-dock-toggle,body.touch-hud #shud #h-dock button,body.touch-hud #help-btn{
+ width:44px!important;height:44px!important;min-height:44px;min-width:44px;border:none!important;
+ border-radius:2px!important;background:#10191d96!important;box-shadow:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+body.touch-hud #h-dock-toggle span{width:15px;height:2px}
+body.touch-hud #h-dock-toggle.guide-log{outline:none}
+body.touch-hud #h-dock-toggle.guide-log::after{content:"";width:4px;height:4px;position:absolute;right:7px;top:7px;background:#e1ba85;transform:rotate(45deg)}
+body.touch-hud #h-dock{top:calc(var(--hud-top) + 52px);bottom:auto;gap:8px}
+body.touch-hud #help-btn{right:calc(var(--hud-right) + 52px)}
+body.touch-hud #nav-hud{left:auto;right:calc(var(--hud-right) + 52px);top:var(--hud-top);transform:none;max-width:max(0px,calc(100vw - var(--hud-edge) - var(--hud-right) - min(50vw,calc(136px * var(--hud,1))) - 60px))}
+body.touch-hud #nav-compass{min-height:44px;max-width:100%;display:flex;align-items:center}
+body.touch-hud #nav-compass canvas{width:min(144px,max(32px,calc(100vw - var(--hud-edge) - var(--hud-right) - min(50vw,calc(136px * var(--hud,1))) - 74px)))!important}
+body.touch-hud:has(#h-status.expanded) #nav-hud,body.touch-hud.dock-open #nav-hud{visibility:hidden}
+#h-right #h-mode{position:relative;top:auto;left:auto;right:auto;transform:none;font-size:var(--hud-label);letter-spacing:.02em;white-space:normal;max-width:100%;padding:3px 0}
+body.touch-hud #log-tip{display:none!important}
+
+/* One predictable action rail plus a separate right-thumb control.
+   No large "TAP" border, no two stacked card faces, no change in input logic. */
+body.touch-hud #pr.pr-touch{
+ left:var(--hud-edge);right:auto;transform:none;bottom:var(--hud-bottom);
+ width:max-content;max-width:calc(100vw - var(--hud-edge) - var(--hud-right) - 62px);padding:0;gap:8px;
+ align-items:stretch;min-width:0
+}
+body.touch-hud #pr.pr-touch .pr-act{
+ border:0;border-left:1px solid #d3ad78;box-shadow:none;border-radius:0;background:linear-gradient(90deg,#11191ee8,#11191db0);
+ min-height:44px;min-width:44px;padding:5px 9px;font:var(--hud-fs)/1.22 Pix,monospace;
+}
+body.touch-hud #pr.pr-touch .pr-key{display:none}
+body.touch-hud #pr.pr-touch .pr-label{font:inherit;color:#f2e3c6}
+body.touch-hud #pr.pr-touch .pr-cycle{
+ background:#10191da6;border:0;border-radius:0;padding:4px 7px;min-width:44px;min-height:44px;box-shadow:none;
+ font:var(--hud-label)/1 Pix,monospace;color:#e2be86;
+}
+body.touch-hud #pr.pr-touch :is(.pr-act,.pr-cycle):active{background:#68543a;color:#fff}
+body.touch-hud #pr.pr-touch :is(.pr-act,.pr-cycle):focus-visible{outline:2px solid #e8c397;outline-offset:-2px}
+body.touch-hud .touch-dodge{
+ right:var(--hud-right);bottom:var(--hud-bottom);width:54px;height:48px;min-width:44px;min-height:44px;padding:4px;
+ border:1px solid #b7a07b80;border-radius:50%;box-shadow:none;background:#11191dc2;
+ font:12px/1 Pix,monospace;
+}
+body.touch-hud .touch-dodge small{display:none}
+body.touch-hud .touch-dodge span{line-height:1.1}
+body.touch-hud #msg{bottom:calc(var(--hud-bottom) + var(--hud-touch-action-h) + var(--hud-touch-extra-h) + 14px);max-width:calc(100vw - var(--hud-edge) - var(--hud-right));padding:4px 8px}
+body.touch-hud #ttl{bottom:calc(var(--hud-bottom) + var(--hud-touch-action-h) + 64px)}
+body.touch-hud:has(#msg:not(:empty)) #ttl{visibility:hidden}
+body.touch-hud #h-left{bottom:calc(var(--hud-bottom) + var(--hud-touch-action-h) + 7px);left:var(--hud-edge);max-width:min(60vw,240px)}
+body.touch-hud #autosave-ind{left:var(--hud-edge);bottom:calc(var(--hud-bottom) + var(--hud-touch-action-h) + var(--hud-touch-extra-h) + 11px)}
+body.touch-hud:has(#msg:not(:empty)) #autosave-ind{visibility:hidden}
+body.touch-hud #autosave-ind b{font-size:10px}
+body.touch-hud #playtest-debugger{top:calc(var(--hud-top) + 52px);right:var(--hud-right)}
+body.touch-hud.dock-open #playtest-debugger{right:calc(var(--hud-right) + 52px)}
+body.touch-hud #playtest-debugger .ptd-toggle{width:62px;min-height:44px;padding:4px;font:10px/1.15 Pix,monospace;white-space:normal;box-shadow:none}
+body.touch-hud #playtest-debugger .ptd-count{font:9px/1.1 Pix,monospace}
+@media(max-height:480px) and (orientation:landscape){
+ body.touch-hud #h-right{width:min(270px,40vw)}
+ body.touch-hud #h-status:is(.warning,.expanded){display:flex;flex-wrap:wrap;width:min(38vw,calc(196px * var(--hud,1)))}
+ body.touch-hud #pr.pr-touch{left:50%;transform:translateX(-50%);max-width:min(60vw,calc(100vw - 128px))}
+ body.touch-hud #h-left{max-width:22vw}
+ body.touch-hud #msg{max-width:min(56vw,640px)}
+}
+
+/* Actual pocket-receiver artwork; world remains visible around the device.
+   The modal uses the same screen lifecycle as bag/map, not a new game mode. */
+#sui.s-receiver:not(.s-log):not(.s-map){width:min(715px,calc(100vw - 20px),calc((100dvh - 80px) * 1.45));max-height:calc(100dvh - 24px);background:none;box-shadow:none;border:0;padding:0;z-index:12;top:auto;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);pointer-events:none}
+#sui.s-receiver .field-receiver{width:100%;pointer-events:auto;color:#dec9a1;user-select:none;font:calc(13px * var(--text,1))/1.25 Silk,monospace}
+#sui.s-receiver .field-receiver[hidden]{display:none}
+.receiver-case{width:100%;aspect-ratio:3/2;position:relative;container-type:inline-size;isolation:isolate;--case-light:.73;--case-sepia:.1;--case-hue:0deg;--control-light:1;--lcd-tint:153,167,108;--backlight:.55;--lcd-flicker:1}
+.receiver-case img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:brightness(var(--case-light)) saturate(.83) sepia(var(--case-sepia)) hue-rotate(var(--case-hue)) drop-shadow(0 15px 18px #000b);transition:filter .55s}
+.receiver-case.receiver-art-fallback{background:#272721;border:2px solid #8f7956;border-radius:12px}
+.receiver-case.receiver-art-fallback img{display:none}
+.receiver-lcd{position:absolute;left:15.8%;top:24.6%;width:53.5%;height:22.7%;overflow:hidden;color:#1b261a;isolation:isolate;text-shadow:0 1px #bbc28a55;background:repeating-linear-gradient(transparent 0 3px,#33442513 3px 4px),rgba(var(--lcd-tint),var(--backlight));display:flex;flex-direction:column;justify-content:center;padding:1.2cqw 2.2cqw;gap:1.1cqw;filter:brightness(var(--lcd-flicker));box-shadow:inset 0 0 9px #2f3c22a0;transition:background .45s;font-family:Silk,monospace;font-weight:normal}
+.receiver-lcd::after{content:"";pointer-events:none;position:absolute;inset:0;background:repeating-linear-gradient(0deg,#40533308 0 1px,#fff0 1px 4px);mix-blend-mode:multiply}
+.receiver-eyebrow{font-size:2.2cqw;letter-spacing:.12em;text-transform:uppercase;line-height:1;white-space:nowrap}
+.receiver-reading{display:flex;align-items:center;justify-content:space-between;gap:2.3cqw;line-height:1}
+.receiver-lcd strong{font-size:7.4cqw;font-weight:400;letter-spacing:-.04em;white-space:nowrap}
+.receiver-detail{font-size:3cqw;line-height:1.15}
+.receiver-lcd .receiver-small{font-size:4.3cqw;letter-spacing:0}
+.receiver-objective{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.receiver-signal{display:flex;align-items:flex-end;gap:.6cqw;height:5cqw}
+.receiver-signal i{width:1.1cqw;height:var(--h);background:#30432a;opacity:.25}
+.receiver-signal i.on{opacity:1}
+.receiver-weather-icon{width:6cqw;height:6cqw;stroke:#263021;stroke-width:1.8;fill:none}
+#sui .receiver-wheel{position:absolute;left:74.4%;top:20%;width:12.8%;height:29%;min-width:44px;min-height:44px;background:transparent;border:0;touch-action:none;user-select:none;box-shadow:none}
+#sui .receiver-wheel:active{background:#eac58f18}
+.receiver-wheel-face{pointer-events:none;position:absolute;left:77.5%;top:23.7%;width:7.6%;height:22.5%;border-radius:3px;background-image:url('../../../assets/game/ui/field-receiver.webp');background-size:1315.79% 444.44%;background-position:83.87% 30.58%;opacity:0;overflow:hidden;box-shadow:inset 0 4px 7px #1c141ac0,inset 0 -4px 7px #161315c0;filter:brightness(var(--case-light)) saturate(.83) sepia(var(--case-sepia)) hue-rotate(var(--case-hue))}
+.receiver-keys{position:absolute;left:20.4%;top:63.4%;width:64%;height:18.7%;display:grid;grid-template-columns:repeat(3,1fr);column-gap:2.5cqw;filter:brightness(var(--control-light));transition:filter .5s}
+#sui .receiver-keys button{min-height:44px;min-width:44px;background:#0000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1cqw;border:0;color:#d6bf94;font:2.7cqw/1 Silk,monospace;letter-spacing:.06em;padding:0;position:relative;box-shadow:none}
+#sui .receiver-keys button[aria-pressed=true]{color:#fff0c2}
+.receiver-keys button[aria-pressed=true]::after{content:"";width:12%;height:2px;background:#bc7046;position:absolute;bottom:0}
+.receiver-keys svg{width:6.6cqw;height:6.6cqw;fill:none;stroke:currentColor;stroke-width:1.4}
+.receiver-foot{margin-top:-2.5%;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;text-shadow:0 1px 3px #000}
+.receiver-reserves{font:calc(10px * var(--text,1))/1.2 Silk,monospace;color:#dec9a1;background:#0b131bd9;padding:5px 8px}
+#sui .receiver-close,#sui .receiver-log-open{min-height:44px;padding:6px 12px;font:calc(12px * var(--text,1))/1.1 Silk,monospace;color:#dec9a1;border:0;border-bottom:1px solid #a48f64;background:#0a131bf0;box-shadow:none}
+#sui .receiver-log-open[hidden]{display:none}
+#sui.s-receiver button:focus-visible{outline:2px solid #e1bf80;outline-offset:2px}
+@media(max-width:650px){#sui .receiver-keys button{font-size:3cqw}}
+@media(prefers-reduced-motion:reduce){.receiver-case img,.receiver-lcd,.receiver-keys{transition:none!important}}
+
+@media (orientation:landscape) and (max-height:560px){#sui.s-receiver:not(.s-log):not(.s-map){left:auto;right:max(10px,env(safe-area-inset-right));transform:none}}
+.receiver-lcd{box-sizing:border-box;border-radius:4px}
+@media (orientation:landscape) and (min-height:561px){#sui.s-receiver:not(.s-log):not(.s-map){width:min(520px,calc(100vw - 20px),calc((100dvh - 80px) * 1.45));left:auto;right:max(12px,env(safe-area-inset-right));transform:none}}
+/* A second inset monochrome LCD replaces the cheap floating painted labels. */
+.receiver-sub-lcd{position:absolute;left:19.5%;top:59.5%;width:65%;height:25%;box-sizing:border-box;padding:1cqw 1.2cqw .6cqw;border:1px solid #313b29;border-radius:4px;color:#213121;background:repeating-linear-gradient(0deg,#293b2914 0 1px,transparent 1px 4px),linear-gradient(105deg,#b4b98855,#737f4f88),rgba(var(--lcd-tint),.83);box-shadow:0 1px 0 #c4b18c44,0 0 0 2px #161b15,inset 0 0 11px #2c3926c0;filter:brightness(calc(.63 + var(--backlight)*.43)) brightness(var(--lcd-flicker));overflow:hidden;display:grid;grid-template-rows:1fr auto;gap:.5cqw}
+.receiver-sub-lcd .receiver-keys{position:relative;inset:auto;width:100%;height:100%;min-height:0;grid-template-columns:repeat(4,1fr);column-gap:0;filter:none}
+#sui .receiver-sub-lcd .receiver-keys button{min-height:44px;min-width:44px;gap:.35cqw;color:#263823;font:clamp(9px,2.1cqw,13px)/1 Silk,monospace;letter-spacing:.035em;border-right:1px solid #3c503d44;background:transparent;padding:.3cqw;box-sizing:border-box}
+#sui .receiver-sub-lcd .receiver-keys button:last-child{border-right:0}
+#sui .receiver-sub-lcd .receiver-keys button[aria-pressed=true]{background:#263923;color:#c4cd96;border-radius:2px;text-shadow:none}
+.receiver-sub-lcd .receiver-keys button[aria-pressed=true]::after{display:none}
+.receiver-sub-lcd .receiver-keys svg{width:4.8cqw;height:4.8cqw;stroke-width:1.65}
+.receiver-sub-lcd .receiver-reserves{display:block;color:#263923;background:none;font:clamp(9px,2.4cqw,13px)/1 Silk,monospace;white-space:nowrap;text-align:center;border-top:1px solid #34482a66;padding:.6cqw 0 .15cqw;text-shadow:none;letter-spacing:.02em}
+.receiver-foot{margin-top:-2%;gap:5px;justify-content:flex-end;padding-right:6%;text-shadow:none}
+#sui .receiver-foot button{min-height:44px;min-width:44px;background:linear-gradient(#3b392e,#1a1c17 65%,#10140f);border:1px solid #665c45;border-radius:4px;color:#d7c9a4;box-shadow:inset 0 1px #b4a37b55,inset 0 -2px #0008,0 3px 6px #0009;font:clamp(10px,1.15vw,13px)/1 Silk,monospace;padding:7px 10px}
+#sui .receiver-foot button[hidden]{display:none}
+#receiver-touch{display:none}
+body.touch-hud #h-status #receiver-touch{display:grid;place-items:center;position:absolute;left:calc(100% + 5px);top:0;min-width:44px;min-height:44px;z-index:4;padding:0;color:#d8c298;border:1px solid #74694b;background:linear-gradient(#242b27,#121915);border-radius:4px;font:13px/1 Silk,monospace;pointer-events:auto;touch-action:manipulation}
+@media(max-width:650px){#sui .receiver-sub-lcd .receiver-keys button{font-size:clamp(9px,2.3cqw,12px)}}
+@media(orientation:landscape) and (max-height:560px){#sui.s-receiver:not(.s-log):not(.s-map){width:min(520px,calc(100vw - 20px),calc((100dvh - 80px)*1.45),55vw)}}
+
+@media(max-width:350px){.receiver-sub-lcd{top:58.5%;height:27%}.receiver-sub-lcd .receiver-reserves{padding-top:.3cqw}}

@@ -1072,7 +1072,7 @@ export function createGame(api) {
   } });
   ui = createUI(game);
   radio = createRadio({ handover, story, audio: () => api.audioCtx('radio'), cue: v => api.sfx('radioClick',v), connected: () => game.connected(), signal: () => game.signal(), calm: () => !!S().settings.calm || S().settings.fxGlitch === false, onChange: () => { dirty = true; } });
-  const KEY_ACT = [['log', 'open:log'], ['bag', 'open:bag'], ['map', 'open:map'], ['menu', 'open:menu'], ['scout', 'scout']];
+  const KEY_ACT = [['log', 'open:receiver'], ['bag', 'open:bag'], ['map', 'open:map'], ['menu', 'open:menu'], ['scout', 'scout']];
   addEventListener('keydown', e => { // runs before the game's own keys; an open screen swallows them
     if(e.target?.closest?.('#playtest-debugger'))return;
     if (ui.listening) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) ui.rebind(e.code); return; }
@@ -1091,6 +1091,18 @@ export function createGame(api) {
     // Paired character dialogue has its own focus/advance handler in main.
     // Let those keys reach it instead of opening a log or settings underneath.
     if(A().worldDialogue)return;
+    // The pocket receiver is a modal instrument: Tab and movement keys must
+    // not activate Logbook or gameplay underneath it.
+    if(A().started&&ui.screen==='receiver'){
+      e.stopImmediatePropagation();
+      if(e.code==='Tab'&&e.shiftKey){e.preventDefault();ui.itemFocus(-1);return;}
+      if(e.code==='Tab'||codeMatches(e.code,S().settings.keys?.log)){e.preventDefault();if(!e.repeat)ui.close();return;}
+      if(e.code==='Escape'){e.preventDefault();if(!e.repeat)ui.close();return;}
+      if(ui.receiverKey(e.code)){e.preventDefault();return;}
+      if(e.code==='ArrowUp'||e.code==='ArrowDown'){e.preventDefault();ui.itemFocus(e.code==='ArrowUp'?-1:1);return;}
+      if(!['Enter','NumpadEnter','Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.code))e.preventDefault();
+      return;
+    }
     // Settings owns keyboard navigation before the world shortcuts (the
     // default Logbook key is Tab). Preserve native range arrows/activation.
     if(A().started&&ui.screen==='menu'){

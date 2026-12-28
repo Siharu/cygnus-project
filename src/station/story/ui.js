@@ -21,8 +21,10 @@ import { picture as keepsakeArt } from '../morning_art.js';
 import { creatureFieldIntel } from '../creature_intel.js';
 import { createMiniWeather } from './hud_weather_mini.js';
 import { createStaminaHud } from './hud_stamina.js';
+import { createObjectivePresentation, createAutosavePulse, fieldTipDuration } from './hud_presentation.js';
 import { createOverlayQueue, placeOverlay, safeViewport, visibleOverlayBoxes } from './overlay_coordinator.js';
 import { ENV } from '../../env/env.js';
+import { createReceiverPanel, receiverReadings } from './receiver_ui.js';
 import { createBookCover, PAGE_FLIP_IMG } from './paper.js';
 import { LOG_SECTIONS as SECTIONS, logEntries, logFilters, visibleLogEntries, unreadLogMessage, freshLogEntry, markLogEntry } from './logbook_view.js';
 import { forumView, quoteText } from './forum.js';
@@ -50,10 +52,33 @@ export function createUI(game) {
   const el = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
-  hud.innerHTML = '<div id="h-mode"></div><div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
-  side.innerHTML = '<div id="h-obj" class="px-box hide"></div><aside id="field-help" hidden aria-label="Field help"><div><strong id="field-help-title"></strong><p id="field-help-copy" role="status"></p></div><button type="button" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" role="status" aria-live="polite" class="hide"></div><div id="snote" role="status" aria-live="polite" hidden></div>';
+  let receiver=null, receiverGuide=null, receiverSample={}, receiverEligible=false;
+  document.addEventListener('cygnus:receiver-light',e=>{receiverSample=e.detail||{};});
+  hud.innerHTML = '<div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
+  side.innerHTML = '<div id="h-mode"></div><button id="h-obj" class="px-box hide" type="button" aria-expanded="false" title="Toggle objective details"></button><aside id="field-help" hidden aria-label="Field help"><div><strong id="field-help-title"></strong><p id="field-help-copy" role="status"></p></div><button type="button" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" role="status" aria-live="polite" class="hide"></div><div id="snote" role="status" aria-live="polite" hidden></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = isPrimaryTouch();
+  document.body.classList.toggle('touch-hud',touch);
+  const objectiveEl=$('h-obj'), objectivePresentation=createObjectivePresentation();
+  function refreshObjectivePresentation(state){
+    objectiveEl.classList.toggle('expanded-details',state.expanded);
+    objectiveEl.classList.toggle('manual-details',state.manual);
+    objectiveEl.classList.toggle('pulse',state.pulse);
+    objectiveEl.setAttribute('aria-expanded',String(state.expanded));
+  }
+  objectiveEl.addEventListener('click',()=>refreshObjectivePresentation(objectivePresentation.toggle(performance.now())));
   const dockToggle = $('h-dock-toggle');
+  if(touch){
+    const prompt=$('pr'), extra=$('h-left');
+    const syncTouchRail=()=>{
+      document.body.style.setProperty('--hud-touch-action-h',Math.max(48,prompt?.offsetHeight||0)+'px');
+      document.body.style.setProperty('--hud-touch-extra-h',(extra?.offsetHeight||0)+'px');
+    };
+    const measureRail=new ResizeObserver(syncTouchRail);
+    if(prompt)measureRail.observe(prompt);
+    if(extra)measureRail.observe(extra);
+    window.addEventListener('resize',syncTouchRail);
+    syncTouchRail();
+  }
   const fieldHelp = $('field-help');
   let currentHelp = null, helpReshowAt = 0, helpLastFrame = performance.now(), helpSave = story.S;
   const helpShown=new Map();
@@ -83,22 +108,25 @@ export function createUI(game) {
   const cluster = el('h-status');
   // Weather expansion, vitals and exposure warnings all change this height.
   const placeObjective = () => {
-    side.style.top = (cluster.getBoundingClientRect().bottom + 9) + 'px';
+    const edge=Math.max(safeViewport().top+10,cluster.getBoundingClientRect().bottom+7);
+    side.style.top = edge + 'px';
+    document.body.style.setProperty('--hud-status-bottom',edge+'px');
   };
   new ResizeObserver(placeObjective).observe(cluster);
   window.addEventListener('resize', placeObjective);
   const toggleWeather = document.createElement('button');
   toggleWeather.type = 'button';
   toggleWeather.id = 'wx-toggle';
-  toggleWeather.setAttribute('aria-label', 'Weather, signal and survival details');
+  toggleWeather.setAttribute('aria-label', 'Pocket receiver: weather, signal and survival details');
   toggleWeather.setAttribute('aria-expanded','false');
-  toggleWeather.setAttribute('aria-controls','wx-meta h-exp h-vit');
+  toggleWeather.setAttribute('aria-controls','sui');
   toggleWeather.addEventListener('click', () => {
-    const expanded=cluster.classList.toggle('expanded');
-    toggleWeather.setAttribute('aria-expanded', String(expanded));
-    if(expanded)seenHelp('status');
+    if(!receiverEligible)return;
+    if(screen==='receiver')close();
+    else open('receiver');
   });
   cluster.appendChild(toggleWeather);
+  const touchReceiver=document.createElement('button');touchReceiver.type='button';touchReceiver.id='receiver-touch';touchReceiver.setAttribute('aria-label','Open pocket receiver');touchReceiver.textContent='RX';touchReceiver.addEventListener('click',()=>toggleWeather.click());cluster.appendChild(touchReceiver);
   const miniWx = createMiniWeather(cluster);
   cluster.insertAdjacentHTML('beforeend', '<div id="wx-meta"><b id="wx-time"></b><span id="wx-cond"></span></div>');
   for (const id of ['wx', 'st']) if ($(id)) cluster.appendChild($(id));
@@ -127,10 +155,11 @@ export function createUI(game) {
   }
   onArt(() => { if (screen === 'bag' || screen === 'inspect') draw(); for (const r of feed.rows) if (rowEl[r.key]) rowEl[r.key].innerHTML = rowHtml(r); });
 
+  const savePulse=createAutosavePulse();
   let autoT, autoIv, doneTitle = null, doneT = 0, glow = {}, flash = {};
   const autoEl = el('autosave-ind');
   autoEl.setAttribute('aria-live', 'polite');
-  autoEl.innerHTML = '<canvas width="28" height="24"></canvas><div><b>AUTOSAVED</b><span>LOGBOOK</span></div>';
+  autoEl.innerHTML = '<canvas width="28" height="24" aria-hidden="true"></canvas><div><b></b></div>';
   const autoCv = autoEl.firstChild, autoG = autoCv.getContext('2d');
   if (autoG) autoG.imageSmoothingEnabled = false;
   function drawAutoBook(frame) {
@@ -192,7 +221,9 @@ export function createUI(game) {
   }
   drawAutoBook(5);
   function autosaved() {
+    if(!savePulse.shouldShow(performance.now()))return;
     autoEl.classList.add('on');
+    autoEl.querySelector('b').textContent='Saved';
     clearTimeout(autoT); clearInterval(autoIv);
     const calm = document.body.classList.contains('calm-ui') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (calm) { drawAutoBook(5); }
@@ -200,7 +231,7 @@ export function createUI(game) {
       let f = 0; drawAutoBook(0);
       autoIv = setInterval(() => { f++; drawAutoBook(f); }, 190);
     }
-    autoT = setTimeout(() => { autoEl.classList.remove('on'); clearInterval(autoIv); autoIv = null; }, 3400);
+    autoT = setTimeout(() => { autoEl.classList.remove('on'); autoEl.querySelector('b').textContent=''; clearInterval(autoIv); autoIv = null; }, savePulse.durationMs);
   }
   const overlays = createOverlayQueue(), worldMessage = $('msg'), unlockBox = $('h-unlock');
   let overlayMode = 'blocked', shownOverlay = null;
@@ -571,6 +602,12 @@ export function createUI(game) {
   addEventListener('resize', () => { const b = root.querySelector('.book'); if (!b) return; if (b.classList.contains('single') !== narrow()) draw(); else fit(); });
   function draw() {
     if (!screen) return;
+    if(screen==='receiver'){
+      receiver?.dispose();
+      receiver=createReceiverPanel(root,{waitForPose:!!arg.waitForPose,onClose:close,onLog:unlocks(story.S).log||unlocks(story.S).assignments?()=>{close();open('log');}:undefined,onBag:unlocks(story.S).bag?()=>{close();open('bag');}:undefined,onMap:unlocks(story.S).map?()=>{close();open('map');}:undefined,onSettings:()=>{close();open('menu');},reduced:()=>!!story.S.settings.calm||story.S.settings.fxSway===false||matchMedia('(prefers-reduced-motion: reduce)').matches});
+      receiver.update(receiverReadings(ENV,game.signal?.(),story.S.vit,receiverGuide,receiverSample),performance.now());
+      return;
+    }
     stopFlip();
     const oldItemFocus=['inspect','bag','thinkthunk'].includes(screen)&&root.contains(document.activeElement)?document.activeElement.dataset.a:null;
     const oldChartFocus=screen==='map'&&root.contains(document.activeElement)?document.activeElement.dataset.a:null;
@@ -610,7 +647,16 @@ export function createUI(game) {
   }
   function open(name, a = {}) {
     if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]] && !(name==='log'&&unlocks(story.S).assignments))) return;
+    if(screen==='receiver')close();
     game.cancelCrouchDodge?.();
+    if(name==='receiver'){
+      if(!receiverEligible)return;
+      seenHelp('status');
+      toggleWeather.setAttribute('aria-expanded','true');
+      const detail={open:true,animated:false};
+      document.dispatchEvent(new CustomEvent('cygnus:receiver-check',{detail}));
+      a={...a,waitForPose:detail.animated};
+    }
     if(name==='bag')seenHelp('bag');
     if(name==='map')seenHelp('chart');
     closeDock();
@@ -647,7 +693,7 @@ export function createUI(game) {
       art.ready.then(()=>{if(screen===name&&arg===a){const img=root.querySelector('.keepsake-image');if(img)img.src=art.c.toDataURL();}});
     }
   }
-  function close() { if(screen==='decide'&&arg.mode==='figure')arg.onDefer?.();stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen','on-thinkthunk','on-thinkthunk-calm'); screen = null; root.className = 'hide'; root.innerHTML = ''; }
+  function close() { const wasReceiver=screen==='receiver';if(wasReceiver){receiver?.dispose();receiver=null;toggleWeather.setAttribute('aria-expanded','false');}if(screen==='decide'&&arg.mode==='figure')arg.onDefer?.();stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen','on-thinkthunk','on-thinkthunk-calm'); screen = null; root.className = 'hide'; root.innerHTML = '';if(wasReceiver){document.dispatchEvent(new CustomEvent('cygnus:receiver-check',{detail:{open:false}}));toggleWeather.focus({preventScroll:true});} }
 
   function act(a) {
     const [k, v, w] = a.split(':'), S = story.S;
@@ -946,15 +992,19 @@ export function createUI(game) {
     help.innerHTML = icon('question') + (touch ? '' : '<kbd>' + esc(keyLabel(story.S.settings.keys?.help || 'KeyH')) + '</kbd>');
     help.addEventListener('click', () => closeDock());
   }
-  const set = (id, h) => { const d = $(id); if (d.__h !== h) { const had = d.__h !== undefined && d.__h !== ''; d.__h = h; d.innerHTML = h; if (had && h && id === 'h-obj') { d.classList.remove('pulse'); void d.offsetWidth; d.classList.add('pulse'); } } };
+  const set = (id, h) => { const d = $(id); if (d.__h !== h) { d.__h = h; d.innerHTML = h; } };
   const wxTimeEl = $('wx-time'), wxCondEl = $('wx-cond');
   function hudUpdate(s) {
     const now = performance.now();
+    receiverEligible=!!s.show&&!!s.helpEligible;
+    if(s.show)receiverGuide=s.guide;
+    if(receiver)receiver.update(receiverReadings(ENV,game.signal?.(),story.S.vit,receiverGuide,receiverSample),now);
     overlayMode = currentOverlayMode(s.show);
     renderOverlay(overlays.update(now, overlayMode));
     if(helpSave!==story.S){helpSave=story.S;helpShown.clear();currentHelp=null;helpReshowAt=0;helpLastFrame=now;}
     const helpDt=Math.min(250,Math.max(0,now-helpLastFrame));helpLastFrame=now;
     hud.classList.toggle('hide', !s.show);
+    cluster.classList.toggle('hide',!s.show);
     if (s.show) {
       const hr = ENV?.time?.hour ?? 12;
       const wxName = ENV?.wx?.name || 'clear';
@@ -968,27 +1018,32 @@ export function createUI(game) {
     }
     // objective card: the finished step is ticked off before the next one shows
     const g = s.guide, ticking = !s.focused && doneTitle && now < doneT;
-    $('h-obj').classList.toggle('hide', !s.show || !g); $('h-obj').classList.toggle('done', !!ticking);
-    if (g) set('h-obj', ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>${g.trackedAssignment?'Tracked destination':'Objective'}</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`);
+    objectiveEl.classList.toggle('hide', !s.show || !g); objectiveEl.classList.toggle('done', !!ticking);
+    objectiveEl.classList.toggle('tracked',!!g?.trackedAssignment);
+    const objectiveHtml=g?(ticking ? `<small>Done</small><b>✓ ${esc(doneTitle)}</b>` : `<small>${g.trackedAssignment?'Tracked destination':'Objective'}</small><b>${esc(g.title)}</b><span>${esc(g.text)}</span>${g.count ? '<em>' + Array.from({ length: g.count[1] }, (_, i) => `<i class="${i < g.count[0] ? 'on' : ''}"></i>`).join('') + ' ' + g.count[0] + '/' + g.count[1] + '</em>' : ''}`):'';
+    set('h-obj',objectiveHtml);
+    const objectiveState=objectivePresentation.update(s.show?objectiveHtml:'',now);
+    refreshObjectivePresentation(objectiveState);
     const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && (k==='sneak' ? !touch : (s.tools[k]||(k==='log'&&s.tools.assignments))));
     const unread = story.S.msgs.some(unreadMessage) || story.S.notes.some(n => !['Reports','Transmissions'].includes(n.cat) && !story.S.read['n:' + n.id]);
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
     const kb = story.S.settings.keys || {};
     const toolKey = k => keyLabel(kb[k] || TOOLS[k][1]);
     const hint = $('log-tip');
-    hint.hidden = !s.show || s.focused || !(s.tools.log||s.tools.assignments) || !!(s.tools.log?story.S.flags.logbookOpened:story.S.flags.assignmentBriefOpened);
+    const assignmentHintDue = s.show && !s.focused && !!(s.tools.log||s.tools.assignments) && !(s.tools.log?story.S.flags.logbookOpened:story.S.flags.assignmentBriefOpened);
+    hint.hidden = touch || !s.show || s.focused || !(s.tools.log||s.tools.assignments) || !!(s.tools.log?story.S.flags.logbookOpened:story.S.flags.assignmentBriefOpened);
     if (!hint.hidden) {
       const label=s.tools.log?'Logbook':'Assignment';
-      set('log-tip', touch ? 'Menu → '+label : 'Menu → '+label+' · '+esc(toolKey('log')));
+      set('log-tip', touch ? 'Menu → '+label : 'Receiver → '+label+' · '+esc(toolKey('log')));
       dockToggle.classList.add('guide-log');
-    } else dockToggle.classList.remove('guide-log');
-    set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + esc(toolKey(k)) + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>' + esc(keyLabel(kb.menu || 'KeyO')) + '</kbd>'}</button>`);
+    } else dockToggle.classList.toggle('guide-log',!!assignmentHintDue);
+    set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + esc(k==='log'?'RX':toolKey(k)) + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>' + esc(keyLabel(kb.menu || 'KeyO')) + '</kbd>'}</button>`);
     const brief = (k, text) => { const f = flash[k] || (flash[k] = {}); if (f.text !== text) { f.text = text; f.until = performance.now() + 4000; } return performance.now() < f.until ? text : ''; };
     const q = story.S.bag.find(i => i.id === story.S.quick);
     set('h-quick', brief('quick', s.tools.bag && q ? `${touch ? '' : '<kbd>' + esc(keyLabel(kb.quick || 'KeyQ')) + '</kbd> '}${itemIcon(q.id, story.itemDef(q), 'sm')}${esc(story.itemDef(q).n)} ×${story.S.bag.filter(it=>it.id===q.id).reduce((n,it)=>n+it.qty,0)}` : ''));
     // companion and quick item appear for a few seconds when they change, and the companion stays up while busy
     set('h-note', s.noteable ? `<button type="button" data-a="note" class="note">${touch ? '' : '<kbd>' + esc(keyLabel(kb.note || 'KeyT')) + '</kbd> '}Note: ${esc(s.noteable)}</button>` : '');
-    set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.mode);
+    set('h-pal', /Scouting|scouting|Alert/.test(s.companion) ? s.companion : brief('pal', s.companion)); set('h-mode', s.show?s.mode:'');
     // vitals & exposure status icons: shown only when low/wet/chilled/cold
     const vit = story.S.vit;
     const ex = vit ? exposureHudState(vit) : null;
@@ -1005,7 +1060,7 @@ export function createUI(game) {
     // pursuit, loading screen, open management screen or story response.
     const speaking=!!shownOverlay;
     let candidate=fieldHelpCandidate({
-      eligible:!!s.helpEligible&&s.show&&!s.focused&&!s.mode&&!speaking&&!ticking&&now>=helpReshowAt&&!document.body.classList.contains('dock-open'),
+      eligible:!!s.helpEligible&&s.show&&!s.focused&&!s.mode&&!speaking&&!ticking&&(!touch||!objectiveState.expanded)&&!objectiveState.manual&&now>=helpReshowAt&&!document.body.classList.contains('dock-open'),
       flags:story.S.flags,tools:s.tools,vit,ex,guide:g,marker:s.marker,touch,
       keys:Object.fromEntries(['act','focus','compass','bag','map'].map(k=>[k,keyLabel(kb[k]||({act:'KeyE',focus:'KeyX',compass:'KeyN',bag:'KeyB',map:'KeyG'})[k])])),
       hasFocus:!$('pr')?.hidden&&!!$('pr')?.querySelector('.pr-label')?.textContent,
@@ -1015,7 +1070,7 @@ export function createUI(game) {
     if(candidate){
       const elapsed=(helpShown.get(candidate.id)||0)+(candidate.id===currentHelp?helpDt:0);
       helpShown.set(candidate.id,elapsed);
-      const allowance=(story.S.settings.text>1.1||story.S.settings.hud>1.1)?25000:18000;
+      const allowance=fieldTipDuration({touch,largeText:story.S.settings.text>1.1||story.S.settings.hud>1.1});
       if(elapsed>=allowance){seenHelp(candidate.id);helpShown.delete(candidate.id);candidate=null;}
     }
     const helpId=candidate?.id||null;
@@ -1040,7 +1095,7 @@ export function createUI(game) {
     const width = box.offsetWidth, height = box.offsetHeight;
     const position = placeOverlay({x, y: y-(on ? height/2 : 0)}, {width,height}, safeViewport(), [...(m.avoidRects || []), ...visibleOverlayBoxes([
       'h-obj','h-unlock','field-help','h-pick','snote','nav-hud','h-status','autosave-ind','help-btn',
-      'h-dock','h-dock-toggle','log-tip','h-left','pr','msg','ttl','h-mode'
+      'h-dock','h-dock-toggle','log-tip','h-left','pr','msg','ttl','h-mode','touch-dodge','playtest-debugger'
     ])]);
     // The objective itself remains visible when no safe marker slot exists;
     // never put the marker offscreen or on top of another control.
@@ -1074,6 +1129,7 @@ export function createUI(game) {
   }
   function itemFocus(step){
     const buttons=[...root.querySelectorAll('button:not(:disabled)')];
+    if(screen==='receiver')for(let i=buttons.length-1;i>=0;i--)if(!buttons[i].getClientRects().length)buttons.splice(i,1);
     if(screen==='map'){
       // Small-screen chart uses wrapping/reordered groups. Keyboard order
       // follows the visible toolbar rows rather than the desktop DOM order.
@@ -1090,5 +1146,5 @@ export function createUI(game) {
     const i=buttons.indexOf(document.activeElement);
     buttons[(i<0?(step>0?0:buttons.length-1):(i+step+buttons.length)%buttons.length)].focus();
   }
-  return { open, close, draw, itemFocus, menuFocus, notify, fieldToast, fieldBusy:()=>overlays.has('field'), autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get privateContactReview(){return screen==='thinkthunk'&&arg.privateReview===true;}, get screen() { return screen; } };
+  return { open, close, draw, receiverKey:code=>receiver?.key(code), itemFocus, menuFocus, notify, fieldToast, fieldBusy:()=>overlays.has('field'), autosaved, pickup, completed, announce, hudUpdate, act, rebind, focusLog, get leaving() { return screen === 'menu' && !!arg.exit; }, get listening() { return screen === 'menu' && !!arg.listening; }, get privateContactReview(){return screen==='thinkthunk'&&arg.privateReview===true;}, get screen() { return screen; } };
 }

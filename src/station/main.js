@@ -92,6 +92,8 @@ import { poseAt, poseTexture, interactionPoseRig } from './drifter_poses.js';
 import {observationContact,actualContact,projectContact,socketWorld,approachContact,canReachContact,beginPairedLift,lowerPairedLift,samplePairedLift} from './interaction_contact.js';
 import { canRainGlance, rainGlanceCue } from './rain_onset.js';
 import { createPlayerSprites } from './player_sprites.js';
+import { createDrifterB8, b8Geometry } from './drifter_b8.js';
+import { canOfferGreeting, GREETING_SECONDS, shuPickupReaction } from './companion_affection.js';
 import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
@@ -537,6 +539,21 @@ const pL=PL(0,2,0,0xffd6a0,.8,8);
 // Experimental wardrobe preview is opt-in; normal sessions retain the original outfit.
 const DRIFTER_MOTION=createDrifterMotionClock();
 const PSPR=createPlayerSprites(T,IM,{outline:true,outfit:new URLSearchParams(location.search).get('outfit')==='winter-test'?'winter-test':'default'}),FR=PSPR.FR;
+// Only the presentation changes: legacy FR remains authoritative for other actors,
+ // opening, nondefault wardrobes and any dynamically incompatible interaction.
+const B8=createDrifterB8(T);
+let lastB8Meta=null;
+const B8_SHADOWS=new Map();
+function b8ShadowGeometry(meta){
+ if(!meta)return plsG;
+ const key=meta.width+':'+meta.height+':'+meta.anchorY;
+ if(!B8_SHADOWS.has(key)){
+  // Match the baked ground anchor rather than stretching the old 64x96 plane.
+  const h=PH*meta.height/96,w=PW*meta.width/64,y=PH*(meta.anchorY-meta.height/2)/96;
+  B8_SHADOWS.set(key,new T.PlaneGeometry(w,h).translate(0,y,0).rotateX(-Math.PI/2));
+ }
+ return B8_SHADOWS.get(key);
+}
 const EXP_FX=createBreathPuff({T,sc});
 // ---------- 5b. COMPANION: Shu the cat (src/station/companion.js) ----------
 // her frames load in the background (assets/companion/); she joins the game once they are ready
@@ -860,6 +877,20 @@ function photographCompanion(p){
 }
 // Approach through normal movement and collision resolution. Manual input wins.
 let approach=null, motion=null, crouch=0, rainGlance=-1;
+const RECEIVER_DRAW=40/24,RECEIVER_STOW=40/24;
+document.addEventListener('cygnus:receiver-check',e=>{
+ if(e.detail?.open===false){
+  if(motion?.action==='receiver'){
+   if(motion.receiverPhase==='draw'&&clock-motion.start<RECEIVER_DRAW*.4){motion=null;return;}
+   motion.receiverPhase='stow';motion.start=clock;
+  }
+  return;
+ }
+ if(e.detail?.open!==true||st!==1||busy||CINE||open||G?.open||isFainted()||motion||approach||isPlayerStaggered(P,clock)||MELEE.phase!=='idle'||P.rollUntil>clock||P.swingUntil>clock||MAP===3&&CLIFF.climb)return;
+ if(Math.hypot(P.vx,P.vz)>.25)return;
+ void B8.preload(['recv']);
+ motion={action:'receiver',start:clock,receiverPhase:'draw'};P.resting=false;e.detail.animated=true;
+});
 let rainGlanceLine='',rainGlanceSpoken=false;
 function rainGlanceContext(){
  return {speed:Math.hypot(P.vx,P.vz),moveInput:['up','down','left','right','run'].some(keyDown),
@@ -979,6 +1010,40 @@ function showCare(p,step){
    if(next)showCare(p,next);
  }));
 }
+function greetingKey(p){return p?.n==='Bimo'?'bimogreet':'shugreet'}
+function greetingSafe(p,{menu=false,active=false}={}){
+ if(!p||!palHere(p)||!p.with||st!==1||!G||CINE||busy||isFainted()||P.resting||G.sneak||G.pursuit()||G.open||(!menu&&open)||!active&&motion||approach||IS_GREETING_LOCKED())return false;
+ const c=p.get().state,dist=Math.hypot(c.x-P.x,c.z-P.z);
+ // Keep this paired visual to open station terrain until wider regional
+ // clearance has been playtested. Approach uses the existing collision motor.
+ const safeGround=MAP===0&&IN<0&&!developerCombat()&&!secretCombatScene();
+ return canOfferGreeting({animal:p.n,near:dist<4.5,calm:!p.warning,safeGround,
+  busy:false,pursuit:!!G.pursuit(),combat:normalCityCombat(),cooldown:active?0:Math.max(0,(p.greetAfter||0)-clock)});
+}
+function IS_GREETING_LOCKED(){
+ return isPlayerStaggered(P,clock)||MELEE.phase!=='idle'||P.rollUntil>clock||P.swingUntil>clock||PSPR.outfit?.id&&PSPR.outfit.id!=='default'||MAP===3&&CLIFF.climb;
+}
+function greetingDir(c){
+ const dx=c.x-P.x,dz=c.z-P.z,a=camAz,cs=Math.cos(a),sn=Math.sin(a);
+ return drifterFacingCell(Math.atan2(dx*cs-dz*sn,-(dx*sn+dz*cs)*.577),P.dr,{committed:true});
+}
+async function startGreeting(p){
+ if(!greetingSafe(p))return toast('Not a good time.');
+ const c=p.get().state,key=greetingKey(p),dir=greetingDir(c),where=focusScene();
+ if(!await B8.preloadGreeting(key,dir)){toast('Greeting animation still loading. Try again.');return;}
+ if(where!==focusScene()||!greetingSafe(p)||Math.hypot(P.vx,P.vz)>.35)return;
+ visitPet(p,()=>{
+  if(!greetingSafe(p))return;
+  const c=p.get().state,actual=greetingDir(c);
+  // Don't hide the animal if the camera has turned to another unpaid page.
+  if(actual!==dir){toast('Try again from here.');return;}
+  const texture=B8.greetingFrame(key,actual,0);
+  if(!texture)return;
+  faceContact(c);P.dr=actual;P.vx=P.vz=0;P.resting=false;
+  motion={action:'greeting',pet:p.n,start:clock,greetingKey:key,greetingDir:actual,scene:focusScene()};
+  p.greetAfter=clock+24;
+ },false,true);
+}
 function palMenu(p){
  if(st!=1||busy)return;const c=p.get().state;if(Math.hypot(c.x-P.x,c.z-P.z)>4.5){toast('Walk closer to '+palLabel(p)+'.');return}
  if(p.n==='Bimo' && G.story.S.bimoExp){
@@ -1010,6 +1075,7 @@ function palMenu(p){
      add('Back',()=>commands(false));
    }else{
      if(!m.noPet)add('Pet',()=>visitPet(p,()=>toast(p.pet)));
+     if(greetingSafe(p,{menu:true}))add(p.n==='Bimo'?'Greet Bimo':'Let Shu hop up',()=>void startGreeting(p));
      for(const [label,run] of m.actions)if(!label.startsWith('Scout '))add(label,label.startsWith('Feed ')?()=>visitPet(p,run,true):run);
      if(routes.length)add('Scout area ▸',()=>commands(true));
      add('Leave',()=>{});
@@ -1166,13 +1232,13 @@ addEventListener('keydown',e=>{
  if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>{K[e.code]=0;crouchDodge.release('key:'+e.code);if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
 addEventListener('blur',()=>{crouchDodge.cancel();dodgeButton?.cancel();for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}clearRollStrike(MELEE);});
-function start(){if(st)return;playtest.report('info','title-start','Title dismissed; story initialization queued.');st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
+function start(){if(st)return;void B8.preload(['idle','walk','run','recv']);playtest.report('info','title-start','Title dismissed; story initialization queued.');st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 function toggleRest(){if(st!==1||busy||open||G?.open||isFainted()||isPlayerStaggered(P,clock))return;P.resting=!P.resting;P.vx=P.vz=0;}
 const touchInput=installTouch({surface:ren.domElement,playing:()=>st===1&&!busy&&!open&&!!G&&!G.open&&!CINE&&!isFainted()&&caveShot<0,act,palClick,rest:toggleRest,roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}}});
 
 if(TOUCH){
  const button=document.createElement('button');
- button.type='button';button.className='touch-dodge';button.hidden=true;
+ button.type='button';button.id='touch-dodge';button.className='touch-dodge';button.hidden=true;
  button.setAttribute('aria-label','Dodge: tap to roll, hold to crouch');
  button.innerHTML='<span>Dodge</span><small>Hold · crouch</small>';
  document.body.appendChild(button);
@@ -1234,15 +1300,24 @@ const BI=createBuildingInterior(T,sc,IX,IZ,sol,yard,IM); // src/station/interior
 const iL=PL(IX,4,IZ,0x7fa8ff,0,22);
 const IMOOD=createInteriorMood({IX,IZ}),_imoodRefs={hemi,dl,iL,pmat,pu};
 // Smooth drifter lighting: outdoors uses neutral fill; indoors attenuates smoothly by nearby lamps so the drifter never blows out
+let receiverLightAt=-Infinity;
+function publishReceiverLight(sum,rgb,shade){
+ if(!G?.ui||G.ui.screen!=='receiver'&&motion?.action!=='receiver'||clock-receiverLightAt<.10)return;
+ receiverLightAt=clock;
+ document.dispatchEvent(new CustomEvent('cygnus:receiver-light',{detail:{
+  visibleLamp:Math.max(0,Math.min(1,1-Math.exp(-Math.max(0,sum)*.5))),
+  lampColor:rgb,shade:Math.max(.28,Math.min(1,shade??1)),daylight:TOD?.daylight??0,twilight:TOD?.twilight??0
+ }}));
+}
 function updateDrifterLight(){
  const d=TOD?TOD.daylight:0,tw=TOD?TOD.twilight:0;
  if(IN<0){
-  let nearL=0;
+  let nearL=0,lr=0,lg=0,lb=0;
   for(const l of LT){
    if(!l.pl||l.dyn||!l.pl.intensity)continue;
    if(!lightVisible(l,P.x,P.z,1.2))continue;
    const dist=Math.hypot(P.x-l.x,1.2-(l.y||2.6),P.z-l.z),R=Math.max(5,l.occlusion?practicalRadius(l):l.R||14);
-   if(dist<R){const k=1-dist/R;nearL+=l.pl.intensity*k*k}
+   if(dist<R){const k=1-dist/R,v=l.pl.intensity*k*k;nearL+=v;lr+=(l.pl.color?.r??1)*v;lg+=(l.pl.color?.g??.65)*v;lb+=(l.pl.color?.b??.35)*v}
   }
   const tone=Math.max(.68,Math.min(1,1/(1+.24*nearL)));
   const beam=lampSpec(LAMP);pL.distance=beam.radius;pL.intensity=beam.radius && !(MAP===2 && disrupted(ENEMIES.blackout,P)) ?(.85-.45*d)*tone*(LAMP.mode==='high'?1.45:1):0;
@@ -1250,6 +1325,7 @@ function updateDrifterLight(){
   pmat.emissiveMap=pmat.map;
   pmat.emissive.setHex(MAP==1?0x1f241b:d>.6?0x2b2924:0x221d18);
   pmat.emissiveIntensity=(MAP==0&&setCfg.outline?.62:.52)*tone*(1-.28*d);
+  publishReceiverLight(nearL,nearL>0?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35],LGT?.shade??1);
   return;
  }
  if(caveCamera){const lamp=lampSpec(LAMP);pL.distance=lamp.radius||6;pL.intensity=lamp.radius?1.1*(LAMP.mode==='high'?1.35:1):0;}else pL.intensity=0;
@@ -1267,6 +1343,7 @@ function updateDrifterLight(){
  pmat.emissiveMap=pmat.map;
  pmat.emissive.setHex(0x201a14);
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
+ publishReceiverLight(lampSum,[1,.65,.35],1);
 }
 function go(to,testExteriorDoor=false){if(busy)return;crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
  const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
@@ -1915,21 +1992,27 @@ function anim(dt,t){
   if(sample?.done){
    motion=null;closeP(true);pairedFinish=sample.finish;
   }else if(sample){
-   const ground=m.pair.ground,art=m.pairedArt;
+   const ground=m.pair.ground,baseArt=m.pairedArt;
+   const reaction=shuPickupReaction({phase:m.pair.phase,amount:sample.amount,holdAge:Math.max(0,clock-m.pair.started-1.5)});
+   const art=SHU?.carryArt?.(reaction)||baseArt;
    // Use the actual native crouched frame's opaque center, including its
    // billboard's own transparent margin, as the initial contact socket.
-   const off=art.planeOffsetY*poseScale;
-   const worldTarget={x:ground.x+up.x*off,y:ground.y+art.groundFrameY*poseScale+up.y*off,z:ground.z+up.z*off};
+   const off=baseArt.planeOffsetY*poseScale;
+   const worldTarget={x:ground.x+up.x*off,y:ground.y+baseArt.groundFrameY*poseScale+up.y*off,z:ground.z+up.z*off};
    const groundCenter=projectContact(worldTarget,actor,right,up,poseHeight);
    const artWidth=art.width*98/PH,artHeight=art.height*98/PH;
    // Hands close on the upper body while the cat is still crouched on the
    // floor. Weight transfer then raises the entire observed silhouette to
    // the resolved two-hand socket, continuously from its real ground pose.
-   target={x:groundCenter.x,y:groundCenter.y-artHeight*.26};
+   target={x:groundCenter.x,y:groundCenter.y-(baseArt.height*98/PH)*.26};
    gestureAction=sample.action;gestureFrame=sample.frame;
    contactRig=interactionPoseRig(P.dr,gestureAction,gestureFrame,target);
    const mirror=P.dr>4,w=contactRig.carryWeight,grip=contactRig.gripCenter;
-   const center={x:groundCenter.x+(grip.x-groundCenter.x)*w,y:groundCenter.y+(grip.y-groundCenter.y)*w};
+   const dynOff=art.planeOffsetY*poseScale;
+   const dynamicGround={x:ground.x+up.x*dynOff,y:ground.y+art.groundFrameY*poseScale+up.y*dynOff,z:ground.z+up.z*dynOff};
+   const dynamicCenter=projectContact(dynamicGround,actor,right,up,poseHeight);
+   const bellyX=(art.bellyOffsetX??0)*98/PH*(mirror?-1:1),bellyY=(art.bellyOffsetY??0)*98/PH;
+   const center={x:dynamicCenter.x+(grip.x+bellyX-dynamicCenter.x)*w,y:dynamicCenter.y+(grip.y+bellyY-dynamicCenter.y)*w};
    const fits=Math.abs(center.x)+artWidth/2<=48&&center.y-artHeight/2>=1&&center.y+artHeight/2<=97;
    // Early lift may extend beyond the 98px actor canvas. Render its own
    // native cropped sprite at that exact attachment point until it fits;
@@ -1938,12 +2021,21 @@ function anim(dt,t){
    const normal=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,2);
    const depth=((worldTarget.x-actor.x)*normal.x+(worldTarget.y-actor.y)*normal.y+(worldTarget.z-actor.z)*normal.z)*(1-w);
    const world={x:socket.x+normal.x*depth,y:socket.y+normal.y*depth,z:socket.z+normal.z*depth};
-   pairView={ground,mirror,weight:w,airborne:w>0,composited:w>0&&fits,world,
+   pairView={ground,mirror,weight:w,airborne:w>0,composited:w>0&&fits,world,reaction,
     art:{image:art.image,width:artWidth,height:artHeight,mirror,offsetX:center.x-grip.x,offsetY:center.y-grip.y}};
    if(sample.ready)m.onHeld?.();
   }
  }else if(motion){
-  if(motion.action==='look'){
+  if(motion.action==='greeting'){
+   const p=PALS.find(q=>q.n===motion.pet);
+   if(!greetingSafe(p,{active:true})||motion.scene!==focusScene()||P.dr!==motion.greetingDir||clock-motion.start>=GREETING_SECONDS[motion.pet])motion=null;
+   gestureAction=motion?.action;gestureFrame=-1;
+  }else if(motion.action==='receiver'){
+   if(open||(G.open&&G.ui.screen!=='receiver')||busy||CINE||isFainted()||isPlayerStaggered(P,clock)||MELEE.phase!=='idle'||an!=='idle'){motion=null;document.dispatchEvent(new CustomEvent('cygnus:receiver-ready'));}
+   else if(motion.receiverPhase==='draw'&&clock-motion.start>=RECEIVER_DRAW){motion.receiverPhase='read';motion.start=clock;document.dispatchEvent(new CustomEvent('cygnus:receiver-ready'));}
+   else if(motion.receiverPhase==='stow'&&clock-motion.start>=RECEIVER_STOW)motion=null;
+   gestureAction=motion?.action;gestureFrame=-1;
+  }else if(motion.action==='look'){
    // No arms or fake object while reading. The normal idle sprite stays
    // planted and turns toward the authored prop for the duration of the view.
    if(!G.open&&!open&&clock-motion.start>.65)motion=null;
@@ -1954,7 +2046,7 @@ function anim(dt,t){
     let worldTarget=motion.target;
     if(motion.action==='pet'&&motion.pet){
      const pal=PALS.find(q=>q.n===motion.pet)?.get(),c=pal?.state;
-     const h=pal?.petSocket?.(P,Math.round((camAz-AZ0)/(Math.PI/4)));
+     const h=pal?.petSocket?.(P,Math.round((camAz-AZ0)/(Math.PI/4)),clock-motion.start);
      if(c&&h){
       const u=h.planeOffsetX*poseScale,v=h.planeOffsetY*poseScale;
       worldTarget={x:c.x+right.x*u+up.x*v,y:shuElev(c.x,c.z)+h.frameY*poseScale+right.y*u+up.y*v,z:c.z+right.z*u+up.z*v};
@@ -1994,10 +2086,22 @@ function anim(dt,t){
  const armedMotion=!!weaponId&&!pose&&!CINE&&(an==='swinging'||(MELEE.phase==='charge'&&an==='idle'))
   ?crowbarSwingPose(P.dr,visualAge,mHeavy,MELEE.phase==='charge'?MELEE.chargeT*MELEE_CFG.holdThreshold/mcfg.holdThreshold:null):null;
  if(armedMotion)rawtex=FR[armedMotion.state][armedMotion.dir][armedMotion.frame];
- const dtex=rawtex&&weaponId&&!pose&&!CINE&&['idle','walking','running','swinging'].includes(an)
+ let dtex=rawtex&&weaponId&&!pose&&!CINE&&['idle','walking','running','swinging'].includes(an)
    ?armedMotion?PSPR.crowbarFrame(rawtex,armedMotion.state,armedMotion.dir,armedMotion.frame,armedMotion.weapon,weaponId)
       :PSPR.crowbarFrame(rawtex,an,P.dr,fr%fa.length,null,weaponId):rawtex;
- const armedFrame=!!dtex?.userData?.crowbar;
+ // New atlas never changes collision, stamina, attack timing, or dynamic targets.
+ const b8Input={outfit:PSPR.outfit,dir:P.dr,an,phase:gait.phase,fr,crouch,clock,rollStart:P.rollStart,rollUntil:P.rollUntil,
+  weaponId,meleePhase:MELEE.phase,meleeTier:MELEE.tier,visualAge,gestureAction:motion?.action,gestureAge:motion?clock-motion.start:0,
+  receiverPhase:motion?.receiverPhase,pet:motion?.pet,target,allowTargetPose:!!target,
+  staggered:isPlayerStaggered(P,clock),staggerAge:clock-P.staggerStart,staggerDuration:P.staggerUntil-P.staggerStart,
+  cinematic:!!CINE,unsupported:!!pairView||rainGlance>=0||motion?.action==='look'};
+ let b8tex=null;
+ if(motion?.action==='greeting'&&an==='idle'&&!CINE)b8tex=B8.greetingFrame(motion.greetingKey,P.dr,clock-motion.start);
+ else if(!motion||motion.action!=='greeting')b8tex=B8.frame(b8Input);
+ if(b8tex)dtex=b8tex;
+ const b8Meta=b8tex?.userData?.b8??null;
+ lastB8Meta=b8Meta;
+ const armedFrame=!b8Meta&&!!dtex?.userData?.crowbar;
  const armedAspect=armedFrame?dtex.image.width/dtex.image.height:PSPR.aspectOf(an);
  const weaponShadowWidth=armedFrame?armedAspect/PSPR.aspectOf(an):1;
  if(dtex&&pmat.map!==dtex){pmat.map=pmat.emissiveMap=dtex;pmat.needsUpdate=true}
@@ -2008,11 +2112,11 @@ function anim(dt,t){
  if(artActor&&!artRoom){ // native painted light for low shots and the fixed-angle duel, preserving the sprite's own colour and silhouette
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(IS*aspRatio,IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+(contactRig?0:shv.dx),PH*IS/2+(contactRig?0:bob+shv.dy)+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8||MAP===SECRET_MAP?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const b8geo=b8Meta?b8Geometry(b8Meta,PH,IS):null;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(b8geo?.scaleX??IS*aspRatio,b8geo?.scaleY??IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+((contactRig||b8geo)?0:shv.dx),(b8geo?.centerY??PH*IS/2)+((contactRig||b8geo)?0:bob+shv.dy)+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8||MAP===SECRET_MAP?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
- pls.material.map=pmat.map;pls.scale.x=weaponShadowWidth;
+ pls.material.map=pmat.map;pls.geometry=b8ShadowGeometry(b8Meta);pls.scale.x=b8Meta?1:weaponShadowWidth;
  pls.material.opacity=outd?.44*castStr:0;
  pls.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
  pls.position.set(P.x,.05+EL,P.z);
@@ -2042,7 +2146,7 @@ function anim(dt,t){
   const L=hit.l,dx=P.x-L.x,dz=P.z-L.z,ly=Math.max(1.8,(L.y??2.6)-EL);
   const op=Math.min(.36,hit.s*.44);
   if(op<.025){m.visible=false;continue}
-  m.visible=true;m.material.map=pmat.map;m.material.opacity=op;m.scale.x=weaponShadowWidth;
+  m.visible=true;m.material.map=pmat.map;m.material.opacity=op;m.geometry=b8ShadowGeometry(b8Meta);m.scale.x=b8Meta?1:weaponShadowWidth;
   m.material.color.setRGB(TOD.shadowRGB[0]/255,TOD.shadowRGB[1]/255,TOD.shadowRGB[2]/255);
   m.position.set(P.x,.048+EL+i*.001,P.z);
   m.rotation.y=Math.atan2(-dz,dx)-Math.PI/2;
@@ -2246,9 +2350,10 @@ function anim(dt,t){
   const others=visPals.filter(x=>x.p!==p).map(x=>({x:x.s.x,z:x.s.z,kind:x.p.n.toLowerCase()}));
   Object.assign(ctx,{playerRun:run,col,elev:shuElev,shade:LGT.shade,castOpacity:setCfg.qShadows&&outd?.42*castStr:0,shadowAng:mapShAng2,shadowLen:castLen,quat:cam.quaternion,others,brain:brainOn,navCache,viewRect,rain:WX.rain,thunder:WX.flash>.4,night:TOD.daylight<.45,indoors:IN>=0,critters:activeCritters,pois:activePois,lamps:LT,playerSneak:!!G?.sneak,savedBond:G?.story?.S?.companions?.[p.n.toLowerCase()]});
   if(outd && p.with && !scoutRun && !busy && st===1){ctx.habitat=moisture.state(MAP);ctx.environment=ENV}
-  if(approach?.p===p||motion?.pet===p.n){ctx.scene=motion?.action==='pet'?'pet':'waitForPet';ctx.drifter=P;}
+  if(approach?.p===p||motion?.pet===p.n&&motion.action!=='greeting'){ctx.scene=motion?.action==='pet'?'pet':'waitForPet';ctx.drifter=P;}
   if(p.n==='Shu'&&pairView)ctx.pairContact=pairView;
-  if(motion?.pet===p.n&&motion.action==='pet')ctx.petContact=true;
+  if(motion?.pet===p.n&&motion.action==='pet'){ctx.petContact=true;ctx.petAge=clock-motion.start;}
+  if(motion?.action==='greeting'&&motion.pet===p.n&&b8Meta?.companion===p.n)ctx.greeting={active:true,composited:true};
   C.update(t,dt,ctx);
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  // Only after the final ground-contact frame has been restored may the story
@@ -2403,7 +2508,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   _h.tpr=null;
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
- arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>{const set=buildArrivalSet({T,ground,images:IM,buildings:BLD,trees:SPR.map(o=>o.userData),depot:depotMesh,cottage:cottageMesh});return relayPower?.decorateArrival(set)??set;}},()=>{CINE=null;done()});return CINE.skip},
+ arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>{const set=buildArrivalSet({T,ground,outerGround:OUTER,images:IM,buildings:BLD,scenery:SPR,depot:depotMesh,cottage:cottageMesh,barrierRaised:CHK?.isUp()??true});return relayPower?.decorateArrival(set)??set;}},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map!==MAP)await travel(q.map,false,true);
   const pos=q.map===SECRET_MAP&&MAP===SECRET_MAP?secretResumePosition(q,!!save.flags?.[SECRET_DEFEATED]):savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
@@ -2567,7 +2672,7 @@ function loop(now){requestAnimationFrame(loop);playtest.frame(now-last);syncSecr
  impact.sync(setCfg,calm);
  if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===SECRET_MAP&&SECRET_AREA)SECRET_AREA.renderReflections?.(ren,cam,{quality:setCfg.qShadows?ENV.quality.tier:0});if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov())ren.render(sc,cam);ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now);drawAssetDiagnostics(now)}else hideAssetDiagnostics();G.frame(dt,now/1000);samplePlaytest()}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={assetDiagnostics:()=>assetDiagnostics.inspect(),get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),relayPowerState:()=>relayPower?.inspect()??null,mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={drifterB8State:()=>({meta:lastB8Meta,scale:{x:ps.scale.x,y:ps.scale.y},position:{y:ps.position.y},loader:B8.inspect(),greeting:motion?.action==='greeting'?motion.pet:null}),assetDiagnostics:()=>assetDiagnostics.inspect(),get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),relayPowerState:()=>relayPower?.inspect()??null,mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();
 requestAnimationFrame(loop);
 openTitle();

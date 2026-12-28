@@ -31,7 +31,9 @@ test('all local architecture and canopy are mesh volume, with a bounded native r
  let sprites=0,meshes=0,instanced=0;
  set.group.traverse(o=>{if(o.isSprite)sprites++;if(o.isMesh)meshes++;if(o.isInstancedMesh)instanced++;});
  assert.equal(sprites,0);assert.ok(meshes>20&&meshes<80);assert.ok(instanced>15);
- assert.ok(set.stats.instances>1800);
+ // Preserve all authored trees and their dimensional canopy, not an arbitrary
+ // minimum count from the older procedural architecture.
+ assert.equal(set.stats.trees,treeList.length);assert.ok(set.stats.instances>treeList.length*40);
  assert.ok(set.stats.triangles<600000,set.stats.triangles);
  assert.ok(set.stats.batches<40);
  assert.ok(set.group.getObjectByName('world-space chain link').isLineSegments);

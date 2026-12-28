@@ -22,11 +22,11 @@ const tap=button=>{button.emit('pointerdown');button.emit('pointerup');button.em
 test('entire nearby label and NEXT are separate native buttons with stable nodes',()=>{
  const f=fixture();assert.equal(f.act.tag,'button');assert.equal(f.next.tag,'button');assert.equal(f.act.children[0].textContent,'TAP');
  assert.equal(f.act.children[1].textContent,'Check relay racks');assert.equal(f.act.attrs['aria-label'],'Check relay racks');
- assert.equal(f.next.textContent,'NEXT · 1/3');
+ assert.equal(f.next.textContent,'↻ 1/3');
  tap(f.act);assert.deepEqual(f.actions,['Relay racks']);assert.deepEqual(f.cycles,[]);
  tap(f.next);assert.deepEqual(f.cycles,['Relay racks']);assert.deepEqual(f.actions,['Relay racks']);
  f.select('Check the sign-in history');f.p.update(model('Compare the operator sign-ins',2));
- assert.equal(f.root.children[1],f.act);assert.equal(f.root.children[2],f.next);assert.equal(f.next.textContent,'NEXT · 2/3');
+ assert.equal(f.root.children[1],f.act);assert.equal(f.root.children[2],f.next);assert.equal(f.next.textContent,'↻ 2/3');
  tap(f.act);assert.equal(f.actions.at(-1),'Check the sign-in history');
 });
 

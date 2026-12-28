@@ -1,3 +1,4 @@
+import {affectionPetFrame} from '../../src/station/companion_affection.js';
 import {nativePetHead} from '../../src/station/interaction_contact.js';
 // ===== DRIFTER — BIMO, THE SCOUT DOG =====
 // Bimo ranges a little ahead of the player, checks back, and investigates the ground.
@@ -93,7 +94,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
   let placed = false, zone = null, appear = 0;
   let blockedT = 0, stuckT = 0, detour = null, detourSign = 1;
   let swingSeen = false, lastAct = 'look', currentFrame = null;
-  let idleClock = 0;
+  let idleClock = 0, greeting = false, petAge = 0;
   let targetX = 0, targetZ = 0, burstX = 1, burstZ = -1;
   const driver = createBrainDriver({ kind: 'bimo', radius: COLLISION_RADIUS, maxSpeed: MAX_SPEED, rnd });
 
@@ -211,13 +212,25 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
       zone = ctx.zone;
       place(ctx);
     }
+    // Host owns eligibility, collision, timing, and the replacement art layer.
+    // Never hide a native actor before that layer has been confirmed ready.
+    if(!rig && ctx.greeting?.active && ctx.greeting.composited && !ctx.petContact){
+      greeting=true;petAge=0;speed=0;running=false;appear=1;
+      const f=frames.row[7][0];
+      finish(ctx,t,dt,0,1,{f,mirror:((dir+(ctx.turn||0)+16)%8)>=5,unit:rowUnit});
+      mesh.visible=castSh.visible=false;
+      return;
+    }
+    greeting=false;
     if(ctx.petContact){
       speed=0;running=false;detour=null;appear=1;
       const person=ctx.drifter||P;dir=dirOf(person.x-c.x,person.z-c.z);
       if(mode!=='idle'||act!=='sit')setAct('sit',4.2);
       actT+=dt;
-      return finish(ctx,t,dt,0,1,{f:frames.row[7][0],mirror:((dir+(ctx.turn||0)+16)%8)>=5,unit:rowUnit});
+      const a=affectionPetFrame('Bimo',Number.isFinite(ctx.petAge)?ctx.petAge:petAge);petAge+=dt;
+      return finish(ctx,t,dt,0,1,{f:frames.row[a.row][a.frame],mirror:((dir+(ctx.turn||0)+16)%8)>=5,unit:rowUnit});
     }
+    petAge=0;
     if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: headingX, z: headingZ }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
@@ -519,12 +532,12 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
     mesh: rig ? rig.root : mesh,
     sh: shadow,
     castSh: rig ? rig.castG : castSh,
-    petSocket(P,turn=0){const facing=(dirOf(P.x-c.x,P.z-c.z)+turn+16)%8;return nativePetHead(frames.row[7][0],rowUnit,facing>=5,.015);},
+    petSocket(P,turn=0,age=0){const facing=(dirOf(P.x-c.x,P.z-c.z)+turn+16)%8;const a=affectionPetFrame('Bimo',age);return nativePetHead(frames.row[a.row][a.frame],rowUnit,facing>=5,.015);},
     pet, feed:driver.onFeed,
     rig,
-    hide() { mesh.visible = shadow.visible = castSh.visible = false; if (rig) rig.hide(); },
+    hide() { greeting=false;petAge=0;mesh.visible = shadow.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() {
-      return { mode, act, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move', brain: driver.debug };
+      return { mode, act, greeting, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move', brain: driver.debug };
     }
   };
 }

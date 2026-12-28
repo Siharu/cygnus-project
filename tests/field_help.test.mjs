@@ -23,7 +23,7 @@ test('saved dismissals retire only that lesson, controls respect rebind and touc
  const flags={[fieldHelpFlag('status')]:true};
  const hint=fieldHelpCandidate({...base,flags,hasFocus:true,keys:{act:'Z',focus:'F'}});
  assert.equal(hint.id,'interact');assert.match(hint.text,/ Z /);assert.match(hint.text,/ F /);
- assert.match(fieldHelpCandidate({...base,flags,hasFocus:true,touch:true}).text,/NEXT/);
+ assert.match(fieldHelpCandidate({...base,flags,hasFocus:true,touch:true}).text,/↻/);
  flags[fieldHelpFlag('interact')]=true;
  assert.equal(fieldHelpCandidate({...base,flags}).id,'marker');
  flags[fieldHelpFlag('marker')]=true;

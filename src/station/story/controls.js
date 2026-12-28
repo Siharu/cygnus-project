@@ -13,7 +13,7 @@ export const KEY_ACTIONS = [
   { id: 'focus', label: 'cycle nearby interaction' },
   { id: 'note', label: 'note what I see' },
   { id: 'rest', label: 'rest' },
-  { id: 'log', label: 'logbook', need: 'log' },
+  { id: 'log', label: 'pocket receiver' },
   { id: 'bag', label: 'field bag', need: 'bag' },
   { id: 'map', label: 'chart', need: 'map' },
   { id: 'sneak', label: 'tap roll / hold crouch' },
@@ -25,8 +25,8 @@ export const KEY_ACTIONS = [
   { id: 'help', label: 'this help' },
 ];
 
-export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','tap repel / hold stagger'],['V','roll (alternate)'],['E','examine / interact'],['X','cycle nearby interaction'],['T','note what I see'],['Click','companion'],['R','rest'],['Tab','logbook'],['B','field bag'],['G','chart'],['C','tap roll / hold crouch'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
-export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap next','cycle nearby interaction'],['Tap pal','companion'],['Hold right','swing'],['Swipe right side','roll'],['Dodge button','tap roll / hold crouch'],['2x tap left','rest'],['Menu → Logbook','logbook']];
+export const KEYS = [['WASD','walk'],['Shift','run / slide on rope'],['Space','tap repel / hold stagger'],['V','roll (alternate)'],['E','examine / interact'],['X','cycle nearby interaction'],['T','note what I see'],['Click','companion'],['R','rest'],['Tab','pocket receiver'],['B','field bag'],['G','chart'],['C','tap roll / hold crouch'],['F','Bimo scouts'],['Q','use quick item'],['O','save / settings'],['N','compass'],['M','mute'],['H','this help'],['Esc','close']];
+export const TAPS = [['Drag left','walk (far = run)'],['Tap right','examine'],['Tap next','cycle nearby interaction'],['Tap pal','companion'],['Hold right','swing'],['Swipe right side','roll'],['Dodge button','tap roll / hold crouch'],['2x tap left','rest'],['RX button','pocket receiver']];
 // keys for tools the story has not reached yet stay off the list
 const NEED = { logbook: 'log', 'field bag': 'bag', chart: 'map', sneak: 'sneak', 'Bimo scouts': 'scout', 'use quick item': 'bag', compass: 'compass' };
 export const known = (k, unlocked) => { const need = NEED[k[1]]; return !need || !!unlocked?.[need] || (need==='log' && !!unlocked?.assignments); };

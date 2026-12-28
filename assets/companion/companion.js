@@ -26,6 +26,7 @@
 //   the game's own player material is passed as `pmat` so Shu gets the same night / interior tint
 
 import { loadShuFrames } from './companion_assets.js';
+import {affectionPetFrame,shuPickupReaction,SHU_BELLY_ANCHORS} from '../../src/station/companion_affection.js';
 import {nativePetHead} from '../../src/station/interaction_contact.js';
 import { createBrainDriver } from './brain_driver.js';
 import { PERSONALITIES } from './brain.js';
@@ -95,7 +96,8 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
   let idleT = 0, placed = false, zone = null, appear = 0;
   let blockedT = 0, stuckT = 0, detour = null, detourSign = 1;
   let faceRight = true, swingSeen = false, startleX = 0, startleZ = 0, pounceX = 0, pounceZ = 0;
-  let curFrame = null, carryCrop = null, paired = false;
+  let curFrame = null, paired = false, greeting = false, petAge=0, settleAge=Infinity;
+  const carryCrops=new Map();
   const driver = createBrainDriver({ kind: 'shu', radius: RADIUS, maxSpeed: MAX_SPEED, rnd });
 
   const row = r => frames.row[r];
@@ -203,9 +205,10 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
   // The native crouched body (row 6, fourth frame) is a low, horizontal
   // silhouette with tucked paws. Crop only transparent margins; never stretch
   // a standing cat into a carry pose. Main's rig draws this between support arms.
-  function carryArt() {
-    if (carryCrop) return carryCrop;
-    const image = row(6)?.[3]?.tex?.image;
+  function carryArt(reaction={row:6,frame:3}) {
+    const r=reaction?.row??6,i=reaction?.frame??3,key='r'+r+'f'+(i+1);
+    if (carryCrops.has(key)) return carryCrops.get(key);
+    const frame=row(r)?.[i], image=frame?.tex?.image;
     if (!image) return null;
     const w=image.width,h=image.height;
     const source=document.createElement('canvas');source.width=w;source.height=h;
@@ -221,13 +224,19 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     const g=crop.getContext('2d');g.imageSmoothingEnabled=false;
     g.drawImage(source,x0,y0,crop.width,crop.height,0,0,crop.width,crop.height);
     const tex=new T.CanvasTexture(crop);tex.magFilter=tex.minFilter=T.NearestFilter;tex.generateMipmaps=false;
-    carryCrop={image:crop,tex,width:crop.width/PPU,height:crop.height/PPU,groundFrameY:(row(6)[3].by-h/2)/PPU,planeOffsetY:(h/2-(y0+y1+1)/2)/PPU};
-    return carryCrop;
+    const [bellyX,bellyY]=SHU_BELLY_ANCHORS[key]||[.5,crop.height*.5];
+    const result={image:crop,tex,width:crop.width/PPU,height:crop.height/PPU,
+      groundFrameY:(frame.by-h/2)/PPU,planeOffsetY:(h/2-(y0+y1+1)/2)/PPU,
+      // Signed image-center offset from belly. Flip x when the sprite mirrors.
+      bellyOffsetX:(.5-bellyX)*crop.width/PPU,
+      bellyOffsetY:(bellyY-crop.height/2)/PPU};
+    carryCrops.set(key,result);
+    return result;
   }
 
   function finishPair(ctx,t,dt) {
     const q=ctx.pairContact;
-    paired=true;
+    paired=true;greeting=false;settleAge=Infinity;
     // Feet and the AI position remain at the valid original floor contact. The
     // carried cat belongs to Drifter's posed texture until put down; navigation
     // never advances underneath the carrying animation.
@@ -239,7 +248,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
       return;
     }
     if(q.airborne){
-      const art=carryArt(),K=ctx.scale||1;
+      const art=carryArt(q.reaction),K=ctx.scale||1;
       if(art){
         mesh.visible=true;curFrame=null;mat.map=art.tex;
         if(pmat){mat.emissive.copy(pmat.emissive);mat.emissiveIntensity=pmat.emissiveIntensity;mat.color.copy(pmat.color);}
@@ -251,25 +260,36 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
         return;
       }
     }
-    finish(ctx,t,dt,0,1,{f:row(6)[3],mirror:!!q.mirror});
+    const reaction=q.reaction||{row:6,frame:3};
+    finish(ctx,t,dt,0,1,{f:row(reaction.row)?.[reaction.frame]||row(6)[3],mirror:!!q.mirror});
   }
 
   function update(t, dt, ctx) {
     dt = Math.min(dt, 0.05);
     if (!(dt > 0)) return;
     const P = ctx.P;
-    if (!placed || ctx.zone !== zone) { zone = ctx.zone; place(ctx); }
+    if (!placed || ctx.zone !== zone) { zone = ctx.zone; paired=false;settleAge=Infinity;place(ctx); }
     if(ctx.pairContact){finishPair(ctx,t,dt);return;}
-    if(paired){paired=false;viewDir=dir=dirOf((ctx.drifter||P).x-c.x,(ctx.drifter||P).z-c.z);setAct('sit');appear=1;idleT=0;}
+    if(paired){paired=false;settleAge=0;viewDir=dir=dirOf((ctx.drifter||P).x-c.x,(ctx.drifter||P).z-c.z);setAct('sit');appear=1;idleT=0;}
+    if(!rig && ctx.greeting?.active && ctx.greeting.composited && !ctx.petContact){
+      greeting=true;petAge=0;settleAge=Infinity;sp=0;running=false;appear=1;
+      finish(ctx,t,dt,0,1,{f:row(8)[0],mirror:viewDir>=5});
+      mesh.visible=castSh.visible=false;
+      return;
+    }
+    greeting=false;
     // Genuine contact stroke freezes the companion's ground footprint while
     // Drifter's reaching fingers follow the head. AI resumes on release.
     if(ctx.petContact && !rig){
       sp=0;running=false;detour=null;appear=1;mode='act';act='purr';
       viewDir=dir=dirOf((ctx.drifter||P).x-c.x,(ctx.drifter||P).z-c.z);
-      actT+=dt;const R=row(8);
-      return finish(ctx,t,dt,0,1,{f:R[0],mirror:viewDir>=5});
+      const age=Number.isFinite(ctx.petAge)?ctx.petAge:petAge;
+      const a=affectionPetFrame('Shu',age),facing=(viewDir+(ctx.turn||0)+16)%8;
+      petAge+=dt;actT+=dt;settleAge=Infinity;
+      return finish(ctx,t,dt,0,1,{f:row(a.row)[a.frame],mirror:a.row===5?facing<5:facing>=5});
     }
 
+    petAge=0;
     if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: hx, z: hz }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
@@ -472,6 +492,14 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
   function finish(ctx, t, dt, hop, breathe, pick) {
     if (rig) return finish3D(ctx, dt, hop);
     if (!pick) return;
+    if(settleAge<.75){
+      if(mode==='move'||ctx.mv>.45||ctx.swing||ctx.huskNear||ctx.scene||ctx.petContact||ctx.pairContact||greeting)settleAge=Infinity;
+      else {
+        const a=shuPickupReaction({phase:'done',settleAge});
+        pick={f:row(a.row)[a.frame],mirror:(viewDir+(ctx.turn||0)+16)%8>=5};
+        settleAge+=dt;hop=0;breathe=1;
+      }
+    }
     const f = pick.f;
     if (!f) return;
     mesh.visible = sh.visible = true;
@@ -514,10 +542,10 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     sh,
     castSh: rig ? rig.castG : castSh,
     pet, feed:driver.onFeed, carryArt,
-    petSocket(P){const facing=dirOf(P.x-c.x,P.z-c.z);return nativePetHead(row(8)[0],1/PPU,facing>=5);},
+    petSocket(P,turn=0,age=0){const facing=(dirOf(P.x-c.x,P.z-c.z)+turn+16)%8;const a=affectionPetFrame('Shu',age);return nativePetHead(row(a.row)[a.frame],1/PPU,a.row===5?facing<5:facing>=5);},
     rig,
-    hide() { mesh.visible = sh.visible = castSh.visible = false; if (rig) rig.hide(); },
-    get state() { return { mode, act, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },
+    hide() { greeting=false;petAge=0;settleAge=Infinity;mesh.visible = sh.visible = castSh.visible = false; if (rig) rig.hide(); },
+    get state() { return { mode, act, greeting, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },
   };
 }
 
