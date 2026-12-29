@@ -105,7 +105,7 @@ import { createEnemies, COMBAT_FEEL } from './enemies.js';
 import { MELEE_CFG, meleeConfig, meleeConfigForScene, setMeleeConfig, meleeVisualAge, queueRollStrike, consumeRollStrike, clearRollStrike, createMeleeState, beginCharge, releaseCharge, stepMelee, beginDefensiveRoll, canRollCancel, isOpenCityCombat, canRollInScene, playerCombatPace } from './combat_melee.js';
 import {activeMeleeWeapon,weaponMeleeConfig,CROWN_SHARD_CLAIMED} from './secret_weapon.js';
 import {SECRET_CAMERA_YAW,SECRET_CAMERA_ELEV,secretScreenMove,secretCameraShot,separateSecretBody} from './secret_camera.js';
-import {createCrouchDodge,installDodgeButton} from './crouch_dodge.js';
+import {createCrouchDodge,installDodgeButton,DODGE_ICON} from './crouch_dodge.js';
 import { rollEvadesAt,clearContact } from './enemy_contact.js';
 import {createStrayedContacts} from './strayed_contacts.js';
 import {createContactWitness} from './contact_witness.js';
@@ -1253,7 +1253,8 @@ if(TOUCH){
  const button=document.createElement('button');
  button.type='button';button.id='touch-dodge';button.className='touch-dodge';button.hidden=true;
  button.setAttribute('aria-label','Dodge: tap to roll, hold to crouch');
- button.innerHTML='<span>Dodge</span><small>Hold · crouch</small>';
+ button.innerHTML=DODGE_ICON;
+ button.title='Tap: dodge · Hold: crouch';
  document.body.appendChild(button);
  // Defer first sync until the world has initialized; the button wakes only
  // in normal movement and never covers a menu or loading screen.

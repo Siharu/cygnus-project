@@ -1,6 +1,9 @@
 // One gesture, one action. A long press is never reinterpreted as a dodge,
 // including when a slow frame delays its timer. State does not enter saves.
 export const CROUCH_HOLD_MS = 165;
+// Original field-control glyph: tucked head, bent lead arm and leg, with a
+// motion arc. Decorative icon; the parent retains the accessible action label.
+export const DODGE_ICON = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" class="dodge-glyph"><path class="dodge-trail" d="M5 25A15 15 0 0 1 21 5m-6 1 6-1-1 6M13 35a15 15 0 0 0 21-12m-1 6 1-6-6 1"/><path d="M23 9 28 11 30 15 27 19 22 19 19 16 19 12Z" fill="currentColor"/><path d="m18 18-7 7 5 6 8-2 3-5-6-4m-4 3 5 2 6-4m-12 10 6 3 7-4" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export function createCrouchDodge({ready, onCrouch, onRoll,
  now=()=>performance.now(),after=setTimeout,cancelTimer=clearTimeout,holdMs=CROUCH_HOLD_MS}) {
  let active=null;

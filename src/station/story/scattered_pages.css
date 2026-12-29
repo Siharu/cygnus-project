@@ -38,3 +38,21 @@
 .scatter-index>b{grid-column:1/-1;font:14px Silk,monospace;color:#cba88d;padding:4px 2px}
 .scattered-shell .scatter-index button,#sui.s-scattered .scatter-index button{min-height:48px;text-align:left;padding:6px 7px;border:1px solid #5c4140;background:#1a2028;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;gap:3px}
 .scatter-index small,#sui.s-scattered .scatter-index small{font:10px Silk,monospace;color:#a99d8b}}
+
+/* Original material textures and two fonts extracted from Codex's approved
+   Chapter-One-Threads v7 prototype. Preserve witnessed state and page text. */
+@font-face{font-family:WNRelay;src:url('./fonts/WNCORE-Relay.ttf') format('truetype');font-display:swap}
+@font-face{font-family:WNRelayBreak;src:url('./fonts/WNCORE-Relay-Break.ttf') format('truetype');font-display:swap}
+.scatter-header h1{font-family:WNRelay,Pix,monospace;text-transform:uppercase;color:#f6f1eb;letter-spacing:.01em}
+.scatter-header span,.scatter-route button,.scatter-shell .scatter-detail-close,.scatter-endings h3{font-family:WNRelay,Pix,monospace}
+.scatter-header span{color:#ff7773}
+.scattered-shell .scatter-header,#sui.s-scattered .scatter-header{background:linear-gradient(160deg,#201b20ef,#0a090bee);border-bottom-color:#b73b43}
+.scatter-route button[aria-pressed=true]{background:linear-gradient(#692d34,#2e1218);border-color:#b84b53;color:#fff3ef}
+.scattered-shell .scatter-card:not(.sealed),#sui.s-scattered .scatter-card:not(.sealed){background:#d5c3a1 url('../../../assets/game/scattered_pages/relay-paper-interior.webp') center/100% 100%;border-color:#c6ae86}
+.scatter-tape{width:43%;height:auto;aspect-ratio:805/207;top:-13px;left:29%;background:transparent url('../../../assets/game/scattered_pages/relay-tape-1.webp') center/contain no-repeat;box-shadow:none;filter:drop-shadow(1px 2px 2px #18100bac);transform:rotate(-4deg)}
+.scatter-card:nth-of-type(2n) .scatter-tape{background-image:url('../../../assets/game/scattered_pages/relay-tape-2.webp');transform:rotate(3deg)}
+.scatter-detail{background:transparent url('../../../assets/game/scattered_pages/relay-notebook.webp') center/100% 100% no-repeat;border:0;box-shadow:none;filter:drop-shadow(0 12px 18px #0009);padding-left:45px;padding-right:37px}
+.scatter-detail .scatter-paper{padding-left:16px;padding-right:8px}
+.scatter-detail::before{content:"";position:absolute;left:33%;top:-13px;width:35%;aspect-ratio:805/207;background:url('../../../assets/game/scattered_pages/relay-tape-1.webp') center/contain no-repeat;pointer-events:none;transform:rotate(-3deg);z-index:1}
+@media(max-width:700px){.scatter-header h1{font-size:clamp(17px,4vw,27px)}.scatter-detail{padding-left:30px;padding-right:22px}.scatter-detail .scatter-paper{padding-left:8px}.scatter-detail::before{top:0}}
+@media(min-width:701px){.scatter-detail{top:max(115px,17%);max-height:calc(100% - max(115px,17%) - 20px)}}

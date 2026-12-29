@@ -656,3 +656,31 @@ body.touch-hud #h-status #receiver-touch{display:grid;place-items:center;positio
 /* Apply shadow to the composite silhouette, not the clipped body layer. */
 .receiver-case{filter:drop-shadow(0 13px 14px #0009)}
 .receiver-case .receiver-body{filter:brightness(var(--case-light)) saturate(.83) sepia(var(--case-sepia)) hue-rotate(var(--case-hue))}
+
+/* WNCORE Relay visual identity. Only digital controls and headings use the
+   custom display font. Continuous prose and handwritten evidence stay readable. */
+@font-face{font-family:WNRelay;src:url('./fonts/WNCORE-Relay.ttf') format('truetype');font-display:swap}
+@font-face{font-family:WNRelayBreak;src:url('./fonts/WNCORE-Relay-Break.ttf') format('truetype');font-display:swap}
+:root{--relay-phosphor:#ff6260;--relay-ivory:#f6f1eb;--relay-glass:linear-gradient(165deg,#242126d4,#0b0b0de6 65%);--relay-rule:#cf40478c}
+#h-status,body.touch-hud #h-status{background:var(--relay-glass);border:0;border-bottom:1px solid var(--relay-rule);border-radius:2px;box-shadow:inset 0 1px #ffffff16}
+#wx-time,body.touch-hud #h-status #wx-time{font-family:WNRelay,Pix,monospace;color:var(--relay-ivory)}
+#h-status .net i.on{background:var(--relay-phosphor);box-shadow:0 0 4px #ff252b45}
+#h-obj small,#field-help-title,#h-mode,#log-tip,#autosave-ind b{font-family:WNRelay,Pix,monospace;text-transform:uppercase}
+#h-obj small,#field-help-title{color:#ffaaa3}
+body.touch-hud #h-obj b::before{content:"";width:8px;height:2px;vertical-align:middle;background:#ff625d;transform:none}
+body.touch-hud #h-right #field-help{border-left:1px solid var(--relay-rule);background:linear-gradient(90deg,#141014e8,#14101400)}
+body.touch-hud #h-dock-toggle,body.touch-hud #shud #h-dock button,body.touch-hud #help-btn{background:var(--relay-glass)!important;color:var(--relay-ivory)!important;box-shadow:inset 0 -1px var(--relay-rule)!important}
+body.touch-hud #h-dock-toggle.guide-log::after{background:var(--relay-phosphor);transform:none}
+body.touch-hud #h-status #receiver-touch{color:var(--relay-ivory);font-family:WNRelay,Pix,monospace;background:var(--relay-glass);border:0;border-bottom:1px solid var(--relay-rule);border-radius:2px}
+body.touch-hud #pr.pr-touch .pr-act{border-left:1px solid var(--relay-rule);background:linear-gradient(90deg,#141014e6,#151015a8);color:var(--relay-ivory)}
+body.touch-hud #pr.pr-touch .pr-cycle{font-family:WNRelay,Pix,monospace;color:#ffd1c9;background:var(--relay-glass)}
+body.touch-hud #pr.pr-touch :is(.pr-act,.pr-cycle):active{background:#502126}
+body.touch-hud .touch-dodge{width:54px;height:48px;min-width:44px;min-height:44px;border-radius:50%;border:1px solid #ffaaa32a;background:#0b0b0e86;color:var(--relay-ivory);box-shadow:none;padding:5px;display:grid;place-items:center;opacity:.78;transition:opacity .16s,background .16s}
+body.touch-hud .touch-dodge:is(:active,:focus-visible,[aria-pressed=true]){opacity:1;border-color:#ef6666;background:#351820df;color:#fff3ed}
+.touch-dodge .dodge-glyph{width:31px;height:31px;display:block;pointer-events:none;filter:drop-shadow(0 1px 1px #000)}
+.dodge-glyph .dodge-trail{stroke:var(--relay-phosphor,#ff6260);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body.touch-hud #h-mark span{overflow-wrap:normal;white-space:nowrap;max-width:none;letter-spacing:.01em}
+@media(prefers-reduced-motion:reduce){.touch-dodge{transition:none!important}}
+#h-obj small:before{width:9px;height:2px;transform:none;vertical-align:middle;background:var(--relay-phosphor)}
+body.touch-hud #h-obj b::before{content:none}
+body.touch-hud #pr.pr-touch .pr-act{font-family:WNRelay,Pix,monospace;font-size:calc(14px * max(var(--hud,1),var(--text,1)));line-height:1.25}
