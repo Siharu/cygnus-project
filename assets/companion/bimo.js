@@ -14,6 +14,7 @@ import {nativePetHead} from '../../src/station/interaction_contact.js';
 // directional movement frame is normalized to the same visible body height; original
 // pose rows keep their natural crouch/sit/lie proportions.
 
+import {motionAt,reactionFrames} from './reactions.js';
 import { loadBimoFrames } from './bimo_assets.js';
 import { createBrainDriver } from './brain_driver.js';
 import { PERSONALITIES } from './brain.js';
@@ -44,10 +45,10 @@ export async function createBimo(opts) {
     } catch (e) { console.warn('3D Bimo unavailable, using sprites', e); }
   }
   const frames = await loadBimoFrames(opts.T, opts.onProgress);
-  return createBimoActor({ ...opts, frames });
+  return createBimoActor({ ...opts, frames, biteFrame:reactionFrames(opts.T,false) });
 }
 
-export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.random }) {
+export function createBimoActor({ biteFrame=null, T, sc, pmat, frames, rig = null, rnd = Math.random }) {
   const blank = document.createElement('canvas');
   blank.width = blank.height = 1;
   const blankTexture = new T.CanvasTexture(blank);
@@ -204,14 +205,18 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
     setAct(next);
   }
 
+  // The arc is a render offset. Navigation stays on the last legal landing point.
+  let action=null,perchWait=0;
   function update(t, dt, ctx) {
     dt = Math.min(dt, 0.05);
     if (!(dt > 0)) return;
     const P = ctx.P;
     if (!placed || ctx.zone !== zone) {
-      zone = ctx.zone;
+      zone = ctx.zone;action=null;perchWait=0;
       place(ctx);
     }
+    if(!ctx.canReact||ctx.petContact||ctx.greeting)action=null;
+    if(!ctx.perch)perchWait=0;
     // Host owns eligibility, collision, timing, and the replacement art layer.
     // Never hide a native actor before that layer has been confirmed ready.
     if(!rig && ctx.greeting?.active && ctx.greeting.composited && !ctx.petContact){
@@ -231,6 +236,37 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
       return finish(ctx,t,dt,0,1,{f:frames.row[a.row][a.frame],mirror:((dir+(ctx.turn||0)+16)%8)>=5,unit:rowUnit});
     }
     petAge=0;
+    if(ctx.canReact&&biteFrame){
+      if(ctx.bite&&!action&&biteFrame(0)){
+        action={kind:'bite',age:0,target:ctx.bite.target};
+      }else if(ctx.perch&&!action&&perchWait<.7){
+        perchWait+=dt;
+        if(perchWait>=.7)action={kind:'jump',age:0,target:ctx.perch};
+      }
+      if(action){
+        const {kind,target}=action,bite=kind==='bite';
+        action.age+=dt;
+        const age=action.age,pose=motionAt(kind,age);
+        if((!bite&&ctx.perch!==target)||age>=(bite?.60:1.60))action=null;
+        else if(bite&&!action.connected&&ctx.bite?.target!==target)action=null;
+        else {
+          if(bite&&!action.connected&&age>=.19){
+            if(!ctx.bite.commit()){action=null;return finish(ctx,t,dt,0,1,{f:frames.row[4][0],mirror:false});}
+            action.connected=true;
+          }
+          const dx=target.x-c.x,dz=target.z-c.z;
+          const amount=pose.travel*(bite?Math.max(0,1-.68/Math.max(.01,Math.hypot(dx,dz))):1);
+          const f=bite?biteFrame(pose.jaw):pose.air?frames.run[2][age<.6?2:4]:frames.row[4][0];
+          speed=0;running=false;appear=1;
+          finish(ctx,t,dt,pose.height+(bite?0:target.height*pose.travel),1,
+            {f,mirror:(dx<dz)!==(!bite&&age>1.14),unit:rowUnit});
+          for(const obj of [mesh,shadow,castSh]){obj.position.x+=dx*amount;obj.position.z+=dz*amount;}
+          if(!bite){shadow.visible=false;castSh.visible=false;}
+          return;
+        }
+      }
+    }
+    shadow.visible=true;
     if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: headingX, z: headingZ }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
@@ -486,7 +522,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
     if (rig) return finish3D(ctx, dt, hop);
     if (!pick || !pick.f) return;
     const f = pick.f;
-    if (!mesh.visible) mesh.visible = shadow.visible = true;
+    mesh.visible = shadow.visible = true;
     if (currentFrame !== f) {
       currentFrame = f;
       material.map = f.tex;
@@ -535,7 +571,7 @@ export function createBimoActor({ T, sc, pmat, frames, rig = null, rnd = Math.ra
     petSocket(P,turn=0,age=0){const facing=(dirOf(P.x-c.x,P.z-c.z)+turn+16)%8;const a=affectionPetFrame('Bimo',age);return nativePetHead(frames.row[a.row][a.frame],rowUnit,facing>=5,.015);},
     pet, feed:driver.onFeed,
     rig,
-    hide() { greeting=false;petAge=0;mesh.visible = shadow.visible = castSh.visible = false; if (rig) rig.hide(); },
+    hide() { action=null;perchWait=0;greeting=false;petAge=0;mesh.visible = shadow.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() {
       return { mode, act, greeting, x: c.x, z: c.z, dir, running, speed, scouting: mode === 'move', brain: driver.debug };
     }

@@ -83,6 +83,7 @@ import { createFootfalls } from '../env/footfalls.js';
 import { groundUniforms, updateGroundAir, prepareExterior } from '../env/ground_air.js';
 import { createWet } from './wet.js';
 import { createCompanion } from '../../assets/companion/companion.js';
+import {companionAudio,perchFor,rescueTarget,threat,interrupt} from '../../assets/companion/reactions.js';
 import { createBimo } from '../../assets/companion/bimo.js';
 import { createNavCache } from '../../assets/companion/nav.js';
 import { createGame } from './story/game.js';
@@ -630,6 +631,7 @@ const EXT_META={
  barrel_metal_olive:{w:200,h:348,ax:.5,c:.1621},barrel_metal_rust:{w:200,h:348,ax:.5,c:.1621},
  pallet:{w:480,h:310,ax:.5,c:.4236}
 };
+const dogPerches=[];
 function extProp(key,x,z,wWorld,r=0,sh=1){
  const m=EXT_META[key];if(!m||!IM[key]||IM[key]===BLANK)return null;
  const h=wWorld*m.h/m.w,mat=new T.SpriteMaterial({map:stex(key),alphaTest:.4,transparent:false,fog:true});
@@ -642,6 +644,10 @@ function extProp(key,x,z,wWorld,r=0,sh=1){
   sol.push({x,z,rx,rz});
   SH.push({x,z,rx,rz,a:.38,ht:h*.75,rect:1});
  }else if(r>0){circ.push({x,z,r});if(sh)SH.push({x,z,rx:r,rz:r,a:.38,ht:h*.75})}
+ if(key.startsWith('bench_')||key==='crate_wood_closed'){
+  const bench=key.startsWith('bench_');
+  dogPerches.push({x,z,sprite:s,solid:bench?sol[sol.length-1]:circ[circ.length-1],height:bench?.54:.67});
+ }
  return s}
 extProp('bench_wood_se',-2.1,2.2,2.15);
 extProp('bench_wood_sw',-17.8,11.55,2.15);
@@ -671,6 +677,7 @@ let AC=null,aud={},muted=false,VOL=.9,VOL_BUS={amb:1,radio:1,sfx:1,music:.65}; /
 function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const mg=AC.createGain();mg.gain.value=muted?0:VOL;mg.connect(AC.destination);aud.mg=mg;
  const mkBus=(v,target=mg)=>{const g=AC.createGain();g.gain.value=v;g.connect(target);return g};
  aud.ambDuck=mkBus(1);aud.amb=mkBus(VOL_BUS.amb,aud.ambDuck);aud.radio=mkBus(VOL_BUS.radio);aud.sfx=mkBus(VOL_BUS.sfx);aud.music=mkBus(VOL_BUS.music);
+ aud.calls=companionAudio(AC,aud.sfx);
  aud.score=createStoryScore({ac:AC,output:aud.music});
  aud.secretMusic=createSecretMusic({ac:AC,output:aud.music});
  aud.env=createAmbience({ac:AC,amb:aud.amb,radio:aud.radio});WX.audio(AC,aud.amb,aud.env);
@@ -2362,7 +2369,9 @@ function anim(dt,t){
       p.warning=cue;
       p.watchUntil=clock+(target.presenceOnly?3:1.15);
       p.warnAfter=clock+1.2;
-      if(cue!=='freeze') G.warn(cue);
+      if(cue!=='freeze'){
+       if(!aud.calls?.(cue==='hiss'?'Shu-Hiss':'Bimo_warning',Math.hypot(P.x-C.state.x,P.z-C.state.z),5))G.warn(cue);
+      }
       else if(phaseWarning) sfx('rustle',.27);
     }
     if(cue && clock<p.watchUntil){
@@ -2379,6 +2388,36 @@ function anim(dt,t){
   if(p.n==='Shu'&&pairView)ctx.pairContact=pairView;
   if(motion?.pet===p.n&&motion.action==='pet'){ctx.petContact=true;ctx.petAge=clock-motion.start;}
   if(motion?.action==='greeting'&&motion.pet===p.n&&b8Meta?.companion===p.n)ctx.greeting={active:true,composited:true};
+  const range=Math.hypot(C.state.x-P.x,C.state.z-P.z);
+  const voice=ctx.greeting?p.n+'_greeting':ctx.petContact&&p.n==='Shu'?'Shu_soft_reply':
+    ctx.pinned&&ctx.scene==='greet'&&p.n==='Bimo'?'Bimo_shed_whimper':
+    ctx.pinned&&ctx.scene==='watch'&&p.n==='Shu'?'Shu_hiding':null;
+  if(!voice)p.lastVoice=null;
+  else if(voice!==p.lastVoice&&range<7&&aud.calls?.(voice,range,6))p.lastVoice=voice;
+
+  // Normal outdoor sprite play only. Story actions, pets and greetings take priority.
+  const free=p.with&&outd&&!view&&st===1&&!busy&&!open&&!G.open&&!CINE&&!isFainted()&&
+    !motion&&!approach&&!P.resting&&!G.pursuit()&&!ctx.pinned&&!ctx.pairContact&&
+    (!ctx.scene||ctx.scene==='fieldWatch')&&range<7;
+  if(free&&p.n==='Shu'&&!run&&mv<1.2&&p.warning==='hiss'&&ctx.huskNear){
+   ctx.brace=ctx.huskNear;
+   ctx.yowl=()=>aud.calls?.('Shu-Yowl',range,10);
+  }
+  if(free&&p.n==='Bimo'&&!C.rig&&!scoutRun){
+   ctx.canReact=true;
+   if(MAP===2&&normalCityCombat()&&!G.inDeveloperSandbox()&&clock>=nextBark){
+    const attacker=rescueTarget(ENEMIES.actors,P,C.state,contactWorld,G.story.S.vit.hp??100,isPlayerStaggered(P,clock));
+    if(attacker)ctx.bite={target:attacker,commit:()=>{
+     if(clock<nextBark||!threat(attacker,P,C.state,contactWorld))return false;
+     interrupt(attacker);nextBark=clock+30;
+     if(!aud.calls?.('Bimo_warning',range,1))G.warn('growl');
+     return true;
+    }};
+   }
+   if(MAP===0&&!ctx.scene&&!G.sneak&&!run&&mv<.25&&range<4&&!ENEMIES.nearestTo(P.x,P.z,10,true)){
+    ctx.perch=perchFor(C.state,dogPerches,contactWorld);
+   }
+  }
   C.update(t,dt,ctx);
   if(brainDebugOn&&C.state.brain){const d=C.state.brain;const top=Object.entries(d.scores).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>`${k}:${v.toFixed(2)}`).join(' ');dbgText+=`${p.n} [${d.action}] tail:${d.tailMood} bond:${d.bond}(T${d.tier}) path:${d.path.length}\n  ${top}\n`;}}
  // Only after the final ground-contact frame has been restored may the story
@@ -2492,7 +2531,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
    if(response==='clear') return false;
    if(response==='recovering') return true;
    nextBark=clock+30;
-   G.warn('growl');
+   if(!aud.calls?.('Bimo_warning',0,1))G.warn('growl');
    return true;
  },
  sendDog:(to,secs)=>{return scoutRun={...to,start:clock,map:MAP,until:clock+secs*(to.lead?1:.65)}},

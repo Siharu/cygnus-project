@@ -25,6 +25,7 @@
 //   shade     0..1 daylight on the ground shadow          quat    camera quaternion (billboard)
 //   the game's own player material is passed as `pmat` so Shu gets the same night / interior tint
 
+import {reactionFrames} from './reactions.js';
 import { loadShuFrames } from './companion_assets.js';
 import {affectionPetFrame,shuPickupReaction,SHU_BELLY_ANCHORS} from '../../src/station/companion_affection.js';
 import {nativePetHead} from '../../src/station/interaction_contact.js';
@@ -66,11 +67,11 @@ export async function createCompanion(opts) {
     } catch (e) { console.warn('3D Shu unavailable, using sprites', e); }
   }
   const frames = await loadShuFrames(opts.T, opts.onProgress);
-  return createShu({ ...opts, frames });
+  return createShu({ ...opts, frames, warningFrame:reactionFrames(opts.T,true) });
 }
 
 // split out from createCompanion so the behaviour can be driven without loading any images
-export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }) {
+export function createShu({ warningFrame=null, T, sc, pmat, frames, rig = null, rnd = Math.random }) {
   // start with a blank texture (like the player) so the material compiles with a map slot
   const blank = document.createElement('canvas'); blank.width = blank.height = 1;
   const blankTex = new T.CanvasTexture(blank); blankTex.magFilter = blankTex.minFilter = T.NearestFilter;
@@ -264,11 +265,17 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     finish(ctx,t,dt,0,1,{f:row(reaction.row)?.[reaction.frame]||row(6)[3],mirror:!!q.mirror});
   }
 
+  let braceAge=0, release=0, callAge=0, called=false, side=false;
   function update(t, dt, ctx) {
     dt = Math.min(dt, 0.05);
     if (!(dt > 0)) return;
     const P = ctx.P;
-    if (!placed || ctx.zone !== zone) { zone = ctx.zone; paired=false;settleAge=Infinity;place(ctx); }
+    if (!placed || ctx.zone !== zone) { zone = ctx.zone; braceAge=release=0;called=false;paired=false;settleAge=Infinity;place(ctx); }
+    if(!ctx.brace){
+      if(braceAge>.25)release=.55;
+      braceAge=0;called=false;
+      if(ctx.mv>.25||ctx.scene||ctx.petContact||ctx.pairContact||ctx.greeting||ctx.swing)release=0;
+    }
     if(ctx.pairContact){finishPair(ctx,t,dt);return;}
     if(paired){paired=false;settleAge=0;viewDir=dir=dirOf((ctx.drifter||P).x-c.x,(ctx.drifter||P).z-c.z);setAct('sit');appear=1;idleT=0;}
     if(!rig && ctx.greeting?.active && ctx.greeting.composited && !ctx.petContact){
@@ -290,6 +297,21 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     }
 
     petAge=0;
+    if(warningFrame&&(ctx.brace||release>0)){
+      const target=ctx.brace;
+      if(target){
+        release=0;
+        if(!braceAge)side=target.x-c.x<target.z-c.z;
+        braceAge+=dt;
+        if(!called&&braceAge>=1.6&&target.dist<5){ctx.yowl?.();called=true;callAge=braceAge;}
+      }else release=Math.max(0,release-dt);
+      const index=!target?Math.min(143,117+Math.floor((.55-release)*48)):
+        !called?Math.min(59,15+Math.floor(braceAge*36)):
+        Math.min(115,61+Math.floor((braceAge-callAge)*24));
+      const f=warningFrame(index);
+      if(f){sp=0;running=false;appear=1;settleAge=Infinity;
+        return finish(ctx,t,dt,0,1,{f,mirror:side});}
+    }
     if (ctx.scene || (ctx.brain && !ctx.pinned)) {
       const res = driver.stepNav({ pos: c, heading: { x: hx, z: hz }, dt, ctx });
       if (res.teleport) { place(ctx); return finish(ctx, t, dt, 0, 1, null); }
@@ -544,7 +566,7 @@ export function createShu({ T, sc, pmat, frames, rig = null, rnd = Math.random }
     pet, feed:driver.onFeed, carryArt,
     petSocket(P,turn=0,age=0){const facing=(dirOf(P.x-c.x,P.z-c.z)+turn+16)%8;const a=affectionPetFrame('Shu',age);return nativePetHead(row(a.row)[a.frame],1/PPU,a.row===5?facing<5:facing>=5);},
     rig,
-    hide() { greeting=false;petAge=0;settleAge=Infinity;mesh.visible = sh.visible = castSh.visible = false; if (rig) rig.hide(); },
+    hide() { braceAge=release=0;called=false;greeting=false;petAge=0;settleAge=Infinity;mesh.visible = sh.visible = castSh.visible = false; if (rig) rig.hide(); },
     get state() { return { mode, act, greeting, x: c.x, z: c.z, dir, running, sp, brain: driver.debug }; },
   };
 }
