@@ -1,0 +1,65 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {fresh,exportSaveData,parseSaveImport} from '../src/station/story/core.js';
+import {createScatteredPages,SCATTERED_KEY,ensureArchiveRun,recordWitnessedEnding,qualified,observedPages,selectArchive,archiveRunKey} from '../src/station/story/scattered_pages.js';
+import {renderScatteredPages} from '../src/station/story/scattered_pages_ui.js';
+function store(){const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}}
+function state(id='a',choice='hail',complete=true){const s=fresh();s.archiveRunId=id;Object.assign(s.flags,{chapterOne:true,arrived:true,sighted:true,figureApproach:choice,encounter:true,signalTraced:complete});s.notes.push({id:'figure',text:'I observed the figure.'},{id:'local-signin',text:'Four sign-ins at the same second.'});return s;}
+test('fresh, arrived, city call, and signal flag without chapter 1 do not unlock',()=>{
+ const storage=store(),a=createScatteredPages(storage),s=fresh();
+ assert.equal(a.view(s).unlocked,false);Object.assign(s.flags,{arrived:true,cityCall:true,signalTraced:true});assert.equal(a.view(s).unlocked,false);
+ s.flags.chapterOne=true;s.flags.signalTraced=false;assert.equal(a.capture(s),false);assert.equal(storage.getItem(SCATTERED_KEY),null);
+});
+test('chapter completion unlocks without requiring an invented ending or optional pages',()=>{
+ const s=state(),a=createScatteredPages(store());assert.ok(qualified(s));const v=a.view(s);assert.ok(v.unlocked);
+ const r=selectArchive(v);assert.equal(r.endings.length,0);assert.ok(r.pages.some(p=>p.id==='chair'));assert.ok(!r.pages.some(p=>p.id==='watch'||p.id==='prints'||p.id==='ridge'));
+});
+test('developer sandbox and diagnostic session cannot unlock or record ending',()=>{
+ const a=createScatteredPages(store()),s=state();
+ assert.equal(a.capture(s,{sandbox:true}),false);assert.equal(a.view(s,{sandbox:true}).unlocked,false);s.settings.dev=true;
+ assert.equal(a.capture(s),false);assert.equal(recordWitnessedEnding(s,{id:'e1',title:'Survey'}),false);
+});
+test('a real future ending completion hook unlocks the archive even before Chapter 1; preview flags and death do not',()=>{
+ const s=fresh(),a=createScatteredPages(store());s.flags.huskEnding=true;s.flags.dead=true;assert.equal(a.view(s).unlocked,false);
+ assert.equal(recordWitnessedEnding(s,{id:'survey',title:'Survey',summary:'Witnessed report.'}),true);
+ const v=a.view(s);assert.ok(v.unlocked);assert.deepEqual(selectArchive(v).endings,[{id:'survey',title:'Survey',summary:'Witnessed report.',witnessed:true}]);
+});
+test('unseen skyline, boot tracks, tree line and radio clue are not inferred from later travel/escape',()=>{
+ const s=state();Object.assign(s.flags,{beyond:true,escaped:true,receiverChecked:true,wtch:true});
+ const pages=observedPages(s);assert.ok(!pages.some(p=>['ridge','prints','line','radio'].includes(p.id)));assert.ok(pages.some(p=>p.id==='watchtower'));
+ s.notes.push({id:'sighting',text:'Rooftops beyond the ridge. I can’t verify the power from here.'},{id:'perimeter-tracks',text:'Unknown who left them.'},{id:'local-carrier',text:'Two knocks. No comparison.'});
+ assert.equal(observedPages(s).find(p=>p.id==='ridge').text,'Rooftops beyond the ridge. I can’t verify the power from here.');
+});
+test('completed archive survives new game and save/reload; distinct choices stay in distinct records',()=>{
+ const storage=store(),a=createScatteredPages(storage),first=state('run-1','hail');a.capture(first);
+ storage.setItem('drifter.auto',exportSaveData(first));storage.removeItem('drifter.auto');
+ const b=createScatteredPages(storage),next=fresh();ensureArchiveRun(next,{fresh:true,idFactory:()=> 'run-2'});
+ assert.ok(b.view(next).unlocked);assert.equal(selectArchive(b.view(next)).runs.length,1);
+ const second=state('run-2','watch');b.capture(second);const view=b.view(null);assert.equal(view.runs.length,2);
+ assert.ok(selectArchive(view).pages.some(p=>p.id==='hail'));assert.ok(selectArchive(view).pages.some(p=>p.id==='watch'));
+ assert.ok(!selectArchive(view,archiveRunKey(view.runs[0])).pages.some(p=>p.id==='watch'));
+ const loaded=parseSaveImport(exportSaveData(second));assert.equal(loaded.state.archiveRunId,'run-2');
+});
+test('replaying an earlier checkpoint and choosing differently never rewrites the first witnessed path',()=>{
+ const storage=store(),a=createScatteredPages(storage);a.capture(state('same','hail'));a.capture(state('same','watch'));
+ const v=a.view(null);assert.equal(v.runs.length,2);assert.ok(v.runs.every(r=>!(r.pages.some(p=>p.id==='hail')&&r.pages.some(p=>p.id==='watch'))));
+ const before=JSON.stringify(v.runs);a.view(state('same','hail',false));assert.equal(JSON.stringify(a.view(null).runs),before);
+});
+test('render only witnessed material, escape saved notes, no fake jump/new game choices or future endings',()=>{
+ const a=createScatteredPages(store()),s=state();s.notes.find(n=>n.id==='figure').text='<img src=x onerror=alert(1)>';const v=a.view(s),html=renderScatteredPages(v,{page:'lost'});
+ assert.match(html,/Scattered Pages/);assert.match(html,/Unrecorded/);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/watch\.webp|ridge\.webp|watch from cover|jump to|new game/i);
+ assert.equal(renderScatteredPages({unlocked:false,runs:[]}), '');
+});
+
+test('distinct witnessed endings from revisited checkpoints retain both archive outcomes',()=>{
+ const a=createScatteredPages(store()),s=state('same','hail');
+ recordWitnessedEnding(s,{id:'first',title:'First witnessed ending'});a.capture(s);
+ const q=state('same','hail');recordWitnessedEnding(q,{id:'other',title:'Other witnessed ending'});a.capture(q);
+ const view=a.view(null);assert.equal(view.runs.length,2);assert.equal(selectArchive(view).endings.length,2);
+});
+
+test('two normal sessions preserve distinct completed archive captures',()=>{
+ const storage=store(),one=createScatteredPages(storage),two=createScatteredPages(storage);
+ one.capture(state('one','hail'));two.capture(state('two','watch'));
+ assert.equal(createScatteredPages(storage).view(null).runs.length,2);
+ assert.equal(one.view(null).runs.length,2);
+});

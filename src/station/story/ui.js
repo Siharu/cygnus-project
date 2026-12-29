@@ -1,3 +1,4 @@
+import {renderScatteredPages} from './scattered_pages_ui.js';
 import {CROWN_SHARD_ID,activeMeleeWeapon,ownsCrownShard} from '../secret_weapon.js';
 import {contactScene,contactAssessment} from './contact_review.js';
 import { renderThinkThunk } from './thinkthunk_ui.js';
@@ -403,7 +404,7 @@ export function createUI(game) {
       const assignmentCard=a=>`<article class="assignment-entry"><small>${esc(a.status)}${a.tracked?' · Tracking':''}</small><h5>${esc(a.title)}</h5><p>${esc(a.summary||a.text)}</p>${a.lastVerified?'<small class="assignment-meta">✓ '+esc(a.lastVerified)+'</small>':''}${a.next&&a.trackable?'<small class="assignment-meta">Next · '+esc(a.next)+'</small>':''}${a.trackable&&!a.tracked?bookBtn('assignment:'+a.id,'Track destination','quiet'):''}</article>`;
       const lead=assignments.find(a=>a.id==='island-survey'), otherAssignments=assignments.filter(a=>!['island-survey','current'].includes(a.id));
       const assignmentBlock=journal&&lead?`<section class="book-assignments"><h5>Original assignment</h5>${arg.logTutorial?'<p class="assignment-tutorial">Track a destination to move your world marker. Follow the story to resume the main lead.</p>':''}${assignmentCard(lead)}${otherAssignments.length?'<details><summary>Other assignments ('+otherAssignments.length+')</summary>'+otherAssignments.map(assignmentCard).join('')+'</details>':''}</section>`:'';
-      const journalIndex=journal?`${assignmentBlock}<div class="book-conditions">${game.map.moonLogbookHtml?.()||''}${coldNote}</div>${narrow()?bookBtn('timeline','Recent discoveries ›','recent-link'):''}<h5>Open questions</h5>`:'';
+      const journalIndex=journal?`${game.archiveView?.().unlocked?bookBtn('open:scattered','Scattered Pages','recent-link'):''}${assignmentBlock}<div class="book-conditions">${game.map.moonLogbookHtml?.()||''}${coldNote}</div>${narrow()?bookBtn('timeline','Recent discoveries ›','recent-link'):''}<h5>Open questions</h5>`:'';
       const empty=journal?'No open questions yet.':arg.logFilter!=='@all'?'Nothing in this section.':tab==='Radio'?'No transmissions yet.':tab==='Contacts'?'No contacts recorded.':'No field records yet.';
       const index=list.map(e=>indexRow(e,sel)).join('')||`<p class="book-empty">${empty}</p>`;
       const idx=list.indexOf(sel),reading=!!(sel||(journal&&arg.logRead));
@@ -510,6 +511,7 @@ export function createUI(game) {
         .map(([id, label]) => btn('mfocus:' + id, label, 'm-jump')).join('');
       return `<header><b>${icon("map")} FIELD CHART <small>Station sheet · 010 notes</small></b><span class="m-grp">${layer('old', 'Sheet')}${layer('field', 'Field notes')}</span><span class="m-grp">${btn('zoom:1.25', '+', 'm-btn')}${btn('zoom:0.8', '−', 'm-btn')}${btn('reset', 'Reset', 'm-btn')}${btn('me', 'Locate', 'm-btn')}</span><span class="m-focus">${jumps}</span><span id="chart-wx"></span>${btn('close', '×', 'x m-close')}</header><div id="map-legend" aria-label="Chart legend"><span><i class="lg-me">▲</i>You</span><span><i class="lg-pin">◆</i>Pin</span><span><i class="lg-track">□</i>Tracked</span><span><i class="lg-x">✓</i>Verified</span><span><i class="lg-v">●</i>Visited</span><span><i class="lg-s">◌</i>Scouted</span><span><i class="lg-r">?</i>Reported</span></div><aside id="map-info" class="${arg.mapTutorial?"":"collapsed"}"><button type="button" class="m-info-toggle" data-a="minfo" aria-expanded="${!!arg.mapTutorial}"><span>Chart guide</span><i>${arg.mapTutorial?"▾":"▴"}</i></button><div class="m-info-body">${MAP_HELP}</div></aside>`;
     },
+    scattered() { return renderScatteredPages(game.archiveView?.(),arg)||frame('FIELD ARCHIVE',null,'<p>Unavailable in this session.</p>'); },
     menu() {
       const t = story.S.settings, tab = MENU_TABS.includes(arg.tab) ? arg.tab : 'Saves';
       const tabs = MENU_TABS.map(n => btn('mtab:' + n, icon(MENU_ICON[n]) + n, n === tab ? 'on' : '')).join('');
@@ -545,7 +547,7 @@ export function createUI(game) {
           '<p class="dim">Loading rebuilds the world from a checkpoint. Confirm the selected checkpoint on the title screen.</p>'+saves.list().map(row).join('') +
           (game.inDeveloperSandbox?.()?'<p class="dim">Developer sandbox: save, export, import and restart are disabled. End test sandbox or return to title.</p>':`<div class="acts">${btn('export', 'Export save (JSON)')}${btn('import', 'Import save (JSON)')}${btn('new', arg.confirm ? 'Press again: start over' : 'Start a new game', arg.confirm ? 'warn' : '')}</div>`);
       }
-      const session = `<article><h4>Session</h4><div class="acts">${btn('close', 'Resume')}${btn('leave:title', 'Return to title')}${btn('leave:quit', 'Quit game')}</div></article>`;
+      const session = `<article><h4>Session</h4><div class="acts">${btn('close', 'Resume')}${game.archiveView?.().unlocked?btn('open:scattered','Scattered Pages'):''}${btn('leave:title', 'Return to title')}${btn('leave:quit', 'Quit game')}</div></article>`;
       return frame('SAVE AND SETTINGS', tabs, session + body, 'menu');
     },
   };
@@ -622,7 +624,9 @@ export function createUI(game) {
     const active = document.activeElement, bookAction = screen==='log'&&root.contains(active)?active?.dataset?.a:null;
     const filterFocused=screen==='log'&&root.contains(active)&&active?.matches?.('[data-log-filter]');
     const keep = ['main', '.list', '.page', ...(screen==='inspect'?['.inspect-detail']:[])].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
+    const archiveScroll=screen==='scattered'?root.querySelector('.scatter-scroll'):null,archiveX=archiveScroll?.scrollLeft||0,archiveY=archiveScroll?.scrollTop||0;
     root.innerHTML = SCREENS[screen](); root.className = 's-' + screen;
+    if(screen==='scattered')root.querySelector('.scatter-scroll')?.scrollTo(archiveX,archiveY);
     if (screen === 'log') bind();
     if (screen === 'map') {
       root.prepend(game.map.el);
@@ -649,6 +653,7 @@ export function createUI(game) {
     if(screen==='log'&&root.querySelector('.book .list')?.getClientRects().length&&Number.isFinite(arg.logScroll))root.querySelector('.book .list').scrollTop=arg.logScroll;
   }
   function open(name, a = {}) {
+    if(name==='scattered'&&!game.archiveView?.().unlocked)return;
     if (!game.canOpen() || (NEEDS[name] && !unlocks(story.S)[NEEDS[name]] && !(name==='log'&&unlocks(story.S).assignments))) return;
     if(screen==='receiver')close();
     game.cancelCrouchDodge?.();
@@ -690,7 +695,7 @@ export function createUI(game) {
       first?.focus({preventScroll:true});
     }else if(name==='map')root.querySelector('header button:not(:disabled)')?.focus({preventScroll:true});
     else if(name==='thinkthunk')root.querySelector('.tt-stage')?.focus({preventScroll:true});
-    else if(name==='bag')root.querySelector('[data-a=close]')?.focus();
+    else if(name==='bag'||name==='scattered')root.querySelector('[data-a=close]')?.focus();
     if(name==='inspect'&&a.type==='keepsake'){
       const art=keepsakeArt(a.shift);
       art.ready.then(()=>{if(screen===name&&arg===a){const img=root.querySelector('.keepsake-image');if(img)img.src=art.c.toDataURL();}});
@@ -701,6 +706,15 @@ export function createUI(game) {
   function act(a) {
     const [k, v, w] = a.split(':'), S = story.S;
     const find = id => S.notes.find(n => n.id === id);
+    if(k.startsWith('archive-')){
+      if(screen!=='scattered'||!game.archiveView?.().unlocked)return;
+      if(k==='archive-route'){arg.route=v;arg.page=null;}
+      else if(k==='archive-page')arg.page=v;
+      else if(k==='archive-page-close')arg.page=null;
+      else if(k==='archive-fit')arg.fit=!arg.fit;
+      else return;
+      draw();if(arg.page)root.querySelector('.scatter-detail-close')?.focus({preventScroll:true});return;
+    }
     if(k==='close'&&screen==='thinkthunk'&&arg.returnLog)return open('log',arg.returnLog);
     if(k==='figure-choice'&&screen==='decide'&&arg.mode==='figure'){
       if(arg.onChoose?.(v))close();return;

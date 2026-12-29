@@ -1,3 +1,4 @@
+import {createScatteredPages,ensureArchiveRun,qualified,recordWitnessedEnding} from './scattered_pages.js';
 import {SECRET_SPECIMEN,SECRET_SPECIMEN_POS} from '../secret_reward.js';
 import {CROWN_SHARD_ID,CROWN_SHARD_DEF,claimCrownShard,equipMeleeWeapon,activeMeleeWeapon} from '../secret_weapon.js';
 import {SECRET_MAP,SECRET_VISITED,SECRET_DEFEATED} from '../secret_access.js';
@@ -41,9 +42,9 @@ import { startHandoverClock, updateHandoverClock, cottageObservation } from './f
 
 export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
-  for (const f of ['./radio.css', './forum.css', './intro.css', './items.css','./thinkthunk.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
+  for (const f of ['./radio.css', './forum.css', './intro.css', './items.css','./thinkthunk.css','./scattered_pages.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
   let storage, persistent = true; try { storage = window.localStorage; storage.getItem('x'); } catch { persistent = false; const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
-  const saves = createSaves(storage);
+  const saves = createSaves(storage), scattered=createScatteredPages(storage);
   // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
   const PREFS = 'drifter.settings';
   const readPrefs = () => { try { const p = JSON.parse(storage.getItem(PREFS)); return p && typeof p === 'object' ? p : null; } catch { return null; } };
@@ -102,6 +103,23 @@ export function createGame(api) {
 
   const game = {
     story, saves, map,
+    archiveView(title=false) {
+      if(game.inDeveloperSandbox()||S().settings.dev)return {unlocked:false,runs:[]};
+      if(title){
+        // Recover actual completed pre-feature slots, without overwriting saves.
+        const slots=saves.list().map(x=>x.state).filter(s=>qualified(s));
+        const modern=slots.filter(s=>s.archiveRunId);
+        for(const s of modern)scattered.capture(s);
+        const old=slots.find(s=>!s.archiveRunId);if(old)scattered.capture(old);
+        return scattered.view(null);
+      }
+      return scattered.view(S());
+    },
+    recordEnding(ending) {
+      if(!begun||loading||restoreFailed||game.inDeveloperSandbox())return false;
+      if(!recordWitnessedEnding(S(),ending))return false;
+      scattered.capture(S());dirty=true;return true;
+    },
     inDeveloperSandbox:()=>devSession.active(),
     debugLifecycle:()=>({begun,beginning,loading,restoreFailed,leaving,intro:!!introEnd,sandbox:devSession.active()}),
     startDeveloperFresh:()=>devSession.requestFresh(S().settings),
@@ -172,7 +190,7 @@ export function createGame(api) {
     },
     connected: () => A().map === 0 && A().room === 0,
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
-    snapshot() { const a = A(); const st = S(); if(Number.isFinite(a.stamina))st.vit.stamina=Math.max(0,Math.min(1,a.stamina)); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope && !(a.map===SECRET_MAP&&api.exitDanger?.())) st.player = checkpointPlayerPosition(a); return devSession.snapshot(st); },
+    snapshot() { const a = A(); const st = S(); if(!game.inDeveloperSandbox()&&!restoreFailed){ensureArchiveRun(st);scattered.capture(st);} if(Number.isFinite(a.stamina))st.vit.stamina=Math.max(0,Math.min(1,a.stamina)); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope && !(a.map===SECRET_MAP&&api.exitDanger?.())) st.player = checkpointPlayerPosition(a); return devSession.snapshot(st); },
     logOpened() { story.flag('logbookOpened'); if (S().flags.chapterOne?S().flags.bimoScoutDemo:'OP-04' in S().done) story.flag('logbookReviewed'); },
     // No notification, no automatically opened UI, no WNCORE draft. Record
     // only when the live encounter controller attests the actual observation.
@@ -217,7 +235,7 @@ export function createGame(api) {
     setCrouch(value) { sneak=!!value; },
     cancelCrouchDodge() { api.cancelCrouchDodge?.(); },
     dodgeTap() { return api.dodgeTap?.() || false; },
-    mark() { dirty = true; },
+    mark() { dirty = true; if(!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&qualified(S()))scattered.capture(S()); },
     finishOptionalEncounter(position) {
       // Only the committed final boss hit calls this. Save once while the
       // victory animation plays so closing the tab cannot revive the boss.
@@ -1191,6 +1209,7 @@ export function createGame(api) {
       else if (damaged) ui.notify('The autosave is damaged and there is no backup. Check the save slots (O).');
       else if (!/[?&]nointro/.test(location.search)) { try { introEnd = api.arrival(() => { introEnd = null; arrive();report('info','arrival-complete','Helicopter opening completed or skipped; station handover initialized.'); }); } catch (err) { console.warn('arrival', err); document.body.classList.remove('cine'); introEnd = null; arrive(); } }
       else arrive();
+      if(!restoreFailed&&!game.inDeveloperSandbox()){ensureArchiveRun(S(),{fresh:!st});scattered.capture(S());}
       begun=true;report('info','begin-ready','Story initialization complete.',{chapterOne:!!S().flags.chapterOne,chapterExpanded:!!S().flags.chapterExpanded,intro:!!introEnd});
       } finally { beginning=false; }
     },

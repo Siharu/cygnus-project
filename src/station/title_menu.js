@@ -1,3 +1,4 @@
+import {openTitleArchive} from './story/scattered_pages_ui.js';
 // ===== MAIN MENU — New game / Continue / Load / Settings / Credits / Exit, over the title scene.
 // Uses act one's own saves and settings (story/core.js through the game object) and the shared settings_ui.js renderer.
 import { SLOTS } from './story/core.js';
@@ -27,11 +28,15 @@ export function createTitleMenu({ game, start, touch }) {
   const pendingKey=()=>{try{return localStorage.getItem('drifter.pending');}catch{return null;}};
   const clearPending=()=>{try{localStorage.removeItem('drifter.pending');}catch{/* storage unavailable */}};
   const hasAny = () => saves.list().some(s => s.state || s.corrupt);
+  const archiveButton=document.createElement('button');archiveButton.type='button';archiveButton.dataset.m='scattered';archiveButton.textContent='Scattered Pages';
+  nav.insertBefore(archiveButton,nav.querySelector('[data-m="settings"]'));archiveButton.hidden=true;
+  function openArchive(){const a=game.archiveView?.(true);if(!a?.unlocked)return;view='Scattered Pages';nav.hidden=true;panel.hidden=true;openTitleArchive(a,home);}
+
 
   function home() {
     clearPending();
     view = null; confirmReset = false; listening = null; rebindMsg = '';
-    panel.hidden = true; panel.innerHTML = ''; nav.hidden = false;
+    panel.hidden = true; panel.innerHTML = ''; nav.hidden = false; archiveButton.hidden=!game.archiveView?.(true)?.unlocked;
     const resume = nav.querySelector('[data-m="continue"]'), fresh = nav.querySelector('[data-m="new"]');
     const available = !!saves.latest();
     resume.disabled = !available;
@@ -92,7 +97,7 @@ export function createTitleMenu({ game, start, touch }) {
     const b = e.target.closest('[data-m]'); if (!b || b.getAttribute('aria-disabled') === 'true') return;
     from = b; const m = b.dataset.m;
     if (m === 'new') newGame(); else if (m === 'continue') { if (saves.latest()) { try { localStorage.removeItem('drifter.pending'); } catch { /* no storage */ } go(); } }
-    else if (m === 'load') load(); else if (m === 'settings') options(); else if (m === 'credits') credits(); else if (m === 'exit') exit();
+    else if (m === 'scattered') openArchive(); else if (m === 'load') load(); else if (m === 'settings') options(); else if (m === 'credits') credits(); else if (m === 'exit') exit();
   });
   panel.addEventListener('click', e => {
     const sb = e.target.closest('[data-set-act]');
@@ -135,6 +140,7 @@ export function createTitleMenu({ game, start, touch }) {
   // the pointer and the keys move one selection, as in an old PC menu
   ov.addEventListener('pointerover', e => { const b = e.target.closest('#menu button:not([disabled])'); if (b && e.pointerType !== 'touch') b.focus({ preventScroll: true }); });
   function key(e) {
+    if(view==='Scattered Pages')return;
     if(e.target?.closest?.('#playtest-debugger'))return;
     if (!document.getElementById('pn').classList.contains('hide')) return; // the help panel is on top
     if (listening && view === 'Settings') {
