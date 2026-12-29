@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {fresh,exportSaveData,parseSaveImport} from '../src/station/story/core.js';
+import {fresh,createStory,exportSaveData,parseSaveImport} from '../src/station/story/core.js';
 import {createScatteredPages,SCATTERED_KEY,ensureArchiveRun,recordWitnessedEnding,qualified,observedPages,selectArchive,archiveRunKey} from '../src/station/story/scattered_pages.js';
 import {renderScatteredPages} from '../src/station/story/scattered_pages_ui.js';
 function store(){const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}}
@@ -62,4 +62,17 @@ test('two normal sessions preserve distinct completed archive captures',()=>{
  one.capture(state('one','hail'));two.capture(state('two','watch'));
  assert.equal(createScatteredPages(storage).view(null).runs.length,2);
  assert.equal(one.view(null).runs.length,2);
+});
+
+test('actual production Erina message body is visible only after reading; placeholder migration preserves real witness text',()=>{
+ const s=state('repair','watch'),a=createScatteredPages(store());
+ s.msgs.push({id:'erina_where',read:true});a.capture(s);
+ assert.match(selectArchive(a.view(null)).pages.find(p=>p.id==='reply').text,/I received and read/);
+ s.msgs=[];const story=createStory(s);story.receive('erina_where');const erina=story.S.msgs.find(m=>m.id==='erina_where');
+ assert.equal(typeof erina.body,'string');assert.equal(observedPages(story.S).some(p=>p.id==='reply'),false);
+ erina.read=true;a.capture(story.S);
+ const reply=selectArchive(a.view(null)).pages.find(p=>p.id==='reply');
+ assert.equal(reply.records[0].text,erina.body);assert.match(reply.records[0].text,/waiting for you at the station/);
+ erina.body='A hypothetical replacement';a.capture(story.S);
+ assert.equal(selectArchive(a.view(null)).pages.find(p=>p.id==='reply').text,reply.records[0].text);
 });

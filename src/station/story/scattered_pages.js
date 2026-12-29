@@ -2,6 +2,7 @@
 // It never alters objectives, routes, clocks, inventory, or checkpoints.
 export const SCATTERED_KEY='drifter.scattered-pages.v1';
 const VERSION=1, LIMIT=24;
+const REPLY_PLACEHOLDER='I received and read a reply over the local network.';
 const F=(s,k)=>!!s?.flags?.[k], note=(s,k)=>s?.notes?.find(n=>n?.id===k), msg=(s,k)=>s?.msgs?.find(m=>m?.id===k&&m?.read);
 const text=(v,max=900)=>typeof v==='string'?v.slice(0,max):'';
 const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,96}$/.test(v);
@@ -23,7 +24,7 @@ const rows=[
  ['lost','Out of sight','City avenue',219,574,-5,s=>F(s,'encounter')&&hasNote(s,'figure'),s=>noteText(s,'figure')],
  ['line','The tree line','Wooded approach',161,878,6,s=>F(s,'treeLine')||hasNote(s,'husk-tree-line'),s=>noteText(s,'husk-tree-line','I lost the pack near the trees. I kept running.')],
  ['call','The city report','Control room',865,880,-5,s=>F(s,'cityCall'),()=> 'I reported the city to WNCORE.'],
- ['reply','The local reply','Local channel',1156,867,5,s=>!!msg(s,'erina_where'),s=>text(msg(s,'erina_where')?.text)||'I received and read a reply over the local network.'],
+ ['reply','The local reply','Local channel',1156,867,5,s=>!!msg(s,'erina_where'),s=>text(msg(s,'erina_where')?.body)||text(msg(s,'erina_where')?.text)||REPLY_PLACEHOLDER],
  ['radio','Two knocks','Control room',1450,882,-4,s=>F(s,'receiverChecked')&&hasNote(s,'local-carrier'),s=>noteText(s,'local-carrier')],
  ['chair','An empty chair','Equipment room',1754,866,5,s=>F(s,'signalTraced')&&hasNote(s,'local-signin'),s=>noteText(s,'local-signin')]
 ];
@@ -59,6 +60,9 @@ function cleanRun(r){
  return {id:r.id,choice,complete:r.complete===true,ending,pages:pages.filter(p=>p.id!=='hail'&&p.id!=='watch'||p.id===choice),stamp:Number.isFinite(r.stamp)?r.stamp:0};
 }
 const runKey=r=>r.id+'_'+r.choice+(r.ending?'_'+r.ending.id:'');
+// A previous release stored a generic placeholder instead of the production
+// message body. Repair that placeholder only with a genuinely read saved reply.
+const mergePage=(pages,p)=>{const old=pages.get(p.id);if(!old||p.id==='reply'&&old.text===REPLY_PLACEHOLDER&&p.text&&p.text!==REPLY_PLACEHOLDER)pages.set(p.id,p);};
 function legacyId(s){
  // Legacy checkpoints may predate explicit run identity. Deterministic snapshot
  // key keeps repeated reads of one saved checkpoint from creating duplicates.
@@ -89,7 +93,7 @@ export function createScatteredPages(storage){
   for(const r of read(storage)){
    const k=runKey(r),old=merged.get(k);
    if(!old)merged.set(k,r);
-   else{const pages=new Map(old.pages.map(p=>[p.id,p]));for(const p of r.pages)if(!pages.has(p.id))pages.set(p.id,p);merged.set(k,{...old,complete:old.complete||r.complete,ending:old.ending||r.ending,pages:[...pages.values()],stamp:Math.max(old.stamp,r.stamp)});}
+   else{const pages=new Map(old.pages.map(p=>[p.id,p]));for(const p of r.pages)mergePage(pages,p);merged.set(k,{...old,complete:old.complete||r.complete,ending:old.ending||r.ending,pages:[...pages.values()],stamp:Math.max(old.stamp,r.stamp)});}
   }
   runs=[...merged.values()];
  }
@@ -103,7 +107,7 @@ export function createScatteredPages(storage){
   const key=runKey(r),at=runs.findIndex(p=>runKey(p)===key);
   if(at>=0){
    const prev=runs[at],pages=new Map(prev.pages.map(p=>[p.id,p]));
-   for(const p of r.pages)if(!pages.has(p.id))pages.set(p.id,p);
+   for(const p of r.pages)mergePage(pages,p);
    runs[at]={...r,complete:prev.complete||r.complete,ending:r.ending||prev.ending,pages:[...pages.values()],stamp:Math.max(prev.stamp,r.stamp)};
   } else{
    if(r.choice!=='none')runs=runs.filter(p=>p.id!==r.id||p.choice!=='none'||p.complete||p.ending);
