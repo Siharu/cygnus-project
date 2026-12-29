@@ -21,7 +21,6 @@ export function fieldHelpCandidate({eligible=false,flags={},tools={},vit,ex,guid
  if(touch&&(tools.log||tools.assignments)&&!(tools.log?flags.logbookOpened:flags.assignmentBriefOpened)&&!has(tools.log?'log-menu':'assignment-menu'))return offer(tools.log?'log-menu':'assignment-menu',tools.log?'Logbook':'Assignment',receiverLogPath({touch:true,assignment:!tools.log})+(tools.log?' to read your findings.':' to read your instructions.'));
  if(!has('status'))return offer('status','Pocket receiver',touch?'Time, weather and radio signal. Tap RX for details.':`Time and weather at the top. The five pips are radio signal, not health. Press ${keys.log||'Tab'} to check the receiver.`);
  if(hasFocus&&!has('interact'))return offer('interact','Inspect what is nearby',touch?'Tap the action. ↻ selects another nearby object.':`Press ${keys.act||'E'} to inspect; ${keys.focus||'X'} changes the selected object.`);
- if(touch&&tools.sneak&&!has('dodge'))return offer('dodge','Move quietly','Tap the rolling figure to dodge. Hold it to crouch; release to stand.');
  if(marker&&!has('marker'))return offer('marker','Field marker','The amber arrow points to your next route step. Its distance reads in metres.');
  if(tools.compass&&!has('compass'))return offer('compass','Wayfinder',touch?'Tap the compass to choose your own destination.':'Select the compass or press '+(keys.compass||'N')+' to choose a destination.');
  if(tools.bag&&!has('bag'))return offer('bag','Field bag',(touch?'Menu → Bag':'Press '+(keys.bag||'B'))+' to check supplies and select food or water.');
