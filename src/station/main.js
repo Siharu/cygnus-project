@@ -36,7 +36,7 @@ import {CAVE_LAYOUT,CAVE_FUNGI,caveRouteToExit,moveCavePlayer,caveCanStand,canWi
 import {caveFloorHeight} from './cave_terrain.js';
 import {caveRevealFrame,caveRevealWeight,caveCinematicPose,canRevealCavern,CAVE_REVEAL_DURATION} from './cave_camera.js';
 import {isCityInterior,CITY_INTERIOR_DOORS,cityInteriorDoor,cityInteriorRestore} from './city_interiors.js';
-import { createInteractionFocus } from './interaction_focus.js';
+import { createInteractionFocus,roomObjectiveProp } from './interaction_focus.js';
 import { createEmissionMap } from '../env/emission.js';
 import {createSpriteShadows} from './sprite_shadows.js';
 import { A } from './assets.js';
@@ -92,7 +92,7 @@ import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
 import { buildArrivalSet } from './arrival_set.js';
 import { codeMatches, keyLabel } from './story/controls.js';
-import { DODGE_SVG } from './story/field_manual.js';
+import { DODGE_SVG,CROUCH_SVG } from './story/field_manual.js';
 import { picture } from './morning_art.js';
 import { poseAt, poseTexture, interactionPoseRig } from './drifter_poses.js';
 import { samplePickup, crateRimContact, heldPropPosition, legacyPickupGrip, pickupStanceCandidates } from './pickup_presentation.js';
@@ -100,7 +100,7 @@ import {observationContact,actualContact,projectContact,socketWorld,approachCont
 import { canRainGlance, rainGlanceCue } from './rain_onset.js';
 import { createPlayerSprites } from './player_sprites.js';
 import { createDrifterB8, b8Geometry } from './drifter_b8.js';
-import { canOfferGreeting, GREETING_SECONDS, shuPickupReaction } from './companion_affection.js';
+import { canOfferGreeting, GREETING_SECONDS, shuPickupReaction, updateCompanionVoice } from './companion_affection.js';
 import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
@@ -1326,9 +1326,11 @@ function act(approached=false){if(st!=1||busy||G.open||approach||isFainted()||op
  const blocked=G.block(near);if(blocked){toast(blocked);return}if(approached!==true&&IN===9&&BQ&&(near.cliffRopeCoil||near.t==='tool'&&near.propId||near.t==='pry'&&(hasCrowbar()||G.story.S.flags['pry:'+near.pryId]))&&pickupApproach(near))return;if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.inDeveloperSandbox()}))G.mark();if(near.barrierSide||IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'||near.kind==='relay'||near.kind==='map'))lookAtInteraction(near);if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}const inspected=near;if(G.inspect(inspected)){if(inspected.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){const actualRidge=MAP===0&&IN<0&&near.to===3;if(actualRidge&&ridgeRoadBlocked(G.story.S,MAP,near.to,G.inDeveloperSandbox())){toast('I should inspect the blocked east road first. This is a survey, after all.');return;}travel(near.to,actualRidge);return}if(near.t=='d'){go(0,true);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)});return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)})}
+// A stable scene capability, not transient stamina/cooldown/readiness.
+const sceneAllowsRoll=()=>developerCombat()||canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)});
 function tryRoll(){
  if(isFainted()||isPlayerStaggered(P,clock))return false;
- if(st!=1||open||G?.open||busy||!(developerCombat()||canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)})))return false;
+ if(st!=1||open||G?.open||busy||!sceneAllowsRoll())return false;
  const cfg=syncMeleeProfile();
  if(!PSPR.has('rolling')||clock<P.rollUntil+cfg.rollCooldown)return false;
  if(MELEE.stamina<cfg.rollCost){breathCue();return false;}
@@ -1395,12 +1397,11 @@ const touchInput=installTouch({surface:ren.domElement,playing:()=>st===1&&!busy&
 if(TOUCH){
  const button=document.createElement('button');
  button.type='button';button.id='touch-dodge';button.className='touch-dodge';button.hidden=true;
- button.setAttribute('aria-label','Dodge: tap to roll, hold to crouch');
- button.innerHTML=DODGE_SVG;button.title='Tap to roll · hold to crouch';
+ button.innerHTML=DODGE_SVG+CROUCH_SVG+'<span class="crouch-hold-label" aria-hidden="true">HOLD</span>';
  document.body.appendChild(button);
  // Defer first sync until the world has initialized; the button wakes only
  // in normal movement and never covers a menu or loading screen.
- dodgeButton=installDodgeButton({button,controller:crouchDodge,ready:()=>!!G&&crouchWorldReady()&&!document.body.classList.contains('dock-open')});
+ dodgeButton=installDodgeButton({button,controller:crouchDodge,ready:()=>!!G&&crouchWorldReady()&&!document.body.classList.contains('dock-open'),rollAvailable:sceneAllowsRoll});
 }
 addEventListener('pagehide',()=>{crouchDodge.cancel();dodgeButton?.cancel();});
 
@@ -1501,7 +1502,7 @@ function updateDrifterLight(){
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
  publishReceiverLight(lampSum,[1,.65,.35],1);
 }
-function go(to,testExteriorDoor=false){if(busy)return;crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
+function go(to,testExteriorDoor=false){if(busy)return;clearWorldFocus();crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if(IN<0||to<0)sfx('rustyDoor',.63);busy=true;fd.style.opacity=1;setTimeout(()=>{
  const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);
@@ -1511,11 +1512,11 @@ function go(to,testExteriorDoor=false){if(busy)return;crouchDodge.cancel();ENEMI
  updateDrifterLight();
  P.vx=P.vz=0;sc.background.set(out?FOG:0x05070a);sc.fog.color.set(out?FOG:0x05070a);
  ff.visible=out;for(const m of MIST)m.s.visible=out;for(const q of SHAFT)q.s.visible=out;
- fd.style.opacity=0;setTimeout(()=>busy=false,350)},380)}
+ fd.style.opacity=0;setTimeout(()=>{clearWorldFocus();busy=false},350)},380)}
 window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
-async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
+async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;clearWorldFocus();crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
  if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
    G.story.flag('knocked');G.mark();
    sfx('cottageKnock',.84);
@@ -1554,7 +1555,7 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
  ff.visible=!inn&&!armyRoom;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
  if(armyRoom||underCity)G.mark();
- fd.style.opacity=0;setTimeout(()=>busy=false,350)}
+ fd.style.opacity=0;setTimeout(()=>{clearWorldFocus();busy=false},350)}
 window.__goB=goB;
 function enterCityUnderground(fall){
  if(MAP!==2||IN>=0||busy||open||G.open||G.pursuit())return;
@@ -1945,6 +1946,9 @@ function climbing(dt){const dir=open||G.open||busy?0:(keyDown('down')?1:0)-(keyD
 const BIAS=1.6/.816;
 const _h={},setH=(id,h)=>{if(_h[id]!==h){_h[id]=h;$(id).innerHTML=h}},setT=(id,h)=>{if(_h['t'+id]!==h){_h['t'+id]=h;$(id).textContent=h}};
 const focusScene=()=>MAP+':'+IN+':'+(BQ||'');
+// Clear both the selection and visible prompt at room fade boundaries.
+// A slow frame must not leave the previous floor's prompt actionable.
+function clearWorldFocus(){near=null;interactionFocus.clear();setPr('');focusMark.hidden=true;}
 const capturePrompt=()=>({target:near,scene:focusScene()});
 function choosePromptTarget(captured){
  if(!captured||captured.scene!==focusScene()||!captured.target||st!==1||!G||busy||open||G.open||approach||isFainted()||caveShot>=0||(MAP===3&&CLIFF?.climb))return false;
@@ -2047,7 +2051,12 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  }
  if(shouldFallInCity(P,G.story.S.flags,{map:MAP,room:IN,blocked:busy||!!open||G.open||isFainted(),pursuit:G.pursuit()})){enterCityUnderground(true);return;}
  const fleeing=G.pursuit(),objects=IN>=0?IOB:MAP?(MAP==1?FOB:MAP===SECRET_MAP?[...SECRET_AREA.objects,...(SECRET_RUNTIME?.objects||[]),...(secretRewardVisible()?[secretRewardObject]:[])]:zone(MAP).objects):OB;
- const focus=interactionFocus.update(objects,P,{scene:focusScene(),eligible:q=>barrierInspectionEligible(q,P,col)&&(!fleeing||q.t==='f')&&(!q.hiddenPassage||Math.hypot(P.x-q.x,P.z-q.z)<SECRET_ENTRY_RANGE)&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
+ // Cottage spawn overlaps the range of its exit and the explicit kitchen
+ // table objective. Offer the known clue first; X can still select the exit.
+ // Do not bias discovery elsewhere or when the assignment is not displayed.
+ const roomTarget=MAP===0&&IN===9&&BQ==='cottage'&&!busy&&!open&&!G.open?G.objective()?.target:null;
+ const preferred=roomObjectiveProp(roomTarget,objects,{map:MAP,room:IN,building:BQ});
+ const focus=interactionFocus.update(objects,P,{scene:focusScene(),preferred,eligible:q=>barrierInspectionEligible(q,P,col)&&(!fleeing||q.t==='f')&&(!q.hiddenPassage||Math.hypot(P.x-q.x,P.z-q.z)<SECRET_ENTRY_RANGE)&&inQuarters(q.quarters,P.x-IX,P.z-IZ)});
  near=focus.target;let bd=Math.min(3,focus.distance);
  if(!busy&&!open&&!G.open)proficiency.travel(dt,IN<0&&ENV.exposure.wetFall>.15&&Math.hypot(P.vx,P.vz)>.5);
  if(!open && !approach && MAP===0 && !focus.manual){
@@ -2458,7 +2467,7 @@ function anim(dt,t){
  const viewRect={cx:cp.x,cz:cp.z,hw:VH*asp0,hh:VH};
  let dbgText='';
  for(const p of PALS){const C=p.get();if(!C)continue;
-  if(!palHere(p)||hang){if(C.hide)C.hide();continue}
+  if(!palHere(p)||hang){p.voiceState={};if(C.hide)C.hide();continue}
   // at the base a companion idles round its own spot; recruited, it tracks the player through every map and room
   const run=p.with&&!!P.sprinting,ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
    :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
@@ -2537,11 +2546,16 @@ function anim(dt,t){
   if(motion?.pet===p.n&&motion.action==='pet'){ctx.petContact=true;ctx.petAge=clock-motion.start;}
   if(motion?.action==='greeting'&&motion.pet===p.n&&b8Meta?.companion===p.n)ctx.greeting={active:true,composited:true};
   const range=Math.hypot(C.state.x-P.x,C.state.z-P.z);
-  const voice=ctx.greeting?p.n+'_greeting':ctx.petContact&&p.n==='Shu'?'Shu_soft_reply':
-    ctx.pinned&&ctx.scene==='greet'&&p.n==='Bimo'?'Bimo_shed_whimper':
-    ctx.pinned&&ctx.scene==='watch'&&p.n==='Shu'?'Shu_hiding':null;
-  if(!voice)p.lastVoice=null;
-  else if(voice!==p.lastVoice&&range<7&&aud.calls?.(voice,range,6))p.lastVoice=voice;
+  // A stable pen event survives pet/paired scene overrides. First lift
+  // audio starts at physical support, not at the choice or speculative reach.
+  const penVoice=ctx.pinned&&BQ==='shed'&&p.n==='Bimo'?'Bimo_shed_whimper':
+    ctx.pinned&&BQ==='depot'&&p.n==='Shu'?'Shu_hiding':null;
+  const voiceAction=ctx.greeting?'greeting':ctx.petContact?'pet':
+    p.n==='Shu'&&ctx.pairContact?'lift':null;
+  const voiceReady=voiceAction!=='lift'||ctx.pairContact.airborne;
+  updateCompanionVoice(p.voiceState??={},p.n,{pen:penVoice,action:voiceAction,
+    token:voiceAction?motion:null,range:voiceReady?range:Infinity},
+    !muted?aud.calls:null);
 
   // Normal outdoor sprite play only. Story actions, pets and greetings take priority.
   const free=p.with&&outd&&!view&&st===1&&!busy&&!open&&!G.open&&!CINE&&!isFainted()&&
@@ -2719,6 +2733,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   const hb=$('help-btn');if(hb&&!TOUCH){const k=hb.querySelector('kbd');if(k)k.textContent=keyLabel(t.keys?.help||'KeyH')}
   _h.tpr=null;
  },
+ animalCall:(key,gain,pan)=>muted||!!aud.calls?.(key,0,4,{gain,pan}),
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>{const set=buildArrivalSet({T,ground,outerGround:OUTER,images:IM,buildings:BLD,scenery:SPR,depot:depotMesh,cottage:cottageMesh,barrierRaised:CHK?.isUp()??true});return relayPower?.decorateArrival(set)??set;}},()=>{CINE=null;done()});return CINE.skip},
  async restore(save){clearPickupVisual();crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);

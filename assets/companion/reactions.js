@@ -5,19 +5,42 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 
+const urgentVoice = key => key==='Bimo_warning'||key==='Shu-Hiss'||key==='Shu-Yowl';
 export function companionAudio(ac,out){
- const clips=new Map(),last=new Map();
+ const clips=new Map(),last=new Map(),active=new Map();
  for(const key of ['Shu-Hiss','Shu-Yowl','Shu_greeting','Shu_hiding','Shu_soft_reply','Bimo_greeting','Bimo_warning','Bimo_shed_whimper']){
   fetch(url(key+'.wav')).then(r=>r.arrayBuffer()).then(a=>ac.decodeAudioData(a)).then(b=>clips.set(key,b)).catch(()=>{});
  }
- return (key,d=0,gap=2)=>{
+ // One voice per animal. Different alarm and social clips otherwise layer
+ // on top of each other when a player immediately pets or greets the animal.
+ // An alarm may interrupt social sounds; social sounds must not mask danger.
+ return (key,d=0,gap=2,spatial={})=>{
   const b=clips.get(key);
   if(!b||ac.state!=='running'||d>15)return false;
   if(ac.currentTime-(last.get(key)??-Infinity)<gap)return true;
+  const animal=key.startsWith('Bimo')?'Bimo':'Shu',urgent=urgentVoice(key);
+  const playing=active.get(animal);
+  if(playing&&playing.until>ac.currentTime){
+   if(!urgent||playing.urgent)return true;
+   playing.stop();
+  }
   last.set(key,ac.currentTime);
   const s=ac.createBufferSource(),gain=ac.createGain();
-  s.buffer=b;gain.gain.value=.67/(1+.14*Math.max(0,d-2));
-  s.connect(gain);gain.connect(out);s.start();return true;
+  const pan=spatial.pan==null?null:ac.createStereoPanner?.();
+  const level=Number.isFinite(spatial.gain)?clamp(spatial.gain):1;
+  const entry={until:ac.currentTime+b.duration,urgent};
+  let cleared=false;
+  const clear=()=>{
+   if(cleared)return;cleared=true;
+   if(active.get(animal)===entry)active.delete(animal);
+   s.disconnect();gain.disconnect();pan?.disconnect();
+  };
+  entry.stop=()=>{try{s.stop();}catch{}clear();};
+  s.onended=clear;
+  s.buffer=b;gain.gain.value=level*.67/(1+.14*Math.max(0,d-2));
+  s.connect(gain);
+  if(pan){pan.pan.value=Math.max(-1,Math.min(1,spatial.pan));gain.connect(pan);pan.connect(out);}else gain.connect(out);
+  active.set(animal,entry);s.start();return true;
  };
 }
 

@@ -35,8 +35,8 @@ export function createCrouchDodge({ready, onCrouch, onRoll,
 
 // This button owns its pointer; it cannot trigger a world tap or swipe.
 // Keyboard/assistive activation has the same one-roll fallback.
-export function installDodgeButton({button,controller,ready}){
- let pointer=null;
+export function installDodgeButton({button,controller,ready,rollAvailable=()=>true}){
+ let pointer=null,mode=null;
  const releaseCapture=id=>{try{if(button.hasPointerCapture?.(id))button.releasePointerCapture(id);}catch{}};
  function down(e){
   if(e.button!==0||pointer!==null)return;
@@ -75,6 +75,15 @@ export function installDodgeButton({button,controller,ready}){
  function sync(){
   const enabled=ready();
   button.hidden=!enabled;
+  // Use the exact world roll gate, without changing the gesture or adding
+  // cooldown flicker. Crouch remains available in otherwise safe rooms.
+  const nextMode=enabled&&rollAvailable();
+  if(mode!==nextMode){
+   mode=nextMode;
+   button.setAttribute('data-roll-available',String(mode));
+   button.setAttribute('aria-label',mode?'Dodge: tap to roll, hold to crouch':'Crouch: hold to crouch; rolling unavailable here');
+   button.title=mode?'Tap to roll · hold to crouch':'Hold to crouch · rolling unavailable here';
+  }
   if(!enabled||(pointer!==null&&controller.token!=='pointer:'+pointer))cancel();
   button.setAttribute('aria-pressed',String(controller.held));
  }

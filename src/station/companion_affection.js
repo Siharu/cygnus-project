@@ -49,3 +49,25 @@ export const SHU_BELLY_ANCHORS=Object.freeze({
  r3f1:[.51,26],r3f2:[.51,27],r3f3:[.51,27],r3f4:[.51,27],r3f5:[.51,26],
  r6f1:[.51,27],r6f2:[.51,27],r6f3:[.51,27],r6f4:[.50,27],r6f5:[.51,21]
 });
+
+// Scene voice and action voice are separate events. A pet/lift invitation should
+// not cause the pen's arrival whimper/hiding cue to play again as it finishes.
+// The caller resets this transient state when the actor is no longer present.
+export function updateCompanionVoice(state,animal,{pen=null,action=null,token=null,range=Infinity}={},play){
+ if(state.pen!==pen){state.pen=pen;state.penPlayed=false;}
+ if(state.action!==action||state.token!==token){
+  state.action=action;state.token=token;state.actionPlayed=false;
+ }
+ const cue=action==='greeting'||action==='pet'&&animal==='Bimo'?animal+'_greeting':
+  animal==='Shu'&&(action==='pet'||action==='lift')?'Shu_soft_reply':null;
+ if(action){
+  if(cue&&!state.actionPlayed&&range<7&&play?.(cue,range,6)){
+   state.actionPlayed=true;
+   // A completed affection cue itself acknowledges the animal, so do not
+   // emit a stale introductory pen voice immediately afterwards.
+   if(pen)state.penPlayed=true;
+  }
+  return;
+ }
+ if(pen&&!state.penPlayed&&range<7&&play?.(pen,range,6))state.penPlayed=true;
+}

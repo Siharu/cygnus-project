@@ -63,3 +63,25 @@ test('native synthesized touch detail-zero clicks cannot roll twice or turn a ho
  button.send('click',{detail:0,pointerType:''});assert.equal(f.rolls,2);
  ui.destroy();
 });
+
+test('scene-aware mobile mode advertises only hold in safe areas, then rolls when legal without changing gesture rules',async()=>{
+ const {canRollInScene}=await import('../src/station/combat_melee.js');
+ let scene={map:0,indoors:false},crouching=[],rolls=0,now=0,enabled=true,timers=new Map(),seq=0;
+ const legal=()=>canRollInScene(scene);
+ const controller=createCrouchDodge({ready:()=>enabled,onCrouch:v=>crouching.push(v),onRoll:()=>{if(!legal())return false;rolls++;return true;},now:()=>now,after:fn=>{timers.set(++seq,fn);return seq},cancelTimer:id=>timers.delete(id)});
+ const button=new Button,ui=installDodgeButton({button,controller,ready:()=>enabled,rollAvailable:legal});
+ const ev={button:0,pointerId:2,pointerType:'touch'};
+ assert.equal(button.attrs['data-roll-available'],'false');
+ assert.match(button.attrs['aria-label'],/hold to crouch.*rolling unavailable/);assert.match(button.title,/rolling unavailable/);
+ button.send('pointerdown',ev);now+=40;button.send('pointerup',ev);assert.equal(rolls,0);
+ button.send('pointerdown',ev);now+=200;controller.sync();ui.sync();assert.equal(button.attrs['aria-pressed'],'true');
+ button.send('pointerup',ev);assert.deepEqual(crouching,[true,false]);assert.equal(rolls,0);
+ scene={map:3,rope:false};ui.sync();
+ assert.equal(button.attrs['data-roll-available'],'true');assert.match(button.attrs['aria-label'],/tap to roll/);
+ button.send('pointerdown',ev);now+=40;button.send('pointerup',ev);assert.equal(rolls,1);
+ scene={map:2,cityAllowed:true,pursuit:true};ui.sync();assert.equal(button.attrs['data-roll-available'],'false');
+ scene={map:2,cityAllowed:true,pursuit:false};ui.sync();assert.equal(button.attrs['data-roll-available'],'true');
+ scene={map:2,cityAllowed:true,indoors:true};ui.sync();assert.equal(button.attrs['data-roll-available'],'false');
+ enabled=false;ui.sync();assert.equal(button.hidden,true);
+ ui.destroy();
+});

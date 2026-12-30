@@ -1047,13 +1047,20 @@ export function createGame(api) {
   let callT = 3;
   function calling(dt, a) {
     callT -= dt;
-    if (callT > 0 || a.open || a.map !== 0) return;
+    // Indoors the native actor owns the reaction voice. Running this periodic
+    // exterior clue in its pen as well doubled the synth call and sample.
+    if (callT > 0 || a.open || a.map !== 0 || a.room>=0) return;
     callT = 4 + Math.random() * 3;
     const n = 'OP-04' in S().done ? 'Shu' : 'Bimo', pen = PENS[n], au = api.audioCtx('sfx');
     if (!au || !shutIn(S(), n) || !(n === 'Bimo' ? (S().flags.chapterOne ? S().flags.barking : 'OP-03' in S().done) : (S().flags.chapterOne ? S().flags.bimoScoutDemo : 'OP-05' in S().done))) return;
     const {gain:near,pan}=animalCallProximity(a,pen);
     if (!near) return;
     const { ac, out } = au, bark = pen.noise === 'bark';
+    if(ac.state!=='running')return;
+    // The existing story explicitly hears a bark; do not substitute the
+    // shed WHIMPER sample for that clue. Use the actual hiding meow when
+    // available; a synth fallback remains for failed/undecoded clips.
+    if(!bark&&api.animalCall?.('Shu_hiding',near,pan))return;
     (bark ? [0, .22] : [0]).forEach(at => {
       const t = ac.currentTime + at, len = bark ? .14 : .7, o = ac.createOscillator(), fl = ac.createBiquadFilter(), v = ac.createGain();
       o.type = 'sawtooth'; fl.type = 'bandpass'; fl.Q.value = bark ? 2 : 5; fl.frequency.value = bark ? 800 : 1300;

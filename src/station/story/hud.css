@@ -758,6 +758,11 @@ body.touch-hud .touch-dodge{
  color:#f2dfb5;width:50px;height:50px;display:grid;place-items:center;filter:drop-shadow(0 1px 1px #000);
 }
 body.touch-hud .touch-dodge svg{display:block;width:36px;height:36px}
+body.touch-hud .touch-dodge .crouch-glyph,body.touch-hud .touch-dodge .crouch-hold-label{display:none}
+body.touch-hud .touch-dodge[data-roll-available=false]{grid-template-rows:29px 9px;align-content:center;gap:0}
+body.touch-hud .touch-dodge[data-roll-available=false] .dodge-glyph{display:none}
+body.touch-hud .touch-dodge[data-roll-available=false] .crouch-glyph{display:block;width:29px;height:29px}
+body.touch-hud .touch-dodge[data-roll-available=false] .crouch-hold-label{display:block;font:9px/1 Silk,monospace;text-shadow:var(--hud-shadow)}
 body.touch-hud .touch-dodge[aria-pressed=true]{color:#fff3cf;border-color:#f3ce91;background:#b28a401c!important}
 body.touch-hud .touch-dodge[hidden]{display:none!important}
 #h-note button,#wp-mark span,#wp-mark small{

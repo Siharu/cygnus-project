@@ -7,6 +7,9 @@ import { DEFAULT_KEYS } from './core.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 export const DODGE_SVG='<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" class="dodge-glyph"><path stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" d="M7 27a14 14 0 0 1 15-20m0 0-5-2m5 2-2 5M8 29h5m-2 5h13m6-5h4M12 22l6-7 7 2 5 8-4 3-6-5-4 4-4-5Z"/><circle cx="28" cy="13" r="3" fill="currentColor" stroke="none"/><path d="M6 18H2m5 4H4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+// The low crouched silhouette is displayed only where a roll cannot be used.
+export const CROUCH_SVG='<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" class="crouch-glyph"><path stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" d="m12 29 4-9 10 1 4 7-6 2-5-5-3 4-5 3m7-13-3-3-7 3M5 34h30M7 6v9m-3-3 3 3 3-3"/><circle cx="28" cy="13" r="4" fill="currentColor"/></svg>';
+
 
 const plates=new Set(['move','interact','receiver','roll','crouch','marker','book','exposure','reserves','chart','bag']);
 export function fieldDiagram(id){

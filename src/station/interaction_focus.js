@@ -4,6 +4,13 @@
 const RANGE=3, HYSTERESIS=.18, RELEASE_DISTANCE=.85;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const empty=()=>({target:null,count:0,index:0,distance:Infinity,manual:false});
+// A named, already displayed room objective may win automatic focus from
+// the ordinary eligible candidates. An exact scene match prevents a similarly
+// named object in a different building, or an exterior waypoint, becoming a hint.
+export function roomObjectiveProp(target,objects,{map,room,building}={}){
+ if(!target?.prop||target.map!==map||target.room!==room||target.building!==building)return null;
+ return objects.find(q=>q?.n===target.prop)||null;
+}
 export function createInteractionFocus(){
  let context=null,current=null,manual=null,manualAt=null,entries=[],last=empty(),position={x:0,z:0};
  function result(entry){
@@ -12,7 +19,7 @@ export function createInteractionFocus(){
   return last;
  }
  function clear(){context=null;current=manual=manualAt=null;entries=[];last=empty();return last;}
- function update(objects,player,{scene='',eligible=()=>true,range=RANGE}={}){
+ function update(objects,player,{scene='',eligible=()=>true,range=RANGE,preferred=null}={}){
   if(scene!==context){clear();context=scene;}
   position={x:player.x,z:player.z};
   if(manualAt&&dist(position,manualAt)>RELEASE_DISTANCE){manual=manualAt=null;}
@@ -29,6 +36,10 @@ export function createInteractionFocus(){
   if(!entries.length){manual=manualAt=null;return result(null);}
   entries.sort((a,b)=>a.score-b.score||a.d-b.d||a.i-b.i);
   if(manual){const pinned=entries.find(e=>e.q===manual);if(pinned)return result(pinned);manual=manualAt=null;}
+  // Never extend reach or bypass eligibility. Explicit X/tap-next/captured
+  // selection wins above; without a pin, focus the displayed objective.
+  const wanted=preferred&&entries.find(e=>e.q===preferred);
+  if(wanted)return result(wanted);
   const best=entries[0],previous=entries.find(e=>e.q===current);
   return result(previous&&previous.score<=best.score+HYSTERESIS?previous:best);
  }
