@@ -803,7 +803,7 @@ body.touch-hud.dock-open #nav-hud{visibility:hidden}
 /* A dedicated illustrated field guide, not another note pinned across live
    gameplay. The book-like overlay is a management screen and pauses input. */
 #sui.s-manual{width:min(820px,calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
- max-height:min(92dvh,780px);background:#202924f7;border:1px solid #a89168;border-radius:3px;box-shadow:0 7px 28px #061013b0;
+ max-height:min(92dvh,780px);background:#11191e;border:1px solid #c4c9c64d;border-radius:5px;box-shadow:inset 0 1px #ffffff25,0 7px 28px #06101375;
  font:calc(15px * var(--text,1))/1.3 Pix,monospace;color:#f0e5c9;isolation:isolate;z-index:12
 }
 #sui.s-manual header{flex:none;display:flex;justify-content:space-between;align-items:center;margin:0;padding:5px 14px;border-bottom:1px solid #a68c5a80;background:transparent;color:#f0dfbb;min-height:44px}
@@ -811,18 +811,16 @@ body.touch-hud.dock-open #nav-hud{visibility:hidden}
 #sui.s-manual header button{min-width:44px;min-height:44px;background:none;border:0;color:#f1d39e;font:24px/1 Pix,monospace}
 #sui.s-manual main.field-manual{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 16px 16px;overscroll-behavior:contain;touch-action:pan-y;background:transparent}
 .manual-intro{margin:0 0 13px}
-.manual-intro small{color:#b9b091;font:calc(11px * var(--text,1))/1.1 Silk,monospace}
+.manual-intro small{color:#e3d9bf;font:calc(11px * var(--text,1))/1.1 Silk,monospace}
 #sui.s-manual .manual-intro p{margin:4px 0;font:inherit;color:#d6cdb2}
 #sui.s-manual .manual-intro p:first-of-type{color:#f1e4bd;font:calc(19px * var(--text,1))/1.15 Pix,monospace}
 .manual-lessons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
-.manual-lesson{display:grid;grid-template-columns:minmax(70px,32%) 1fr;gap:10px;align-items:start;min-width:0;padding:8px 0;border-top:1px solid #a68c5a55}
+.manual-lesson{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start;min-width:0;padding:8px 0;border-top:1px solid #a68c5a55}
 .manual-lesson>div{min-width:0}
 .manual-lesson h3{margin:0 0 4px!important;font:calc(16px * var(--text,1))/1.15 Pix,monospace;color:#eed4a8}
 .manual-key{display:block;margin:0 0 5px;color:#badacc;font:calc(13px * var(--text,1))/1.25 Pix,monospace;overflow-wrap:anywhere}
 #sui.s-manual .manual-lesson p{margin:0;font:inherit;color:#e3ddcb;overflow-wrap:anywhere}
-.field-diagram{display:block;width:100%;height:auto;color:#dac7a0;padding:3px;aspect-ratio:128/80;box-sizing:border-box;background:#43564a26;border:1px solid #a68c5a55;border-radius:1px}
-.field-diagram .grid{stroke:#829180}.field-diagram .accent{stroke:#eac083}.field-diagram .person{stroke:#c5d6c7}
-.field-diagram .device{stroke:#c7b486;fill:#745c2d22}.field-diagram .screen{fill:#a1ad72;stroke:#d3c897}.field-diagram .screenink{stroke:#273e2e}
+.field-plate{display:block;width:100%;height:auto;aspect-ratio:512/224;object-fit:contain;border-radius:1px;box-shadow:0 2px 6px #0005}
 .manual-reference{border-top:1px solid #a68c5a80;margin-top:13px;padding-top:7px}
 .manual-reference summary{color:#ead1a0;min-height:44px;display:list-item;padding:10px 0;cursor:pointer}
 .manual-reference dl{display:grid;grid-template-columns:minmax(85px,35%) 1fr;gap:9px 8px;margin:0}
@@ -832,7 +830,7 @@ body.touch-hud.dock-open #nav-hud{visibility:hidden}
 @media(max-width:680px){
  .manual-lessons{grid-template-columns:1fr;gap:6px}
  #sui.s-manual main.field-manual{padding:10px 12px 14px}
- .manual-lesson{grid-template-columns:minmax(66px,29%) minmax(0,1fr);gap:10px}
+ .manual-lesson{grid-template-columns:minmax(0,1fr);gap:10px}
 }
 @media(max-height:480px) and (orientation:landscape){#sui.s-manual{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
 body.dock-open.has-field-book #help-btn,body.dock-open.has-field-book.touch-hud #help-btn{
@@ -850,11 +848,27 @@ body.touch-hud.has-field-book:has(#h-status:is(.warning,.expanded)) #nav-hud{
 body.touch-hud #h-status #h-vit .v{flex:1 1 45%;min-width:0}
 /* The open guide has a reading surface. Unlike live HUD text, its critical
    content is not expected to compete with scenery. Override shared panels. */
-#sui.s-manual:not(.s-log):not(.s-map){background:#202924f7;border:1px solid #a89168;border-radius:3px;box-shadow:0 7px 28px #061013b0}
+#sui.s-manual:not(.s-log):not(.s-map){
+ background:#11191e;border:1px solid #c4c9c64d;border-radius:5px;
+ box-shadow:inset 0 1px #ffffff25,0 7px 28px #06101375;
+}
+@supports ((backdrop-filter:blur(6px)) or (-webkit-backdrop-filter:blur(6px))){
+ #sui.s-manual:not(.s-log):not(.s-map){
+  background:linear-gradient(150deg,rgba(17,25,32,.54),rgba(8,13,19,.62));
+  -webkit-backdrop-filter:blur(5px) brightness(.84) saturate(.9);backdrop-filter:blur(5px) brightness(.84) saturate(.9);
+ }
+}
+
 #sui.s-manual main.field-manual{border:0}
 #sui.s-manual main.field-manual .manual-lesson{border:0;border-top:1px solid #a68c5a55}
-#sui.s-manual .manual-lesson h3{font:calc(16px * var(--text,1))/1.15 Pix,monospace;text-transform:none;letter-spacing:0;color:#eed4a8}
-#sui.s-manual .manual-intro p,#sui.s-manual .manual-lesson p{font-family:Pix,monospace;letter-spacing:0}
+#sui.s-manual .manual-lesson h3{font:calc(23px * var(--text,1))/1.15 DrifterInk,cursive;text-transform:none;letter-spacing:0;color:#eed4a8}
+#sui.s-manual .manual-intro p,#sui.s-manual .manual-lesson p{font-family:Pix,monospace;letter-spacing:0;text-shadow:0 1px 2px #0009}
+#sui.s-manual .manual-intro p:first-of-type{font:calc(24px * var(--text,1))/1.15 DrifterInk,cursive}
+#sui.s-manual .manual-key{color:#c6e3dc}
+#sui.s-manual .manual-lesson p{color:#f2eadb}
+#sui.s-manual header{border-bottom-color:#d7c5a05c}
+#sui.s-manual .manual-lesson{min-height:0}
+
 /* Objective pulse is a fade only, never a brief translated hit box. */
 @keyframes hudIn{from{opacity:.6}to{opacity:1}}
 #h-obj:not(.pulse){animation:none}
