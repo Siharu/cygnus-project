@@ -183,7 +183,7 @@ export async function buildCity(ctx, progress = () => {}) {
   progress(.68, 'Counting windows…'); await frame();
 
   // ---------- fences, walls, the sign: upright planes in the world, so they sort correctly along their length ----------
-  function plane(k, x, z, axis) {                  // centred on (x, z), which is where the middle of its foot goes
+  function plane(k, x, z, axis, keyPrefix = 'city_') { // centred on (x, z), which is where the middle of its foot goes
     const { m, unit, w, h } = dims(k), flip = !!axis && axis !== m.axis, alongX = (m.axis === 'x') !== flip;
     const pos = [], uv = [];
     for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {     // top-left, top-right, bottom-left, bottom-right
@@ -196,7 +196,7 @@ export async function buildCity(ctx, progress = () => {}) {
     g.setIndex([0, 2, 1, 1, 2, 3]);
     const mat = new T.MeshBasicMaterial({ map: tex(k), alphaTest: .4, side: T.DoubleSide, fog: true });
     const s = new T.Mesh(g, mat); s.position.set(OX + x, 0, OZ + z); s.frustumCulled = false;
-    s.userData = { x: OX + x, z: OZ + z, w, h, c: .2, ax: .5, mat, key: 'city_' + k };
+    s.userData = { x: OX + x, z: OZ + z, w, h, c: .2, ax: .5, mat, key: keyPrefix + k };
     sc.add(s); SPR.push(s);
   }
   const length = k => { const { m, unit } = dims(k); return m.run * unit / .7071; };   // of one piece, along its axis
@@ -217,7 +217,7 @@ export async function buildCity(ctx, progress = () => {}) {
       if (occupiedBuildings.some(b => Math.abs(cx-b.x)<b.a/2+(dx?len/2:.35)-.04 && Math.abs(cz-b.z)<b.b/2+(dz?len/2:.35)-.04)) { flush(i); continue; }
       if (start<0) start=i;
       const nudge=(i%2)*.006;
-      plane(k,cx+dz*nudge,cz+dx*nudge,axis);
+      plane(k,cx+dz*nudge,cz+dx*nudge,axis,'city_fence_');
     }
     flush(n);
   }

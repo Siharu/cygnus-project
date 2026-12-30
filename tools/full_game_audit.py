@@ -389,12 +389,57 @@ INTERIOR_PLANS = {
 }
 
 
+MIXED_PLANS = {
+    "verify_m0_ext": [
+        (0, 0.0, 6.0, [
+            ("ext", "m0_station_yard", "ext_m0_station_yard.png", 0.0, 6.0),
+            ("ext", "m0_station_west_depot", "ext_m0_station_west_depot.png", -24.0, -2.0),
+            ("ext", "m0_station_east_cottage_ruin", "ext_m0_station_east_cottage_ruin.png", 19.4, -2.0),
+        ]),
+    ],
+    "verify_m0_int": [
+        (0, 0.0, 6.0, [
+            ("relay", "int_m0_relay0", "int_m0_relay0.png", 0, None),
+            ("relay", "int_m0_relay2", "int_m0_relay2.png", 2, None),
+            ("bld", "int_m0_booth", "int_m0_booth.png", None, "booth"),
+            ("bld", "int_m0_shed", "int_m0_shed.png", None, "shed"),
+            ("bld", "int_m0_depot", "int_m0_depot.png", None, "depot"),
+            ("bld", "int_m0_wtch", "int_m0_wtch.png", None, "wtch"),
+            ("bld", "int_m0_ruin", "int_m0_ruin.png", None, "ruin"),
+        ]),
+    ],
+    "verify_m1_m2": [
+        (1, 1085.0, 0.0, [
+            ("ext", "m1_silvan_east", "ext_m1_silvan_east.png", 1085.0, 0.0),
+        ]),
+        (2, 0.0, 1020.0, [
+            ("ext", "m2_city_central", "ext_m2_city_central.png", 0.0, 1020.0),
+            ("bld", "int_m2_city_underground", "int_m2_city_underground.png", None, "city_underground"),
+        ]),
+    ],
+    "verify_m5_m7": [
+        (5, 4000.0 + road_x_rr(18.0), 4018.0, [
+            ("ext", "m5_wetroad_south", "ext_m5_wetroad_south.png", 4000.0 + road_x_rr(18.0), 4018.0),
+            ("ext", "m5_wetroad_north", "ext_m5_wetroad_north.png", 4000.0 + road_x_rr(-104.0), 3896.0),
+        ]),
+        (7, 6000.0, 6018.0, [
+            ("bld", "int_m7_army_mess", "int_m7_army_mess.png", None, "army_mess"),
+            ("bld", "int_m7_army_stores", "int_m7_army_stores.png", None, "army_stores"),
+        ]),
+    ],
+}
+
+
 def main() -> None:
-    choices = sorted(set(EXTERIOR_PLANS.keys()) | set(INTERIOR_PLANS.keys()))
+    global OUT
+    choices = sorted(set(EXTERIOR_PLANS.keys()) | set(INTERIOR_PLANS.keys()) | set(MIXED_PLANS.keys()))
     parser = argparse.ArgumentParser()
     parser.add_argument("--part", choices=choices, required=True)
+    parser.add_argument("--out", default=str(OUT), help="Output directory for screenshots and JSON")
     args = parser.parse_args()
 
+    OUT = Path(args.out).resolve()
+    OUT.mkdir(parents=True, exist_ok=True)
     out_json = OUT / f"results_{args.part}.json"
     handler = functools.partial(QuietHandler, directory=str(ROOT))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -415,12 +460,25 @@ def main() -> None:
                             capture_spot(page, label, shot, report, out_json, px, pz)
                     with_map_context(browser, base_url, map_id, sx, sz, report, run_spots)
                     flush_report(out_json, report)
-            else:
+            elif args.part in INTERIOR_PLANS:
                 for map_id, sx, sz, rooms in INTERIOR_PLANS[args.part]:
                     def run_rooms(page, _rooms=rooms):
                         for label, shot, r, b in _rooms:
                             enter_and_audit(page, label, shot, report, out_json, relay_room=r, building=b)
                     with_map_context(browser, base_url, map_id, sx, sz, report, run_rooms)
+                    flush_report(out_json, report)
+            else:
+                for map_id, sx, sz, items in MIXED_PLANS[args.part]:
+                    def run_mixed(page, _items=items):
+                        for item in _items:
+                            kind = item[0]
+                            if kind == "ext":
+                                _, label, shot, px, pz = item
+                                capture_spot(page, label, shot, report, out_json, px, pz)
+                            else:
+                                _, label, shot, r, b = item
+                                enter_and_audit(page, label, shot, report, out_json, relay_room=r, building=b)
+                    with_map_context(browser, base_url, map_id, sx, sz, report, run_mixed)
                     flush_report(out_json, report)
             browser.close()
     finally:

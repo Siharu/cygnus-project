@@ -160,7 +160,7 @@ export async function createStationFences({ T, sc, ren, SPR, sol, circ, SH, FP }
   for (let i = SPR.length - 1; i >= 0; i--) {
     const s = SPR[i], u = s.userData || {};
     if (!/^(fol_|rok_)/.test(u.key || '')) continue;
-    if (/^rok_/.test(u.key) && Math.abs(u.x) > 30 && u.z > 11.9 && u.z < 21.5) continue;
+    if (/^rok_/.test(u.key) && Math.abs(u.x) > 30 && u.z > 13.8 && u.z < 20.0) continue;
     const clearance = /tree|sapling|banana/.test(u.key) ? 2.6 : .6 + (u.w || 0) * .25;
     if (fenceDist(u.x, u.z) > clearance) continue;
     sc.remove(s);

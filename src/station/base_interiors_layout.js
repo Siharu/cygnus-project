@@ -95,7 +95,7 @@ export const BASE_INTERIORS={
       ...shell(3,3,'camp',[0,2],[1]),
       prop('ruin_p_rusted_bed',-3.35,-3.15,[.76,1.46],{W:3.25,wash:0xb4b4a0}),
       prop('crate_blanket',-1,-3.15,[.60,.62],{W:1.56,wash:0xc4bdaa}),
-      prop('cabinet_wood_sw_closed',-3.85,.2,[.88,.46],{W:2.10,wash:0xb6bca8}),
+      prop('cabinet_wood_sw_closed',-4.1,3.85,[.88,.46],{W:2.10,wash:0xb6bca8}),
       prop('mess_table',2.18,-1.35,[1.63,.71],{wash:0xb5a890}),
       prop('bench_wood_se',2.18,.90,[1.04,.39],{W:2.15,wash:0xb5a890}),
       {k:'papers_loose',x:-1.7,z:1.5,W:.68,layer:'decal',wash:0xbcb69f},
@@ -103,7 +103,7 @@ export const BASE_INTERIORS={
     io:[
       read(-2.15,-1.1,'Rusted camp bed','Only the iron frame remains. Someone folded a blanket on the crate nearby.'),
       read(2.17,-.15,'Mess table','The rain-swollen boards are rough. Nobody has set a place for a long time.'),
-      read(-2.4,.30,'Empty kit cupboard','The swollen wooden doors no longer close. The hinges have rusted through.'),
+      read(-2.65,3.85,'Empty kit cupboard','The swollen wooden doors no longer close. The hinges have rusted through.'),
     ],
   }),
   // Separate storage hut. Containers line the wall, not the walking
@@ -113,16 +113,16 @@ export const BASE_INTERIORS={
     tint:0xbdbdac,key:[0xb9b79b,.60,1.4,4.3,1.8],acc:[0x84989b,.36,-1.2,2.3,-2.4],
     items:[
       ...shell(2,2,'camp',[],[0]),
-      prop('depot_p_relay_parts',-1.85,-2.05,[.65,.75],{W:2.72,wash:0xa0a698}),
+      prop('depot_p_relay_parts',.35,-2.5,[.65,.75],{W:2.72,wash:0xa0a698}),
       prop('crate_stack',-2.03,.05,[.70,.72],{W:2.18,wash:0xa9a592}),
-      prop('barrel_metal_olive',1.4,-2.12,[.39,.39],{W:1.05,wash:0xa4a797}),
+      prop('barrel_metal_olive',2.35,-1.65,[.39,.39],{W:1.05,wash:0xa4a797}),
       prop('crate_wood_closed',-1.95,1.93,[.78,.60],{W:2.12,wash:0xb7b5a4}),
       {k:'lamp_wall_back_off',x:.1,z:-3.43,y:2.92,W:.56,layer:'wallart',wash:0xb9bcac},
     ],
     io:[
-      read(-.72,-2.05,'Collapsed store shelf','Loose bolts and spent cable. No useful supplies remain.'),
+      read(.35,-1.15,'Collapsed store shelf','Loose bolts and spent cable. No useful supplies remain.'),
       read(-.9,.05,'Waterlogged cases','The insides have turned to grey pulp.'),
-      read(.85,-1.55,'Dry metal drum','It sounds hollow when I tap it.'),
+      read(2.25,-.70,'Dry metal drum','It sounds hollow when I tap it.'),
     ],
   }),
 };

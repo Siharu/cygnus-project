@@ -147,3 +147,57 @@ All 21 interiors had `truncated=False`, `oversize=0`, `0` console errors, and `0
   python3 tools/full_game_audit.py --part interiors_m7_m10
   ```
   (Raw captures and JSON logs are written to untracked `review/full_game_audit/`.)
+
+---
+
+## 5. Fixes Applied & Verified
+
+All targeted High/Medium/Low defects from `#34`–`#37` were fixed by `@collision` (`#38`), `@architecture` (`#39`, `#44`, `#48`), `@terrain` (`#40`), and `@interiors` (`#41`, `#47`), then independently re-captured and visually verified by `@qa` in `review/full_game_audit_after/` (Chrome `1280×720`, SwiftShader WebGL2, `TOD.setHour(14)`, one Chromium instance at a time). Original `review/full_game_audit/` captures remain untouched for before/after comparison.
+
+### Automated Suite & Runtime Health
+- **Full Node test suite (`tests/*.test.mjs`):** **`281 files, 1610 pass, 0 fail`** (up from `1609/1` on first pass after catching and fixing `army_mess` `cabinet_wood_sw_closed` vs `BASE_INTERIOR_ENV` leak `[-4.1, 2.4]` in `tests/base_room_rain.test.mjs`).
+- **Browser QA runtime health:** **`0` console errors, `0` page errors, `0` failed/4xx+ local requests, `0` fatal errors** across all 17 re-captured views (`verify_m0_ext`, `verify_m0_int`, `verify_m1_m2`, `verify_m5_m7`, plus targeted re-captures `verify_wtch` and `verify_cave`).
+- **Protected boundaries:** `fixStencilMask()`, stencil settings, `SAVE_VERSION` (`4`), Chapter 1 progression, and Map `9` were untouched.
+
+### Before / After Diagnostics & Visual Verification
+
+| Area | Shot (`review/full_game_audit_after/`) | Before (`overlap / oversize / pairs`) | After (`overlap / oversize / pairs`) | Visual QA Result |
+| --- | --- | --- | --- | --- |
+| Map 0 — `Station` yard | `ext_m0_station_yard.png` | `2 / 0 / 1` | **`0 / 0 / 0`** (`cand=1268`) | **PASS** — Checkpoint self-overlap (`bld_chk_jersey4` ↔ `bld_chk_farpost3`) eliminated via shared `overlapGroup: 'station-checkpoint'` + tightened `farpost` `rx`; gate remains sealed. |
+| Map 0 — `Station` west | `ext_m0_station_west_depot.png` | `2 / 0 / 1` | **`0 / 0 / 0`** (`cand=1186`) | **PASS** — Boulders shifted to `14.5/16.6/18.8` & road rubble tightened to `14.4..19.4`; footprints clear `z=12.8` & `z=20.6` fences while keeping west barrier sealed (`west bypass: null`). |
+| Map 0 — `Station` east | `ext_m0_station_east_cottage_ruin.png` | `2 / 0 / 1` | **`0 / 0 / 0`** (`cand=1208`) | **PASS** — Same fence clearance & `0` overlaps; `resolveBarrierInspection` verified for both west & east. |
+| Map 0 — `relay0` | `int_m0_relay0.png` | `3 / 0 / 2` | **`0 / 0 / 0`** (`cand=35`) | **PASS** — Wedged `cabinet_wood_sw_closed` removed cleanly; breathing room restored between `desk_radio` and `stairs_up`. Original `interior_layout.js` painted furniture untouched. |
+| Map 0 — `relay2` | `int_m0_relay2.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=42`) | **PASS** — `relay_milk.svg` sits cleanly on top of `briefing_table` beside the shift log and energy drink (floor interaction coords unchanged). |
+| Map 0 — `booth` | `int_m0_booth.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=10`) | **PASS** — Space heater cleanly separated from phone shelf under left window; floor box cleanly separated from drawer unit. |
+| Map 0 — `shed` | `int_m0_shed.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=16`) | **PASS** — Jerrycan rack scaled & shifted cleanly clear of left window pane; Bimo's pen untouched. |
+| Map 0 — `depot` | `int_m0_depot.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=26`) | **PASS** — Red tool chest moved completely clear of personnel doorway; tire rack clears rear window sill and relay parts shelf; Shu's pen untouched. |
+| Map 0 — `wtch` | `int_m0_wtch.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=10`) | **PASS (after QA round-2 move `#47`)** — Initial move `(-4.2, -0.35)` still sat directly behind binocular optic head in 45° isometric view; relocated to `(-1.05, -3.95)` / `(-2.05, -4.15)` under pinned map. Tripod now completely clear. |
+| Map 0 — `ruin` | `int_m0_ruin.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=14`) | **PASS** — Oil drum moved cleanly clear of spawn/exit (`EXIT 1M`); dead tree through bed footboard preserved. |
+| Map 1 — `Silvan` east | `ext_m1_silvan_east.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=1346`) | **PASS (partial canopy note)** — Low bushes within `1.4m` cleared cleanly; tall foreground tree crown (intentionally untouched per canon rules) still partially overlaps left letters of `OLD CROSSING ->` from this camera angle. |
+| Map 2 — `City` central | `ext_m2_city_central.png` | `0 / 2 / 0` | **`0 / 0 / 0`** (`cand=423`) | **PASS** — Fence meshes renamed `city_fence_*`, clearing both `oversize` false positives (`city_p31`, `city_p38`). Note: `PLAYTEST DEBUG` HUD still shows `1 review` from a separate runtime playtest note (not `assetDiagnostics()`). |
+| Map 2 — `city_underground` | `int_m2_city_underground.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=31`) | **PASS (after QA round-2 fix `#48`)** — Initial endpoint-only corner fix left a triangular fin across subdivided edge midpoints; updated `cave_terrain.js` to keep dual-corner cutaway edges flat-trimmed low, blend single corners smoothly, and skip tall `stoneForm` pillars there. Bend is now clean and smooth. |
+| Map 5 — `Wet Road` south & north | `ext_m5_wetroad_south.png`, `ext_m5_wetroad_north.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=164 / 98`) | **PASS (partial horizontal band note)** — Foreground canopy dissolves smoothly (`smoothstep(9., 19., d)`), right bank offset widened (`7.4`), overhanging canopy mood preserved, and sky remains free of floating bushes. A subtle straight horizontal atmospheric band still crosses the lower asphalt near the Drifter's knees in `north` (pre-existing camera-space/fog layer, unrelated to `onRoad` lifting). |
+| Map 7 — `army_mess` | `int_m7_army_mess.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=9`) | **PASS (after leak fix `#44`)** — Moved `cabinet_wood_sw_closed` to `(-4.1, 3.85)` on solid `j=2` left wall panel: clears left window by `1.64m` and clears `BASE_INTERIOR_ENV` leak `[-4.1, 2.4]` by `0.69m`. |
+| Map 7 — `army_stores` | `int_m7_army_stores.png` | `0 / 0 / 0` | **`0 / 0 / 0`** (`cand=5`) | **PASS** — Metal storage rack moved onto solid back wall `(0.35, -2.5)` and drum shifted to `(2.35, -1.65)`; left window completely clear. |
+
+### Follow-Up QA Catches Resolved During This Pass
+1. **`tests/base_room_rain.test.mjs` (`#43` -> `#44`):** `army_mess` wardrobe at `(-4.1, 2.65)` blocked leak `[-4.1, 2.4]`; resolved by shifting south to `(-4.1, 3.85)`.
+2. **`wtch` isometric visual clipping (`#45` -> `#47`):** First relocation `(-4.2, -0.35)` overlapped binocular head in 45° projection; resolved by moving box/binders to `(-1.05, -3.95)` / `(-2.05, -4.15)`.
+3. **`city_underground` subdivided bend fin (`#46` -> `#48`):** First endpoint-only corner fix left a midpoint spire; resolved by trimming dual-corner edges flat, smoothing single-corner ramps, and skipping tall `stoneForm` pillars on cutaway corners.
+
+### Intentionally Left Untouched (Low-Priority / Canon / Out-of-Scope)
+- Map 0 `cottage` warm mugs, `ruin` dead tree through bed footboard, `relay0` original painted furniture, `relay_milk.svg`, Bimo's & Shu's pens.
+- Map 1 Silvan tall foreground tree near east signpost (trees/rivers/bridges preserved per task scope).
+- Map 2 City concrete tree pit, `city_flat` steaming mugs/lit lamp, and `city_underground` repeating texture scale.
+- Map 3 `Overlook` plain rope post, Map 4 `Meadow` low-poly pines, Map 5 `rain_cabin` bright blue bottle & unwired T-pole, Map 6 `Embankment` conical mound & dark sign.
+- Map 7 `Military Base` flat-black cabinet & smooth tents; Map 10 `Overgrown Village` planter near Root Hollow & snug `EXIT 1M` marker.
+- Separate non-diagnostic `1 review` playtest entry on Map 2 (`PLAYTEST DEBUG` HUD badge) and subtle horizontal atmospheric band on `ext_m5_wetroad_north.png`.
+
+### Reproduce Verification Batches
+```bash
+python3 tools/full_game_audit.py --part verify_m0_ext --out review/full_game_audit_after
+python3 tools/full_game_audit.py --part verify_m0_int --out review/full_game_audit_after
+python3 tools/full_game_audit.py --part verify_m1_m2 --out review/full_game_audit_after
+python3 tools/full_game_audit.py --part verify_m5_m7 --out review/full_game_audit_after
+```
+

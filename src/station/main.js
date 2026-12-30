@@ -480,7 +480,7 @@ for(let k=0,n=0;k<800&&n<30;k++){const x=rr(-46,46),z=rr(22.8,28);if(!free(x,z,1
 // rocks: boulders at the forest edge, stones near paths, road rubble
 const ROCKB=['rok_01','rok_02','rok_03','rok_04','rok_05'],ROCKC=['rok_08','rok_09','rok_10','rok_12','rok_14','rok_16','rok_17','rok_18','rok_20','rok_22'],ROCKS=['rok_35','rok_37','rok_45','rok_47','rok_44','rok_43','rok_41','rok_40'];
 function rock(k,x,z,s,o={}){const m=META[k],h=m.h*s,w=m.w*s,r=o.r??(h>=2.15&&w>=2?.20*w:0);return place(k,x,z,h,Object.assign({flip:RN()<.5,sh:.3,sa:.4,sp:w*.3,r,fit:.72,band:.17},o))}
-for(const sx of[-34,34])for(let z=12.4;z<=20.8;z+=1.9){const b=pick(ROCKB);rock(b,sx+rr(-1.5,1.5),z+rr(-.4,.4),.026,{r:META[b].w*.026*.3});
+for(const sx of[-34,34])for(let z=14.4;z<=19.4;z+=1.9){const b=pick(ROCKB);rock(b,sx+rr(-1.5,1.5),z+rr(-.4,.4),.026,{r:META[b].w*.026*.3});
  if(RN()<.7)rock(pick(['rok_41','rok_43','rok_42'].filter(k=>META[k])),sx+rr(-3,-1)*Math.sign(sx),z,.02)}
 let nR=0;for(let k=0;k<3000&&nR<22;k++){const x=rr(-46,46),z=rr(-46,46),d=Math.hypot(x+10,z+8);if(d<27||onHard(x,z)||!free(x,z,2.5,1.5))continue;
  const b=pick(ROCKB.concat(ROCKC.slice(0,5)));rock(b,x,z,rr(.02,.028),{r:META[b].w*.02*.3});nR++}
@@ -502,7 +502,7 @@ const CG={x:32,z:33.5};
 // fences round the base and along the checkpoint approach (src/station/fences.js)
 try{await createStationFences({T,sc,ren,SPR,sol,circ,SH,FP})}catch(e){console.warn('station fences',e)}
 // the road barriers are huge boulders (drawn after the seeded scenery so nothing else moves)
-for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19.6]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
+for(const sx of[-34,34])[['rok_01',-.6,14.5],['rok_04',.5,16.6],['rok_02',-.3,18.8]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
 // outer perimeter forest ring beyond playable edges (46..68u) so walking to any edge reveals deep woods instead of empty void
 {const oR=mulberry(0xF05E57),orr=(a,b)=>a+oR()*(b-a),opick=a=>a[oR()*a.length|0];
  const inRoadCorridor=(x,z)=>(z>11.5&&z<22.0&&Math.abs(x)<52)||(x>-24.5&&x<-17.5&&z>32)||(x>28.5&&x<35.5&&z>32);
