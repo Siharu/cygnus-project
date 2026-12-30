@@ -81,7 +81,8 @@ const modularRoom = (cols, rows, config) => ({
 });
 
 export const VILLAGE_INTERIORS = {
-  // 4×3 abandoned timber gathering hall with twin long mess tables flanking a 3.0m central aisle.
+  // 4×3 abandoned timber gathering hall with twin long mess tables flanking a wide central aisle.
+  // Wall clock & lamp sit centered on the solid outer back panels, clear of both windows.
   village_hall: modularRoom(4, 3, {
     name: 'Abandoned communal hall',
     spawn: [0.0, 3.65],
@@ -91,28 +92,30 @@ export const VILLAGE_INTERIORS = {
     acc: [0x8299a8, 0.44, -4.4, 2.4, -3.2],
     items: [
       ...shell(4, 3, 'camp_floor', 'camp', [1, 2], [1]),
-      prop('bookcase', -5.15, -4.15, [1.02, 0.48], { W: 2.30, wash: 0xbcb39f }),
-      prop('filing_cabinet', 5.10, -4.20, [0.60, 0.56], { W: 1.50, wash: 0xbabcb0 }),
-      prop('cabinet_wood_se_closed', -5.85, 2.40, [0.48, 0.90], { W: 2.15, wash: 0xb4b6a4 }),
-      prop('mess_table', -2.95, -1.15, [1.45, 0.65], { wash: 0xb8ad97 }),
-      prop('bench_wood_sw', -2.95, 0.95, [1.05, 0.38], { W: 2.35, wash: 0xb3a892 }),
-      prop('mess_table', 2.95, -1.15, [1.45, 0.65], { wash: 0xb3aa95 }),
-      prop('bench_wood_sw', 2.95, 0.95, [1.05, 0.38], { W: 2.35, wash: 0xb0a590 }),
-      prop('crate_wood_closed', 5.35, 2.65, [0.72, 0.72], { W: 2.15, wash: 0xa9a596 }),
-      prop('barrel_metal_rust', 5.65, 0.25, [0.39, 0.39], { W: 1.05, wash: 0xa6a89a }),
-      prop('water_jug', -5.35, 3.85, null, { W: 0.65, wash: 0xb8b8ac }),
-      { k: 'rug', x: 0.0, z: -2.40, W: 3.60, layer: 'decal', wash: 0xa2a08c },
-      { k: 'papers_loose', x: -0.65, z: -2.65, W: 0.68, layer: 'decal', wash: 0xbcb69f },
-      { k: 'paper_stack', x: 0.85, z: -3.45, W: 0.78, layer: 'decal', wash: 0xbab49d },
-      { k: 'ledger', x: -3.65, z: -3.55, W: 0.65, layer: 'decal', wash: 0xbcb69f },
-      { k: 'wall_clock', x: 0.0, z: -5.17, y: 3.10, W: 0.78, layer: 'wallart', wash: 0xc2bea9 },
-      { k: 'lamp_wall_back_off', x: 3.40, z: -5.17, y: 2.95, W: 0.56, layer: 'wallart', wash: 0xbcbba8 },
+      prop('bookcase', -5.15, -4.25, [0.90, 0.44], { W: 1.95, wash: 0xbcb39f }),
+      prop('ruin_p_overturned_desk', 4.75, -3.75, [1.05, 0.72], { W: 2.85, wash: 0xb8baac }),
+      prop('cabinet_wood_se_closed', -5.95, 2.05, [0.48, 0.90], { W: 2.15, wash: 0xb4b6a4 }),
+      prop('crate_wood_closed', -5.45, 4.05, [0.68, 0.68], { W: 2.05, wash: 0xa9a596 }),
+      prop('mess_table', -2.95, -0.95, [1.45, 0.65], { wash: 0xb8ad97 }),
+      prop('bench_wood_sw', -2.95, 1.15, [1.05, 0.38], { W: 2.35, wash: 0xb3a892 }),
+      prop('mess_table', 2.95, -0.95, [1.45, 0.65], { wash: 0xb3aa95 }),
+      prop('bench_wood_sw', 2.95, 1.15, [1.05, 0.38], { W: 2.35, wash: 0xb0a590 }),
+      prop('barrel_metal_rust', 5.75, 1.35, [0.39, 0.39], { W: 1.05, wash: 0xa6a89a }),
+      prop('ruin_p_rubble_pile', 5.55, 3.55, [0.76, 0.62], { W: 2.00, wash: 0xb6b8aa }),
+      prop('water_jug', -5.15, 0.45, null, { W: 0.65, wash: 0xb8b8ac }),
+      { k: 'rug', x: 0.0, z: 0.55, W: 2.85, layer: 'decal', wash: 0xa2a08c },
+      { k: 'papers_loose', x: -0.35, z: -0.25, W: 0.68, layer: 'decal', wash: 0xbcb69f },
+      { k: 'paper_stack', x: 3.15, z: -2.45, W: 0.78, layer: 'decal', wash: 0xbab49d },
+      { k: 'ledger', x: -3.75, z: -3.35, W: 0.65, layer: 'decal', wash: 0xbcb69f },
+      { k: 'wall_clock', x: -5.25, z: -5.17, y: 3.35, W: 0.76, layer: 'wallart', wash: 0xc2bea9 },
+      { k: 'lamp_wall_back_off', x: 5.25, z: -5.17, y: 2.85, W: 0.56, layer: 'wallart', wash: 0xbcbba8 },
+      { k: 'ruin_p_hanging_vine', x: -6.92, z: -3.50, y: 4.25, W: 1.70, flip: true, layer: 'wallart', wash: 0xb4b8a6 },
     ],
     io: VILLAGE_INTERIOR_NOTES?.village_hall || [],
   }),
 
-  // 2×2 lived-in gardener's cottage using the native cottage plank/wallpaper shell.
-  // Wood-framed window card sits between stove and bed; table uses scaled collisionParts.
+  // 2×2 abandoned gardener's cottage using the native cottage plank/wallpaper shell.
+  // No lit stove or steaming cups: cracked mossy sink, weathered mess table + bench, left-wall crates.
   village_gardener: {
     name: "Gardener's cottage",
     flatFloor: 5.54,
@@ -134,34 +137,25 @@ export const VILLAGE_INTERIORS = {
       wall('cottage_s_right_wall', 2.77, -5.54),
       wall('cottage_s_left_wall', -5.54, -2.77),
       wall('cottage_s_left_wall', -5.54, 2.77),
-      prop('cottage_p_stove', -4.15, -4.15, [0.68, 0.68], { W: 1.85, wash: 0xb0ada0 }),
-      prop('cottage_p_bed', 2.95, -3.55, [1.02, 1.48], { W: 3.45, wash: 0xb4b8a6 }),
-      prop('cottage_p_wardrobe', -4.45, -0.55, [0.55, 0.78], { W: 1.85, flip: true, wash: 0xb6b2a2 }),
-      prop('crate_wood_open', -4.15, 2.45, [0.64, 0.64], { W: 1.95, wash: 0xb2ac9c }),
-      prop('box_card_open', -2.25, 3.85, [0.42, 0.38], { W: 1.05, wash: 0xb8b2a0 }),
-      // Scale collisionParts from interiors_hub_layout.js (W 4.2 -> 3.34) so both chairs block cleanly.
-      {
-        k: 'cottage_p_table',
-        x: 3.15,
-        z: 1.85,
-        W: 3.34,
-        wash: 0xb8b8aa,
-        collisionParts: [
-          { name: 'tabletop and legs', dx: 0.03, dz: 0.06, solid: [1.18, 1.18] },
-          { name: 'front chair', dx: 0.02, dz: 1.63, solid: [0.44, 0.39] },
-          { name: 'rear chair', dx: 0.28, dz: -1.42, solid: [0.46, 0.43] },
-        ],
-      },
-      prop('water_jug', -2.45, -4.25, null, { W: 0.62, wash: 0xb7b7ab }),
-      { k: 'rug', x: -0.35, z: -0.45, W: 3.50, layer: 'decal', wash: 0xa3a28c },
-      { k: 'book_open', x: -0.95, z: -1.35, W: 0.65, layer: 'decal', wash: 0xbab4a0 },
-      { k: 'lamp_wall_back_off', x: -2.25, z: -5.46, y: 2.85, W: 0.55, layer: 'wallart', wash: 0xb7b6a4 },
-      { k: 'lamp_wall_left_off', x: -5.46, z: 0.85, y: 2.85, W: 0.55, layer: 'wallart', wash: 0xb7b6a4 },
+      prop('ruin_p_cracked_sink', -4.65, -3.95, [0.56, 0.70], { W: 1.95, flip: true, wash: 0xb4b8a8 }),
+      prop('cottage_p_bed', 3.15, -3.55, [1.02, 1.48], { W: 3.45, wash: 0xb4b8a6 }),
+      prop('cottage_p_wardrobe', -4.55, -0.55, [0.55, 0.78], { W: 1.85, flip: true, wash: 0xb6b2a2 }),
+      prop('crate_wood_open', -4.30, 1.95, [0.62, 0.62], { W: 1.90, wash: 0xb2ac9c }),
+      prop('box_card_open', -4.35, 3.55, [0.42, 0.38], { W: 1.05, wash: 0xb8b2a0 }),
+      prop('mess_table', 2.85, 1.55, [1.30, 0.58], { W: 3.15, wash: 0xb6ae9a }),
+      prop('bench_wood_sw', 2.85, 3.15, [0.96, 0.36], { W: 2.20, wash: 0xb2a892 }),
+      prop('water_jug', -3.45, -4.45, null, { W: 0.62, wash: 0xb7b7ab }),
+      { k: 'rug', x: -0.35, z: -0.25, W: 3.40, layer: 'decal', wash: 0xa3a28c },
+      { k: 'book_open', x: 0.65, z: 2.85, W: 0.65, layer: 'decal', wash: 0xbab4a0 },
+      { k: 'papers_loose', x: -0.65, z: -1.15, W: 0.68, layer: 'decal', wash: 0xbcb69f },
+      { k: 'lamp_wall_back_off', x: -2.75, z: -5.46, y: 2.85, W: 0.55, layer: 'wallart', wash: 0xb7b6a4 },
+      { k: 'ruin_p_hanging_vine', x: -4.65, z: -5.46, y: 4.35, W: 1.75, layer: 'wallart', wash: 0xb4b8a6 },
     ],
     io: VILLAGE_INTERIOR_NOTES?.village_gardener || [],
   },
 
   // 3×2 abandoned home pairing weathered stone floor tiles with timber camp walls.
+  // Tall furniture sits flush against back/left walls; exit path stays wide open.
   village_east_house: modularRoom(3, 2, {
     name: 'East overgrown cottage',
     spawn: [0.0, 2.05],
@@ -172,15 +166,16 @@ export const VILLAGE_INTERIORS = {
     acc: [0x8294a3, 0.36, -3.2, 2.3, -2.0],
     items: [
       ...shell(3, 2, 'school_floor', 'camp', [1], [0]),
-      prop('cabinet_wood_sw_closed', -3.20, -2.45, [0.85, 0.45], { W: 2.05, wash: 0xb2b6a4 }),
-      prop('ruin_p_rusted_bed', 3.35, -1.55, [0.76, 1.38], { W: 3.05, wash: 0xb0b4a2 }),
-      prop('mess_table', -2.25, 0.25, [1.10, 0.48], { W: 2.70, wash: 0xb6ac96 }),
-      prop('chair_wood_nw', -2.25, 1.95, [0.42, 0.40], { W: 1.45, wash: 0xb2a892 }),
-      prop('shelf_archive', 3.75, 1.80, [0.64, 0.60], { W: 1.80, wash: 0xb5b8a8 }),
-      prop('pot_lidded', -1.85, -2.30, null, { W: 0.68, wash: 0xb2b4a6 }),
-      { k: 'crockery_set', x: -0.95, z: -0.55, W: 0.90, layer: 'decal', wash: 0xb8b4a4 },
-      { k: 'papers_loose', x: 0.65, z: -1.45, W: 0.68, layer: 'decal', wash: 0xbcb69f },
-      { k: 'lamp_wall_back_off', x: 1.80, z: -3.42, y: 2.90, W: 0.56, layer: 'wallart', wash: 0xb6b8a8 },
+      prop('cabinet_wood_sw_closed', -3.25, -2.55, [0.82, 0.44], { W: 2.00, wash: 0xb2b6a4 }),
+      prop('ruin_p_rusted_bed', 3.35, -1.45, [0.76, 1.38], { W: 3.05, wash: 0xb0b4a2 }),
+      prop('shelf_archive', -4.25, 1.85, [0.58, 0.68], { W: 1.75, flip: true, wash: 0xb5b8a8 }),
+      prop('mess_table', -1.65, 0.25, [1.02, 0.45], { W: 2.50, wash: 0xb6ac96 }),
+      prop('chair_wood_se', -3.35, 0.25, [0.38, 0.36], { W: 1.40, wash: 0xb2a892 }),
+      prop('ruin_p_rubble_pile', 3.90, 2.00, [0.72, 0.56], { W: 1.95, wash: 0xb4b8a8 }),
+      prop('water_jug', -2.05, -2.55, null, { W: 0.62, wash: 0xb4b6a8 }),
+      { k: 'papers_loose', x: 0.55, z: -1.45, W: 0.68, layer: 'decal', wash: 0xbcb69f },
+      { k: 'lamp_wall_back_off', x: 3.50, z: -3.42, y: 2.85, W: 0.56, layer: 'wallart', wash: 0xb6b8a8 },
+      { k: 'ruin_p_hanging_vine', x: -5.17, z: -0.15, y: 4.15, W: 1.55, flip: true, layer: 'wallart', wash: 0xb4b8a6 },
     ],
     io: VILLAGE_INTERIOR_NOTES?.village_east_house || [],
   }),
@@ -212,8 +207,9 @@ export const VILLAGE_INTERIOR_ENV = [
     name: VILLAGE_INTERIORS.village_gardener.name,
     roofKind: 'wood',
     baseOpenness: 0.20,
+    // Centered cleanly on the right-back cottage panel (x = 2.25), clear of the vertical seam at x = 0.
     windows: [{
-      pos: [-0.35, 2.18, -5.46],
+      pos: [2.25, 2.45, -5.46],
       size: [1.65, 1.16],
       facing: [0, 0, -1],
       kind: 'glass',

@@ -1,6 +1,7 @@
 // Overgrown secluded woodland terrain & layered native flora for Map 10.
-// Uses native 4-variant tile atlases (grass, soil, pave), native fol_*/grass_*/rok_*
-// sprites, and shared terrain shader contracts matching src/station/experiment_base.js.
+// Uses native 4-variant tile atlases (grass, soil, pave), single-plant fol_*/rok_*
+// sprites, native ruin_p_dead_tree / ruin_p_rubble_pile landmarks, and shared
+// terrain shader contracts matching src/station/experiment_base.js.
 // Zero Math.random(), zero external assets, zero village-specific lighting systems.
 
 import {
@@ -20,6 +21,7 @@ import {
 import { terrainAtlasCanvas, setTerrainFilters } from './terrain_pixels.js';
 import { DAY_CONTACT_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { isCanopyTree, canopyLightState, CANOPY_SHADOW_GLSL } from './day_canopy_shadow.js';
+import { loadImage } from './safe_img.js';
 
 const GROUND_SIZE = 200;
 const GROUND_HALF = GROUND_SIZE * 0.5;
@@ -99,28 +101,32 @@ function createSurfaceMaskTexture(T) {
   const data = new Uint8Array(MASK_RES * MASK_RES * 4);
   const g = VILLAGE_LANES.green;
   const ruin = VILLAGE_BUILDINGS.find(b => b.id === 'village_nw_ruin');
+  const hollow = VILLAGE_LANDMARKS.rootHollow;
 
   for (let py = 0; py < MASK_RES; py++) {
     const lz = -GROUND_HALF + ((py + 0.5) / MASK_RES) * GROUND_SIZE;
     for (let px = 0; px < MASK_RES; px++) {
       const lx = -GROUND_HALF + ((px + 0.5) / MASK_RES) * GROUND_SIZE;
 
-      // 1. Flagstone paving: central village green, well apron, hall apron, cottage porches
-      const greenD = Math.hypot(lx - g.cx, lz - g.cz);
-      let pave = 1 - smooth(g.r - 2.4, g.r + 0.65, greenD);
+      // 1. Flagstone paving: irregular moss-invaded oval green, well apron, hall apron, cottage porches
+      const gdx = (lx - g.cx) * 1.06;
+      const gdz = (lz - g.cz) * 0.94;
+      const gAng = Math.atan2(gdz, gdx);
+      const gR = g.r * 0.86 + Math.sin(gAng * 3 + 0.6) * 1.35 + Math.cos(gAng * 5 - 0.9) * 0.65 + Math.sin(gAng * 2 + 1.4) * 0.8;
+      let pave = 1 - smooth(gR - 3.2, gR + 0.4, Math.hypot(gdx, gdz));
 
       const wellD = Math.hypot(lx - VILLAGE_WELL.x, lz - VILLAGE_WELL.z);
-      pave = Math.max(pave, 1 - smooth(1.6, 3.1, wellD));
+      pave = Math.max(pave, 1 - smooth(1.3, 2.8, wellD));
 
-      const hallDx = Math.max(0, Math.abs(lx) - 5.4);
-      const hallDz = Math.max(0, Math.max(-12.2 - lz, lz - -8.0));
-      pave = Math.max(pave, 1 - smooth(0.0, 1.5, Math.hypot(hallDx, hallDz)));
+      const hallDx = Math.max(0, Math.abs(lx) - 4.4);
+      const hallDz = Math.max(0, Math.max(-11.8 - lz, lz - -8.2));
+      pave = Math.max(pave, 1 - smooth(0.0, 1.35, Math.hypot(hallDx, hallDz)));
 
       for (const b of VILLAGE_BUILDINGS) {
         if (!b.porch) continue;
         const dx = Math.max(0, Math.max(b.porch.x0 - lx, lx - b.porch.x1));
         const dz = Math.max(0, Math.max(b.porch.z0 - lz, lz - b.porch.z1));
-        pave = Math.max(pave, 1 - smooth(0.0, 1.05, Math.hypot(dx, dz)));
+        pave = Math.max(pave, 1 - smooth(0.0, 0.95, Math.hypot(dx, dz)));
       }
 
       // 2. Dirt/gravel lanes matching VILLAGE_LANES.segments
@@ -138,21 +144,29 @@ function createSurfaceMaskTexture(T) {
         lane = Math.max(lane, tunnel * (1 - smooth(64, 88, lz)));
       }
 
-      // 3. Rich garden loam / bare soil around beds, foundations, well drip edge, ruin interior
+      // 3. Rich garden loam / damp humus around raised beds, Root Hollow seepage, foundations & ruin
       let soil = 0;
       for (const gd of VILLAGE_GARDENS) {
-        const inG =
-          smooth(gd.x0 - 0.6, gd.x0 + 0.7, lx) *
-          (1 - smooth(gd.x1 - 0.7, gd.x1 + 0.6, lx)) *
-          smooth(gd.z0 - 0.6, gd.z0 + 0.7, lz) *
-          (1 - smooth(gd.z1 - 0.7, gd.z1 + 0.6, lz));
-        soil = Math.max(soil, inG * 0.52);
+        if (gd.id !== 'back_orchard') {
+          const inG =
+            smooth(gd.x0 - 0.6, gd.x0 + 0.7, lx) *
+            (1 - smooth(gd.x1 - 0.7, gd.x1 + 0.6, lx)) *
+            smooth(gd.z0 - 0.6, gd.z0 + 0.7, lz) *
+            (1 - smooth(gd.z1 - 0.7, gd.z1 + 0.6, lz));
+          soil = Math.max(soil, inG * 0.36);
+        }
 
         for (const bed of gd.beds) {
           const dx = Math.max(0, Math.abs(lx - bed.x) - bed.rx);
           const dz = Math.max(0, Math.abs(lz - bed.z) - bed.rz);
-          soil = Math.max(soil, 1 - smooth(0.0, 0.75, Math.hypot(dx, dz)));
+          soil = Math.max(soil, 1 - smooth(0.0, 0.70, Math.hypot(dx, dz)));
         }
+      }
+
+      // Wet dark mossy humus seepage halo radiating around the Root Hollow basin
+      if (hollow) {
+        const hd = Math.hypot(lx - hollow.x, lz - hollow.z);
+        soil = Math.max(soil, (1 - smooth(1.9, 5.4, hd)) * 0.88);
       }
 
       // Subtle earth/drip line skirting every building
@@ -224,16 +238,14 @@ const UNDERSTORY_POOL = [
 const WILDFLOWER_POOL = [
   'fol_white_wildflower_patch',
   'fol_yellow_flower_patch',
-  'grass_flowering',
 ];
 
-const GRASS_EDGE_POOL = [
-  'grass_tuft',
-  'grass_broadleaf',
+const EDGE_FLORA_POOL = [
   'fol_tall_wild_grass',
   'fol_fern_clump',
   'fol_creeping_groundcover',
-  'grass_flowering',
+  'fol_broadleaf_plant',
+  'fol_fallen_leafy_branch',
 ];
 
 const GARDEN_PLANT_POOL = [
@@ -241,9 +253,8 @@ const GARDEN_PLANT_POOL = [
   'fol_white_wildflower_patch',
   'fol_yellow_flower_patch',
   'fol_broadleaf_plant',
-  'grass_flowering',
-  'grass_tuft',
-  'grass_broadleaf',
+  'fol_creeping_groundcover',
+  'fol_tall_wild_grass',
 ];
 
 const MOSS_ROCK_SMALL = ['rok_35', 'rok_37', 'rok_40', 'rok_41', 'rok_42', 'rok_43', 'rok_44', 'rok_45', 'rok_47'];
@@ -356,44 +367,50 @@ void main(){
  vec4 mRaw=texture2D(uMask,uvBase);
  vec4 mSoft=texture2D(uMask,uvWarp);
 
- float paveMask=smoothstep(.18,.76,mSoft.r+(medS-.5)*.28);
- float laneMask=smoothstep(.14,.74,mSoft.g+(shS-.5)*.24+(fineS-.5)*.14)*(1.-paveMask*.76);
+ float paveBreak=smoothstep(.48,.78,n(p*.34+13.)*.55+n(p*.82+3.7)*.45);
+ float paveMask=smoothstep(.20,.78,mSoft.r+(medS-.5)*.30-paveBreak*.26);
+ float laneMask=smoothstep(.16,.76,mSoft.g+(shS-.5)*.24+(fineS-.5)*.14)*(1.-paveMask*.76);
  float soilMask=smoothstep(.22,.74,mix(mSoft.b,mRaw.b,.45)+(fineS-.5)*.20);
  float worn=mix(mSoft.a,mRaw.a,.35);
 
  // Native authored 7m ground tiles with gentle rural woodland grading.
  vec2 tileCoord=p/7.;
- vec3 grass=groundTile(grassMap,tileCoord,1.)*vec3(.88,.97,.86);
- vec3 soil=groundTile(soilMap,tileCoord,7.)*vec3(.86,.84,.76);
- vec3 loam=groundTile(soilMap,tileCoord*1.12,11.)*vec3(.64,.59,.50);
- vec3 pave=groundTile(paveMap,tileCoord*.95,21.)*vec3(.88,.91,.85);
+ vec3 grass=groundTile(grassMap,tileCoord,1.)*vec3(.86,.95,.84);
+ vec3 soil=groundTile(soilMap,tileCoord,7.)*vec3(.82,.80,.72);
+ vec3 loam=groundTile(soilMap,tileCoord*1.12,11.)*vec3(.48,.46,.39);
+ vec3 pave=groundTile(paveMap,tileCoord*.95,21.)*vec3(.84,.88,.82);
 
  // Subtle moss variation & dry patches inside the meadow turf.
- float mossPatch=smoothstep(.46,.78,n(q*.28+41.)*.6+wild*.4);
- grass=mix(grass,grass*vec3(.76,.91,.72),mossPatch*.38);
- float leafMat=smoothstep(.54,.84,n(q*.33+5.)*.55+med*.45)*(1.-worn);
- vec3 floorBase=mix(grass,soil*vec3(.74,.73,.62),leafMat*.26);
+ float mossPatch=smoothstep(.42,.76,n(q*.28+41.)*.6+wild*.4);
+ grass=mix(grass,grass*vec3(.72,.89,.68),mossPatch*.44);
+ float leafMat=smoothstep(.52,.82,n(q*.33+5.)*.55+med*.45)*(1.-worn);
+ vec3 floorBase=mix(grass,soil*vec3(.68,.67,.56),leafMat*.30);
 
  // Curved compacted earth/gravel lanes with damp grass tufts creeping along shoulders.
  float rut=smoothstep(.35,.72,med)*(1.-abs(n(q*vec2(.4,.18))-.5)*2.);
- vec3 laneCol=mix(soil*vec3(.92,.91,.84),soil*vec3(.78,.77,.71),rut*.32);
- float laneShoulder=1.-smoothstep(.38,.88,mRaw.g);
- float laneGrassCreep=smoothstep(.44,.82,n(p*.72+7.)*.6+medS*.4)*laneMask*laneShoulder;
- laneCol=mix(laneCol,grass*.90,laneGrassCreep*.55);
+ vec3 laneCol=mix(soil*vec3(.90,.89,.82),soil*vec3(.76,.75,.68),rut*.32);
+ float laneShoulder=1.-smoothstep(.34,.86,mRaw.g);
+ float laneGrassCreep=smoothstep(.40,.80,n(p*.72+7.)*.6+medS*.4)*laneMask*laneShoulder;
+ laneCol=mix(laneCol,grass*.88,laneGrassCreep*.62);
 
- // Mossy flagstone green & communal hall apron with grass creeping between cracks.
- float crackMoss=smoothstep(.42,.74,n(q*.72+19.)*.55+med*.45)*(1.-smoothstep(.55,.95,mRaw.r)*.45);
- vec3 paveCol=mix(pave,grass*vec3(.78,.88,.72),crackMoss*.46);
+ // Cracked moss-invaded village flagstones with heavy turf creeping between stones.
+ float crackMoss=smoothstep(.36,.70,n(p*.72+19.)*.55+medS*.45)*(1.-smoothstep(.65,.98,mRaw.r)*.32);
+ vec3 paveCol=mix(pave,grass*vec3(.72,.85,.66),crackMoss*.62);
  // Scattered silt dust where dirt lanes meet stone.
- paveCol=mix(paveCol,soil*.88,smoothstep(.10,.62,mSoft.g)*.24);
+ paveCol=mix(paveCol,soil*.84,smoothstep(.10,.62,mSoft.g)*.26);
 
  vec3 c=mix(floorBase,laneCol,laneMask);
  c=mix(c,paveCol,paveMask);
- // Rich dark garden bed loam overrides grass/lane inside tilled beds.
+ // Dark damp humus overrides grass/lane inside tilled beds and Root Hollow seepage.
  c=mix(c,loam,soilMask*(1.-paveMask*.82));
 
+ // Cold standing seepage darkening & wet moss sheen around the Root Hollow basin.
+ float hollowD=length(p-vec2(${(VILLAGE_LANDMARKS.rootHollow?.x ?? 0.5).toFixed(2)},${(VILLAGE_LANDMARKS.rootHollow?.z ?? -26.8).toFixed(2)}));
+ float hollowSeep=(1.-smoothstep(1.9,5.2,hollowD));
+ c=mix(c,c*vec3(.58,.68,.64),hollowSeep*.55);
+
  // Natural macro tonal breakup across the clearing.
- c*=.90+.15*sh;
+ c*=.88+.16*sh;
 
  // Soft dark woodland humus rim framing the secluded clearing.
  float rimDist=max(abs(p.x)/29.,abs(p.y)/30.);
@@ -529,7 +546,7 @@ void main(){
   };
 
   const nearAnyInspect = (x, z, r = 1.25) => {
-    for (const k of ['milepost', 'noticeboard', 'seDoorInspect', 'nwRuinInspect', 'kgInspect', 'hgBench', 'boBarrel']) {
+    for (const k of ['milepost', 'noticeboard', 'seDoorInspect', 'nwRuinInspect', 'kgInspect', 'hgBench', 'boBarrel', 'stoneEffigy', 'rootHollow', 'handcart']) {
       const p = VILLAGE_LANDMARKS[k];
       if (!p) continue;
       if (Math.hypot(x - p.x, z - p.z) < r) return true;
@@ -727,11 +744,14 @@ void main(){
     tryTree(k, x, z, h, { minSpacing: 3.4, keepClearPad: 0.78, solidPad: 0.9 });
   }
 
-  // Decorative non-blocking young orchard trees tucked in the back corners of the communal orchard
+  // Monumental ancient banyan towering inside the Root Hollow north wall breach + corner orchard trees
+  const hollow = VILLAGE_LANDMARKS.rootHollow;
+  if (hollow) {
+    tryTree('fol_banyan_tree', hollow.x, -29.8, 10.2, { minSpacing: 1.5, forceDecorative: true });
+  }
   const orchardCornerTrees = [
     ['fol_young_tree', -8.6, -29.6, 4.1],
     ['fol_young_tree', 10.3, -29.6, 4.0],
-    ['fol_sapling', -2.4, -29.6, 2.7],
   ];
   for (const [k, x, z, h] of orchardCornerTrees) {
     if (!overlapsSolid(x, z, 0.45)) {
@@ -792,25 +812,25 @@ void main(){
     });
   }
 
-  // 3. Soft grass, ferns, wildflowers & mossy stones hugging the clearing edges & lanes
-  for (let i = 0; i < 150; i++) {
+  // 3. Soft single-plant wild grass, ferns, wildflowers & mossy stones hugging clearing edges & lanes
+  for (let i = 0; i < 180; i++) {
     const x = -28 + hash(i * 13 + 3307) * 56;
     const z = -34 + hash(i * 17 + 3413) * 76;
-    if (Math.hypot(x - VILLAGE_LANES.green.cx, z - VILLAGE_LANES.green.cz) < VILLAGE_LANES.green.r - 1.2) continue;
+    if (Math.hypot(x - VILLAGE_LANES.green.cx, z - VILLAGE_LANES.green.cz) < VILLAGE_LANES.green.r - 1.6) continue;
     if (isVillageLane(x, z, 0.22)) continue;
     if (isGardenBed(x, z, 0.25)) continue;
     const pick = hash(i * 23 + 3517);
-    const isFlower = pick > 0.76;
+    const isFlower = pick > 0.78;
     const isRock = pick > 0.92;
     const key = isRock
       ? MOSS_ROCK_SMALL[Math.floor(hash(i * 29 + 3613) * MOSS_ROCK_SMALL.length)]
       : isFlower
         ? WILDFLOWER_POOL[Math.floor(hash(i * 31 + 3719) * WILDFLOWER_POOL.length)]
-        : GRASS_EDGE_POOL[Math.floor(hash(i * 37 + 3821) * GRASS_EDGE_POOL.length)];
-    const h = isRock ? 0.28 + hash(i + 3907) * 0.26 : isFlower ? 0.34 + hash(i + 4001) * 0.28 : 0.32 + hash(i + 4111) * 0.48;
+        : EDGE_FLORA_POOL[Math.floor(hash(i * 37 + 3821) * EDGE_FLORA_POOL.length)];
+    const h = isRock ? 0.28 + hash(i + 3907) * 0.26 : isFlower ? 0.34 + hash(i + 4001) * 0.28 : 0.34 + hash(i + 4111) * 0.50;
     tryScatter(key, x, z, h, {
       rock: isRock,
-      yRatio: key === 'fol_creeping_groundcover' ? 0.30 : 0.40,
+      yRatio: key === 'fol_creeping_groundcover' || key === 'fol_fallen_leafy_branch' ? 0.30 : 0.40,
       flip: hash(i * 41 + 4211) > 0.5,
       shadow: h > 0.42 || isRock,
       lanePad: 0.22,
@@ -818,10 +838,10 @@ void main(){
     });
   }
 
-  // 4. Layered wall-hugging shrubs, ferns, groundcover & mossy stones around buildings
+  // 4. Layered wall-hugging shrubs, thorny briars, ferns, groundcover & mossy stones around buildings
   for (const b of VILLAGE_BUILDINGS) {
     const isRuin = b.id === 'village_nw_ruin';
-    const count = isRuin ? 18 : 14;
+    const count = isRuin ? 26 : 19;
     for (let i = 0; i < count; i++) {
       const side = i % 4;
       let px = b.x;
@@ -918,39 +938,249 @@ void main(){
   const ruin = VILLAGE_BUILDINGS.find(b => b.id === 'village_nw_ruin');
   if (ruin) {
     const ruinProps = [
-      ['fol_sapling', ruin.x + 1.5, ruin.z - 0.7, 2.35, 0.45, false],
-      ['fol_fern_clump', ruin.x - 1.3, ruin.z + 0.5, 0.72, 0.42, false],
-      ['fol_fern_clump', ruin.x + 0.8, ruin.z + 1.1, 0.60, 0.42, false],
-      ['fol_creeping_groundcover', ruin.x - 0.2, ruin.z - 0.4, 0.54, 0.30, false],
-      ['fol_white_wildflower_patch', ruin.x + 2.0, ruin.z + 0.9, 0.46, 0.38, false],
-      ['fol_fallen_leafy_branch', ruin.x - 1.6, ruin.z - 0.9, 0.52, 0.30, false],
-      ['rok_41', ruin.x - 1.9, ruin.z - 0.3, 0.44, 0.38, true],
-      ['rok_35', ruin.x + 0.4, ruin.z - 1.2, 0.36, 0.38, true],
-      ['rok_44', ruin.x + 2.2, ruin.z - 1.1, 0.38, 0.38, true],
+      ['fol_fern_clump', ruin.x - 1.3, ruin.z + 0.65, 0.78, 0.42, false],
+      ['fol_fern_clump', ruin.x + 0.85, ruin.z + 1.15, 0.66, 0.42, false],
+      ['fol_thorny_shrub', ruin.x - 2.35, ruin.z + 1.35, 0.92, 0.42, false],
+      ['fol_thorny_shrub', ruin.x + 2.55, ruin.z + 0.25, 0.88, 0.42, false],
+      ['fol_creeping_groundcover', ruin.x - 0.2, ruin.z - 0.4, 0.62, 0.30, false],
+      ['fol_creeping_groundcover', ruin.x + 1.8, ruin.z - 1.2, 0.56, 0.30, false],
+      ['fol_white_wildflower_patch', ruin.x + 2.0, ruin.z + 0.95, 0.50, 0.38, false],
+      ['fol_fallen_leafy_branch', ruin.x - 1.5, ruin.z - 1.0, 0.56, 0.30, false],
+      ['rok_41', ruin.x - 1.9, ruin.z - 0.3, 0.46, 0.38, true],
+      ['rok_35', ruin.x + 0.4, ruin.z - 1.2, 0.38, 0.38, true],
+      ['rok_44', ruin.x + 2.2, ruin.z - 1.1, 0.40, 0.38, true],
     ];
     for (const [k, x, z, h, yRatio, rock] of ruinProps) {
       placeSprite(k, x, z, h, { yRatio, rock, shadow: false });
     }
   }
 
-  // 8. Small mossy accents around the well base, entry pillars, and milepost (clear of inspect standpoints)
+  // 8. Pale-Blossom Root Hollow halo (back orchard seepage basin & collapsed walls)
+  if (hollow) {
+    const hollowHalo = [
+      // Pale wildflowers & reeds encircling the cold seepage basin (clear of inspectLocal (0.5, -23.4))
+      ['fol_marsh_reeds', hollow.x - 2.25, hollow.z - 1.35, 1.18, 0.42, false],
+      ['fol_cattails', hollow.x + 2.35, hollow.z - 1.25, 1.32, 0.44, false],
+      ['fol_marsh_reeds', hollow.x + 2.55, hollow.z + 0.45, 1.05, 0.42, false],
+      ['fol_cattails', hollow.x - 2.45, hollow.z + 0.65, 1.18, 0.44, false],
+      ['fol_white_wildflower_patch', hollow.x - 2.05, hollow.z + 1.85, 0.56, 0.38, false],
+      ['fol_white_wildflower_patch', hollow.x + 2.15, hollow.z + 1.75, 0.54, 0.38, false],
+      ['fol_white_wildflower_patch', hollow.x - 3.65, hollow.z - 2.25, 0.58, 0.38, false],
+      ['fol_white_wildflower_patch', hollow.x + 3.65, hollow.z - 2.15, 0.56, 0.38, false],
+      ['fol_white_wildflower_patch', hollow.x - 1.25, hollow.z - 2.55, 0.52, 0.38, false],
+      ['fol_white_wildflower_patch', hollow.x + 1.85, hollow.z - 2.45, 0.54, 0.38, false],
+      ['fol_fern_clump', hollow.x - 2.85, hollow.z - 0.15, 0.86, 0.42, false],
+      ['fol_fern_clump', hollow.x + 2.95, hollow.z - 0.25, 0.84, 0.42, false],
+      ['fol_thorny_shrub', hollow.x - 4.35, hollow.z - 3.25, 1.15, 0.42, false],
+      ['fol_thorny_shrub', hollow.x + 4.45, hollow.z - 3.15, 1.12, 0.42, false],
+      ['fol_creeping_groundcover', hollow.x - 1.85, hollow.z - 2.25, 0.64, 0.30, false],
+      ['fol_creeping_groundcover', hollow.x + 1.95, hollow.z - 2.15, 0.64, 0.30, false],
+      ['fol_creeping_groundcover', hollow.x - 3.15, hollow.z - 1.65, 0.60, 0.30, false],
+      ['fol_creeping_groundcover', hollow.x + 3.25, hollow.z - 1.55, 0.62, 0.30, false],
+      // Mossy boulders spilling across the broken north/side orchard wall breaches
+      ['rok_04', hollow.x - 3.25, -30.7, 0.78, 0.38, true],
+      ['rok_02', hollow.x + 3.85, -30.6, 0.74, 0.38, true],
+      ['rok_40', hollow.x - 2.35, hollow.z - 2.65, 0.42, 0.38, true],
+      ['rok_43', hollow.x + 2.45, hollow.z - 2.60, 0.44, 0.38, true],
+      ['rok_35', hollow.x - 1.55, hollow.z + 2.25, 0.32, 0.38, true],
+      ['rok_37', hollow.x + 2.35, hollow.z + 1.95, 0.34, 0.38, true],
+    ];
+    for (const [k, x, z, h, yRatio, rock] of hollowHalo) {
+      placeSprite(k, x, z, h, { yRatio, rock, shadow: rock || h > 0.7 });
+    }
+  }
+
+  // 9. Moss-Veiled Stone Effigy plinth dressing (clear of inspectLocal (-7.0, -3.8))
+  const effigy = VILLAGE_LANDMARKS.stoneEffigy;
+  if (effigy) {
+    const effigyRing = [
+      ['fol_creeping_groundcover', effigy.x - 1.15, effigy.z - 0.55, 0.52, 0.30, false],
+      ['fol_creeping_groundcover', effigy.x + 1.05, effigy.z - 0.85, 0.48, 0.30, false],
+      ['fol_white_wildflower_patch', effigy.x - 1.28, effigy.z + 0.48, 0.48, 0.38, false],
+      ['fol_white_wildflower_patch', effigy.x + 0.62, effigy.z - 1.28, 0.46, 0.38, false],
+      ['fol_thorny_shrub', effigy.x - 1.35, effigy.z - 1.25, 0.96, 0.42, false],
+      ['fol_fern_clump', effigy.x + 1.28, effigy.z - 0.25, 0.72, 0.42, false],
+      ['rok_40', effigy.x - 0.95, effigy.z + 0.98, 0.34, 0.38, true],
+      ['rok_37', effigy.x + 0.15, effigy.z + 1.18, 0.28, 0.38, true],
+      ['rok_35', effigy.x - 0.28, effigy.z - 1.25, 0.32, 0.38, true],
+    ];
+    for (const [k, x, z, h, yRatio, rock] of effigyRing) {
+      placeSprite(k, x, z, h, { yRatio, rock, shadow: rock || h > 0.6 });
+    }
+  }
+
+  // 10. Small mossy accents around well base, entry pillars, milepost & handcart (clear of inspect standpoints)
   const accents = [
     ['rok_40', VILLAGE_WELL.x - 1.28, VILLAGE_WELL.z - 0.85, 0.34, true],
     ['rok_37', VILLAGE_WELL.x + 1.32, VILLAGE_WELL.z - 0.75, 0.28, true],
-    ['fol_fern_clump', VILLAGE_WELL.x - 1.35, VILLAGE_WELL.z + 0.35, 0.46, false],
-    ['fol_creeping_groundcover', VILLAGE_WELL.x + 1.22, VILLAGE_WELL.z + 0.52, 0.38, false],
-    ['fol_fern_clump', VILLAGE_LANDMARKS.entryPillarW.x - 0.65, VILLAGE_LANDMARKS.entryPillarW.z + 0.48, 0.52, false],
-    ['fol_yellow_flower_patch', VILLAGE_LANDMARKS.entryPillarW.x - 0.85, VILLAGE_LANDMARKS.entryPillarW.z - 0.45, 0.38, false],
-    ['fol_fern_clump', VILLAGE_LANDMARKS.entryPillarE.x + 0.68, VILLAGE_LANDMARKS.entryPillarE.z + 0.45, 0.52, false],
+    ['fol_fern_clump', VILLAGE_WELL.x - 1.35, VILLAGE_WELL.z + 0.35, 0.48, false],
+    ['fol_creeping_groundcover', VILLAGE_WELL.x + 1.22, VILLAGE_WELL.z + 0.52, 0.40, false],
+    ['fol_fern_clump', VILLAGE_LANDMARKS.entryPillarW.x - 0.65, VILLAGE_LANDMARKS.entryPillarW.z + 0.48, 0.54, false],
+    ['fol_yellow_flower_patch', VILLAGE_LANDMARKS.entryPillarW.x - 0.85, VILLAGE_LANDMARKS.entryPillarW.z - 0.45, 0.40, false],
+    ['fol_fern_clump', VILLAGE_LANDMARKS.entryPillarE.x + 0.68, VILLAGE_LANDMARKS.entryPillarE.z + 0.45, 0.54, false],
     ['rok_35', VILLAGE_LANDMARKS.entryPillarE.x + 0.72, VILLAGE_LANDMARKS.entryPillarE.z - 0.38, 0.32, true],
-    ['grass_tuft', VILLAGE_LANDMARKS.milepost.x + 0.48, VILLAGE_LANDMARKS.milepost.z + 0.28, 0.38, false],
-    ['fol_white_wildflower_patch', VILLAGE_LANDMARKS.milepost.x + 0.56, VILLAGE_LANDMARKS.milepost.z - 0.34, 0.36, false],
+    ['fol_tall_wild_grass', VILLAGE_LANDMARKS.milepost.x + 0.48, VILLAGE_LANDMARKS.milepost.z + 0.28, 0.42, false],
+    ['fol_white_wildflower_patch', VILLAGE_LANDMARKS.milepost.x + 0.56, VILLAGE_LANDMARKS.milepost.z - 0.34, 0.38, false],
   ];
+  if (VILLAGE_LANDMARKS.handcart) {
+    const hc = VILLAGE_LANDMARKS.handcart;
+    accents.push(['fol_creeping_groundcover', hc.x + 0.72, hc.z + 0.58, 0.44, false]);
+    accents.push(['fol_fern_clump', hc.x + 0.92, hc.z - 0.32, 0.54, false]);
+  }
   for (const [k, x, z, h, rock] of accents) {
     placeSprite(k, x, z, h, { rock, yRatio: k === 'fol_creeping_groundcover' ? 0.28 : 0.40 });
   }
 
+  // 11. Subtle low drifting ground mist wisps (rainroad.js canvas-puff style, zero external assets)
+  const makeWispTex = () => {
+    if (typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 64;
+    const ctx = cv.getContext('2d');
+    for (let i = 0; i < 68; i++) {
+      const x = 34 + hash(i * 17 + 8011) * 188;
+      const y = 20 + hash(i * 19 + 8117) * 24;
+      const r = 9 + hash(i * 23 + 8219) * 16;
+      const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const a = 0.20 * (1 - Math.abs(x - 128) / 112);
+      grad.addColorStop(0, `rgba(156,174,168,${a.toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(156,174,168,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    const tex = new T.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    tex.minFilter = T.LinearFilter;
+    tex.magFilter = T.LinearFilter;
+    return tex;
+  };
+  const mistTex = makeWispTex();
+  const mistSprites = [];
+  if (mistTex) {
+    const mistZones = [
+      [hollow ? hollow.x : 0.5, hollow ? hollow.z : -26.8, 4, 6.2, 8.8, 0.58],
+      [ruin ? ruin.x : -19.5, ruin ? ruin.z : -16.5, 4, 5.8, 8.2, 0.52],
+      [effigy ? effigy.x : -8.8, effigy ? effigy.z : -5.2, 3, 4.4, 6.4, 0.46],
+      [VILLAGE_WELL.x, VILLAGE_WELL.z, 3, 4.8, 7.0, 0.42],
+    ];
+    let mi = 0;
+    for (const [cx, cz, count, wMin, wMax, aBase] of mistZones) {
+      for (let j = 0; j < count; j++) {
+        const mat = new T.SpriteMaterial({
+          map: mistTex,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          fog: true,
+        });
+        const s = new T.Sprite(mat);
+        const ox = (hash(mi * 29 + 8501) - 0.5) * 4.4;
+        const oz = (hash(mi * 31 + 8609) - 0.5) * 3.8;
+        const w = wMin + hash(mi * 37 + 8713) * (wMax - wMin);
+        const y = 0.55 + hash(mi * 41 + 8819) * 0.95;
+        s.position.set(cx + ox, y, cz + oz);
+        s.scale.set(w, w * 0.24, 1);
+        s.renderOrder = 2;
+        s.userData = {
+          baseX: cx + ox,
+          baseY: y,
+          baseZ: cz + oz,
+          amp: aBase * (0.72 + hash(mi * 43 + 8923) * 0.45),
+          drift: 0.9 + hash(mi * 47 + 9011) * 1.4,
+          phase: hash(mi * 53 + 9127) * Math.PI * 2,
+        };
+        group.add(s);
+        mistSprites.push(s);
+        mi++;
+      }
+    }
+  }
+
+  // 12. Native interior_hub landmark sprites: shattered mossy stumps & ruin rubble pile.
+  // Stamped synchronously for contact shadows; loaded via loadImage asynchronously so
+  // buildVillageTerrain stays backwards-compatible while returning `ready` for await.
+  const hubLandmarks = [
+    ...(hollow ? [
+      { key: 'ruin_p_dead_tree', x: -3.2, z: -26.8, h: 3.15, flip: false, yRatio: 0.44, contactRx: 1.05, contactRz: 0.72 },
+      { key: 'ruin_p_dead_tree', x: 4.2, z: -27.2, h: 2.85, flip: true, yRatio: 0.44, contactRx: 0.95, contactRz: 0.68 },
+    ] : []),
+    ...(ruin ? [
+      { key: 'ruin_p_dead_tree', x: ruin.x + 1.35, z: ruin.z - 0.55, h: 3.35, flip: false, yRatio: 0.44, contactRx: 1.1, contactRz: 0.76 },
+      { key: 'ruin_p_rubble_pile', x: ruin.x - 1.5, z: ruin.z + 0.25, h: 1.48, flip: false, yRatio: 0.40, contactRx: 1.0, contactRz: 0.72 },
+    ] : []),
+  ];
+  if (contact) {
+    for (const spec of hubLandmarks) {
+      contact.stamp(spec.x, spec.z, spec.contactRx, spec.contactRz, 0.48);
+    }
+  }
+
   const allMats = [...sharedMats.values(), ...perSpriteMats];
+  let lastTintR = 0.72;
+  let lastTintG = 0.75;
+  let lastTintB = 0.78;
+
+  const ready =
+    typeof Image === 'function' && hubLandmarks.length
+      ? Promise.all(
+          ['ruin_p_dead_tree', 'ruin_p_rubble_pile'].map(async key => {
+            try {
+              const src = new URL(`../../assets/game/interior_hub/${key}.png`, import.meta.url).href;
+              const img = await loadImage(src, { label: key, w: 256, h: 210 });
+              if (!img || !img.width || !img.height) return;
+              const w = img.naturalWidth || img.width;
+              const h = img.naturalHeight || img.height;
+              const makeTex = flip => {
+                if (!flip || typeof document === 'undefined') {
+                  const t = new T.Texture(img);
+                  t.needsUpdate = true;
+                  t.magFilter = T.NearestFilter;
+                  t.minFilter = T.LinearFilter;
+                  return t;
+                }
+                const cv = document.createElement('canvas');
+                cv.width = w;
+                cv.height = h;
+                const ctx = cv.getContext('2d');
+                ctx.translate(w, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(img, 0, 0, w, h);
+                const t = new T.Texture(cv);
+                t.needsUpdate = true;
+                t.magFilter = T.NearestFilter;
+                t.minFilter = T.LinearFilter;
+                return t;
+              };
+              const texNorm = makeTex(false);
+              const texFlip = makeTex(true);
+              for (const spec of hubLandmarks) {
+                if (spec.key !== key) continue;
+                const mat = new T.SpriteMaterial({
+                  map: spec.flip ? texFlip : texNorm,
+                  alphaTest: 0.45,
+                  transparent: false,
+                  color: 0xa7b2a0,
+                });
+                mat.color.setRGB(lastTintR, lastTintG, lastTintB);
+                const s = new T.Sprite(mat);
+                const span = spec.h * (w / h);
+                s.position.set(spec.x, spec.h * spec.yRatio, spec.z);
+                s.scale.set(span, spec.h, 1);
+                s.userData.key = key;
+                s.userData.h = spec.h;
+                s.userData.x = O + spec.x;
+                s.userData.z = O + spec.z;
+                group.add(s);
+                foliage.push(s);
+                allMats.push(mat);
+              }
+            } catch (err) {
+              console.warn(`Village landmark sprite unavailable (${key}):`, err?.message || err);
+            }
+          })
+        )
+      : Promise.resolve();
 
   function update(t, W, tod, lighting) {
     const w = W || {};
@@ -991,10 +1221,26 @@ void main(){
 
     // Shared daylight/storm tint matching experiment_base.js.
     const light = 0.33 + 0.6 * u.day.value + 0.22 * u.flash.value;
-    const r = light * 0.94;
-    const g = light * 0.98;
-    const b = light * 1.02;
-    for (const mat of allMats) mat.color.setRGB(r, g, b);
+    lastTintR = light * 0.94;
+    lastTintG = light * 0.98;
+    lastTintB = light * 1.02;
+    for (const mat of allMats) mat.color.setRGB(lastTintR, lastTintG, lastTintB);
+
+    // Subtle low drifting ground mist wisps driven by shared mist, rain & daylight.
+    if (mistSprites.length) {
+      const mistEnv = clamp01(0.18 + (w.mist ?? 0) * 0.72 + (w.rain ?? 0) * 0.36);
+      const dayMute = Math.max(0.28, 1 - (tod?.daylight ?? 0.75) * 0.55);
+      const still = !!lighting?.reducedMotion;
+      for (const s of mistSprites) {
+        const d = s.userData;
+        const pulse = still ? 0.85 : 0.72 + 0.28 * Math.sin(t * 0.32 + d.phase);
+        s.material.opacity = clamp01(d.amp * mistEnv * dayMute * pulse);
+        if (!still) {
+          s.position.x = d.baseX + Math.sin(t * 0.14 + d.phase) * d.drift;
+          s.position.y = d.baseY + Math.cos(t * 0.21 + d.phase * 1.3) * 0.08;
+        }
+      }
+    }
   }
 
   return {
@@ -1002,5 +1248,6 @@ void main(){
     foliage,
     update,
     reflectionSprites: foliage,
+    ready,
   };
 }

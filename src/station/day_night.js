@@ -71,8 +71,8 @@ const MAP_LOOK = {
   7: { nightFog: 0x142127, dayFog: 0x87949b, twilFog: 0x53575b, nightFogD: 0.0165, dayFogD: 0.0105, nightAmb: [0.46,0.54,0.61], dayAmb: [0.98,1.0,1.03], twilAmb: [0.79,0.76,0.75] },
   8: { nightFog: 0x111b25, dayFog: 0x93acb5, twilFog: 0x575364, nightFogD: .011, dayFogD: .0036, nightAmb: [.49,.57,.69], dayAmb:[1.12,1.1,1.04],twilAmb:[.91,.79,.75] },
   9: { nightFog: 0x182736, dayFog: 0x9bb6ac, twilFog: 0x685766, nightFogD: .012, dayFogD: .005, nightAmb:[.62,.68,.76],dayAmb:[1.12,1.1,1.03],twilAmb:[.96,.84,.82] },
-  // Secluded overgrown woodland village: muted damp slate-moss haze and soft twilight.
-  10: { nightFog: 0x111c20, dayFog: 0x7d9289, twilFog: 0x52525c, nightFogD: 0.0150, dayFogD: 0.0088, nightAmb: [0.49, 0.59, 0.65], dayAmb: [1.00, 1.03, 0.96], twilAmb: [0.83, 0.76, 0.74] },
+  // Secluded overgrown woodland village: moodier damp slate-moss haze and hushed twilight.
+  10: { nightFog: 0x0e181b, dayFog: 0x687c76, twilFog: 0x434852, nightFogD: 0.0168, dayFogD: 0.0102, nightAmb: [0.45, 0.55, 0.61], dayAmb: [0.93, 0.97, 0.92], twilAmb: [0.76, 0.72, 0.72] },
 };
 
 // Kept as a reference export for any external caller inspecting coarse lighting stops

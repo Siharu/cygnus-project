@@ -68,6 +68,7 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
     shadowCasters,
     environmentObjects,
   });
+  if (terrain.ready) await terrain.ready;
 
   contact.finish();
 

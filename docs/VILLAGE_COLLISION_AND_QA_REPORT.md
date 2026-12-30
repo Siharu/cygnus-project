@@ -1,9 +1,9 @@
-# Secluded Overgrown Village (Map 10) — Collision & QA Report
+# Secluded Overgrown Village (Map 10) — Collision & QA Report (Round 2 Final)
 
 **Branch:** `experiment/overgrown-village` (isolated; not merged/pushed)  
 **Verifier:** `qa` (independent verifier — zero production source files edited)  
 **Date:** 2026-12-30  
-**Verdict:** **PASS** (after Round 1 defects fixed in board posts `#16`, `#17`, `#18` and re-verified in Round 2)
+**Verdict:** **PASS** (Round 1 fixes verified + Round 2 polish, eerie landmarks, and redesigned interiors all verified clean)
 
 ---
 
@@ -11,111 +11,101 @@
 
 | Check | Result | Details |
 | --- | --- | --- |
-| `tests/village.test.mjs` | **7 / 7 PASS** | `MAP_ENV[10]`, `windShelter`/`roofZones` inside `VILLAGE_BOUNDS`, `MAP_ENEMIES[10].entries.length === 0`, 0 exterior/tree/interior overlaps, BFS walkability, 20/30/60fps swept wedge checks, `travel.js` round-trip, `migrate()` Map 10 save checks, `villageRoomRestore` clamping, lore guardrails, interior assets on disk, protected shared files empty diff |
-| Full Node test suite (`tests/*.test.mjs`) | **281 files, 1609 PASS, 0 FAIL** | Verified both before and after Round 1 fixes |
+| `tests/village.test.mjs` | **8 / 8 PASS** | `MAP_ENV[10]`, `windShelter`/`roofZones` inside `VILLAGE_BOUNDS`, `MAP_ENEMIES[10].entries.length === 0`, 0 exterior/tree/interior overlaps, Round 2 eerie landmarks (`stoneEffigy`, `rootHollow`, `handcart`, 4 lanterns), BFS walkability, 20/30/60fps swept wedge checks, `travel.js` round-trip, `migrate()` Map 10 saves, **0 unsliced `grass_*` strips** in `village_terrain.js`, removed Round 1 props absent, lore guardrails, interior assets on disk, protected shared files empty diff |
+| Full Node test suite (`tests/*.test.mjs`) | **281 files, 1610 PASS, 0 FAIL** | Re-run cleanly after all Round 2 changes |
 | Protected shared files diff (`git diff experiment/area -- ...`) | **EMPTY** | `src/env/{light,env,storm}.js`, `src/station/{lighting,weather}.js`, `src/station/story/{chapter,assignments,content}.js` untouched |
-| `SAVE_VERSION` | **4 (unchanged)** | `src/station/story/core.js:710` updated to accept `q.map <= 10` while keeping `q.map === 9 && q.room >= 0` guard |
+| `SAVE_VERSION` | **4 (unchanged)** | `src/station/story/core.js:710` allows `q.map <= 10` (retains `q.map === 9 && q.room >= 0`) |
 | Map 10 enemies | **0** | Verified in `MAP_ENEMIES[10].entries` and live browser (`enemies: 0`) |
 
 ---
 
 ## 2. Programmatic Collision & Walkability Audit (`auditVillageCollisions`)
 
-### Exterior (layout solids — buildings, porch posts, well, beds, fences, landmarks)
-- **Exterior solid count (layout):** `50` (plus `85` solid woodland tree trunks generated deterministically by `buildVillageTerrain` in headless test)
+### Exterior (Round 2 layout solids + landmarks)
+- **Exterior solid count (layout):** `56` (buildings, porch posts, well, garden beds, broken stone walls, wattle fences, `stoneEffigy`, `rootHollow`, `handcart`, 4 crooked unlit lanterns, weathered/broken benches, barrels, crates, woodpile; plus `85` solid woodland tree trunks from `buildVillageTerrain` in headless test)
 - **Raw AABB overlaps (`> 0.03m`):** `0`
-- **`dev_asset_diagnostics.js` overlaps:** `0` (`30` pair checks, `truncated: false`)
-- **Blocked / unreachable targets:** `0 / 0` (exit, all 3 doors, all garden gates/interiors, hall side lanes, all 8 exterior notes)
-- **Exterior BFS reachability (`0.5m` grid, `r = 0.4m`):** `26308 / 28561` nodes visited
-- **Tree trunk spacing:** `>= 3.0m` between all trunks; `0` overlaps with buildings, fences, well, beds, or benches
+- **`dev_asset_diagnostics.js` overlaps:** `0` (`35` pair checks, `truncated: false`)
+- **Blocked / unreachable targets:** `0 / 0` (exit, all 3 doors, all garden gates/interiors, hall side lanes, all 11 exterior notes, `stoneEffigy`, `rootHollow`, `handcart`)
+- **Exterior BFS reachability (`0.5m` grid, `r = 0.4m`):** `26299 / 28561` nodes visited
+- **Tree trunk spacing:** `>= 3.0m` between trunks; `0` overlaps with buildings, fences, well, beds, benches, or landmarks
 
 ### Interiors (`village_hall`, `village_gardener`, `village_east_house`)
 
 | Interior | Solids | Overlaps | Diag Overlaps | Wall Overlaps | Blocked / Unreachable | BFS Visited / Grid |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
-| `village_hall` | 9 | 0 | 0 (`8` checks) | 0 | 0 / 0 | `1364 / 2067` |
-| `village_gardener` | 8 | 0 | 0 (`7` checks) | 0 | 0 / 0 | `1120 / 1764` |
-| `village_east_house` | 5 | 0 | 0 (`2` checks) | 0 | 0 / 0 | `605 / 975` |
+| `village_hall` | 10 | 0 | 0 (`8` checks) | 0 | 0 / 0 | `1272 / 2067` |
+| `village_gardener` | 7 | 0 | 0 (`5` checks) | 0 | 0 / 0 | `1217 / 1764` |
+| `village_east_house` | 6 | 0 | 0 (`5` checks) | 0 | 0 / 0 | `570 / 975` |
 
 ### Swept 20 / 30 / 60 fps Wedge Checks (`playerMotorSlices` + `moveVillagePlayer` / `moveStationPlayer`)
-- Tested at both walk (`4.6 m/s`) and sprint (`9.4 m/s`) for 2 simulated seconds per direction/fps across:
-  - 5 exterior probes (hall south wall & posts, stone well, gardener east door, east cottage south door, kitchen garden corner)
-  - All 3 interiors in 6 cardinal/diagonal directions from spawn
-- **Result:** `0` penetrations, `0` illegal ejections.
+- Tested at walk (`4.6 m/s`) and sprint (`9.4 m/s`) across 5 exterior probes and all 3 interiors in 6 directions: **`0` penetrations, `0` illegal ejections**.
 
 ---
 
-## 3. Defects Caught in Round 1 & Verified Fixed in Round 2
+## 3. Round 1 & Round 2 Fixes Visually Verified
 
-1. **CRITICAL — Save loader rejected Map 10 (`src/station/story/core.js:710`)**
-   - *Round 1:* `migrate()` checked `q.map > 9`, returning `null` for any Map 10 save (disabling title `Continue`).
-   - *Fix (`#16`):* Changed to `q.map > 10` (kept `q.map === 9 && q.room >= 0` and `SAVE_VERSION = 4`).
-   - *Round 2 verification:* Passed `migrate()` assertions in `tests/village.test.mjs` **and** resumed a seeded Map 10 save directly via the live title `Continue` button (`9018.0, 9001.8`).
-2. **CRITICAL — Low stone wall `+` crossbars & oversized contact shadows (`src/station/village_architecture.js`)**
-   - *Round 1:* Vertical `stone_wall` moss caps used `pw = d + 0.04` instead of `w + 0.04` (projecting ~6m green strips across garden beds), and `registerSolid` stamped `large=true` (`+1.5m`) dark rectangles onto thin wall runs (`06`, `06b`, `06c`).
-   - *Fix (`#18`):* Fixed vertical moss cap width to `w + 0.04`; limited `large` contact stamps to `Math.min(rx, rz) >= 1.2` with tight subtle stamps (`+0.16`, `0.34`, `false`) for thin walls.
-   - *Round 2 verification:* Visually clean continuous drystone walls with mossy caps in `05`, `06`, `06b`, and `06c`.
-3. **HIGH — Flat untextured porch canopies, well hood, noticeboard hood, and lean-to roof (`src/station/village_architecture.js`)**
-   - *Round 1:* `matRoofShingle` used a flat untextured `0x47493e` material.
-   - *Fix (`#18`):* Replaced with repeating mossy shingle texture derived from native `cottage/roof.png` (`NearestFilter`, no ridge/chimney artifact).
-   - *Round 2 verification:* Canopies, well hood, and woodpile lean-to match the mossy cottage gable roofs in `03`–`07`.
-4. **MEDIUM — Well base noisy speckled ring (`src/station/village_architecture.js`)**
-   - *Fix (`#18`):* Replaced wide speckled apron disc with a tight chamfered stone curb collar, brighter masonry parapet (`0xb6bbb0`), and tighter contact stamp.
-   - *Round 2 verification:* Reads cleanly on the flagstone green in `03`, `04`, `05`, and `07`.
-5. **MEDIUM — Arrival view bottom-left ground cutoff & blocky lane edges (`src/station/village_terrain.js`)**
-   - *Round 1:* Visible diagonal `136×136` ground edge in `02_village_arrival_day.png` bottom-left; mild stair-stepping where dirt lanes met green/orchard masks (`MASK_RES = 384`).
-   - *Fix (`#17`):* Expanded `GROUND_SIZE` to `200`, ramped verge fog smoothly to `1.0`, added SW/S framing woodland trees/shrubs, bumped `MASK_RES` to `512`, and used unquantized multi-octave noise warp.
-   - *Round 2 verification:* Seamless woodland horizon framing in `02` and noticeably softer organic lanes in `03`–`06c`.
-6. **Minor — Playtest debugger area label (`src/station/playtest_debugger.js:6`)**
-   - *Fix (`#16`):* Added `10: 'Overgrown Village'` to `PUBLIC_MAPS` (no longer redacted as `'Optional area'`).
+- **Round 1 fixes verified retained:**
+  - `src/station/story/core.js:710` Map 10 save loading (`Continue` resumed saved Map 10 game directly at `(9000, 8990.5)`).
+  - `src/station/playtest_debugger.js:6` `10: 'Overgrown Village'` area label.
+  - Zero stone-wall `+` crossbars, zero oversized thin-wall contact shadows, mossy shingled canopies/well hood/lean-to, crisp well collar, seamless SW/S arrival horizon (`GROUND_SIZE = 200`), soft noise-warped lanes (`MASK_RES = 512`).
+- **Round 2 polish & eerie landmark checklist (verified across `01`–`11`):**
+  - **Zero unsliced 4-frame `grass_*` dot strips:** confirmed both via regex test (`0` hits in `village_terrain.js`) and visually across every exterior screenshot.
+  - **Porches & roofs:** `village_gardener` and `village_east_house` porches narrowed cleanly over doorway bays without slicing flanking windows; `village_east_house` shows aged sag/tilt; `village_hall` tightened (`9.8×6.2×6.4`), raised porch above windows, and topped with the crooked timber **belfry / bell-cote** with motionless iron bell (`03b`, `05`, `06c`).
+  - **Abandoned atmosphere & eerie landmarks:** symmetrical park benches replaced with darkened weathered/broken benches; derelict wattle fences; root-heaved broken Back Orchard stone wall remnants; **Moss-Veiled Stone Effigy** (`03b`) with pale pebble half-ring & briars; **Pale-Blossom Root Hollow** (`06c`) with ancient banyan, native `ruin_p_dead_tree.png` stumps, seepage pool, pale wildflowers/reeds, and mossy boulders; NW ruin dead tree & rubble (`06b`); 4 crooked unlit lantern posts; low drifting ground mist wisps visible in rain/dusk (`07`).
+  - **Redesigned interiors (`08`, `09`, `10`):**
+    - `village_hall` (`08`): `wall_clock` & `lamp_wall_back_off` cleanly on solid wall panels (no window clipping), `ruin_p_overturned_desk` replaces modern `filing_cabinet`, `rug` centered in aisle, hanging vine & corner rubble.
+    - `village_gardener` (`09`): roaring `cottage_p_stove` & steaming `cottage_p_table` removed; replaced with `ruin_p_cracked_sink` + jug and bare `mess_table` + `bench_wood_sw`; window card centered cleanly on one wall panel; overlapping left lamp removed; crate & box tucked along left wall; hanging vine added.
+    - `village_east_house` (`10`): backwards exit-blocking `chair_wood_nw` removed (`chair_wood_se` tucked cleanly beside `mess_table`); `shelf_archive` flush against left wall; loose mid-floor pot/crockery removed; `lamp_wall_back_off` on solid right panel; corner rubble & hanging vine added.
 
 ---
 
-## 4. Live Browser QA (`tools/village_qa_browser.py` + final tail run)
+## 4. Live Browser QA (`tools/village_qa_browser.py` — `--part exterior` + `--part interiors`)
 
-- **Browser / Renderer:** `/usr/bin/google-chrome` (headless, `1280×720`, SwiftShader ANGLE WebGL2)
-- **Console errors / `pageerror` / failed or `>=400` local requests:** `0 / 0 / 0`
-- **Live Playtest Debug HUD:** `0 errors · 0 review` across every Round 2 screenshot (`02`–`11`)
+- **Browser / Renderer:** `/usr/bin/google-chrome` (headless, `1280×720`, SwiftShader ANGLE WebGL2; ONE Chromium instance at a time)
+- **Exit status:** `--part exterior` **`OK=True`**, `--part interiors` **`OK=True`**
+- **Console errors / `pageerror` / failed or `>=400` local requests:** **`0 / 0 / 0`**
+- **Live Playtest Debug HUD:** **`0 errors · 0 review`** on every screenshot (`01`–`11`)
 - **Live in-browser `dev_asset_diagnostics.js`:**
-  - Exterior (`10:-1:null`): `candidates: 1114`, `physical: 352`, `overlap: 0`, `oversize: 0`, `pairs: 0`, `pairChecks: 30`, `truncated: false`, `meshCount: 367`
-  - `village_hall` (`10:9:village_hall`): `candidates: 16`, `physical: 9`, `overlap: 0`, `oversize: 0`, `pairs: 0`
-  - `village_gardener` (`10:9:village_gardener`): `candidates: 10`, `physical: 8`, `overlap: 0`, `oversize: 0`, `pairs: 0`
-  - `village_east_house` (`10:9:village_east_house`): `candidates: 10`, `physical: 5`, `overlap: 0`, `oversize: 0`, `pairs: 0`
-- **Doorway return accuracy (all 3 via real `KeyE`):** `village_hall: 0.000m`, `village_gardener: 0.000m`, `village_east_house: 0.000m`
-- **Round-trip (`5 -> 10 -> 5` via real `KeyE`):**
+  - Exterior (`10:-1:null`): `candidates: 1316`, `physical: 479`, `overlap: 0`, `oversize: 0`, `pairs: 0`, `pairChecks: 35`, `truncated: false`, `meshCount: 490`
+  - `village_hall` (`10:9:village_hall`): `candidates: 18`, `physical: 10`, `overlap: 0`, `oversize: 0`, `pairs: 0`, `pairChecks: 8`, `truncated: false`
+  - `village_gardener` (`10:9:village_gardener`): `candidates: 11`, `physical: 7`, `overlap: 0`, `oversize: 0`, `pairs: 0`, `pairChecks: 5`, `truncated: false`
+  - `village_east_house` (`10:9:village_east_house`): `candidates: 10`, `physical: 6`, `overlap: 0`, `oversize: 0`, `pairs: 0`, `pairChecks: 5`, `truncated: false`
+- **Doorway enter/exit (all 3 via real `KeyE`):** `village_hall: 0.000m`, `village_gardener: 0.000m`, `village_east_house: 0.000m`
+- **Save resume & round-trip (`5 -> 10` & `10 -> 5` via real `KeyE`):**
   - `5 -> 10`: arrived at `(9000, 9034)`, `0` enemies
-  - `10 -> 5`: arrived at `spawnEnd` `(4012.098, 3896.0)`, `zErr = 0.0m`, facing south (`dr = 4`)
-- **Movement disclosure:** Because software SwiftShader runs slow per frame (~21–27 smoothed fps / multi-second wall intervals during `wait_frames`), `KeyW` movement was verified on Wet Road (`z: 3897 -> 3893.955`, plus final step from `-108` into the north exit prompt), on Map 10 arrival (`z: 9034 -> 9031.63`), and inside `village_east_house`; `window.__W.tp` was used to stage between distant village landmarks and the remaining approach distances. All map transitions (`5 -> 10`, `10 -> 5`) and all 3 interior entries/exits used real `KeyE`, and rain/dusk used the real UI `dev-weather:rain` control + `TOD.setHour(18.5)`.
-- **Saved data note:** `review/village_qa/qa_diagnostics.json` consolidates the Round 2 full pass (`01`–`09`) and the follow-up Map 10 resume + `village_east_house` + `10 -> 5` tail run (`qa_final_tail.json`). Note: Round 2's full single-script invocation timed out at the 10-minute shell cap right after exiting `village_gardener`; the tail run completed cleanly with exit code `0` and verified `10_interior_east_house.png`, Map 10 `Continue`, and `11_return_wetroad_north.png`.
+  - Saved Map 10 `Continue`: resumed directly at `(9000, 8990.5)`
+  - `10 -> 5`: returned to `spawnEnd` `(4012.098, 3896.0)`, `zErr = 0.0m`, facing south
+- **Movement disclosure:** Due to slow software SwiftShader frame times, `KeyW` movement was exercised on Wet Road (`z: 3897 -> 3893.955` + final step from `-108` into the north exit prompt), on Map 10 arrival, and inside each interior (`KeyW`/`KeyS`). Distant landmark positions used `window.__W.tp` staging. All map transitions and doorway enter/exit interactions used real `KeyE`, and rain/dusk used the real UI `dev-weather:rain` control + `TOD.setHour(18.5)`.
+- **Saved data:** Merged results in `review/village_qa/qa_diagnostics.json` (plus raw `qa_r2_exterior.json` and `qa_r2_interiors.json`).
 
 ---
 
-## 5. Screenshot Manifest (reviewed visually via `view_file`)
+## 5. Screenshot Manifest (14 Round 2 PNGs, all inspected via `view_file`)
 
-All 13 final PNGs are stored in `review/village_qa/` and copied to `/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/0344ba07-4a72-4787-b423-158b11cf217d/village_screenshots/`.
+Stored in `review/village_qa/` and copied to `/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/0344ba07-4a72-4787-b423-158b11cf217d/village_screenshots/`.
 
 1. `01_wetroad_north_exit.png` — Wet Road north exit prompt (`E Follow the overgrown lane`)
-2. `02_village_arrival_day.png` — Map 10 arrival (14:00 clear), seamless woodland framing, `0 errors`
-3. `03_village_green_and_well.png` — Central flagstone green, clean stone well with shingled hood, noticeboard, kitchen garden
-4. `04_village_gardener_cottage_and_garden.png` — Gardener's Cottage, wattle kitchen garden, raised soil beds
-5. `05_village_communal_hall_exterior.png` — Communal Hall exterior, shingled porch canopy, clean stone orchard/herb walls
-6. `06_village_east_cottage_and_ruin.png` — East Cottage, terraced herb garden, closed SE cottage & woodpile lean-to
-7. `06b_village_nw_ruin.png` — Collapsed NW stone cottage ruin with native ferns peeking inside masonry
-8. `06c_village_back_orchard.png` — Back communal orchard, continuous mossy drystone walls, beds, rainwater barrel, bench
-9. `07_village_rain_dusk.png` — Rain + dusk (18:30) using shared `ENV` weather/lighting/fog pipeline
-10. `08_interior_communal_hall.png` — Communal Hall interior (`camp_floor`/`camp_wall`/`camp_window`, native glazing shafts)
-11. `09_interior_gardener_cottage.png` — Gardener's Cottage interior (`cottage_s_*`, wood-framed window light shaft)
-12. `10_interior_east_house.png` — East Cottage interior (`school_floor`/`camp_*`, native glazing shafts)
-13. `11_return_wetroad_north.png` — Return to Wet Road `spawnEnd` facing south (`BACK 133M`, `0 errors`)
+2. `02_village_arrival_day.png` — Map 10 arrival (14:00 clear), seamless woodland framing, zero grass dot strips
+3. `03_village_green_and_well.png` — Moss-cracked flagstone green, well, crooked unlit lanterns, weathered/broken benches
+4. `03b_village_stone_effigy.png` — Moss-Veiled Stone Effigy landmark close-up (pebble half-ring, briars, prompt)
+5. `04_village_gardener_cottage_and_garden.png` — Narrowed bay porch clear of windows, derelict wattle kitchen garden
+6. `05_village_communal_hall_exterior.png` — Tightened Communal Hall + raised porch + crooked timber belfry/bell-cote
+7. `06_village_east_cottage_and_ruin.png` — Sagged East Cottage bay porch, herb garden walls, boarded SE cottage
+8. `06b_village_nw_ruin.png` — Collapsed NW stone ruin with native dead tree, rubble, and briars
+9. `06c_village_root_hollow.png` — Pale-Blossom Root Hollow (ancient banyan, dead stumps, seepage pool, broken walls)
+10. `07_village_rain_dusk.png` — Rain + dusk (18:30) with low drifting ground mist wisps around effigy/well/porch
+11. `08_interior_communal_hall.png` — Redesigned hall (overturned mossy desk, centered rug, clock/lamp clear, vine, rubble)
+12. `09_interior_gardener_cottage.png` — Redesigned cottage (cracked sink, bare table/bench, centered window card, no fire/coffee)
+13. `10_interior_east_house.png` — Redesigned east house (flush shelf, clear exit, no mid-floor crockery, rubble, vine)
+14. `11_return_wetroad_north.png` — Wet Road `spawnEnd` return facing south (`BACK 133M`, `0 errors`)
 
 ---
 
-## 6. Honest Caveats & Non-Blocking Notes
+## 6. Honest Caveats & Minor Non-Blocking Notes
 
-- **Software GL only:** All screenshots and timings were captured under headless Chrome + SwiftShader (`~22k KB` RGBA base texture estimate for Map 10 exterior); real-device GPU frame time and shadow/rain feel still need Siharu's hardware playtest.
+- **Software GL only:** All captures/timings ran in headless Chrome + SwiftShader (`~26.9 MB` RGBA base texture estimate for Map 10 exterior); real-GPU frame times, audio mix, and full interactive playthrough still need Siharu's hardware test.
 - **Minor non-blocking visuals:**
-  - `05`/`06c`: the wide Communal Hall porch canopy repeats the shingle patch horizontally with a subtle vertical seam at center.
-  - `09`: the native `cottage_p_stove.png` sprite shows faint grate embers even though the environmental note describes a cold stove.
-  - `01`/`11`: pre-existing Wet Road camera/fog strip near the lower road is unrelated to Map 10.
-  - `07`: 18:30 rain is intentionally moody/dim under shared `light.js` with no village-specific ambient boosts; silhouettes remain readable.
-- **Audio & full manual playthrough:** Automated checks verified `ROOM_FLOOR` `'wood'` entries and `villageSurfaceAt`, but audio mix and full end-to-end manual feel across all 20 inspection notes should be playtested interactively on hardware.
+  - `05`/`06c`: `MirroredRepeatWrapping` on the wide Communal Hall porch canopy produces a faint symmetric moss line down the center of the porch roof (no hard seam, purely cosmetic).
+  - `07`: At the exact staging coordinate `(-3.0, 4.5)` north of the well, isometric sprite sorting overlaps the Drifter slightly above the well roof ridge (purely framing of that test spot).
+  - `01`/`11`: Pre-existing Wet Road lower fog strip is unrelated to Map 10.
+  - `handcart` at `(9.2, 14.5)` passed automated overlap/BFS/note checks cleanly, though in `06` it fell near the bottom-left frame edge rather than center-frame.

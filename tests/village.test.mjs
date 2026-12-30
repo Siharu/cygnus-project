@@ -111,6 +111,7 @@ function makeMockCanvas(w = 64, h = 64) {
     arc() {},
     fill() {},
     stroke() {},
+    createRadialGradient() { return { addColorStop() {} }; },
     getImageData() { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
     putImageData() {},
     createImageData(iw, ih) { return { data: new Uint8ClampedArray(iw * ih * 4), width: iw, height: ih }; },
@@ -210,8 +211,18 @@ test('Zero exterior/tree/interior overlaps and full BFS walkability across Map 1
     { name: 'back_orchard_interior', x: VILLAGE_ORIGIN + 0.0, z: VILLAGE_ORIGIN - 23.5 },
     { name: 'hall_west_lane', x: VILLAGE_ORIGIN - 11.0, z: VILLAGE_ORIGIN - 12.0 },
     { name: 'hall_east_lane', x: VILLAGE_ORIGIN + 11.0, z: VILLAGE_ORIGIN - 12.0 },
+    { name: 'landmark:stoneEffigy', x: VILLAGE_ORIGIN + VILLAGE_LANDMARKS.stoneEffigy.inspectLocal.x, z: VILLAGE_ORIGIN + VILLAGE_LANDMARKS.stoneEffigy.inspectLocal.z },
+    { name: 'landmark:rootHollow', x: VILLAGE_ORIGIN + VILLAGE_LANDMARKS.rootHollow.inspectLocal.x, z: VILLAGE_ORIGIN + VILLAGE_LANDMARKS.rootHollow.inspectLocal.z },
+    { name: 'landmark:handcart', x: VILLAGE_ORIGIN + VILLAGE_LANDMARKS.handcart.inspectLocal.x, z: VILLAGE_ORIGIN + VILLAGE_LANDMARKS.handcart.inspectLocal.z },
     ...VILLAGE_EXTERIOR_NOTES(VILLAGE_ORIGIN).map(n => ({ name: `note:${n.n}`, x: n.x, z: n.z })),
   ];
+
+  // Confirm all Round 2 eerie landmarks and 4 crooked unlit lanterns exist in layout solids.
+  for (const key of ['stoneEffigy', 'rootHollow', 'handcart', 'lanternS', 'lanternGreen', 'lanternHall', 'lanternEast']) {
+    const lm = VILLAGE_LANDMARKS[key];
+    assert.ok(lm, `missing VILLAGE_LANDMARKS.${key}`);
+    assert.ok(baseSolids.some(s => s.name === (lm.id || key)), `missing solid for ${key}`);
+  }
 
   const report = auditVillageCollisions({
     exteriorSolids: fullSolids,
@@ -369,10 +380,11 @@ test('travel.js round-trip, villageRoomRestore clamping, and Chapter 1 gate safe
   assert.deepEqual(oob, { id: 'village_hall', x: IX + hall.spawn[0], z: IZ + hall.spawn[1] });
   assert.equal(villageRoomRestore({ map: 7, room: 9, building: 'village_hall', x: IX, z: IZ }, IX, IZ), null);
 
-  // Gardener cottage table collisionParts block restore.
+  // Gardener cottage Round 2 mess_table blocks restore (cottage_p_stove & cottage_p_table removed).
   const gard = VILLAGE_INTERIORS.village_gardener;
-  const onFrontChair = villageRoomRestore({ map: 10, room: 9, building: 'village_gardener', x: IX + 3.17, z: IZ + 3.48 }, IX, IZ);
-  assert.deepEqual(onFrontChair, { id: 'village_gardener', x: IX + gard.spawn[0], z: IZ + gard.spawn[1] });
+  const onMessTable = villageRoomRestore({ map: 10, room: 9, building: 'village_gardener', x: IX + 2.85, z: IZ + 1.55 }, IX, IZ);
+  assert.deepEqual(onMessTable, { id: 'village_gardener', x: IX + gard.spawn[0], z: IZ + gard.spawn[1] });
+  assert.ok(!gard.items.some(i => i.k === 'cottage_p_stove' || i.k === 'cottage_p_table'));
 
   assert.equal(villageDoorObjects(VILLAGE_ORIGIN).length, 3);
   assert.equal(villageSurfaceAt(VILLAGE_ORIGIN, VILLAGE_ORIGIN + 6), 'paving');
@@ -388,6 +400,12 @@ test('travel.js round-trip, villageRoomRestore clamping, and Chapter 1 gate safe
   assert.equal(migrate({ ...fresh(), player: { map: 11, room: -1, x: 0, z: 0 } }), null);
 });
 
+test('Zero unsliced 4-frame grass_* sprite strips referenced in village_terrain.js', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/station/village_terrain.js'), 'utf8');
+  const matches = src.match(/\bgrass_[a-z0-9_]+/gi) || [];
+  assert.deepEqual(matches, [], `unexpected unsliced grass_* strip references in village_terrain.js: ${matches.join(', ')}`);
+});
+
 test('Lore guardrail: village notes stay strictly observational with zero held mystery terms', () => {
   const forbidden = /\b(operator|operators|unknown man|incident zero|wncore|husk|husks|skoth|ghuul|infected|bloater|jawie|oldbones)\b/i;
   const notes = [
@@ -395,7 +413,7 @@ test('Lore guardrail: village notes stay strictly observational with zero held m
     ...Object.values(VILLAGE_INTERIOR_NOTES).flat(),
     ...villageDoorObjects(VILLAGE_ORIGIN),
   ];
-  assert.ok(notes.length >= 20);
+  assert.ok(notes.length >= 23);
   for (const item of notes) {
     assert.ok(!forbidden.test(item.n || ''), `forbidden term in name: ${item.n}`);
     assert.ok(!forbidden.test(item.note || ''), `forbidden term in note: ${item.note}`);
@@ -421,6 +439,9 @@ test('All village interior sprite assets resolve to existing non-empty files on 
     }
   }
   assert.ok(checked.size >= 15);
+  // Confirm removed Round 1 mismatched props stay absent.
+  assert.ok(!VILLAGE_INTERIORS.village_hall.items.some(i => i.k === 'filing_cabinet'));
+  assert.ok(!VILLAGE_INTERIORS.village_east_house.items.some(i => i.k === 'chair_wood_nw' || i.k === 'pot_lidded' || i.k === 'crockery_set'));
 });
 
 test('Protected shared contracts remain completely unchanged relative to experiment/area', () => {
