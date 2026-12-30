@@ -1,0 +1,378 @@
+{
+  "sourceCommit": "9429a4328d815702a4891df12e7a5a56aadcb5e2",
+  "revision": "drifter-signature-canonical-v4",
+  "renderedCells": 6720,
+  "actorLayers": 28,
+  "nativeAnimalPagesUnchanged": [
+    "BimoGreetingDog",
+    "ShuGreetingCat"
+  ],
+  "assetBytesNew": 14294690,
+  "assetBytesEarlier": 14868012,
+  "motions": {
+    "idle": {
+      "frames": 8,
+      "minimumMargin": 4,
+      "blankHandFrames": 0,
+      "oldBytes": 35690,
+      "newBytes": 37256,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        64,
+        100,
+        94
+      ]
+    },
+    "walk": {
+      "frames": 224,
+      "minimumMargin": 4,
+      "blankHandFrames": 0,
+      "oldBytes": 780506,
+      "newBytes": 479792,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        64,
+        100,
+        94
+      ]
+    },
+    "run": {
+      "frames": 128,
+      "minimumMargin": 3,
+      "blankHandFrames": 0,
+      "oldBytes": 552316,
+      "newBytes": 511086,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        104,
+        104,
+        98
+      ]
+    },
+    "crouch": {
+      "frames": 8,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 37852,
+      "newBytes": 40220,
+      "maxSourceGripDifferencePx": 1.772,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "enter": {
+      "frames": 64,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 262448,
+      "newBytes": 279842,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "sneak": {
+      "frames": 224,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 557626,
+      "newBytes": 461952,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "roll": {
+      "frames": 160,
+      "minimumMargin": 11,
+      "blankHandFrames": 0,
+      "oldBytes": 659214,
+      "newBytes": 683342,
+      "maxSourceGripDifferencePx": 7.24,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "gather": {
+      "frames": 240,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 818600,
+      "newBytes": 885816,
+      "maxSourceGripDifferencePx": 6.454,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "recv": {
+      "frames": 640,
+      "minimumMargin": 2,
+      "blankHandFrames": 0,
+      "oldBytes": 315202,
+      "newBytes": 452908,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        64,
+        98,
+        94
+      ]
+    },
+    "quick": {
+      "frames": 136,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 604318,
+      "newBytes": 604910,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "heavy": {
+      "frames": 208,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 933786,
+      "newBytes": 914438,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "bare": {
+      "frames": 136,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 584962,
+      "newBytes": 573768,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "stagger": {
+      "frames": 128,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 567578,
+      "newBytes": 553230,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "reach": {
+      "frames": 128,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 393894,
+      "newBytes": 413162,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "eat": {
+      "frames": 208,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 433580,
+      "newBytes": 511600,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "drink": {
+      "frames": 224,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 500618,
+      "newBytes": 560770,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "carry": {
+      "frames": 8,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 41274,
+      "newBytes": 42442,
+      "maxSourceGripDifferencePx": 1.757,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "carry_hands": {
+      "frames": 8,
+      "minimumMargin": 42,
+      "blankHandFrames": 0,
+      "oldBytes": 2952,
+      "newBytes": 4760,
+      "maxSourceGripDifferencePx": 1.757,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "petbimo": {
+      "frames": 384,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 807508,
+      "newBytes": 843260,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "petshu": {
+      "frames": 384,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 944240,
+      "newBytes": 937688,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "lift": {
+      "frames": 288,
+      "minimumMargin": 16,
+      "blankHandFrames": 0,
+      "oldBytes": 1133106,
+      "newBytes": 1140432,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "petbimo_hands": {
+      "frames": 384,
+      "minimumMargin": 40,
+      "blankHandFrames": 0,
+      "oldBytes": 125010,
+      "newBytes": 81658,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "petshu_hands": {
+      "frames": 384,
+      "minimumMargin": 33,
+      "blankHandFrames": 0,
+      "oldBytes": 126428,
+      "newBytes": 82120,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "lift_hands": {
+      "frames": 288,
+      "minimumMargin": 23,
+      "blankHandFrames": 0,
+      "oldBytes": 123076,
+      "newBytes": 68680,
+      "maxSourceGripDifferencePx": 1.773,
+      "cell": [
+        128,
+        128,
+        110
+      ]
+    },
+    "BimoGreetingHuman": {
+      "frames": 480,
+      "minimumMargin": 48,
+      "blankHandFrames": 0,
+      "oldBytes": 1977850,
+      "newBytes": 1783180,
+      "maxSourceGripDifferencePx": 1.771,
+      "cell": [
+        192,
+        192,
+        142
+      ]
+    },
+    "ShuGreetingHuman": {
+      "frames": 384,
+      "minimumMargin": 48,
+      "blankHandFrames": 0,
+      "oldBytes": 1004660,
+      "newBytes": 1002162,
+      "maxSourceGripDifferencePx": 1.771,
+      "cell": [
+        192,
+        192,
+        142
+      ]
+    },
+    "BimoGreetingHands": {
+      "frames": 480,
+      "minimumMargin": 71,
+      "blankHandFrames": 0,
+      "oldBytes": 374186,
+      "newBytes": 203736,
+      "maxSourceGripDifferencePx": 1.771,
+      "cell": [
+        192,
+        192,
+        142
+      ]
+    },
+    "ShuGreetingHands": {
+      "frames": 384,
+      "minimumMargin": 71,
+      "blankHandFrames": 0,
+      "oldBytes": 169532,
+      "newBytes": 140480,
+      "maxSourceGripDifferencePx": 1.771,
+      "cell": [
+        192,
+        192,
+        142
+      ]
+    }
+  }
+}

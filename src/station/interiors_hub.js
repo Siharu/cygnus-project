@@ -5,6 +5,7 @@
 // API:  const BI = createBuildingInterior(T, sc, IX, IZ, sol)
 //   BI.layout(id)  BI.preload(id)  BI.ready(id)  BI.show(id)  BI.hide()  BI.update(t)
 
+import {interiorItemColliders,interiorPartitionCollider} from './interior_collision.js';
 import { supplySpriteMetrics } from './props.js';
 import { dressShift } from './morning_art.js';
 import { dressCottage, cabinWalls } from './interiors_hub_details.js';
@@ -149,16 +150,19 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     if(r.partitions) e.cutaway=cabinWalls(T,g,r.partitions,tex("cottage_s_right_wall"),e.mats);
     for (const wall of r.partitions || []) {
 
-      e.sol.push({x:IX+wall.x,z:IZ+wall.z,rx:wall.solid[0],rz:wall.solid[1]});
+      e.sol.push(interiorPartitionCollider(wall,{ix:IX,iz:IZ}));
     }
     for (const it of r.items) {
+      const colliders=interiorItemColliders(it,{ix:IX,iz:IZ,owner:id+':'+it.k+':'+it.x+':'+it.z});
       if (r.flatFloor && it.layer == 'floor') mkFloor(g, it, r.flatFloor, r.tint, e.mats); else {
         const sprite = mkSprite(g, it, r.tint, e.byId, e.mats);
+        // Match diagnostics to actual collision ownership, not a guessed footprint at the visual anchor.
+        if(colliders.length)sprite.userData.colliders=colliders;
         if (it.flag) e.changes.push({ sprite, flag: it.flag });
         if (it.stockKey) e.changes.push({sprite,stockKey:it.stockKey,stockBefore:it.stockBefore});
         if (id==='cottage' && it.k === 'cottage_p_table') e.dress = dressCottage(T, g, sprite);
       }
-      if (it.solid) e.sol.push({ x: IX + it.x, z: IZ + it.z, rx: it.solid[0], rz: it.solid[1] });
+      e.sol.push(...colliders);
     }
     // A real separate coil of old rope on the utility-shed floor; not
     // the electrical cable drum. Its pickup hides the entire prop.
@@ -199,6 +203,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
     layout: id => ROOMS[id],
     preload(id) { for (const it of ROOMS[id].items) { tex(it.k, !!it.flip, null, !!it.prop,interiorTextureVariant(it)); if (it.k === 'crate_wood_closed') tex('crate_wood_open', false); } },
     ready(id) { return ROOMS[id].items.every(it => { const e = TX[texId(it.k,!!it.flip,!!it.prop,interiorTextureVariant(it))]; return e && e.ready; }); },
+    pickupSprite(id,propId) { return R[id]?.byId[propId]; },
     hideProp(id, propId) {
       const s = room(id).byId[propId];
       if (s) {

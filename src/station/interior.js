@@ -214,7 +214,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
     const gm = new T.SpriteMaterial({ map: glowTex, color: 0xfff0b0, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: .5, fog: false });
     const g = new T.Sprite(gm); const span=art ? Math.max(.40,size*.9) : 1.1;
     g.scale.set(span,span,1); g.position.y=art ? size*.4 : .45; group.add(g);
-    return { p, group, gm, glow:art ? .38 : 1, ph: Math.random() * 9 };
+    return { p, group, sprite:s, gm, glow:art ? .38 : 1, ph: Math.random() * 9 };
   };
   const build = i => {
     for (const p of PROPS[i]) PS[i].push(mkProp(rooms[i], p));
@@ -251,6 +251,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
   };
 
   return {
+    pickupSprite(i,id) { return PS[i]?.find(e=>e.p.id===id)?.sprite; },
     take(id) { gone.add(id); for (const e of PS.flat()) if (e.p.id == id) e.group.visible = false; },
     left(i) { return PROPS[i].filter(p => !gone.has(p.id)); },
     show(i) { cur = i; if (!built[i]) build(i); rooms.forEach((g, k) => g.visible = k == i); lightFor(i); setSolids(i); },

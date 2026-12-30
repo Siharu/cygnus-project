@@ -1,4 +1,4 @@
-import {yardKit,buildYard} from './base_yard.js';
+import {yardKit,buildYard,BASE_PERIMETER_RUNS} from './base_yard.js';
 import {loadPaintedYard} from './painted_yard.js';
 import {loadPaintedBase} from './painted_base.js';
 import {tagStaticShadow} from '../env/shadow_casters.js';
@@ -57,14 +57,14 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
   const solids=[],roofPlacements=[],environmentObjects=[];
   const contact=createDayContactField(T,{x0:-60,z0:-60,x1:60,z1:60,width:384,height:384});
   const canopy=createCanopyShadowField(T,{x0:-60,z0:-60,x1:60,z1:60,width:768,height:768});
-  const collider=(x,z,rx,rz)=>{
-    solids.push({x,z,rx,rz});
+  const collider=(x,z,rx,rz,meta={})=>{
+    solids.push({x,z,rx,rz,...meta});
     // Light spills into gaps between props, but their bases remain grounded.
     const large=Math.max(rx,rz)>2;
     contact.stamp(x,z,rx+(large?1.9:.46),rz+(large?1.9:.46),large?.73:.62,true);
   };
   const put=(key,x,z,turn=0,solid=true,scale=1)=>{
-    const obj=source.model(key);obj.position.set(x,0,z);obj.rotation.y=turn*Math.PI/2;
+    const obj=source.model(key),owner='army:'+key+':'+x+':'+z;obj.userData.collisionOwner=owner;obj.position.set(x,0,z);obj.rotation.y=turn*Math.PI/2;
     obj.scale.setScalar(scale);
     if(hasBaseRoof(key))roofPlacements.push({key,x,z,turn,scale});
     // Both building shells need real geometry for recessed windows and actual
@@ -80,21 +80,22 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
       const sprite=new T.Sprite(mat),w=m.w/m.ppm*scale,h=m.h/m.ppm*scale;
       const ax=m.anchor[0],c=1-m.anchor[1];
       sprite.scale.set(w,h,1);sprite.center.set(ax,c);sprite.position.set(x,0,z);sprite.frustumCulled=false;
+      sprite.userData.key='army_'+key;sprite.userData.collisionOwner=owner;
       group.add(sprite);modelSprites.push(sprite);
       if(h>1.2)shadowCasters.push({visible:true,isSprite:true,material:mat,position:new T.Vector3(O+x,0,O+z),scale:new T.Vector3(w,h,1),userData:{key:'army_'+key,h,ax,c}});
     }else {group.add(obj);mirrorActors.push(obj);if(isBuilding){glass.building(obj,panes);tagStaticShadow(obj,{solid:true,range:48,extent:14});}}
     if(solid){
       const box=new T.Box3().setFromObject(obj),c=box.getCenter(new T.Vector3()),d=box.getSize(new T.Vector3());
       if(!hasBaseRoof(key)&&d.y>.1)environmentObjects.push({kind:'solid',x:O+c.x,z:O+c.z,rx:Math.max(.12,d.x*.47),rz:Math.max(.12,d.z*.47),height:Math.max(.1,box.max.y),nativeShadow:true});
-      collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47));
+      collider(c.x,c.z,Math.max(.12,d.x*.47),Math.max(.12,d.z*.47),{name:'army_'+key,owner,height:Math.max(.1,box.max.y),reviewOverlap:true});
     }
     return obj;
   };
   for(const spec of yardKit)put(...spec);
   buildYard(T,m=>{
     group.add(m);mirrorActors.push(m);yardActors.push(m);tagStaticShadow(m,{solid:true,range:42,extent:5});
-  },(x,z,rx,rz,height)=>{
-    collider(x,z,rx,rz);
+  },(x,z,rx,rz,height,key)=>{
+    collider(x,z,rx,rz,{name:'army_'+key,owner:'army:'+key+':'+x+':'+z,height,reviewOverlap:key!=='barrier'});
     environmentObjects.push({kind:'solid',x:O+x,z:O+z,rx,rz,height,nativeShadow:true});
   },(key,x,z,turn)=>paintedYard?.model(key,x,z,turn));
   // A broken timber-and-wire perimeter. Rails stop at visible breaks;
@@ -117,12 +118,10 @@ export async function buildExperimentBase({T,sc,IM,PUD},progress=()=>{}){
         rail.rotation.y=-Math.atan2(dz,dx);
         rail.rotation.z=(hash(i*53+x)-.5)*.045;
       }
-      collider(mx,mz,Math.abs(dx)*.5+.15,Math.abs(dz)*.5+.15);
+      collider(mx,mz,Math.abs(dx)*.5+.15,Math.abs(dz)*.5+.15,{name:'army perimeter fence',owner:'army:perimeter',height:1.62,reviewOverlap:false,reviewSize:false});
     }
   };
-  fence(-24,19,13,0,-3,[6]);fence(24,19,13,0,-3,[10]);
-  fence(-24,-20,16,3,0,[13]);fence(-24,19,7,3,0);
-  fence(3,19,7,3,0);
+  for(const spec of BASE_PERIMETER_RUNS)fence(...spec);
   const dripWet=createDayContactField(T,{x0:-60,z0:-60,x1:60,z1:60,width:384,height:384});
   for(const e of baseRunoffEmitters(roofPlacements)){
     const p=runoffPoint(e,runoffFallTime(e),{dx:1,dz:0,speed:0});
@@ -325,6 +324,8 @@ void main(){
     setVisible(v){group.visible=v;showRoofs(roofs,v);for(const caster of shadowCasters)caster.visible=v;if(!v)runoff.update(0,{},null,false);},
     renderReflections(renderer,camera){if(group.visible)glass.render(renderer,camera);},
     surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<20&&Math.abs(lz)<13?'paving':lx<6.2?'earth':'grass';},
+    // Copy the very same solid records used by col(), translated to world space.
+    diagnosticColliders(){return solids.map(b=>({...b,x:O+b.x,z:O+b.z}));},
     col(o,r=.4){
       let x=o.x-O,z=o.z-O;
       for(const b of solids){

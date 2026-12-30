@@ -1,0 +1,810 @@
+{
+  "version": 1,
+  "directionOrder": [
+    "back",
+    "rear-right",
+    "right",
+    "front-right",
+    "front",
+    "front-left",
+    "left",
+    "rear-left"
+  ],
+  "motions": {
+    "idle": {
+      "file": "signature-idle.webp",
+      "bytes": 37256,
+      "sha256": "5940f5c019fe41c8a50286774a80b3947923887e2491d6a0eb3c8458e7b4e444",
+      "rgbaSha256": "acd2a14e9477a7d9bf4c96eb41614054534e29857006572c8a8e41589cd31743",
+      "cols": 8,
+      "rows": 1,
+      "cellWidth": 64,
+      "cellHeight": 100,
+      "frames": 1,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 94,
+      "directionPacked": true
+    },
+    "walk": {
+      "file": "signature-walk.webp",
+      "bytes": 479792,
+      "sha256": "c99406fc03784cb63dd0a8b18b1d8317739e20778be2549b1de556255c0f0fb2",
+      "rgbaSha256": "1bcf89c11949d5685413e9f0fbf46ecb03873a591129deba1bb7d8edeb9b2a97",
+      "cols": 16,
+      "rows": 14,
+      "cellWidth": 64,
+      "cellHeight": 100,
+      "frames": 28,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 94,
+      "directionPacked": true
+    },
+    "run": {
+      "file": "signature-run.webp",
+      "bytes": 511086,
+      "sha256": "cac45bee062d8db95feea9794c49a93ec7cebb64d2c796387b6c3d69e9829294",
+      "rgbaSha256": "21189c616ff19ca152580721c6e8cdb6a9d8b9145a0ceae6ebb641f82351c3dd",
+      "cols": 16,
+      "rows": 8,
+      "cellWidth": 104,
+      "cellHeight": 104,
+      "frames": 16,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 98,
+      "directionPacked": true
+    },
+    "recv": {
+      "file": "signature-recv.webp",
+      "bytes": 452908,
+      "sha256": "0943cf1504e40aa13fd50a66f2957a09257decaa8179e0c0bffadd1acf16d011",
+      "rgbaSha256": "5c8645eac6bae9b1c6e1ccc3e7b579e9a5b832c4cc47412cfb5b9ce447097d2e",
+      "cols": 16,
+      "rows": 40,
+      "cellWidth": 64,
+      "cellHeight": 98,
+      "frames": 80,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 94,
+      "directionPacked": true
+    },
+    "crouch": {
+      "file": "signature-crouch.webp",
+      "bytes": 40220,
+      "sha256": "b95e221c087bc3376cd8dfb060409755d00cf1599ff7f0e628454dfbff856d09",
+      "rgbaSha256": "dd933e32085cc82bccba3dc86e8aac9bf6db5f11ce280088f7a9ca7c378e9448",
+      "cols": 16,
+      "rows": 1,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 1,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "sneak": {
+      "file": "signature-sneak.webp",
+      "bytes": 461952,
+      "sha256": "f105d873dd6d8398eed3f77f2d8b2df3e598a1fcc30e69ebcd2f4c59c9e05381",
+      "rgbaSha256": "e088f5af6a803e4ea5625ad324cb20d72e4cc217e814ff8d5d94dd4dd82f3976",
+      "cols": 16,
+      "rows": 14,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 28,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "enter": {
+      "file": "signature-enter.webp",
+      "bytes": 279842,
+      "sha256": "00a413ee9a04e8436a13d3e9c3d3ed046a0406450dc09243e1c53d85f3bf0c02",
+      "rgbaSha256": "a85bac052deeebf9ce72f5c4488c037f5d1bd0984902c694b689d9984ec05731",
+      "cols": 16,
+      "rows": 4,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 8,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "roll": {
+      "file": "signature-roll.webp",
+      "bytes": 683342,
+      "sha256": "c2cd2512a6b47f91724c2517bef676978b7fa4a1563cb6f6fb8754a289f62d69",
+      "rgbaSha256": "4aae2be61fc20e557ea2e094217753d3d2ee6a94cfa119f34f92e7ae971fce07",
+      "cols": 16,
+      "rows": 10,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 20,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "quick": {
+      "file": "signature-quick.webp",
+      "bytes": 604910,
+      "sha256": "efc0e6eea09a35a286acaa9480fd4980c405211d40d74f69e7164268f434382f",
+      "rgbaSha256": "cd8ca040865df69af5a6be2b64ff987f7b5ae1fa1a76dd71f9d57c2eecd1ed17",
+      "cols": 16,
+      "rows": 9,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 17,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "heavy": {
+      "file": "signature-heavy.webp",
+      "bytes": 914438,
+      "sha256": "bd23101cfd5198f8f2a1f76575ffadf6630729d4cdc3c64b9fa4725dd6e2dd14",
+      "rgbaSha256": "96bba08632bd807917871974ade828da90f277cfeec4c1d2e9511844f7897903",
+      "cols": 16,
+      "rows": 13,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 26,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "bare": {
+      "file": "signature-bare.webp",
+      "bytes": 573768,
+      "sha256": "6d3613701a78172adb0056328ffe91790f91d257e477aeb3a6c50f24e962854c",
+      "rgbaSha256": "a2f821f4324f1725d2d19c540f97d4f7ed5dcbe7051be6fbbad13b5b43d7e7a8",
+      "cols": 16,
+      "rows": 9,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 17,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "stagger": {
+      "file": "signature-stagger.webp",
+      "bytes": 553230,
+      "sha256": "b4ae86fda6980fa4e9f682f4ee0abfe2f3f63a90155b255f2df7e4054808e5d0",
+      "rgbaSha256": "7d6011cb645a1281ae565be9b935aadeeadf16486e2cde66fb9010e2832bd354",
+      "cols": 16,
+      "rows": 8,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 16,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "reach": {
+      "file": "signature-reach.webp",
+      "bytes": 413162,
+      "sha256": "4dacd13553b6a3590a34662ea0b658809635ef0d633834d90df71174000341bf",
+      "rgbaSha256": "9b7ddc09a9734d1e415b17f47b5279b55078f3299af3b9e8479c1f24fbedddd3",
+      "cols": 16,
+      "rows": 8,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 16,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "gather": {
+      "file": "signature-gather.webp",
+      "bytes": 885816,
+      "sha256": "c031ce573fdb32acd97ee63ed1cfdd0985dccbbc0f5adde85a3486cbb25284c6",
+      "rgbaSha256": "8b855905d98958ea345adf35507cf5436021379d9b20f1c739a6fbd89bdbc4d6",
+      "cols": 16,
+      "rows": 15,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 30,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "eat": {
+      "file": "signature-eat.webp",
+      "bytes": 511600,
+      "sha256": "4c44358034d9bfe10d62bf20e5eec87510d8775e5efbb89a2b47aeae6abf5aef",
+      "rgbaSha256": "b0c0800daa39c3da925f9c9b607f94bd183e235900f131c63d13f0e33044541d",
+      "cols": 16,
+      "rows": 13,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 26,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "drink": {
+      "file": "signature-drink.webp",
+      "bytes": 560770,
+      "sha256": "f2f17093b7eb86420e8f5ed2205d1ec5a14e2d7872a10582b2c7cc6ebe04ff7c",
+      "rgbaSha256": "a0b171f1502133319b6e874715e5c4a1d6f1e60db29a9db9cc7f0e79ebade460",
+      "cols": 16,
+      "rows": 14,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 28,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "petbimo": {
+      "file": "signature-petbimo.webp",
+      "bytes": 843260,
+      "sha256": "0b7ebc523acfef15690c0f2e74e98bc8e45978c156761da08400a220d7f75b44",
+      "rgbaSha256": "fd71e3bd1c8ab3bae02435d517f3c5c02e7c5b910edf6c8231a353a4a359e74a",
+      "cols": 16,
+      "rows": 24,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 48,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "petbimo_hands": {
+      "file": "signature-petbimo_hands.webp",
+      "bytes": 81658,
+      "sha256": "6e7f17d274b9c2ef7183e84ab6f3adcd6cef24f094fbfcf97f97114379eccf27",
+      "rgbaSha256": "29b5c00b3ed9ccb2da8e2253e9fb6801e0630c59580dff39b579d149f93d261a",
+      "cols": 16,
+      "rows": 24,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 48,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "petshu": {
+      "file": "signature-petshu.webp",
+      "bytes": 937688,
+      "sha256": "a0ac0b9256ff1f3d3de5116e6de5bc6979d5aedc8fd9d97bd28f5a8b1e7b165d",
+      "rgbaSha256": "0fea6aa98e9d0b25d1c4d627983392de8a4042d2395dd30514194e9d0b442fd7",
+      "cols": 16,
+      "rows": 24,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 48,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "petshu_hands": {
+      "file": "signature-petshu_hands.webp",
+      "bytes": 82120,
+      "sha256": "3ec4aad4864182d7934a84fd78366119643c64b1e4aa45ef28d4a7ac7536b47b",
+      "rgbaSha256": "0af2a798550bacbb792fca6e5b0423e8a57443a603b97e1da24ce42f33a3efbb",
+      "cols": 16,
+      "rows": 24,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 48,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "lift": {
+      "file": "signature-lift.webp",
+      "bytes": 1140432,
+      "sha256": "4a188837fc6c8622627a5358504d2b30d3f6358016a0eaccf59efd6487193323",
+      "rgbaSha256": "799cb8b57f03934f734e5b272cd1878cbdee9f1848d952c151e71c86b62410c6",
+      "cols": 16,
+      "rows": 18,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 36,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "lift_hands": {
+      "file": "signature-lift_hands.webp",
+      "bytes": 68680,
+      "sha256": "ea848f1abb93f79067d79bf82c9cff68ad32de91829ca3f55327b7775ff8e970",
+      "rgbaSha256": "a9f371d9fea0ffaf707b64750d160b70f8fbd997d1bc86f0072520dd64646d8f",
+      "cols": 16,
+      "rows": 18,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 36,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "carry": {
+      "file": "signature-carry.webp",
+      "bytes": 42442,
+      "sha256": "bf89402b1d043c19ee47bcfc8ca86a194d713b483f2d2bf9fabf81ca825689d1",
+      "rgbaSha256": "dfc2ef0431e5f3042c92efeef417539bc595b37af226cec10f58e0b10c8a1d64",
+      "cols": 16,
+      "rows": 1,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 1,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "carry_hands": {
+      "file": "signature-carry_hands.webp",
+      "bytes": 4760,
+      "sha256": "b8560237b4655c95275c1d39b3280b479f5de94516d42e3b129052967fb7af03",
+      "rgbaSha256": "e0f078681c54cc57d13f4365d07a802dd3f7985712cc522eaec23dc1ae07d627",
+      "cols": 16,
+      "rows": 1,
+      "cellWidth": 128,
+      "cellHeight": 128,
+      "frames": 1,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 110,
+      "directionPacked": true
+    },
+    "BimoGreetingHuman": {
+      "files": [
+        "signature-BimoGreetingHuman-0.webp",
+        "signature-BimoGreetingHuman-1.webp",
+        "signature-BimoGreetingHuman-2.webp",
+        "signature-BimoGreetingHuman-3.webp",
+        "signature-BimoGreetingHuman-4.webp",
+        "signature-BimoGreetingHuman-5.webp",
+        "signature-BimoGreetingHuman-6.webp",
+        "signature-BimoGreetingHuman-7.webp"
+      ],
+      "pages": [
+        {
+          "file": "signature-BimoGreetingHuman-0.webp",
+          "bytes": 154724,
+          "sha256": "6ed8959e14761f53643fc815af3b80298efa46d14cc649e0df6125946d6c54dd",
+          "rgbaSha256": "a88a9b49a2615604ed37cfd0a58b39238bfd8707b1a46a4150a81204f121dbda"
+        },
+        {
+          "file": "signature-BimoGreetingHuman-1.webp",
+          "bytes": 251854,
+          "sha256": "0633847d22c9bd1acb67fa552f730d83d012faddb378190efb9e79c71403b507",
+          "rgbaSha256": "627009b318c6ff7e02f2dfc2789d42d810ae3a0449847d20aefe2bd3a7ba43d3"
+        },
+        {
+          "file": "signature-BimoGreetingHuman-2.webp",
+          "bytes": 250758,
+          "sha256": "823cd6fab928f5031f22194d6b76af957a376fccd47d3c11c6cf2df41d628b13",
+          "rgbaSha256": "d60b3a12d3d92e014ebbf5d700986fc22de5eb73b7080ac4161667e65a761381"
+        },
+        {
+          "file": "signature-BimoGreetingHuman-3.webp",
+          "bytes": 254930,
+          "sha256": "675220a0b1efc927d040cdb01733e0c7ddf4f97187b418ed0670c98855907f28",
+          "rgbaSha256": "ee2c774867b609b85a16fc4504b0945b5ecef2b97398ad47f42af4b60dcbd9b2"
+        },
+        {
+          "file": "signature-BimoGreetingHuman-4.webp",
+          "bytes": 149306,
+          "sha256": "8c12089724724a75e78bea4129f3532a6a48f3ec787bf256ba1b018b1608c915",
+          "rgbaSha256": "2f35b78d63a9c009114e1c8ddd5573152cfcf66d52a3fa5774eeae99acedb02c"
+        },
+        {
+          "file": "signature-BimoGreetingHuman-5.webp",
+          "bytes": 256506,
+          "sha256": "0d7afa9098bc4a916958400e71aa43f0742af18205632d9b29c175adde77fa91",
+          "rgbaSha256": "7e4dbc0a17ea96cf3f3616d9027dbff70da15d67b0cf4c5dfa3ae5ba382d028e"
+        },
+        {
+          "file": "signature-BimoGreetingHuman-6.webp",
+          "bytes": 235888,
+          "sha256": "39e43c648bc0339213dc1d5ef6d971859a1801e2fa8e9d302f9d0ddba9b3b75a",
+          "rgbaSha256": "a674c48dab0815d6f9a4fca022e13a6cac16cbc669f498b01e9aba4c88c75231"
+        },
+        {
+          "file": "signature-BimoGreetingHuman-7.webp",
+          "bytes": 229214,
+          "sha256": "bf818a89336371e1d06458a9084a6064b8fc9c6e4c9a92fa2b86a35f1f8f5c67",
+          "rgbaSha256": "47d7f5eb3e0c73abb6154631eee7a0fe3e928d51b950f893fa7ce04e18bd57f7"
+        }
+      ],
+      "cols": 8,
+      "rows": 8,
+      "cellWidth": 192,
+      "cellHeight": 192,
+      "frames": 60,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 142,
+      "directionPacked": false,
+      "bytes": 1783180
+    },
+    "BimoGreetingDog": {
+      "files": [
+        "BimoGreetingDog-0.webp",
+        "BimoGreetingDog-1.webp",
+        "BimoGreetingDog-2.webp",
+        "BimoGreetingDog-3.webp",
+        "BimoGreetingDog-4.webp",
+        "BimoGreetingDog-5.webp",
+        "BimoGreetingDog-6.webp",
+        "BimoGreetingDog-7.webp"
+      ],
+      "pages": [
+        {
+          "file": "BimoGreetingDog-0.webp",
+          "bytes": 9562,
+          "sha256": "f372c6e37de94007d71045d70a1a11fc6a202e7b59f172d4a3d834e662070070",
+          "rgbaSha256": "315e15fd08915af694dfe077840ca95b88f419cb0300cf69a8ee60dc6782038b"
+        },
+        {
+          "file": "BimoGreetingDog-1.webp",
+          "bytes": 19342,
+          "sha256": "c4126925c812a0776462ade40816f7b5e9add8bb23e17d44977a913cba308836",
+          "rgbaSha256": "e73963620fb0d5053bb2d96ffc16824bcf159c458651d5b234fd42a45302be11"
+        },
+        {
+          "file": "BimoGreetingDog-2.webp",
+          "bytes": 19242,
+          "sha256": "40a66ff701c852e2288e4a3ddc7c6edf613f40a49e594de9a3d2d3dffc3d2f5d",
+          "rgbaSha256": "e41f11a038c2b8eeaf199be43dde42c3a0f4c9fb7f17b5ed16123e9b03e31108"
+        },
+        {
+          "file": "BimoGreetingDog-3.webp",
+          "bytes": 19164,
+          "sha256": "b165c5fb3b87877c7f9dc839399b5c85fd93db5f3776fbb5b3b3ce347cc4aadf",
+          "rgbaSha256": "0e988a06ebb9f16596db1b413b8f2a46a4747bdb3d55f325d228e2f23fda021e"
+        },
+        {
+          "file": "BimoGreetingDog-4.webp",
+          "bytes": 8702,
+          "sha256": "f5fed1f8b547cb94455e023027c89182686733df5f45c256dcdf34dc9a3d7f2d",
+          "rgbaSha256": "99f269b1e1aa2f3b8f987a1dfc49ef4f43ad8c8ff41990490b96b3688011d1b9"
+        },
+        {
+          "file": "BimoGreetingDog-5.webp",
+          "bytes": 19352,
+          "sha256": "3e8433c0da95c6cd8471ce9d1507b6839d768fc5bfbbefff28317254772f0619",
+          "rgbaSha256": "bfadf3bcdc0dedf93a241f12bad82630393306c1377f11ecbaebf8f61b92d021"
+        },
+        {
+          "file": "BimoGreetingDog-6.webp",
+          "bytes": 19472,
+          "sha256": "2b44382e7786ce90ad00e4b6be5bc504dd7b4b9b3a9bb5e7cc005aa23cf74b2a",
+          "rgbaSha256": "89ca976a158af005a07b7470be8554496432d786680f88258f271139bb820442"
+        },
+        {
+          "file": "BimoGreetingDog-7.webp",
+          "bytes": 19578,
+          "sha256": "c53766ed023f7b24998748e9db2752587943a5c550b6ce2a201a88cd6a8907da",
+          "rgbaSha256": "731ecea3b1c1d99427efa0d915239e68ac8d264e88c38d563620e6fe8bf724e7"
+        }
+      ],
+      "cols": 8,
+      "rows": 8,
+      "cellWidth": 192,
+      "cellHeight": 192,
+      "frames": 60,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 142,
+      "directionPacked": false
+    },
+    "BimoGreetingHands": {
+      "files": [
+        "signature-BimoGreetingHands-0.webp",
+        "signature-BimoGreetingHands-1.webp",
+        "signature-BimoGreetingHands-2.webp",
+        "signature-BimoGreetingHands-3.webp",
+        "signature-BimoGreetingHands-4.webp",
+        "signature-BimoGreetingHands-5.webp",
+        "signature-BimoGreetingHands-6.webp",
+        "signature-BimoGreetingHands-7.webp"
+      ],
+      "pages": [
+        {
+          "file": "signature-BimoGreetingHands-0.webp",
+          "bytes": 26142,
+          "sha256": "0ed2212570f0fdf9a6aaec5405984cd7394b621a76aaadaca5b180eaa74221c1",
+          "rgbaSha256": "4526148cd6806b1a76c509d1e39190b31511519c500ca6308b8c2cf9f7630b52"
+        },
+        {
+          "file": "signature-BimoGreetingHands-1.webp",
+          "bytes": 24788,
+          "sha256": "228c21841f8db66caacddb2124b390f14fce2623545893b4c850c247b8fece7e",
+          "rgbaSha256": "7376fbeb15a1cdddc95588b88e836790a3f7e1c71e17a0ba5462d5b904af7acb"
+        },
+        {
+          "file": "signature-BimoGreetingHands-2.webp",
+          "bytes": 25346,
+          "sha256": "3f7eccb8eb34866f4434cf11d648a210b93c92e822cee37265184d9e4c8870f2",
+          "rgbaSha256": "158ec167075327dcfff4e45f7860d2403fb2b8f23a3ea62778435d799a9b7f64"
+        },
+        {
+          "file": "signature-BimoGreetingHands-3.webp",
+          "bytes": 25254,
+          "sha256": "0c66b84957b5cd861b838e24d87de24d2e01274908a8b253c980ca85648d1033",
+          "rgbaSha256": "b32f23f47e99a98c1456ae9daa545cadae6023549a151022e60ec5980e9676b0"
+        },
+        {
+          "file": "signature-BimoGreetingHands-4.webp",
+          "bytes": 26636,
+          "sha256": "9b33800d3447abfaa706916d9044df8c143a09a41b257511becbcaf6c15d26ad",
+          "rgbaSha256": "2fff673bccaf42292a598f0ad05798b836076497d642a1351fa509e63569125b"
+        },
+        {
+          "file": "signature-BimoGreetingHands-5.webp",
+          "bytes": 25352,
+          "sha256": "ac5ced788b96d5c9910d9230fb4a7b2582f85508fa5153dbe3d325d305443202",
+          "rgbaSha256": "b7a27173e76e2348b69374daa26d5b730fdc3ff9f01b4f41965a2d7425f03d8c"
+        },
+        {
+          "file": "signature-BimoGreetingHands-6.webp",
+          "bytes": 25308,
+          "sha256": "c51e88534f4ebd15db0521d110380a67597c3997c5bebe9db4d84e57438b1ee6",
+          "rgbaSha256": "c16f0a52517b8173369e1244527fc4fd193efa51a51e74b1a155f9d4f474c31e"
+        },
+        {
+          "file": "signature-BimoGreetingHands-7.webp",
+          "bytes": 24910,
+          "sha256": "f5f9da13eff7eccb17737f70d512fd278bb374f4749670e19defda0d425118a4",
+          "rgbaSha256": "ee90d1ca89a018488f17c2b4b332e443e379f5106d10639e91669363d41ac5f4"
+        }
+      ],
+      "cols": 8,
+      "rows": 8,
+      "cellWidth": 192,
+      "cellHeight": 192,
+      "frames": 60,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 142,
+      "directionPacked": false,
+      "bytes": 203736
+    },
+    "ShuGreetingHuman": {
+      "files": [
+        "signature-ShuGreetingHuman-0.webp",
+        "signature-ShuGreetingHuman-1.webp",
+        "signature-ShuGreetingHuman-2.webp",
+        "signature-ShuGreetingHuman-3.webp",
+        "signature-ShuGreetingHuman-4.webp",
+        "signature-ShuGreetingHuman-5.webp",
+        "signature-ShuGreetingHuman-6.webp",
+        "signature-ShuGreetingHuman-7.webp"
+      ],
+      "pages": [
+        {
+          "file": "signature-ShuGreetingHuman-0.webp",
+          "bytes": 84770,
+          "sha256": "ab58c06107acaf32cbb67902382c1c782f4099d17c1f36c892d1498cce3a8691",
+          "rgbaSha256": "b4f9a35606164d90b4ff5c2e103acf0f9daf651fc4e0860fbf3c342d646d1c4c"
+        },
+        {
+          "file": "signature-ShuGreetingHuman-1.webp",
+          "bytes": 141100,
+          "sha256": "a294174a6c644da73f7d660dfac8b6494ceca8c9cfbb2c8a2bae3cd5a9f104c1",
+          "rgbaSha256": "f33561617fc7c0e36293b39d4d44797a78a0081e8abe42b52e8cfa7782615c50"
+        },
+        {
+          "file": "signature-ShuGreetingHuman-2.webp",
+          "bytes": 138010,
+          "sha256": "2616969576772fcb02fcc334aa9d72e353835d612c66eb09afc7efa643919327",
+          "rgbaSha256": "3ec925713a5f734cf5fcef0eb6421ecf8e95aa3a8b03772137e618e7fafb4189"
+        },
+        {
+          "file": "signature-ShuGreetingHuman-3.webp",
+          "bytes": 141380,
+          "sha256": "01343737bfda224fdf58a633cd51fc9396cc20c12c115e0557ca37d4cc12b350",
+          "rgbaSha256": "88182dbd28ad4c62eb923779318cb9360701441c768304a8faee0c65df76e489"
+        },
+        {
+          "file": "signature-ShuGreetingHuman-4.webp",
+          "bytes": 89160,
+          "sha256": "0c4eb2ef91f404780304f233184a1f8f202bd1318300de3d4574cc05502bff92",
+          "rgbaSha256": "0beb21953dfd6169cb1fc9ca99284dae299b316020d5edfabbfdf9487cc22264"
+        },
+        {
+          "file": "signature-ShuGreetingHuman-5.webp",
+          "bytes": 145254,
+          "sha256": "aeed8c01fa4efaf1d96321a5103e908a2e059d20f9cee6fc944432055c358786",
+          "rgbaSha256": "380d76114ac0665fb09e7ace45d8017c3ce7cae6f4cc4d41d7074f2ecde7ff01"
+        },
+        {
+          "file": "signature-ShuGreetingHuman-6.webp",
+          "bytes": 133356,
+          "sha256": "d24abd045a346b4a30bc22955e72a25301d06faf508124a506e844a8b265dda1",
+          "rgbaSha256": "9f3e1d96ffb321dba05bcc322e2be8bd0afe65a101be871fc1fdec84cf7f4817"
+        },
+        {
+          "file": "signature-ShuGreetingHuman-7.webp",
+          "bytes": 129132,
+          "sha256": "ec10c8739cc26913c6ea6dd3dd2240082c977849d8e1372192cf9863dc88af4c",
+          "rgbaSha256": "fa0940c3d4831b620cdd7e235feb7157439e9030a27b94c954a1c441c509ac40"
+        }
+      ],
+      "cols": 8,
+      "rows": 6,
+      "cellWidth": 192,
+      "cellHeight": 192,
+      "frames": 48,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 142,
+      "directionPacked": false,
+      "bytes": 1002162
+    },
+    "ShuGreetingCat": {
+      "files": [
+        "ShuGreetingCat-0.webp",
+        "ShuGreetingCat-1.webp",
+        "ShuGreetingCat-2.webp",
+        "ShuGreetingCat-3.webp",
+        "ShuGreetingCat-4.webp",
+        "ShuGreetingCat-5.webp",
+        "ShuGreetingCat-6.webp",
+        "ShuGreetingCat-7.webp"
+      ],
+      "pages": [
+        {
+          "file": "ShuGreetingCat-0.webp",
+          "bytes": 4330,
+          "sha256": "27c5b6a9a1ac3af148f1fbcbcc2b534950eaaed09f2e2c9a96d65c1ed557aa88",
+          "rgbaSha256": "b916f2e93771ef5e2802ae3fdc21964868f21817f929973cd4cd9ef8c165a09e"
+        },
+        {
+          "file": "ShuGreetingCat-1.webp",
+          "bytes": 5166,
+          "sha256": "85316bc264d3dd3b0666511700d3ee627e98d484d53aaa813ce5798b12c5a1b4",
+          "rgbaSha256": "b161aa0839dbc7547eccaf496adecf61e4d5ba653f5310d1cef3a9dec743269c"
+        },
+        {
+          "file": "ShuGreetingCat-2.webp",
+          "bytes": 5154,
+          "sha256": "0c5317796b75a711a440138fda9b3e1eb2797efcd8dc6398a3d47d8520941774",
+          "rgbaSha256": "d3883fe8cc2b80d9c633b4e2bbd9caeba87618c4072aaa5684776e180d5f6059"
+        },
+        {
+          "file": "ShuGreetingCat-3.webp",
+          "bytes": 5198,
+          "sha256": "b697e878718c6ff93a41b3b571f305afc02c1022c5e87deb8f5626de0ba2fe2e",
+          "rgbaSha256": "aa407e536619598fb19215109b8e568c69972eb64bb854eb1adbdc6643426ec6"
+        },
+        {
+          "file": "ShuGreetingCat-4.webp",
+          "bytes": 4282,
+          "sha256": "43514578ea20fa6c9ecf6f2a4cc0eb7181178c5b7db2e0dccbac1303e9a58dd2",
+          "rgbaSha256": "6e5796d77c33a0a6eaea4bdd810d00d3924b4bc9de7b1cc052bafe7e39579a4d"
+        },
+        {
+          "file": "ShuGreetingCat-5.webp",
+          "bytes": 5210,
+          "sha256": "7841d967321c3d966afb6580f6ddf6aa375cd2fffe9fc8f3b60b4c65ba5212b9",
+          "rgbaSha256": "f7c5c8cc8b9a838ecbe73583c9bc543d37b2177f8bdf81d87692cdbc4fc5c372"
+        },
+        {
+          "file": "ShuGreetingCat-6.webp",
+          "bytes": 5156,
+          "sha256": "178632b4b51385b39134a6cb404d832d21b1c8225c198b6e70ea1b85a2a584cb",
+          "rgbaSha256": "eb549cd4a7b5a5a7e368d4cf6a8a3c8b4ae8f845d66b6cb21cea4df98e0340f3"
+        },
+        {
+          "file": "ShuGreetingCat-7.webp",
+          "bytes": 5180,
+          "sha256": "0129ba2eb5c90d98d35326ecb8eaf6ce166a07a64bab1eb9239415a70ccd789a",
+          "rgbaSha256": "2b5396f3b08c7f14a10bc336bb93f8816fbe576251731dd85d98ec5c7370db56"
+        }
+      ],
+      "cols": 8,
+      "rows": 6,
+      "cellWidth": 192,
+      "cellHeight": 192,
+      "frames": 48,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 142,
+      "directionPacked": false
+    },
+    "ShuGreetingHands": {
+      "files": [
+        "signature-ShuGreetingHands-0.webp",
+        "signature-ShuGreetingHands-1.webp",
+        "signature-ShuGreetingHands-2.webp",
+        "signature-ShuGreetingHands-3.webp",
+        "signature-ShuGreetingHands-4.webp",
+        "signature-ShuGreetingHands-5.webp",
+        "signature-ShuGreetingHands-6.webp",
+        "signature-ShuGreetingHands-7.webp"
+      ],
+      "pages": [
+        {
+          "file": "signature-ShuGreetingHands-0.webp",
+          "bytes": 17656,
+          "sha256": "cf7751595d023045dbb32521497708dbab97f2cd07a241c7187a9341940103e3",
+          "rgbaSha256": "ffa49ae189ef7e9919bb7e389c7edab1ec004500fc8cd3b2f55fec8b723a6a09"
+        },
+        {
+          "file": "signature-ShuGreetingHands-1.webp",
+          "bytes": 17250,
+          "sha256": "fb39b3fad4de07f42fd9f51cbe0fad73e3a03798c45e5ff507604a7c3f424b32",
+          "rgbaSha256": "07a5f9e73bcc536b0ab67f9a696f47b493c4abcca2228da9dd228463a36f137c"
+        },
+        {
+          "file": "signature-ShuGreetingHands-2.webp",
+          "bytes": 17732,
+          "sha256": "32de17a2386112779e81609b83bd7f9441b74a012fbfb49970159c8b0800e92d",
+          "rgbaSha256": "0af50b39df4d1295d0b0ede4f12edcec9d4585016abe21e32697afd2820b8ac2"
+        },
+        {
+          "file": "signature-ShuGreetingHands-3.webp",
+          "bytes": 17630,
+          "sha256": "72929f092495f0bbb8b21e30c638e974140a93aa3fc5dde4c74caf200651f50e",
+          "rgbaSha256": "5eddcbe1fdad75475c17bd28ea8ea1ed711e0df99e2cfec70585ec7d53628575"
+        },
+        {
+          "file": "signature-ShuGreetingHands-4.webp",
+          "bytes": 17930,
+          "sha256": "9b24b41b92f1c01ae6357365ce3acbe2350f1d34dcda3d4bcad426b78c1a7b86",
+          "rgbaSha256": "8d9299a793f2203e1e15983bc59973d94b16f2ed1e653f9bc8898537d373df99"
+        },
+        {
+          "file": "signature-ShuGreetingHands-5.webp",
+          "bytes": 17582,
+          "sha256": "e213b104b8dc2f9a5b9b67dbc92a48469cb0be130b3b1a9cdcdd7fd9f5ef5f19",
+          "rgbaSha256": "e923d766ea35da1e9cb2d80bb916bff7b018f247b65a2d09fd97a481120b1d83"
+        },
+        {
+          "file": "signature-ShuGreetingHands-6.webp",
+          "bytes": 17384,
+          "sha256": "271e591db53cd2c69eab13bd74a92ebe47e09acba062c1e7cfa3dd311049403a",
+          "rgbaSha256": "0a3bdbebb85b330f48d2bad9119bc1e66228159e7fa40ba6449c7d53bad8cbc9"
+        },
+        {
+          "file": "signature-ShuGreetingHands-7.webp",
+          "bytes": 17316,
+          "sha256": "5675a7b417a83330dd45f6efdd26ad88c4f34824fc2fec46dcf1c5ce5704dbfc",
+          "rgbaSha256": "f1a13644c8450224337e5455a4a7804d272cf8eedf0596e5b9dc6dd4667c460d"
+        }
+      ],
+      "cols": 8,
+      "rows": 6,
+      "cellWidth": 192,
+      "cellHeight": 192,
+      "frames": 48,
+      "directions": 8,
+      "fps": 24,
+      "anchorY": 142,
+      "directionPacked": false,
+      "bytes": 140480
+    }
+  },
+  "interactionSockets": "signature-interaction-sockets.json",
+  "interactionSocketsSha256": "bfa3234b68d7ff14ab504691206fdbe86e147c73bf9bb65670beabec86edb1e3",
+  "locomotionGrips": "signature-locomotion-grips.json",
+  "locomotionGripsSha256": "cf53bccaaa5b496d5fa7f663bddee9b4d9be76dd7c9adbc515fe1376e039f62e",
+  "revision": "drifter-signature-canonical-v4"
+}

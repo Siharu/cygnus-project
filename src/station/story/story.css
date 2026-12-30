@@ -523,3 +523,20 @@ body.on-chart #h-unlock{visibility:hidden}
   overflow-y:auto;overflow-x:hidden;
  }
 }
+
+
+/* A sighting is a decision while observing the world, not a full-screen menu.
+   Keep the middle of the viewport clear for the distant figure. */
+#sui.s-figure-decision:not(.s-log):not(.s-map){
+ top:auto;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);
+ width:min(540px,calc(100vw - 20px));max-height:45dvh;
+ background:rgba(12,20,26,.87);box-shadow:none;
+}
+#sui.s-figure-decision header{padding:2px 8px 2px 12px}
+#sui.s-figure-decision main{padding:6px 10px 10px}
+#sui.s-figure-decision p{margin:0 0 6px}
+#sui.s-figure-decision .acts.col{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+#sui.s-figure-decision .acts.col button{min-height:44px;text-align:center;padding:4px;line-height:1.15;font-size:calc(13px * var(--text,1))}
+@media(pointer:coarse){
+ #sui header .x{min-width:44px;min-height:44px;box-sizing:border-box}
+}

@@ -93,6 +93,7 @@ import { buildArrivalSet } from './arrival_set.js';
 import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
 import { picture } from './morning_art.js';
 import { poseAt, poseTexture, interactionPoseRig } from './drifter_poses.js';
+import { samplePickup } from './pickup_presentation.js';
 import {observationContact,actualContact,projectContact,socketWorld,approachContact,canReachContact,beginPairedLift,lowerPairedLift,samplePairedLift} from './interaction_contact.js';
 import { canRainGlance, rainGlanceCue } from './rain_onset.js';
 import { createPlayerSprites } from './player_sprites.js';
@@ -783,7 +784,7 @@ window.__lg=lg;
 function eat(q){
  const p=q.p,key=q.takeKey||p.id+'@'+Math.round(q.x)+','+Math.round(q.z),had=G.story.S.taken.includes(key);
  if(!had&&!G.take(Object.assign({key},p)))return false;
- if(had)toast('Nothing left here.');else gesture(q,p.y>0?'reach':'gather');
+ if(had)toast('Nothing left here.');else pickupGesture(q,p.y>0?'reach':'gather');
  if(q.take)q.take();else{INT.take(p.id);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1)}
  near=null;return !had;
 }
@@ -995,6 +996,56 @@ function gesture(target,action,pet){
  if(!consume&&!canReachContact(P,contact,IS)){motion={action:'look',start:clock,target:contact};return;}
  motion={action,start:clock,pet,target:consume?null:contact};
 }
+// A disposable copy of the existing prop artwork bridges the visual handoff.
+// The real prop can be hidden and its inventory/quest transaction committed
+// immediately as before; this copy has no collider, focus target or save state.
+let pickupVisual=null;
+function clearPickupVisual(){
+ if(!pickupVisual)return;
+ sc.remove(pickupVisual.sprite);pickupVisual.sprite.material.dispose();pickupVisual=null;
+}
+function pickupGesture(q,action){
+ clearPickupVisual();
+ const source=q.propId&&BQ?BI.pickupSprite(BQ,q.propId):q.p&&q.room>=0?INT.pickupSprite(q.room,q.p.id):null;
+ if(!source?.isSprite||!source.visible||!source.material?.map?.image){gesture(q,action);return;}
+ const world=source.getWorldPosition(new T.Vector3()),scale=source.getWorldScale(new T.Vector3());
+ const right=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(cam.quaternion);
+ const center=world.clone().addScaledVector(right,(.5-source.center.x)*scale.x).addScaledVector(up,(.5-source.center.y)*scale.y);
+ // Reach the visible item, not the possibly offset aisle focus marker.
+ const floor=shuElev(center.x,center.z);
+ const actual={x:center.x,z:center.z,contactY:center.y-floor};
+ gesture(actual,action);
+ if(motion?.action!==action){return;}
+ const sprite=new T.Sprite(source.material.clone());
+ sprite.position.copy(world);sprite.scale.copy(scale);sprite.center.copy(source.center);
+ sprite.renderOrder=source.renderOrder;sprite.frustumCulled=false;
+ sc.add(sprite);
+ pickupVisual={sprite,gesture:motion,scene:focusScene(),target:{x:center.x,y:center.y,z:center.z},side:null};
+}
+function updatePickupVisual({pose,b8Meta,contactRig,actor,right,up,poseHeight,an}){
+ const v=pickupVisual;if(!v)return;
+ const drawable=an==='idle'&&!CINE&&!busy&&!(open||G.open)&&!isFainted()&&ps.visible;
+ const exactB8=!!b8Meta&&b8Meta.kind===motion?.action;
+ if(motion===v.gesture){
+  const renderer=exactB8?'b8':'legacy';
+  if(v.renderer&&renderer!==v.renderer){clearPickupVisual();return;}
+  v.renderer=renderer;
+ }
+ const hands=exactB8?B8.pickupHands(b8Meta):pose&&!b8Meta&&contactRig?{left:contactRig.leftHand,right:contactRig.rightHand}:null;
+ const sampled=samplePickup(v,{sameGesture:motion===v.gesture,sameScene:focusScene()===v.scene,visible:drawable,
+  age:clock-v.gesture.start,action:v.gesture.action,target:projectContact(v.target,actor,right,up,poseHeight),
+  hands,near:exactB8?null:contactRig?contactRig.near===0?'left':'right':null});
+ if(sampled.phase==='clear'){clearPickupVisual();return;}
+ if(sampled.phase!=='held')return;
+ v.side=sampled.side;v.sprite.center.set(.5,.5);
+ v.sprite.material.depthTest=true;v.sprite.material.depthWrite=true;v.sprite.renderOrder=3;
+ // Convert the selected socket to the actual displayed atlas/legacy plane.
+ // Use its final camera-facing transform so a differently padded B8 cell
+ // cannot shift the item away from the rendered palm.
+ const hand=sampled.hand,unit=poseHeight/98;
+ const y=b8Meta?(b8Meta.height/2-b8Meta.anchorY)*poseHeight/96+(98-hand.y)*unit:(49-hand.y)*unit;
+ v.sprite.position.copy(ps.position).add(new T.Vector3(hand.x*unit,y,.01).applyQuaternion(ps.quaternion));
+}
 function visitPet(p,done,inspectOnly=false,pickup=false){
  approach={p,done,inspectOnly,pickup,until:clock+3.5};
  P.resting=false;
@@ -1129,7 +1180,7 @@ function takeTool(q){
  if(G.story.S.taken.includes(key))return;
  const ok=G.story.addItem(q.id);
  if(!ok){toast('The bag is full. Leave something behind first.');return}
- gesture(q,'gather');
+ pickupGesture(q,'gather');
  G.story.S.taken.push(key);
  const def=G.story.itemDef({id:q.id});
  G.ui.pickup(q.id,def,1);sfx('impact',.5);
@@ -1215,7 +1266,10 @@ const crouchReady=token=>crouchWorldReady()&&!(P.rollUntil>clock)&&(!token?.star
 const crouchDodge=createCrouchDodge({ready:crouchReady,onCrouch:value=>{G?.setCrouch(value);if(value)P.resting=false;},onRoll:tryRoll});
 let dodgeButton=null;
 addEventListener('keydown',e=>{
- if(e.target?.closest?.('#playtest-debugger'))return;
+ if(e.target?.closest?.('#playtest-debugger,input,textarea,select,[contenteditable=true]'))return;
+ // Native controls (including the desktop world prompt) own Enter/Space.
+ // Do not start an attack or suppress activation on a focused button.
+ if((e.code==='Enter'||e.code==='Space')&&e.target?.closest?.('button'))return;
  if(open==='lines'||open==='commands'||open==='handling'){
   if(e.code==='Escape'){e.preventDefault();closeP();return;}
   if(open==='handling'){e.preventDefault();return;}
@@ -1231,7 +1285,10 @@ addEventListener('keydown',e=>{
   return;
  }
  K[e.code]=1;
- if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE'))act();
+ if(!e.repeat&&codeMatches(e.code,keyBind('act')||'KeyE')){
+  if(st===1&&!open&&!G?.open&&promptUI.visible){e.preventDefault();promptUI.activate();}
+  else act();
+ }
  if(!e.repeat&&codeMatches(e.code,keyBind('focus')||'KeyX')){if(cycleWorldFocus())e.preventDefault();}
  if(codeMatches(e.code,keyBind('note')||'KeyT')&&st==1&&!e.repeat&&G)G.noteKey();
  if(codeMatches(e.code,keyBind('mute')||'KeyM')&&G)G.toggleMute();
@@ -1877,7 +1934,9 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  // short realized-displacement slices so roll end cannot cut corners.
  for(const m of motor.slices){
   if(caveCamera&&IN===9)moveCavePlayer(P,m.dx,m.dz,IX,IZ,.4);
-  else if(MAP===0||(MAP===7&&IN>=0)){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,m.dx,m.dz,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz);}
+  // Every ordinary interior shares the bounded swept solver. Keep the cave
+  // height/path solver above; never change its special movement geometry.
+  else if(MAP===0||IN>=0){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,m.dx,m.dz,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz);}
   else{const count=Math.max(1,Math.ceil(Math.hypot(m.dx,m.dz)/.24));for(let i=0;i<count;i++){P.x+=m.dx/count;P.z+=m.dz/count;col(P,.4);}col(P,.4);}
  }
  if(secretCombatScene()&&!busy&&!open&&!G.open&&!isFainted()&&SECRET_AREA&&SECRET_RUNTIME?.state){
@@ -2126,7 +2185,8 @@ function anim(dt,t){
   weaponId,meleePhase:MELEE.phase,meleeTier:MELEE.tier,visualAge,gestureAction:motion?.action,gestureAge:motion?clock-motion.start:0,
   receiverPhase:motion?.receiverPhase,pet:motion?.pet,target,allowTargetPose:!!target,
   staggered:isPlayerStaggered(P,clock),staggerAge:clock-P.staggerStart,staggerDuration:P.staggerUntil-P.staggerStart,
-  cinematic:!!CINE,unsupported:!!pairView||rainGlance>=0||motion?.action==='look'};
+  cinematic:!!CINE,unsupported:!!pairView||rainGlance>=0||motion?.action==='look'||
+   (!!pickupVisual&&pickupVisual.gesture===motion&&(pickupVisual.renderer==='legacy'||!B8.hasPickupSockets(motion.action,P.dr)))};
  let b8tex=null;
  if(motion?.action==='greeting'&&an==='idle'&&!CINE)b8tex=B8.greetingFrame(motion.greetingKey,P.dr,clock-motion.start);
  else if(!motion||motion.action!=='greeting')b8tex=B8.frame(b8Input);
@@ -2206,6 +2266,7 @@ function anim(dt,t){
  aud.score?.update(MAP!==SECRET_MAP&&G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
  advanceCaveReveal(dt);frameMeeting(dt);aim(dt);const introPOV=CINE?.applyCamera()||false;STORM.applyShake(cam,view>0||introPOV);if(!introPOV)thinkFx.reframe({active:G.ui.screen==='thinkthunk',calm:calm||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches,dt,cam,sprite:ps,width:innerWidth,height:innerHeight,root:$('sui')});
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
+ updatePickupVisual({pose,b8Meta,contactRig,actor,right,up,poseHeight,an});
  // Poison is a bounded visual stumble, not an altered input axis or a
  // moving hitbox. Reduced-motion players receive the static peripheral cue.
  if(secretCombatScene()&&SECRET_RUNTIME?.state?.stage==='combat'&&P.rollUntil<=clock&&!busy&&!open&&!G.open&&!calm&&setCfg.fxSway&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -2573,7 +2634,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  },
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>{const set=buildArrivalSet({T,ground,outerGround:OUTER,images:IM,buildings:BLD,scenery:SPR,depot:depotMesh,cottage:cottageMesh,barrierRaised:CHK?.isUp()??true});return relayPower?.decorateArrival(set)??set;}},()=>{CINE=null;done()});return CINE.skip},
- async restore(save){crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
+ async restore(save){clearPickupVisual();crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map!==MAP)await travel(q.map,false,true);
   // Restore Station rooms by semantic identity and the same actual movement bounds/colliders.
   // The saved indoor coordinate origin is shared, so legacy room9 without a building ID
@@ -2589,9 +2650,15 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
   }
   const pos=q.map===SECRET_MAP&&MAP===SECRET_MAP?secretResumePosition(q,!!save.flags?.[SECRET_DEFEATED]):savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
- const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);if(IN===9&&BQ===cr.id){P.x=cr.x;P.z=cr.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
+ const restoreOrdinaryRoom=()=>{
+  const restored=safeStationRestorePosition({x:q.x,z:q.z},{x:P.x,z:P.z},(x,z)=>stationPositionClear(x,z,.4,sol,circ,IX-IRX,IX+IRX,IZ-IRZ,IZ+IRZ));
+  if(!restored)return false;
+  P.x=restored.x;P.z=restored.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;
+  return restored.relocated?{relocated:true,message:'Loaded in '+BI.layout(BQ).name+' at a safe position.'}:true;
+ };
+ const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);await waitDeveloperTransition();if(IN===9&&BQ===cr.id)return restoreOrdinaryRoom();}
  const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=P.x-ICX;cp.z=P.z-ICZ;return true;}}
- const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);if(IN===9&&BQ===br.id){P.x=br.x;P.z=br.z;P.vx=P.vz=0;cp.x=IX-ICX;cp.z=IZ-ICZ;return true;}}
+ const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);await waitDeveloperTransition();if(IN===9&&BQ===br.id)return restoreOrdinaryRoom();}
   if(pos){P.x=pos.x;P.z=pos.z;if(MAP===0&&IN<0&&relayPower?.contains(P))moveStationPlayer(P,0,0,.4,sol,circ,-BOUND,BOUND,-BOUND,BOUND);if(MAP===7&&EXBASE)EXBASE.col(P,.4);if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);
@@ -2697,7 +2764,8 @@ function drawAssetDiagnostics(now){
  const cfg=G?.story.S.settings;
  if(!cfg?.dev||!(cfg.devPlacement||cfg.devOverlap||cfg.devOversize)||st!==1||busy||travelOccluded||CINE||G.ui.screen==='map'){hideAssetDiagnostics();return;}
  assetDiagnosticActive=true;
- assetDiagnostics.update({enabled:true,placement:cfg.devPlacement,overlap:cfg.devOverlap,oversize:cfg.devOversize,scene:sc,sprites:IN<0?SPR:[],footprints:IN<0&&MAP===0?BLD:null,sol,circ,player:P,elev:(x,z)=>IN<0?(zone(MAP)?.elev?.(x,z)??0):0,mapKey:MAP+':'+IN+':'+BQ,now});
+ const diagnosticSol=MAP===7&&IN<0&&EXBASE?.diagnosticColliders?[...sol,...EXBASE.diagnosticColliders()]:sol;
+ assetDiagnostics.update({enabled:true,placement:cfg.devPlacement,overlap:cfg.devOverlap,oversize:cfg.devOversize,scene:sc,sprites:IN<0?SPR:[],footprints:IN<0&&MAP===0?BLD:null,sol:diagnosticSol,circ,player:P,elev:(x,z)=>IN<0?(zone(MAP)?.elev?.(x,z)??0):0,mapKey:MAP+':'+IN+':'+BQ,now});
  assetDiagnostics.render(ren,cam);
  // Small independent readout; never overwrite the normal objective or field HUD.
  if(!assetDiagnosticHud){assetDiagnosticHud=document.createElement('aside');assetDiagnosticHud.id='asset-diagnostics-readout';assetDiagnosticHud.setAttribute('aria-live','off');assetDiagnosticHud.style.cssText='position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:5;pointer-events:none;max-width:min(88vw,360px);padding:8px 10px;color:#e6d9b8;background:#0a1019ec;border:1px solid #71664c;font:14px/1.35 VT323,monospace;white-space:pre-wrap';document.body.appendChild(assetDiagnosticHud);}
@@ -2731,9 +2799,9 @@ function samplePlaytest(){
   return s;
  });
 }
-function loop(now){requestAnimationFrame(loop);playtest.frame(now-last);syncSecretMusic();crouchDodge.sync();dodgeButton?.sync();fixStencilMask();if(tabPaused&&setCfg.pauseBlur){hideAssetDiagnostics();last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){hideAssetDiagnostics();thinkFx.update({active:false,root:$('sui')});strikeRefraction.clear();ghuulRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);samplePlaytest();return}
+function loop(now){requestAnimationFrame(loop);playtest.frame(now-last);syncSecretMusic();crouchDodge.sync();dodgeButton?.sync();fixStencilMask();if(tabPaused&&setCfg.pauseBlur){hideAssetDiagnostics();last=now;return}let dt=Math.min(.05,(now-last)/1000);last=now;FT+=(dt*1000-FT)*.05;if(!st){clearPickupVisual();hideAssetDiagnostics();thinkFx.update({active:false,root:$('sui')});strikeRefraction.clear();ghuulRefraction.clear();impact.clear();impact.sync(setCfg,true);if(TITLE)titleFrame(dt,now/1000);samplePlaytest();return}
  touchInput.sync();
- if(travelOccluded){hideAssetDiagnostics();strikeRefraction.clear();ghuulRefraction.clear();return;}
+ if(travelOccluded){clearPickupVisual();hideAssetDiagnostics();strikeRefraction.clear();ghuulRefraction.clear();return;}
  if(busy||open||G.open||st!==1||CINE?.inFlight()||G.ui.screen==='map'){strikeRefraction.clear();ghuulRefraction.clear();}
  if(busy||G.open||st!==1||CINE?.inFlight())impact.clear();
  const worldDt=impact.advance(dt);

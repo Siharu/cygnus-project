@@ -40,7 +40,7 @@ export function analyzeAssetCandidates(candidates,limits={}){
     if(checks>=maxPairs){truncated=true;break;}
     checks++;
     const b=candidates[j];
-    if(a.owner!=null&&a.owner===b.owner)continue;
+    if(a.owner!=null&&a.owner===b.owner||a.overlapGroup!=null&&a.overlapGroup===b.overlapGroup)continue;
     if(footprintOverlap(a,b)){overlap.add(i);overlap.add(j);pairs++;}
    }
    if(bucket.length<maxBucket){bucket.push(i);grid.set(key,bucket);}
@@ -64,7 +64,7 @@ function shapeFromBox(b,name,owner,kind){
  return {name,x,z,rx,rz,y0:b.min.y,y1:b.max.y,physical,owner,kind,reviewOverlap:physical&&(kind==='prop'||kind==='architecture'),reviewSize:physical&&(kind==='prop'||kind==='architecture')};
 }
 export function collectAssetCandidates(T,{scene,sprites=[],footprints=null,sol=[],circ=[],player=null,elev=null,mapKey='',max=MAX,boundsCache=new WeakMap()}={}){
- const candidates=[],used=new Set(),anchors=new Map(),colliderByCell=new Map();let truncated=false,meshCount=0,instanceCount=0,textureBytes=0,geometryBytes=0;
+ const candidates=[],used=new Set(),anchors=new Map(),colliderByCell=new Map(),colliderByOwner=new Map();let truncated=false,meshCount=0,instanceCount=0,textureBytes=0,geometryBytes=0;
  const textures=new Set(),geometry=new Set(),attributeArrays=new Set();
  // Current-map solid rectangles/circles are authoritative for ground footprints.
  // Interior solids are appended to the same arrays; keep only active room.
@@ -78,11 +78,19 @@ export function collectAssetCandidates(T,{scene,sprites=[],footprints=null,sol=[
    const r=isCircle?c.r:0,rx=isCircle?r:c.rx,rz=isCircle?r:c.rz;
    if(!(rx>.02&&rz>.02)||!finite(rx,rz)||Math.max(rx,rz)>48)continue; // boundary walls and water blockers aren't asset errors
    const row={c,isCircle,r,rx,rz};const k=anchorKey(c.x,c.z);
+   if(c.owner!=null)(colliderByOwner.get(c.owner)||colliderByOwner.set(c.owner,[]).get(c.owner)).push(row);
    (colliderByCell.get(k)||colliderByCell.set(k,[]).get(k)).push(row);
  }}
  addColliders(sol,false);addColliders(circ,true);
- function nearestCollider(x,z,own){
-  if(own&&finite(own.x,own.z,own.r)&&own.r>0)return {c:own,r:own.r,rx:own.r,rz:own.r};
+ function explicitCollider(c){
+  if(!c||!finite(c.x,c.z)||!!c.interior!==indoors)return null;
+  const r=finite(c.r)&&c.r>0?c.r:0,rx=r||c.rx,rz=r||c.rz;
+  return finite(rx,rz)&&rx>0&&rz>0?{c,r,rx,rz}:null;
+ }
+ function nearestCollider(x,z,own,owner){
+  const explicit=explicitCollider(own);if(explicit)return explicit;
+  const owned=colliderByOwner.get(owner)?.find(q=>!used.has(q.c));
+  if(owned)return owned;
   let winner=null,best=.55;
   const ix=Math.round(x*2),iz=Math.round(z*2);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of colliderByCell.get((ix+i)+':'+(iz+j))||[]){
@@ -106,7 +114,7 @@ export function collectAssetCandidates(T,{scene,sprites=[],footprints=null,sol=[
  function spriteAnchor(s,graph=false){
   const u=s.userData||{},name=u.key||s.name||(graph&&s.parent?.isGroup&&s.material?.alphaTest>.1?'unnamed grouped sprite':'');
   if(!name||!eligibleLayer(s)||u.hide||u.hidden||u.flat||(!graph&&u.swing))return;
-  const kind=classify(name);if(kind==='component'&&!u.collider)return;
+  const kind=classify(name);if(kind==='component'&&!u.collider&&!u.colliders?.length&&!u.collisionOwner)return;
   // Sprite width/height describe billboard art, never physical XZ footprint.
   let x=u.x,z=u.z,w=u.w,h=u.h,y=0;
   if(!finite(x,z,w,h)){
@@ -115,12 +123,20 @@ export function collectAssetCandidates(T,{scene,sprites=[],footprints=null,sol=[
    x=p.x;z=p.z;w=Math.abs(sz.x);h=Math.abs(sz.y);y=p.y;
   }else y=base(x,z);
   if(!finite(x,z,w,h,y)||w<=0||h<=0||!local(x,z))return;
-  const c=nearestCollider(x,z,u.collider);let a;
-  if(c&&!used.has(c.c)){
-   used.add(c.c);const yy=base(c.c.x,c.c.z);
-   a={name,x:c.c.x,z:c.c.z,rx:c.rx,rz:c.rz,r:c.r,y0:yy,y1:yy+Math.max(.2,h),physical:true,owner:s.uuid,kind,reviewOverlap:!indoors&&kind!=='landscape'&&kind!=='component',reviewSize:kind==='prop'||kind==='architecture'};
-  }else a={name,x,z,y0:y,y1:y+Math.max(.25,h),rx:.12,rz:.12,physical:false,owner:s.uuid,kind,reviewOverlap:false,reviewSize:false};
-  if(push(a)){addAnchor(a);auditResources(s);}
+  const explicit=(u.colliders||[]).map(explicitCollider).filter(Boolean);
+  const owned=colliderByOwner.get(u.collisionOwner)||[];
+  const matches=explicit.length?explicit:owned.length?owned:[nearestCollider(x,z,u.collider)].filter(Boolean);
+  let backed=false;
+  for(const c of matches){
+   if(used.has(c.c))continue;used.add(c.c);backed=true;
+   const yy=base(c.c.x,c.c.z),q=c.c;
+   const a={name:q.name||name,x:q.x,z:q.z,rx:c.rx,rz:c.rz,r:c.r,y0:yy,y1:yy+Math.max(.2,q.height||h),physical:true,owner:q.owner??s.uuid,overlapGroup:q.overlapGroup,kind,
+    reviewOverlap:q.reviewOverlap??(kind!=='landscape'&&kind!=='component'),reviewSize:q.reviewSize??(kind==='prop'||kind==='architecture')};
+   if(push(a)){addAnchor(a);auditResources(s);}
+  }
+  // If its assembly was already reconciled, don't add another guessed footprint.
+  if(!backed&&!matches.length){const a={name,x,z,y0:y,y1:y+Math.max(.25,h),rx:.12,rz:.12,physical:false,owner:s.uuid,kind,reviewOverlap:false,reviewSize:false};if(push(a)){addAnchor(a);auditResources(s);}}
+
  }
  for(const s of sprites||[]){used.add(s);spriteAnchor(s);}
  const box=new T.Box3(),mat=new T.Matrix4(),instance=new T.Matrix4();
@@ -143,13 +159,13 @@ export function collectAssetCandidates(T,{scene,sprites=[],footprints=null,sol=[
   if(nearby.some(q=>q.physical&&Math.abs(q.x-a.x)<.35&&Math.abs(q.z-a.z)<.35))return false;
   // Unknown geometry has actual world-space bounds but no guaranteed semantic
   // ownership. Only explicit independent model + props participate in warnings.
-  const collider=nearestCollider(a.x,a.z);
+  const collider=nearestCollider(a.x,a.z,null,o.userData?.collisionOwner);
   if(collider&&!used.has(collider.c)&&kind!=='landscape'&&kind!=='component'){
    // Reconcile a real mesh and its authoritative ground footprint as one
    // candidate instead of drawing two colliding representations.
    used.add(collider.c);
    a.x=collider.c.x;a.z=collider.c.z;a.rx=collider.rx;a.rz=collider.rz;a.r=collider.r;
-   a.physical=true;a.reviewOverlap=!indoors;a.reviewSize=kind==='prop'||kind==='architecture';
+   a.physical=true;a.name=collider.c.name||a.name;a.owner=collider.c.owner??a.owner;a.overlapGroup=collider.c.overlapGroup;a.reviewOverlap=collider.c.reviewOverlap??true;a.reviewSize=collider.c.reviewSize??(kind==='prop'||kind==='architecture');
   }else if(kind!=='prop'||!o.userData?.modularType&&!o.userData?.devAsset){a.reviewOverlap=false;a.reviewSize=false;}
   return push(a);
  }
@@ -192,12 +208,13 @@ export function collectAssetCandidates(T,{scene,sprites=[],footprints=null,sol=[
   }
  }
  // Remaining collision metadata is still useful for reviewing placement.
- // Only substantial, compact outdoor footprints are candidate overlaps;
- // interior wall partitions and elongated fences are expected to meet.
+ // Authoritative tagged furniture/yard rows participate even indoors.
+ // Unknown compact exterior obstacles retain their historical review behavior;
+ // unknown indoor components and explicit wall/fence joins do not.
  for(const bucket of colliderByCell.values())for(const q of bucket){
   if(used.has(q.c))continue;const c=q.c,y=base(c.x,c.z);
   const compact=Math.min(q.rx,q.rz)>=.25&&Math.max(q.rx,q.rz)/Math.min(q.rx,q.rz)<5;
-  push({name:'unassigned collision footprint',x:c.x,z:c.z,rx:q.rx,rz:q.rz,r:q.r,y0:y,y1:y+.28,physical:true,kind:'unknown',reviewOverlap:!indoors&&compact,reviewSize:!indoors&&compact});
+  push({name:c.name||'unassigned collision footprint',x:c.x,z:c.z,rx:q.rx,rz:q.rz,r:q.r,y0:y,y1:y+(c.height||.28),physical:true,owner:c.owner,overlapGroup:c.overlapGroup,kind:c.name?'prop':'unknown',reviewOverlap:c.reviewOverlap??(!indoors&&compact),reviewSize:c.reviewSize??(!indoors&&compact)});
  }
  return {candidates,truncated,meshCount,instanceCount,textureBytes,geometryBytes,textures:textures.size,geometries:geometry.size};
 }

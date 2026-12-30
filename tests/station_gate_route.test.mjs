@@ -38,7 +38,7 @@ function route(from,to,label){
 
 test('initial spawn reaches actual cottage through open checkpoint, not southeast fence',()=>{
  const step=stationGateRoute(P,cottage,'COTTAGE',true);
- assert.equal(step.label,'CHECKPOINT');assert.equal(step.final,false);
+ assert.equal(step.label,'THROUGH GATE');assert.equal(step.final,false);
  assert.deepEqual(route(P,cottage,'COTTAGE'),{...cottage,label:'COTTAGE',final:true});
 });
 test('outbound ridge/return to cottage and east-side approach follow road and gate',()=>{

@@ -70,7 +70,7 @@ function nextLeg(from,goal,closed){
    first[j]=dist(points[first[i]],from)<1e-5?j:first[i];
   }
  }
- return entry>=0?{...points[entry],label:'CHECKPOINT',final:false}:goal;
+ return entry>=0?{...points[entry],label:'THROUGH GATE',final:false}:goal;
 }
 
 export function stationGateRoute(from,to,label='',barrierUp=true){
@@ -86,13 +86,13 @@ export function stationGateRoute(from,to,label='',barrierUp=true){
    goal=node(EAST+1.7,SOUTH_GATE,'AROUND FENCE');
  else if(!onApron(to)&&startInside!==endInside){
    if(endInside){
-     if(from.z>=SOUTH+.8&&Math.abs(from.x-GATE_X)>1.45)goal=node(GATE_X,SOUTH_GATE,'CHECKPOINT');
+     if(from.z>=SOUTH+.8&&Math.abs(from.x-GATE_X)>1.45)goal=node(GATE_X,SOUTH_GATE,'THROUGH GATE');
      else if(!barrierUp)goal=node(-6.75,10.6,'RAISE BARRIER');
-     else goal=node(GATE_X,NORTH_GATE,'CHECKPOINT');
+     else goal=node(GATE_X,NORTH_GATE,'THROUGH GATE');
    }else{
-     if(isInner(from)&&Math.abs(from.x-GATE_X)>1.45)goal=node(GATE_X,NORTH_GATE,'CHECKPOINT');
+     if(isInner(from)&&Math.abs(from.x-GATE_X)>1.45)goal=node(GATE_X,NORTH_GATE,'THROUGH GATE');
      else if(!barrierUp&&from.z<10.35)goal=node(-6.75,7.45,'RAISE BARRIER');
-     else goal=node(GATE_X,SOUTH_GATE,'CHECKPOINT');
+     else goal=node(GATE_X,SOUTH_GATE,'THROUGH GATE');
    }
  }else if(!endInside&&sideApproach(to)&&from.x<EAST+1.2)
    goal=node(EAST+1.7,SOUTH_GATE,'AROUND FENCE');

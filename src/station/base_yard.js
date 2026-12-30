@@ -11,13 +11,14 @@ export const yardKit=[
  ['sandbags',-5,16,1],['sandbags',5,16,1],
  ['sandbags',-16,15],['sandbags',-13,15],['sandbags',16,15],['sandbags',19,12.7]
 ];
+export const BASE_PERIMETER_RUNS=[[-24,19,13,0,-3,[6]],[24,19,13,0,-3,[10]],[-24,-20,16,3,0,[13]],[-24,19,7,3,0],[3,19,7,3,0]];
 export function buildYard(T,add,solid,model=()=>null){
  const olive=0x515344,iron=0x303433,rust=0x764f38,canvas=0x626350,black=0x202321,
  glass=0x304046,cream=0xb6aa80,grey=0x79766a;
  // One draw per structure, including the small trim and corrosion chips.
  function assembly(key,x,z,turn,make){
   const replacement=model(key,x,z,turn);
-  if(replacement){replacement.position.set(x,0,z);replacement.rotation.y=turn;add(replacement);return;}
+  if(replacement){replacement.position.set(x,0,z);replacement.rotation.y=turn;replacement.userData.collisionOwner='army:'+key+':'+x+':'+z;add(replacement);return;}
   const vertices=[],colors=[],normals=[],unit=new T.BoxGeometry().toNonIndexed();
   const v=new T.Vector3(),c=new T.Color(),rot=new T.Euler();
   function part(a,b,d,w,h,l,color,tilt=0,roll=0){
@@ -36,10 +37,10 @@ export function buildYard(T,add,solid,model=()=>null){
   const g=new T.BufferGeometry();
   for(const [k,arr] of Object.entries({position:vertices,normal:normals,color:colors}))g.setAttribute(k,new T.Float32BufferAttribute(arr,3));
   const m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.93}));
-  m.position.set(x,0,z);m.rotation.y=turn;add(m);
+  m.position.set(x,0,z);m.rotation.y=turn;m.name='army_'+key;m.userData.collisionOwner='army:'+key+':'+x+':'+z;add(m);
  }
  function truck(x,z,angle,covered){
-  solid(x,z,1.23,3.05,covered?2.8:2.46);
+  solid(x,z,1.23,3.05,covered?2.8:2.46,covered?'truck_covered':'truck_open');
   assembly(covered?'truck_covered':'truck_open',x,z,angle,p=>{
    p(0,.68,0,1.94,.36,5.98,iron);
    p(0,1.24,2.31,1.95,.75,1.37,olive);p(0,1.34,1,2.04,.93,1.35,olive);
@@ -67,7 +68,7 @@ export function buildYard(T,add,solid,model=()=>null){
  }
  truck(8,9.7,0,true);truck(12,9.5,Math.PI-.055,false);
  function post(x,z,y){
-  solid(x,z,1.3,1.3,y+2.45);
+  solid(x,z,1.3,1.3,y+2.45,y<1?'guard_post':'watchtower');
   assembly(y<1?'guard_post':'watchtower',x,z,0,p=>{
    for(const i of [-1,1])for(const j of [-1,1])p(i*1.16,(y+2.3)/2,j*1.16,.15,y+2.3,.15,iron);
    for(const i of [-1,1]){
@@ -84,19 +85,19 @@ export function buildYard(T,add,solid,model=()=>null){
  }
  post(-6.9,15,.12);post(-20,-17,3.65);post(20,15,3.65);
  for(const [x,z] of [[-2.1,17],[2.1,13.8]]){
-  solid(x,z,1.83,.38,1);
+  solid(x,z,1.83,.38,1,'barrier');
   assembly('barrier',x,z,0,p=>{
    p(0,.2,0,3.65,.4,.76,grey);p(0,.68,0,3.6,.61,.41,grey);
    for(let i=-3;i<=3;i++)p(i*.48,.7,0,.21,.57,.43,i%2?cream:iron,0,-.34);
   });
  }
- solid(-17,-15,.54,.54,8);
+ solid(-17,-15,.54,.54,8,'signal_mast');
  assembly('signal_mast',-17,-15,0,p=>{
   for(const s of [-1,1])p(.37*s,4,0,.09,8,.09,iron);
   for(let j=0;j<13;j++)p(0,.36+j*.59,0,.058,.95,.058,j%3?iron:rust,0,j%2?.89:-.89);
   p(0,8.1,0,2.3,.12,.12,iron);p(0,8.85,0,.06,2.3,.06,iron);
  });
- solid(-16.9,-11,1.1,.71,1.5);
+ solid(-16.9,-11,1.1,.71,1.5,'generator');
  assembly('generator',-16.9,-11,0,p=>{
   p(0,.75,0,2.2,1.5,1.4,olive);p(0,1.55,0,2.29,.1,1.48,rust);
   for(let j=0;j<7;j++)p(.4,.36+.13*j,.71,1,.06,.045,black);

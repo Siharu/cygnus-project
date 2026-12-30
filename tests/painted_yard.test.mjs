@@ -16,19 +16,21 @@ const loadOK=url=>Promise.resolve(archived.get(url.split('/').at(-2)));
 const warn=()=>{};
 const create=async(loadModel=loadOK,readManifest=async()=>manifest)=>loadPaintedYard(T,{readManifest,loadModel,warn});
 const run=model=>{const objs=[],solids=[];buildYard(T,o=>objs.push(o),(...v)=>solids.push(v),model);return {objs,solids};};
+const solidKinds=['truck_covered','truck_open','guard_post','watchtower','watchtower','barrier','barrier','signal_mast','generator'];
+const checkSolids=solids=>{assert.deepEqual(solids.map(v=>v.slice(0,5)),manifest.solids);assert.deepEqual(solids.map(v=>v[5]),solidKinds);};
 test('all seven real UV GLBs match authored geometry, glazing and bounds',()=>{
  for(const key of YARD_MODEL_KEYS){const model=archived.get(key).scene;assert.ok(validateYardModel(T,model,manifest.models[key]),key);}
 });
 test('nine exact source placements, unchanged collision and no duplicate fallbacks',async()=>{
  const kit=await create();assert.equal(kit.loadedCount,7);
- const {objs,solids}=run((...a)=>kit.model(...a));assert.equal(objs.length,9);assert.deepEqual(solids,manifest.solids);assert.deepEqual(solids,run().solids);
+ const {objs,solids}=run((...a)=>kit.model(...a));assert.equal(objs.length,9);checkSolids(solids);assert.deepEqual(solids,run().solids);
  for(const [i,obj] of objs.entries()){const p=manifest.placements[i];assert.equal(obj.userData.paintedYardModel,p.model);assert.deepEqual(obj.position.toArray(),p.position);assert.ok(Math.abs(obj.rotation.y-p.rotationY)<1e-9);}
  const firstMesh=o=>{let m;o.traverse(x=>{if(!m&&x.isMesh)m=x;});return m;};
  for(const [a,b] of [[3,4],[5,6]]){const p=firstMesh(objs[a]),q=firstMesh(objs[b]);assert.notEqual(p,q);assert.equal(p.geometry,q.geometry);assert.equal(p.material,q.material);}
 });
 test('individual decode failure and changed placement preserve procedural source visual',async()=>{
  const kit=await create(url=>url.includes('/truck_open/')?Promise.reject(Error('simulated decoder failure')):loadOK(url));
- const {objs,solids}=run((...a)=>kit.model(...a));assert.equal(kit.loadedCount,6);assert.equal(objs.length,9);assert.deepEqual(solids,manifest.solids);assert.equal(objs.filter(x=>x.userData.paintedYardModel).length,8);assert.ok(objs[1].isMesh&&!objs[1].userData.paintedYardModel);assert.ok(!kit.model('watchtower',-20,-17,1));
+ const {objs,solids}=run((...a)=>kit.model(...a));assert.equal(kit.loadedCount,6);assert.equal(objs.length,9);checkSolids(solids);assert.equal(objs.filter(x=>x.userData.paintedYardModel).length,8);assert.ok(objs[1].isMesh&&!objs[1].userData.paintedYardModel);assert.ok(!kit.model('watchtower',-20,-17,1));
  assert.equal(await create(loadOK,async()=>{throw Error('manifest missing')}),null);assert.equal(run().objs.length,9);
 });
 test('low-tier glazing switches shared material reversibly; mirror clone cannot mutate source',async()=>{

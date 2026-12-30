@@ -129,11 +129,18 @@ export const HUB = {
       k:'cottage_p_bed',x,z:-3.52,W:3.92,solid:[1,1.65],
       wash:[0xbdd5da,0xffffff,0xbfc3a4,0xe1b6ab][i]
     })),
-    {k:'cottage_p_table',x:-3.83,z:2.58,solid:[1.08,1.95]},
+    // The painted sprite contains a table and two chairs. Native art foot
+    // contacts extend beyond the former 1.08 x 1.95 central box, especially
+    // the two front chair feet near dz=+2.4. Keep all three parts one owner.
+    {k:'cottage_p_table',x:-3.93,z:1.93,collisionParts:[
+      {name:'tabletop and legs',dx:.04,dz:.08,solid:[1.48,1.48]},
+      {name:'front chair',dx:.02,dz:2.05,solid:[.55,.49]},
+      {name:'rear chair',dx:.35,dz:-1.78,solid:[.58,.54]},
+    ]},
     {k:'cottage_p_armchair',x:6.31,z:3.5,flip:true,solid:[.99,1.48]},
    ],
    io: [
-    {dx:-3.83,dz:2.58,n:'Kitchen table',t:'n',note:'Two cups on the table. Both full. Both still warm.'},
+    {dx:-3.93,dz:1.93,n:'Kitchen table',t:'n',note:'Two cups on the table. Both full. Both still warm.'},
     {dx:-5.93,dz:-2.47,n:'Opened cat food',t:'n',shift:'ration'},
     {dx:-6.35,dz:-3.6,n:'Stove',t:'n',kind:'resource',resource:'stove',note:'The fire is banked to last the night. The kettle has not boiled dry.'},
     {dx:-6.45,dz:-.85,n:'Wardrobe',t:'n',note:'Coats still on their hangers. Nobody packed.'},
@@ -337,7 +344,7 @@ export const HUB = {
     // The existing crate stack/pallet is the stockroom corner. Show native, edible
     // ration props inside and beside an open case, with the packages disappearing
     // in groups as the saved stock is taken.
-    {k:'box_card_open',x:5.5,z:3.3,W:1.45,solid:[.36,.36]},
+    {k:'box_card_open',x:5.5,z:3.3,W:1.45,solid:[.36,.36],overlapGroup:'depot-stock-pallet'},
     {k:'tinned_food',prop:true,x:5.25,z:3.15,y:.35,W:.68,stockKey:'stock:pantry:tinned_food',stockBefore:12},
     {k:'tinned_food',prop:true,x:5.67,z:3.32,y:.36,W:.66,stockKey:'stock:pantry:tinned_food',stockBefore:6},
     {k:'oat_crackers',prop:true,x:5.88,z:2.99,y:.26,W:.8,stockKey:'stock:pantry:oat_crackers',stockBefore:8},

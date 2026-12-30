@@ -625,7 +625,7 @@ export function createUI(game) {
     const filterFocused=screen==='log'&&root.contains(active)&&active?.matches?.('[data-log-filter]');
     const keep = ['main', '.list', '.page', ...(screen==='inspect'?['.inspect-detail']:[])].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
     const archiveScroll=screen==='scattered'?root.querySelector('.scatter-scroll'):null,archiveX=archiveScroll?.scrollLeft||0,archiveY=archiveScroll?.scrollTop||0;
-    root.innerHTML = SCREENS[screen](); root.className = 's-' + screen;
+    root.innerHTML = SCREENS[screen](); root.className = 's-' + screen + (screen==='decide'&&arg.mode==='figure'?' s-figure-decision':'');
     if(screen==='scattered')root.querySelector('.scatter-scroll')?.scrollTo(archiveX,archiveY);
     if (screen === 'log') bind();
     if (screen === 'map') {

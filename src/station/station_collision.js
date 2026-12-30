@@ -1,5 +1,5 @@
 import {collisionSegmentClear} from './collision_navigation.js';
-// Station-only walking solver. Colliders inflated by the same player radius as main.js.
+// Station and ordinary-interior walking solver. Colliders inflated by the same player radius as main.js.
 // Unlike sequential depenetration, an accepted step never moves across an adjacent
 // solid's face or gets pushed from one obstacle into the next. Preserve wall slides.
 const EPS = 1e-8;

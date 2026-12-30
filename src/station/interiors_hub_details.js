@@ -42,7 +42,7 @@ export function dressCottage(T, g, table) {
   bend.position.set(-7.46,3.61,-4);
   g.add(bend);
   const rugs = [
-    runner(T, g, -3.83, 2.58, 3.95, 5.65, ['#342928','#703d32','#b48453','#5b3732']),
+    runner(T, g, table.position.x, table.position.z, 3.95, 5.65, ['#342928','#703d32','#b48453','#5b3732']),
     runner(T, g, -.1, -.7, 3.95, 1.64, ['#222a2b','#394745','#9c8566','#353c3b']),
     runner(T, g, 5.5, -.7, 3.95, 1.64, ['#222a2b','#394745','#9c8566','#353c3b']),
   ];

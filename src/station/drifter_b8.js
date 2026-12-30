@@ -129,7 +129,9 @@ export function composeB8CrowbarPixels(source,width,height,chosen,m){
  }
  return {pixels:out,width:w,height};
 }
-const defaultManifestURL=new URL('../../assets/game/drifter_b8/manifest.json',import.meta.url).href;
+// The signature outfit is a separate, versioned pack. Keep the earlier V4.1 manifest
+// intact for rollback, and avoid a day-old cached manifest after deployment.
+const defaultManifestURL=new URL('../../assets/game/drifter_b8/manifest-signature-v4.json',import.meta.url).href;
 function browserLoadImage(url){
  return new Promise((resolve,reject)=>{
   const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Cannot load '+url));im.src=url;
@@ -186,6 +188,16 @@ export function createDrifterB8(T,{
   const record=sheets.get(path);
   if(record){sheets.delete(path);sheets.set(path,record);}
   return record;
+ }
+ function hasPickupSockets(kind,dir){
+  const m=manifest?.motions[kind],row=sockets?.[kind]?.[dir];
+  return ['reach','gather'].includes(kind)&&!!m&&Array.isArray(row)&&row.length===m.frames;
+ }
+ function pickupHands(meta){
+  if(!meta||!hasPickupSockets(meta.kind,meta.dir))return null;
+  const m=manifest?.motions[meta.kind],row=sockets?.[meta.kind]?.[meta.dir];
+  const sample=row?.[meta.frame];
+  return m&&sample?{left:b8SocketInLegacySpace(sample.left,m),right:b8SocketInLegacySpace(sample.right,m)}:null;
  }
  function frame(input){
   if(disposed)return null;
@@ -247,5 +259,5 @@ export function createDrifterB8(T,{
  function dispose(){
   disposed=true;for(const tex of cache.values())tex.dispose();cache.clear();sheets.clear();decodedBytes=0;
  }
- return {frame,preload,preloadGreeting,greetingFrame,dispose,inspect:()=>({manifest:!!manifest,manifestFailed,sheets:sheets.size,cache:cache.size,decodedBytes,failed:[...failed]})};
+ return {frame,hasPickupSockets,pickupHands,preload,preloadGreeting,greetingFrame,dispose,inspect:()=>({manifest:!!manifest,manifestFailed,sheets:sheets.size,cache:cache.size,decodedBytes,failed:[...failed]})};
 }

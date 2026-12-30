@@ -17,6 +17,7 @@ import { CITY_FOOD, PROPS, PROP_SIZE, supplySpriteMetrics } from './props.js';
 import { retouch, straighten, GLARE } from './city_shade.js';
 import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
 import {cityShoreContact} from './city_shore_contact.js';
+import {createCityGroundStreamPolicy} from './city_ground_stream.js';
 import { createSea } from './city_sea.js';
 import { approach, trailX, wildness, CITY_EDGE, HALF } from './city_approach.js';
 import { loadImage } from './safe_img.js';
@@ -551,6 +552,7 @@ export async function buildCity(ctx, progress = () => {}) {
     for (const [id, c] of chunks) if (Math.hypot(c.x - x, c.z - z) > reach + 70) { grp.remove(c.m); c.m.material.map.dispose(); c.m.material.dispose(); chunks.delete(id); }
   }
   stream(L.SPAWN.x, L.SPAWN.z, 62, 99);
+  const groundStream = createCityGroundStreamPolicy(CHUNK);
   const flats = [];
   const flat = (w, d, z, color, order) => {         // plain land beyond the painted ground
     const t = new T.Texture(terrainTileSource(IM.tile_soil0,'soil')); setTerrainFilters(T,t); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(w / 7, d / 7); t.needsUpdate = true;
@@ -623,7 +625,7 @@ export async function buildCity(ctx, progress = () => {}) {
     bounds: { x0: OX + L.BOUNDS.x0, x1: OX + L.BOUNDS.x1, z0: OZ + L.BOUNDS.z0, z1: OZ + L.BOUNDS.z1 },
     amb: [.66, .64, .8], fog: 0x1d1d2e, fogD: .0128,
     air: { shelter: 1, hiss: 1.3, patter: .75, roar: 1, wind: .9 },     // hard streets: a brighter hiss
-    setVisible(v) { architecture.visible = grp.visible = v; showRoofs(roofs,v); if(!v)facadeLighting.clear(); },
+    setVisible(v) { if(v&&!grp.visible)groundStream.invalidate(); architecture.visible = grp.visible = v; showRoofs(roofs,v); if(!v)facadeLighting.clear(); },
     wrong(P) { return .04 + .3 * near(P, { x: OX, z: OZ - 33 }, 22); },
     update(t, dt, P, e) {
       // air, haze and sound change with the ground: close green forest -> hard open streets
@@ -640,7 +642,8 @@ export async function buildCity(ctx, progress = () => {}) {
         this.fogD = mix(.0128, .0165);
       }
       Object.assign(this.air, { shelter: mix(1, .75), hiss: mix(1.3, .6), patter: mix(.75, 1.4), roar: mix(1, .8), wind: mix(.9, .75) });
-      stream(P.x - OX, P.z - OZ - 6, e.view || P.z - OZ > 112 ? 105 : 62, 1);
+      const ground = groundStream.request(P.x - OX, P.z - OZ - 6, e.view || P.z - OZ > 112 ? 105 : 62);
+      stream(ground.x, ground.z, ground.reach, ground.budget);
       const grR = 1 + .55 * d + .30 * tw, grG = 1 + .50 * d + .16 * tw, grB = 1 + .38 * d + .14 * tw;
       for (const c of chunks.values()) c.m.material.color.setRGB(grR, grG, grB);
       for (const f of flats) { const b = f.userData.base; f.material.color.setRGB(b.r * grR, b.g * grG, b.b * grB); }

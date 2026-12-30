@@ -4,8 +4,8 @@
 export function createWorldPrompt(root,{touch=false,snapshot,onBegin=()=>{},onAct,onCycle,doc=globalThis.document,win=globalThis.window}){
  const make=(tag,cls)=>{const e=doc.createElement(tag);e.className=cls;return e;};
  const plain=make('span','pr-plain');
- const action=make(touch?'button':'span',touch?'pr-act':'pr-desktop');
- if(touch)action.type='button';
+ const action=make('button',touch?'pr-act':'pr-desktop');
+ action.type='button';
  const badge=make(touch?'span':'kbd','pr-key'),label=make('span','pr-label');
  action.append(badge,label);
  const cycle=make('button','pr-cycle');cycle.type='button';cycle.title='Cycle nearby interactions';
@@ -17,7 +17,7 @@ export function createWorldPrompt(root,{touch=false,snapshot,onBegin=()=>{},onAc
   root.hidden=!text;root.classList.toggle('pr-touch',touch&&interact);
   plain.hidden=interact;action.hidden=!interact;cycle.hidden=!interact||count<2;
   if(!interact)plain.textContent=text;
-  else{badge.textContent=actionKey;label.textContent=text;if(touch)action.setAttribute('aria-label',text);}
+  else{badge.textContent=actionKey;label.textContent=text;action.setAttribute('aria-label',text);}
   if(count>1){cycle.textContent=touch?`↻ ${index}/${count}`:`${cycleKey} · ${index}/${count}`;cycle.setAttribute('aria-label',`Select next nearby interaction (${index} of ${count})`);}
   model=next;
  };
@@ -70,7 +70,7 @@ export function createWorldPrompt(root,{touch=false,snapshot,onBegin=()=>{},onAc
    if(e.detail!==0)button.blur();if(q!=null)handler(q);
   });
  }
- if(touch)bind(action,onAct);
+ bind(action,onAct);
  bind(cycle,onCycle);
- return {update,get holding(){return press.size>0;},get visible(){return !root.hidden;}};
+ return {update,activate(){if(root.hidden||action.hidden||press.size)return false;const q=snapshot();if(q==null)return false;onAct(q);return true;},get holding(){return press.size>0;},get visible(){return !root.hidden;}};
 }

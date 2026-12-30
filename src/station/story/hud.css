@@ -176,7 +176,7 @@ body.titling #help-btn,body.cine #help-btn,body.radio-on #help-btn,body.on-book 
 #wp-mark.at{opacity:.52}
 #h-mark{gap:4px;font:var(--hud-label) Silk,monospace;transition:opacity .3s}
 #h-mark img{width:18px;height:18px;filter:drop-shadow(0 1px 0 #03080d) drop-shadow(0 0 2px #dbaf7380)}
-#h-mark span{padding:1px 3px;max-width:min(66vw,240px);white-space:normal;overflow-wrap:anywhere;text-align:center;background:none;border:0;letter-spacing:.055em;color:#fff0cf;text-shadow:-1px 0 #071016,1px 0 #071016,0 1px #071016,0 -1px #071016,0 0 5px #000}
+#h-mark span{padding:1px 3px;max-width:min(66vw,240px);white-space:normal;overflow-wrap:normal;word-break:keep-all;text-align:center;background:none;border:0;letter-spacing:.055em;color:#fff0cf;text-shadow:-1px 0 #071016,1px 0 #071016,0 1px #071016,0 -1px #071016,0 0 5px #000}
 #h-mark.near{opacity:.75}
 
 @media(max-width:700px){
@@ -304,7 +304,9 @@ body.dock-open #log-tip{right:calc(max(10px,env(safe-area-inset-right)) + 84px)}
  * Stable children are updated in place so a touch-down cannot lose its click. */
 #pr{z-index:4}
 #pr[hidden],#pr [hidden]{display:none!important}
-#pr .pr-desktop{display:inline-flex;align-items:center;gap:7px;min-width:0}
+#pr .pr-desktop{display:inline-flex;align-items:center;gap:7px;min-width:0;pointer-events:auto;cursor:pointer;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;touch-action:manipulation}
+#pr .pr-desktop:hover .pr-label,#pr .pr-desktop:focus-visible .pr-label{color:#f4d398}
+#pr .pr-desktop:focus-visible{outline:1px solid #f3ca82;outline-offset:3px}
 #pr .pr-label{overflow-wrap:anywhere}
 #pr .pr-cycle{touch-action:manipulation}
 #pr.pr-touch{flex-wrap:nowrap;align-items:stretch;gap:8px;width:max-content;max-width:min(520px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding:3px 4px}
@@ -636,7 +638,17 @@ body.touch-hud #h-status #receiver-touch{display:grid;place-items:center;positio
 @media(max-width:650px){#sui .receiver-sub-lcd .receiver-keys button{font-size:clamp(9px,2.3cqw,12px)}}
 @media(orientation:landscape) and (max-height:560px){#sui.s-receiver:not(.s-log):not(.s-map){width:min(520px,calc(100vw - 20px),calc((100dvh - 80px)*1.45),55vw)}}
 
-@media(max-width:350px){.receiver-sub-lcd{top:58.5%;height:27%}.receiver-sub-lcd .receiver-reserves{padding-top:.3cqw}}
+/* Size against the actual device, including very short landscape displays.
+   Reserve a real 44px key row and a separate, readable vitals row. */
+@container (max-width:420px){
+ .receiver-sub-lcd{top:57%;height:32%;padding:0 3px;gap:2px;grid-template-rows:minmax(44px,1fr) auto}
+ .receiver-sub-lcd .receiver-reserves{font-size:11px;padding:1px 0 0;letter-spacing:0}
+ #sui .receiver-sub-lcd .receiver-keys button{font-size:clamp(9px,2.6cqw,11px);letter-spacing:0}
+ .receiver-lcd{padding:2px 5px;gap:2px}
+ .receiver-eyebrow{font-size:clamp(10px,2.8cqw,12px);letter-spacing:0}
+ .receiver-detail{font-size:clamp(11px,3.1cqw,13px)}
+ .receiver-lcd .receiver-small{font-size:clamp(12px,4.3cqw,18px)}
+}
 /* Separate original-art fabric from fixed cast metal; the pivot is the actual
    loop at (83,348) in the 960x640 receiver atlas. No duplicate fixed strap. */
 .receiver-case{--strap-angle:0deg;--strap-wet:0;--receiver-oil:0;--receiver-tear:0;--receiver-dim:1;--receiver-offset:0px}
