@@ -72,3 +72,13 @@ test('B8 target guard accepts actual signature palms at grasp frames, never midp
  const stale=createDrifterB8({}, {manifest:m,sockets:{...s,gather:s.gather.map(row=>row.slice(0,-1))}});
  assert.equal(stale.canPickupTarget('gather',0,{x:0,y:90}),false);
 });
+
+test('a successful rope pickup can clear near without throwing after inspection',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../src/station/main.js',import.meta.url),'utf8');
+ const a=source.indexOf('const inspected=near;if(G.inspect(inspected))'),b=source.indexOf('if(near.kind)',a);
+ assert.ok(a>=0&&b>a);
+ const invoke=new Function('q',`let near=q;const G={inspect(target){target.take?.();near=null;return true;},cliffRopeState(){return 'rope'}},CLIFF={setRope(){}};${source.slice(a,b)}`);
+ assert.doesNotThrow(()=>invoke({cliffRopeCoil:true,take(){}}));
+ assert.doesNotThrow(()=>invoke({cliffAnchor:true}));
+});
