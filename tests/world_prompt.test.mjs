@@ -51,12 +51,12 @@ test('prompt drag/cancel/release outside/hidden and blur do not activate or leav
 
 test('desktop focus keyboard activation uses current focus, retains the keyboard prompt and hides unavailable next',()=>{
  const f=fixture(false);assert.equal(f.act.tag,'button');assert.equal(f.act.children[0].tag,'kbd');
- f.select('new focus');f.p.update({...model('new focus',2),actionKey:'E',cycleKey:'X'});f.next.emit('click',{detail:0});assert.deepEqual(f.cycles,['new focus']);
+ f.select('new focus');f.p.update({...model('new focus',2),actionKey:'E',cycleKey:'X'});f.next.emit('click',{detail:0,pointerType:''});assert.deepEqual(f.cycles,['new focus']);
  f.act.emit('pointerdown',{pointerType:'mouse'});f.select('other focus');f.p.update(model('other focus'));f.act.emit('pointerup',{pointerType:'mouse'});f.act.emit('click');assert.deepEqual(f.actions,['new focus']);
  assert.equal(f.p.activate(),true);assert.deepEqual(f.actions,['new focus','other focus']);
- f.act.emit('click',{detail:0});assert.deepEqual(f.actions,['new focus','other focus','other focus']);
+ f.act.emit('click',{detail:0,pointerType:''});assert.deepEqual(f.actions,['new focus','other focus','other focus']);
 
- f.p.update(model('single',1,1));assert.equal(f.next.hidden,true);f.next.emit('click',{detail:0});assert.equal(f.cycles.length,1);
+ f.p.update(model('single',1,1));assert.equal(f.next.hidden,true);f.next.emit('click',{detail:0,pointerType:''});assert.equal(f.cycles.length,1);
  f.p.update({text:'Drag down to climb',interact:false});assert.equal(f.plain.hidden,false);assert.equal(f.act.hidden,true);assert.equal(f.plain.textContent,'Drag down to climb');assert.equal(f.p.activate(),false);
 });
 
@@ -70,4 +70,14 @@ test('mobile interaction buttons always anchor in the lower safe area; desktop p
  assert.match(main.slice(projection),/placeOverlay\(/);
  assert.match(css,/#pr\.pr-touch\{bottom:max\(54px,8vh,calc\(env\(safe-area-inset-bottom\)/);
  assert.match(css,/@media\(max-height:500px\) and \(orientation:landscape\)\{\s*#pr\.pr-touch\{bottom:max\(14px,/);
+});
+
+test('detail-zero touch click uses captured interaction, not changed focus; canceled touch stays canceled',()=>{
+ const f=fixture();
+ f.act.emit('pointerdown');f.select('New focus');f.p.update(model('New focus'));
+ f.act.emit('pointerup');f.act.emit('click',{detail:0,pointerType:'touch'});
+ assert.deepEqual(f.actions,['Relay racks']);
+ f.act.emit('pointerdown');f.act.emit('pointercancel');f.act.emit('click',{detail:0,pointerType:'touch'});
+ assert.deepEqual(f.actions,['Relay racks']);
+ f.act.emit('click',{detail:0,pointerType:''});assert.deepEqual(f.actions,['Relay racks','New focus']);
 });

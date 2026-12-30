@@ -20,7 +20,11 @@ test('only actual outdoor survey samples add bounded cells, including across rev
  assert.equal(recordExploration(S,exterior(9,105,1010),B),false,'secret map never recorded');
  assert.equal(recordExploration(S,exterior(1,50,1150),B),false,'outside bounds rejected');
  S.settings.dev=true;
+ assert.equal(recordExploration(S,exterior(1,150,1150),B),true,'diagnostic overlay does not disable ordinary survey evidence');
+ S.developerSandbox=true;
  assert.equal(recordExploration(S,exterior(2,105,1010),B),false,'developer jump not survey evidence');
+ S.settings.dev=false;
+ assert.equal(recordExploration(S,exterior(2,105,1010),B),false,'sandbox remains latched after diagnostics are hidden');
  assert.deepEqual(Object.keys(S.exploration),['1']);
 });
 

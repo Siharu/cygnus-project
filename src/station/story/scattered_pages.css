@@ -56,3 +56,20 @@
 .scatter-detail::before{content:"";position:absolute;left:33%;top:-13px;width:35%;aspect-ratio:805/207;background:url('../../../assets/game/scattered_pages/relay-tape-1.webp') center/contain no-repeat;pointer-events:none;transform:rotate(-3deg);z-index:1}
 @media(max-width:700px){.scatter-header h1{font-size:clamp(17px,4vw,27px)}.scatter-detail{padding-left:30px;padding-right:22px}.scatter-detail .scatter-paper{padding-left:8px}.scatter-detail::before{top:0}}
 @media(min-width:701px){.scatter-detail{top:max(115px,17%);max-height:calc(100% - max(115px,17%) - 20px)}}
+
+/* The cover/close affordance stays fixed while the paper scrolls internally.
+   A short landscape viewport still shows the board instead of wasting most
+   of its height on the masthead. Preserve the 44px actions and full hint. */
+.scatter-detail{display:flex;flex-direction:column;overflow:hidden;padding-top:48px}
+.scatter-detail .scatter-paper{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-top:2px;scrollbar-color:#8e6e4b transparent}
+.scatter-detail-close{z-index:3;top:3px;right:12px;min-width:44px;min-height:44px}
+@media(max-height:420px) and (orientation:landscape){
+ .scattered-shell .scatter-header,#sui.s-scattered .scatter-header{padding:3px 9px;gap:6px}
+ .scatter-header h1{font-size:18px;margin:0}
+ .scatter-header span{font-size:8px;letter-spacing:0}
+ .scatter-signal svg{width:38px;height:18px}
+ .scatter-route{padding:2px 7px;gap:5px}
+ .scatter-route button{font-size:13px;padding:3px 8px}
+ .scatter-hint,#sui.s-scattered .scatter-hint{font-size:10px;line-height:1.2;padding:1px 7px 3px}
+ .scatter-detail{top:5px;bottom:5px;max-height:none;width:min(480px,94vw);padding-bottom:12px}
+}

@@ -1,3 +1,4 @@
+import {isAssistiveClick} from './touch.js';
 // Real controls for the selected nearby interaction. Keep the DOM nodes stable
 // across gameplay frames: replacing a button between touch-down and click can
 // lose the native click or activate whatever moved beneath the finger.
@@ -66,8 +67,8 @@ export function createWorldPrompt(root,{touch=false,snapshot,onBegin=()=>{},onAc
    const p=selections.get(button);selections.delete(button);
    if(button.hidden||root.hidden)return;
    // Keyboard/assistive activation should use the current visible focus.
-   const q=e.detail===0?snapshot():p?.target;
-   if(e.detail!==0)button.blur();if(q!=null)handler(q);
+   const assist=isAssistiveClick(e),q=assist?snapshot():p?.target;
+   if(!assist)button.blur();if(q!=null)handler(q);
   });
  }
  bind(action,onAct);

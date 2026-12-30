@@ -14,7 +14,15 @@ export const receiverLogPath=({touch=false,logKey='Tab',assignment=false}={})=>`
 export function fieldHelpCandidate({eligible=false,flags={},tools={},vit,ex,guide,marker,touch=false,keys={},hasFocus=false}={}){
  if(!eligible||!guide)return null;
  const has=id=>!!flags[fieldHelpFlag(id)];
- const offer=(id,title,text)=>({id,title,text});
+ const brief={
+  reserves:'Eat or drink before reserves run low.',exposure:'Find shelter and rest if cold.',
+  'log-menu':'Open the book icon to read findings.','assignment-menu':'Open the book icon to read instructions.',
+  status:touch?'Tap RX for time, weather & signal.':`Press ${keys.log||'Tab'} for time, weather & signal.`,
+  interact:touch?'Tap an action. ↻ selects another.':`Use ${keys.act||'E'} to inspect; ${keys.focus||'X'} cycles.`,
+  marker:'Follow the arrow to your route step.',compass:'Choose a personal waypoint.',
+  bag:'Read your carried supplies.',chart:'Read surveyed ground.'
+ };
+ const offer=(id,title,text)=>({id,title,text,short:brief[id]||text});
  const rows=fieldReserves(vit);
  if(rows.length&&!has('reserves'))return offer('reserves','Food & water','The bars show your reserves, not a countdown. Eat or drink before they run low.');
  if(ex?.any&&!has('exposure'))return offer('exposure','Weather exposure','Damp clothes cool you down. Find shelter; rest indoors if you catch a cold.');

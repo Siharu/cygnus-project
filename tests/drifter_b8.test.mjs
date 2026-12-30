@@ -123,3 +123,23 @@ test('receiver alias uses actual approved 80-cell atlas with draw/read/stow phas
  assert.equal(ref(0,'read',{gestureAction:'recv'}).kind,'recv');
  for(const extra of [{weaponId:'crown-shard'},{staggered:true},{an:'walking'},{meleePhase:'charge'},{meleePhase:'recovery'},{cinematic:true},{crouch:.5}])assert.equal(ref(0,'read',extra),null);
 });
+
+test('cold first target gesture preloads the actual contact table with both native pickup sheets',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const root=new URL('../assets/game/drifter_b8/',import.meta.url);
+ const m=JSON.parse(await readFile(new URL('manifest-signature-v4.json',root),'utf8'));
+ const socketData=JSON.parse(await readFile(new URL(m.interactionSockets,root),'utf8'));
+ const jsonRequests=[],imageRequests=[];
+ const b8=createDrifterB8(T,{manifestURL:new URL('manifest-signature-v4.json',root).href,createCanvas,
+  loadJSON:async url=>{jsonRequests.push(url.split('/').pop());return url.endsWith(m.interactionSockets)?socketData:m;},
+  loadImage:async url=>{const f=url.split('/').pop(),row=Object.values(m.motions).find(x=>x.file===f);imageRequests.push(f);return {width:row.cols*row.cellWidth,height:row.rows*row.cellHeight};}});
+ assert.equal(b8.hasPickupSockets('reach',2),false);
+ await Promise.all([b8.preload(['gather','reach']),b8.preload(['reach'])]);
+ assert.deepEqual(jsonRequests,['manifest-signature-v4.json',m.interactionSockets]);
+ assert.ok(imageRequests.includes(m.motions.reach.file)&&imageRequests.includes(m.motions.gather.file));
+ assert.ok(b8.hasPickupSockets('reach',2)&&b8.hasPickupSockets('gather',2));
+ const row=socketData.gather[2],target=b8SocketInLegacySpace(row[Math.floor((row.length-1)/2)].left,m.motions.gather);
+ const tex=b8.frame({dir:2,an:'idle',gestureAction:'gather',gestureAge:.4,allowTargetPose:true,target});
+ assert.equal(tex?.userData.b8.kind,'gather');
+ b8.dispose();
+});

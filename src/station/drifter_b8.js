@@ -193,6 +193,17 @@ export function createDrifterB8(T,{
   const m=manifest?.motions[kind],row=sockets?.[kind]?.[dir];
   return ['reach','gather'].includes(kind)&&!!m&&Array.isArray(row)&&row.length===m.frames;
  }
+ function canPickupTarget(kind,dir,target,tolerance=6){
+  if(!hasPickupSockets(kind,dir)||!compatibleB8Target(target,sockets,manifest.motions[kind],dir,kind,tolerance))return false;
+  const m=manifest.motions[kind],row=sockets[kind][dir],duration=durationByGesture[kind];
+  const begin=(kind==='gather'?4:3)/12,end=(kind==='gather'?6:5)/12;
+  const first=Math.floor(begin/duration*m.frames),last=Math.floor(end/duration*m.frames);
+  for(let f=first;f<=last;f++)for(const p of [row[f]?.left,row[f]?.right]){
+   const hand=b8SocketInLegacySpace(p,m);
+   if(hand&&Math.hypot(hand.x-target.x,hand.y-target.y)<=tolerance)return true;
+  }
+  return false;
+ }
  function pickupHands(meta){
   if(!meta||!hasPickupSockets(meta.kind,meta.dir))return null;
   const m=manifest?.motions[meta.kind],row=sockets?.[meta.kind]?.[meta.dir];
@@ -244,7 +255,12 @@ export function createDrifterB8(T,{
  }
  async function preload(keys=['idle','walk']){
   if(disposed)return;await startManifest();if(!manifest||disposed)return;
-  await Promise.all(keys.flatMap(k=>{const m=manifest.motions[k];if(!supported(m))return [];return (m.directionPacked===false?Array.from({length:8},(_,i)=>i):[0]).map(dir=>sheet(m,dir)?.task);}));
+  const needsSockets=keys.some(k=>['reach','gather','petbimo','petshu','lift','carry'].includes(k));
+  const tasks=keys.flatMap(k=>{const m=manifest.motions[k];if(!supported(m))return [];return (m.directionPacked===false?Array.from({length:8},(_,i)=>i):[0]).map(dir=>sheet(m,dir)?.task);});
+  // Load the real authored contact table before the first target-aware pose;
+  // otherwise the first pickup latches the legacy model while JSON loads.
+  if(needsSockets)tasks.push(startSockets());
+  await Promise.all(tasks);
  }
  async function preloadGreeting(name,dir){
   await startManifest();if(disposed||!manifest||!Number.isInteger(dir)||dir<0||dir>7)return false;
@@ -259,5 +275,5 @@ export function createDrifterB8(T,{
  function dispose(){
   disposed=true;for(const tex of cache.values())tex.dispose();cache.clear();sheets.clear();decodedBytes=0;
  }
- return {frame,hasPickupSockets,pickupHands,preload,preloadGreeting,greetingFrame,dispose,inspect:()=>({manifest:!!manifest,manifestFailed,sheets:sheets.size,cache:cache.size,decodedBytes,failed:[...failed]})};
+ return {frame,hasPickupSockets,canPickupTarget,pickupHands,preload,preloadGreeting,greetingFrame,dispose,inspect:()=>({manifest:!!manifest,manifestFailed,sheets:sheets.size,cache:cache.size,decodedBytes,failed:[...failed]})};
 }

@@ -14,10 +14,17 @@ import {showRoofs} from '../env/roof_height.js';
 import {createBaseGroundWater,BASE_GROUND_WATER_GLSL} from './base_ground_water.js';
 import {isCanopyTree,canopyLightState,createCanopyShadowField,CANOPY_SHADOW_GLSL} from './day_canopy_shadow.js';
 import {terrainAtlasCanvas,setTerrainFilters} from './terrain_pixels.js';
+import {moveStationPlayer} from './station_collision.js';
 
 export const BASE_ORIGIN=6000;
 export const BASE_BOUNDS={x0:5971,x1:6029,z0:5971,z1:6027};
 const O=BASE_ORIGIN, BACK_Z=23;
+// Reuse the ordinary room/Station swept solver for the base's canonical
+// native and procedural geometry. All coordinates below are world-space.
+export function moveBasePlayer(o,dx,dz,r,boxes,extraBoxes=[],circles=[]){
+  const b=BASE_BOUNDS;
+  moveStationPlayer(o,dx,dz,r,extraBoxes.length?[...boxes,...extraBoxes]:boxes,circles,b.x0,b.x1,b.z0,b.z1);
+}
 const hash=(i)=>{let x=Math.imul(i^0x12345,1664525);x=Math.imul(x^(x>>>16),0x85ebca6b);return ((x^(x>>>13))>>>0)/4294967296;};
 const yard=(x,z)=>Math.abs(x)<4.2 || (Math.abs(x)<19 && z>-13 && z<11);
 
@@ -314,6 +321,7 @@ void main(){
     {x:O-17,z:O-9.4,n:'Field generator',note:'The starter cable has been cut clean through.'},
     {x:O+19,z:O-2.6,n:'Fire ring',note:'The ash is grey mud now.'},
   ];
+  const worldSolids=solids.map(b=>({...b,x:O+b.x,z:O+b.z}));
   return {objects,spawn:{x:O,z:O+20},bounds:BASE_BOUNDS,
     amb:[.84,.96,1.08],fog:0x4b5859,fogD:.012,shadowCasters,
     environmentObjects,reflectionGround:ground,reflectionSprites:[...foliage,...modelSprites],reflectionActors:mirrorActors,reflectionFx,get puddleWater(){return baseWater.state;},
@@ -324,17 +332,13 @@ void main(){
     setVisible(v){group.visible=v;showRoofs(roofs,v);for(const caster of shadowCasters)caster.visible=v;if(!v)runoff.update(0,{},null,false);},
     renderReflections(renderer,camera){if(group.visible)glass.render(renderer,camera);},
     surfaceAt(x,z){const lx=Math.abs(x-O),lz=z-O;return lx<4.2?'asphalt':lx<20&&Math.abs(lz)<13?'paving':lx<6.2?'earth':'grass';},
-    // Copy the very same solid records used by col(), translated to world space.
-    diagnosticColliders(){return solids.map(b=>({...b,x:O+b.x,z:O+b.z}));},
+    // Both diagnostics and gameplay use the exact same authoritative rows.
+    diagnosticColliders(){return worldSolids.map(b=>({...b}));},
+    movePlayer(o,dx,dz,r=.4,extraBoxes=[],circles=[]){
+      moveBasePlayer(o,dx,dz,r,worldSolids,extraBoxes,circles);
+    },
     col(o,r=.4){
-      let x=o.x-O,z=o.z-O;
-      for(const b of solids){
-        const dx=x-b.x,dz=z-b.z,ox=b.rx+r-Math.abs(dx),oz=b.rz+r-Math.abs(dz);
-        if(ox<=0||oz<=0)continue;
-        if(ox<oz)x=b.x+(dx<0?-1:1)*(b.rx+r);
-        else z=b.z+(dz<0?-1:1)*(b.rz+r);
-      }
-      o.x=x+O;o.z=z+O;
+      moveBasePlayer(o,0,0,r,worldSolids);
     },
     update(t,cam,W,tod,fog=null,lighting=null){
       paintedYard?.setLowQuality(lighting?.qualityTier===0);

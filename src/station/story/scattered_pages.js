@@ -33,7 +33,8 @@ export const PAGE_LINKS=Object.freeze([
  ['pad','door'],['door','report'],['pad','report'],['report','dog'],['dog','cat'],['cat','prints'],['prints','watchtower'],['cat','watchtower'],['watchtower','racks'],['racks','ridge'],['ridge','street'],['street','hail'],['street','watch'],['hail','lost'],['watch','lost'],['lost','line'],['line','call'],['lost','call'],['call','reply'],['reply','radio'],['radio','chair']
 ]);
 export const chapterFinished=s=>F(s,'chapterOne')&&F(s,'signalTraced');
-const genuine=(s,sandbox=false)=>!!s&&!sandbox&&s.developerSandbox!==true&&s.settings?.dev!==true;
+// Diagnostics are a display preference; only a latched test session is noncanonical.
+const genuine=(s,sandbox=false)=>!!s&&!sandbox&&s.developerSandbox!==true;
 const endingValid=x=>x&&validId(x.id)&&!!text(x.title,80)&&x.witnessed===true;
 // This is an explicit bridge for the future ending controller. Nothing calls it for
 // a preview, secret boss victory, ordinary death, or a chapter completion.
@@ -121,7 +122,7 @@ export function createScatteredPages(storage){
  }
  function view(s,{sandbox=false}={}){
   refresh();
-  if(sandbox||s&&(s.developerSandbox||s.settings?.dev))return {unlocked:false,runs:[]};
+  if(sandbox||s?.developerSandbox===true)return {unlocked:false,runs:[]};
   if(qualified(s))capture(s);
   if(!unlock(runs))return {unlocked:false,runs:[]};
   const current=s&&genuine(s)?snapshot(s):null;

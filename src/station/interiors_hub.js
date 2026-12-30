@@ -175,6 +175,8 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       path.push(new T.Vector3(.32,.19,.4),new T.Vector3(.65,.07,.53),new T.Vector3(.84,.04,.31));
       const rope=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),220,.055,6,false),new T.MeshLambertMaterial({color:0x9a784a}));
       coil.add(rope);g.add(coil);e.byId.shed_climbing_rope=coil;
+      // Exact local point on the loose end of the existing native tube.
+      coil.userData.pickupGrip=[.32,.19,.4];
     }
     for (const q of r.glows || []) e.fx.push(mkGlow(g, q));
     if(id===CITY_UNDERGROUND_ID){
@@ -201,9 +203,24 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
 
   return {
     layout: id => ROOMS[id],
-    preload(id) { for (const it of ROOMS[id].items) { tex(it.k, !!it.flip, null, !!it.prop,interiorTextureVariant(it)); if (it.k === 'crate_wood_closed') tex('crate_wood_open', false); } },
-    ready(id) { return ROOMS[id].items.every(it => { const e = TX[texId(it.k,!!it.flip,!!it.prop,interiorTextureVariant(it))]; return e && e.ready; }); },
+    preload(id) {
+      for (const it of ROOMS[id].items) { tex(it.k, !!it.flip, null, !!it.prop,interiorTextureVariant(it)); if (it.k === 'crate_wood_closed') tex('crate_wood_open', false); }
+      // Use the actual supply art already used throughout the station. It is
+      // not visible in a nailed crate; load it before the player searches.
+      for(const q of ROOMS[id].io)if(q.t==='pry')for(const it of q.loot||[])tex(it.id,false,null,true);
+    },
+    ready(id) { return ROOMS[id].items.every(it => { const e = TX[texId(it.k,!!it.flip,!!it.prop,interiorTextureVariant(it))]; return e && e.ready; })&&ROOMS[id].io.filter(q=>q.t==='pry').every(q=>(q.loot||[]).every(it=>TX[texId(it.id,false,true,null)]?.ready)); },
     pickupSprite(id,propId) { return R[id]?.byId[propId]; },
+    crateLootSprite(id,itemId){
+      const e=R[id],metrics=supplySpriteMetrics(itemId,true),entry=TX[texId(itemId,false,true,null)];
+      if(!metrics||!entry?.ready||!entry.t.image)return null;
+      const tint=e?.mats[0]?.color??new T.Color(ROOMS[id].tint);
+      const sprite=new T.Sprite(new T.SpriteMaterial({map:entry.t,alphaTest:.4,transparent:false,fog:false,color:tint}));
+      sprite.scale.set(metrics.size,metrics.size,1);
+      // No world presence or collider; visible only after hand contact.
+      sprite.visible=false;sprite.frustumCulled=false;
+      return sprite;
+    },
     hideProp(id, propId) {
       const s = room(id).byId[propId];
       if (s) {

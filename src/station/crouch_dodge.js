@@ -1,3 +1,4 @@
+import {isAssistiveClick} from './touch.js';
 // One gesture, one action. A long press is never reinterpreted as a dodge,
 // including when a slow frame delays its timer. State does not enter saves.
 export const CROUCH_HOLD_MS = 165;
@@ -67,7 +68,7 @@ export function installDodgeButton({button,controller,ready}){
  }
  function click(e){
   e.preventDefault();e.stopPropagation();
-  if(e.detail===0&&controller.press('button:assist'))controller.release('button:assist');
+  if(isAssistiveClick(e)&&controller.press('button:assist'))controller.release('button:assist');
  }
  const listeners=[['pointerdown',down],['pointerup',end],['pointercancel',end],['lostpointercapture',end],['keydown',key],['keyup',key],['click',click],['contextmenu',e=>e.preventDefault()],['blur',cancel]];
  for(const [name,fn] of listeners)button.addEventListener(name,fn);

@@ -51,3 +51,15 @@ test('production input calls paid roll from shared controller, keeps V alternate
  assert.match(main,/onRoll:tryRoll/);assert.match(main,/roll'\)\|\|'KeyV'\)&&!e.repeat\)tryRoll/);assert.match(main,/roll:tryRoll/);
  assert.match(main,/crouchDodge\.release\('key:'\+e\.code\)/);assert.match(main,/G\?\.setCrouch\(value\)/);assert.doesNotMatch(game,/toggleSneak|\['sneak', 'sneak'\]/);
 });
+
+test('native synthesized touch detail-zero clicks cannot roll twice or turn a hold into a roll',()=>{
+ const f=fixture(),button=new Button,ui=installDodgeButton({button,controller:f.controller,ready:()=>true});
+ const ev={button:0,pointerId:1,pointerType:'touch'};
+ button.send('pointerdown',ev);f.advance(40);button.send('pointerup',ev);
+ button.send('click',{detail:0,pointerType:'touch'});assert.equal(f.rolls,1);
+ button.send('pointerdown',ev);f.advance(200);ui.sync();button.send('pointerup',ev);
+ button.send('click',{detail:0,pointerType:'touch'});assert.equal(f.rolls,1);assert.deepEqual(f.held,[true,false]);
+ button.send('click',{detail:0,sourceCapabilities:{firesTouchEvents:true}});assert.equal(f.rolls,1);
+ button.send('click',{detail:0,pointerType:''});assert.equal(f.rolls,2);
+ ui.destroy();
+});

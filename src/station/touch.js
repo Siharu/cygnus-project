@@ -6,6 +6,9 @@ export function isPrimaryTouch(win = globalThis.window) {
  if(media?.('(pointer: fine)').matches)return false;
  return !!(win?.navigator?.maxTouchPoints || (win&&'ontouchstart' in win));
 }
+// Chromium can synthesize a touch PointerEvent click with detail===0.
+ // That is still a pointer click, not a second keyboard/assistive activation.
+export const isAssistiveClick=e=>e.detail===0&&!e.pointerType&&!e.sourceCapabilities?.firesTouchEvents;
 const DIRECTIONS=['up','down','left','right','run'];
 export function installTouch({surface,playing,act,palClick=()=>false,rest,roll,swing,releaseSwing,cancelSwing,
  win=globalThis.window,doc=globalThis.document,now=()=>performance.now(),after=setTimeout,cancelTimer=clearTimeout}) {

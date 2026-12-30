@@ -104,7 +104,7 @@ export function createGame(api) {
   const game = {
     story, saves, map,
     archiveView(title=false) {
-      if(game.inDeveloperSandbox()||S().settings.dev)return {unlocked:false,runs:[]};
+      if(game.inDeveloperSandbox())return {unlocked:false,runs:[]};
       if(title){
         // Recover actual completed pre-feature slots, without overwriting saves.
         const slots=saves.list().map(x=>x.state).filter(s=>qualified(s));
@@ -274,8 +274,13 @@ export function createGame(api) {
     doorTest(q) {
       const id=typeof q==='string'?q:q?.b||q?.id;
       const f=S().flags;
-      if(!f.chapterOne||!['relay','station','tower'].includes(id)||f.relayDoorTested)return;
-      story.flag('relayDoorTested');dirty=true;api.toast('Unlocked. I’ll check inside.');
+      if(!f.chapterOne||!['relay','station','tower'].includes(id)||game.inDeveloperSandbox())return;
+      // A successful exterior-to-control-room door crossing is authoritative
+      // arrival evidence even if the legal approach missed the old radial gate.
+      // Restores, developer jumps and mere proximity never invoke this path.
+      const a=A();if(a.map!==0||a.room!==0)return;
+      if(!f.arrived){story.flag('arrived');story.place('station','verified',{source:'My own observation'});dirty=true;}
+      if(!f.relayDoorTested){story.flag('relayDoorTested');dirty=true;api.toast('Unlocked. I’ll check inside.');}
     },
     sfx(k, v) { api.sfx?.(k, v); },
     use(id) {
@@ -569,8 +574,10 @@ export function createGame(api) {
         api.say('Drifter', 'I’ve pulled up the rope. Holy hell. What are those things doing here? I need to report back.');
       }
     },
-    crowbarLine() {
-      api.say('Drifter', S().flags.cityCall ? 'This won’t stop a whole pack. Better than nothing.' : 'Useful if I need to pry something open.');
+    crowbarLine(handling=false) {
+      const line=S().flags.cityCall ? 'This won’t stop a whole pack. Better than nothing.' : 'Useful if I need to pry something open.';
+      // Do not open a blocking dialogue over the just-started pickup.
+      if(handling)api.toast('Drifter: '+line);else api.say('Drifter',line);
     },
     block(q) {
       const f = S().flags;
@@ -647,7 +654,7 @@ export function createGame(api) {
           }});
           api.say('Drifter','A coil of climbing rope. Looks usable.');return true;
         }
-        q.take?.();api.sfx('rustle',.6);api.say('Drifter','This should reach the bottom of that cliff.');
+        const handling=q.take?.();api.sfx('rustle',.6);if(handling)api.toast('Drifter: This should reach the bottom of that cliff.');else api.say('Drifter','This should reach the bottom of that cliff.');
         return true;
       }
       if(q.resource&&game.resourceAction(q))return true;
@@ -1135,6 +1142,18 @@ export function createGame(api) {
     if (A().started && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { e.stopImmediatePropagation(); if (e.code === 'Escape') ui.close(); return; }
     if (!A().started) return;
     const kb = S().settings.keys || {};
+    if(ui.screen==='manual'){
+      // A tutorial is an ordinary management screen. It must swallow world
+      // input and keyboard navigation, while preserving scrolling and buttons.
+      e.stopImmediatePropagation();
+      if(e.code==='Escape'||codeMatches(e.code,kb.help||'KeyH')){e.preventDefault();if(!e.repeat)ui.close();return;}
+      if(e.code==='Tab'){e.preventDefault();ui.menuFocus(e.shiftKey?-1:1);return;}
+      if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.code)){
+        const paper=document.querySelector('#sui.s-manual main');if(paper){e.preventDefault();if(e.code==='Home')paper.scrollTop=0;else if(e.code==='End')paper.scrollTop=paper.scrollHeight;else paper.scrollTop+=e.code==='ArrowDown'?40:e.code==='ArrowUp'?-40:(e.code==='PageDown'?1:-1)*paper.clientHeight*.85;}return;
+      }
+      if(!['Enter','NumpadEnter','Space'].includes(e.code))e.preventDefault();
+      return;
+    }
     if (['inspect','bag','thinkthunk','map'].includes(ui.screen) && e.code==='Tab') { e.preventDefault(); e.stopImmediatePropagation(); ui.itemFocus(e.shiftKey?-1:1); return; }
     // An inspection is a focused physical observation, not a shortcut menu.
     // Keep keyboard dismissal/activation/scrolling, but don't sneak, scout or

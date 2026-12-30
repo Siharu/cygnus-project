@@ -668,3 +668,212 @@ body.touch-hud #h-status #receiver-touch{display:grid;place-items:center;positio
 /* Apply shadow to the composite silhouette, not the clipped body layer. */
 .receiver-case{filter:drop-shadow(0 13px 14px #0009)}
 .receiver-case .receiver-body{filter:brightness(var(--case-light)) saturate(.83) sepia(var(--case-sepia)) hue-rotate(var(--case-hue))}
+
+/* Field HUD · warm ink and transparent surfaces.
+   The receiver itself is a physical object; only its *floating HUD* is
+   restyled here. Real book/receiver overlay artwork remains untouched. */
+#h-status,body.touch-hud #h-status,body.touch-hud #h-status:is(.warning,.expanded),
+#h-status:is(.warning,.expanded){
+ background:transparent!important;border:0!important;border-radius:0;box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;opacity:1;
+ filter:drop-shadow(0 1px 1px #0a1119a0);
+}
+#h-status #wx-mini{border-bottom:1px solid #c9af786b;filter:drop-shadow(0 1px 2px #0009)}
+#h-status .net{filter:drop-shadow(0 1px 1px #000)}
+#h-status .net i{background:#81908ba8}
+#h-status .net i.on{background:#9cd5c2}
+#h-status #h-exp .ex{background:transparent;box-shadow:none;border:none;text-shadow:var(--hud-shadow)}
+#h-status #h-vit .v i{color:#e4d9bb;text-shadow:var(--hud-shadow)}
+#h-status #wx-time{font-size:calc(13px * max(var(--hud,1),var(--text,1)));color:#f1e7cf}
+#h-status #h-vit .v b{border-color:#c6ad837a}
+#shud #h-dock-toggle,#shud #h-logbook,#shud #h-dock button,#help-btn,body.touch-hud #h-status #receiver-touch,
+body.touch-hud #h-dock-toggle,body.touch-hud #shud #h-dock button,body.touch-hud #help-btn{
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;min-width:44px;min-height:44px;
+}
+#shud #h-dock-toggle{gap:5px}
+#shud #h-dock-toggle span{height:2px;width:20px;background:#eadabb;box-shadow:0 1px 2px #051019,0 0 3px #000}
+body.dock-open #shud #h-dock-toggle span{background:#e9b871}
+#shud #h-dock button img,#help-btn img,#h-logbook img{width:24px;height:24px;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px #111819)}
+#shud #h-dock button.glow{animation:none!important}
+#shud #h-dock button.glow::before,#shud #h-dock button.on::before{background:#ebc38b}
+#shud #h-logbook{
+ position:fixed;top:var(--hud-top);right:calc(var(--hud-right) + max(44px,36px * var(--hud,1)) + 8px);
+ width:max(44px,36px * var(--hud,1));height:max(44px,36px * var(--hud,1));pointer-events:auto;z-index:9;
+ display:grid;place-content:center;justify-items:center;gap:1px;padding:1px 0 0;
+ text-shadow:var(--hud-shadow);color:#f3e4c8;touch-action:manipulation
+}
+#shud #h-logbook[hidden]{display:none!important}
+#shud #h-logbook span{font:calc(9px * var(--hud,1))/1 Pix,monospace;letter-spacing:0}
+#shud #h-logbook u{position:absolute;width:6px;height:6px;right:4px;top:3px;background:#f5b467;transform:rotate(45deg);box-shadow:0 1px 3px #000}
+#shud #h-logbook.guide-log::before,#shud #h-logbook.glow::before{
+ content:"";position:absolute;left:50%;bottom:1px;width:20px;height:1px;background:#f4c48a;transform:translateX(-50%);box-shadow:0 1px 4px #000
+}
+body:is(.titling,.cine,.on-screen,.on-book,.on-chart,.radio-on) #h-logbook{display:none!important}
+#shud :is(#h-dock-toggle,#h-logbook,#h-dock button):focus-visible,#help-btn:focus-visible,body.touch-hud #receiver-touch:focus-visible{
+ outline:2px solid #eac58f;outline-offset:-2px
+}
+#shud :is(#h-dock-toggle,#h-logbook,#h-dock button):hover,#help-btn:hover,body.touch-hud #receiver-touch:hover{
+ color:#ffe4b2;filter:drop-shadow(0 0 2px #c49a5b9e)
+}
+#log-tip{display:none!important}
+#h-dock{top:calc(var(--hud-top) + max(44px,36px * var(--hud,1)) + 8px);right:var(--hud-right);gap:8px}
+#help-btn{right:calc(var(--hud-right) + max(44px,36px * var(--hud,1)) + 8px)}
+body.has-field-book #help-btn,body.has-field-book.touch-hud #help-btn{right:calc(var(--hud-right) + 2 * (max(44px,36px * var(--hud,1)) + 8px))}
+body.touch-hud #h-status #receiver-touch{color:#f7dfad;font:13px Silk,monospace;text-shadow:var(--hud-shadow)}
+body.touch-hud #h-status #receiver-touch::after{
+ content:"";position:absolute;bottom:7px;left:11px;right:11px;height:1px;background:#c4a56d9c;
+}
+body.touch-hud #h-status #receiver-touch:active{color:#fff3d1}
+#h-obj{color:#f1e6cf;text-shadow:-1px 0 #071016,1px 0 #071016,0 1px #071016,0 -1px #071016,0 2px 6px #000e}
+#h-obj b{line-height:1.25}#h-obj span{color:#e6dfcc}
+#h-obj small{color:#ecc58a}
+#field-help,body.touch-hud #h-right #field-help{
+ background:none!important;border-left:1px solid #c8a5719e;padding:4px 0 4px 7px;box-shadow:none!important;
+ text-shadow:-1px 0 #071016,1px 0 #071016,0 1px #071016,0 0 4px #000;
+ align-items:flex-start;color:#eadfc5;gap:2px;font:calc(12px * max(var(--hud,1),var(--text,1)))/1.24 Pix,monospace
+}
+#field-help-copy{color:#f2e8d0}
+#field-help-title{font-size:var(--hud-label);color:#efc994}
+#field-help #field-help-dismiss,body.touch-hud #field-help #field-help-dismiss{border:0;background:none;min-width:44px;min-height:44px;padding:0;font-size:18px}
+#field-help #field-help-guide,body.touch-hud #field-help #field-help-guide{
+ min-height:44px;min-width:44px;padding:0 3px;border:0;background:transparent;box-shadow:none;
+ color:#e9bb81;font:calc(11px * var(--text,1))/1.2 Pix,monospace;text-align:left;text-shadow:var(--hud-shadow);pointer-events:auto
+}
+#pr .pr-cycle,#pr .pr-act,body.touch-hud #pr.pr-touch :is(.pr-act,.pr-cycle){
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ text-shadow:-1px 0 #071016,1px 0 #071016,0 1px #071016,0 -1px #071016,0 2px 5px #000;
+}
+body.touch-hud #pr.pr-touch .pr-act{position:relative;padding-left:19px;border-left:0}
+body.touch-hud #pr.pr-touch .pr-act::before{
+ content:"";position:absolute;width:7px;height:7px;left:5px;top:50%;transform:translateY(-50%) rotate(45deg);
+ border:1px solid #ecc690;box-shadow:0 1px 3px #000;pointer-events:none
+}
+#pr.pr-touch .pr-cycle{position:relative}
+#pr.pr-touch .pr-cycle::before{content:"";width:1px;height:19px;background:#e3caa079;position:absolute;top:50%;left:0;transform:translateY(-50%)}
+body.touch-hud #pr.pr-touch .pr-cycle{color:#f2d09c}
+body.touch-hud #pr.pr-touch :is(.pr-act,.pr-cycle):active{color:#fff2cc}
+body.touch-hud .touch-dodge{
+ border:1px solid #d9bf8799;background:transparent!important;border-radius:50%;box-shadow:none!important;
+ color:#f2dfb5;width:50px;height:50px;display:grid;place-items:center;filter:drop-shadow(0 1px 1px #000);
+}
+body.touch-hud .touch-dodge svg{display:block;width:36px;height:36px}
+body.touch-hud .touch-dodge[aria-pressed=true]{color:#fff3cf;border-color:#f3ce91;background:#b28a401c!important}
+body.touch-hud .touch-dodge[hidden]{display:none!important}
+#h-note button,#wp-mark span,#wp-mark small{
+ color:#f0dfbc;background:none!important;border:0!important;box-shadow:none;text-shadow:var(--hud-shadow)
+}
+#h-pick .pk{background:none;box-shadow:none}
+body.touch-hud #h-status{width:min(128px,40vw);padding:2px;justify-content:flex-start;gap:2px 4px}
+body.touch-hud #h-status #wx-mini{width:35px}
+body.touch-hud #h-status #wx-meta{width:auto}
+body.touch-hud #h-status #wx-time{font-size:calc(12px * max(var(--hud,1),var(--text,1)))}
+body.touch-hud #h-status #receiver-touch{left:calc(100% + 4px);top:0}
+body.touch-hud #h-status #wx-toggle{width:100%;height:100%}
+body.touch-hud #h-status.expanded{width:min(40vw,calc(196px * var(--hud,1)))}
+body.touch-hud #nav-hud{
+ right:calc(var(--hud-right) + 52px);max-width:calc(100vw - var(--hud-edge) - var(--hud-right) - min(128px,40vw) - 100px);
+}
+body.touch-hud.has-field-book #nav-hud{
+ right:calc(var(--hud-right) + max(44px,36px * var(--hud,1)) + 60px);
+ max-width:calc(100vw - var(--hud-edge) - var(--hud-right) - min(128px,40vw) - 154px);
+}
+/* Narrow phones cannot fit a legible compass between RX & book. Keep the
+   same button and waypoint capability in its own right-aligned second row. */
+@media(max-width:520px){
+ body.touch-hud #nav-hud,body.touch-hud.has-field-book #nav-hud{
+   top:calc(var(--hud-top) + 52px);right:var(--hud-right);max-width:112px;
+ }
+ body.touch-hud #nav-compass{justify-content:center;width:112px;max-width:100%}
+ body.touch-hud #nav-compass canvas{width:100px!important}
+ body.touch-hud #h-right{width:calc(100vw - var(--hud-edge) - var(--hud-right) - 120px);max-width:252px}
+ body.touch-hud #playtest-debugger{top:calc(var(--hud-top) + 100px)}
+ body.touch-hud.dock-open #playtest-debugger{right:calc(var(--hud-right) + 52px)}
+}
+@media(max-width:520px){
+ body.touch-hud:not(:has(#nav-hud:not(.hide))) #h-right{width:min(252px,calc(100vw - var(--hud-edge) - var(--hud-right) - 72px))}
+}
+@media(max-height:480px) and (orientation:landscape){
+ body.touch-hud #h-status{width:min(128px,32vw)}
+ body.touch-hud #h-status:is(.warning,.expanded){width:min(128px,32vw)}
+}
+body.touch-hud.dock-open #nav-hud{visibility:hidden}
+#shud #h-dock button,#help-btn,#shud #h-logbook{touch-action:manipulation}
+
+/* A dedicated illustrated field guide, not another note pinned across live
+   gameplay. The book-like overlay is a management screen and pauses input. */
+#sui.s-manual{width:min(820px,calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+ max-height:min(92dvh,780px);background:#202924f7;border:1px solid #a89168;border-radius:3px;box-shadow:0 7px 28px #061013b0;
+ font:calc(15px * var(--text,1))/1.3 Pix,monospace;color:#f0e5c9;isolation:isolate;z-index:12
+}
+#sui.s-manual header{flex:none;display:flex;justify-content:space-between;align-items:center;margin:0;padding:5px 14px;border-bottom:1px solid #a68c5a80;background:transparent;color:#f0dfbb;min-height:44px}
+#sui.s-manual header b{font:calc(15px * var(--text,1))/1 Silk,monospace;letter-spacing:.05em}
+#sui.s-manual header button{min-width:44px;min-height:44px;background:none;border:0;color:#f1d39e;font:24px/1 Pix,monospace}
+#sui.s-manual main.field-manual{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 16px 16px;overscroll-behavior:contain;touch-action:pan-y;background:transparent}
+.manual-intro{margin:0 0 13px}
+.manual-intro small{color:#b9b091;font:calc(11px * var(--text,1))/1.1 Silk,monospace}
+#sui.s-manual .manual-intro p{margin:4px 0;font:inherit;color:#d6cdb2}
+#sui.s-manual .manual-intro p:first-of-type{color:#f1e4bd;font:calc(19px * var(--text,1))/1.15 Pix,monospace}
+.manual-lessons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.manual-lesson{display:grid;grid-template-columns:minmax(70px,32%) 1fr;gap:10px;align-items:start;min-width:0;padding:8px 0;border-top:1px solid #a68c5a55}
+.manual-lesson>div{min-width:0}
+.manual-lesson h3{margin:0 0 4px!important;font:calc(16px * var(--text,1))/1.15 Pix,monospace;color:#eed4a8}
+.manual-key{display:block;margin:0 0 5px;color:#badacc;font:calc(13px * var(--text,1))/1.25 Pix,monospace;overflow-wrap:anywhere}
+#sui.s-manual .manual-lesson p{margin:0;font:inherit;color:#e3ddcb;overflow-wrap:anywhere}
+.field-diagram{display:block;width:100%;height:auto;color:#dac7a0;padding:3px;aspect-ratio:128/80;box-sizing:border-box;background:#43564a26;border:1px solid #a68c5a55;border-radius:1px}
+.field-diagram .grid{stroke:#829180}.field-diagram .accent{stroke:#eac083}.field-diagram .person{stroke:#c5d6c7}
+.field-diagram .device{stroke:#c7b486;fill:#745c2d22}.field-diagram .screen{fill:#a1ad72;stroke:#d3c897}.field-diagram .screenink{stroke:#273e2e}
+.manual-reference{border-top:1px solid #a68c5a80;margin-top:13px;padding-top:7px}
+.manual-reference summary{color:#ead1a0;min-height:44px;display:list-item;padding:10px 0;cursor:pointer}
+.manual-reference dl{display:grid;grid-template-columns:minmax(85px,35%) 1fr;gap:9px 8px;margin:0}
+.manual-reference dt,.manual-reference dd{margin:0;align-self:start}
+.manual-reference kbd{font:calc(11px * var(--text,1))/1.5 Silk,monospace;white-space:normal;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#sui.s-manual :is(button,summary):focus-visible{outline:2px solid #f3ce91;outline-offset:-1px}
+@media(max-width:680px){
+ .manual-lessons{grid-template-columns:1fr;gap:6px}
+ #sui.s-manual main.field-manual{padding:10px 12px 14px}
+ .manual-lesson{grid-template-columns:minmax(66px,29%) minmax(0,1fr);gap:10px}
+}
+@media(max-height:480px) and (orientation:landscape){#sui.s-manual{max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+body.dock-open.has-field-book #help-btn,body.dock-open.has-field-book.touch-hud #help-btn{
+ right:calc(var(--hud-right) + max(44px,36px * var(--hud,1)) + 8px);top:calc(var(--hud-top) + max(44px,36px * var(--hud,1)) + 8px);bottom:auto
+}
+#field-help #field-help-guide,body.touch-hud #field-help #field-help-guide{flex:1;min-width:0;display:block;line-height:1.25;padding:2px 0}
+#field-help #field-help-copy{display:block;color:#f2e8d0;font:calc(12px * max(var(--hud,1),var(--text,1)))/1.24 Pix,monospace}
+#field-help .guide-link{display:block;margin-top:2px;color:#edc38e}
+body.touch-hud.has-field-book:has(#h-status:is(.warning,.expanded)) #nav-hud{
+ right:calc(var(--hud-right) + 2 * max(44px,36px * var(--hud,1)) + 16px);
+}
+@media(max-width:520px){
+ body.touch-hud.has-field-book:has(#h-status:is(.warning,.expanded)) #nav-hud{right:var(--hud-right);top:calc(var(--hud-top) + 52px)}
+}
+body.touch-hud #h-status #h-vit .v{flex:1 1 45%;min-width:0}
+/* The open guide has a reading surface. Unlike live HUD text, its critical
+   content is not expected to compete with scenery. Override shared panels. */
+#sui.s-manual:not(.s-log):not(.s-map){background:#202924f7;border:1px solid #a89168;border-radius:3px;box-shadow:0 7px 28px #061013b0}
+#sui.s-manual main.field-manual{border:0}
+#sui.s-manual main.field-manual .manual-lesson{border:0;border-top:1px solid #a68c5a55}
+#sui.s-manual .manual-lesson h3{font:calc(16px * var(--text,1))/1.15 Pix,monospace;text-transform:none;letter-spacing:0;color:#eed4a8}
+#sui.s-manual .manual-intro p,#sui.s-manual .manual-lesson p{font-family:Pix,monospace;letter-spacing:0}
+/* Objective pulse is a fade only, never a brief translated hit box. */
+@keyframes hudIn{from{opacity:.6}to{opacity:1}}
+#h-obj:not(.pulse){animation:none}
+@media(max-width:520px){
+ body.touch-hud:has(#nav-hud:not(.hide)) #h-right{width:calc(100vw - var(--hud-edge) - var(--hud-right) - 132px);max-width:252px}
+}
+
+/* LCD typography observes the text preference, capped by the physical case. */
+#sui .receiver-sub-lcd .receiver-keys button{font-size:clamp(9px,calc(max(9px,2.1cqw)*var(--text,1)),14px)}
+.receiver-sub-lcd .receiver-reserves{font-size:clamp(9px,calc(max(9px,2.4cqw)*var(--text,1)),14px)}
+@media(max-width:650px){
+ #sui .receiver-sub-lcd .receiver-keys button{font-size:clamp(9px,calc(max(9px,2.3cqw)*var(--text,1)),12px)}
+}
+@media(max-width:380px){
+ #sui .receiver-sub-lcd .receiver-keys button{font-size:clamp(9px,calc(max(9px,2.6cqw)*var(--text,1)),11.5px)}
+ .receiver-sub-lcd .receiver-reserves{font-size:clamp(11px,calc(11px*var(--text,1)),13px)}
+}
+.receiver-page-short{display:none}
+@media(max-width:380px){
+ .receiver-page-full{display:none}
+ .receiver-page-short{display:block}
+}

@@ -57,21 +57,41 @@ test('future profiles drain independently, with bounded response to repeated sto
   for (const key of ['wetness','saturation'])assert.ok(0<fast[key] && fast[key]<slow[key] && slow[key]<=1);
 });
 
-test('one reused GPU shelter mask follows world offsets and clears on travel', async () => {
-  const { groundUniforms, updateGroundAir } = await import('../src/env/ground_air.js');
-  const T = { DataTexture: class { constructor(data) { this.data = data; } } };
+test('active GPU receiver atlas follows world offsets, caches updates and replaces on travel', async () => {
+  const { groundUniforms, prepareExterior, updateGroundAir } = await import('../src/env/ground_air.js');
+  const { coverAt } = await import('../src/env/receivers.js');
+  const T = await import('../lib/three-r187/build/three.module.js');
+  const at=(tex,wx,wz)=>{
+    const [x,z,sx,sz]=groundUniforms.uSiteBounds.value;
+    const {data,width,height}=tex.image;
+    return data[4*(Math.floor((wx-x)*sx*width)+width*Math.floor((wz-z)*sz*height))];
+  };
+  prepareExterior(T,storm,1,null,[]);
   updateGroundAir(T,30,storm,1);
   const tex=groundUniforms.uRoofMask.value;
-  const [x,z,sx,sz]=groundUniforms.uSiteBounds.value;
-  const size=Math.sqrt(tex.data.length / 4);
-  const at=(wx,wz)=>tex.data[4*(Math.floor((wx-x)*sx*size)+size*Math.floor((wz-z)*sz*size))]/255;
-  assert.ok(Math.abs(at(1094,0)-.65)<.005);
-  assert.equal(at(990,0),0);
-  updateGroundAir(T,0,dry,4);
-  assert.equal(groundUniforms.uRoofMask.value,tex);
-  assert.ok(tex.data.every(v=>v===0));
+  assert.ok(tex.image.data instanceof Float32Array);
+  assert.equal(tex.type,T.FloatType);
+  assert.equal(tex.minFilter,T.NearestFilter);
+  assert.ok(Math.abs(at(tex,1094,0)-.65)<.005);
+  assert.ok(Math.abs(at(tex,1094,0)-coverAt(1,1094,0))<.005);
+  assert.equal(at(tex,990,0),0);
+  let disposed=0;tex.addEventListener('dispose',()=>disposed++);
+  prepareExterior(T,dry,1,null,[]);
   updateGroundAir(T,0,dry,1);
-  assert.ok(Math.abs(at(1094,0)-.65)<.005);
+  assert.equal(groundUniforms.uRoofMask.value,tex);
+  assert.equal(disposed,0,'unchanged active layout must not allocate or release a texture per frame');
+  prepareExterior(T,dry,4,null,[]);
+  updateGroundAir(T,0,dry,4);
+  const meadow=groundUniforms.uRoofMask.value;
+  assert.notEqual(meadow,tex);
+  assert.equal(disposed,1,'previous GPU texture must be released on travel');
+  assert.ok(meadow.image.data.every((v,i)=>i%4!==0||v===0),'only throughfall channel R should be clear: GBA encode heights');
+  assert.equal(coverAt(1,1094,0),0,'inactive region cannot leak shelter to the current region');
+  let meadowDisposed=0;meadow.addEventListener('dispose',()=>meadowDisposed++);
+  prepareExterior(T,dry,1,null,[]);
+  updateGroundAir(T,0,dry,1);
+  assert.equal(meadowDisposed,1);
+  assert.ok(Math.abs(at(groundUniforms.uRoofMask.value,1094,0)-.65)<.005);
 });
 
 test('canopy runoff and wildlife disturbance fade before deep moisture',()=>{

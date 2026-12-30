@@ -1,3 +1,4 @@
+import {isAssistiveClick} from './touch.js';
 import {createSecretParasites} from './secret_parasites.js';
 import {createSecretToxin,noteSecretToxinBite,stepSecretToxin,getSecretToxinEffects,resetSecretToxin} from './secret_toxin.js';
 // Local encounter adapter. Deliberately lazy and map-scoped; no chapter state
@@ -210,8 +211,8 @@ export function createEncounterHud(doc,input={}){
   // Native assistive/keyboard click activation (detail===0) is not a duplicate
   // pointer click. Stop global Space handlers only when this button has focus.
   for(const b of [attack,roll])for(const type of ['keydown','keyup'])b.addEventListener(type,e=>{if(e.code==='Space'||e.code==='Enter')e.stopPropagation?.();});
-  attack.addEventListener('click',e=>{if(canUse&&e.detail===0){input.swing?.();input.releaseSwing?.();}});
-  roll.addEventListener('click',e=>{if(canUse&&e.detail===0)input.roll?.();});
+  attack.addEventListener('click',e=>{if(canUse&&isAssistiveClick(e)){input.swing?.();input.releaseSwing?.();}});
+  roll.addEventListener('click',e=>{if(canUse&&isAssistiveClick(e))input.roll?.();});
   const win=doc.defaultView;
   win?.addEventListener?.('blur',cancel);doc.addEventListener?.('visibilitychange',cancel);
   function hide(){canUse=false;cancel();root.hidden=actions.hidden=vitals.hidden=true;cache='';rollCache=null;}

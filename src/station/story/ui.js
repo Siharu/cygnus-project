@@ -6,7 +6,8 @@ import { thoughtReview, thoughtPacket } from './thinkthunk_state.js';
 import { stationHandoverPacket } from './field_observations.js';
 import { morning } from './morning.js';
 import { isPrimaryTouch } from '../touch.js';
-import { fieldHelpCandidate, fieldHelpFlag, fieldReserves, receiverLogPath } from './field_help.js';
+import { renderFieldManual } from './field_manual.js';
+import { fieldHelpCandidate, fieldHelpFlag, fieldReserves } from './field_help.js';
 // ===== STORY INTERFACES — HUD, Logbook, bag, station terminal, forum/archive, chart, saves.
 import { MYSTERIES, FORUM, ARCHIVE, PLACES, HUSK_FIELDS } from './content.js';
 import { SLOTS, BAG_SLOTS, DEFAULT_SETTINGS, exportSaveData, parseSaveImport, mysteryEvidence, readableEvidence } from './core.js';
@@ -55,11 +56,12 @@ export function createUI(game) {
   const el = (id, tag = 'div') => { const d = document.createElement(tag); d.id = id; document.body.appendChild(d); return d; };
   const hud = el('shud'), side = el('h-right'), root = el('sui'); root.className = 'hide';
   let screen = null, arg = {};
+  let manualReturn=null, manualLesson=null;
   let receiver=null, receiverGuide=null, receiverSample={}, receiverEligible=false;
   const receiverState=newReceiverPhysics();let receiverLastAt=performance.now();
   document.addEventListener('cygnus:receiver-light',e=>{receiverSample=e.detail||{};});
-  hud.innerHTML = '<div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
-  side.innerHTML = '<div id="h-mode"></div><button id="h-obj" class="px-box hide" type="button" aria-expanded="false" title="Toggle objective details"></button><aside id="field-help" hidden aria-label="Field help"><div><strong id="field-help-title"></strong><p id="field-help-copy" role="status"></p></div><button type="button" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" role="status" aria-live="polite" class="hide"></div><div id="snote" role="status" aria-live="polite" hidden></div>';
+  hud.innerHTML = '<div id="h-mark" class="hide"><i></i><span></span></div><div id="h-left"><div id="h-note"></div><div id="h-pal"></div><div id="h-quick"></div></div><span id="log-tip" hidden></span><nav id="h-dock"></nav><button id="h-logbook" type="button" data-a="open:log" aria-label="Logbook" title="Logbook" hidden></button><button id="h-dock-toggle" type="button" aria-label="Menu" aria-expanded="false" title="Menu"><span></span><span></span><span></span></button>';
+  side.innerHTML = '<div id="h-mode"></div><button id="h-obj" class="px-box hide" type="button" aria-expanded="false" title="Toggle objective details"></button><aside id="field-help" hidden aria-label="Field help"><button type="button" id="field-help-guide" data-a="open:manual"><strong id="field-help-title"></strong><span id="field-help-copy" role="status"></span><span class="guide-link">Field guide ↗</span></button><button type="button" id="field-help-dismiss" aria-label="Dismiss field tip">×</button></aside><div id="h-unlock" role="status" aria-live="polite" class="hide"></div><div id="snote" role="status" aria-live="polite" hidden></div>';
   const $ = id => document.getElementById(id), note = $('snote'), touch = isPrimaryTouch();
   document.body.classList.toggle('touch-hud',touch);
   const objectiveEl=$('h-obj'), objectivePresentation=createObjectivePresentation();
@@ -91,7 +93,7 @@ export function createUI(game) {
     story.flag(fieldHelpFlag(id));game.mark();
     helpReshowAt=performance.now()+8000;
   };
-  fieldHelp.querySelector('button').addEventListener('click', () => {
+  $('field-help-dismiss').addEventListener('click', () => {
     if(currentHelp)seenHelp(currentHelp);
     fieldHelp.hidden=true;currentHelp=null;
   });
@@ -379,6 +381,7 @@ export function createUI(game) {
   }
 
   const SCREENS = {
+    manual(){return '<header><b id="field-manual-title">Field guide</b><button data-a="close" type="button" class="x" aria-label="Close field guide">×</button></header><main class="field-manual">'+renderFieldManual({touch,keys:story.S.settings.keys,unlocked:game.unlocked()})+'</main>'; },
     thinkthunk(){return renderThinkThunk(arg.scene,{...arg,packet:arg.packetDraft?thoughtPacket(arg.packetDraft):null,calm:!!story.S.settings.calm||story.S.settings.fxGlitch===false||story.S.settings.fxSway===false});},
     decide() {
       if(arg.mode==='figure')return frame('Someone ahead',null,`<p>A person-sized figure. I can’t identify him from here.</p><div class="acts col">${btn('figure-choice:hail','Call out')}${btn('figure-choice:watch','Keep my distance')}${btn('close','Leave him for now')}</div>`,'decide');
@@ -537,7 +540,7 @@ export function createUI(game) {
         if(ex?.chilled)status.push(ex.chilled>1?'Freezing':'Chilled');
         if(ex?.cold)status.push('Cold — rest indoors');
         if(signal)status.push(`Radio signal ${signal.bars}/5 (${signal.label.toLowerCase()})`);
-        body=renderControlsSection(t,{touch,unlocked:game.unlocked(),listening:arg.listening,rebindMsg:arg.rebindMsg||'',fieldStatus:status.join(' · ')});
+        body=btn('open:manual','Illustrated field guide','manual-link')+renderControlsSection(t,{touch,unlocked:game.unlocked(),listening:arg.listening,rebindMsg:arg.rebindMsg||'',fieldStatus:status.join(' · ')});
       }
       else {
         const row = s => { if (!s.state && !s.corrupt && !SLOTS.includes(s.key)) return ''; const st = s.state, label = checkpointName(s.key), summary=st?checkpointSummary(st):null;
@@ -625,6 +628,9 @@ export function createUI(game) {
     const filterFocused=screen==='log'&&root.contains(active)&&active?.matches?.('[data-log-filter]');
     const keep = ['main', '.list', '.page', ...(screen==='inspect'?['.inspect-detail']:[])].map(q => [q, root.querySelector(q)?.scrollTop || 0]), was = root.querySelector('.book .page h4')?.textContent;
     const archiveScroll=screen==='scattered'?root.querySelector('.scatter-scroll'):null,archiveX=archiveScroll?.scrollLeft||0,archiveY=archiveScroll?.scrollTop||0;
+    root.toggleAttribute('aria-modal',screen==='manual');
+    if(screen==='manual'){root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','field-manual-title');}
+    else{root.removeAttribute('role');root.removeAttribute('aria-labelledby');}
     root.innerHTML = SCREENS[screen](); root.className = 's-' + screen + (screen==='decide'&&arg.mode==='figure'?' s-figure-decision':'');
     if(screen==='scattered')root.querySelector('.scatter-scroll')?.scrollTo(archiveX,archiveY);
     if (screen === 'log') bind();
@@ -665,6 +671,12 @@ export function createUI(game) {
       document.dispatchEvent(new CustomEvent('cygnus:receiver-check',{detail}));
       a={...a,waitForPose:detail.animated};
     }
+    if(name==='manual'){
+      manualReturn=screen==='menu'?{screen:'menu',arg:{...arg}}:{element:document.activeElement};
+      manualLesson=currentHelp;
+      if(currentHelp)seenHelp(currentHelp);
+      fieldHelp.hidden=true;currentHelp=null;
+    }
     if(name==='bag')seenHelp('bag');
     if(name==='map')seenHelp('chart');
     closeDock();
@@ -685,6 +697,13 @@ export function createUI(game) {
     }
     if (name === 'log') { if(unlocks(story.S).log)game.logOpened();else if(!story.S.flags.assignmentBriefOpened){story.flag('assignmentBriefOpened');game.mark();} game.sfx?.('page', 0.35); }
     draw();
+    if(name==='manual'){
+      const aliases={'status':'receiver','assignment-menu':'book','log-menu':'book','compass':'marker'};
+      const id=aliases[manualLesson]||manualLesson;
+      if(id)root.querySelector('#manual-'+id)?.scrollIntoView({block:'start'});
+      root.querySelector('[data-a=close]')?.focus({preventScroll:true});
+      manualLesson=null;
+    }
     if(name==='inspect'){
       const surface=root.querySelector('.inspect-surface');
       const reading=surface?.querySelector('.inspect-detail');
@@ -701,7 +720,15 @@ export function createUI(game) {
       art.ready.then(()=>{if(screen===name&&arg===a){const img=root.querySelector('.keepsake-image');if(img)img.src=art.c.toDataURL();}});
     }
   }
-  function close() { const wasReceiver=screen==='receiver';if(wasReceiver){receiver?.dispose();receiver=null;toggleWeather.setAttribute('aria-expanded','false');}if(screen==='decide'&&arg.mode==='figure')arg.onDefer?.();stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen','on-thinkthunk','on-thinkthunk-calm'); screen = null; root.className = 'hide'; root.innerHTML = '';if(wasReceiver){document.dispatchEvent(new CustomEvent('cygnus:receiver-check',{detail:{open:false}}));toggleWeather.focus({preventScroll:true});} }
+  function close() {
+    if(screen==='manual'){
+      root.removeAttribute('role');root.removeAttribute('aria-modal');root.removeAttribute('aria-labelledby');
+      const prev=manualReturn;manualReturn=null;manualLesson=null;
+      if(prev?.screen==='menu'){screen=null;return open('menu',prev.arg);}
+      const el=prev?.element;
+      requestAnimationFrame(()=>{(el?.getClientRects().length?el:dockToggle)?.focus({preventScroll:true});});
+    }
+    const wasReceiver=screen==='receiver';if(wasReceiver){receiver?.dispose();receiver=null;toggleWeather.setAttribute('aria-expanded','false');}if(screen==='decide'&&arg.mode==='figure')arg.onDefer?.();stopFlip(); document.body.classList.remove('on-chart', 'on-book', 'on-screen','on-thinkthunk','on-thinkthunk-calm'); screen = null; root.className = 'hide'; root.innerHTML = '';if(wasReceiver){document.dispatchEvent(new CustomEvent('cygnus:receiver-check',{detail:{open:false}}));toggleWeather.focus({preventScroll:true});} }
 
   function act(a) {
     const [k, v, w] = a.split(':'), S = story.S;
@@ -946,7 +973,7 @@ export function createUI(game) {
     }
   });
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { if (screen === 'menu') draw(); });
-  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(box!==root||!['inspect','bag','log','menu','map'].includes(screen))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });
+  for (const box of [hud, side, root]) box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { if(b.dataset.a!=='open:manual'&&(box!==root||!['inspect','bag','log','menu','map','manual'].includes(screen)))b.blur(); if (box === hud) closeDock(); act(b.dataset.a); } });
 
   // Keep destination focus within the actual horizontal strip. Native mobile
   // scrolling moves the strip, but some browsers focus an offscreen child
@@ -1042,19 +1069,26 @@ export function createUI(game) {
     set('h-obj',objectiveHtml);
     const objectiveState=objectivePresentation.update(s.show?objectiveHtml:'',now);
     refreshObjectivePresentation(objectiveState);
-    const tools = Object.keys(TOOLS).filter(k => TOOLS[k][2] && (k==='sneak' ? !touch : (s.tools[k]||(k==='log'&&s.tools.assignments))));
+    const tools = Object.keys(TOOLS).filter(k => k!=='log'&&TOOLS[k][2] && (k==='sneak' ? !touch : s.tools[k]));
     const unread = story.S.msgs.some(unreadMessage) || story.S.notes.some(n => !['Reports','Transmissions'].includes(n.cat) && !story.S.read['n:' + n.id]);
     const lit = k => (glow[k] > now || g?.target?.tool === k ? ' glow' : '') + (k === 'sneak' && s.sneak ? ' on' : '');
     const kb = story.S.settings.keys || {};
     const toolKey = k => keyLabel(kb[k] || TOOLS[k][1]);
+    const book=$('h-logbook'),bookAvailable=!!s.show&&!!(s.tools.log||s.tools.assignments),bookLabel=s.tools.log?'Logbook':'Assignment';
+    book.hidden=!bookAvailable;
+    book.title=bookLabel;
+    book.setAttribute('aria-label',bookLabel+(unread?' · unread records':''));
+    book.classList.toggle('glow',!!s.guide?.target?.tool&&s.guide.target.tool==='log');
+    set('h-logbook',icon('log')+(unread?'<u aria-hidden="true"></u>':'')+'<span>'+esc(bookLabel)+'</span>');
+    document.body.classList.toggle('has-field-book',bookAvailable);
     const hint = $('log-tip');
     const assignmentHintDue = s.show && !s.focused && !!(s.tools.log||s.tools.assignments) && !(s.tools.log?story.S.flags.logbookOpened:story.S.flags.assignmentBriefOpened);
     hint.hidden = touch || !s.show || s.focused || !(s.tools.log||s.tools.assignments) || !!(s.tools.log?story.S.flags.logbookOpened:story.S.flags.assignmentBriefOpened);
     if (!hint.hidden) {
       const label=s.tools.log?'Logbook':'Assignment';
-      set('log-tip', esc(receiverLogPath({touch,logKey:toolKey('log'),assignment:label==='Assignment'})));
-      dockToggle.classList.add('guide-log');
-    } else dockToggle.classList.toggle('guide-log',!!assignmentHintDue);
+      set('log-tip', esc(label+' ↗'));
+      book.classList.add('guide-log');
+    } else book.classList.toggle('guide-log',!!assignmentHintDue);
     set('h-dock', tools.map(k => `<button type="button" data-a="${TOOLS[k][2]}" class="${lit(k)}" title="${TOOLS[k][0]}" aria-label="${TOOLS[k][0]}">${icon(k)}${touch ? '' : '<kbd>' + esc(k==='log'?'RX':toolKey(k)) + '</kbd>'}${k === 'log' && unread ? '<u></u>' : ''}</button>`).join('') + `<button type="button" data-a="open:menu" title="Save and settings" aria-label="Save and settings">${icon('menu')}${touch ? '' : '<kbd>' + esc(keyLabel(kb.menu || 'KeyO')) + '</kbd>'}</button>`);
     const brief = (k, text) => { const f = flash[k] || (flash[k] = {}); if (f.text !== text) { f.text = text; f.until = performance.now() + 4000; } return performance.now() < f.until ? text : ''; };
     const q = story.S.bag.find(i => i.id === story.S.quick);
@@ -1095,7 +1129,8 @@ export function createUI(game) {
     if(helpId!==currentHelp){
       currentHelp=helpId;
       $('field-help-title').textContent=candidate?.title||'';
-      $('field-help-copy').textContent=candidate?.text||'';
+      $('field-help-copy').textContent=candidate?.short||candidate?.text||'';
+      $('field-help-copy').title=candidate?.text||'';
     }
     fieldHelp.hidden=!candidate;
     marker(s.show ? s.marker : null);
@@ -1113,7 +1148,7 @@ export function createUI(game) {
     const width = box.offsetWidth, height = box.offsetHeight;
     const position = placeOverlay({x, y: y-(on ? height/2 : 0)}, {width,height}, safeViewport(), [...(m.avoidRects || []), ...visibleOverlayBoxes([
       'h-obj','h-unlock','field-help','h-pick','snote','nav-hud','h-status','autosave-ind','help-btn',
-      'h-dock','h-dock-toggle','log-tip','h-left','pr','msg','ttl','h-mode','touch-dodge','playtest-debugger'
+      'h-dock','h-dock-toggle','h-logbook','receiver-touch','log-tip','h-left','pr','msg','ttl','h-mode','touch-dodge','playtest-debugger'
     ])]);
     // The objective itself remains visible when no safe marker slot exists;
     // never put the marker offscreen or on top of another control.
@@ -1139,7 +1174,7 @@ export function createUI(game) {
     draw(); return true;
   }
   function menuFocus(step){
-    if(screen!=='menu')return;
+    if(screen!=='menu'&&screen!=='manual')return;
     const controls=[...root.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),summary')].filter(e=>e.getClientRects().length);
     if(!controls.length)return;
     const i=controls.indexOf(document.activeElement);

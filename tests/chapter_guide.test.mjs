@@ -124,3 +124,26 @@ test('physical signal evidence can use the frameless confirm surface without com
   assert.equal(edits,2);assert.equal(fallback,0);
   assert.equal(s.S.flags.signalTraced,true);
 });
+
+test('genuine first relay entry immediately records arrival from a legal door approach outside the old radius',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const source=readFileSync(new URL('../src/station/story/game.js',import.meta.url),'utf8');
+ const routine=source.slice(source.indexOf('    doorTest(q)'),source.indexOf('    sfx(k, v)'));
+ const make=new Function('story','where','sandbox','events',`
+   const S=()=>story.S,A=()=>where;let dirty=false;
+   const api={toast:t=>events.push(t)};
+   const game={inDeveloperSandbox:()=>sandbox,${routine}};
+   return game;
+ `);
+ const room={map:0,room:0,x:295.5,z:303.8};
+ const s=createStory();s.flag('chapterOne');s.flag('chapterExpanded');s.search('cottage');
+ assert.equal(guide(s.S,room).target.door,true);
+ const lines=[],g=make(s,room,false,lines);g.doorTest('relay');
+ assert.equal(s.S.flags.arrived,true);assert.equal(s.placeState('station'),'verified');
+ assert.equal('OP-00' in s.S.done,true);assert.equal(guide(s.S,room).target.room,0);
+ assert.equal(g.doorTest('relay'),undefined);assert.equal(lines.length,1);
+ for(const [where,isDev,id] of [[room,true,'relay'],[{map:0,room:-1},false,'relay'],[room,false,'cottage']]){
+  const other=createStory();other.flag('chapterOne');make(other,where,isDev,[]).doorTest(id);
+  assert.equal(other.S.flags.arrived,undefined);assert.equal(other.S.flags.relayDoorTested,undefined);
+ }
+});

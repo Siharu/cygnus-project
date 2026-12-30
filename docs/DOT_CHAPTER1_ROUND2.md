@@ -1,0 +1,39 @@
+# Chapter 1 — round two repair and review
+
+Experimental branch only. Starting revision `0244ef212b49dc7d33091be3cdee2389c2f2aea0`.
+
+## Repairs
+- Fixed a genuine Scattered Pages inconsistency: a normal game with diagnostic overlays enabled can still record and open the archive. Only a latched developer sandbox suppresses canonical progression. The save/export safeguards remain intact.
+- Updated obsolete tests to use the actual active receiver-atlas lifecycle, authoritative checkpoint API, and real diagnostics/sandbox distinction. No deleted failing tests or bypassed production checks.
+- Added a field-manual screen with input diagrams, real bindings, progression-gated tool details, accessible keyboard/touch navigation, dedicated native Logbook button, transparent gameplay HUD, and SVG tap-roll/hold-crouch affordance. The physical receiver and existing journal remain distinct. The tutorial diagrams are instructional, not screenshots of unexplored locations.
+- Preserved legitimate atomic inventory transactions: native 3D coil rope is attached to the actual grip; native crowbar keeps its unarmed pickup pose while its line is non-blocking; opened crates remain in the scene while only newly accepted contents are presented at hand contact. Collision-safe stance candidates use real grasp-phase sockets. Incompatible poses retain the original transaction without manufacturing a grip.
+- Optional Station compass markers no longer disclose undiscovered individual props; a walk record or genuine observation unlocks them, with known mission sites restored from legitimate story flags. Required objective routes remain independent.
+- Fixed a newly reproduced military-base collision failure by moving the player through the same canonical native/procedural footprint set with the shared swept solver. Includes save recovery and tests on real GLB-derived bounds at 20/30/60fps. No enemy or prop geometry changed.
+- All 39 relay collider rows now include semantic names and owners, including all open-rack components. Compound parts share their native owner. The existing room layout has not been blindly moved; possible conservative footprint overlaps are reviewed separately.
+
+## Acceptance
+- The 16 formerly failing baseline checks were corrected; their independent full suite passed 1,563/1,563 before integration.
+- Independent collision reviewer: all 131 interaction/exit approaches and all 14 ordinary room spawns remained legal; 42 native motor replay cases on the former military-base failure seeds now have zero penetration. No hardware performance claim.
+- Actual gameplay and final integrated suite are reported separately in the round-two reviewer evidence. A scene loaded via an explicitly staged legitimate predecessor is not evidence of a whole chapter from a fresh save.
+
+## Rollback and scope
+No main, feature/env-bundle, Godot, enemy design, music, scene-art or wardrobe overhaul. The existing signature Drifter remains the default. All changes are scoped to the experimental chapter candidate.
+
+## New findings caught by the independent repeat reviewers
+- Animation: cold target pose did not warm the real socket table, and legacy-compatible stances were preferred even with legal native poses nearby. Preload both reach/gather + socket table when needed (including shed/depot entry), then prioritize safe native candidates. Independent audit used decoded native cells: 2,864 palm references all within 2 pixels of actual alpha; 540/540 source replay contact samples at 20/30/60fps from 15 viable native stances found a genuine clasp. This does not guarantee every actual camera or approach.
+- Mobile: actual Chromium synthesized a native touch click with detail=0 after pointerup. Old assistive fallback fired twice on tap and incorrectly rolled after a held crouch. A shared distinction between pointer and keyboard/assistive click prevents duplication in Dodge, world interaction snapshot, and existing encounter button controls. Touch snapshot cancellation remains effective; real keyboard/AT activation remains accessible.
+- Narrow LCD: physical full captions overflowed at 130% text scale, so extra-narrow case uses short visible labels and full accessible names instead. Larger displays retain full names.
+- Scattered Pages: short landscape viewport hid page-close after scrolling. Reading paper now scrolls separately with fixed 44px close and compact masthead; isolated browser validation at 480×270, 390×720, 1280×720 preserved actual Erina body and made close accessible after scrolling. 480×270 board gained 41px height.
+- Stranger decision: short landscape layout no longer clips the bottom of the 44px choice targets, without altering choice words or revealing identity.
+- Ordinary City rooms and Rain Road cabin now route existing exit markers through the same collision-aware navigator that drives Station rooms. The cave retains its separate terrain/path solver. This changes guidance, not map access, discovery eligibility, or geometry.
+- Fresh natural desktop reviewer reached the actual cottage, recorded table, walked to relay, then encountered a false EXIT direction on first legitimate tower entry before the old exterior radial arrival trigger had fired. Successful ordinary exterior door crossing now records actual arrival/verified station before objective guidance. No restore, wrong room, or developer sandbox can trigger this; the exact production-method regression passes. Live revalidation of the corrected first-entry path is distinct from the original live reproduction.
+
+## Recorded round-two acceptance
+- Broad integrated run: **1,581/1,581** passing, zero failures/skips, before the final live-discovered relay arrival fix. Final targeted follow-up on current code: **79/79** passing, including the genuine first-door regression, archive/sandbox, pickup and real touch event semantics.
+- Natural fresh desktop: ordinary WASD/E/X crossed checkpoint, entered cottage, recorded table, exited, reached relay and recorded control-room transmission. Two of four operator clues (2/4) verified in real play, next objective Equipment room. No page/console/local-request errors recorded. The first-entry issue was reproduced before semantic fix, which is source-regression-verified but not yet replayed from a fresh first crossing.
+- Separate staged legitimate pre-final checkpoint (not a whole-chapter run): actual E / File the discrepancy unlocked Chapter 1 completion and one witnessed Watch archive; actual Erina body, no Hail branch or fabricated ending. Opened the menu archive, reloaded title, verified archive remained accessible and reopened. Zero recorded browser errors. 
+- Independent mobile component checks: native 5 standard viewport/scale combinations, extra 361/390 at 130%, native browser tap/hold/prompt snapshot/drag and all measured hit targets. These are real DOM events and assets, not mobile GPU-performance evidence.
+- Independent animation review: 82/82 focused checks, all 2,864 projected palms checked, 540/540 viable contact replays. Full live pickup and physical occlusion still separate acceptance cases.
+- Independent collision placement review: 73/73 focused plus 12/12 cave tests, 131/131 approach paths, 42/42 base motor replays, 8/8 ordinary exit waypoint traces and 39/39 relay owners. Genuine desktop captures corroborate cottage and relay. No clear severe cabinet/stair visual clipping established; conservative footprint warning remains. Cave diagnostic square-vs-circle display has limitations.
+
+A single uninterrupted Chapter 1 run, full city follow/pursuit/escape, natural companion progression, device performance and physical listening are not certified. Separate reviewer evidence preserves exact scope and reproducible logs. Minor cottage approach marker can say 0m while default focus is Exit; ordinary X cycle correctly reaches and records kitchen table, no progression blocker.

@@ -30,9 +30,10 @@ const fittings = {
 
 // Painted seats have no layout boxes. Keep the foot blocking region smaller
 // than the armrests so the player can still approach the nearby desks.
+const relayOwner=(index,it)=>'relay:'+index+':'+it.k;
 export function relayFootprints(items) {
   const boxes = [];
-  for (const it of items) {
+  for (const [index,it] of items.entries()) {
     const size = fittings[it.k] || it.solid || ({
       office_chair: [.46, .46],
       // Actual floor-contact bounds measured from each rendered chair model.
@@ -40,12 +41,17 @@ export function relayFootprints(items) {
       lantern: [.22, .22]
     })[it.k];
     if (!size) continue;
-    boxes.push({ x: it.x, z: it.z, rx: size[0], rz: size[1] });
+    // Stable owner for all compound parts of one piece of furniture. Keep
+    // physical geometry unchanged; diagnostics can now name and compare it.
+    const owner=relayOwner(index,it);
+    const metadata={owner,name:it.k,overlapGroup:it.overlapGroup,
+      reviewOverlap:it.reviewOverlap!==false,reviewSize:it.reviewSize!==false};
+    boxes.push({ x: it.x, z: it.z, rx: size[0], rz: size[1], ...metadata });
     // The open steel door projects more than a metre past the rack face.
     if (it.k === 'rack_open') {
-      boxes.push({ x:it.x, z:it.z+1.09, rx:.745, rz:.26 }); // extended drive tray
+      boxes.push({ x:it.x, z:it.z+1.09, rx:.745, rz:.26, ...metadata, name:it.k+' drive tray' }); // extended drive tray
       for (const t of [.4,1.2]) boxes.push({
-        x:it.x-.86-t*Math.cos(1.22), z:it.z+.79+t*Math.sin(1.22), rx:.19, rz:.4
+        x:it.x-.86-t*Math.cos(1.22), z:it.z+.79+t*Math.sin(1.22), rx:.19, rz:.4, ...metadata, name:it.k+' open door'
       });
     }
   }
@@ -219,7 +225,10 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
   const build = i => {
     for (const p of PROPS[i]) PS[i].push(mkProp(rooms[i], p));
     built[i] = true; const r = ROOMS[i], R = rooms[i];
-    for (const it of r.items) mkSprite(R, it, r.tint, MATS[i]);
+    for (const [index,it] of r.items.entries()) {
+      const piece=mkSprite(R, it, r.tint, MATS[i]);
+      if(piece)piece.userData.collisionOwner=relayOwner(index,it);
+    }
     dressShift(T,R,i);
     S[i] = relayFootprints(r.items).map(b => ({ ...b, x: IX + b.x, z: IZ + b.z }));
     for (const g of r.glows || []) FX[i].push(mkGlow(R, g));

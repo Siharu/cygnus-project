@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {fresh,createStory,exportSaveData,parseSaveImport} from '../src/station/story/core.js';
 import {createScatteredPages,SCATTERED_KEY,ensureArchiveRun,recordWitnessedEnding,qualified,observedPages,selectArchive,archiveRunKey} from '../src/station/story/scattered_pages.js';
@@ -13,10 +14,31 @@ test('chapter completion unlocks without requiring an invented ending or optiona
  const s=state(),a=createScatteredPages(store());assert.ok(qualified(s));const v=a.view(s);assert.ok(v.unlocked);
  const r=selectArchive(v);assert.equal(r.endings.length,0);assert.ok(r.pages.some(p=>p.id==='chair'));assert.ok(!r.pages.some(p=>p.id==='watch'||p.id==='prints'||p.id==='ridge'));
 });
-test('developer sandbox and diagnostic session cannot unlock or record ending',()=>{
- const a=createScatteredPages(store()),s=state();
- assert.equal(a.capture(s,{sandbox:true}),false);assert.equal(a.view(s,{sandbox:true}).unlocked,false);s.settings.dev=true;
- assert.equal(a.capture(s),false);assert.equal(recordWitnessedEnding(s,{id:'e1',title:'Survey'}),false);
+test('developer sandbox flag or explicit session cannot unlock, capture or record an ending',()=>{
+ const storage=store(),a=createScatteredPages(storage),s=state();
+ assert.equal(a.capture(s,{sandbox:true}),false);
+ assert.equal(a.view(s,{sandbox:true}).unlocked,false);
+ assert.equal(recordWitnessedEnding(s,{id:'e1',title:'Survey'},true),false);
+ s.developerSandbox=true;
+ assert.equal(qualified(s),false);
+ assert.equal(a.capture(s),false);
+ assert.equal(a.view(s).unlocked,false);
+ assert.equal(ensureArchiveRun(s),null);
+ assert.equal(recordWitnessedEnding(s,{id:'e1',title:'Survey'}),false);
+ assert.equal(storage.getItem(SCATTERED_KEY),null);
+});
+test('ordinary play with diagnostic display enabled still records actual chapter completion and endings',()=>{
+ const storage=store(),a=createScatteredPages(storage),s=state();
+ s.settings.dev=true;delete s.archiveRunId;
+ assert.ok(qualified(s));
+ assert.equal(ensureArchiveRun(s,{fresh:true,idFactory:()=> 'diagnostic-run'}),'diagnostic-run');
+ assert.equal(a.capture(s),true);
+ assert.equal(a.view(s).unlocked,true);
+ assert.equal(recordWitnessedEnding(s,{id:'e1',title:'Survey'}),true);
+ assert.equal(a.capture(s),true);
+ assert.ok(selectArchive(a.view(s)).endings.some(e=>e.id==='e1'));
+ s.settings.dev=false;
+ assert.ok(createScatteredPages(storage).view(s).unlocked);
 });
 test('a real future ending completion hook unlocks the archive even before Chapter 1; preview flags and death do not',()=>{
  const s=fresh(),a=createScatteredPages(store());s.flags.huskEnding=true;s.flags.dead=true;assert.equal(a.view(s).unlocked,false);
@@ -75,4 +97,29 @@ test('actual production Erina message body is visible only after reading; placeh
  assert.equal(reply.records[0].text,erina.body);assert.match(reply.records[0].text,/waiting for you at the station/);
  erina.body='A hypothetical replacement';a.capture(story.S);
  assert.equal(selectArchive(a.view(null)).pages.find(p=>p.id==='reply').text,reply.records[0].text);
+});
+
+// The game wrapper is the live sandbox gate: the model only sees a serialized
+// taint marker on snapshots, while the real active session is latched.
+test('production archive view and ending hooks guard session latch, not diagnostic preference',()=>{
+ const storage=store(),s=state(),scattered=createScatteredPages(storage);
+ s.settings.dev=true;
+ let latched=false;
+ const source=readFileSync(new URL('../src/station/story/game.js',import.meta.url),'utf8');
+ const methods=source.slice(source.indexOf('    archiveView(title=false)'),source.indexOf('    inDeveloperSandbox:'));
+ const game=new Function('S','scattered','qualified','recordWitnessedEnding','isLatched',`
+   const begun=true,loading=false,restoreFailed=false;
+   let dirty=false;
+   const saves={list:()=>[]};
+   const game={inDeveloperSandbox:isLatched,${methods}};
+   return game;
+ `)(()=>s,scattered,qualified,recordWitnessedEnding,()=>latched);
+ assert.equal(game.archiveView().unlocked,true);
+ assert.equal(game.recordEnding({id:'genuine',title:'Genuine ending'}),true);
+ const before=storage.getItem(SCATTERED_KEY);
+ latched=true;s.settings.dev=false;
+ assert.equal(game.archiveView().unlocked,false);
+ assert.equal(game.archiveView(true).unlocked,false);
+ assert.equal(game.recordEnding({id:'forbidden',title:'Sandbox ending'}),false);
+ assert.equal(storage.getItem(SCATTERED_KEY),before);
 });

@@ -540,3 +540,9 @@ body.on-chart #h-unlock{visibility:hidden}
 @media(pointer:coarse){
  #sui header .x{min-width:44px;min-height:44px;box-sizing:border-box}
 }
+/* Keep all three ordinary choices at full touch height on short displays. */
+@media(max-height:300px) and (orientation:landscape){
+ #sui.s-figure-decision:not(.s-log):not(.s-map){max-height:60dvh}
+ #sui.s-figure-decision main{padding:2px 8px}
+ #sui.s-figure-decision p{margin:0 0 3px;line-height:1.15}
+}

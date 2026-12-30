@@ -29,6 +29,7 @@ import { inQuarters } from './interiors_hub_layout.js';
 import {citySearchDestinations} from './story/city_search.js';
 import {chartExteriorAnchor} from './story/chart_exterior_anchor.js';
 import {positionSurveyed} from './story/chart_exploration.js';
+import {fieldMarkerKnown,stationCompassDestinations} from './story/compass_discovery.js';
 import {createDevAreaNavigator} from './story/dev_areas.js';
 import {CITY_UNDERGROUND_ID,CITY_COLLAPSE,shouldFallInCity,undergroundRestore} from './city_underground.js';
 import {CAVE_LAYOUT,CAVE_FUNGI,caveRouteToExit,moveCavePlayer,caveCanStand,canWitnessGiantMushroom} from './cave_layout.js';
@@ -45,7 +46,7 @@ import { LAYOUT } from './interior_layout.js';
 import { createCheckpoint } from './checkpoint.js';
 import { bakeStationApproaches, hidesCottageSteps } from './station_yard.js';
 import {stationGateRoute} from './station_gate_route.js';
-import {createCollisionNavigator} from './collision_navigation.js';
+import {createCollisionNavigator,collisionSegmentClear} from './collision_navigation.js';
 import {createCityQuestNavigator} from './city_quest_route.js';
 import {resolveBarrierInspection,barrierInspectionEligible} from './station_barrier_inspection.js';
 import {verifyRidgeRoad,ridgeRoadBlocked,verifyRidgeFootAccess,verifyCityRoadEdge} from './story/ridge_route.js';
@@ -90,10 +91,11 @@ import { createGame } from './story/game.js';
 import { PENS } from './story/guide.js';
 import { playIntro } from './story/intro.js';
 import { buildArrivalSet } from './arrival_set.js';
-import { KEYS, TAPS, known as keyKnown, buildKeyList, codeMatches, keyLabel } from './story/controls.js';
+import { codeMatches, keyLabel } from './story/controls.js';
+import { DODGE_SVG } from './story/field_manual.js';
 import { picture } from './morning_art.js';
 import { poseAt, poseTexture, interactionPoseRig } from './drifter_poses.js';
-import { samplePickup } from './pickup_presentation.js';
+import { samplePickup, crateRimContact, heldPropPosition, legacyPickupGrip, pickupStanceCandidates } from './pickup_presentation.js';
 import {observationContact,actualContact,projectContact,socketWorld,approachContact,canReachContact,beginPairedLift,lowerPairedLift,samplePairedLift} from './interaction_contact.js';
 import { canRainGlance, rainGlanceCue } from './rain_onset.js';
 import { createPlayerSprites } from './player_sprites.js';
@@ -769,13 +771,8 @@ function closeP(preservePair=false){
 }
 // the controls live behind the "?" button instead of on screen
 
-// keys for tools the story has not reached yet stay off the list
-const known=k=>keyKnown(k,G&&G.unlocked());
-function help(){if(busy)return;if(open=='h'){closeP();return}closeP();open='h';const p=$('pn');p.classList.remove('hide','log');
- const klist=TOUCH?TAPS:buildKeyList(G?.story?.S?.settings?.keys);
- p.innerHTML='<div class="hd"><span>HOW TO PLAY</span></div><div class="help">'+klist.filter(k=>known(k)).map(k=>'<div><b>'+k[0]+'</b><span>'+k[1]+'</span></div>').join('')+'</div><button id="wp-close" type="button" style="padding:7px 14px">Close</button>';
- $('wp-close').onclick=closeP}
-$('help-btn').addEventListener('click',e=>{e.currentTarget.blur();help()});
+function help(){if(st!==1||busy||!G||G.open||open)return;G.ui.open('manual');}
+$('help-btn').addEventListener('click',()=>help());
 function bc(){sfx('radioClick',.52);open='b';bt=0;const msg=BTXT[bIdx%BTXT.length];bIdx++;G.broadcast(msg);const h='WNCORE network: "'+msg.split('\n')[0].replace(/^\.\.\./,'')+'"';if(!bcs.includes(h))bcs.push(h);window.__bmsg=msg;const p=$('pn');p.classList.remove('hide','log');p.innerHTML='<div class="hd"><span>WNCORE BROADCAST</span><span>NETWORK</span></div><canvas id="wv" width="300" height="44"></canvas><p id="tx"></p><div class="sg">SIGNAL STRENGTH '+[1,2,3,4,5].map(i=>i<=G.signal().bars?'<i></i>':'<i class="off"></i>').join('')+'</div><button id="wp-close" type="button">Close</button>';$('wp-close').onclick=closeP;aud.env?.setRadioStatic(.05)}
 function lg(tab){open='l';const p=$('pn');p.classList.remove('hide');p.classList.add('log');const T2=['DISCOVERIES','BROADCASTS','NOTES'],L=[found.map(f=>f.n+' — '+f.note),bcs,['Station 01 still answers.','Both ends of the road are sealed.','Someone is keeping the lights on. Find out who.']][tab];
  p.innerHTML='<div class="hd"><span>LOGBOOK</span><span>STATION 01</span></div><div class="lg"><nav>'+T2.map((n,i)=>'<b class="'+(i==tab?'on':'')+'" onclick="__lg('+i+')">'+(i==tab?'▸ ':'')+n+'</b>').join('')+'</nav><div>'+(L.length?L.map(x=>'<p>'+x+'</p>').join(''):'<p>Nothing recorded yet.</p>')+'</div></div><button id="wp-close" type="button">Close</button>';$('wp-close').onclick=closeP}
@@ -1002,29 +999,111 @@ function gesture(target,action,pet){
 let pickupVisual=null;
 function clearPickupVisual(){
  if(!pickupVisual)return;
- sc.remove(pickupVisual.sprite);pickupVisual.sprite.material.dispose();pickupVisual=null;
+ sc.remove(pickupVisual.art);pickupVisual.dispose?.();pickupVisual=null;
+}
+function pickupSource(q){
+ return q.propId&&BQ?BI.pickupSprite(BQ,q.propId):q.p&&q.room>=0?INT.pickupSprite(q.room,q.p.id):null;
+}
+function pickupContact(source){
+ if(!source?.visible)return null;
+ if(source.isSprite&&source.material?.map?.image){
+  const world=source.getWorldPosition(new T.Vector3()),scale=source.getWorldScale(new T.Vector3());
+  const right=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(cam.quaternion);
+  return world.clone().addScaledVector(right,(.5-source.center.x)*scale.x).addScaledVector(up,(.5-source.center.y)*scale.y);
+ }
+ if(source.isGroup&&source.userData.pickupGrip)return source.localToWorld(new T.Vector3(...source.userData.pickupGrip));
+ return null;
+}
+function beginPickupVisual(art,center,action,{offset={x:0,y:0,z:0},dispose,hidden=false,after}={}){
+ const floor=shuElev(center.x,center.z);
+ gesture({x:center.x,z:center.z,contactY:center.y-floor},action);
+ if(motion?.action!==action){dispose?.();return false;}
+ P.vx=P.vz=0;
+ sc.add(art);
+ pickupVisual={art,dispose,offset,hidden,after,gesture:motion,scene:focusScene(),target:{x:center.x,y:center.y,z:center.z},side:null};
+ return true;
 }
 function pickupGesture(q,action){
  clearPickupVisual();
- const source=q.propId&&BQ?BI.pickupSprite(BQ,q.propId):q.p&&q.room>=0?INT.pickupSprite(q.room,q.p.id):null;
- if(!source?.isSprite||!source.visible||!source.material?.map?.image){gesture(q,action);return;}
- const world=source.getWorldPosition(new T.Vector3()),scale=source.getWorldScale(new T.Vector3());
- const right=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(cam.quaternion);
- const center=world.clone().addScaledVector(right,(.5-source.center.x)*scale.x).addScaledVector(up,(.5-source.center.y)*scale.y);
- // Reach the visible item, not the possibly offset aisle focus marker.
- const floor=shuElev(center.x,center.z);
- const actual={x:center.x,z:center.z,contactY:center.y-floor};
- gesture(actual,action);
- if(motion?.action!==action){return;}
- const sprite=new T.Sprite(source.material.clone());
- sprite.position.copy(world);sprite.scale.copy(scale);sprite.center.copy(source.center);
- sprite.renderOrder=source.renderOrder;sprite.frustumCulled=false;
- sc.add(sprite);
- pickupVisual={sprite,gesture:motion,scene:focusScene(),target:{x:center.x,y:center.y,z:center.z},side:null};
+ const source=pickupSource(q),center=pickupContact(source);
+ if(!center){gesture(q,action);return false;}
+ if(source.isSprite){
+  const sprite=new T.Sprite(source.material.clone());
+  sprite.position.copy(source.getWorldPosition(new T.Vector3()));sprite.scale.copy(source.getWorldScale(new T.Vector3()));sprite.center.copy(source.center);
+  sprite.renderOrder=source.renderOrder;sprite.frustumCulled=false;
+  return beginPickupVisual(sprite,center,action,{dispose:()=>sprite.material.dispose()});
+ }
+ // Rope is the real compound 3-D source, not a replacement sprite. Clone
+ // transforms, but share source geometry/material (never dispose originals).
+ const art=source.clone(true);
+ source.updateWorldMatrix(true,false);
+ source.matrixWorld.decompose(art.position,art.quaternion,art.scale);
+ art.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+ const offset=center.clone().sub(art.position);
+ return beginPickupVisual(art,center,action,{offset});
+}
+function startCratePickup(q,items){
+ if(!items.length||!BQ||MELEE.phase!=='idle'||P.swingUntil>clock)return false;
+ const center=crateRimContact(q,P);
+ if(!center||!canReachContact(P,center,1.4))return false;
+ clearPickupVisual();
+ const room=BQ,scene=focusScene();
+ const next=list=>{
+  if(!list.length||focusScene()!==scene||BQ!==room)return false;
+  const art=BI.crateLootSprite(room,list[0].id);
+  if(!art)return next(list.slice(1)); // failed/missing texture must never fake an item
+  return beginPickupVisual(art,center,'reach',{hidden:true,dispose:()=>art.material.dispose(),after:()=>next(list.slice(1))});
+ };
+ return next(items);
+}
+// Approach only legitimate pickup/search points before committing. The normal
+// swept motor, not a teleport, handles these few steps. Cancel on any input.
+function pickupPoseTarget(player,center){
+ const dx=center.x-player.x,dz=center.z-player.z,c=Math.cos(camAz),s=Math.sin(camAz);
+ const dir=drifterFacingCell(Math.atan2(dx*c-dz*s,-(dx*s+dz*c)*.577),P.dr);
+ const h=PH*1.4,actor={x:player.x,y:shuElev(player.x,player.z)+h/2,z:player.z};
+ const right=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0),up=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
+ return {dir,target:projectContact(center,actor,right,up,h)};
+}
+function pickupApproach(q){
+ const crate=q.t==='pry',action=crate?'reach':'gather',native=crate?null:pickupContact(pickupSource(q));
+ if(!crate&&!native)return false;
+ const point=player=>crate?crateRimContact(q,player):native;
+ const fits=(player,tolerance,nativeOnly=false)=>{
+  const center=point(player);
+  if(!center||!canReachContact(player,center,1.4))return false;
+  const {dir,target}=pickupPoseTarget(player,center);
+  return B8.canPickupTarget(action,dir,target,tolerance)||(!nativeOnly&&legacyPickupGrip(action,dir,target,tolerance));
+ };
+ // Prefer the currently approved character whenever a collision-clear stance
+ // can actually reach the native grasp. Never force a legacy pose just because
+ // the first candidate in the sorted list happens to fit the old rig.
+ if(fits(P,6,true))return false;
+ const radii=crate?[1.45,1.6,1.75,1.9,2.1]:[.4,.6,.8,1,1.2];
+ const candidates=pickupStanceCandidates(P,crate?q:native,{radii}).filter(p=>
+  Math.abs(p.x-IX)<=IRX-.05&&Math.abs(p.z-IZ)<=IRZ-.05&&collisionSegmentClear(P,p,sol,circ,.4));
+ let stand=candidates.find(p=>fits(p,4,true));
+ if(!stand){if(fits(P,6))return false;stand=candidates.find(p=>fits(p,4));}
+ // A physically reachable but visually incompatible stance keeps the old
+ // transaction without manufacturing a grip or forcing an impossible walk.
+ if(!stand)return false;
+ approach={pickupTarget:q,stand,scene:focusScene(),until:clock+3};
+ P.resting=false;
+ return true;
+}
+function pickupApproachStep(){
+ const {pickupTarget:q,stand,scene,until}=approach;
+ if(focusScene()!==scene||!IOB.includes(q)||clock>until){approach=null;toast('Walk closer to '+q.n.toLowerCase()+'.');return null;}
+ const dx=stand.x-P.x,dz=stand.z-P.z,d=Math.hypot(dx,dz);
+ if(d<.07){
+  approach=null;P.vx=P.vz=0;near=q;act(true);return null;
+ }
+ return [dx/d,dz/d,Math.min(2.8,d*6)];
 }
 function updatePickupVisual({pose,b8Meta,contactRig,actor,right,up,poseHeight,an}){
  const v=pickupVisual;if(!v)return;
  const drawable=an==='idle'&&!CINE&&!busy&&!(open||G.open)&&!isFainted()&&ps.visible;
+ const sameScene=focusScene()===v.scene,age=clock-v.gesture.start;
  const exactB8=!!b8Meta&&b8Meta.kind===motion?.action;
  if(motion===v.gesture){
   const renderer=exactB8?'b8':'legacy';
@@ -1032,25 +1111,29 @@ function updatePickupVisual({pose,b8Meta,contactRig,actor,right,up,poseHeight,an
   v.renderer=renderer;
  }
  const hands=exactB8?B8.pickupHands(b8Meta):pose&&!b8Meta&&contactRig?{left:contactRig.leftHand,right:contactRig.rightHand}:null;
- const sampled=samplePickup(v,{sameGesture:motion===v.gesture,sameScene:focusScene()===v.scene,visible:drawable,
-  age:clock-v.gesture.start,action:v.gesture.action,target:projectContact(v.target,actor,right,up,poseHeight),
+ const sampled=samplePickup(v,{sameGesture:motion===v.gesture,sameScene,visible:drawable,
+  age,action:v.gesture.action,target:projectContact(v.target,actor,right,up,poseHeight),
   hands,near:exactB8?null:contactRig?contactRig.near===0?'left':'right':null});
- if(sampled.phase==='clear'){clearPickupVisual();return;}
+ if(sampled.phase==='clear'){
+  const complete=drawable&&sameScene&&(!motion||motion===v.gesture)&&age>=(v.gesture.action==='gather'?10/12:8/12);
+  clearPickupVisual();if(complete)v.after?.();return;
+ }
  if(sampled.phase!=='held')return;
- v.side=sampled.side;v.sprite.center.set(.5,.5);
- v.sprite.material.depthTest=true;v.sprite.material.depthWrite=true;v.sprite.renderOrder=3;
+ v.side=sampled.side;
+ if(v.art.isSprite){v.art.center.set(.5,.5);v.art.material.depthTest=true;v.art.material.depthWrite=true;v.art.renderOrder=3;}
  // Convert the selected socket to the actual displayed atlas/legacy plane.
- // Use its final camera-facing transform so a differently padded B8 cell
- // cannot shift the item away from the rendered palm.
  const hand=sampled.hand,unit=poseHeight/98;
  const y=b8Meta?(b8Meta.height/2-b8Meta.anchorY)*poseHeight/96+(98-hand.y)*unit:(49-hand.y)*unit;
- v.sprite.position.copy(ps.position).add(new T.Vector3(hand.x*unit,y,.01).applyQuaternion(ps.quaternion));
+ const world=ps.position.clone().add(new T.Vector3(hand.x*unit,y,.01).applyQuaternion(ps.quaternion));
+ const p=heldPropPosition(world,v.offset);
+ v.art.position.set(p.x,p.y,p.z);v.art.visible=true;
 }
 function visitPet(p,done,inspectOnly=false,pickup=false){
  approach={p,done,inspectOnly,pickup,until:clock+3.5};
  P.resting=false;
 }
 function petStep(){
+ if(approach.pickupTarget)return pickupApproachStep();
  const {p,until,done,inspectOnly,pickup}=approach;
  const c=p.get().state,scale=IN>=0?1.4:1;
  if(!palHere(p)||clock>until){
@@ -1180,7 +1263,7 @@ function takeTool(q){
  if(G.story.S.taken.includes(key))return;
  const ok=G.story.addItem(q.id);
  if(!ok){toast('The bag is full. Leave something behind first.');return}
- pickupGesture(q,'gather');
+ const animated=pickupGesture(q,'gather');
  G.story.S.taken.push(key);
  const def=G.story.itemDef({id:q.id});
  G.ui.pickup(q.id,def,1);sfx('impact',.5);
@@ -1188,13 +1271,16 @@ function takeTool(q){
  const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;
  toast('Picked up '+q.n+'. Tap Space (quick repel) or hold Space (heavy stagger); E to pry nailed crates.');
  G.mark();
- if(q.id==='crowbar'&&G.story.S.flags.chapterOne)G.crowbarLine();
+ if(q.id==='crowbar'&&G.story.S.flags.chapterOne)G.crowbarLine(animated);
 }
 function pryCrate(q){
  const fk='pry:'+q.pryId,opened=!!G.story.S.flags[fk];
  if(!opened){if(!hasCrowbar()){toast('Nailed shut tight. Need a crowbar or prybar — check the utility shed.');return}G.story.flag(fk);G.mark();sfx('pry',.85);if(BQ)BI.swapProp(BQ,q.pryId,'crate_wood_open');}
  else sfx('rustle',.32);
+ const pending=(q.loot||[]).filter(it=>!G.story.S.taken.includes('pry:'+q.pryId+':'+it.id));
  const {got,left}=G.collectCrate(q);
+ const taken=pending.filter(it=>G.story.S.taken.includes('pry:'+q.pryId+':'+it.id));
+ if(taken.length)startCratePickup(q,taken);
  if(!left){const idx=IOB.indexOf(q);if(idx>=0)IOB.splice(idx,1);near=null;}
  toast(got.length?('Took '+got.join(', ')+'.'+(left?' Some supplies are still inside.':'')):left?'The contents are still here. Make room in the bag.':'Nothing left inside.');
 }
@@ -1232,12 +1318,12 @@ function toggleLamp(){
  sfx('click',.35);
  toast(LAMP.oil<=.001?'Lamp oil empty — refill indoors at Station 01.':'Field lamp: '+lampSpec(LAMP).label+' ('+Math.round(LAMP.oil*100)+'% oil)');
 }
-function act(){if(st!=1||busy||G.open||approach||isFainted()||open==='handling')return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
+function act(approached=false){if(st!=1||busy||G.open||approach||isFainted()||open==='handling')return;if(open==='lines')return $('field-lines')?.querySelector('button')?.click();
  crouchDodge.cancel();if(open){closeP();return}if(!near)return;
  if(MAP===SECRET_MAP&&near.t==='x'&&!SECRET_RUNTIME?.objects?.includes(near)&&!SECRET_AREA?.objects?.includes(near)&&!(near===secretRewardObject&&SECRET_REWARD?.visible))return;
  if(near.pal)return palMenu(near.pal);
  if(near.undergroundReveal&&!G.story.S.flags.cityMushroomSeen){G.story.flag('cityMushroomSeen');G.mark();ambientBeat('mushroomReveal');}
- const blocked=G.block(near);if(blocked){toast(blocked);return}if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.inDeveloperSandbox()}))G.mark();if(near.barrierSide||IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'||near.kind==='relay'||near.kind==='map'))lookAtInteraction(near);if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
+ const blocked=G.block(near);if(blocked){toast(blocked);return}if(approached!==true&&IN===9&&BQ&&(near.cliffRopeCoil||near.t==='tool'&&near.propId||near.t==='pry'&&(hasCrowbar()||G.story.S.flags['pry:'+near.pryId]))&&pickupApproach(near))return;if(verifyRidgeRoad(G.story,near,{map:MAP,room:IN,dev:G.inDeveloperSandbox()}))G.mark();if(near.barrierSide||IN>=0&&(near.shift||near.t==='n'||near.kind==='obs'||near.kind==='relay'||near.kind==='map'))lookAtInteraction(near);if(near.resource&&near.t==='n'&&near.note){record(near.n+'|'+near.note,near.n,near.note);G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z})}if(G.inspect(near)){if(near.cliffAnchor)CLIFF?.setRope(G.cliffRopeState());return}if(near.kind){G.interact(near);return}if(near.note&&(!near.t||near.t=='n'||near.t=='b'))G.examined({b:near.b,n:near.src||near.n,note:near.note,x:near.x,z:near.z});if(near.t=='r'){bc();return}
  if(near.t=='tool'){takeTool(near);return}if(near.t=='pry'){pryCrate(near);return}
  if(near.t=='x'){near.fn();return}if(near.t=='b'){record(near.b,near.src,near.note);BDOOR[near.b]=near.returnAt||{x:near.x+.8,z:near.z+.8};goB(near.b,near);return}if(near.t=='f'){const actualRidge=MAP===0&&IN<0&&near.to===3;if(actualRidge&&ridgeRoadBlocked(G.story.S,MAP,near.to,G.inDeveloperSandbox())){toast('I should inspect the blocked east road first. This is a survey, after all.');return;}travel(near.to,actualRidge);return}if(near.t=='d'){go(0,true);return}if(near.t=='g'){go(near.to);return}if(near.t=='n'){record(near.n+'|'+near.note,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)});return}if(near.t=='c'){const q=near;G.previewSupply(q,()=>eat(q));return}record(near,near.n,near.note);if(!G.ui.screen)G.showObservation(near.n,near.note,{presentation:near.presentation||(['Open book','Logbook shelf','Weathered chart','Control desk','Briefing table'].includes(near.n)?'document':undefined)})}
 function tryRoll(){
@@ -1302,7 +1388,7 @@ addEventListener('keydown',e=>{
  if(e.code=='Escape')closeP()});
 addEventListener('keyup',e=>{K[e.code]=0;crouchDodge.release('key:'+e.code);if(codeMatches(e.code,keyBind('swing')||'Space'))endSwingHold()});
 addEventListener('blur',()=>{crouchDodge.cancel();dodgeButton?.cancel();for(const k in K)K[k]=0;if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}clearRollStrike(MELEE);});
-function start(){if(st)return;void B8.preload(['idle','walk','run','recv']).then(()=>B8.preload(['roll','crouch','enter','sneak','gather']));playtest.report('info','title-start','Title dismissed; story initialization queued.');st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
+function start(){if(st)return;void B8.preload(['idle','walk','run','recv']).then(()=>B8.preload(['roll','crouch','enter','sneak','gather','reach']));playtest.report('info','title-start','Title dismissed; story initialization queued.');st=1;last=performance.now();endTitle();bindGameSky(TOD);setTimeout(()=>G.begin(),0);$('ov').classList.add('hide');audioStart();SND.prepare();aud.env?.setActive(true);const t=$('ttl');t.innerHTML='WNCORE STATION 01<small>network · continuity</small>';t.style.opacity=1;setTimeout(()=>t.style.opacity=0,4200)}
 function toggleRest(){if(st!==1||busy||open||G?.open||isFainted()||isPlayerStaggered(P,clock))return;P.resting=!P.resting;P.vx=P.vz=0;}
 const touchInput=installTouch({surface:ren.domElement,playing:()=>st===1&&!busy&&!open&&!!G&&!G.open&&!CINE&&!isFainted()&&caveShot<0,act,palClick,rest:toggleRest,roll:tryRoll,swing:doSwing,releaseSwing:endSwingHold,cancelSwing:()=>{if(MELEE.phase==='charge'){MELEE.phase='idle';MELEE.chargeT=0;MELEE.rollBufferT=0;}}});
 
@@ -1310,7 +1396,7 @@ if(TOUCH){
  const button=document.createElement('button');
  button.type='button';button.id='touch-dodge';button.className='touch-dodge';button.hidden=true;
  button.setAttribute('aria-label','Dodge: tap to roll, hold to crouch');
- button.innerHTML='<span>Dodge</span><small>Hold · crouch</small>';
+ button.innerHTML=DODGE_SVG;button.title='Tap to roll · hold to crouch';
  document.body.appendChild(button);
  // Defer first sync until the world has initialized; the button wakes only
  // in normal movement and never covers a menu or loading screen.
@@ -1435,6 +1521,7 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
    sfx('cottageKnock',.84);
  }
  if(id)BI.preload(id);
+ if(id==='shed'||id==='depot')void B8.preload(['gather','reach']);
  await sleep(380);
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
  const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin'),underCity=id===CITY_UNDERGROUND_ID||BQ===CITY_UNDERGROUND_ID||isCityInterior(id)||isCityInterior(BQ);
@@ -1453,7 +1540,7 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
    return true;
   }).map(e=>{
     const q=Object.assign({x:IX+e.dx,z:IZ+e.dz},e);
-    if(e.cliffRopeCoil)q.take=()=>{BI.hideProp(id,e.propId);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1);};
+    if(e.cliffRopeCoil)q.take=()=>{const animated=pickupGesture(q,'gather');BI.hideProp(id,e.propId);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1);near=null;return animated;};
     if(e.t==='c'&&e.propId)q.take=()=>{BI.hideProp(id,e.propId);const at=IOB.indexOf(q);if(at>=0)IOB.splice(at,1);};
     if(e.cabinAction==='rest')q.fn=()=>{P.resting=true;toast('Dry shelter. I can rest here without the rain.');};
     if(e.cabinAction==='note')q.fn=()=>{sfx('paperInspect',.55);const line='Rainfall tallies and a few names. The final space beside the lamp check is blank.';G.story.record({id:'rain-cabin-log',title:'Rain Road shelter log',text:line,cat:'Field notes'});toast(line);};
@@ -1499,13 +1586,11 @@ function silvanPoint(target,label='',final=true){
  return r.final?{...r,label,final}:r;
 }
 function destinations(){
- const out=[],GRP='WNCORE STATION 01';
- OB.forEach((q,i)=>{if(q.t=='x'||q.t=='f')return;const n=q.t=='d'?'Relay station':q.n=='Road blockade'?(q.x<0?'West':'East')+' road blockade':q.src||q.n;out.push({id:'s'+i,group:GRP,name:n,map:0,x:q.x,z:q.z})});
+ const surveyState=G?.story.S;
+ const out=stationCompassDestinations(surveyState,OB);
  // Optional survey destinations require nearby actual traversal or a recorded
  // observation. Keep the real connecting routes and chapter objective independent.
- const surveyState=G?.story.S;
- const knownSpot=(map,q)=>!!surveyState&&(positionSurveyed(surveyState,map,q.x,q.z)||
-  surveyState.notes?.some(n=>(typeof q.id==='string'&&n.id===q.id)||(typeof q.n==='string'&&n.title===q.n)));
+ const knownSpot=(map,q)=>fieldMarkerKnown(surveyState,map,q);
  out.push({id:'silvan',group:'SILVAN',name:'West entrance · meadow trail',map:1,x:FST&&FST.cairn.x,z:FST&&FST.cairn.z});
  FOB.forEach((q,i)=>{
   if(q.to===5||(!q.t||q.resource==='fish')&&knownSpot(1,q)){
@@ -1542,7 +1627,7 @@ function route(id){
  if(MAP===SECRET_MAP)return null; // No new compass destination reveals this branch.
  const w=destinations().find(q=>q.id==id);if(!w)return null;
  const via=(x,z,label)=>({x,z,label,final:false});
- if(IN==9&&BQ){if(BQ===CITY_UNDERGROUND_ID){const q=caveRouteToExit(P.x-IX,P.z-IZ);return q?via(IX+q.x,IZ+q.z,q.final?'LADDER':'PASSAGE TO LADDER'):null;}const e=BI.layout(BQ).exit;return MAP===0||MAP===7?stationNavPoint({x:IX+e[0],z:IZ+e[1]},'ROOM EXIT',false):via(IX+e[0],IZ+e[1],'ROOM EXIT')}
+ if(IN==9&&BQ){if(BQ===CITY_UNDERGROUND_ID){const q=caveRouteToExit(P.x-IX,P.z-IZ);return q?via(IX+q.x,IZ+q.z,q.final?'LADDER':'PASSAGE TO LADDER'):null;}const e=BI.layout(BQ).exit;return stationNavPoint({x:IX+e[0],z:IZ+e[1]},'ROOM EXIT',false)}
  if(IN>=0){const e=IO[IN].find(q=>q.t=='g'&&q.to<IN);return stationNavPoint({x:IX+e.dx,z:IZ+e.dz},IN?'STAIRS DOWN':'STATION EXIT',false)}
  if(MAP===1&&FST){
   if(w.map===1)return silvanPoint(w,w.name,true);
@@ -1590,7 +1675,7 @@ function markAt(t){
   else if(MAP>=5){const q=zone(MAP).objects[0];at(q.x,q.z,'BACK')}
   else{const b=MAP==1?FST.cairn:CITY.exit;at(b.x,b.z,MAP==2?'ROPE':'TO STATION')}}
  if(!m)return null;
- if(MAP===0||(MAP===7&&IN>=0)){const p=stationNavPoint(m,label);if(!p)return null;const contact=m.contact;at(p.x,p.z,p.label);m.routeDistance=p.routeDistance;m.contact=contact;lastObjectiveRoute={x:p.x,z:p.z,label:p.label,distance:p.routeDistance,final:p.final};}
+ if(MAP===0||(IN>=0&&BQ!==CITY_UNDERGROUND_ID)){const p=stationNavPoint(m,label);if(!p)return null;const contact=m.contact;at(p.x,p.z,p.label);m.routeDistance=p.routeDistance;m.contact=contact;lastObjectiveRoute={x:p.x,z:p.z,label:p.label,distance:p.routeDistance,final:p.final};}
  if(MAP===2&&IN<0){const p=cityQuestPoint(m);if(p){if(!p.final)at(p.x,p.z,'FOLLOW STREET');m.routeDistance=p.distance;}}
  const gy=IN<0?(MAP==1&&FST?FST.elev(m.x,m.z):hill()?hill().elev(m.x,m.z):0):0;pa.set(m.x,gy+y,m.z).project(cam);
  const result={x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(m.routeDistance??Math.hypot(m.x-P.x,m.z-P.z)),label,avoidRects:[projectedActorRect()]};
@@ -1937,6 +2022,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
   // Every ordinary interior shares the bounded swept solver. Keep the cave
   // height/path solver above; never change its special movement geometry.
   else if(MAP===0||IN>=0){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,m.dx,m.dz,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz);}
+  else if(MAP===7&&EXBASE){EXBASE.movePlayer(P,m.dx,m.dz,.4,sol,circ);}
   else{const count=Math.max(1,Math.ceil(Math.hypot(m.dx,m.dz)/.24));for(let i=0;i<count;i++){P.x+=m.dx/count;P.z+=m.dz/count;col(P,.4);}col(P,.4);}
  }
  if(secretCombatScene()&&!busy&&!open&&!G.open&&!isFainted()&&SECRET_AREA&&SECRET_RUNTIME?.state){
@@ -2172,7 +2258,8 @@ function anim(dt,t){
  let rawtex=pose||PSPR.windFrame(fa[fr%fa.length],an,STORM.playerWind,ENV.wind,cam,t,G.story.S.vit.wetness);
  // Dedicated armed keyframes turn the painted torso and sweep the rigid
  // iron across it, rather than attaching it to a forward bare-hand shove.
- const weaponId=MELEE.phase==='idle'?meleeWeapon():MELEE.weaponId,mcfg=meleeConfig(MELEE),mHeavy=MELEE.tier==='heavy';
+ const handlingPickup=!!pickupVisual&&pickupVisual.gesture===motion&&MELEE.phase==='idle';
+ const weaponId=handlingPickup?null:MELEE.phase==='idle'?meleeWeapon():MELEE.weaponId,mcfg=meleeConfig(MELEE),mHeavy=MELEE.tier==='heavy';
  const visualAge=meleeVisualAge(clock-P.swingStart,mcfg[MELEE.tier]||mcfg.quick,MELEE_CFG[MELEE.tier]||MELEE_CFG.quick);
  const armedMotion=!!weaponId&&!pose&&!CINE&&(an==='swinging'||(MELEE.phase==='charge'&&an==='idle'))
   ?crowbarSwingPose(P.dr,visualAge,mHeavy,MELEE.phase==='charge'?MELEE.chargeT*MELEE_CFG.holdThreshold/mcfg.holdThreshold:null):null;
@@ -2186,7 +2273,7 @@ function anim(dt,t){
   receiverPhase:motion?.receiverPhase,pet:motion?.pet,target,allowTargetPose:!!target,
   staggered:isPlayerStaggered(P,clock),staggerAge:clock-P.staggerStart,staggerDuration:P.staggerUntil-P.staggerStart,
   cinematic:!!CINE,unsupported:!!pairView||rainGlance>=0||motion?.action==='look'||
-   (!!pickupVisual&&pickupVisual.gesture===motion&&(pickupVisual.renderer==='legacy'||!B8.hasPickupSockets(motion.action,P.dr)))};
+   (!!pickupVisual&&pickupVisual.gesture===motion&&(pickupVisual.renderer==='legacy'||!B8.canPickupTarget(motion.action,P.dr,target)))};
  let b8tex=null;
  if(motion?.action==='greeting'&&an==='idle'&&!CINE)b8tex=B8.greetingFrame(motion.greetingKey,P.dr,clock-motion.start);
  else if(!motion||motion.action!=='greeting')b8tex=B8.frame(b8Input);
@@ -2659,7 +2746,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);await waitDeveloperTransition();if(IN===9&&BQ===cr.id)return restoreOrdinaryRoom();}
  const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=P.x-ICX;cp.z=P.z-ICZ;return true;}}
  const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);await waitDeveloperTransition();if(IN===9&&BQ===br.id)return restoreOrdinaryRoom();}
-  if(pos){P.x=pos.x;P.z=pos.z;if(MAP===0&&IN<0&&relayPower?.contains(P))moveStationPlayer(P,0,0,.4,sol,circ,-BOUND,BOUND,-BOUND,BOUND);if(MAP===7&&EXBASE)EXBASE.col(P,.4);if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
+  if(pos){P.x=pos.x;P.z=pos.z;if(MAP===0&&IN<0&&relayPower?.contains(P))moveStationPlayer(P,0,0,.4,sol,circ,-BOUND,BOUND,-BOUND,BOUND);if(MAP===7&&EXBASE&&IN<0)EXBASE.movePlayer(P,0,0,.4,sol,circ);if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);
 // Desktop text can adapt around the Drifter. Touch interaction buttons use

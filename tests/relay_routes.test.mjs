@@ -62,3 +62,15 @@ test('rack tray and both ends of the open door block the player',()=>{
   assert.ok(blocked(-1.4,2.27));
   assert.ok(!blocked(.9,1.6));
 });
+
+test('relay physical diagnostic rows name compound rack parts and keep distinct furniture owners',()=>{
+  const rack=LAYOUT.ROOMS[1].items.find(it=>it.k==='rack_open');
+  const other=LAYOUT.ROOMS[1].items.find(it=>it.k==='rack_closed');
+  const rows=relayFootprints([rack,other]);
+  assert.equal(rows.length,5);
+  assert.equal(new Set(rows.slice(0,4).map(b=>b.owner)).size,1);
+  assert.notEqual(rows[0].owner,rows[4].owner);
+  assert.ok(rows.every(b=>b.name&&b.reviewOverlap&&b.reviewSize));
+  assert.equal(rows[1].name,'rack_open drive tray');
+  assert.equal(rows[2].name,'rack_open open door');
+});
