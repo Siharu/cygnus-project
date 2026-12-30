@@ -209,11 +209,11 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   valley.forEach((l, k) => l.length && cards(l.sort((a, b) => a[2] - b[2]), TREES[k], [.34, .48, .56], .35, { rim: .4, sway: .12, hz: 2.4 }));
   progress(.4, 'Raising the canopy…'); await wait();
 
-  // the roof: masses of leaves held high over the right half of the road and the bank, leaving the valley side open
+  // the roof: masses of leaves anchored into the right-bank tree crowns, stopping before the open north crest
   { const MASS = ['fol_dense_bush', 'fol_flowering_bush', 'fol_low_wide_bush'], by = {};
-    for (let z = 30; z > -135; z -= 8) {
-      const k = pick(MASS), w = rr(8, 12), h = w * rr(.42, .6), a = aspect(k), hh = a > w / h ? w / a : h, x = roadX(z) + rr(-1, 5.5);
-      (by[k] = by[k] || []).push([x, groundY(x, z) + rr(10, 13.5), z, hh * a, hh, rr(.55, .8)]);
+    for (let z = 30; z > -100; z -= 8) {
+      const k = pick(MASS), w = rr(8, 12), h = w * rr(.42, .6), a = aspect(k), hh = a > w / h ? w / a : h, x = roadX(z) + rr(4.8, 8.6);
+      (by[k] = by[k] || []).push([x, roadY(z) + rr(7.4, 9.8), z, hh * a, hh, rr(.55, .8)]);
     }
     for (const k in by) cards(by[k], k, [.34, .5, .48], .4, { rim: .5, sway: .16 }); }
 

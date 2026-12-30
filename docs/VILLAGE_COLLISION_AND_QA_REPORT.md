@@ -109,3 +109,20 @@ Stored in `review/village_qa/` and copied to `/home/antigravity/.gemini/jetski/b
   - `07`: At the exact staging coordinate `(-3.0, 4.5)` north of the well, isometric sprite sorting overlaps the Drifter slightly above the well roof ridge (purely framing of that test spot).
   - `01`/`11`: Pre-existing Wet Road lower fog strip is unrelated to Map 10.
   - `handcart` at `(9.2, 14.5)` passed automated overlap/BFS/note checks cleanly, though in `06` it fell near the bottom-left frame edge rather than center-frame.
+
+---
+
+## 7. Round 3 Fix — Wet Road Floating Overhead Canopy Bushes
+
+- **Issue reported:** In `01_wetroad_north_exit.png` and `11_return_wetroad_north.png`, two bush cards hung detached in the open sky near the north crest of Wet Road (Map 5) above the new village entrance.
+- **Root cause (pre-existing on `experiment/area`):** `src/station/rainroad.js:212-218` placed overhead canopy mass cards (`fol_dense_bush`, `fol_flowering_bush`, `fol_low_wide_bush`) at `x = roadX(z) + rr(-1, 5.5)` and `y = groundY(x, z) + rr(10, 13.5)` out to `z = -135`. Near the north bend (`z ≈ -112..-135`), the road pulls away from the right-bank trees, exposing those cards in open sky. Our earlier QA pass only audited Map 10 assets and treated Wet Road (`01`/`11`) as untouched terrain.
+- **Fix applied (`src/station/rainroad.js:212-218`):**
+  - Constrained the canopy mass loop to `z > -100` (stopping before the open north crest / village exit).
+  - Shifted `x` onto the right-bank tree line (`roadX(z) + rr(4.8, 8.6)` instead of `rr(-1, 5.5)`).
+  - Anchored `y` to `roadY(z) + rr(7.4, 9.8)` (instead of `groundY(x, z) + rr(10, 13.5)`) so every canopy card blends into the right-bank tree crowns.
+- **Verification:**
+  - `node --test tests/rain_cabin.test.mjs tests/village.test.mjs tests/env_maps.test.mjs` — **14 / 14 PASS**.
+  - Re-captured `01_wetroad_north_exit.png` and `11_return_wetroad_north.png` in headless Chrome (`1280×720`, SwiftShader WebGL2) with `CONSOLE_ERRS: []`, `NET_ERRS: []`, `PLAYTEST DEBUG: 0 errors · 0 review`.
+  - Visually inspected both refreshed PNGs via `view_file`: zero floating bushes remain in open sky; the right-bank canopy reads cleanly along the slope.
+- **Owner feedback noted (scale):** Siharu noted the current `84×84m` playable hollow feels compact for a full village (closer to a small hamlet); keeping this prototype branch intact pending review, with expansion into a larger multi-lane village as a follow-up option.
+
