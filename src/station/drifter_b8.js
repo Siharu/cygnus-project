@@ -260,6 +260,9 @@ export function createDrifterB8(T,{
   // Load the real authored contact table before the first target-aware pose;
   // otherwise the first pickup latches the legacy model while JSON loads.
   if(needsSockets)tasks.push(startSockets());
+  // Equip can happen immediately after the first item contact; prewarm the
+  // small real locomotion grip table with its native movement atlas.
+  if(keys.some(k=>['idle','walk','run'].includes(k)))tasks.push(startGrips());
   await Promise.all(tasks);
  }
  async function preloadGreeting(name,dir){

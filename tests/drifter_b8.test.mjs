@@ -143,3 +143,16 @@ test('cold first target gesture preloads the actual contact table with both nati
  assert.equal(tex?.userData.b8.kind,'gather');
  b8.dispose();
 });
+
+test('initial locomotion preloads the actual crowbar grip table before first equip',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const root=new URL('../assets/game/drifter_b8/',import.meta.url);
+ const m=JSON.parse(await readFile(new URL('manifest-signature-v4.json',root),'utf8'));
+ const grips=JSON.parse(await readFile(new URL(m.locomotionGrips,root),'utf8'));
+ const requested=[];
+ const b8=createDrifterB8(T,{manifest:m,manifestURL:new URL('manifest-signature-v4.json',root).href,createCanvas,
+ loadJSON:async url=>{requested.push(url.split('/').pop());return grips;},
+ loadImage:async url=>{const r=Object.values(m.motions).find(x=>x.file===url.split('/').pop());return {width:r.cols*r.cellWidth,height:r.rows*r.cellHeight};}});
+ await Promise.all([b8.preload(['idle','walk']),b8.preload(['run'])]);
+ assert.deepEqual(requested,[m.locomotionGrips]); b8.dispose();
+});
