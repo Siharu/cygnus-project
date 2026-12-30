@@ -14,6 +14,7 @@ import { windowView, fitGlass } from './window_view.js';
 import { MAP_ENV, getInteriorEnv } from './maps_env.js';
 import {isCityInterior} from '../station/city_interiors.js';
 import { isBaseInterior } from '../station/base_interiors_layout.js';
+import { isVillageInterior } from '../station/village_interiors.js';
 import { baseGlassRunoff, BASE_GLASS_RAIN_FRAG, GLASS_RIVULET_COUNT, glassGrid } from './base_glass_rain.js';
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -1303,7 +1304,7 @@ export function createInteriorMood({ IX = 300, IZ = 300 } = {}) {
       }
 
       const id = env.interior.id;
-      const desc = getInteriorEnv(isBaseInterior(id)?7:(id==='city_underground'||isCityInterior(id))?2:id==='rain_cabin'?5:0, id);
+      const desc = getInteriorEnv(isBaseInterior(id)?7:isVillageInterior(id)?10:(id==='city_underground'||isCityInterior(id))?2:id==='rain_cabin'?5:0, id);
       const lx = player && Number.isFinite(player.x) ? player.x - IX : 0;
       const lz = player && Number.isFinite(player.z) ? player.z - IZ : 0;
       const doorRes = computeDoorwayOpenness(desc, lx, lz, _doorOut, flags);

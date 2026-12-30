@@ -707,7 +707,7 @@ export function migrate(s) {
   // the saved section and coordinates before it reaches the world loader.
   // Room was optional in earlier saves; known interiors restore in place.
   const q = s.player;
-  if (typeof q !== 'object' || !Number.isInteger(q.map) || q.map < 0 || q.map > 9 ||
+  if (typeof q !== 'object' || !Number.isInteger(q.map) || q.map < 0 || q.map > 10 ||
       !Number.isFinite(q.x) || !Number.isFinite(q.z) ||
       (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || (q.map === 9 && q.room >= 0)) return null;
   const hasId = n => n && typeof n === 'object' && typeof n.id === 'string' && n.id.length > 0;

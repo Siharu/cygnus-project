@@ -21,6 +21,8 @@ import {buildCaveCreature} from './cave_creature.js';
 import {buildCaveInsects} from './cave_insects.js';
 import {createCaveReflections} from './cave_reflections.js';
 import { isBaseInterior } from './base_interiors_layout.js';
+import { isVillageInterior } from './village_interiors.js';
+import { VILLAGE_MAP } from './village_layout.js';
 import { createBaseIndoorRain } from './base_room_rain.js';
 import { FURN, FURN_DEFS, FURN_GLOWS } from './furniture.js';
 import { fitDefs, fitTexture } from './iso_fit.js';
@@ -192,7 +194,7 @@ export function createBuildingInterior(T, sc, IX, IZ, sol, yard, IM={}) {
       e.mirror=createCaveReflections(T,{room:g,pools:e.terrain.group.getObjectByName('standing seep water'),pathDistance:e.terrain.pathDistance});
       for(const o of CAVE_SOLIDS)e.sol.push({x:IX+o.x,z:IZ+o.z,rx:o.r,rz:o.r});
     }
-    const desc=getInteriorEnv(isBaseInterior(id)?7:(id===CITY_UNDERGROUND_ID||isCityInterior(id))?2:id==='rain_cabin'?5:0,id);
+    const desc=getInteriorEnv(isBaseInterior(id)?7:isVillageInterior(id)?VILLAGE_MAP:(id===CITY_UNDERGROUND_ID||isCityInterior(id))?2:id==='rain_cabin'?5:0,id);
     if(id!==CITY_UNDERGROUND_ID)e.rig = buildInteriorMoodRig(T,g,desc,r.irx,r.irz,yard);
     if(isBaseInterior(id))e.baseRain=createBaseIndoorRain(T,g,desc);
   };

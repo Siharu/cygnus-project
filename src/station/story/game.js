@@ -13,6 +13,7 @@ import {fieldSkill,scoutReport,warnSound,escapeFocus} from '../companion_field.j
 import { streetCue, afterCorner, maintenanceLead } from './pace.js';
 import { travelBlock, checkpointPlayerPosition, resumeRelocationActive } from './travel.js';
 import { isBaseInterior } from '../base_interiors_layout.js';
+import { isVillageInterior } from '../village_interiors.js';
 import { REACTION_DURATION } from '../story_beat.js';
 import { handover } from './handover.js';
 // ===== ACT ONE — wires the story to the playable world. main.js passes in a small API.
@@ -587,7 +588,7 @@ export function createGame(api) {
         api.sfx('click', .6);
         return 'Bolt drawn. I can leave now.';
       }
-      if (q.t === 'b' && !(A().map===7&&isBaseInterior(q.b))) {
+      if (q.t === 'b' && !(A().map===7&&isBaseInterior(q.b)) && !(A().map===10&&isVillageInterior(q.b))) {
         const why=chapterDoor(f,q.b);
         if(why&&f.assignmentFocus&&f.assignmentFocus!=='current'){story.flag('assignmentFocus','current');dirty=true;}
         return why;

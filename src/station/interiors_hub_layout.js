@@ -6,6 +6,7 @@
 import { CITY_INTERIORS,CITY_LOCATION_DEFS,CITY_RELAY_TEXTURES } from './city_interiors.js';
 import {CITY_UNDERGROUND_ID,CITY_UNDERGROUND_ROOM} from './city_underground.js';
 import { BASE_INTERIORS, BASE_LOCATION_DEFS, BASE_RELAY_TEXTURES } from './base_interiors_layout.js';
+import { VILLAGE_INTERIORS } from './village_interiors.js';
 import { FURN_DEFS, furnitureFolder } from './furniture.js';
 import { LAYOUT } from './interior_layout.js';
 export const RESTYLED_SHELLS=new Set([...['school','hospital','army','camp'].flatMap(k=>['wall','window','floor'].map(t=>k+'_'+t)),'mess_table']);
@@ -96,6 +97,7 @@ export const HUB = {
  ROOMS: {
   ...BASE_INTERIORS,
   ...CITY_INTERIORS,
+  ...VILLAGE_INTERIORS,
   [CITY_UNDERGROUND_ID]:CITY_UNDERGROUND_ROOM,
   "cottage": {
    name: "Operators’ cottage",

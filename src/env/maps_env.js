@@ -8,6 +8,13 @@ import {CITY_UNDERGROUND_ENV} from '../station/city_underground.js';
 
 import { CABIN, CABIN_ENV } from '../station/rain_cabin.js';
 import { BASE_INTERIOR_ENV } from '../station/base_interiors_layout.js';
+import {
+  VILLAGE_MAP,
+  VILLAGE_BOUNDS,
+  VILLAGE_WIND_SHELTER,
+  VILLAGE_ROOF_ZONES,
+} from '../station/village_layout.js';
+import { VILLAGE_INTERIOR_ENV } from '../station/village_interiors.js';
 
 export const VALID_CAMERAS = ['iso', 'persp'];
 export const VALID_BIOMES = ['meadow', 'forest', 'city', 'coast', 'road', 'station', 'cliff'];
@@ -426,6 +433,31 @@ export const MAP_ENV = {
     debris:{kinds:['leaf','petal','twig'],tint:[[.28,.35,.23],[.48,.40,.28],[.58,.50,.40]],density:.45},
     windShelter:[],roofZones:[],interiors:[],water:null,
     rainFloor:0,groundWet:.3,fogBase:.006,ambienceBed:'forest'
+  },
+  [VILLAGE_MAP]: {
+    id: VILLAGE_MAP,
+    name: 'Overgrown Village',
+    skyYaw: 0,
+    camera: 'iso',
+    biome: 'forest',
+    bounds: { ...VILLAGE_BOUNDS },
+    debris: {
+      kinds: ['leaf', 'twig', 'petal', 'spore'],
+      tint: [
+        [0.28, 0.36, 0.22],
+        [0.38, 0.29, 0.18],
+        [0.64, 0.70, 0.58],
+      ],
+      density: 0.78,
+    },
+    windShelter: VILLAGE_WIND_SHELTER,
+    roofZones: VILLAGE_ROOF_ZONES,
+    interiors: VILLAGE_INTERIOR_ENV,
+    water: null,
+    rainFloor: 0,
+    groundWet: 0.55,
+    fogBase: 0.0115,
+    ambienceBed: 'forest',
   },
 };
 

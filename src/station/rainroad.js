@@ -281,11 +281,14 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   progress(1, 'The road lies open.');
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };
+  const northExit = { x: OX + roadX(Z_END + 2.5), z: OZ + Z_END + 2.5 };
   const objects = [{ x: back.x, z: back.z, n: 'Back through the roots', t: 'f', to: 1 },
+    { x: northExit.x, z: northExit.z, n: 'Follow the overgrown lane', t: 'f', to: 10 },
     { ...CABIN.entrance, n:'Enter Rain Road shelter', t:'x', fn:enterCabin }];
   const API = {
     objects,
     spawn: { x: OX + roadX(Z_START - 7), z: OZ + Z_START - 7 },
+    spawnEnd: { x: OX + roadX(Z_END + 8), z: OZ + Z_END + 8 },
     environmentCards,
     environmentObjects:[{kind:'solid',x:CABIN.x,z:CABIN.z,rx:CABIN.halfX,rz:CABIN.halfZ,height:4.65},
       {kind:'awning',x:CABIN.x+CABIN.halfX+.875,z:CABIN.z,rx:.875,rz:1.7,height:2.95}],
