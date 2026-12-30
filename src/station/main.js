@@ -27,6 +27,7 @@ import { buildCottage } from './cottage.js';
 import { CABIN } from './rain_cabin.js';
 import { inQuarters } from './interiors_hub_layout.js';
 import {citySearchDestinations} from './story/city_search.js';
+import {figureChoiceFramed} from './story/encounter.js';
 import {chartExteriorAnchor} from './story/chart_exterior_anchor.js';
 import {positionSurveyed} from './story/chart_exploration.js';
 import {fieldMarkerKnown,stationCompassDestinations} from './story/compass_discovery.js';
@@ -100,7 +101,7 @@ import {observationContact,actualContact,projectContact,socketWorld,approachCont
 import { canRainGlance, rainGlanceCue } from './rain_onset.js';
 import { createPlayerSprites } from './player_sprites.js';
 import { createDrifterB8, b8Geometry } from './drifter_b8.js';
-import { canOfferGreeting, GREETING_SECONDS, shuPickupReaction, updateCompanionVoice } from './companion_affection.js';
+import { canOfferGreeting, GREETING_SECONDS, shuPickupReaction, updateCompanionVoice, createShuReleasePresence, companionPenVoice } from './companion_affection.js';
 import { createDayNight } from './day_night.js';
 import { addSway } from './wind.js';
 import { initPenCursor } from './pen_cursor.js';
@@ -822,7 +823,14 @@ const vbar=v=>'▮'.repeat(Math.ceil(v*5))+'▯'.repeat(5-Math.ceil(v*5));
 const PALS=[
  {n:'Shu',get:()=>SHU,home:{x:-6,z:3.5},get with(){return !!G&&G.palWith('Shu')},w:.6,h:.95,pet:'Shu looks up at you and settles beside you.',join:'Shu stretches, then falls in behind you.',stay:'Shu turns her tail up and heads home.'},
  {n:'Bimo',get:()=>BIMO,home:{x:-.5,z:1.5},get with(){return !!G&&G.palWith('Bimo')},w:.85,h:1.35,pet:'Bimo sits proudly beside you, ears up and watching.',join:'Bimo is up at once, ready to scout.',stay:'Bimo looks back once and trots home.'}];
-const palHere=p=>MAP!==SECRET_MAP&&p.get()&&!!G&&G.palVisible(p.n)&&(p.with||(MAP==0&&(G.palPen(p.n)?IN==9&&BQ==G.palPen(p.n):IN<0)));
+const shuRelease=createShuReleasePresence();
+const releasedShu=p=>p.n==='Shu'?shuRelease.at({scene:focusScene(),met:G?.story.S.flags.shuMet,recruited:p.with}):null;
+const palHere=p=>{
+ // Evaluate the transient release even when recruited/hidden so stale local
+ // presence is pruned on every real scene or companion change.
+ const released=releasedShu(p);
+ return MAP!==SECRET_MAP&&p.get()&&!!G&&G.palVisible(p.n)&&(p.with||!!released||(MAP==0&&(G.palPen(p.n)?IN==9&&BQ==G.palPen(p.n):IN<0)));
+};
 const baseClamp=o=>{o.x=Math.max(-41.5,Math.min(20.5,o.x));o.z=Math.max(-35.5,Math.min(11.8,o.z))}; // inside the base fence (fences.js)
 const pa=new T.Vector3(),pb=new T.Vector3();
 function palAt(mx,my){ // which companion is under this screen point (a box round the body, never smaller than a fingertip)
@@ -945,7 +953,11 @@ function fieldLines(p,lines,action,finish,pet=false,paired=false){
 }
 function firstMeeting(p,scene){
  const finish=()=>{
+   // Called only by the completed paired ground-restore callback (or the
+   // existing no-carry collar inspection fallback), not by a lift attempt.
+   const wasMet=!!G.story.S.flags.shuMet,ground=p.get()?.state;
    G.palMenu(p.n).actions[0][1]();
+   shuRelease.remember({scene:focusScene(),animal:p.n,wasMet,met:G.story.S.flags.shuMet,recruited:p.with,at:ground});
    if(p.n==='Bimo'||G.story.S.flags.shuMet)photographCompanion(p);
  };
  fieldLines(p,scene.lines,scene.action,()=>{
@@ -1525,6 +1537,7 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
  if(id==='shed'||id==='depot')void B8.preload(['gather','reach']);
  await sleep(380);
  if(id){const t0=performance.now();while(!BI.ready(id)&&performance.now()-t0<2500)await sleep(60)}
+ if(BQ==='depot'&&id!=='depot')shuRelease.clear();
  const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin'),underCity=id===CITY_UNDERGROUND_ID||BQ===CITY_UNDERGROUND_ID||isCityInterior(id)||isCityInterior(BQ);
  if(underCity){CITY?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  const armyRoom=isBaseInterior(id)||isBaseInterior(BQ);if(armyRoom){EXBASE?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
@@ -1810,7 +1823,7 @@ const waitDeveloperTransition=async()=>{const deadline=performance.now()+120000;
 const developerJump=createDevAreaNavigator({
  getState:()=>({started:st===1,dev:G?.inDeveloperSandbox()===true,busy,map:MAP,room:IN,building:BQ}),
  closeMenu:()=>{G.ui.close();closeP();},
- beginSession:()=>{ENEMIES.clearDeveloper?.();CONTACTS.reset();CONTACT_WITNESS.reset();},
+ beginSession:()=>{shuRelease.clear();ENEMIES.clearDeveloper?.();CONTACTS.reset();CONTACT_WITNESS.reset();},
  leaveInterior:async()=>{if(IN===9)await goB(null);else go(-1);await waitDeveloperTransition();},
  travel:async to=>{await travel(to,false,false,{developer:true});await waitDeveloperTransition();},
  enterRelayRoom:async room=>{go(room);await waitDeveloperTransition();},
@@ -2469,14 +2482,16 @@ function anim(dt,t){
  for(const p of PALS){const C=p.get();if(!C)continue;
   if(!palHere(p)||hang){p.voiceState={};if(C.hide)C.hide();continue}
   // at the base a companion idles round its own spot; recruited, it tracks the player through every map and room
+  const released=releasedShu(p);
   const run=p.with&&!!P.sprinting,ctx=p.with?{P,mv,swing:P.swingUntil>clock,resting:P.resting,zone:IN>=0?'i'+IN+':'+BQ:'m'+MAP,clamp:shuClamp,scale:IS,turn}
-   :G.palPen(p.n)?{P:{x:IX+PENS[p.n].at[0],z:IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
+   :(released||G.palPen(p.n))?{P:{x:released?.x??IX+PENS[p.n].at[0],z:released?.z??IZ+PENS[p.n].at[1],vx:0,vz:0},mv:0,swing:false,resting:false,zone:'i9:'+BQ,clamp:shuClamp,scale:IS,turn,pinned:true}
    :{P:{x:p.home.x,z:p.home.z,vx:0,vz:0},mv:0,swing:false,resting:false,zone:'m0',clamp:baseClamp,scale:1,turn:0};
   // Keep the actor's spawn, the person it watches and the goal of its
   // walk distinct. A waiting dog should turn around, never jump to the player.
   const storyFlags=G.story.S.flags;
   ctx.drifter=P;
-  if(storyFlags.chapterOne && ctx.pinned){
+  if(released)ctx.scene='waitForPet';
+  else if(storyFlags.chapterOne && ctx.pinned){
    if(BQ==='shed')ctx.scene='greet';
    if(BQ==='depot'){
     if(p.n==='Bimo')ctx.P={x:IX-.1,z:IZ-.9,vx:0,vz:0};
@@ -2548,8 +2563,7 @@ function anim(dt,t){
   const range=Math.hypot(C.state.x-P.x,C.state.z-P.z);
   // A stable pen event survives pet/paired scene overrides. First lift
   // audio starts at physical support, not at the choice or speculative reach.
-  const penVoice=ctx.pinned&&BQ==='shed'&&p.n==='Bimo'?'Bimo_shed_whimper':
-    ctx.pinned&&BQ==='depot'&&p.n==='Shu'?'Shu_hiding':null;
+  const penVoice=companionPenVoice({animal:p.n,building:BQ,pinned:ctx.pinned,released:!!released});
   const voiceAction=ctx.greeting?'greeting':ctx.petContact?'pet':
     p.n==='Shu'&&ctx.pairContact?'lift':null;
   const voiceReady=voiceAction!=='lift'||ctx.pairContact.airborne;
@@ -2652,6 +2666,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  developerSpawn:(kind,count)=>{const result=ENEMIES.spawnDeveloper(kind,count,devEnemyContext(true));return result.ok?result:{...result,reason:devSpawnReasons[result.reason]||'Could not spawn here.'};},
  developerClear:()=>ENEMIES.clearDeveloper(),
  deepwoodOwlSighting:()=>MAP===8&&IN<0&&!!DEEPWOOD?.owlSighting(),
+ figureChoiceFramed:figure=>MAP===2&&IN<0&&figureChoiceFramed(T,cam,figure),
  skylineSight:()=>MAP===3&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CLIFF?.skylineSight(P,cam,TOD)??null:null,
  cityStreetLightObservation:()=>MAP===2&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CITY?.streetLightObservation(P,cam,TOD,WX)??null:null,
  state:()=>({started:st==1,stamina:MELEE.stamina,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,worldDialogue:['lines','commands','handling'].includes(open),swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
@@ -2736,7 +2751,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  animalCall:(key,gain,pan)=>muted||!!aud.calls?.(key,0,4,{gain,pan}),
  audioCtx:bus=>AC&&aud.mg?{ac:AC,out:(bus&&aud[bus])||aud.mg}:null,
  arrival(done){CINE=playIntro({calm:calm||!setCfg.fxSway,T,sc,ren,cam,cp,P,ps,psh,castGeometry:setCfg.qShadows?plsG:null,pL,FR,PH,MIST,audio:AC&&aud.mg?{ac:AC,out:aud.sfx||aud.mg}:null,bias:BIAS,station:BLD.station,makeSky:makeArrivalSky,weatherMeshes:()=>WX.fxMeshes||[],makeSet:()=>{const set=buildArrivalSet({T,ground,outerGround:OUTER,images:IM,buildings:BLD,scenery:SPR,depot:depotMesh,cottage:cottageMesh,barrierRaised:CHK?.isUp()??true});return relayPower?.decorateArrival(set)??set;}},()=>{CINE=null;done()});return CINE.skip},
- async restore(save){clearPickupVisual();crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
+ async restore(save){shuRelease.clear();clearPickupVisual();crouchDodge.cancel();restoreFieldStamina(MELEE,save.vit?.stamina);breathLatched=false;CONTACTS.reset();CONTACT_WITNESS.reset();approach=motion=null;crouch=0;rainGlance=-1;const q=save.player;for(const k of save.taken)INT.take(k.split('@')[0]);
   if(q.map!==MAP)await travel(q.map,false,true);
   // Restore Station rooms by semantic identity and the same actual movement bounds/colliders.
   // The saved indoor coordinate origin is shared, so legacy room9 without a building ID

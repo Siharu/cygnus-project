@@ -103,6 +103,9 @@ export function currentGuide(S, where = S.player || {}) {
     if(oldOrLiveCity&&cityMissionReady(S)){
       if(!f.encounter)return cityInvestigation(f,where);
       if(!f.escaped){
+        // Travel to the overlook begins before the upward rope action ends.
+        // The tree-line escape is still underway, not an interrupted encounter.
+        if(where.map===3&&where.rope&&f.chase&&f.treeLine)return step('Survive','Climb back up to the overlook.');
         if(where.map!==2)return step('Return to the city','Return to the avenue to finish the interrupted encounter.',{map:2,room:-1});
         if(where.room>=0)return step('Return to the street','Continue on the avenue.',{map:2,room:-1});
         if(!f.chase)return step('Where did he go?','He was right there.');

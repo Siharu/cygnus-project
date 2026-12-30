@@ -159,7 +159,7 @@ export function createGame(api) {
       const figureVisibleNow=figureMoving&&figureVisible(api.P,enc.f,api.boxes,32);
       const origin=a.map===2?api.cityOrigin?.():null;
       const figureSearchPoint=origin?{x:origin.x,z:origin.z+5}:null;
-      return { figureMoving,figureWaiting:enc.active&&enc.f.state==='wait',figureVisible:!!figureVisibleNow,figureSearchPoint,map: a.map, room: a.room, building: a.building, x:a.x,z:a.z, waiting: !!scouting?.intro };
+      return { figureMoving,figureWaiting:enc.active&&enc.f.state==='wait',figureVisible:!!figureVisibleNow,figureSearchPoint,map: a.map, room: a.room, building: a.building, x:a.x,z:a.z, rope:!!a.rope, waiting: !!scouting?.intro };
     },
     objective(a=A()) {return guide(S(),game.objectiveWhere(a));},
     assignments(){return assignmentEntries(S(),game.objectiveWhere());},
@@ -993,7 +993,7 @@ export function createGame(api) {
       }
       enc.update(sceneDt, { here: cityHere, origin, boxes: api.boxes, P: api.P });
       if(free&&!enc.choiceReady)figureChoiceDeferred=Math.max(0,figureChoiceDeferred-dt);
-      if(free&&f.chapterExpanded&&enc.choiceReady&&!figureChoiceDeferred&&!f.figureApproach&&!f.chase&&!a.fainted&&!a.rope&&!a.swinging&&!a.rolling&&!api.exitDanger?.()){
+      if(free&&f.chapterExpanded&&enc.choiceReady&&(api.figureChoiceFramed?.(enc.f)??true)&&!figureChoiceDeferred&&!f.figureApproach&&!f.chase&&!a.fainted&&!a.rope&&!a.swinging&&!a.rolling&&!api.exitDanger?.()){
         ui.open('decide',{mode:'figure',onChoose(mode){const ok=enc.choose(mode);if(ok)dirty=true;return ok;},onDefer(){if(!f.figureApproach){figureChoiceDeferred=1;api.toast('I’ll keep clear for now.');}}});
       }
       if (enc.active && enc.f.state !== 'gone' && !a.open && (f.chapterExpanded?figureVisible(api.P,enc.f,api.boxes,22):Math.hypot(a.x - enc.f.x, a.z - enc.f.z) < 22)) {

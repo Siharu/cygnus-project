@@ -67,6 +67,9 @@ test('early city arrival routes back to actual missing station work, but preserv
  assert.equal(guide(s.S,city).target.treeLine,true);
  s.flag('treeLine');
  assert.equal(guide(s.S,city).target.door,true);
+ const climbing=guide(s.S,{map:3,room:-1,rope:true});
+ assert.equal(climbing.title,'Survive');assert.match(climbing.text,/Climb back up/);assert.equal(climbing.target,null);
+ assert.equal(guide(s.S,{map:3,room:-1,rope:false}).title,'Return to the city');
 });
 test('old non-chapter save is not granted a visible rope merely for reaching the overlook',()=>{
  const s=createStory();

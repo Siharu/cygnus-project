@@ -71,3 +71,29 @@ export function updateCompanionVoice(state,animal,{pen=null,action=null,token=nu
  }
  if(pen&&!state.penPlayed&&range<7&&play?.(pen,range,6))state.penPlayed=true;
 }
+
+// After the *successful* first collar inspection, the story releases Shu to
+// the exterior base. Keep her physical ground pose until this depot visit
+// ends instead of removing her at the next render frame. Transient only:
+// there is deliberately no save flag, no companion choice and no new quest.
+const SHU_RELEASE_SCENE='0:9:depot';
+export function createShuReleasePresence(){
+ let ground=null;
+ return {
+  remember({scene,animal,wasMet,met,recruited,at}={}){
+   if(scene!==SHU_RELEASE_SCENE||animal!=='Shu'||wasMet||met!==true||recruited||!Number.isFinite(at?.x)||!Number.isFinite(at?.z))return false;
+   ground=Object.freeze({x:at.x,z:at.z});
+   return true;
+  },
+  at({scene,met,recruited}={}){
+   if(scene!==SHU_RELEASE_SCENE||met!==true||recruited)ground=null;
+   return ground;
+  },
+  clear(){ground=null;}
+ };
+}
+export function companionPenVoice({animal,building,pinned,released}={}){
+ if(!pinned||released)return null;
+ return animal==='Bimo'&&building==='shed'?'Bimo_shed_whimper':
+  animal==='Shu'&&building==='depot'?'Shu_hiding':null;
+}

@@ -6,6 +6,23 @@ import {cityMissionReady} from './chapter.js';
 // route, in the city's own coordinates: where he stands, the pavement, the corner of the shop row, then behind it
 export const ROUTE = [[-5, 25], [-6.9, 20.5], [-7, 13.7], [-14, 13.7], [-18, 15.6]];
 const PACE = 2.5;
+const FIGURE_WIDTH=1.5,FIGURE_HEIGHT=2.65;
+
+// A world-space line of sight is not necessarily within the actual camera.
+// Match the renderer's camera-facing sprite (center .5,0). In particular,
+// short/zoomed viewports must not open the choice while the figure is cropped.
+// This only defers the choice; it does not change movement, discovery or LOS.
+export function figureChoiceFramed(T,camera,figure,margin=.04){
+  if(!camera||!Number.isFinite(figure?.x)||!Number.isFinite(figure?.z))return false;
+  const anchor=new T.Vector3(figure.x,0,figure.z).applyMatrix4(camera.matrixWorldInverse);
+  const corner=new T.Vector3();
+  for(const dx of [-FIGURE_WIDTH/2,FIGURE_WIDTH/2])for(const dy of [0,FIGURE_HEIGHT]){
+    corner.set(anchor.x+dx,anchor.y+dy,anchor.z).applyMatrix4(camera.projectionMatrix);
+    if(!Number.isFinite(corner.x)||!Number.isFinite(corner.y)||!Number.isFinite(corner.z)||
+      Math.abs(corner.x)>1-margin||Math.abs(corner.y)>1-margin||corner.z< -1||corner.z>1)return false;
+  }
+  return true;
+}
 
 // Does a building stand between a point and the isometric camera? The view ray climbs .707 for each unit it travels
 // toward (+x, +z), so it is walked until it is higher than the lowest building art (9 units).
@@ -44,7 +61,7 @@ export function canStartFigure(S,here){
 
 export function createEncounter({ T, sc, story, frames, say, onBeat }) {
   const mat = new T.SpriteMaterial({ alphaTest: .5, transparent: false, fog: false });
-  const s = new T.Sprite(mat); s.scale.set(1.5, 2.65, 1); s.center.set(.5, 0); s.visible = false; sc.add(s);
+  const s = new T.Sprite(mat); s.scale.set(FIGURE_WIDTH, FIGURE_HEIGHT, 1); s.center.set(.5, 0); s.visible = false; sc.add(s);
   const f = { x: 0, z: 0, state: 'idle', t: 0, watch: 0, hits: 0, hurt: 0, cool: 0, swung: false, warned: 0 };
   const ground = document.createElement('canvas');
   ground.width = ground.height = 32;
