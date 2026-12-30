@@ -5,11 +5,13 @@ import {CITY_COLLAPSE} from '../city_underground.js';
 import { baseDoorPosition,isBaseInterior } from '../base_interiors_layout.js';
 // Chapter gates are for a player choosing a road, never for loading a saved area.
 // The physical section graph is a set of branches leading back to WNCORE.
-const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1,9:8};
+const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1,9:8,10:6,11:10};
 
 export function travelBlock(state, from, to, loading = false, sandbox = false) {
   if (sandbox || loading) return;
   const f = state.flags;
+  if (to===10 && from===6 && !f.cityCall) return 'I should get my report about the city back to HQ first.';
+  if ((to===10&&from!==6&&from!==11)||(to===11&&from!==10)) return 'I need to reach the slipway first.';
   if (from===3 && to===2 && !cliffRopeState(state,{map:3}).installed) return 'I need a rope to get down safely.';
   if (f.chapterOne && f.escaped && !f.cityCall && to !== RETURN_TOWARD_STATION[from] && to !== 0)
     return 'I need to send that report to HQ.';

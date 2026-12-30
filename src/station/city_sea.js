@@ -1,3 +1,4 @@
+import {WRONG_SKY,skyState} from './tide/sky.js';
 import { buildDistantShip } from './city_distant_ship.js';
 import { CITY_SEA_Y } from './aquatic_motion.js';
 import { ENV, setCloudDensityFn } from '../env/env.js';
@@ -108,6 +109,7 @@ uniform float uYaw;
 varying vec3 vDir;
 
 ${CLOUD_FIELD_GLSL}
+${WRONG_SKY}
 
 // The dome is already rotated by the map. Only the cloud sheet is world-space.
 vec2 skyUV(vec3 ray) {
@@ -641,6 +643,7 @@ void main() {
   float diffusion = exp(-distance(v,sDir) * 3.5) * dayK;
   c = mix(c, air + diffusion * vec3(0.12,0.087,0.044), uMistAir * (0.73 + 0.21 * lowAir) * (1.-mix(.46,.68,nightK)*uStormAir));
 
+  c=wrongSky(c,v);
   if (uShowHorizon > 0.5) {
     float az = atan(v.x, v.z);
     // Layered distant mountain silhouette (dark backlit ridge matching A Different Sky tone)
@@ -687,6 +690,7 @@ export function createSkyUniforms(T, extra = {}) {
     uWindDir: { value: new T.Vector2(1, 0) }, uWindSpeed: { value: 1 },
     uCloudOffset: { value: new T.Vector2() }, uOctaves: { value: 3 },
     uBands: { value: 24 }, uPixScale: { value: 2 }, uShowHorizon: { value: 0 },
+    uWrong:{value:new T.Vector4()},
     uEvent: { value: 0 }, uMoonTint: { value: new T.Vector3() },
     uSunTint: { value: new T.Vector3() }, uZenith: { value: new T.Vector3() },
     uHorizon: { value: new T.Vector3() },
@@ -707,6 +711,7 @@ export function createSkyUniforms(T, extra = {}) {
 
 export function syncSkyUniforms(u, tod, W, t, fog = null) {
   u.uT.value = t;
+  if(u.uWrong)u.uWrong.value.set(tod && tod===gameClock?skyState.mode:0,skyState.weight,skyState.t,skyState.reduced?1:0);
   if (fog && u.uFog) u.uFog.value.copy(fog);
   const rain = W ? (W.rain || 0) : 0;
   const cloud = W ? (W.cloud || 0) : 0;

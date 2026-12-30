@@ -534,9 +534,18 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };
   const end = { x: OX + roadX(Z_END+2), z: OZ + Z_END+2 };
+  // Flood gauge marks the slipway. The original road remains unobstructed.
+  const armX=roadX(-38)+3.85,armY=groundY(armX,-38);
+  for(let j=0;j<11;j++){
+    const strip=new T.Mesh(new T.BoxGeometry(.25,.23,.23),new T.MeshLambertMaterial({color:j%2?0x9b3324:0xcab999}));
+    strip.position.set(armX,armY+.115+j*.23,-38);grp.add(strip);
+  }
+  const signal=new T.Mesh(new T.BoxGeometry(.38,.27,.36),new T.MeshBasicMaterial({color:0xff9944}));
+  signal.position.set(armX,armY+2.62,-38);grp.add(signal);
   return {
+    tideReturn:{x:OX+roadX(-35),z:OZ-35},
     objects: [{ x: back.x, z: back.z, n: 'Back to WNCORE Station', t: 'f', to: 0 },
-      { x: end.x, z: end.z, n: 'Continue through the broken perimeter', t:'f', to:7 }],
+      { x: end.x, z: end.z, n: 'Continue through the broken perimeter', t:'f', to:7 },{x:OX+armX-1.8,z:OZ-38,t:'f',n:'Take the slipway to Low Water',to:10}],
     spawnEnd: {x:OX+roadX(Z_END+9),z:OZ+Z_END+9},
     spawn: { x: OX + roadX(Z_START - 8), z: OZ + Z_START - 8 },
     bounds: { x0: OX - 65, x1: OX + 24, z0: OZ + Z_END, z1: OZ + Z_START },

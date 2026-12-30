@@ -1,3 +1,6 @@
+import {isTide} from './tide/layout.js';
+import {advanceSky,selectSky} from './tide/sky.js';
+import {createTideAudio} from './tide/sound.js';
 import {SECRET_MAP,SECRET_PARENT,SECRET_ENTRY_RANGE,SECRET_DEFEATED,secretEdgeAllowed,secretResumePosition} from './secret_access.js';
 import {SECRET_SPECIMEN_POS} from './secret_reward.js';
 import {createSecretMusic} from './secret_music.js';
@@ -690,6 +693,23 @@ function audioStart(){if(AC)return;try{AC=new(window.AudioContext||window.webkit
 // sound effects live in sfx.js; these route them through the Effects bus under master gain
 const SND=createSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,amb:()=>aud.amb,music:()=>aud.music||aud.mg,radio:()=>aud.radio||aud.mg,live:()=>!muted&&st==1,quiet:()=>!muted});
 const{sfx,breathSfx}=SND;
+const tideSound=createTideAudio(()=>AC,()=>aud.sfx||aud.mg,()=>!muted&&st===1&&!document.hidden);
+const shores={};
+const tideApi={
+ flags:()=>G.story.S.flags,allowed:()=>!!G.story.S.flags.cityCall||G.inDeveloperSandbox(),
+ save:k=>{if(!G.story.S.flags[k]){G.story.flag(k);G.mark();}},
+ notify:text=>toast(text),fx:key=>tideSound.call(key),
+ hurt(){
+  const result=G.takeHit({damage:17});
+  if(result){SND.hitSfx(false,true);clearCombatActions();}
+  if(result==='down'){
+   const at=zone(MAP).spawn;
+   P.x=at.x;P.z=at.z;P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;
+   motion=approach=near=null;interactionFocus.clear();
+  }
+  return result;
+ }
+};
 const ambientScope=()=>`${MAP}:${IN}:${IN>=0?(BQ||''):''}`;
 const quietOnlyCues=new Set(['stranger','streetSteps','streetDoor','cornerLook','behind','receiverKnock','undergroundFall','mushroomReveal','cavePresence']);
 function ambientBeat(name){
@@ -719,7 +739,7 @@ const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
 const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx:wildlifeSfx}),null,null]; // [station, forest, city]
 // ---------- 7. UI ----------
 let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBASE=null,DEEPWOOD=null,SECRET_AREA=null,SECRET_RUNTIME=null,SECRET_REWARD=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
-const zone=m=>m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:m==8?DEEPWOOD:m===SECRET_MAP?SECRET_AREA:null,hill=()=>MAP==5?RR:MAP==6?EMB:MAP==8?DEEPWOOD:MAP===SECRET_MAP?SECRET_AREA:null;
+const zone=m=>isTide(m)?shores[m]:m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:m==8?DEEPWOOD:m===SECRET_MAP?SECRET_AREA:null,hill=()=>isTide(MAP)?shores[MAP]:MAP==5?RR:MAP==6?EMB:MAP==8?DEEPWOOD:MAP===SECRET_MAP?SECRET_AREA:null;
 const lowCamera=m=>(m>=3&&m<=6)||m===8;
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
 const interactionFocus=createInteractionFocus();
@@ -1298,7 +1318,7 @@ function pryCrate(q){
 }
 // Optional encounter uses the same committed melee pacing as open city combat, without enrolling its actor in the city enemy registry.
 function developerCombat(){return !!(G?.inDeveloperSandbox()&&IN<0&&ENEMIES.developerCount>0);}
-function normalCityCombat(){return developerCombat()||MAP===SECRET_MAP&&IN<0||isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
+function normalCityCombat(){return isTide(MAP)&&IN<0|| developerCombat()||MAP===SECRET_MAP&&IN<0||isOpenCityCombat({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit()});}
 function clearCombatActions(){strikeRefraction.clear();P.rollUntil=P.swingUntil=-99;Object.assign(MELEE,{phase:'idle',phaseT:0,chargeT:0,rollBufferT:0,hitFired:false});MELEE.hitSet.clear();clearRollStrike(MELEE);}
 function startReleasedSwing(rel){
  if(!rel||isFainted())return;
@@ -1341,6 +1361,7 @@ function act(approached=false){if(st!=1||busy||G.open||approach||isFainted()||op
 // A stable scene capability, not transient stamina/cooldown/readiness.
 const sceneAllowsRoll=()=>developerCombat()||canRollInScene({map:MAP,indoors:IN>=0,cityAllowed:!!G?.enemiesAllowed(),pursuit:!!G?.pursuit(),rope:!!(MAP===3&&CLIFF?.climb)});
 function tryRoll(){
+ if(shores[MAP]?.hunt.held)return false;
  if(isFainted()||isPlayerStaggered(P,clock))return false;
  if(st!=1||open||G?.open||busy||!sceneAllowsRoll())return false;
  const cfg=syncMeleeProfile();
@@ -1653,7 +1674,7 @@ function route(id){
  if(MAP==0){const ridge=w.map===2||w.map===3,embankment=w.map===6||w.map===7,gate=ridge?CG:embankment?OB.find(q=>q.to===6):TH;const point=stationNavPoint(gate,ridge?'UNMARKED ROAD':embankment?'EMBANKMENT ROAD':'SILVAN ENTRANCE',false);return point?{...point,final:false}:null;}
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const forest=w.map==1||w.map==5||w.map==8,q=FIELD.objects[forest?1:0];return via(q.x,q.z,forest?'FOREST TRAIL':'BACK TO STATION')}
- if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP==8?'BACK TO SILVAN':MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
+ if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP===11?'BACK TO LOW WATER':MAP===10?'BACK TO EMBANKMENT':MAP==8?'BACK TO SILVAN':MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
 function markAt(t){
@@ -1722,7 +1743,9 @@ const SEC=[
  {name:'THE EMBANKMENT',sub:'Open country',walk:'Walking out to the dike…',card:'THE EMBANKMENT<small>one tree, still standing</small>'},
  {name:'UNMARKED COMPOUND',sub:'Beyond the embankment',walk:'Through the old perimeter…',card:'UNMARKED COMPOUND<small>the yard has gone quiet</small>'},
  {name:'DEEPWOOD',sub:'A hidden trail beyond Silvan',walk:'Following the old trail…',card:'DEEPWOOD<small>nothing on the map</small>'},
- {name:'…',sub:'',walk:'Following the passage…',card:''}];
+ {name:'…',sub:'',walk:'Following the passage…',card:''},
+ {name:'LOW WATER',sub:'Disused ferry approach',walk:'Down the slipway…',card:'LOW WATER<small>the second sunset</small>'},
+ {name:'THE LISTENING FIELD',sub:'North of the ferry',walk:'Following the cable…',card:'THE LISTENING FIELD<small>two receivers · one room</small>'}];
 // Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
 // leaving a map stashes its entries here (sprites hidden, station lamps dimmed) and arriving restores or starts them.
 const WORLD={},ARR={SPR,LT,sol,circ};
@@ -1734,7 +1757,7 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
  const developer=opts.developer===true&&G?.inDeveloperSandbox()===true;
  if(MAP===7&&IN>=0){toast('Step outside first.');return;}
  if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to)||(!developer&&!secretEdgeAllowed(MAP,to,P,DEEPWOOD?.secretEntrance,{restoring})))return;
- crouchDodge.cancel();ENEMIES.clearDeveloper?.();ambientRelease();busy=true;closeP();const from=MAP,S=SEC[to],ropeUp=!developer&&from==2&&to==3;
+ crouchDodge.cancel();ENEMIES.clearDeveloper?.();ambientRelease();busy=true;closeP();tideSound.clear();const from=MAP,S=SEC[to],ropeUp=!developer&&from==2&&to==3;
  playtest.report('info','travel-start','World section transition started.',from<=8&&to<=8?{from,to}:{});
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
  await sleep(550);
@@ -1750,6 +1773,14 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
   else if(to==8&&!DEEPWOOD){const mod=await import('./deepwood.js');DEEPWOOD=await mod.buildDeepwood({T,sc,IM,ren,sfx:wildlifeSfx},(p,m)=>LD.set(p,m))}
+  else if(isTide(to)&&!shores[to]){
+   LD.set(.35,'Following a buried line…');
+   const mod=await import('./tide/shore.js');
+   void tideSound.prepare('choir');
+   void tideSound.prepare(to===10?'tide':'field');
+   shores[to]=await mod.buildShore({T,sc,IM,META,id:to,api:tideApi});
+   LD.set(1,'Signal found');
+  }
   else if(to===SECRET_MAP&&!SECRET_AREA){
    const [{buildSecretArea},{createSecretRuntime},{createSecretSpecimen}]=await Promise.all([import('./secret_arena.js'),import('./secret_runtime.js'),import('./secret_reward.js')]);
    const area=await buildSecretArea({T,sc,IM,ren,sfx:wildlifeSfx},(p,m)=>LD.set(.9*p,m));
@@ -1769,12 +1800,13 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
   }
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
   MAP=to;P.vx=P.vz=0;near=null;interactionFocus.clear();clearCombatActions();clearPlayerStagger(P);pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
+  for(const area of Object.values(shores))area.setVisible(to===area.id);
   FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);DEEPWOOD&&DEEPWOOD.setVisible(to==8);SECRET_AREA&&SECRET_AREA.setVisible(to===SECRET_MAP);SECRET_RUNTIME?.setVisible(to===SECRET_MAP);SECRET_REWARD?.setVisible(false);if(to!==SECRET_MAP&&from===SECRET_MAP){aud.secretMusic?.stop();SECRET_RUNTIME?.reset({defeated:!!G.story.S.flags[SECRET_DEFEATED]});}CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
   const Z=zone(to),far=!developer&&entersFarSide(from,to);
-  if(Z){const at=!developer&&to===1&&from===8?(FST.deepwoodReturn||Z.spawn):!developer&&to===SECRET_PARENT&&from===SECRET_MAP?(DEEPWOOD.secretReturn||Z.spawn):far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z);if(to===SECRET_MAP){aud.score?.stop();scoutRun=null;if(developer){delete G.story.S.flags[SECRET_DEFEATED];delete G.story.S.flags[SECRET_SPECIMEN_POS];}SECRET_RUNTIME?.reset({defeated:developer?false:!!G.story.S.flags[SECRET_DEFEATED]});SECRET_RUNTIME?.setVisible(true);SECRET_REWARD?.place(G.story.S.flags[SECRET_SPECIMEN_POS]);}if(from===SECRET_MAP&&to===SECRET_PARENT)Z.col(P,.4);}else if(developer){P.x=EX.x;P.z=EX.z;col(P,.4);}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
+  if(Z){const at=!developer&&from===10&&to===6?EMB.tideReturn:!developer&&from===11&&to===10?Z.spawnEnd:!developer&&to===1&&from===8?(FST.deepwoodReturn||Z.spawn):!developer&&to===SECRET_PARENT&&from===SECRET_MAP?(DEEPWOOD.secretReturn||Z.spawn):far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z);if(to===SECRET_MAP){aud.score?.stop();scoutRun=null;if(developer){delete G.story.S.flags[SECRET_DEFEATED];delete G.story.S.flags[SECRET_SPECIMEN_POS];}SECRET_RUNTIME?.reset({defeated:developer?false:!!G.story.S.flags[SECRET_DEFEATED]});SECRET_RUNTIME?.setVisible(true);SECRET_REWARD?.place(G.story.S.flags[SECRET_SPECIMEN_POS]);}if(from===SECRET_MAP&&to===SECRET_PARENT)Z.col(P,.4);}else if(developer){P.x=EX.x;P.z=EX.z;col(P,.4);}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
   if(ropeUp){CLIFF.setRope({...G.cliffRopeState(),installed:true});P.x=CLIFF.rope.x;P.z=CLIFF.rope.z;CLIFF.grabBottom()}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
-  cp.x=P.x-BIAS;cp.z=P.z-BIAS;secretShot=null;syncMeleeProfile();if(to===SECRET_MAP){camAz=SECRET_CAMERA_YAW;inKeys='';inAz=camAz;}view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
+  cp.x=P.x-BIAS;cp.z=P.z-BIAS;secretShot=null;syncMeleeProfile();if(to===SECRET_MAP){camAz=SECRET_CAMERA_YAW;inKeys='';inAz=camAz;}if(isTide(to)){camAz=inAz=AZ0;inKeys='';P.hx=0;P.hz=-1;P.dr=1;}view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
   if(to===3)CLIFF.setRope({...G.cliffRopeState(),...(ropeUp?{installed:true}:{})});
   G.arrived(from,to);
   if(verifyRidgeFootAccess(G.story,{from,to,walkedExit:walkedRidgeExit===true,dev:G.inDeveloperSandbox()}))G.mark();
@@ -2034,7 +2066,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
  P.vx=motor.vx;P.vz=motor.vz;const v0=Math.hypot(P.vx,P.vz);
  // Integrate exact velocity over each simulation segment, then collide in
  // short realized-displacement slices so roll end cannot cut corners.
- for(const m of motor.slices){
+ for(const m of (shores[MAP]?.hunt.held?[]:motor.slices)){
   if(caveCamera&&IN===9)moveCavePlayer(P,m.dx,m.dz,IX,IZ,.4);
   // Every ordinary interior shares the bounded swept solver. Keep the cave
   // height/path solver above; never change its special movement geometry.
@@ -2114,6 +2146,7 @@ function anim(dt,t){
  TOD.update(simDt,WX);
  const newHour=TOD.day*24+TOD.hour;
  survivalClock(newHour-oldHour,Math.floor(newHour)!==Math.floor(oldHour));
+ advanceSky(simDt,outd?selectSky(MAP,Zw):0,calm||!setCfg.fxSway);
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg,localShelter:MAP===1&&outd&&FST?.campAt(P.x,P.z)?CAMP_SHELTER:null});
  updateGroundAir(T,simDt,ENV,MAP);
  steps.update(st===1?dt:0,MAP,IN);
@@ -2122,7 +2155,7 @@ function anim(dt,t){
  if(outd){const Z=zone(MAP),base=look?look.fogHex:(Z?Z.fog:FOG),fd=look?look.fogD:(Z?Z.fogD:FOGD0),w=WX.fogW;
   // Deepwood uses authored display-valued pixel assets in the existing linear output target.
   // Decode fog consistently with its local sky and surface lighting, not as a dark overlay.
-  if(MAP===8||MAP===SECRET_MAP)wxc.setHex(base,T.LinearSRGBColorSpace);else {wxc.set(base);restoreDayDisplayHex(wxc,base,naturalDayFromEnv(ENV,WX));}
+  if(MAP===8||MAP===SECRET_MAP||isTide(MAP))wxc.setHex(base,T.LinearSRGBColorSpace);else {wxc.set(base);restoreDayDisplayHex(wxc,base,naturalDayFromEnv(ENV,WX));}
   const ft=look?look.fogT:WX.fogT;
   wxc.r+=(ft[0]-wxc.r)*w+WX.flash*.07;wxc.g+=(ft[1]-wxc.g)*w+WX.flash*.085;wxc.b+=(ft[2]-wxc.b)*w+WX.flash*.11;
   sc.fog.color.copy(wxc);sc.background.copy(wxc);sc.fog.density=fd*WX.fogM;}
@@ -2153,6 +2186,10 @@ function anim(dt,t){
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
  INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
  if(MAP===SECRET_MAP&&SECRET_AREA&&outd)SECRET_AREA.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,sway:!calm&&setCfg.fxSway,player:P,dt,camera:cam,storm:ENV.wx.storm,climate:moisture.state(SECRET_MAP)?.climate});
+ tideSound.listen(outd&&!busy?MAP:0,!!Zw?.hunt?.active);
+ if(isTide(MAP)&&outd)Zw.update(t,cam.position,WX,TOD,sc.fog.color,P,
+   busy||open||G.open||CINE||isFainted()||document.hidden?0:simDt,
+   Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock),setCfg.qShadows);
  if(MAP===8&&DEEPWOOD&&outd)DEEPWOOD.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,sway:!calm&&setCfg.fxSway,player:P,pals:livePals,dt,story:G?.story.S,camera:cam,storm:ENV.wx.storm,climate:moisture.state(8)?.climate});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
@@ -2168,7 +2205,7 @@ function anim(dt,t){
  PUD.update(WX,0,rt.width,rt.height,reflActive,TOD,sc.fog.color);
  LGT.update(t,dt,{vis:outd&&MAP==0,WX,tod:TOD,env:ENV,envManaged:true,bOn:on,shadows:setCfg.qShadows,halos:setCfg.qHalos,ground:MAP==1&&FST&&FST.ground?FST.ground:MAP>1?zone(MAP).ground:ground,outer:MAP==0?OUTER:null});psh.material.opacity=outd?.82*LGT.shade:.88;
  const wxGlow=1+.08*WX.scatter+.05*WX.cloud;for(const g of GL){if(g.s===bs.beacon)continue;g.s.visible=setCfg.qHalos&&lampK>.03;g.s.material.opacity=Math.min(.46,g.I*.55*wxGlow*lampK*(.88+.12*Math.sin(t*3+g.ph)+(Math.random()<.01?-.25:0)))}
- if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambDuck.encounter=MAP===SECRET_MAP&&!!SECRET_RUNTIME?.active;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.cave=IN===9&&BQ===CITY_UNDERGROUND_ID;_ambCtx.caveRightX=cam.matrixWorld.elements[0];_ambCtx.caveRightZ=cam.matrixWorld.elements[2];_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
+ if(aud.env){_ambDuck.radio=!!G?.radio?.isOpen;_ambDuck.broadcast=open=='b';_ambDuck.story=open=='s';_ambDuck.cine=!!CINE;_ambDuck.encounter=isTide(MAP)?shores[MAP].hunt.active:MAP===SECRET_MAP&&!!SECRET_RUNTIME?.active;_ambCtx.map=MAP;_ambCtx.player=P;_ambCtx.surface=surface();_ambCtx.air=Zw&&Zw.air;_ambCtx.riverDist=MAP==1&&FST?FST.riverDist(P.x,P.z):999;_ambCtx.cityUrban=MAP==2&&CITY?CITY.urban:0;_ambCtx.mastDist=dm;_ambCtx.muted=muted;_ambCtx.cave=IN===9&&BQ===CITY_UNDERGROUND_ID;_ambCtx.caveRightX=cam.matrixWorld.elements[0];_ambCtx.caveRightZ=cam.matrixWorld.elements[2];_ambCtx.withdrawalScope=ambientScope();_ambCtx.withdrawalBlocked=(!!G?.ui?.screen&&G.ui.screen!=='inspect')||document.hidden;_ambCtx.burst=burstU>0;aud.env.update(dt,t,_ambCtx)}
  const mv=Math.hypot(P.vx,P.vz),run=!!P.sprinting&&mv>.5,runAllowed=!isPlayerStaggered(P,clock)&&(!normalCityCombat()||MELEE.phase==='idle')&&P.rollUntil<=clock;
  let action=null;
  if(P.rollUntil>clock&&PSPR.has('rolling'))action={an:'rolling',fr:Math.min(7,Math.floor((clock-P.rollStart)/Math.max(.01,P.rollUntil-P.rollStart)*8))};
@@ -2417,7 +2454,7 @@ function anim(dt,t){
   if(normalCityCombat())SND.swingSfx(mev.enterActive.hasCrowbar);
   const attackP=normalCityCombat()?{...P,hx:P.swingDx,hz:P.swingDz}:P;
   const attack={P:attackP,injured:G.story.S.vit.wound === "Injured arm",hasCrowbar:mev.enterActive.hasCrowbar,weaponId:mev.enterActive.weaponId,elev:shuElev,tier:mev.enterActive.tier,spec:mev.enterActive.spec,hitSet:mev.enterActive.hitSet,nowSec:clock};
-  const res=MAP===SECRET_MAP?SECRET_RUNTIME?.onPlayerSwing(attack):ENEMIES.onPlayerSwing(attack);
+  const res=isTide(MAP)?shores[MAP].hunt.swing(attack):MAP===SECRET_MAP?SECRET_RUNTIME?.onPlayerSwing(attack):ENEMIES.onPlayerSwing(attack);
   if(res&&res.hit){proficiency.hit();impact.strike(cam,res.point.x,res.point.y,res.point.z,res.shake*4,res.hitStop);}
  }
  if(mev.bufferedRoll)tryRoll();
@@ -2670,7 +2707,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  skylineSight:()=>MAP===3&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CLIFF?.skylineSight(P,cam,TOD)??null:null,
  cityStreetLightObservation:()=>MAP===2&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CITY?.streetLightObservation(P,cam,TOD,WX)??null:null,
  state:()=>({started:st==1,stamina:MELEE.stamina,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,worldDialogue:['lines','commands','handling'].includes(open),swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
- exitDanger:()=>MAP===SECRET_MAP?!!SECRET_RUNTIME?.active&&!SECRET_RUNTIME.state?.defeated:MAP===2&&IN<0&&ENEMIES.actors.some(a=>isPlayerExitDanger(a,P)),
+ exitDanger:()=>isTide(MAP)?shores[MAP].hunt.active:MAP===SECRET_MAP?!!SECRET_RUNTIME?.active&&!SECRET_RUNTIME.state?.defeated:MAP===2&&IN<0&&ENEMIES.actors.some(a=>isPlayerExitDanger(a,P)),
  contactReviewSafe:()=>st===1&&IN>=0&&!caveCamera&&!busy&&!CINE&&!isFainted()&&!G.pursuit()&&!P.resting&&!motion&&!approach&&!isPlayerStaggered(P,clock)&&MELEE.phase==='idle'&&!(P.rollUntil>clock||P.swingUntil>clock)&&(MAP===0||MAP===2&&isCityInterior(BQ)||MAP===5&&BQ==='rain_cabin'||MAP===7&&isBaseInterior(BQ)),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,cancelCrouchDodge:()=>crouchDodge.cancel(),dodgeTap:tryRoll,
  exteriorPos:()=>chartExteriorAnchor({map:MAP,room:IN,building:BQ,
@@ -2720,7 +2757,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  photographRecord,
  dogDistance:(x=P.x,z=P.z)=>BIMO ? Math.hypot(x-BIMO.state.x,z-BIMO.state.z) : Infinity,
  cityOrigin:()=>CITY?CITY.origin:null,animalNear:()=>{const c=IN<0&&CRIT[MAP]?.list;if(!c)return null;let k=null,b=Infinity;for(const a of c){if(!['bird','squirrel','frog','fox','hare'].includes(a.kind)||a.gone||!a.s.visible)continue;const d=dsq(a.x-P.x,a.z-P.z),range=a.kind==='fox'||a.kind==='hare'?9:7,score=d+(G.story.S.notes.some(n=>n.id==='animal-'+a.kind)?20:0);if(d<range&&score<b){b=score;k=a.kind}}return k},boxes:sol,
- audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(muted)ambientRelease();if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1;VOL_BUS.music=bus.music??.65}
+ audio:(vol,mute,bus)=>{VOL=.9*vol;muted=mute;if(muted){ambientRelease();tideSound.clear();}if(bus){VOL_BUS.amb=bus.amb??1;VOL_BUS.radio=bus.radio??1;VOL_BUS.sfx=bus.sfx??1;VOL_BUS.music=bus.music??.65}
   const now=AC?AC.currentTime:0;
   if(aud.mg)aud.mg.gain.setTargetAtTime(muted?0:VOL,now,.03);
   if(aud.amb)aud.amb.gain.setTargetAtTime(VOL_BUS.amb,now,.03);
@@ -2765,6 +2802,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
    P.x=restored.x;P.z=restored.z;P.vx=P.vz=0;cp.x=indoor?IX-ICX:P.x-BIAS;cp.z=indoor?IZ-ICZ:P.z-BIAS;
    return restored.relocated?{relocated:true,message:plan.message||(plan.label?'Loaded in '+plan.label+' at a safe position.':'Loaded at a safe station position.')}:true;
   }
+  if(isTide(MAP)&&q.map===MAP){shores[MAP].reset();tideSound.clear()}
   const pos=q.map===SECRET_MAP&&MAP===SECRET_MAP?secretResumePosition(q,!!save.flags?.[SECRET_DEFEATED]):savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
   if(pos===undefined)return false; // keep the valid fallback map's coordinates
  const restoreOrdinaryRoom=()=>{
@@ -2776,7 +2814,8 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);await waitDeveloperTransition();if(IN===9&&BQ===cr.id)return restoreOrdinaryRoom();}
  const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=P.x-ICX;cp.z=P.z-ICZ;return true;}}
  const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);await waitDeveloperTransition();if(IN===9&&BQ===br.id)return restoreOrdinaryRoom();}
-  if(pos){P.x=pos.x;P.z=pos.z;if(MAP===0&&IN<0&&relayPower?.contains(P))moveStationPlayer(P,0,0,.4,sol,circ,-BOUND,BOUND,-BOUND,BOUND);if(MAP===7&&EXBASE&&IN<0)EXBASE.movePlayer(P,0,0,.4,sol,circ);if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
+  if(pos){if(isTide(MAP))shores[MAP].resume(pos);
+  P.x=pos.x;P.z=pos.z;if(MAP===0&&IN<0&&relayPower?.contains(P))moveStationPlayer(P,0,0,.4,sol,circ,-BOUND,BOUND,-BOUND,BOUND);if(MAP===7&&EXBASE&&IN<0)EXBASE.movePlayer(P,0,0,.4,sol,circ);if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);
 // Desktop text can adapt around the Drifter. Touch interaction buttons use
@@ -2823,7 +2862,7 @@ function placePr(){
  prPosition=pos;el.style.left=pos.x+'px';el.style.bottom=(H-pos.y-h/2)+'px';
 }
 let FT=16,tabPaused=false;
-document.addEventListener('visibilitychange',()=>{syncSecretMusic();if(document.hidden){crouchDodge.cancel();dodgeButton?.cancel();ambientRelease();if(MAP===SECRET_MAP)sfx.stopSecret?.();}if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
+document.addEventListener('visibilitychange',()=>{syncSecretMusic();if(document.hidden){tideSound.clear();crouchDodge.cancel();dodgeButton?.cancel();ambientRelease();if(MAP===SECRET_MAP)sfx.stopSecret?.();}if(setCfg.pauseBlur&&document.hidden){tabPaused=true;for(const k in K)K[k]=0}else{tabPaused=false;last=performance.now()}});
 const _reflCC=new T.Color();
 function livePuddles(){
  if(puddleMirrorFailed||IN>=0||view>0||CINE?.firstPerson()||!setCfg.qShadows)return false;

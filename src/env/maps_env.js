@@ -419,6 +419,22 @@ export const MAP_ENV = {
     roofZones:[{box:{x0:6924,x1:7054,z0:6790,z1:7024},kind:'canopy',factor:.47},{box:{x0:7054,x1:7082,z0:6900,z1:7024},kind:'canopy',factor:.4}],
     interiors:[],water:{level:.35,reflect:true},rainFloor:0,groundWet:.45,fogBase:.005,ambienceBed:'forest'
   },
+  10: {
+    id:10,name:'Low Water',skyYaw:Math.PI,camera:'iso',biome:'coast',
+    bounds:{x0:8960,x1:9040,z0:8949,z1:9051},
+    environment:{humidity:.88,canopy:.09,windExposure:1,drainage:.46},
+    debris:{kinds:['leaf','twig'],tint:[[.25,.3,.22],[.34,.29,.2]],density:.24},
+    windShelter:[],roofZones:[],interiors:[],water:{level:-.33,reflect:false},
+    rainFloor:0,groundWet:.57,fogBase:.011,ambienceBed:'coast'
+  },
+  11: {
+    id:11,name:'The Listening Field',skyYaw:Math.PI,camera:'iso',biome:'forest',
+    bounds:{x0:9960,x1:10040,z0:9949,z1:10051},
+    environment:{humidity:.75,canopy:.36,windExposure:.72,drainage:.57},
+    debris:{kinds:['leaf','spore'],tint:[[.31,.34,.19],[.68,.57,.44]],density:.57},
+    windShelter:[],roofZones:[],interiors:[],water:{level:-.33,reflect:false},
+    rainFloor:0,groundWet:.32,fogBase:.014,ambienceBed:'forest'
+  },
   [SECRET_MAP]: {
     id:SECRET_MAP,name:'Uncharted',skyYaw:0,camera:'iso',biome:'forest',
     bounds:{...SECRET_BOUNDS},

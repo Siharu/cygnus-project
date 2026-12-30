@@ -74,7 +74,7 @@ export function createGame(api) {
   // something the Drifter can note with a key press is in view (spec 3.1); `pending` is open for a short while, then the chance passes
   let pending = null, animalT = 0; const seenAt = {};
   let figureChoiceDeferred=0;
-  const locOf = a => a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
+  const locOf = a => a.map===10?'Low Water':a.map===11?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
   const dayNow = () => isDayHour(api.tod?.save ? api.tod.save().hour : S().time?.hour);
   const obsedia = createObsedia();
   const fishing = createFishing();
@@ -231,7 +231,7 @@ export function createGame(api) {
       return ui.screen==='thinkthunk';
     },
 
-    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8]) { const b = api.bounds(m) || explorationBounds(S(),m); if (b) bounds[m] = b; else delete bounds[m]; } const a = A(); if(begun&&!introEnd&&!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&!resumeRelocationActive(resumeRelocation,a)&&recordExploration(S(),a,api.bounds(a.map)))dirty=true; map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = a.map===SECRET_MAP?null:game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]) { const b = api.bounds(m) || explorationBounds(S(),m); if (b) bounds[m] = b; else delete bounds[m]; } const a = A(); if(begun&&!introEnd&&!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&!resumeRelocationActive(resumeRelocation,a)&&recordExploration(S(),a,api.bounds(a.map)))dirty=true; map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = a.map===SECRET_MAP?null:game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
     setCrouch(value) { sneak=!!value; },
     cancelCrouchDodge() { api.cancelCrouchDodge?.(); },
     dodgeTap() { return api.dodgeTap?.() || false; },
@@ -767,6 +767,9 @@ export function createGame(api) {
       if (loading||game.inDeveloperSandbox()) return; // restoring or sandbox jump is not a new visit
       const photoKey = to >= 3 ? MAP_PHOTO_KEY[to] : null;
       if (photoKey && !S().photos?.[photoKey]) queueFieldPhoto(photoKey, { style: 'polaroid', delayMs: 1200 });
+      if(to===10||to===11||from===10||from===11){
+        dirty=true;return;
+      }
       if(to===SECRET_MAP){if(scouting&&!scouting.intro)scouting=null;story.flag(SECRET_VISITED);dirty=true;return;}
       if(from===SECRET_MAP){dirty=true;return;}
       if(to===8){story.flag('deepwoodVisited');dirty=true;return;}
