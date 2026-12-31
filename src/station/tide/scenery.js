@@ -5,7 +5,7 @@ import {distantShipGeometry} from '../city_distant_ship.js'
 const {cos,sin,min,max,abs}=Math
 export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  const batches={},rot=isoRotation(T),shadows=[],flares=[],mats=[],eye=new T.Vector3(1,1,1).normalize()
- const salt=L.id===10,focus=new T.Vector2()
+ const salt=L.id===12,focus=new T.Vector2()
  function item(key,x,z,h,c=.03,ax=.5,b=1,y=0,mirror=false){
   const im=IM[key]
   if(!im||im.width<2)return

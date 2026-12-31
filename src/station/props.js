@@ -22,7 +22,7 @@ export const PROPS = [
   [ // 2 briefing office (front edges of briefing_table, clear of the examine point)
     { id: 'sandwich',         x: -1.6, z: 0.85,  y: 0.95, food: .45, n: 'packaged sandwich', msg: 'Sealed sandwich. The date on the label has faded.' },
     { id: 'juice_carton',     x: 2.2,  z: 0.85,  y: 0.95, water: .4, food: .05, n: 'juice carton', msg: 'Apple. Cold from the cellar air up here.' },
-    { id: 'milk_carton',      x: -3.2, z: -4.2,  y: 0,    water: .2, food: .2, n: 'milk carton', msg: 'Shelf-stable milk. The carton is intact.' },
+    { id: 'milk_carton',      x: 1.76, z: 1.34, y: 0.95, legacyPickup: [-3.2,-4.2], water: .2, food: .2, n: 'milk carton', msg: 'Shelf-stable milk. The carton is intact.' },
     { id: 'chips_packet',     x: -4.0, z: 3.0,   y: 0,    food: .2, n: 'chips packet', msg: 'An intact packet, mostly crumbs and salt.' },
   ],
 ];

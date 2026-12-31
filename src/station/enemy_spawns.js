@@ -245,6 +245,8 @@ export const MAP_ENEMIES = {
   4: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
   5: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
   6: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
+  // Map 10: Secluded Overgrown Village — zero enemies.
+  10: { safeZones: [], requiresCityVisit: true, maxActive: MAX_ACTIVE_PER_MAP, entries: [] },
 };
 
 // Hard rule (Siharu, 2026-12-16): no enemies appear on any non-city map until the player has visited the city (map 2).

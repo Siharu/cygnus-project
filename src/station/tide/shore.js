@@ -10,9 +10,9 @@ import {skyState} from './sky.js'
 function random(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
 const {sin}=Math
 export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanvas}){
- const L=layout(id),{O}=L,group=new T.Group(),rng=random(id*101)
+ const L=layout(id),{O}=L,group=new T.Group(),rng=random((id-2)*101)
  L.look={amb:[0,0,0],fogT:[0,0,0]}
- const salt=id===10,images={...IM}
+ const salt=id===12,images={...IM}
  group.position.set(O,0,O);group.visible=false
  if(!read){
   const loader=new T.TextureLoader()
@@ -30,8 +30,8 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
  const motes=new T.BufferGeometry();motes.setAttribute('position',new T.BufferAttribute(dust,3))
  const specks=new T.Points(motes,new T.PointsMaterial({size:.064,color:salt?0x99cadd:0xffc591,transparent:true,opacity:.71,depthWrite:false}))
  group.add(specks)
- const objects=[{x:O,z:O+48,n:salt?'Back to the Embankment':'Back to Low Water',t:'f',to:salt?6:10}]
- if(salt)objects.push({x:O,z:O-48,n:'Follow the cable to the Listening Field',t:'f',to:11})
+ const objects=[{x:O,z:O+48,n:salt?'Back to the Embankment':'Back to Low Water',t:'f',to:salt?6:12}]
+ if(salt)objects.push({x:O,z:O-48,n:'Follow the cable to the Listening Field',t:'f',to:13})
  for(const [x,z,n,line,key] of L.nodes)objects.push({x:x+O,z:z+O,n,t:'x',fn(){
   api.save(key);api.fx(0)
   const synced=!salt&&api.flags().tideWest&&api.flags().tideEast

@@ -15,13 +15,13 @@ async function read(name){
  return name.endsWith('.bin')?b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength):JSON.parse(b)
 }
 const noop=()=>{}
-for(const id of [10,11])test('Route, journal, combat, restore '+id,async()=>{
+for(const id of [12,13])test('Route, journal, combat, restore '+id,async()=>{
  const S=fresh(),f=S.flags,sc=new T.Scene()
  f.cityCall=true
  const api={flags:()=>f,save:k=>f[k]=true,allowed:()=>true,notify:noop,fx:noop,hurt:()=>true}
  const A=await buildShore({T,sc,api,IM:{},id,read,portrait:{width:512,height:96}})
  A.setVisible(true)
- if(id===11){
+ if(id===13){
   const at={x:A.O,z:A.O-25}
   A.hunt.update(at,.1,false);assert.equal(A.hunt.active,false)
   f.tideEast=true;A.hunt.update(at,.1,false);assert.equal(A.hunt.active,false)
@@ -57,9 +57,9 @@ for(const id of [10,11])test('Route, journal, combat, restore '+id,async()=>{
  A.reset();assert.ok(A.hunt.list.every(h=>h.s.phase==='gone'))
 })
 test('City report unlock and return routes',()=>{
- const S=fresh();assert.ok(travelBlock(S,6,10));S.flags.cityCall=true
- for(const [a,b] of [[6,10],[10,11],[11,10],[10,6]])assert.equal(travelBlock(S,a,b),undefined)
- assert.ok(travelBlock(S,0,11));assert.equal(travelBlock(S,0,11,true),undefined)
+ const S=fresh();assert.ok(travelBlock(S,6,12));S.flags.cityCall=true
+ for(const [a,b] of [[6,12],[12,13],[13,12],[12,6]])assert.equal(travelBlock(S,a,b),undefined)
+ assert.ok(travelBlock(S,0,13));assert.equal(travelBlock(S,0,13,true),undefined)
 })
 test('Warning bands, roll, grab, escape, defeat',()=>{
  const h={at:{x:0,y:0},ring:true,r:2.13}
@@ -76,7 +76,7 @@ test('Warning bands, roll, grab, escape, defeat',()=>{
 })
 test('Sky returns and reset',()=>{
  for(const map of [0,1,2,3,4,5,6,7,8,9])assert.equal(selectSky(map,{skyMode:2}),0)
- for(const map of [10,11])assert.equal(selectSky(map,{skyMode:2}),2)
+ for(const map of [12,13])assert.equal(selectSky(map,{skyMode:2}),2)
  for(let k=1;k<=9;k++){for(let j=0;j<200;j++)advanceSky(.016,k);assert.equal(skyState.mode,k);assert.equal(skyState.weight,1)}
  advanceSky(.01,0);assert.equal(skyState.mode,0)
 })
@@ -95,8 +95,8 @@ test('Mix pauses on map exit and does not restart the bed every frame',async()=>
  const ac={currentTime:3,decodeAudioData:async()=>({}),createBufferSource:()=>({connect:noop,playbackRate:{},start:(...a)=>plays.push(a),stop:t=>stops.push(t)}),createGain:()=>({connect:noop,gain:{setValueAtTime:noop,linearRampToValueAtTime:noop,cancelScheduledValues:noop,setTargetAtTime:noop}})}
  const sound=createTideAudio(()=>ac,()=>({}),()=>true,async()=>({ok:true,arrayBuffer:noop}))
  await Promise.all(['tide','field'].map(k=>sound.prepare(k)))
- sound.listen(10);sound.listen(10);sound.listen(10,true);assert.equal(plays.length,1)
- sound.listen(11);assert.equal(plays.length,2);assert.equal(stops.length,1)
+ sound.listen(12);sound.listen(12);sound.listen(12,true);assert.equal(plays.length,1)
+ sound.listen(13);assert.equal(plays.length,2);assert.equal(stops.length,1)
  sound.listen(0);assert.equal(stops.length,2)
 })
 
@@ -120,7 +120,7 @@ test('Isometric view, movement and B8 cells agree in every direction',()=>{
 test('Chapter 1 gate holds for both receiver orders, stale flags, rolls and arena saves',async()=>{
  const flags={tideWitness:true,cityCall:true},messages=[]
  const api={flags:()=>flags,save:k=>flags[k]=true,allowed:()=>true,notify:v=>messages.push(v),fx:noop,hurt:noop}
- const A=await buildShore({T,sc:new T.Scene(),api,IM:{},id:11,read:async name=>assert.fail('Blocked rig '+name)})
+ const A=await buildShore({T,sc:new T.Scene(),api,IM:{},id:13,read:async name=>assert.fail('Blocked rig '+name)})
  const O=A.O
  assert.equal(A.locked,true)
  assert.equal(A.objects.some(o=>o.n.includes('final entry')),false)
@@ -151,7 +151,7 @@ test('Chapter 1 gate holds for both receiver orders, stale flags, rolls and aren
 })
 test('Water uses the local shoreline, actual precipitation and wind independently of camera',async()=>{
  const api={flags:()=>({}),save:noop,allowed:()=>false,notify:noop,fx:noop,hurt:noop}
- const A=await buildShore({T,sc:new T.Scene(),api,IM:{},id:10,read})
+ const A=await buildShore({T,sc:new T.Scene(),api,IM:{},id:12,read})
  const sea=A.water,depth=sea.geometry.getAttribute('blend')
  assert.equal(depth.count,A.ground.geometry.attributes.position.count)
  const u=sea.material.uniforms
@@ -174,7 +174,7 @@ test('Water uses the local shoreline, actual precipitation and wind independentl
 import {createDayNight} from '../src/station/day_night.js'
 import {shoreUniforms,syncShoreLight,projectScenery} from '../src/station/tide/lighting.js'
 test('World light, moon phase, storm, lamp controls and shadow settings',()=>{
- const tod=createDayNight({T,search:''}),L=layout(10),cam=new T.Vector3(L.O+22,22,L.O+22)
+ const tod=createDayNight({T,search:''}),L=layout(12),cam=new T.Vector3(L.O+22,22,L.O+22)
  const u=shoreUniforms(T);u.shade={value:new T.Color()}
  function lightAt(h,w={},shadows=true){
   tod.setHour(h);tod.update(0,w);syncShoreLight(u,tod,w,cam,L,shadows)
@@ -224,7 +224,7 @@ test('Tree and building reflections stay anchored while shadows change direction
 test('Lamp halos and both shore shaders share one clock across map changes',async()=>{
  const tod=createDayNight({T,search:''}),sc=new T.Scene()
  const api={flags:()=>({tideWest:true,tideEast:true}),save:noop,allowed:()=>true,notify:noop,fx:noop,hurt:noop}
- for(const id of [10,11]){
+ for(const id of [12,13]){
   const A=await buildShore({T,sc,api,IM:{street_lamp:{width:69,height:135}},id,read})
   const u=A.water.material.uniforms,halo=A.group.getObjectByName('bulbs')
   assert.equal(A.ground.material.uniforms.uLamps,u.uLamps)
@@ -233,7 +233,7 @@ test('Lamp halos and both shore shaders share one clock across map changes',asyn
    A.update(2,new T.Vector3(),{},tod,null,A.spawn,.02,false)
    assert.equal(halo.material.uniforms.power.value>0,h!==12.5)
    assert.equal(u.uDay.value,tod.daylight)
-   if(id===11)assert.equal(A.hunt.list.length,0)
+   if(id===13)assert.equal(A.hunt.list.length,0)
   }
  }
 })

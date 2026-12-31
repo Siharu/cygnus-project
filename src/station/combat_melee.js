@@ -63,7 +63,7 @@ export const BOSS_MELEE_CFG = Object.freeze({
   heavy:Object.freeze({...MELEE_CFG.heavy,windup:.32,active:.15,recovery:.37,
     staminaCost:.32,hitStop:.075,rollCancelFrac:.42})
 });
-export const meleeConfigForScene=(map,indoors=false)=>[9,10,11].includes(map)&&!indoors?BOSS_MELEE_CFG:MELEE_CFG;
+export const meleeConfigForScene=(map,indoors=false)=>[9,12,13].includes(map)&&!indoors?BOSS_MELEE_CFG:MELEE_CFG;
 export const meleeConfig=m=>m?.config||MELEE_CFG;
 export function setMeleeConfig(m,config=MELEE_CFG){m.config=config;return m;}
 
@@ -99,7 +99,7 @@ export function isOpenCityCombat({map,indoors=false,cityAllowed=false,pursuit=fa
   return map===2&&!indoors&&cityAllowed&&!pursuit;
 }
 export function canRollInScene({map,indoors=false,cityAllowed=false,pursuit=false,rope=false}={}) {
-  return !indoors&&!rope&&((map>=3&&map<=6)||[9,10,11].includes(map)||isOpenCityCombat({map,indoors,cityAllowed,pursuit}));
+  return !indoors&&!rope&&((map>=3&&map<=6)||[9,12,13].includes(map)||isOpenCityCombat({map,indoors,cityAllowed,pursuit}));
 }
 // A deliberate final-roll input queues one ordinary paid quick attack. It
 // begins after the roll, never during the protected window. Brief expiry

@@ -4,14 +4,15 @@
 export const SURVEY_GRID = 32;
 export const CHART_REGION_IDS = Object.freeze({
   0: 'station', 1: 'silvan', 2: 'city', 3: 'overlook', 4: 'meadow',
-  5: 'wetroad', 6: 'embankment', 7: 'base', 8: 'deepwood', 10:'lowwater', 11:'listening',
+  5: 'wetroad', 6: 'embankment', 7: 'base', 8: 'deepwood', 10:'village', 12:'lowwater', 13:'listening',
 });
 export const EXTRA_CHART_PLACES = Object.freeze({
   wetroad: {n:'Rain Road',map:5,optional:true},
   embankment: {n:'Embankment',map:6,optional:true},
   base: {n:'Abandoned military base',map:7,optional:true},
-  lowwater:{n:'Low Water',map:10,optional:true},
-  listening:{n:'The Listening Field',map:11,optional:true},
+  village:{n:'Overgrown Village',map:10,optional:true},
+  lowwater:{n:'Low Water',map:12,optional:true},
+  listening:{n:'The Listening Field',map:13,optional:true},
   deepwood: {n:'Deepwood',map:8,optional:true},
 });
 const STATION_BOUNDS = Object.freeze({x0:-49,x1:49,z0:-49,z1:49});

@@ -23,7 +23,7 @@ export const buildings={
 // Place each footprint off the through route. The terrain and collision
 // functions read the same positions as the sprite batch.
 export function landmarks(id,open){
- return id===10?[
+ return id===12?[
   ['bld_checkpoint_booth',-6.6,37],['bld_water_tower',-29,-37],
   ['bld_utility_shed',29,26],['bld_maintenance_depot',-25,14],
   ['bld_ruined_building',25,-11],['bld_watchtower',-5.9,-44]
@@ -42,7 +42,7 @@ export const fixtures={
  desk_radio:[2.8,.5,.24,.75],cable_bundle:[1.65,.5,.5,0]
 }
 export function furnishings(id,nodes,open){
- const f=id===10?[
+ const f=id===12?[
   ['crate_stack',-3.4,41],['barrel_metal_rust',-2.3,41.5],['pallet',-3,42.5],
   ['crate_wood_closed',-4.8,33],['bench_wood_se',3,39],['crate_stack',28.5,31],
   ['barrel_metal_rust',30,30.5],['pallet',29,32],['crate_stack',-21.8,18.5],
@@ -54,7 +54,7 @@ export function furnishings(id,nodes,open){
   ['barrel_metal_rust',32.8,-29],['bench_wood_se',3,4.6],['crate_stack',23,8],
   ['barrel_metal_rust',22,8.6],open?['desk_radio',0,-47.7]:['crate_stack',-3.9,-12.4]
  ]
- const lamps=id===10?[[2.8,43],[-3.1,34],[11,30],[29,34],[-16,22],[-20,-12],[-34,-29],[17,-18],[2.9,-30],[2.9,-45],[-6,2],[8,-3]]:[[3.1,43],[-3,31],[-17,24],[20,19],[-28,-13],[27,-18],[-33.5,-25.8],[33,-26],[2.6,1],open?[2.9,-46]:[3.2,-11.9],[-15,7],[14,8]]
+ const lamps=id===12?[[2.8,43],[-3.1,34],[11,30],[29,34],[-16,22],[-20,-12],[-34,-29],[17,-18],[2.9,-30],[2.9,-45],[-6,2],[8,-3]]:[[3.1,43],[-3,31],[-17,24],[20,19],[-28,-13],[27,-18],[-33.5,-25.8],[33,-26],[2.6,1],open?[2.9,-46]:[3.2,-11.9],[-15,7],[14,8]]
  for(const [x,z] of lamps)f.push(['street_lamp',x,z])
  for(const [x,z,,,k] of nodes){
   f.push([k==='tideFerry'?'whiteboard':k==='tideLog'?'desk_radio':'transmitter_cabinet',x,z-.84])

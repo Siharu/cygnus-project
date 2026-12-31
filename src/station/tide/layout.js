@@ -3,10 +3,10 @@ import {landmarks,furnishings,fixtures,buildings} from './native.js'
 // Chapter 1 ends at the north checkpoint. Story flags from later previews
 // cannot grant access. Change this release gate only when the chapter ships.
 export const FINAL_AREA_OPEN=false
-export const isTide=m=>m===10||m===11
-export const origin=id=>id===10?9000:10000
+export const isTide=m=>m===12||m===13
+export const origin=id=>id===12?11000:12000
 export function layout(id){
- const a=id===10,O=origin(id),open=FINAL_AREA_OPEN,locked=!a&&!open
+ const a=id===12,O=origin(id),open=FINAL_AREA_OPEN,locked=!a&&!open
  const paths=a?[
  [[0,48],[0,33],[-7,25],[-19,16],[-20,-4],[-12,-19],[0,-30],[0,-48]],
  [[0,33],[14,26],[22,13],[18,-5],[19,-19],[0,-30]],

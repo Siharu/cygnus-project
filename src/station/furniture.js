@@ -29,7 +29,7 @@ export const FURN = {
   ],
   booth: [
     S('drawer_unit_sw_closed', 4.35, .75, .7), T('lamp_desk_sw_on', 4.35, .75, 1.65),
-    P('box_card_closed', 4.45, 2.35, {solid:[.54,.54]}), P('papers_loose', -1.8, .8, {}),
+    P('box_card_closed', 3.35, 3.9, {solid:[.54,.54]}), P('papers_loose', -1.8, .8, {}),
     W('outlet_wall_left', -5.4, 1.4, .9),
   ],
   wtower: [
@@ -46,14 +46,14 @@ export const FURN = {
     P('gear_single', 1.1, 2.4, {}), P('spare_parts_pile', .9, -1.50, {solid:[.45,.36]}), P('toolbox_open', -4.4, .6, {solid:[.33,.25]}), W('fuse_box_left_closed', -7.4, .4, 2.4), W('lamp_wall_back_on', -2.6, -5.2, 3.2),
   ],
   wtch: [
-    S('crate_wood_open', 3.6, 3.0, 1.0), P('box_card_open', -3.8, .8, {solid:[.54,.54]}), P('binder_stack', -4.4, 1.6, {}), P('cup_tin', 1.3, 1.2, {}), W('lamp_wall_left_off', -5.1, .4, 2.8),
+    S('crate_wood_open', 3.6, 3.0, 1.0), P('box_card_open', -1.05, -3.95, {solid:[.54,.54]}), P('binder_stack', -2.05, -4.15, {}), P('cup_tin', 1.3, 1.2, {}), W('lamp_wall_left_off', -5.1, .4, 2.8),
   ],
   ruin: [
-    P('chair_wood_ne', -1.1, -3.2, {solid:[.55,.55]}), P('crockery_set', -3.8, 2.4, {}), P('papers_loose', -1.4, -3.8, {}), S('barrel_metal_rust', 4.6, -1.8, .5), P('box_card_open', 1.6, 3.6, {solid:[.54,.54]}),
+    P('chair_wood_ne', -1.1, -3.2, {solid:[.55,.55]}), P('crockery_set', -3.8, 2.4, {}), P('papers_loose', -1.4, -3.8, {}), S('barrel_metal_rust', 5.0, 2.3, .5), P('box_card_open', 1.6, 3.6, {solid:[.54,.54]}),
   ],
   // relay tower rooms 0 control, 1 equipment, 2 briefing
   0: [
-    S('cabinet_wood_sw_closed', 2.4, -5.9, .9), P('binder_stack', -3.4, -1.8, {}),
+    P('binder_stack', -3.4, -1.8, {}),
     P('papers_loose', 1.0, 2.6, {}), S('box_card_closed', -3.0, 5.6, .7), W('fuse_box_back_closed', 1.8, -6.9, 3.4), W('switch_wall_left_on', -6.9, 3.0, 2.2),
   ],
   1: [

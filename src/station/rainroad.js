@@ -169,7 +169,7 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
       vertexShader: CARD_WIND_GLSL + 'attribute float shade;varying vec2 q;varying float s,d;varying vec3 wp;void main(){q=uv;s=shade;vec4 p=windCard();wp=p.xyz;d=length(p.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog,rimc;uniform float lift,rim,uT,uFlash,uRain,hzm,uNear;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${LIGHT_GLSL}${DAY_SURFACE_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
- if(uNear>.5&&d<17.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(6.,17.,d))discard; // near foliage dithers away so it never blocks the view
+ if(uNear>.5&&d<19.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(9.,19.,d))discard; // near foliage dithers away so it never blocks the view
  vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.04,.03)*q.y*lift;
  float over=texture2D(map,q+vec2(.012,.03)).a;float mv=mix(.65,moonVis(wp+uShDir*.6),uMoon);
  vec3 nLit=mix(vec3(.42,.54,.68)*mix(.80,1.06,uMoonLight),vec3(.95,1.12,1.38)*mix(.74,1.08,uMoonLight),mv);
@@ -189,7 +189,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   const woods = TREES.map(() => []), valley = TREES.map(() => []);
   // right: a bank of old trees climbing the slope beside the road; left: only a few at the very edge, so the view stays open
   for (let z = 46; z > -150; z -= 3.1) {
-    for (const [lo, hi, hLo, hHi, keep] of [[6.6, 9.2, 8, 11.5, .85], [10.5, 17, 10, 14, .75], [18, 34, 11, 17, .55]]) {
+    for (const [lo, hi, hLo, hHi, keep] of [[7.4, 9.8, 8, 11.5, .85], [10.5, 17, 10, 14, .75], [18, 34, 11, 17, .55]]) {
       if (R() > keep) continue;
       const k = R() * TREES.length | 0, x = roadX(z) + rr(lo, hi) - (k === 2 ? 1.2 : .4);
       woods[k].push(card(TREES[k], x, z + rr(-1.2, 1.2), rr(hLo, hHi) * (k === 3 ? .8 : 1), rr(.62, .95), 1.1));
@@ -209,11 +209,11 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   valley.forEach((l, k) => l.length && cards(l.sort((a, b) => a[2] - b[2]), TREES[k], [.34, .48, .56], .35, { rim: .4, sway: .12, hz: 2.4 }));
   progress(.4, 'Raising the canopy…'); await wait();
 
-  // the roof: masses of leaves held high over the right half of the road and the bank, leaving the valley side open
+  // the roof: masses of leaves anchored into the right-bank tree crowns, stopping before the open north crest
   { const MASS = ['fol_dense_bush', 'fol_flowering_bush', 'fol_low_wide_bush'], by = {};
-    for (let z = 30; z > -135; z -= 8) {
-      const k = pick(MASS), w = rr(8, 12), h = w * rr(.42, .6), a = aspect(k), hh = a > w / h ? w / a : h, x = roadX(z) + rr(-1, 5.5);
-      (by[k] = by[k] || []).push([x, groundY(x, z) + rr(10, 13.5), z, hh * a, hh, rr(.55, .8)]);
+    for (let z = 30; z > -100; z -= 8) {
+      const k = pick(MASS), w = rr(8, 12), h = w * rr(.42, .6), a = aspect(k), hh = a > w / h ? w / a : h, x = roadX(z) + rr(4.8, 8.6);
+      (by[k] = by[k] || []).push([x, roadY(z) + rr(7.4, 9.8), z, hh * a, hh, rr(.55, .8)]);
     }
     for (const k in by) cards(by[k], k, [.34, .5, .48], .4, { rim: .5, sway: .16 }); }
 
@@ -248,9 +248,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   const mist = [];
   for (let i = 0; i < 34; i++) {   // the first dozen sit on the road, the rest drift through the valley below
     const z = rr(-112, 26), onRoad = i < 12, x = roadX(z) + (onRoad ? rr(-6, 6) : -rr(20, 70)), w = onRoad ? rr(30, 70) : rr(60, 130);
-    const y = onRoad ? roadY(z) + rr(.5, 2.4) : roadY(z) - rr(7, 15);
+    const y = onRoad ? roadY(z) + (w * .16) * .45 + rr(.35, 1.2) : roadY(z) - rr(7, 15);
     const s = new T.Sprite(new T.SpriteMaterial({ map: wisps, transparent: true, opacity: .4, depthWrite: false, fog: false })); s.position.set(x, y, z); s.scale.set(w, w * (onRoad ? .16 : .22), 1);
-    s.userData = { x, a: onRoad ? rr(.25, .5) : rr(.4, .7), ph: R() * 9, drift: rr(2, 6) }; grp.add(s); mist.push(s);
+    s.userData = { x, a: onRoad ? rr(.18, .34) : rr(.4, .7), ph: R() * 9, drift: rr(2, 6) }; grp.add(s); mist.push(s);
   }
   const glow = new T.Sprite(new T.SpriteMaterial({ map: radial('150,180,235'), transparent: true, opacity: .4, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
   glow.position.set(roadX(-106), roadY(-106) + 5, -106); glow.scale.set(46, 34, 1); grp.add(glow);
@@ -281,11 +281,14 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   progress(1, 'The road lies open.');
 
   const back = { x: OX + roadX(Z_START - 1.5), z: OZ + Z_START - 1.5 };
+  const northExit = { x: OX + roadX(Z_END + 2.5), z: OZ + Z_END + 2.5 };
   const objects = [{ x: back.x, z: back.z, n: 'Back through the roots', t: 'f', to: 1 },
+    { x: northExit.x, z: northExit.z, n: 'Follow the overgrown lane', t: 'f', to: 10 },
     { ...CABIN.entrance, n:'Enter Rain Road shelter', t:'x', fn:enterCabin }];
   const API = {
     objects,
     spawn: { x: OX + roadX(Z_START - 7), z: OZ + Z_START - 7 },
+    spawnEnd: { x: OX + roadX(Z_END + 8), z: OZ + Z_END + 8 },
     environmentCards,
     environmentObjects:[{kind:'solid',x:CABIN.x,z:CABIN.z,rx:CABIN.halfX,rz:CABIN.halfZ,height:4.65},
       {kind:'awning',x:CABIN.x+CABIN.halfX+.875,z:CABIN.z,rx:.875,rz:1.7,height:2.95}],

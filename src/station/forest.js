@@ -50,7 +50,7 @@ export async function buildForest(ctx, progress) {
   await report(.07, 'Finding the old trail…');
 
   // ---------- placement ----------
-  const placed = new Map(), CELL = 10, SHL = [];
+  const placed = new Map(), CELL = 10, SHL = [], signClearables = [];
   const addPlaced = (x, z, r) => { const k = (Math.floor(x / CELL)) + ',' + (Math.floor(z / CELL)); (placed.get(k) || placed.set(k, []).get(k)).push({ x, z, r }); };
   const free = (x, z, r) => { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = placed.get((cx + i) + ',' + (cz + j)); if (a) for (const p of a) if (Math.hypot(x - p.x, z - p.z) < (r + p.r) * .9) return false; } return true; };
   const fadeable = s => {
@@ -68,9 +68,12 @@ export async function buildForest(ctx, progress) {
     const s = spr(key, OX + x, OZ + z, h, { flip: RN() < .5 });
     const w = s.userData.w;
     if (h >= 2.8) fadeable(s);   // canopies + bushes dither out when they cover the player (see main.js)
-    if (o.r) circ.push({ x: OX + x, z: OZ + z, r: o.r });
+    let c = null;
+    if (o.r) { c = { x: OX + x, z: OZ + z, r: o.r }; circ.push(c); }
     addPlaced(x, z, o.sp || w * .2);
-    if (o.sh) SHL.push({ x, z, rx: w * o.sh, rz: w * o.sh * .8, a: o.sa || .45 });
+    let shEntry = null;
+    if (o.sh) { shEntry = { x, z, rx: w * o.sh, rz: w * o.sh * .8, a: o.sa || .45 }; SHL.push(shEntry); }
+    if (o.clearForSign) signClearables.push({ x, z, s, c, shEntry });
     return s;
   }
   const rock = (k, x, z, s, o = {}) => { const m = META[k]; return put(k, x, z, m.h * s, Object.assign({ sh: .3, sa: .4, sp: m.w * s * .3 }, o)); };
@@ -151,7 +154,7 @@ export async function buildForest(ctx, progress) {
       const x = rr(-FX, FX), z = rr(-FZ, FZ), d = dens(x, z);
       if (RN() > .18 + .6 * sm(.36, .55, d)) continue;
       if (riverD(x, z) < 1.4 || (trailD(x, z) < 3.1 || spurDistance(x,z)<1.1) || !free(x, z, 1.4)) continue;
-      const b = pick(BUSH); put(b[0], x, z, b[1] * rr(.85, 1.2), { r: .7, sp: 1.4, sh: .22, sa: .35 }); n++;
+      const b = pick(BUSH); put(b[0], x, z, b[1] * rr(.85, 1.2), { r: .7, sp: 1.4, sh: .22, sa: .35, clearForSign: true }); n++;
       if (k % 400 == 0) await slice();
     } }
   await report(.27, 'Scattering ferns and wildflowers…');
@@ -162,7 +165,7 @@ export async function buildForest(ctx, progress) {
       const x = rr(-FX + 4, FX - 4), z = rr(-FZ + 4, FZ - 4), d = dens(x, z);
       if (riverD(x, z) < .9 || (trailD(x, z) < 2.0 || spurDistance(x,z)<.68) || !free(x, z, .9)) continue;
       const g = d < .42 && RN() < .5 ? pick(FLOWER) : pick(PLANT);
-      put(g[0], x, z, g[1] * rr(.8, 1.25), { sp: 1.0 }); n++;
+      put(g[0], x, z, g[1] * rr(.8, 1.25), { sp: 1.0, clearForSign: true }); n++;
       if (k % 500 == 0) await slice();
     } }
   await report(.33, 'Wetting the river banks…');
@@ -174,7 +177,7 @@ export async function buildForest(ctx, progress) {
       if (RN() < .22) continue;
       const off = h + rr(-.4, 1.7), px = x + nx * s * off, pz = c + nz * s * off;
       if ((trailD(px, pz) < 2.0 || spurDistance(px,pz)<.68) || onDeck(px, pz, 1.5)) continue;
-      put(pick(['fol_marsh_reeds', 'fol_cattails', 'fol_cattails', 'fol_tall_wild_grass']), px, pz, rr(3.2, 4.8), { sp: 1.0 });
+      put(pick(['fol_marsh_reeds', 'fol_cattails', 'fol_cattails', 'fol_tall_wild_grass']), px, pz, rr(3.2, 4.8), { sp: 1.0, clearForSign: true });
     }
     if (x % 3 < 1.4 && RN() < .5) {   // a stone sitting in the shallows
       const s = RN() < .5 ? -1 : 1, off = h * rr(.55, .92), px = x + nx * s * off, pz = c + nz * s * off;
@@ -252,6 +255,12 @@ export async function buildForest(ctx, progress) {
   const postWood=new T.MeshLambertMaterial({color:0x524132});
   const postGeo=new T.BoxGeometry(.15,1.6,.15);
   function trailSign(x,z,label,arrow){
+    for(const p of signClearables){
+      if(!p.s.visible||Math.hypot(p.x-x,p.z-z)>=1.4)continue;
+      p.s.userData.hide=true;p.s.visible=false;
+      if(p.c){const idx=circ.indexOf(p.c);if(idx>=0)circ.splice(idx,1);}
+      if(p.shEntry)p.shEntry.a=0;
+    }
     const post=new T.Mesh(postGeo,postWood);
     post.position.set(OX+x,.8,OZ+z);marks.add(post);
     const cv=document.createElement('canvas');cv.width=240;cv.height=55;

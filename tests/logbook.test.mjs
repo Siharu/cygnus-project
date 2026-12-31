@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 const read = f => readFileSync(new URL('../src/station/story/' + f, import.meta.url), 'utf8');
 const content = url(read('content.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)));
-const core = await import(url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
+const core = await import(url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./region_migration.js'", JSON.stringify(new URL('../src/station/story/region_migration.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content))));
 
 test('a new save carries the page counter: 509 pages, 9 reserved, 500 for notes', () => {
   const s = core.fresh();
@@ -60,7 +60,7 @@ test('migrate: a version 1 save loads, nothing is lost, notes gain the new field
   ];
   const m = core.migrate(JSON.parse(JSON.stringify(old)));
   assert.ok(m, 'loads');
-  assert.equal(m.saveVersion, core.SAVE_VERSION); assert.equal(core.SAVE_VERSION, 4);   // exposure bumped the save to v4; a v1 save still loads
+  assert.equal(m.saveVersion, core.SAVE_VERSION); assert.equal(core.SAVE_VERSION, 5);   // map separation bumped the save to v5; a v1 save still loads
   assert.equal(m.notes.length, 6);
   const by = id => m.notes.find(n => n.id === id);
   assert.equal(by('msg-hq_three').disposition, 'sent'); assert.equal(by('tx-out1').disposition, 'sent'); assert.equal(by('radio-hello').disposition, 'sent');
@@ -174,7 +174,7 @@ test("Sen's follow-up: each reply to a sighting gets its own answer and closes t
 
 test('the note key is bound by default and can be rebound with the others', async () => {
   assert.equal(core.DEFAULT_KEYS.note, 'KeyT');
-  const controls = await import(url(read('controls.js').replace("'./core.js'", JSON.stringify(url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content)))))));
+  const controls = await import(url(read('controls.js').replace("'./core.js'", JSON.stringify(url(read('core.js').replace("'../secret_weapon.js'", JSON.stringify(new URL('../src/station/secret_weapon.js', import.meta.url).href)).replace("'../vitals.js'", JSON.stringify(new URL('../src/station/vitals.js', import.meta.url).href)).replace("'./contact_review.js'", JSON.stringify(new URL('../src/station/story/contact_review.js', import.meta.url).href)).replace("'./region_migration.js'", JSON.stringify(new URL('../src/station/story/region_migration.js', import.meta.url).href)).replace("'./chart_exploration.js'", JSON.stringify(new URL('../src/station/story/chart_exploration.js', import.meta.url).href)).replace("'./content.js'", JSON.stringify(content)))))));
   assert.ok(controls.KEY_ACTIONS.some(a => a.id === 'note'));
   assert.ok(controls.buildKeyList().some(r => r[1] === 'note what I see' && r[0] === 'T'));
 });

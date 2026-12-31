@@ -8,6 +8,13 @@ import {CITY_UNDERGROUND_ENV} from '../station/city_underground.js';
 
 import { CABIN, CABIN_ENV } from '../station/rain_cabin.js';
 import { BASE_INTERIOR_ENV } from '../station/base_interiors_layout.js';
+import {
+  VILLAGE_MAP,
+  VILLAGE_BOUNDS,
+  VILLAGE_WIND_SHELTER,
+  VILLAGE_ROOF_ZONES,
+} from '../station/village_layout.js';
+import { VILLAGE_INTERIOR_ENV } from '../station/village_interiors.js';
 
 export const VALID_CAMERAS = ['iso', 'persp'];
 export const VALID_BIOMES = ['meadow', 'forest', 'city', 'coast', 'road', 'station', 'cliff'];
@@ -419,17 +426,17 @@ export const MAP_ENV = {
     roofZones:[{box:{x0:6924,x1:7054,z0:6790,z1:7024},kind:'canopy',factor:.47},{box:{x0:7054,x1:7082,z0:6900,z1:7024},kind:'canopy',factor:.4}],
     interiors:[],water:{level:.35,reflect:true},rainFloor:0,groundWet:.45,fogBase:.005,ambienceBed:'forest'
   },
-  10: {
-    id:10,name:'Low Water',skyYaw:Math.PI,camera:'iso',biome:'coast',
-    bounds:{x0:8960,x1:9040,z0:8949,z1:9051},
+  12: {
+    id:12,name:'Low Water',skyYaw:Math.PI,camera:'iso',biome:'coast',
+    bounds:{x0:10960,x1:11040,z0:10949,z1:11051},
     environment:{humidity:.88,canopy:.09,windExposure:1,drainage:.46},
     debris:{kinds:['leaf','twig'],tint:[[.25,.3,.22],[.34,.29,.2]],density:.24},
     windShelter:[],roofZones:[],interiors:[],water:{level:-.33,reflect:false},
     rainFloor:0,groundWet:.57,fogBase:.011,ambienceBed:'coast'
   },
-  11: {
-    id:11,name:'The Listening Field',skyYaw:Math.PI,camera:'iso',biome:'forest',
-    bounds:{x0:9960,x1:10040,z0:9949,z1:10051},
+  13: {
+    id:13,name:'The Listening Field',skyYaw:Math.PI,camera:'iso',biome:'forest',
+    bounds:{x0:11960,x1:12040,z0:11949,z1:12051},
     environment:{humidity:.75,canopy:.36,windExposure:.72,drainage:.57},
     debris:{kinds:['leaf','spore'],tint:[[.31,.34,.19],[.68,.57,.44]],density:.57},
     windShelter:[],roofZones:[],interiors:[],water:{level:-.33,reflect:false},
@@ -442,6 +449,31 @@ export const MAP_ENV = {
     debris:{kinds:['leaf','petal','twig'],tint:[[.28,.35,.23],[.48,.40,.28],[.58,.50,.40]],density:.45},
     windShelter:[],roofZones:[],interiors:[],water:null,
     rainFloor:0,groundWet:.3,fogBase:.006,ambienceBed:'forest'
+  },
+  [VILLAGE_MAP]: {
+    id: VILLAGE_MAP,
+    name: 'Overgrown Village',
+    skyYaw: 0,
+    camera: 'iso',
+    biome: 'forest',
+    bounds: { ...VILLAGE_BOUNDS },
+    debris: {
+      kinds: ['leaf', 'twig', 'petal', 'spore'],
+      tint: [
+        [0.28, 0.36, 0.22],
+        [0.38, 0.29, 0.18],
+        [0.64, 0.70, 0.58],
+      ],
+      density: 0.78,
+    },
+    windShelter: VILLAGE_WIND_SHELTER,
+    roofZones: VILLAGE_ROOF_ZONES,
+    interiors: VILLAGE_INTERIOR_ENV,
+    water: null,
+    rainFloor: 0,
+    groundWet: 0.55,
+    fogBase: 0.0115,
+    ambienceBed: 'forest',
   },
 };
 

@@ -3,7 +3,7 @@
 export const PLAYTEST_KEY='cygnus.playtest.trace.v1';
 const LIMIT=320, DEDUPE_MS=15000, MAX_TEXT=420;
 const LEVELS=['error','review','info','note'];
-const PUBLIC_MAPS={0:'Station',1:'Silvan',2:'City',3:'Overlook',4:'Meadow',5:'Rain Road',6:'Embankment',7:'Base',8:'Deepwood'};
+const PUBLIC_MAPS={0:'Station',1:'Silvan',2:'City',3:'Overlook',4:'Meadow',5:'Rain Road',6:'Embankment',7:'Base',8:'Deepwood',10:'Overgrown Village'};
 const FLAG_KEYS=['chapterOne','chapterExpanded','arrived','stationReport','barking','bimoOut','bimoScoutDemo','bimoOutside','shuMet','wtower','wtch','perimeterTracksObserved','survey','relayChecked','mapSeen','ridgeRoadObserved','ridgeFootAccess','cliffRopePlanned','cliffRopeTaken','cliffRopeTied','cityVisited','beyond','sighted','encounter','chase','escaped','cityCall','signalTraced'];
 const clean=(v,n=MAX_TEXT)=>String(v??'').replace(/https?:\/\/[^\s?#"'<>]+[?#][^\s"'<>]*/g,a=>a.split(/[?#]/)[0]).replace(/(?:_vercel_share|token|password|secret|api[_-]?key)=[^&\s]+/gi,'[redacted]').replace(/[^\x20-\x7e\u00a0-\uffff\n]/g,' ').slice(0,n);
 const safeResource=v=>{try{const u=new URL(String(v), 'https://local.invalid');const p=u.pathname;return /secret|optional.encounter/i.test(p)?'[optional area asset]':clean(p,180);}catch{return clean(v,180);}};

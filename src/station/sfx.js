@@ -8,7 +8,7 @@ import { SECRET_EFFECT_CUES, SECRET_MUSIC_CUES } from './secret_audio.js';
 // each surface: [band centre Hz, Q, length s, level, body] — body adds a low resonant thump (floorboards, hollow stairs)
 export const STEP={wood:[640,1.4,.06,1,190],board:[760,1.2,.055,.9,240],concrete:[820,1.7,.04,.85,0],metal:[1250,3.2,.05,.7,0],
  asphalt:[1750,.85,.06,1,0],paving:[1450,1.5,.045,.95,0],earth:[1850,.68,.11,.75,0],sand:[2750,.56,.14,.62,0],grass:[2600,.6,.08,.7,0],gravel:[3000,.55,.09,.95,0],rock:[1300,1.1,.05,.9,0],wet:[1500,.9,.075,1,0]};
-export const ROOM_FLOOR={cottage:'wood',rain_cabin:'wood',booth:'board',wtch:'board',shed:'board',depot:'concrete',wtower:'metal',ruin:'concrete',army_command:'concrete',army_mess:'wood',army_stores:'board'};
+export const ROOM_FLOOR={cottage:'wood',rain_cabin:'wood',booth:'board',wtch:'board',shed:'board',depot:'concrete',wtower:'metal',ruin:'concrete',army_command:'concrete',army_mess:'wood',army_stores:'board',village_hall:'wood',village_gardener:'wood',village_east_house:'wood'};
 
 // The receiver repeats the cottage rhythm, thinned by its small speaker.
 const knocks=(at,base)=>[[at,.12,base,base*.64],[at,.042,860],

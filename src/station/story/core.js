@@ -2,10 +2,11 @@
 import { normalizeEquippedWeapon } from '../secret_weapon.js';
 import { normalizeSurvival, restoreSurvival } from '../vitals.js';
 import { normalizeContacts } from './contact_review.js';
+import { REGION_LAYOUT, REGION_IDS, migrateRegionLayout } from './region_migration.js';
 import { normalizeExploration } from './chart_exploration.js';
 import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS, SUBJECTS, FORUM, huskText, visibleThreads, onlineOperators } from './content.js';
 
-export const SAVE_VERSION = 4, BUILD = 'act1-2026.11.30';
+export const SAVE_VERSION = 5, BUILD = 'act1-2026.11.30';
 // ---- the Logbook is one book of 509 pages. 9 are strictly the Drifter's own information (so a Drifter who finds the book after a death
 // can recover it); the other 500 hold notes. Note count is unlimited, several notes share a page (docs/WNCORE_SPEC section 3.3).
 export const BOOK_PAGES = 509, OWN_PAGES = 9, NOTE_PAGES = BOOK_PAGES - OWN_PAGES;
@@ -165,7 +166,7 @@ export function reportingStyle(S) {
 export { visibleThreads, onlineOperators };   // defined in content.js (forum.js may only import content.js)
 
 export function fresh() {
-  return { saveVersion: SAVE_VERSION, build: BUILD, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], exploration: {}, thinkthunk: {}, contacts: [],
+  return { saveVersion: SAVE_VERSION, build: BUILD, regionLayout: REGION_LAYOUT, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], exploration: {}, thinkthunk: {}, contacts: [],
     book: { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 },
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, equippedWeapon: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
     companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8, warmth: 1, wetness: 0, cold: false }, taken: [], settings: cloneSettings(),
@@ -706,10 +707,11 @@ export function migrate(s) {
   // The restore path intentionally bypasses Chapter 1 travel gates. Validate
   // the saved section and coordinates before it reaches the world loader.
   // Room was optional in earlier saves; known interiors restore in place.
+  s=migrateRegionLayout(s);
   const q = s.player;
-  if (typeof q !== 'object' || !Number.isInteger(q.map) || q.map < 0 || q.map > 11 ||
+  if (typeof q !== 'object' || !Number.isInteger(q.map) || !REGION_IDS.includes(q.map) ||
       !Number.isFinite(q.x) || !Number.isFinite(q.z) ||
-      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || (q.map >= 9 && q.room >= 0)) return null;
+      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || ([9,12,13].includes(q.map) && q.room >= 0)) return null;
   const hasId = n => n && typeof n === 'object' && typeof n.id === 'string' && n.id.length > 0;
   if (!s.notes.every(hasId) || !s.msgs.every(hasId)) return null;
   if (s.taken !== undefined && (!Array.isArray(s.taken) || !s.taken.every(k => typeof k === 'string'))) return null;
@@ -756,7 +758,8 @@ export function migrate(s) {
 function saveSnapshot(state) {
   // Omit animation/audio cue timers from both slots and exported files.
   // Normalize a copy, preserving the live timers and persistent warning latch.
-  return ensureV4({ ...state, savedAt: new Date().toISOString() });
+  const {regionRelocated,...rest}=state;
+  return ensureV4({ ...rest, saveVersion: SAVE_VERSION, regionLayout: REGION_LAYOUT, savedAt: new Date().toISOString() });
 }
 
 export function selectCheckpoint(saves,requested){

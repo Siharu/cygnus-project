@@ -163,10 +163,10 @@ export async function createCheckpoint(ctx) {
 
   // ---- uprights
   const B = GEO.base;
-  polyPiece('booth', GEO.booth, U0, V0);
-  polyPiece('post', GEO.post, B.post[0], B.post[1]);
-  polyPiece('farpost', GEO.farpost, B.farpost[0], B.farpost[1]);
-  polyPiece('jersey', GEO.jersey, B.jersey[0], B.jersey[1]);
+  const boothSp = polyPiece('booth', GEO.booth, U0, V0); boothSp.userData.collisionOwner = 'station-checkpoint:booth';
+  const postSp = polyPiece('post', GEO.post, B.post[0], B.post[1]); postSp.userData.collisionOwner = 'station-checkpoint:post';
+  const farpostSp = polyPiece('farpost', GEO.farpost, B.farpost[0], B.farpost[1]); farpostSp.userData.collisionOwner = 'station-checkpoint:farpost';
+  const jerseySp = polyPiece('jersey', GEO.jersey, B.jersey[0], B.jersey[1]); jerseySp.userData.collisionOwner = 'station-checkpoint:jersey';
   polyPiece('sign', GEO.sign, B.sign[0], B.sign[1]);
 
   // ---- barrier arm: raised pose (one piece) + lowered pose (sliced along its length)
@@ -188,10 +188,10 @@ export async function createCheckpoint(ctx) {
   // ---- colliders (sizes were tuned at K = 0.019 and follow the art scale)
   const f = K / 0.019;
   const bw = toWorld(U0, V0);
-  sol.push({ x: bw[0], z: bw[1], rx: 2.4 * f, rz: 2.4 * f });
-  const pw = toWorld(B.post[0], B.post[1]); sol.push({ x: pw[0], z: pw[1], rx: .9 * f, rz: .9 * f });
-  const fw = toWorld(B.farpost[0], B.farpost[1]); sol.push({ x: fw[0], z: fw[1], rx: .9 * f, rz: .9 * f });
-  const jw = toWorld(B.jersey[0], B.jersey[1]); sol.push({ x: jw[0], z: jw[1], rx: 1.9 * f, rz: .9 * f });
+  sol.push({ x: bw[0], z: bw[1], rx: 2.4 * f, rz: 2.4 * f, owner: 'station-checkpoint:booth', overlapGroup: 'station-checkpoint' });
+  const pw = toWorld(B.post[0], B.post[1]); sol.push({ x: pw[0], z: pw[1], rx: .9 * f, rz: .9 * f, owner: 'station-checkpoint:post', overlapGroup: 'station-checkpoint' });
+  const fw = toWorld(B.farpost[0], B.farpost[1]); sol.push({ x: fw[0], z: fw[1], rx: .55 * f, rz: .9 * f, owner: 'station-checkpoint:farpost', overlapGroup: 'station-checkpoint' });
+  const jw = toWorld(B.jersey[0], B.jersey[1]); sol.push({ x: jw[0], z: jw[1], rx: 1.9 * f, rz: .9 * f, owner: 'station-checkpoint:jersey', overlapGroup: 'station-checkpoint' });
   const sg = toWorld(B.sign[0], B.sign[1]); circ.push({ x: sg[0], z: sg[1], r: .4 * f });
   const [la, lb] = GEO.armLine.map(q => toWorld(q[0], q[1]));
   const armSolid = { x: (la[0] + lb[0]) / 2, z: (la[1] + lb[1]) / 2, rx: Math.abs(lb[0] - la[0]) / 2 + .3 * f, rz: Math.abs(lb[1] - la[1]) / 2 + .6 * f };

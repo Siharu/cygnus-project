@@ -72,24 +72,26 @@ export function buildCaveTerrain(T,parent,layout,IM={}){
  for(const[x,z]of layout.tiles){const cavern=inCavern(x,z),n=4;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const a=x-H+S*i/n,b=z-H+S*j/n,s=S/n;const q=[fv(a,b),fv(a,b+s),fv(a+s,b+s),fv(a+s,b)],y=q.map(v=>v[1]),lift=cavern?shelfLift(a+s*.5,b+s*.5):0,slope=(Math.max(...y)-Math.min(...y))/s;
   const exposed=cavern&&lift>.12&&(slope>.19||(lift>.5&&field((a+s)*.62,(b+s)*.62)>.43));quad(exposed?geology:cavern?loam:floor,...q,[x,z]);}}
  floorCache.clear();
- const joined=new Map();for(const[a,b,c,d,nx,nz]of edges)for(const[x,z]of[[a,b],[c,d]]){const n=joined.get(k(x,z))||[0,0];n[0]+=nx;n[1]+=nz;joined.set(k(x,z),n);}
+ const joined=new Map(),cutawayCorners=new Set();for(const[a,b,c,d,nx,nz]of edges)for(const[x,z]of[[a,b],[c,d]]){const id=k(x,z),n=joined.get(id)||[0,0];n[0]+=nx;n[1]+=nz;joined.set(id,n);if(nx+nz>.5)cutawayCorners.add(id);}
+ const cutawayPts=[...cutawayCorners].map(s=>s.split(',').map(Number));
+ const nearCutaway=(x,z)=>{let m=99;for(const[cx,cz]of cutawayPts){const d=Math.hypot(x-cx,z-cz);if(d<m)m=d;}return m;};
  const orient=(x,z,nx,nz,end)=>{if(!end)return[nx,nz];const n=joined.get(k(x,z));if(!n||Math.hypot(...n)<.1)return[nx,nz];const l=Math.hypot(...n);return[n[0]/l,n[1]/l];};
- function wallV(x,z,nx,nz,level,cell){const front=clamp((nx+nz+.30)/.95,0,1),r=.63*field(x*.42,z*.42)+.25*field(x*1.1,z*1.1)+.12*hash(x*.5,z*.5),big=inCavern(...cell)?smooth((x-26)/7):0,tall=lerp(2.6+r*1.8+big*(3.5+1.1*r),.27+r*.53+big*.25,front),h=[-.07,tall*.22,tall*.61,tall,tall*.58,-.40][level];const off=[-.025,-.18+r*.23,.05+r*.47,.32+r*.45,1.02+r*.25,1.35+r*.35][level];const v=[.43,.60,.73,.78,.38,.15][level]*(.82+.22*r);return[x+nx*off,h,z+nz*off,(x+z*.77)/2.65,h/2.1,v*.96,v*.99,v,[...cell]];}
+ function wallV(x,z,nx,nz,level,cell,lowEdge=false){const base=clamp((nx+nz+.30)/.95,0,1),front=lowEdge?1:Math.max(base,smooth(1-nearCutaway(x,z)/(S*.75))),r=.63*field(x*.42,z*.42)+.25*field(x*1.1,z*1.1)+.12*hash(x*.5,z*.5),big=inCavern(...cell)?smooth((x-26)/7):0,tall=lerp(2.6+r*1.8+big*(3.5+1.1*r),.27+r*.53+big*.25,front),h=[-.07,tall*.22,tall*.61,tall,tall*.58,-.40][level];const off=[-.025,-.18+r*.23,.05+r*.47,.32+r*.45,1.02+r*.25,1.35+r*.35][level];const v=[.43,.60,.73,.78,.38,.15][level]*(.82+.22*r);return[x+nx*off,h,z+nz*off,(x+z*.77)/2.65,h/2.1,v*.96,v*.99,v,[...cell]];}
  function vastWallV(x,z,nx,nz,L,cell){
   const a=field(x*.088,z*.083),b=field(x*.23,z*.22),c=field(x*.47,z*.44),top=cavernRoofHeight(x,z)+3.1*(a-.5)+1.2*(b-.5);
   const h=[-.55,1.55,top*.15,top*.29,top*.43,top*.59,top*.73,top*.86,top*.97,top,top*.73][L];
   const off=[-.03,.24,.65+b*.75,1.6+b*1.3,.8+2.1*c,-.85+3.1*a,-2.3+b*2.7,-4.7+2.6*a,-6.9+3.1*b,-5.4+3.6*c,2.7+1.2*b][L];
   const k=[.54,.67,.81,.73,.64,.56,.48,.39,.31,.25,.14][L]*(.79+.25*c),v=field(x*.4+h*.14,z*.4-h*.18);return[x+nx*off,h,z+nz*off,(x+z*.77)/5.2,h/3.7,k*(.88+.10*v),k*(.98+.06*v),k*(1.02+.06*v),[...cell]];
  }
- for(const[ax,az,bx,bz,nx,nz,cx,cz]of edges){const cells=[cx,cz];for(let j=0;j<4;j++){const u=j/4,v=(j+1)/4,a=lerp(ax,bx,u),b=lerp(az,bz,u),c=lerp(ax,bx,v),d=lerp(az,bz,v),n0=orient(a,b,nx,nz,j===0),n1=orient(c,d,nx,nz,j===3);
+ for(const[ax,az,bx,bz,nx,nz,cx,cz]of edges){const cells=[cx,cz],lowEdge=cutawayCorners.has(k(ax,az))&&cutawayCorners.has(k(bx,bz));for(let j=0;j<4;j++){const u=j/4,v=(j+1)/4,a=lerp(ax,bx,u),b=lerp(az,bz,u),c=lerp(ax,bx,v),d=lerp(az,bz,v),n0=orient(a,b,nx,nz,j===0),n1=orient(c,d,nx,nz,j===3);
   if(inCavern(cx,cz)&&cx>=40){
    const V=(x,z,n,L)=>vastWallV(x,z,...n,L,cells),front=nx+nz>0 || (cx-69)+(cz+7)>4;
    quad(wall,V(a,b,n0,0),V(c,d,n1,0),V(c,d,n1,1),V(a,b,n0,1),cells);
    for(let l=1;l<10;l++)quad(front?nearWall:wall,V(a,b,n0,l),V(c,d,n1,l),V(c,d,n1,l+1),V(a,b,n0,l+1),cells);
-  }else for(let l=0;l<5;l++)quad(wall,wallV(a,b,...n0,l,cells),wallV(c,d,...n1,l,cells),wallV(c,d,...n1,l+1,cells),wallV(a,b,...n0,l+1,cells),cells);
+  }else for(let l=0;l<5;l++)quad(wall,wallV(a,b,...n0,l,cells,lowEdge),wallV(c,d,...n1,l,cells,lowEdge),wallV(c,d,...n1,l+1,cells,lowEdge),wallV(a,b,...n0,l+1,cells,lowEdge),cells);
  }}
  function stoneForm(x,z,nx,nz,cx,cz,seed){const away=nx+nz<0,height=away?1.0+1.55*hash(seed,3):.22+.35*hash(seed,3),radius=.23+.42*hash(seed,5);const ox=x+nx*(radius*.62),oz=z+nz*(radius*.62);const ring=(i,l)=>{const a=i/9*Math.PI*2,r=radius*[1,.94,.73,.32][l]*(.83+.27*hash(i,seed));const y=height*[0,.32,.72,1][l];const v=(.56+.21*hash(i+3,l+seed))*(l===0?.72:1);return[ox+Math.cos(a)*r+.06*l,y,oz+Math.sin(a)*r,i/3,l*.4,v*.88,v*.99,v,[cx,cz]];};for(let i=0;i<9;i++)for(let l=0;l<3;l++)quad(wall,ring(i,l),ring(i+1,l),ring(i+1,l+1),ring(i,l+1),[cx,cz]);for(let i=0;i<9;i++)tri(wall,ring(i,3),ring(i+1,3),[ox+.18,height+.04,oz,1,1,.56,.59,.57],[cx,cz]);}
- edges.forEach(([a,b,c,d,nx,nz,cx,cz],i)=>{if(hash(i,71)>.43)stoneForm((a+c)/2,(b+d)/2,nx,nz,cx,cz,i);});
+ edges.forEach(([a,b,c,d,nx,nz,cx,cz],i)=>{if(hash(i,71)>.43&&!(nx+nz<0&&(cutawayCorners.has(k(a,b))||cutawayCorners.has(k(c,d)))))stoneForm((a+c)/2,(b+d)/2,nx,nz,cx,cz,i);});
  for(const o of CAVERN_OUTCROPS){const y0=caveFloorHeight(o.x,o.z),N=14;const ring=(i,l)=>{const a=i/N*Math.PI*2,r=o.r*[.94,.89,.72,.43,.12][l]*(.84+.13*hash(i,o.x)),h=o.h*[0,.19,.47,.76,1][l],v=(.50+.28*field(i*.31,l*.65+o.z))*(l===0?.76:1);return[o.x+Math.cos(a)*r+.13*l,y0+h,o.z+Math.sin(a)*r+.055*l,i/4,h/2.8,v*.93,v*.99,v,[o.x,o.z]];};for(let i=0;i<N;i++)for(let l=0;l<4;l++)quad(wall,ring(i,l),ring(i+1,l),ring(i+1,l+1),ring(i,l+1),[o.x,o.z]);for(let i=0;i<N;i++)tri(wall,ring(i,4),ring(i+1,4),[o.x+.52,y0+o.h+.12,o.z+.22,1,1,.62,.67,.65,[o.x,o.z]],[o.x,o.z]);}
  // Native rock material on truly angular, layered fracture faces and broken caps.
  function fractureBlock(x,z,r,h,aspect,angle,seed){const N=7+Math.floor(hash(seed,9)*4),baseY=floorY(x,z),levels=[.95,1,.79,.53],hs=[-.075,.13,.56,1.0];

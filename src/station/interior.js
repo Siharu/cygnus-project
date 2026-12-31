@@ -190,7 +190,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
     tinned_food:  [0, 0, .77],
     sandwich:     [1.13, .20, .76],
     juice_carton: [ .61, 2.03, .82],
-    milk_carton:  [-1.3,   0, .80],
+    milk_carton:  [ .30,   0, .80],
     chips_packet: [   0,    0, .80]
   };
   const mkProp = (R, p) => {
@@ -200,6 +200,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
     const group=new T.Group();
     group.position.set(p.x+dx*Math.SQRT1_2,p.y+dy*Math.sqrt(1.5),p.z-dx*Math.SQRT1_2);
     if(p.id==='energy_drink') group.position.set(.55,1.81,2.02);
+    else if(p.id==='milk_carton') group.position.set(1.76,3.21,1.34);
     else if(art && p.y>0) group.position.addScalar(.75);
     group.visible=!gone.has(p.id);
     R.add(group);

@@ -17,8 +17,8 @@ function rig(start={}){
  };
  return {s,calls,api};
 }
-test('developer catalog contains all nine public maps and all authored interiors once',()=>{
- assert.deepEqual(DEV_AREA_GROUPS[0].areas.map(a=>a.map),[0,1,2,3,4,5,6,7,8]);
+test('developer catalog contains all ten public maps and all authored interiors once',()=>{
+ assert.deepEqual(DEV_AREA_GROUPS[0].areas.map(a=>a.map),[0,1,2,3,4,5,6,7,8,10,12,13]);
  const roomIds=areas.filter(a=>a.room===9).map(a=>a.building).sort();
  assert.deepEqual(roomIds,Object.keys(HUB.ROOMS).sort());
  assert.deepEqual(areas.filter(a=>a.room!==undefined&&a.room!==9).map(a=>a.room),[0,1,2]);

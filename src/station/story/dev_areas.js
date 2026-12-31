@@ -6,6 +6,7 @@ import { HUB } from '../interiors_hub_layout.js';
 import { CITY_INTERIOR_DOORS } from '../city_interiors.js';
 import { CITY_UNDERGROUND_ID } from '../city_underground.js';
 import { BASE_DOOR_APPROACHES } from '../base_interiors_layout.js';
+import { VILLAGE_INTERIOR_IDS } from '../village_interiors.js';
 import { SECRET_MAP } from '../secret_access.js';
 const area=(id,label,map,extra={})=>Object.freeze({id,label,map,...extra});
 export const DEV_AREA_GROUPS=Object.freeze([
@@ -19,6 +20,9 @@ export const DEV_AREA_GROUPS=Object.freeze([
   area('6','Embankment',6),
   area('7','Military Base',7),
   area('8','Deepwood',8),
+  area('10','Overgrown Village',10),
+  area('12','Low Water',12),
+  area('13','Listening Field (Chapter 1 checkpoint)',13),
  ])}),
  Object.freeze({label:'Relay Station interiors',areas:Object.freeze([
   area('relay-control','Control room',0,{room:0}),
@@ -31,6 +35,7 @@ export const DEV_AREA_GROUPS=Object.freeze([
   ...Object.keys(CITY_INTERIOR_DOORS).map(id=>area(id,HUB.ROOMS[id].name,2,{room:9,building:id})),
   area(CITY_UNDERGROUND_ID,'Underground cave',2,{room:9,building:CITY_UNDERGROUND_ID}),
   ...Object.keys(BASE_DOOR_APPROACHES).map(id=>area(id,HUB.ROOMS[id].name,7,{room:9,building:id})),
+  ...VILLAGE_INTERIOR_IDS.map(id=>area(id,HUB.ROOMS[id].name,10,{room:9,building:id})),
  ])}),
  Object.freeze({label:'Spoiler test',areas:Object.freeze([
   area('optional-encounter','Optional encounter test (spoiler)',SECRET_MAP,{spoiler:true}),

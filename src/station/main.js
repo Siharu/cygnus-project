@@ -58,6 +58,7 @@ import { moveStationPlayer, stationPositionClear } from './station_collision.js'
 import {createAvatarOcclusion} from './avatar_occlusion.js';
 import {createBootProgress} from './boot_progress.js';
 import {isBaseInterior,baseDoorPosition,baseRoomRestore} from './base_interiors_layout.js';
+import {isVillageInterior,villageDoorPosition,villageRoomRestore} from './village_interiors.js';
 import { createStationFences, clearScenery } from './fences.js';
 import {loadRelayPower} from './relay_power.js';
 import { createSfx, pickSurface } from './sfx.js';
@@ -482,7 +483,7 @@ for(let k=0,n=0;k<800&&n<30;k++){const x=rr(-46,46),z=rr(22.8,28);if(!free(x,z,1
 // rocks: boulders at the forest edge, stones near paths, road rubble
 const ROCKB=['rok_01','rok_02','rok_03','rok_04','rok_05'],ROCKC=['rok_08','rok_09','rok_10','rok_12','rok_14','rok_16','rok_17','rok_18','rok_20','rok_22'],ROCKS=['rok_35','rok_37','rok_45','rok_47','rok_44','rok_43','rok_41','rok_40'];
 function rock(k,x,z,s,o={}){const m=META[k],h=m.h*s,w=m.w*s,r=o.r??(h>=2.15&&w>=2?.20*w:0);return place(k,x,z,h,Object.assign({flip:RN()<.5,sh:.3,sa:.4,sp:w*.3,r,fit:.72,band:.17},o))}
-for(const sx of[-34,34])for(let z=12.4;z<=20.8;z+=1.9){const b=pick(ROCKB);rock(b,sx+rr(-1.5,1.5),z+rr(-.4,.4),.026,{r:META[b].w*.026*.3});
+for(const sx of[-34,34])for(let z=14.4;z<=19.4;z+=1.9){const b=pick(ROCKB);rock(b,sx+rr(-1.5,1.5),z+rr(-.4,.4),.026,{r:META[b].w*.026*.3});
  if(RN()<.7)rock(pick(['rok_41','rok_43','rok_42'].filter(k=>META[k])),sx+rr(-3,-1)*Math.sign(sx),z,.02)}
 let nR=0;for(let k=0;k<3000&&nR<22;k++){const x=rr(-46,46),z=rr(-46,46),d=Math.hypot(x+10,z+8);if(d<27||onHard(x,z)||!free(x,z,2.5,1.5))continue;
  const b=pick(ROCKB.concat(ROCKC.slice(0,5)));rock(b,x,z,rr(.02,.028),{r:META[b].w*.02*.3});nR++}
@@ -504,7 +505,7 @@ const CG={x:32,z:33.5};
 // fences round the base and along the checkpoint approach (src/station/fences.js)
 try{await createStationFences({T,sc,ren,SPR,sol,circ,SH,FP})}catch(e){console.warn('station fences',e)}
 // the road barriers are huge boulders (drawn after the seeded scenery so nothing else moves)
-for(const sx of[-34,34])[['rok_01',-.6,13.2],['rok_04',.5,16.4],['rok_02',-.3,19.6]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
+for(const sx of[-34,34])[['rok_01',-.6,14.5],['rok_04',.5,16.6],['rok_02',-.3,18.8]].forEach(([k,dx,z])=>rock(k,sx+dx,z,.048,{r:1.3}));
 // outer perimeter forest ring beyond playable edges (46..68u) so walking to any edge reveals deep woods instead of empty void
 {const oR=mulberry(0xF05E57),orr=(a,b)=>a+oR()*(b-a),opick=a=>a[oR()*a.length|0];
  const inRoadCorridor=(x,z)=>(z>11.5&&z<22.0&&Math.abs(x)<52)||(x>-24.5&&x<-17.5&&z>32)||(x>28.5&&x<35.5&&z>32);
@@ -576,12 +577,12 @@ createCompanion({T,sc,pmat}).then(c=>{SHU=c}).catch(e=>console.warn('companion',
 const shuElev=(x,z)=>IN<0?(MAP==1&&FST?FST.elev(x,z):hill()?hill().elev(x,z):0):0;
 function shuClamp(o){ // same walk limits as the player: current room, Silvan / city bounds, or the station
  if(IN>=0){o.x=Math.max(IX-IRX,Math.min(IX+IRX,o.x));o.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,o.z))}
- else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,.28)}
+ else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,.28);if(MAP===10&&IN<0)VILLAGE?.col(o,.28)}
  else{o.x=Math.max(-BOUND,Math.min(BOUND,o.x));o.z=Math.max(-BOUND,Math.min(BOUND,o.z))}}
 function stationObstacleCol(o,r){for(const s of sol){const dx=o.x-s.x,dz=o.z-s.z,hx=s.rx+r,hz=s.rz+r;if(Math.abs(dx)<hx&&Math.abs(dz)<hz){const px=hx-Math.abs(dx),pz=hz-Math.abs(dz);if(px<pz)o.x+=dx<0?-px:px;else o.z+=dz<0?-pz:pz}}
  for(const c of circ){const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m){if(d===0)o.x+=m;else{o.x+=dx/d*(m-d);o.z+=dz/d*(m-d)}}}
 }
-function col(o,r){stationObstacleCol(o,r);if(MAP==1&&FST)FST.col(o,r);if(IN<0&&hill())hill().col(o,r);if(MAP===7&&IN<0)EXBASE?.col(o,r)}
+function col(o,r){stationObstacleCol(o,r);if(MAP==1&&FST)FST.col(o,r);if(IN<0&&hill())hill().col(o,r);if(MAP===7&&IN<0)EXBASE?.col(o,r);if(MAP===10&&IN<0)VILLAGE?.col(o,r)}
 // colliders for trees etc. were pushed via circ in place(); building footprints in sol
 // ---------- 4c. bake ground, lights, glows ----------
 await new Promise(r=>requestAnimationFrame(r));
@@ -738,8 +739,8 @@ const stationHabitat=(()=>{const r=mulberry(0xB19D),q=(a,b)=>a+r()*(b-a);
  return H})();
 const CRIT=[createCritters({T,sc,habitat:stationHabitat,sfx:wildlifeSfx}),null,null]; // [station, forest, city]
 // ---------- 7. UI ----------
-let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBASE=null,DEEPWOOD=null,SECRET_AREA=null,SECRET_RUNTIME=null,SECRET_REWARD=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
-const zone=m=>isTide(m)?shores[m]:m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:m==8?DEEPWOOD:m===SECRET_MAP?SECRET_AREA:null,hill=()=>isTide(MAP)?shores[MAP]:MAP==5?RR:MAP==6?EMB:MAP==8?DEEPWOOD:MAP===SECRET_MAP?SECRET_AREA:null;
+let MAP=0,FST=null,FOB=[],CITY=null,CLIFF=null,FIELD=null,RR=null,EMB=null,EXBASE=null,VILLAGE=null,DEEPWOOD=null,SECRET_AREA=null,SECRET_RUNTIME=null,SECRET_REWARD=null; // MAP: 0 station, 1 forest, 2 "???" city, 3 the overlook above it, 4 the meadow before Silvan (1-4 are built on first visit)
+const zone=m=>isTide(m)?shores[m]:m==1?FST:m==2?CITY:m==3?CLIFF:m==4?FIELD:m==5?RR:m==6?EMB:m==7?EXBASE:m==8?DEEPWOOD:m==10?VILLAGE:m===SECRET_MAP?SECRET_AREA:null,hill=()=>isTide(MAP)?shores[MAP]:MAP==5?RR:MAP==6?EMB:MAP==8?DEEPWOOD:MAP===SECRET_MAP?SECRET_AREA:null;
 const lowCamera=m=>(m>=3&&m<=6)||m===8;
 const found=[],bcs=[];let st=0,open='',bt=0,near=null,tt,bIdx=0;
 const interactionFocus=createInteractionFocus();
@@ -1539,7 +1540,7 @@ function go(to,testExteriorDoor=false){if(busy)return;clearWorldFocus();crouchDo
  const from=IN,out=to<0;IN=to;ZM=out?1:.62;rs();
  if(out){INT.hide();iL.intensity=0;P.x=EX.x;P.z=EX.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Outside again. The beacon is still pulsing.')}
  else{const r=ROOMS[to];INT.show(to);
-  IOB=IO[to].concat(G.roomPoints(to).map(q=>Object.assign({t:'s'},q))).map(q=>Object.assign({x:IX+q.dx,z:IZ+q.dz},q)).concat(INT.left(to).map(p=>({x:IX+p.x,z:IZ+p.z,n:p.n,t:'c',p,room:to})));
+  IOB=IO[to].concat(G.roomPoints(to).map(q=>Object.assign({t:'s'},q))).map(q=>Object.assign({x:IX+q.dx,z:IZ+q.dz},q)).concat(INT.left(to).map(p=>({x:IX+p.x,z:IZ+p.z,n:p.n,t:'c',p,room:to,...(p.legacyPickup?{takeKey:p.id+'@'+Math.round(IX+p.legacyPickup[0])+','+Math.round(IZ+p.legacyPickup[1])}:{})})));
   const up=from<0||from<to,ex=to==0&&from<0;P.x=IX+(ex?-4.5:up?1.7:4.65);P.z=IZ+(ex?3.8:up?3:-1.9); // arrive beside the door or stairs you came through
   cp.x=IX-3.7;cp.z=IZ-3.7;toast(r.n);if(testExteriorDoor&&ex)G.doorTest?.('relay')}
  updateDrifterLight();
@@ -1549,7 +1550,7 @@ function go(to,testExteriorDoor=false){if(busy)return;clearWorldFocus();crouchDo
 window.__go=go;
 // ---- building interiors (install_interiors.py): shed / depot / water tower / watchtower / booth / ruin
 const BDOOR={},BSEEN={};
-async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;clearWorldFocus();crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
+async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||(isVillageInterior(id)&&MAP!==10)||((id===CITY_UNDERGROUND_ID||isCityInterior(id))&&MAP!==2))return;clearWorldFocus();crouchDodge.cancel();ENEMIES.clearDeveloper?.();clearPlayerStagger(P);ambientRelease();if((!id||q||id==='rain_cabin')&&id!=='city_underground'&&BQ!=='city_underground')sfx('rustyDoor',id==='rain_cabin'||BQ==='rain_cabin'?.38:.63);busy=true;fd.style.opacity=1;
  if(id==='cottage' && q && G.story.S.flags.chapterOne && !G.story.S.flags.knocked){
    G.story.flag('knocked');G.mark();
    sfx('cottageKnock',.84);
@@ -1562,8 +1563,9 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
  const out=!id,roadCabin=(id==='rain_cabin'||BQ==='rain_cabin'),underCity=id===CITY_UNDERGROUND_ID||BQ===CITY_UNDERGROUND_ID||isCityInterior(id)||isCityInterior(BQ);
  if(underCity){CITY?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  const armyRoom=isBaseInterior(id)||isBaseInterior(BQ);if(armyRoom){EXBASE?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
+ const villageRoom=isVillageInterior(id)||isVillageInterior(BQ);if(villageRoom){VILLAGE?.setVisible(out);view=0;dip=0;veil.style.opacity=0;P.resting=false;}
  if(roadCabin){RR?.setVisible(out);view=out?1:0;dip=0;veil.style.opacity=0;P.resting=false;}
- if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||cityInteriorDoor(b0)||(b0===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
+ if(out){const b0=BQ,bd=BDOOR[b0]||baseDoorPosition(b0)||villageDoorPosition(b0)||cityInteriorDoor(b0)||(b0===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:b0==='rain_cabin'?CABIN.entrance:{x:BLD[b0].x,z:BLD[b0].z+BLD[b0].rz+1.6});
   BI.hide();BQ=null;IN=-1;caveCamera=false;ICX=ICZ=3.7;IRX=IRZ=6.9;ZM=1;rs();iL.intensity=0;
   P.x=bd.x;P.z=bd.z;cp.x=P.x-BIAS;cp.z=P.z-BIAS;toast('Back outside.')}
  else{const L=BI.layout(id);INT.hide();BI.show(id);BQ=id;IN=9;caveCamera=id===CITY_UNDERGROUND_ID;ICX=L.icx;ICZ=L.icz;IRX=L.irx;IRZ=L.irz;ZM=L.zm;rs();
@@ -1587,8 +1589,8 @@ async function goB(id,q){if(busy||(isBaseInterior(id)&&MAP!==7)||((id===CITY_UND
   if(id===CITY_UNDERGROUND_ID&&!G.inDeveloperSandbox()&&!G.story.S.flags.cityUndergroundFound){G.story.flag('cityUndergroundFound');if(q?.fall)ambientBeat('undergroundFall');G.mark();}}
  updateDrifterLight();
  P.vx=P.vz=0;const inn=!out;sc.background.set(inn?0x05070a:FOG);sc.fog.color.set(inn?0x05070a:FOG);
- ff.visible=!inn&&!armyRoom;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
- if(armyRoom||underCity)G.mark();
+ ff.visible=!inn&&!armyRoom&&!villageRoom;for(const m of MIST)m.s.visible=!inn;for(const s of SHAFT)s.s.visible=!inn;
+ if(armyRoom||underCity||villageRoom)G.mark();
  fd.style.opacity=0;setTimeout(()=>{clearWorldFocus();busy=false},350)}
 window.__goB=goB;
 function enterCityUnderground(fall){
@@ -1674,7 +1676,7 @@ function route(id){
  if(MAP==0){const ridge=w.map===2||w.map===3,embankment=w.map===6||w.map===7,gate=ridge?CG:embankment?OB.find(q=>q.to===6):TH;const point=stationNavPoint(gate,ridge?'UNMARKED ROAD':embankment?'EMBANKMENT ROAD':'SILVAN ENTRANCE',false);return point?{...point,final:false}:null;}
  if(MAP==3){const q=CLIFF.objects[w.map==2?0:1];return via(q.x,q.z,w.map==2?'CLIMB DOWN':'BACK TO STATION')}
  if(MAP==4){const forest=w.map==1||w.map==5||w.map==8,q=FIELD.objects[forest?1:0];return via(q.x,q.z,forest?'FOREST TRAIL':'BACK TO STATION')}
- if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP===11?'BACK TO LOW WATER':MAP===10?'BACK TO EMBANKMENT':MAP==8?'BACK TO SILVAN':MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
+ if(MAP>=5){const q=zone(MAP).objects[0];return via(q.x,q.z,MAP===10?'BACK TO WET ROAD':MAP===13?'BACK TO LOW WATER':MAP===12?'BACK TO EMBANKMENT':MAP==8?'BACK TO SILVAN':MAP==7?'BACK TO EMBANKMENT':MAP==6?'BACK TO STATION':'BACK THROUGH THE ROOTS')}
  const back=MAP==1?FST.cairn:CITY.exit;return via(back.x,back.z,MAP==2?'BACK TO THE CLIFF ROPE':'BACK TO STATION')}
 // where the story marker points from here: the target itself, or the door / stairs / road that leads to it
 function markAt(t){
@@ -1744,6 +1746,9 @@ const SEC=[
  {name:'UNMARKED COMPOUND',sub:'Beyond the embankment',walk:'Through the old perimeter…',card:'UNMARKED COMPOUND<small>the yard has gone quiet</small>'},
  {name:'DEEPWOOD',sub:'A hidden trail beyond Silvan',walk:'Following the old trail…',card:'DEEPWOOD<small>nothing on the map</small>'},
  {name:'…',sub:'',walk:'Following the passage…',card:''},
+ {name:'OVERGROWN VILLAGE',sub:'Beyond the wet road',walk:'Following the lane…',card:'OVERGROWN VILLAGE<small>beyond the wet road</small>'},
+ null,
+
  {name:'LOW WATER',sub:'Disused ferry approach',walk:'Down the slipway…',card:'LOW WATER<small>the second sunset</small>'},
  {name:'THE LISTENING FIELD',sub:'North of the ferry',walk:'Following the cable…',card:'THE LISTENING FIELD<small>two receivers · one room</small>'}];
 // Each map owns its sprites, lights and colliders (PLAN.md Task 1). The shared arrays always hold the map you are on;
@@ -1755,7 +1760,7 @@ function swapWorld(from,to){if(from===to)return;const a=WORLD[from]=WORLD[from]|
  const b=WORLD[to];if(b){for(const k in ARR)for(const x of b[k])ARR[k].push(x);WORLD[to]=null}}
 async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
  const developer=opts.developer===true&&G?.inDeveloperSandbox()===true;
- if(MAP===7&&IN>=0){toast('Step outside first.');return;}
+ if((MAP===7||MAP===10)&&IN>=0){toast('Step outside first.');return;}
  if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!G.canTravel(to)||(!developer&&!secretEdgeAllowed(MAP,to,P,DEEPWOOD?.secretEntrance,{restoring})))return;
  crouchDodge.cancel();ENEMIES.clearDeveloper?.();ambientRelease();busy=true;closeP();tideSound.clear();const from=MAP,S=SEC[to],ropeUp=!developer&&from==2&&to==3;
  playtest.report('info','travel-start','World section transition started.',from<=8&&to<=8?{from,to}:{});
@@ -1773,11 +1778,12 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
   else if(to==8&&!DEEPWOOD){const mod=await import('./deepwood.js');DEEPWOOD=await mod.buildDeepwood({T,sc,IM,ren,sfx:wildlifeSfx},(p,m)=>LD.set(p,m))}
+  else if(to==10&&!VILLAGE){const mod=await import('./village.js');VILLAGE=await mod.buildVillage({T,sc,IM,PUD,ren},(p,m)=>LD.set(p,m))}
   else if(isTide(to)&&!shores[to]){
    LD.set(.35,'Following a buried line…');
    const mod=await import('./tide/shore.js');
    void tideSound.prepare('choir');
-   void tideSound.prepare(to===10?'tide':'field');
+   void tideSound.prepare(to===12?'tide':'field');
    shores[to]=await mod.buildShore({T,sc,IM,META,id:to,api:tideApi});
    LD.set(1,'Signal found');
   }
@@ -1801,12 +1807,12 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
   else{for(let i=1;i<=10;i++){LD.set(i/10,ropeUp?'Climbing back up…':S.walk);await sleep(70)}}
   MAP=to;P.vx=P.vz=0;near=null;interactionFocus.clear();clearCombatActions();clearPlayerStagger(P);pmat.emissive.setHex(to==1?0x1c2018:0x1c1814);pmat.emissiveIntensity=.6;
   for(const area of Object.values(shores))area.setVisible(to===area.id);
-  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);DEEPWOOD&&DEEPWOOD.setVisible(to==8);SECRET_AREA&&SECRET_AREA.setVisible(to===SECRET_MAP);SECRET_RUNTIME?.setVisible(to===SECRET_MAP);SECRET_REWARD?.setVisible(false);if(to!==SECRET_MAP&&from===SECRET_MAP){aud.secretMusic?.stop();SECRET_RUNTIME?.reset({defeated:!!G.story.S.flags[SECRET_DEFEATED]});}CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
+  FST&&FST.setVisible(to==1);CITY&&CITY.setVisible(to==2);FIELD&&FIELD.setVisible(to==4);RR&&RR.setVisible(to==5);EMB&&EMB.setVisible(to==6);EXBASE&&EXBASE.setVisible(to==7);VILLAGE&&VILLAGE.setVisible(to==10);DEEPWOOD&&DEEPWOOD.setVisible(to==8);SECRET_AREA&&SECRET_AREA.setVisible(to===SECRET_MAP);SECRET_RUNTIME?.setVisible(to===SECRET_MAP);SECRET_REWARD?.setVisible(false);if(to!==SECRET_MAP&&from===SECRET_MAP){aud.secretMusic?.stop();SECRET_RUNTIME?.reset({defeated:!!G.story.S.flags[SECRET_DEFEATED]});}CLIFF&&(CLIFF.setVisible(to==3),CLIFF.reset());ff.visible=to<2;
   const Z=zone(to),far=!developer&&entersFarSide(from,to);
-  if(Z){const at=!developer&&from===10&&to===6?EMB.tideReturn:!developer&&from===11&&to===10?Z.spawnEnd:!developer&&to===1&&from===8?(FST.deepwoodReturn||Z.spawn):!developer&&to===SECRET_PARENT&&from===SECRET_MAP?(DEEPWOOD.secretReturn||Z.spawn):far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z);if(to===SECRET_MAP){aud.score?.stop();scoutRun=null;if(developer){delete G.story.S.flags[SECRET_DEFEATED];delete G.story.S.flags[SECRET_SPECIMEN_POS];}SECRET_RUNTIME?.reset({defeated:developer?false:!!G.story.S.flags[SECRET_DEFEATED]});SECRET_RUNTIME?.setVisible(true);SECRET_REWARD?.place(G.story.S.flags[SECRET_SPECIMEN_POS]);}if(from===SECRET_MAP&&to===SECRET_PARENT)Z.col(P,.4);}else if(developer){P.x=EX.x;P.z=EX.z;col(P,.4);}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
+  if(Z){const at=!developer&&from===12&&to===6?EMB.tideReturn:!developer&&from===13&&to===12?Z.spawnEnd:!developer&&to===1&&from===8?(FST.deepwoodReturn||Z.spawn):!developer&&to===SECRET_PARENT&&from===SECRET_MAP?(DEEPWOOD.secretReturn||Z.spawn):far?(Z.spawnEnd||Z.spawn):Z.spawn;P.x=at.x;P.z=at.z;if(Z.reset)Z.reset(P.x,P.z);if(to===SECRET_MAP){aud.score?.stop();scoutRun=null;if(developer){delete G.story.S.flags[SECRET_DEFEATED];delete G.story.S.flags[SECRET_SPECIMEN_POS];}SECRET_RUNTIME?.reset({defeated:developer?false:!!G.story.S.flags[SECRET_DEFEATED]});SECRET_RUNTIME?.setVisible(true);SECRET_REWARD?.place(G.story.S.flags[SECRET_SPECIMEN_POS]);}if(from===SECRET_MAP&&to===SECRET_PARENT)Z.col(P,.4);}else if(developer){P.x=EX.x;P.z=EX.z;col(P,.4);}else{const g=stationReturnGate(from,{overlook:CG,meadow:TH,embankment:OB.find(q=>q.to===6)});P.x=g.x;P.z=g.z-3.8}
   if(ropeUp){CLIFF.setRope({...G.cliffRopeState(),installed:true});P.x=CLIFF.rope.x;P.z=CLIFF.rope.z;CLIFF.grabBottom()}
   for(let i=0;i<3;i++)AMB[i]=Z?Z.amb[i]:AMB0[i];sc.background.set(Z?Z.fog:FOG);sc.fog.color.set(Z?Z.fog:FOG);sc.fog.density=Z?Z.fogD:FOGD0;
-  cp.x=P.x-BIAS;cp.z=P.z-BIAS;secretShot=null;syncMeleeProfile();if(to===SECRET_MAP){camAz=SECRET_CAMERA_YAW;inKeys='';inAz=camAz;}if(isTide(to)){camAz=inAz=AZ0;inKeys='';P.hx=0;P.hz=-1;P.dr=1;}view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)?1:-1;P.dr=to==6&&from==7?4:0}
+  cp.x=P.x-BIAS;cp.z=P.z-BIAS;secretShot=null;syncMeleeProfile();if(to===SECRET_MAP){camAz=SECRET_CAMERA_YAW;inKeys='';inAz=camAz;}if(isTide(to)){camAz=inAz=AZ0;inKeys='';P.hx=0;P.hz=-1;P.dr=1;}view=lowCamera(to)?1:0;dip=0;veil.style.opacity=0;if(lowCamera(to)||to===7||to===10){P.hx=0;P.hz=(to==4&&from==1)||(to==6&&from==7)||(to==5&&from==10)?1:-1;P.dr=(to==6&&from==7)||(to==5&&from==10)?4:0}
   if(to===3)CLIFF.setRope({...G.cliffRopeState(),...(ropeUp?{installed:true}:{})});
   G.arrived(from,to);
   if(verifyRidgeFootAccess(G.story,{from,to,walkedExit:walkedRidgeExit===true,dev:G.inDeveloperSandbox()}))G.mark();
@@ -2072,6 +2078,7 @@ function upd(dt){clock+=dt;let ix=0,iz=0;
   // height/path solver above; never change its special movement geometry.
   else if(MAP===0||IN>=0){const rx=IN>=0?(IN<3?Math.min(IRX,6.6):IRX):BOUND,rz=IN>=0?(IN<3?Math.min(IRZ,6.6):IRZ):BOUND,cx=IN>=0?IX:0,cz=IN>=0?IZ:0;moveStationPlayer(P,m.dx,m.dz,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz);}
   else if(MAP===7&&EXBASE){EXBASE.movePlayer(P,m.dx,m.dz,.4,sol,circ);}
+ else if(MAP===10&&VILLAGE){VILLAGE.movePlayer(P,m.dx,m.dz,.4,sol,circ);}
   else{const count=Math.max(1,Math.ceil(Math.hypot(m.dx,m.dz)/.24));for(let i=0;i<count;i++){P.x+=m.dx/count;P.z+=m.dz/count;col(P,.4);}col(P,.4);}
  }
  if(secretCombatScene()&&!busy&&!open&&!G.open&&!isFainted()&&SECRET_AREA&&SECRET_RUNTIME?.state){
@@ -2184,7 +2191,7 @@ function anim(dt,t){
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  relayPower?.update({visible:MAP===0&&outd,dt:simDt,env:ENV,wet:WX.wet,reduced:calm||!setCfg.fxSway||baseMotion.matches||document.hidden});
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});if(MAP==10&&VILLAGE&&IN<0)VILLAGE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier});
  if(MAP===SECRET_MAP&&SECRET_AREA&&outd)SECRET_AREA.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,sway:!calm&&setCfg.fxSway,player:P,dt,camera:cam,storm:ENV.wx.storm,climate:moisture.state(SECRET_MAP)?.climate});
  tideSound.listen(outd&&!busy?MAP:0,!!Zw?.hunt?.active);
  if(isTide(MAP)&&outd)Zw.update(t,cam.position,WX,TOD,sc.fog.color,P,
@@ -2708,10 +2715,10 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  cityStreetLightObservation:()=>MAP===2&&IN<0&&!busy&&!travelOccluded&&!dip&&!CINE?CITY?.streetLightObservation(P,cam,TOD,WX)??null:null,
  state:()=>({started:st==1,stamina:MELEE.stamina,busy,fainted:isFainted(),map:MAP,room:IN,building:IN==9?BQ:null,x:P.x,z:P.z,open:!!open,worldDialogue:['lines','commands','handling'].includes(open),swinging:P.swingUntil>clock,rolling:P.rollUntil>clock,rope:!!(MAP==3&&CLIFF&&CLIFF.climb)}),
  exitDanger:()=>isTide(MAP)?shores[MAP].hunt.active:MAP===SECRET_MAP?!!SECRET_RUNTIME?.active&&!SECRET_RUNTIME.state?.defeated:MAP===2&&IN<0&&ENEMIES.actors.some(a=>isPlayerExitDanger(a,P)),
- contactReviewSafe:()=>st===1&&IN>=0&&!caveCamera&&!busy&&!CINE&&!isFainted()&&!G.pursuit()&&!P.resting&&!motion&&!approach&&!isPlayerStaggered(P,clock)&&MELEE.phase==='idle'&&!(P.rollUntil>clock||P.swingUntil>clock)&&(MAP===0||MAP===2&&isCityInterior(BQ)||MAP===5&&BQ==='rain_cabin'||MAP===7&&isBaseInterior(BQ)),
+ contactReviewSafe:()=>st===1&&IN>=0&&!caveCamera&&!busy&&!CINE&&!isFainted()&&!G.pursuit()&&!P.resting&&!motion&&!approach&&!isPlayerStaggered(P,clock)&&MELEE.phase==='idle'&&!(P.rollUntil>clock||P.swingUntil>clock)&&(MAP===0||MAP===2&&isCityInterior(BQ)||MAP===5&&BQ==='rain_cabin'||MAP===7&&isBaseInterior(BQ)||MAP===10&&isVillageInterior(BQ)),
  bounds:m=>zone(m)&&zone(m).bounds,markAt,closeOld:closeP,cancelCrouchDodge:()=>crouchDodge.cancel(),dodgeTap:tryRoll,
  exteriorPos:()=>chartExteriorAnchor({map:MAP,room:IN,building:BQ,
-   door:IN===9&&BQ?(BDOOR[BQ]||baseDoorPosition(BQ)||cityInteriorDoor(BQ)||
+   door:IN===9&&BQ?(BDOOR[BQ]||baseDoorPosition(BQ)||villageDoorPosition(BQ)||cityInteriorDoor(BQ)||
      (BQ===CITY_UNDERGROUND_ID?CITY_COLLAPSE.returnAt:BQ==='rain_cabin'?CABIN.entrance:
        MAP===0&&BLD[BQ]?{x:BLD[BQ].x,z:BLD[BQ].z+BLD[BQ].rz+1.6}:null)):null,
    stationDoor:OB.find(q=>q.t==='d')}),
@@ -2800,7 +2807,7 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
    const spawn=indoor?{x:P.x,z:P.z}:EX;
    const restored=safeStationRestorePosition(plan.position,spawn,(x,z)=>stationPositionClear(x,z,.4,sol,circ,cx-rx,cx+rx,cz-rz,cz+rz));if(!restored)return false;
    P.x=restored.x;P.z=restored.z;P.vx=P.vz=0;cp.x=indoor?IX-ICX:P.x-BIAS;cp.z=indoor?IZ-ICZ:P.z-BIAS;
-   return restored.relocated?{relocated:true,message:plan.message||(plan.label?'Loaded in '+plan.label+' at a safe position.':'Loaded at a safe station position.')}:true;
+   return save.regionRelocated?{relocated:true,message:'An older map checkpoint could not be identified. Loaded at the station; progress retained.'}:restored.relocated?{relocated:true,message:plan.message||(plan.label?'Loaded in '+plan.label+' at a safe position.':'Loaded at a safe station position.')}:true;
   }
   if(isTide(MAP)&&q.map===MAP){shores[MAP].reset();tideSound.clear()}
   const pos=q.map===SECRET_MAP&&MAP===SECRET_MAP?secretResumePosition(q,!!save.flags?.[SECRET_DEFEATED]):savedWorldPosition(q,MAP,{stationExit:EX,cabinEntrance:CABIN.entrance});
@@ -2814,8 +2821,8 @@ G=createGame({T,sc,ren,col,P,toast,frames:FR,weather:WX,tod:TOD,env:ENV,images:I
  const cr=cityInteriorRestore(q,IX,IZ);if(cr&&MAP===2){BDOOR[cr.id]=cityInteriorDoor(cr.id);await goB(cr.id);await waitDeveloperTransition();if(IN===9&&BQ===cr.id)return restoreOrdinaryRoom();}
  const ur=undergroundRestore(q,IX,IZ);if(ur&&MAP===2){BDOOR[CITY_UNDERGROUND_ID]=CITY_COLLAPSE.returnAt;await goB(ur.id);if(IN===9&&BQ===ur.id){P.x=ur.x;P.z=ur.z;P.vx=P.vz=0;cp.x=P.x-ICX;cp.z=P.z-ICZ;return true;}}
  const br=baseRoomRestore(q,IX,IZ);if(br&&MAP===7){BDOOR[br.id]=baseDoorPosition(br.id);await goB(br.id);await waitDeveloperTransition();if(IN===9&&BQ===br.id)return restoreOrdinaryRoom();}
-  if(pos){if(isTide(MAP))shores[MAP].resume(pos);
-  P.x=pos.x;P.z=pos.z;if(MAP===0&&IN<0&&relayPower?.contains(P))moveStationPlayer(P,0,0,.4,sol,circ,-BOUND,BOUND,-BOUND,BOUND);if(MAP===7&&EXBASE&&IN<0)EXBASE.movePlayer(P,0,0,.4,sol,circ);if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
+ const vr=villageRoomRestore(q,IX,IZ);if(vr&&MAP===10){BDOOR[vr.id]=villageDoorPosition(vr.id);await goB(vr.id);await waitDeveloperTransition();if(IN===9&&BQ===vr.id)return restoreOrdinaryRoom();}
+  if(pos){if(isTide(MAP))shores[MAP].resume(pos);P.x=pos.x;P.z=pos.z;if(MAP===0&&IN<0&&relayPower?.contains(P))moveStationPlayer(P,0,0,.4,sol,circ,-BOUND,BOUND,-BOUND,BOUND);if(MAP===7&&EXBASE&&IN<0)EXBASE.movePlayer(P,0,0,.4,sol,circ);if(MAP===10&&VILLAGE&&IN<0)VILLAGE.movePlayer(P,0,0,.4,sol,circ);if(MAP===SECRET_MAP)SECRET_AREA?.col(P,.4);}
   P.vx=P.vz=0;cp.x=P.x-BIAS;cp.z=P.z-BIAS;return true}});
 installProgressMenu(G);
 // Desktop text can adapt around the Drifter. Touch interaction buttons use
@@ -2920,7 +2927,7 @@ function drawAssetDiagnostics(now){
  const cfg=G?.story.S.settings;
  if(!cfg?.dev||!(cfg.devPlacement||cfg.devOverlap||cfg.devOversize)||st!==1||busy||travelOccluded||CINE||G.ui.screen==='map'){hideAssetDiagnostics();return;}
  assetDiagnosticActive=true;
- const diagnosticSol=MAP===7&&IN<0&&EXBASE?.diagnosticColliders?[...sol,...EXBASE.diagnosticColliders()]:sol;
+ const diagnosticSol=MAP===7&&IN<0&&EXBASE?.diagnosticColliders?[...sol,...EXBASE.diagnosticColliders()]:MAP===10&&IN<0&&VILLAGE?.diagnosticColliders?[...sol,...VILLAGE.diagnosticColliders()]:sol;
  assetDiagnostics.update({enabled:true,placement:cfg.devPlacement,overlap:cfg.devOverlap,oversize:cfg.devOversize,scene:sc,sprites:IN<0?SPR:[],footprints:IN<0&&MAP===0?BLD:null,sol:diagnosticSol,circ,player:P,elev:(x,z)=>IN<0?(zone(MAP)?.elev?.(x,z)??0):0,mapKey:MAP+':'+IN+':'+BQ,now});
  assetDiagnostics.render(ren,cam);
  // Small independent readout; never overwrite the normal objective or field HUD.
@@ -2939,7 +2946,7 @@ function drawAssetDiagnostics(now){
 }
 
 function playtestState(){
- const S=G?.story.S, life=G?.debugLifecycle?.()||{}, publicArea=MAP>=0&&MAP<=8,ready=st===1&&life.begun&&!life.intro&&!life.loading&&!life.restoreFailed;
+ const S=G?.story.S, life=G?.debugLifecycle?.()||{}, publicArea=MAP>=0&&(MAP<=8||MAP===10||isTide(MAP)),ready=st===1&&life.begun&&!life.intro&&!life.loading&&!life.restoreFailed;
  const eligible=ready&&publicArea&&!life.sandbox&&!busy&&!isFainted()&&IN<0&&!(MAP===3&&CLIFF?.climb)&&!open&&!G?.open;
  const objective=ready&&publicArea&&!life.sandbox&&!busy?G.objective()?.title:'';
  return {...life,started:st===1,map:MAP,room:IN,building:BQ,x:P.x,z:P.z,busy,fainted:isFainted(),rope:!!(MAP===3&&CLIFF?.climb),pursuit:!!G?.pursuit(),worldOpen:!!open||!!G?.open,paused:document.hidden,

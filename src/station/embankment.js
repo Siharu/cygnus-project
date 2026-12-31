@@ -545,7 +545,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
   return {
     tideReturn:{x:OX+roadX(-35),z:OZ-35},
     objects: [{ x: back.x, z: back.z, n: 'Back to WNCORE Station', t: 'f', to: 0 },
-      { x: end.x, z: end.z, n: 'Continue through the broken perimeter', t:'f', to:7 },{x:OX+armX-1.8,z:OZ-38,t:'f',n:'Take the slipway to Low Water',to:10}],
+      { x: end.x, z: end.z, n: 'Continue through the broken perimeter', t:'f', to:7 },{x:OX+armX-1.8,z:OZ-38,t:'f',n:'Take the slipway to Low Water',to:12}],
     spawnEnd: {x:OX+roadX(Z_END+9),z:OZ+Z_END+9},
     spawn: { x: OX + roadX(Z_START - 8), z: OZ + Z_START - 8 },
     bounds: { x0: OX - 65, x1: OX + 24, z0: OZ + Z_END, z1: OZ + Z_START },

@@ -16,13 +16,13 @@ export function surface(L,x,z){
  }
  const shore=L.distance(x,z)
  const grain=.23*sin(x*1.53+sin(z*1.8))+.21*cos(z*2.49+x*.8)+.13*sin(x*5.6-z*3)
- const edge=min(shore-(L.id===10?.33:5.4+1.3*sin(.24*x+.13*z)+.85*cos(.33*z)),foundation-2.4)+grain
+ const edge=min(shore-(L.id===12?.33:5.4+1.3*sin(.24*x+.13*z)+.85*cos(.33*z)),foundation-2.4)+grain
  return {road:Math.sqrt(road)+grain,shore,edge,foundation}
 }
 // Blend the station tile library at its original pixels per metre. Keep the
 // collision boundary smooth while allowing the shoreline to break up visually.
 export function banks(T,group,L,IM,u){
- const salt=L.id===10,geo=new T.PlaneGeometry(136,154,244,276).rotateX(-Math.PI/2)
+ const salt=L.id===12,geo=new T.PlaneGeometry(136,154,244,276).rotateX(-Math.PI/2)
  const motion=createWaterMotion(T)
  const sea=new T.PlaneGeometry(136,154,244,276).rotateX(-Math.PI/2),coast=[]
  const sx=cos(mooring.yaw),sz=sin(mooring.yaw)

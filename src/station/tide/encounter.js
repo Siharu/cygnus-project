@@ -2,7 +2,7 @@ import {isoFacing,isoRotation} from './native.js'
 import {puppet,readRig} from './creatures.js'
 import {createHunt,modes} from './hunt.js'
 export async function encounters(T,group,L,api,read,image){
- const {id,O}=L,boss=id===11
+ const {id,O}=L,boss=id===13
  if(L.locked)return {list:[],active:false,held:false,style:0,reset(){},update(){},swing(){return null}}
  const kinds=boss?[9,10]:[7,8]
  const rigs=await Promise.all(kinds.map(async k=>puppet(T,await readRig(k,read),k)))

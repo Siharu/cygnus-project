@@ -234,8 +234,8 @@ test('exposureHudState & shiverOffset respect thresholds and calm mode', () => {
   assert.ok(Math.abs(sh.dx) > 0 || sh.dy > 0);
 });
 
-test('save/load migration: SAVE_VERSION 4 migrates v3 saves with warmth=1, wetness=0, cold=false', () => {
-  assert.equal(core.SAVE_VERSION, 4);
+test('save/load migration: SAVE_VERSION 5 migrates v3 saves with warmth=1, wetness=0, cold=false', () => {
+  assert.equal(core.SAVE_VERSION, 5);
 
   // Simulate a v3 save with only food & water in vit
   const v3 = core.fresh();
@@ -243,7 +243,7 @@ test('save/load migration: SAVE_VERSION 4 migrates v3 saves with warmth=1, wetne
   v3.vit = { food: 0.62, water: 0.44 };
   const migrated = core.migrate(JSON.parse(JSON.stringify(v3)));
   assert.ok(migrated);
-  assert.equal(migrated.saveVersion, 4);
+  assert.equal(migrated.saveVersion, 5);
   assert.equal(migrated.vit.food, 0.62);
   assert.equal(migrated.vit.water, 0.44);
   assert.equal(migrated.vit.warmth, 1);
@@ -274,7 +274,7 @@ test('save/load migration: SAVE_VERSION 4 migrates v3 saves with warmth=1, wetne
   assert.equal(st.S.vit._sneezeT, 9.4);
   const back = saves.read('slot1');
   assert.ok(back);
-  assert.equal(back.saveVersion, 4);
+  assert.equal(back.saveVersion, 5);
   assert.equal(back.vit.warmth, 0.31);
   assert.equal(back.vit.wetness, 0.74);
   assert.equal(back.vit.cold, true);

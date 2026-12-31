@@ -31,7 +31,7 @@ export function createTideAudio(ctx,out,live,load=url=>fetch(url)) {
   s.start(at,unit*id,unit-.015);sources.add(s);return s
  }
  function listen(map,combat=false){
-  const ac=ctx(),key=map===10?'tide':map===11?'field':''
+  const ac=ctx(),key=map===12?'tide':map===13?'field':''
   if(!ac||!key||!live()){
    if(bed){stop(bed);bed=null;bedKey=''}
    return
