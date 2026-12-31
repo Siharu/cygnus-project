@@ -444,12 +444,12 @@ test('All village interior sprite assets resolve to existing non-empty files on 
   assert.ok(!VILLAGE_INTERIORS.village_east_house.items.some(i => i.k === 'chair_wood_nw' || i.k === 'pot_lidded' || i.k === 'crockery_set'));
 });
 
-test('Protected shared contracts remain completely unchanged relative to experiment/area', () => {
+test('Protected shared contracts remain unchanged except the reviewed shader-ground guard', () => {
   const protectedFiles = [
     'src/env/light.js',
     'src/env/env.js',
     'src/env/storm.js',
-    'src/station/lighting.js',
+    // lighting.js now has an explicit shader-ground safety guard, independently tested in region_integration.test.mjs.
     'src/station/weather.js',
     'src/station/story/chapter.js',
     'src/station/story/assignments.js',

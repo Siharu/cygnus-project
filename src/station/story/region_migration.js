@@ -9,7 +9,7 @@ const same=(a,b)=>a&&Object.keys(b).every(k=>a[k]===b[k]);
 const shifted=b=>Object.fromEntries(Object.entries(b).map(([k,v])=>[k,v+2000]));
 const villageRoom=q=>q.room===9&&['village_hall','village_gardener','village_east_house'].includes(q.building);
 export function migrateRegionLayout(s){
- const p=s.player;if(!p||typeof p!=='object'||!Number.isInteger(p.map)||!Number.isFinite(p.x)||!Number.isFinite(p.z))return s;
+ const p=s.player;if(!p||typeof p!=='object'||!Number.isInteger(p.map)||!Number.isFinite(p.x)||!Number.isFinite(p.z)||(p.room!==undefined&&(!Number.isInteger(p.room)||p.room< -1)))return s;
  if(s.regionLayout===REGION_LAYOUT)return s;
  const exploration={...s.exploration};
  const low=exploration[10],field=exploration[11];

@@ -703,6 +703,7 @@ export function createStory(state = fresh(), on = () => {}) {
 // ---------- saves: write to a temp key, validate, then replace. Autosave keeps one backup. ----------
 export function migrate(s) {
   if (!s || typeof s !== 'object' || !Number.isInteger(s.saveVersion) || s.saveVersion < 1 || s.saveVersion > SAVE_VERSION) return null;
+  if (s.saveVersion>=5&&s.regionLayout!==REGION_LAYOUT)return null;
   if (!Array.isArray(s.notes) || !Array.isArray(s.msgs) || !Array.isArray(s.bag) || !s.player || !s.flags) return null;
   // The restore path intentionally bypasses Chapter 1 travel gates. Validate
   // the saved section and coordinates before it reaches the world loader.

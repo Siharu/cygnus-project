@@ -45,6 +45,7 @@ test('travel from the appropriate branch only; all new map saves restore without
   assert.ok(project(id,p.x,p.z,{[id]:MAP_ENV[id].bounds}).every(Number.isFinite));
  }
  assert.equal(migrate({...S,player:{map:11,x:0,z:0}}),null);
+ assert.equal(migrate({...S,regionLayout:'unknown'}),null);
  assert.equal(checkpointPlayerPosition({map:10,room:9,building:'village_hall',x:300,z:303}).building,'village_hall');
 });
 test('legacy Codex survey coordinates migrate once; distinct village interior retained; ambiguous old exterior safely returns',()=>{
@@ -58,6 +59,7 @@ test('legacy Codex survey coordinates migrate once; distinct village interior re
  assert.deepEqual(legacyField.player,{map:13,room:-1,x:12001,z:12040});
  const village=migrate({...S,exploration:{},player:{map:10,room:9,building:'village_hall',x:300,z:303}});
  assert.equal(village.player.map,10);assert.equal(village.player.building,'village_hall');
+ assert.equal(migrate({...S,player:{...S.player,room:'invalid'}}),null);
  const unsure=migrate({...S,exploration:{}});assert.equal(unsure.player.map,0);assert.ok(unsure.regionRelocated);assert.deepEqual(unsure.bag,S.bag);
 });
 test('relay milk visible location and pickup focus agree; old collected key retained; forest sign hide survives cull',()=>{
@@ -68,4 +70,15 @@ test('relay milk visible location and pickup focus agree; old collected key reta
  const main=fs.readFileSync(new URL('../src/station/main.js',import.meta.url),'utf8');
  const forest=fs.readFileSync(new URL('../src/station/forest.js',import.meta.url),'utf8');
  assert.match(main,/p\.legacyPickup\?\{takeKey:/);assert.match(forest,/p\.s\.userData\.hide=true/);assert.match(main,/let v=!u\.hide/);
+});
+
+test('weather multiplier skips custom shader ground instead of throwing each frame',async()=>{
+ const T=await import('../lib/three-r187/build/three.module.js');
+ const {applyWetGroundMaterial}=await import('../src/station/lighting.js');
+ const shader=new T.ShaderMaterial({uniforms:{shade:{value:new T.Color(1,1,1)}}});
+ assert.equal(applyWetGroundMaterial(shader,.5),false);
+ assert.equal(shader.uniforms.shade.value.r,1);
+ const native=new T.MeshStandardMaterial();
+ assert.equal(applyWetGroundMaterial(native,.5),true);
+ assert.ok(native.color.r<1);assert.ok(Math.abs(native.roughness-.83)<1e-9);
 });
