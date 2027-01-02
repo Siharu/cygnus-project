@@ -721,7 +721,7 @@ export function migrate(s) {
   const q = s.player;
   if (typeof q !== 'object' || !Number.isInteger(q.map) || !REGION_IDS.includes(q.map) ||
       !Number.isFinite(q.x) || !Number.isFinite(q.z) ||
-      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || ([9,12,13,14,15,16,17,18,19,20,21,22,23].includes(q.map) && q.room >= 0)) return null;
+      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || ([9,12,13,14,15,16,17,18,19,20,21,22,23,26].includes(q.map) && q.room >= 0)) return null;
   const hasId = n => n && typeof n === 'object' && typeof n.id === 'string' && n.id.length > 0;
   if (!s.notes.every(hasId) || !s.msgs.every(hasId)) return null;
   if (s.taken !== undefined && (!Array.isArray(s.taken) || !s.taken.every(k => typeof k === 'string'))) return null;

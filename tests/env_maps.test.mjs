@@ -51,7 +51,7 @@ function zoneInsideBounds(zone, b) {
 }
 
 test('MAP_ENV has complete, valid descriptors for all assigned maps', () => {
-  assert.deepEqual(MAP_IDS, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 27]);
+  assert.deepEqual(MAP_IDS, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 27]);
   for (const id of MAP_IDS) {
     const m = MAP_ENV[id];
     assert.ok(m, `MAP_ENV[${id}] exists`);

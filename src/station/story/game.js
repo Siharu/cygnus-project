@@ -77,7 +77,7 @@ export function createGame(api) {
   // something the Drifter can note with a key press is in view (spec 3.1); `pending` is open for a short while, then the chance passes
   let pending = null, animalT = 0; const seenAt = {};
   let figureChoiceDeferred=0;
-  const locOf = a => a.map===BACKROOM_MAP?null:a.map===16?'East Siding':a.map===17?'Uncharted island':SHIP_NAMES[a.map]?SHIP_NAMES[a.map]:a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
+  const locOf = a => a.map===BACKROOM_MAP?null:a.map===26?'Lantern Reef':a.map===16?'East Siding':a.map===17?'Uncharted island':SHIP_NAMES[a.map]?SHIP_NAMES[a.map]:a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
   const dayNow = () => isDayHour(api.tod?.save ? api.tod.save().hour : S().time?.hour);
   const obsedia = createObsedia();
   const fishing = createFishing();
@@ -234,7 +234,7 @@ export function createGame(api) {
       return ui.screen==='thinkthunk';
     },
 
-    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]) { const b = api.bounds(m) || explorationBounds(S(),m); if (b) bounds[m] = b; else delete bounds[m]; } const a = A(); if(a.map!==BACKROOM_MAP&&begun&&!introEnd&&!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&!resumeRelocationActive(resumeRelocation,a)&&recordExploration(S(),a,api.bounds(a.map)))dirty=true; map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = a.map===SECRET_MAP||a.map===BACKROOM_MAP?null:game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26]) { const b = api.bounds(m) || explorationBounds(S(),m); if (b) bounds[m] = b; else delete bounds[m]; } const a = A(); if(a.map!==BACKROOM_MAP&&begun&&!introEnd&&!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&!resumeRelocationActive(resumeRelocation,a)&&recordExploration(S(),a,api.bounds(a.map)))dirty=true; map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = a.map===SECRET_MAP||a.map===BACKROOM_MAP?null:game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
     setCrouch(value) { sneak=!!value; },
     cancelCrouchDodge() { api.cancelCrouchDodge?.(); },
     dodgeTap() { return api.dodgeTap?.() || false; },
@@ -691,7 +691,7 @@ export function createGame(api) {
       return true;
     },
     examined(q) { // any existing examine point
-      const a = A(), loc = a.map===16?'East Siding':a.map===17?'Uncharted island':SHIP_NAMES[a.map]?SHIP_NAMES[a.map]:a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
+      const a = A(), loc = a.map===26?'Lantern Reef':a.map===16?'East Siding':a.map===17?'Uncharted island':SHIP_NAMES[a.map]?SHIP_NAMES[a.map]:a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
       if (S().flags.chapterOne && q.b === 'cottage') return;
       if(['Control desk','Briefing table','Old duty desk','Weathered chart','Logbook','Duty log'].includes(q.n))api.sfx('paperInspect',.53);
       if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') { story.search('cottage'); if ('OP-01' in S().done) beat('empty', 'All four posts are empty. Nobody is here.'); }
@@ -771,7 +771,7 @@ export function createGame(api) {
       if (to===BACKROOM_MAP||from===BACKROOM_MAP||loading||game.inDeveloperSandbox()) return; // private unsaveable scene, restoring or sandbox jump
       const photoKey = to >= 3 ? MAP_PHOTO_KEY[to] : null;
       if (photoKey && !S().photos?.[photoKey]) queueFieldPhoto(photoKey, { style: 'polaroid', delayMs: 1200 });
-      if([10,12,13,14,15,16,17,18,19,20,21,22,23].includes(to)||[10,12,13,14,15,16,17,18,19,20,21,22,23].includes(from)){
+      if([10,12,13,14,15,16,17,18,19,20,21,22,23,26].includes(to)||[10,12,13,14,15,16,17,18,19,20,21,22,23,26].includes(from)){
         dirty=true;return;
       }
       if(to===SECRET_MAP){if(scouting&&!scouting.intro)scouting=null;story.flag(SECRET_VISITED);dirty=true;return;}

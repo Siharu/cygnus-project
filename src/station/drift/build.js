@@ -1,3 +1,4 @@
+import {REEF_ID,ISLAND_REEF_GATE,ISLAND_REEF_RETURN} from './reef_layout.js'
 import {buildShip} from './ship.js'
 import {isShipDeck} from './decks.js'
 import {layout,generator} from './layout.js'
@@ -42,7 +43,8 @@ function shipTextures(T){
  }
  return shipTexturePromise
 }
-export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas}){
+export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas,qualityTier=1}){
+ if(id===REEF_ID){const {buildReef}=await import('./reef_native.js');return buildReef({T,sc,IM,api,makeCanvas,qualityTier});}
  if(id===14||isShipDeck(id)){
   const [atlas,fitted,marine]=makeCanvas?[null,new T.Texture(),new T.Texture()]:await shipTextures(T);
   return buildShip({T,sc,IM,id,api,makeCanvas,atlas,fitted,marine});
@@ -63,6 +65,7 @@ export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas}){
  const flags=()=>api.flags()
  const power=()=>flags().railNorth&&flags().railSouth
  const objects=[{x:O+L.entry[0],z:O+L.entry[1],t:'f',to:isle?14:2,n:isle?'Return to the ship':'Follow the rails back to the city'}]
+ if(id===17)objects.push({...ISLAND_REEF_GATE,t:'f',to:REEF_ID,n:'Dive into Lantern Reef'});
  for(const [x,z,n,text,key] of L.nodes)objects.push({x:x+O,z:z+O,n,t:'x',fn(){
   if(key==='railSignal'&&!power()){api.notify(text);return}
   api.save(key)
@@ -79,7 +82,7 @@ export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas}){
   const [,x,z,h]=L.decor[1+Math.floor(rnd()*(L.decor.length-1))]
   dust[3*i]=x+rnd()*6-3;dust[3*i+1]=(L.elevation?.(x,z)??0)+rnd()*h;dust[3*i+2]=z+rnd()*6-3
  }group.add(flecks)}
- const area={...L,ground,water,objects,group,skyYaw:shoreYaw,skyMode:0,
+ const area={...L,...(id===17?{arrivals:{...L.arrivals,[REEF_ID]:ISLAND_REEF_RETURN}}:{}),ground,water,objects,group,skyYaw:shoreYaw,skyMode:0,
   amb:[.94,1,1.08],fog:isle?0x586f84:0x746c61,fogD:.009,air:{shelter:.06,hiss:1,patter:.97,roar:isle?1.2:.5,wind:1},
   elev:(x,z)=>L.elevation?.(x-O,z-O)??0,surfaceAt:(x,z)=>!isle&&Math.abs(z-O)<2?'asphalt':L.road(x-O,z-O)<2?'earth':isle&&L.elevation(x-O,z-O)>.2?'rock':'grass',
   waterAt:(x,z)=>surface(L,x-O,z-O).edge>.41?-.33:null,

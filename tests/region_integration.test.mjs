@@ -20,7 +20,7 @@ test('unique registered map ids, bounds, chart projection, and creator-owned enc
  assert.deepEqual(MAP_IDS.filter(id=>id!==BACKROOM_MAP),REGION_IDS);
  assert.ok(MAP_ENV[BACKROOM_MAP]);assert.ok(!REGION_IDS.includes(BACKROOM_MAP));
  assert.ok(!REGION[BACKROOM_MAP]&&!CHART_REGION_IDS[BACKROOM_MAP]&&!devAreaById(BACKROOM_MAP));
- for(const id of [10,12,13,14,15,16,17,18,19,20,21,22,23]){
+ for(const id of [10,12,13,14,15,16,17,18,19,20,21,22,23,26]){
   for(const other of MAP_IDS.filter(m=>m!==id)){
    const a=MAP_ENV[id].bounds,b=MAP_ENV[other].bounds;
    assert.ok(a.x1<=b.x0||a.x0>=b.x1||a.z1<=b.z0||a.z0>=b.z1, 'overlap '+id+'/'+other);

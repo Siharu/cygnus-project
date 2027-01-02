@@ -471,6 +471,13 @@ export const MAP_ENV = {
     windShelter:roof?[{box:roof,factor:1}]:[],roofZones:roof?[{box:roof,kind:'solid',factor:1}]:[],interiors:[],
     water:null,rainFloor:0,groundWet:out?.4:0,fogBase:.009,ambienceBed:out?'coast':'road'}]
   })),
+  26: {
+    id:26,name:'Lantern Reef',skyYaw:0,camera:'iso',biome:'coast',
+    bounds:{x0:26944,x1:27056,z0:26944,z1:27056},
+    environment:{humidity:.95,canopy:0,windExposure:0,drainage:0},
+    debris:{kinds:['leaf'],tint:[[.16,.33,.27]],density:0},
+    windShelter:[],roofZones:[],interiors:[],water:null,rainFloor:0,groundWet:.8,fogBase:.025,ambienceBed:'coast'
+  },
   [BACKROOM_MAP]: {
     // Only the shared light/roof receiver needs a finite sample envelope.
     // The playable rooms stream indefinitely outside it; localShelter is

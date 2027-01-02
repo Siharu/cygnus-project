@@ -77,10 +77,10 @@ test('chart reprojects the existing entries and saves at old or expanded island 
  S.player=b;const out=migrate(JSON.parse(JSON.stringify(S)))
  assert.equal(out.player.map,17);assert.deepEqual(out.player,b);assert.ok(regionSurveyed(out.exploration,17))
 })
-test('real native ground stores the same shelf heights without raising triangle budget; only legacy ship exit exists',async()=>{
+test('real native ground stores the same shelf heights without raising triangle budget; legacy ship exit and the reef ladder only',async()=>{
  const A=await buildDrift({T,sc:new T.Scene(),IM:{},api:{flags:()=>({}),notify:noop,save:noop},id:17,makeCanvas})
  assert.deepEqual(A.bounds,ISLAND_BOUNDS)
- assert.deepEqual(A.objects.filter(o=>o.t==='f').map(o=>o.to),[14])
+ assert.deepEqual(A.objects.filter(o=>o.t==='f').map(o=>o.to),[14,26])
  assert.equal(A.ground.geometry.index.count/3+A.water.geometry.index.count/3,495616)
  assert.match(A.ground.material.fragmentShader,/uniform vec3 uSunWorld,uMoonWorld;uniform float uDay,uMoonPower;/)
  for(const key of ['uSunWorld','uMoonWorld','uDay','uMoonPower'])assert.ok(A.ground.material.uniforms[key])

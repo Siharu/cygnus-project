@@ -4,7 +4,7 @@
 export const SURVEY_GRID = 32;
 export const CHART_REGION_IDS = Object.freeze({
   0: 'station', 1: 'silvan', 2: 'city', 3: 'overlook', 4: 'meadow',
-  5: 'wetroad', 6: 'embankment', 7: 'base', 8: 'deepwood', 10:'village', 12:'lowwater', 13:'listening',14:'kpdeck',15:'kphold',16:'siding',17:'offshore',18:'kpofficers',19:'kpbridge',20:'kproof',21:'kpmachinery',22:'kpcargo',23:'kpcatwalk',
+  5: 'wetroad', 6: 'embankment', 7: 'base', 8: 'deepwood', 10:'village', 12:'lowwater', 13:'listening',14:'kpdeck',15:'kphold',16:'siding',17:'offshore',18:'kpofficers',19:'kpbridge',20:'kproof',21:'kpmachinery',22:'kpcargo',23:'kpcatwalk',26:'lanternreef',
 });
 export const EXTRA_CHART_PLACES = Object.freeze({
   wetroad: {n:'Rain Road',map:5,optional:true},
@@ -22,6 +22,7 @@ export const EXTRA_CHART_PLACES = Object.freeze({
   kproof:{n:'Radar roof',map:20,optional:true},
   kpmachinery:{n:'Machinery deck',map:21,optional:true},
   kpcargo:{n:'Cargo holds',map:22,optional:true},
+  lanternreef:{n:'Lantern Reef',map:26,optional:true},
   kpcatwalk:{n:'Hold catwalk',map:23,optional:true},
   deepwood: {n:'Deepwood',map:8,optional:true},
 });

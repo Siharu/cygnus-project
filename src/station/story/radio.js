@@ -22,7 +22,7 @@ export function describe(m, S) {
 
 // pure: link strength to the WNCORE network, 0-5, from where the receiver is (tested with node)
 export function netSignal({ map = 0, room = -1, rain = 0 } = {}) {
-  const base = map===BACKROOM_MAP?0:map === 0 ? (room === 0 ? 5 : 4) : ({ 1: 1, 2: 1, 3: 3, 4: 2, 9: 0 })[map] ?? 2;
+  const base = (map===BACKROOM_MAP||map===26)?0:map === 0 ? (room === 0 ? 5 : 4) : ({ 1: 1, 2: 1, 3: 3, 4: 2, 9: 0 })[map] ?? 2;
   const n = Math.max(0, Math.min(5, base - (rain > .6 && !(map === 0 && room === 0) ? 1 : 0)));
   return { bars: n, label: ['NO LINK', 'FAINT', 'WEAK', 'FAIR', 'GOOD', 'STRONG'][n] };
 }

@@ -23,7 +23,7 @@ export const DEV_AREA_GROUPS=Object.freeze([
   area('10','Overgrown Village',10),
   area('12','Low Water',12),
   area('13','Listening Field (Chapter 1 checkpoint)',13),
-  area('14','Outer deck',14),area('15','Crew quarters',15),area('16','East Siding',16),area('17','Uncharted island',17),area('18','Officers’ deck',18),area('19','Bridge',19),area('20','Radar roof',20),area('21','Machinery deck',21),area('22','Cargo holds',22),area('23','Hold catwalk',23),
+  area('14','Outer deck',14),area('15','Crew quarters',15),area('16','East Siding',16),area('17','Uncharted island',17),area('18','Officers’ deck',18),area('19','Bridge',19),area('20','Radar roof',20),area('21','Machinery deck',21),area('22','Cargo holds',22),area('23','Hold catwalk',23),area('26','Lantern Reef',26),
  ])}),
  Object.freeze({label:'Relay Station interiors',areas:Object.freeze([
   area('relay-control','Control room',0,{room:0}),

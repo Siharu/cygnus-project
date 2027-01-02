@@ -13,7 +13,7 @@ function makeCanvas(width,height){
  const g=new Proxy({getImageData:()=>({data:new Uint8ClampedArray(width*height*4)})},{get:(o,k)=>o[k]??noop})
  return {width,height,getContext:()=>g}
 }
-const graph={2:[14,16],16:[2],17:[14],...SHIP_PASSAGES}
+const graph={2:[14,16],16:[2],17:[14,26],...SHIP_PASSAGES}
 test('Both city crossings, tender and story boundaries',()=>{
  const S=fresh();assert.ok(travelBlock(S,2,14));assert.ok(travelBlock(S,2,16));S.flags.cityCall=true;S.flags.chase=true;assert.ok(travelBlock(S,2,14));assert.ok(travelBlock(S,2,16));S.flags.escaped=true;
  assert.deepEqual(Object.keys(crossing).map(Number),graph[2])
