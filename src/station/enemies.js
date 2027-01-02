@@ -1,3 +1,4 @@
+import {pursuitLane,trackHeading,checkPerimeter} from './field_response.js';
 import { hostileWindupCue } from './sfx.js';
 import {DEVELOPER_ENEMY_KINDS,DEVELOPER_ENEMY_LIMIT,developerEnemyScene,developerEnemyRequest,developerEnemyPositions} from './developer_enemy_spawn.js';
 import {intercept} from './companion_field.js';
@@ -1260,7 +1261,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             a.atkClip = pickAttack(a, prof);
             a.atkT = prof.attackDur; a.t = 0; anim = a.atkClip;
           } else if (Math.hypot(lookX,lookZ)>1.6) {
-            const r = step(a, a.mem.lastX, a.mem.lastZ, prof.chaseSpeed * obsHaste, dt, ctx, nOpts);
+            const r = routedPursuit(a, a.mem.lastX, a.mem.lastZ, prof.chaseSpeed * obsHaste, dt, ctx, nOpts);
             anim = r < 0 ? 'idle' : 'run';
             if (r < 0) { a.hx=lookX; a.hz=lookZ; }
           }
@@ -1268,9 +1269,9 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           // 'lose': check scream/last-known point outside lamp pools, then return home and fold
           if (a.inv) {
             a.inv.t -= dt;
-            const r = step(a, a.inv.x, a.inv.z, prof.searchSpeed, dt, ctx, nOpts);
+            const r = routedPursuit(a, a.inv.x, a.inv.z, prof.searchSpeed, dt, ctx, nOpts);
             anim = r > 0.6 ? 'run' : 'idle';
-            if (a.inv.t <= 0 || r < 0) a.inv = null;
+            if (!checkPerimeter(a,r<0)) a.inv = null;
             if (tracked) {
               a.state = 'notice'; a.mem.alert = 'notice'; a.timer = prof.tellSec; a.inv = null;
               a.shadowTellVisible = shadowNear;
@@ -1434,6 +1435,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             forceLost: false,
           });
 
+          if(tr.alert!=='search') {a.mem.scanBase=null;a.mem.scanTime=0;}
           if (ctx.pursuit) {
             a.mem.alert = tr.alert = 'chase';
             const aim = pursuitAim(streets, a, P, d);
@@ -1500,7 +1502,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               const cadence = a.trait && chaseCadence(a.trait,a.mem,dt,{
                 distance:d,visible:a.mem.seenNow,attackRange:prof.attackRange,scripted:ctx.pursuit,calm:obsCalm,
               });
-              const aim = ctx.pursuit?{x:tr.targetX,z:tr.targetZ}:jawieApproach(a,{x:tr.targetX,z:tr.targetZ},activeActors,ctx,moveOpts);
+              const wanted = ctx.pursuit?{x:tr.targetX,z:tr.targetZ}:jawieApproach(a,{x:tr.targetX,z:tr.targetZ},activeActors,ctx,moveOpts);
+              const aim = ctx.pursuit||obsCalm?wanted:pursuitLane(a,wanted,activeActors,prof.attackRange||1.4,dt);
               const r = cadence?.hold ? -1 : routedPursuit(a, aim.x, aim.z, sp * (cadence?.speedMul ?? 1), dt, ctx, moveOpts);
               anim = r < 0 ? resolveClip(a.kind, 'special') : resolveClip(a.kind, prof.chaseAnim || 'walk');
             }
@@ -1510,12 +1513,11 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               anim = resolveClip(a.kind, prof.moveAnim || 'walk');
             } else {
               // Sweeping gaze at last known spot
-              a.hx = Math.sin(a.t * 1.1);
-              a.hz = Math.cos(a.t * 1.1);
+              trackHeading(a,dt);
               anim = resolveClip(a.kind, prof.noticeAnim === 'special' ? 'special' : 'idle');
             }
           } else if (tr.alert === 'return') {
-            const r = step(a, a.homeX, a.homeZ, prof.returnSpeed, dt, ctx, stepOpts);
+            const r = routedPursuit(a, a.homeX, a.homeZ, prof.returnSpeed, dt, ctx, stepOpts);
             anim = r > 0.6 ? resolveClip(a.kind, prof.moveAnim || 'walk') : 'idle';
           } else {
             anim = resolveClip(a.kind, updatePatrol(a, prof, dt, ctx, stepOpts));

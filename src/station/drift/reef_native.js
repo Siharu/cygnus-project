@@ -1,3 +1,5 @@
+import {shorePlates,plateUV,castPlate} from './littoral.js'
+import {rotateDomeDir} from '../day_night.js'
 import {garden,fishPlate,medusa,flier} from './marine.js';
 import {swimmer} from './swimmer.js';
 import {
@@ -23,13 +25,24 @@ const UNDERWATER=`
  uniform float uDay,uTime,uWeather,uOceanY;
  uniform vec2 uFocus;
  uniform vec3 uWaterColor;
+ uniform vec3 uBody;
+ uniform float uDusk;
+ uniform sampler2D uBed;
  ${CAUSTICS}
  float depthLit(vec3 p){return exp(-max(0.,uOceanY-p.y)*.092);}
  float clarity(vec3 p){return exp(-(length(p.xz-uFocus)*(.027+.016*uWeather)+max(0.,uOceanY-p.y)*.021));}
  vec3 waterGrade(vec3 c,vec3 p){
    float d=depthLit(p),day=.25+.75*uDay;
    vec3 spectral=mix(vec3(.34,.71,.92),vec3(.89,1.,.91),d*uDay);
-   c*=spectral*(.65+.45*day);
+   float cover=texture2D(uBed,(p.xz+uBody.xz*1.6)/128.+.5).r;
+   cover*=1.-smoothstep(1.,7.,p.y);
+   float wave=caustic(p.xz+uBody.xz*(uOceanY-p.y)*.38,uTime);
+   float light=wave*d*day*(1.-.68*uWeather);
+   c*=spectral*(.62+.49*day)*(1.-cover*.37);
+   c+=vec3(.14,.22,.18)*light*(1.-cover);
+   c+=vec3(.16,.057,.019)*uDusk*d;
+   float lamp=1.-smoothstep(.1,5.6,length(p-vec3(-2.,7.,41.)));
+   c+=vec3(.28,.128,.039)*lamp*lamp;
    c+=vec3(.018,.062,.072)*caustic(p.xz,uTime)*d*day;
    return mix(uWaterColor,c,clarity(p)*(.79+.21*d));
  }
@@ -76,20 +89,21 @@ function spriteMaterial(T,U,map,{atlas=false,wave=false,swim=false}={}){
   side:T.DoubleSide,transparent:false,depthWrite:true,
   vertexShader:`
    varying vec2 vUV;varying vec3 vLocal;varying float vProximity;
-   uniform float uTime,uWave;uniform vec2 uFocus;
+   uniform float uTime,uWave;uniform vec2 uFocus;uniform vec3 uReefOrigin;
    ${atlas?'attribute vec2 reefTile;':''}
    void main(){
     vec3 p=position;
     #ifdef USE_INSTANCING
       if(uWave>.5){float a=clamp(uv.y,0.,1.);p.x+=a*a*.07*sin(uTime*1.18+instanceMatrix[3].x*.7+instanceMatrix[3].z*.44);}
       vec4 w=instanceMatrix*vec4(p,1.);
+      vLocal=w.xyz;
     #else
       vec4 w=vec4(p,1.);
+      vLocal=(modelMatrix*w).xyz-uReefOrigin;
     #endif
-    vLocal=w.xyz;
     // Non-instanced swimmer/props supply their actual world-space centre separately below.
     ${atlas?'vUV=(uv+reefTile)/vec2(4.,5.);':'vUV=uv;'}
-    vProximity=length(w.xz-uFocus);
+    vProximity=length(vLocal.xz-uFocus);
     gl_Position=projectionMatrix*modelViewMatrix*w;
    }`,
   fragmentShader:`
@@ -98,7 +112,20 @@ function spriteMaterial(T,U,map,{atlas=false,wave=false,swim=false}={}){
    ${UNDERWATER}
    void main(){vec4 pixel=texture2D(uImage,vUV);if(pixel.a<.36)discard;
     vec3 c=waterGrade(pixel.rgb*1.08,vLocal);
-    if(uSwim>.5)c=mix(c,pixel.rgb*.91,.42);
+    if(uSwim>.5){
+     float depth=depthLit(vLocal);
+     float top=smoothstep(.15,.78,vUV.y);
+     float key=depth*uDay*(1.-.63*uWeather);
+     float moving=caustic(vLocal.xz+vLocal.y*.37,uTime);
+     float pier=1.-smoothstep(.4,5.,distance(vLocal.xz,vec2(-1.8,41.2)));
+     float vent=1.-smoothstep(.3,5.,distance(vLocal.xz,vec2(-18.,10.)));
+     vec3 local=vec3(.35,.63,.83)+vec3(.56,.32,.16)*key;
+     local+=vec3(.34,.18,.045)*pier+vec3(.04,.29,.18)*vent;
+     local+=vec3(.26,.39,.44)*key*top*(.23+.8*moving);
+     float edge=1.-texture2D(uImage,vUV+vec2(sign(uBody.x)/192.,1./176.)).a;
+     local+=vec3(.38,.48,.52)*edge*key+vec3(.28,.105,.035)*uDusk*top;
+     c=mix(c,pixel.rgb*local,.70);
+    }
     gl_FragColor=vec4(c,1.);
    }`
  });
@@ -131,63 +158,48 @@ function bakeRockGeometry(T){
  }
  a.needsUpdate=true;g.computeVertexNormals();return g;
 }
-function createWreck(T,group,U){
- // Native world-space hull ribs and broken plated sides. Geometry/collider
- // share the same authored hull centre, yaw, width and physical depth.
- const w=REEF_WRECK,g=new T.Group();g.position.set(w.x,reefFloor(w.x,w.z),w.z);g.rotation.y=-w.yaw;
- g.name='Submerged wreck · physical hull';group.add(g);
- const rusty=new T.MeshStandardMaterial({color:0x805a43,emissive:0x3e2d21,emissiveIntensity:.33,roughness:.97,metalness:.25,flatShading:true});
- const green=new T.MeshStandardMaterial({color:0x2b625e,emissive:0x245a51,emissiveIntensity:.32,roughness:.93,metalness:.23,flatShading:true});
- const dark=new T.MeshStandardMaterial({color:0x17383d,emissive:0x1a3030,emissiveIntensity:.32,roughness:.99,flatShading:true});
- // Wreck is kept open: five ribs show the negative space below the missing deck.
- const cube=new T.BoxGeometry(1,1,1);
- function box(x,y,z,dx,dy,dz,m,rz=0){const p=new T.Mesh(cube,m);p.position.set(x,y,z);p.scale.set(dx,dy,dz);p.rotation.z=rz;g.add(p);return p;}
- box(0,.12,0,12.2,.38,2.55,dark);
- for(let i=0;i<8;i++){const x=-5.35+i*1.52;
-  box(x,.58,0,.17,.28,3.18,rusty);
-  for(let s of [-1,1]){
-   const h=i===2||i===3?.55:1.25+(i%3)*.31;
-   box(x,.48+h*.5,s*1.27,.18,h,.15,rusty,s*.14);
-   if(i!==2&&i!==6)box(x,.65+h*.34,s*1.35,1.45,h*.78,.16,i%2?green:dark);
-  }
+// Art and physical collision remain separate. The wreck keeps its surveyed
+// footprint and the lower passage remains sealed until its route is available.
+async function placeArt(T,group,U,IM,makeCanvas,q){
+ const cards=[];
+ const plates=await shorePlates(T,IM,makeCanvas)
+ const tex=makeTexture(T,plates),mat=spriteMaterial(T,U,tex)
+ function place(k,x,z,w,h,name,off=0){
+  w=h=Math.max(w,h)
+  const geo=new T.PlaneGeometry(w,h),uv=geo.attributes.uv
+  const face=[0,1,4,6,7,2,4,6][k];plateUV(geo,k,face)
+  const obj=new T.Mesh(geo,mat)
+  obj.name=name;obj.quaternion.copy(q)
+  obj.position.set(x,reefFloor(x,z)+off,z);obj.translateY(h*.2375)
+  cards.push({obj,k,face,cast:castPlate(T,group,plates,k,face,x,z,w,h,reefFloor,makeCanvas)})
+  group.add(obj)
  }
- box(-4.65,1.38,0,1.8,.18,2.93,green);box(4.55,1.5,0,2.8,.16,2.77,green);
- const ring=new T.TorusGeometry(.5,.085,5,18);
- for(let i=0;i<4;i++){const r=new T.Mesh(ring,rusty);r.position.set(1.5+i*1.28,1.25,1.49);g.add(r)}
- const mast=box(4.1,1.44,-.15,.13,3,.13,rusty);mast.rotation.z=.31;
- const mast2=box(3.63,2.48,-.15,1.7,.12,.12,green);mast2.rotation.z=-.17;
- return g;
+ place(4,REEF_WRECK.x,REEF_WRECK.z,16,13,'Submerged wreck · physical hull')
+ for(const link of REEF_LINKS){
+  if(link.bottom)place(0,link.x-1,link.z-1,6,5,'Drowned arch')
+  else place(1,link.x-1.8,link.z-1.8,10,11,'Island pier',.12)
+ }
+ for(const [i,k,w] of [[0,3,4],[1,5,2.5],[2,6,3],[3,7,3],[4,2,4.1]]){
+  const [x,z,,name]=REEF_SITES[i];place(k,x-.7,z-.7,w,w,name)
+ }
+ return cards
 }
-function makeGate(T,group,link,U){
- const base=reefFloor(link.x,link.z),root=new T.Group();root.position.set(link.x,base,link.z);root.name=link.name;
- group.add(root);
- const rust=new T.MeshStandardMaterial({color:0x9b734d,roughness:.87,metalness:.2});
- const ropeMat=new T.MeshStandardMaterial({color:0xab956f,roughness:.95});
- const mark=new T.MeshBasicMaterial({color:link.bottom?0x47dfac:0xffd68f});
- // Rungs and two cables from the bottom to the surface; deep tunnel
- // uses a short frame, while the island exit extends all the way up.
- const height=link.bottom?2.95:H-base;
- const rod=new T.CylinderGeometry(.045,.045,1,6);
- for(const x of [-.44,.44]){const p=new T.Mesh(rod,ropeMat);p.position.set(x,height*.5,0);p.scale.y=height;root.add(p)}
- const rung=new T.BoxGeometry(.94,.073,.082);
- for(let h=.3;h<height;h+=.48){const p=new T.Mesh(rung,rust);p.position.y=h;root.add(p)}
- const glow=new T.Mesh(new T.SphereGeometry(.13,8,6),mark);glow.position.set(0,link.bottom?2.4:height-.8,0);root.add(glow);
- const frame=new T.Mesh(new T.TorusGeometry(1.12,.085,5,18),rust);frame.rotation.x=-Math.PI/2;frame.position.y=.14;root.add(frame);
- return root;
-}
-function makeLandmarks(T,group){
- const bronze=new T.MeshStandardMaterial({color:0xa77944,roughness:.6,metalness:.46,flatShading:true});
- const chalk=new T.MeshStandardMaterial({color:0x9abfc0,roughness:.36,metalness:.1,transparent:true,opacity:.86,flatShading:true});
- const cable=new T.MeshStandardMaterial({color:0x4c4540,roughness:.99,flatShading:true});
- const glow=new T.MeshBasicMaterial({color:0x92ffe3});
- const [bx,bz]=REEF_SITES[1],bell=new T.Mesh(new T.CylinderGeometry(.31,.76,1.05,15,1,true),bronze);
- bell.position.set(bx,reefFloor(bx,bz)+.63,bz);group.add(bell);
- const ring=new T.Mesh(new T.TorusGeometry(.25,.065,6,12),bronze);ring.position.set(bx,reefFloor(bx,bz)+1.36,bz);group.add(ring);
- const [vx,vz]=REEF_SITES[2],vent=new T.Mesh(new T.CylinderGeometry(.4,.62,1.15,7),cable);vent.position.set(vx,reefFloor(vx,vz)+.55,vz);group.add(vent);
- const disk=new T.Mesh(new T.CylinderGeometry(.37,.37,.035,9),glow);disk.position.set(vx,reefFloor(vx,vz)+1.13,vz);group.add(disk);
- const [cx,cz]=REEF_SITES[3],coil=new T.Mesh(new T.TorusGeometry(1.15,.13,6,30),cable);coil.rotation.x=-Math.PI/2;coil.position.set(cx,reefFloor(cx,cz)+.19,cz);group.add(coil);
- const [gx,gz]=REEF_SITES[4];
- for(let i=0;i<5;i++){const p=new T.Mesh(new T.CylinderGeometry(0,.22+i*.08,1.7+i*.23,5),chalk);p.position.set(gx+Math.cos(i*2.4)*.5,reefFloor(gx,gz)+.95+i*.10,gz+Math.sin(i*2.4)*.57);p.rotation.z=.25*Math.sin(i);group.add(p);}
+// Seabed ambient occlusion stored once in local coordinates.
+function bedMap(T,colonies){
+ const n=512,data=new Uint8Array(n*n)
+ function dab(x,z,r){
+  const X=256+x*4,Z=256+z*4,R=r*4
+  for(let y=Math.max(0,Math.floor(Z-R));y<=Z+R&&y<n;y++)
+   for(let i=Math.max(0,Math.floor(X-R));i<=X+R&&i<n;i++){
+    const a=Math.max(0,1-((i-X)**2+(y-Z)**2)/(R*R))
+    data[y*n+i]=Math.max(data[y*n+i],Math.round(255*a*a))
+   }
+ }
+ for(const p of colonies)dab(p.x,p.z,p.height*.58)
+ for(const [x,z,r] of REEF_REEFS)dab(x,z,r*1.68)
+ for(let i=-4;i<=4;i++)dab(REEF_WRECK.x+i*Math.cos(REEF_WRECK.yaw),REEF_WRECK.z+i*Math.sin(REEF_WRECK.yaw),3.5)
+ const map=new T.DataTexture(data,n,n,T.RedFormat)
+ map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;return map
 }
 function surfaceMesh(T,U){
  const g=new T.PlaneGeometry(200,200,1,1).rotateX(-Math.PI/2);g.translate(0,H,0);
@@ -195,11 +207,13 @@ function surfaceMesh(T,U){
   vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 vP;${UNDERWATER}
    void main(){vec2 p=vP.xz;float a=sin(p.x*.67+p.y*.26+uTime*.65)+cos(p.y*.81-p.x*.31-uTime*.49);
-    float shine=pow(max(0.,1.-abs(a)*2.7),5.);
+    float swell=sin(dot(p,vec2(.37,-.19))+uTime*.59+sin(p.y*.26));
+    a+=swell*(.36+.38*uWeather);
+    float shine=pow(max(0.,1.-abs(a)*2.7),5.)*(.6+.4*swell);
     float dist=length(p-uFocus);float edge=smoothstep(15.,49.,dist);
     // Transparent overhead surface: optical sheen, not an opaque screen overlay.
     vec3 c=mix(vec3(.08,.28,.4),vec3(.58,.9,.92),shine*(.18+.82*uDay));
-    float alpha=(.025+.045*shine)*(.24+.76*uDay)+edge*.045;
+    float alpha=(.018+.112*shine)*(.24+.76*uDay)+edge*.045;
     gl_FragColor=vec4(c,alpha);}
   `}));
 }
@@ -271,14 +285,14 @@ function animateSwimmer(T,group,U,make,heads,q){
  const draw=swimmer(make,heads),source=draw(0,-2.18,0,0),tex=makeTexture(T,source);
  // A sprite canvas is used for the existing animated head/limbs only. Every
  // coral, fish, terrain and obstacle is independently rendered in 3D.
- const material=new T.MeshBasicMaterial({map:tex,transparent:false,alphaTest:.4,side:T.DoubleSide,color:0xc0dce4,fog:false});
+ const material=spriteMaterial(T,U,tex,{swim:true});
  const mesh=new T.Mesh(new T.PlaneGeometry(5.1,5.1*176/192),material);mesh.name='Drifter · native swim rig';mesh.quaternion.copy(q);group.add(mesh);
  let last=-1;
  return {mesh,texture:tex,update(state,x,z,bodyTime,day,reduced){
   const tick=Math.floor(bodyTime*15);
   if(tick!==last){last=tick;draw(reduced?0:bodyTime,state.angle,state.moving,state.tilt);tex.needsUpdate=true;}
   mesh.position.set(x,state.y+(reduced?0:.09*Math.sin(bodyTime*2.8)),z);
-  material.color.setRGB(.64+.21*day,.82+.12*day,.92+.03*day);
+
  }};
 }
 function createPlayerShadow(T,group,U,make){
@@ -295,7 +309,7 @@ async function loadHead(T,IM,makeCanvas){
 export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
  const make=makeCanvas||defaultCanvas,heads=await loadHead(T,IM,makeCanvas),rng=reefRng(584);
  const group=new T.Group();group.name='Lantern Reef · native WebGL';group.position.set(O,0,O);group.visible=false;
- const U={uDay:{value:.9},uTime:{value:0},uWeather:{value:0},uOceanY:{value:H},uFocus:{value:new T.Vector2(0,45.65)},uWaterColor:{value:new T.Color().setRGB(.055,.22,.31)}};
+ const U={uReefOrigin:{value:new T.Vector3(O,0,O)},uBed:{value:null},uBody:{value:new T.Vector3()},uDusk:{value:0},uDay:{value:.9},uTime:{value:0},uWeather:{value:0},uOceanY:{value:H},uFocus:{value:new T.Vector2(0,45.65)},uWaterColor:{value:new T.Color().setRGB(.055,.22,.31)}};
  // Native floor geometry changes height continuously; a separate camera-facing
  // panel no longer exists. Floor shader reacts to daylight and surface waves.
  const geo=new T.PlaneGeometry(180,180,qualityTier===0?90:144,qualityTier===0?90:144).rotateX(-Math.PI/2),at=geo.attributes.position;
@@ -306,12 +320,13 @@ export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
  REEF_REEFS.forEach(([x,z,r,h],i)=>{obj.position.set(x,reefFloor(x,z)+h*.38,z);obj.rotation.set(.08*Math.sin(i),i*2.7,.1*Math.cos(i));obj.scale.set(r,h*.60,r*.85);obj.updateMatrix();rocks.setMatrixAt(i,obj.matrix);});
  rocks.name='Physical reef spurs';group.add(rocks);
  // Real geometry has its own occlusion; marine plates are depth tested.
- createWreck(T,group,U);for(const link of REEF_LINKS)makeGate(T,group,link,U);makeLandmarks(T,group);
+ const cards=await placeArt(T,group,U,IM,makeCanvas,q);
  const water=surfaceMesh(T,U);water.name='Animated overhead water surface';water.renderOrder=19;group.add(water);
  createLightShafts(T,group,U,rng);createDust(T,group,U,rng);createBubbleColumns(T,group,U);
  // Use recovered authored pixel plates. Kelp gets GPU bending; fixed coral
  // colonies get stable rooted billboards. 15 instanced materials total.
  const colonies=generateReefColonies(qualityTier===0?240:390);
+ U.uBed.value=bedMap(T,colonies);
  for(let k=0;k<15;k++){
   const rows=colonies.filter(p=>p.variant===k);if(!rows.length)continue;
   const tex=makeTexture(T,garden(make,k*951+99,k%5));
@@ -364,6 +379,11 @@ export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
   hideLandDrifter:true,hideGroundFootsteps:true,noCompanions:true,swimSpeed:3.2,
   arrivals:{17:reefPortal(17)},arrival,
   col,resume(p){dive.reset(p.x-O,p.z-O);col(p);lastPos=null;},
+  plateTurn:0,
+  setPlateView(turn){
+   A.plateTurn=turn&7
+   for(const {obj,k,face} of cards)plateUV(obj.geometry,k,face+turn)
+  },
   get deep(){return dive.state.deep;},get depth(){return H-dive.state.y;},
   get swimmerY(){return dive.state.y;},get cameraTargetY(){return 2.1+dive.state.y*.30;},get oxygen(){return dive.state.oxygen;},
   plunge(){const d=dive.toggle();api.notify?.(d?'Descending to the seabed':'Rising into open water');return d;},
@@ -383,11 +403,17 @@ export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
    if(dt>0)col(P,.42);
    const X=P.x-O,Z=P.z-O;lastPos={x:X,z:Z};
    const day=clamp(tod?.daylight??1)*(1-.34*clamp(weather?.rain??0)),storm=clamp(weather?.storm??weather?.rain??0);
+   const body=tod?.activeBody==='moon'?tod.moonDir:tod?.sunDir
+   rotateDomeDir(body??[.54,.75,.3],Math.PI,U.uBody.value)
+   U.uDusk.value=tod?.twilight??0
+   const sx=-U.uBody.value.x*.69,sz=-U.uBody.value.z*.69
+   for(const card of cards)card.cast(sx,sz,shadows?(.16+.34*day)*(1-.56*storm):0,A.plateTurn)
    U.uTime.value=elapsed;U.uDay.value=day;U.uWeather.value=storm;U.uFocus.value.set(X,Z);
-   U.uWaterColor.value.setRGB(.022+.038*day,.075+.15*day,.15+.18*day);
+   const dusk=U.uDusk.value
+   U.uWaterColor.value.setRGB(.018+.04*day+.073*dusk,.052+.195*day+.018*dusk,.118+.21*day-.026*dusk);
    hemi.intensity=.6+day*1.05;sun.intensity=.25+day*1.38;
    player.update(state,X,Z,elapsed,day,reduced);
-   shadow.visible=shadows;shadow.position.set(X,reefFloor(X,Z)+.045,Z);shadow.material.opacity=.52*Math.exp(-(state.y-reefFloor(X,Z))*.13);
+   shadow.visible=shadows;shadow.position.set(X+sx*state.y*.33,reefFloor(X+sx*state.y*.33,Z+sz*state.y*.33)+.085,Z+sz*state.y*.33);shadow.material.opacity=.52*Math.exp(-(state.y-reefFloor(X,Z))*.13);
    const focal={x:X,z:Z,y:state.y};
    const tick=elapsed;
    fishRows.forEach(({s,i},k)=>{

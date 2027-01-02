@@ -4,6 +4,7 @@ import {BACKROOM_CAMERA} from './backrooms_camera.js';
 import {isTide} from './tide/layout.js';
 import {isDrift,crossing} from './drift/layout.js';
 import {isShipDeck,shipNextHop} from './drift/decks.js';
+import {lightAtActor} from './field_response.js';
 import {REEF_ID,reefNaturalEdgeAllowed} from './drift/reef_layout.js';
 const isOffshore=m=>isDrift(m)||m===REEF_ID;
 const isCoast=m=>isTide(m)||isOffshore(m);
@@ -1530,19 +1531,22 @@ function updateDrifterLight(){
  const d=TOD?TOD.daylight:0,tw=TOD?TOD.twilight:0;
  if(IN<0){
   let nearL=0,lr=0,lg=0,lb=0;
-  for(const l of LT){
+  const here=zone(MAP),local=here?.environmentLights||[],chest=(here?.elev?.(P.x,P.z)??0)+1.2;
+  for(const l of (local.length?LT.concat(local):LT)){
    if(!l.pl||l.dyn||!l.pl.intensity)continue;
-   if(!lightVisible(l,P.x,P.z,1.2))continue;
-   const dist=Math.hypot(P.x-l.x,1.2-(l.y||2.6),P.z-l.z),R=Math.max(5,l.occlusion?practicalRadius(l):l.R||14);
+   if(!lightVisible(l,P.x,P.z,chest))continue;
+   const dist=Math.hypot(P.x-l.x,chest-(l.y||2.6),P.z-l.z),R=Math.max(5,l.occlusion?practicalRadius(l):l.R||14);
    if(dist<R){const k=1-dist/R,v=l.pl.intensity*k*k;nearL+=v;lr+=(l.pl.color?.r??1)*v;lg+=(l.pl.color?.g??.65)*v;lb+=(l.pl.color?.b??.35)*v}
   }
   const tone=Math.max(.68,Math.min(1,1/(1+.24*nearL)));
   const beam=lampSpec(LAMP);pL.distance=beam.radius;pL.intensity=beam.radius && !(MAP===2 && disrupted(ENEMIES.blackout,P)) ?(.85-.45*d)*tone*(LAMP.mode==='high'?1.45:1):0;
-  pmat.color.setRGB(tone*(.96+.08*d+.06*tw),tone*(.96+.06*d-.01*tw),tone*(.98+.02*d-.04*tw));
+  const localShade=Math.min(LGT?.shade??1,1-.46*coverAt(MAP,P.x,P.z,chest));
+  const cast=lightAtActor(d,localShade,WX?.rain??0,tw,nearL,nearL?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35]);
+  pmat.color.setRGB(...cast.map(v=>tone*v));
   pmat.emissiveMap=pmat.map;
   pmat.emissive.setHex(MAP==1?0x1f241b:d>.6?0x2b2924:0x221d18);
   pmat.emissiveIntensity=(MAP==0&&setCfg.outline?.62:.52)*tone*(1-.28*d);
-  publishReceiverLight(nearL,nearL>0?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35],LGT?.shade??1);
+  publishReceiverLight(nearL,nearL>0?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35],localShade);
   return;
  }
  if(caveCamera){const lamp=lampSpec(LAMP);pL.distance=lamp.radius||6;pL.intensity=lamp.radius?1.1*(LAMP.mode==='high'?1.35:1):0;}else pL.intensity=0;
@@ -1556,7 +1560,8 @@ function updateDrifterLight(){
   lampSum+=l.I*att;
  }
  const tone=Math.max(.46,Math.min(.76,.82/(1+.42*lampSum)));
- pmat.color.setRGB(tone,tone,tone);
+ const warmth=1-Math.exp(-lampSum*.48);
+ pmat.color.setRGB(tone*(.79+.33*warmth),tone*(.91+.08*warmth),tone*(1.03-.19*warmth));
  pmat.emissiveMap=pmat.map;
  pmat.emissive.setHex(0x201a14);
  pmat.emissiveIntensity=Math.max(.1,Math.min(.26,.28/(1+.5*lampSum)));
@@ -1802,7 +1807,7 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
  const developer=opts.developer===true&&G?.inDeveloperSandbox()===true;
  if((MAP===7||MAP===10)&&IN>=0){toast('Step outside first.');return;}
  if(!Number.isInteger(to)||!SEC[to]||busy||st!=1||!backroomEdgeAllowed(MAP,to,P)||!G.canTravel(to)||(!developer&&!secretEdgeAllowed(MAP,to,P,DEEPWOOD?.secretEntrance,{restoring})))return;
- if(!developer&&!restoring&&!reefNaturalEdgeAllowed(MAP,to,P,(m,p)=>zone(MAP)?.portalAllowed?.(m,p))){toast(MAP===REEF_ID?'Rise and return to the island ladder.':'The dive entry is by the landing.');return;}
+ if(!developer&&!restoring&&!reefNaturalEdgeAllowed(MAP,to,P,(m,p)=>zone(MAP)?.portalAllowed?.(m,p))){toast(MAP===REEF_ID?'Rise beneath the ruined pier.':'The dive entry is by the landing.');return;}
  crouchDodge.cancel();ENEMIES.clearDeveloper?.();ambientRelease();busy=true;closeP();tideSound.clear();const from=MAP,S=SEC[to],ropeUp=!developer&&from==2&&to==3;
  playtest.report('info','travel-start','World section transition started.',from<=8&&to<=8?{from,to}:{});
  LD.show(S.name,S.sub);LD.set(.01,'Loading section…');
@@ -2223,7 +2228,7 @@ function anim(dt,t){
  survivalClock(newHour-oldHour,Math.floor(newHour)!==Math.floor(oldHour));
  advanceSky(simDt,outd?selectSky(MAP,Zw):0,calm||!setCfg.fxSway);
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg,localShelter:shipCovered?{roof:1,lee:1}:MAP===1&&outd&&FST?.campAt(P.x,P.z)?CAMP_SHELTER:null});
- pu.uGroundingStrength.value.set(grounded&&!groundingDebug?(ENV.quality.tier>0?.34:.21):0,grounded&&!groundingDebug&&ENV.quality.tier>0?.24:0);
+ pu.uGroundingStrength.value.set(grounded&&!groundingDebug?(ENV.quality.tier>0?.44:.28):0,grounded&&!groundingDebug&&ENV.quality.tier>0?.34:0);
  updateGroundAir(T,simDt,ENV,MAP);
  steps.update(st===1?dt:0,MAP,IN);
  IMOOD.compute(dt,t,ENV,P,G?.story.S.flags);

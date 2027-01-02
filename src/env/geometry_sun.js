@@ -61,8 +61,8 @@ vec3 geometrySun(vec3 c,vec2 screen,float cloudSun){
   // avoid duplicating them by applying a restrained chromatic response.
   float diffuseLum=dot(c,vec3(.24,.67,.09));
   float highlightRoom=1.-smoothstep(.54,.90,diffuseLum);
-  float directSurface=(1.-surface)*(.075+.25*spot)*s*highlightRoom;
-  c*=mix(vec3(1.),vec3(.73,.85,.96),shade*s);
+  float directSurface=(1.-surface)*(.18+.40*spot)*s*highlightRoom;
+  c*=mix(vec3(1.),vec3(.68,.81,.96),shade*s);
   c+=c*honey*directSurface;
   // Integrate direct light along the part of the view ray in front of the
   // first opaque surface. Adjacent shadow columns make a beam visible.

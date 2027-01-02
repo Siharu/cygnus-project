@@ -139,6 +139,8 @@ export function layout(id){
   for(let p of ISLAND_OUTER_PATHS)for(let [x,z] of p)
    if(legacyDistance(x+2.35,z-.45)>1&&!reserved(x+2.35,z-.45,.5)&&distance(x+2.35,z-.45)<-.3)
     add('shard',x+2.35,z-.45,1.55,0)
+  // Keep legacy art entries byte-identical; new pier is an added approach landmark.
+  add('pier',3.6,104.3,5.4,0)
 
  }else{
   for(const x of [-46,-34,-21,24,36])add('coach',x,-5.9,8.05,5.4,1.45,.19)

@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import * as T from '../lib/three-r187/build/three.module.js'
 import {layout} from '../src/station/drift/layout.js'
 import {buildDrift} from '../src/station/drift/build.js'
+import {surface} from '../src/station/tide/banks.js'
 import {ISLAND_BOUNDS,ISLAND_OUTER_PATHS,ISLAND_OUTER_SIGHTS,ISLAND_RESERVED_APPROACHES,ISLAND_VISTAS} from '../src/station/drift/island_expansion.js'
 import {MAP_ENV} from '../src/env/maps_env.js'
 import {fresh,migrate} from '../src/station/story/core.js'
@@ -77,7 +78,7 @@ test('chart reprojects the existing entries and saves at old or expanded island 
  S.player=b;const out=migrate(JSON.parse(JSON.stringify(S)))
  assert.equal(out.player.map,17);assert.deepEqual(out.player,b);assert.ok(regionSurveyed(out.exploration,17))
 })
-test('real native ground stores the same shelf heights without raising triangle budget; legacy ship exit and the reef ladder only',async()=>{
+test('real native ground stores the same shelf heights without raising triangle budget; legacy ship exit and the ruined pier reef route only',async()=>{
  const A=await buildDrift({T,sc:new T.Scene(),IM:{},api:{flags:()=>({}),notify:noop,save:noop},id:17,makeCanvas})
  assert.deepEqual(A.bounds,ISLAND_BOUNDS)
  assert.deepEqual(A.objects.filter(o=>o.t==='f').map(o=>o.to),[14,26])
@@ -94,6 +95,12 @@ test('real native ground stores the same shelf heights without raising triangle 
  assert.equal(A.elev(A.spawn.x,A.spawn.z),0)
  assert.ok(A.elev(18000,17835)>1)
  const scenic=['drift_rib','drift_bell','drift_wreck','drift_spindle','drift_husk']
- assert.ok(scenic.every(k=>A.group.getObjectByName(k)?.isInstancedMesh))
- assert.ok(scenic.every(k=>A.group.getObjectByName(k).userData.shadowStatic))
+ for(const k of scenic){
+  const family=A.group.children.filter(o=>o.name===k||new RegExp('^'+k+'_[0-7]$').test(o.name));
+  assert.ok(family.length>0,k+' must remain visible')
+  assert.ok(family.every(o=>o.isInstancedMesh&&o.userData.shadowStatic),k+' must retain actual world shadow registration')
+ }
+ assert.ok(L.decor.some(q=>q[0]==='pier'&&q[1]===3.6&&q[2]===104.3));
+ assert.ok(A.groundingFootprints.some(q=>Math.abs(q.x-18003.6)<.01));
+ assert.ok(Math.abs(surface(L,3.6,104.3).edge)<.65,'pier foundation straddles the physical waterline');
 })

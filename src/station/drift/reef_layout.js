@@ -146,12 +146,17 @@ export function reefFishPose(s,i,t,P){
  const d=.35+Math.sqrt(i)*.5;
  let x=s.x+s.rx*Math.sin(p)+d*Math.sin(swirl+t*.28),z=s.z+s.rz*Math.cos(p*.91)+d*Math.cos(swirl+t*.28);
  let y=s.y+.55*Math.sin(t*.7+swirl)+reefFloor(x,z)*.15;
+ let steer=0;
  if(P){
   const dx=x-P.x,dz=z-P.z,dy=y-(P.y??y),dist=Math.hypot(dx,dz,dy);
-  if(dist<3.3&&dist>.00001){const f=(3.3-dist)*.65;x+=dx/dist*f;z+=dz/dist*f;y+=dy/dist*f;}
+  if(dist<4.6&&dist>.00001){
+   const response=(1-dist/4.6)**2;
+   const f=response*(2.9+.55*Math.sin(swirl));
+   steer=response;
+   x+=.72*response*Math.sin(swirl);z+=.72*response*Math.cos(swirl);x+=dx/dist*f;z+=dz/dist*f;y+=dy/dist*f;}
  }
  y=clamp(y,reefFloor(x,z)+.65,REEF_SURFACE_Y-.9);
  const resolved=resolveReefSwim(x,z,y,.22);x=resolved.x;z=resolved.z;
  y=clamp(y,reefFloor(x,z)+.65,REEF_SURFACE_Y-.9);
- return {x,z,y,heading:Math.atan2(-s.rz*.91*Math.sin(p*.91),s.rx*Math.cos(p)),frame:Math.floor(t*8+i*.6)%4};
+ return {x,z,y,heading:Math.atan2(-s.rz*.91*Math.sin(p*.91)+steer*5*(z-(P?.z??z)),s.rx*Math.cos(p)+steer*5*(x-(P?.x??x))),frame:Math.floor(t*8+i*.6)%4};
 }

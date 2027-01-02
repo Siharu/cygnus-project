@@ -159,7 +159,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
      diffuseColor.rgb=mix(diffuseColor.rgb,mix(cold,glass,uLampMix),lit);`)
    }
   }
-  mat.userData.environmentSurface=surfaceMaterial(key);mat.userData.mineral=/^drift_(turq|violet|shard)/.test(key);mats.push(mat)
+  mat.userData.environmentSurface=surfaceMaterial(key);mat.userData.mineral=/^drift_(turq|violet|shard)(?:_[0-7])?$/.test(key);mats.push(mat)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,rows.length)
   mesh.name=key;mesh.frustumCulled=false
   rows.forEach(({x,y,z,h,w,c,ax,b,mirror},i)=>{
@@ -171,7 +171,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   group.add(mesh)
   // Share the actual tall coastal cutouts with the world light-depth atlas.
   // Grass, low reeds, glows and contact sprites stay out of the fixed pass.
-  if ((/^bld_|tree|^rok_|^street_lamp$/.test(key) && rows.some(q=>q.h>1.45)) || (L.isle&&/^drift_(arch|needle|tilt|cairn|rib|bell|wreck|spindle|husk|turq|violet)$/.test(key)&&rows.some(q=>q.h>5))) tagBatchShadow(mesh);
+  if ((/^bld_|tree|^rok_|^street_lamp$/.test(key) && rows.some(q=>q.h>1.45)) || (L.isle&&/^drift_(arch|pier|needle|tilt|cairn|rib|bell|wreck|spindle|husk|turq|violet|vent|reel)(?:_[0-7])?$/.test(key)&&rows.some(q=>q.h>5))) tagBatchShadow(mesh);
  }
  const liveGrass=rooted.length?createNativeGrassBatch({T,group,IM,map:bladeMap,records:rooted,name:'Coastal rooted grass',fog:false,detail:false}):null
  if(liveGrass?.material)mats.push(liveGrass.material)

@@ -33,7 +33,9 @@ test('All oceans reuse one mip-filtered texture with world-space wind and qualit
  assert.equal(a.isDataTexture,true);assert.equal(a.generateMipmaps,true);
  assert.equal(a.minFilter,T.LinearMipmapLinearFilter);assert.equal(a.wrapS,T.RepeatWrapping);
  assert.equal(a.wrapT,T.RepeatWrapping);
- assert.match(OCEAN_SURFACE_GLSL,/p\*scale-uWaterDrift/);
+ assert.match(OCEAN_SURFACE_GLSL,/vec2 drift=p-uWaterDrift\*\.33/);
+ assert.match(OCEAN_SURFACE_GLSL,/\(drift\+\.31\*bend\)\*scale/);
+ assert.match(OCEAN_SURFACE_GLSL,/returnLip/);
  assert.match(OCEAN_SURFACE_GLSL,/tier>1\.5&&nearDetail/);
  assert.match(OCEAN_SURFACE_GLSL,/normalize\(body\)\+eye/);
  assert.match(OCEAN_SURFACE_GLSL,/cfCloudDensity\(uv,0\.,cov/);

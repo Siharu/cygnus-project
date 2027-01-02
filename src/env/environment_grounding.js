@@ -8,14 +8,14 @@ export function groundKind(key=''){
   if(/tree|pine|banyan|sapling/i.test(key))return 'tree';
   if(/^(rok_|rock_|boulder|drift_(arch|needle|tilt|cairn|rib|bell|wreck|spindle|husk|turq|violet|shard))/.test(key))return 'rock';
   if(/bush|fern|thicket/i.test(key))return 'plant';
-  if(/^(bld_|chk_booth|crate|barrel|truck|car_|street_lamp|transmitter_|generator|bench|wood_|metal_)/.test(key))return 'prop';
+  if(/^(bld_|chk_booth|crate|barrel|truck|car_|street_lamp|transmitter_|generator|bench|wood_|metal_|drift_(pier|vent|reel))/.test(key))return 'prop';
   return null;
 }
 // An anchor retains its original world x/z; only naturally embedded art may
 // sink, by a bounded percentage of height. Raised/deck/water art opts out.
 export function groundedPlacement({x,z,height,key,terrainY=0,offsetY=0,fixed=false}){
   const kind=groundKind(key);
-  const burial=!fixed&&kind==='rock'&&offsetY===0?Math.min(.14,Math.max(0,height)*.017):0;
+  const burial=!fixed&&kind==='rock'&&!/^drift_(arch|wreck|bell)/.test(key)&&offsetY===0?Math.min(.14,Math.max(0,height)*.017):0;
   return {x,z,baseY:terrainY,y:terrainY+offsetY-burial,burial};
 }
 export function groundingFootprint(key,x,z,w,h){
