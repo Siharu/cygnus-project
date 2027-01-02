@@ -10,10 +10,10 @@ export function inVillageFlowerVista(player,active=false){
 }
 export function villageFlowerCameraPose(player,elev=()=>0){
  const [dx,dz]=DIRECTION, len=Math.hypot(dx,dz),x=dx/len,z=dz/len;
- const back=8.6, ahead=18, floor=elev(player.x,player.z);
+ const back=7.4, ahead=18, floor=elev(player.x,player.z);
  const cx=player.x-x*back,cz=player.z-z*back;
  return {position:[cx,Math.max(floor,elev(cx,cz))+2.85,cz],
-  target:[player.x+x*ahead,floor+1.95,player.z+z*ahead],
+  target:[player.x+x*ahead,floor+1.52,player.z+z*ahead],
   azimuth:Math.atan2(-x,-z)};
 }
 // The encounter director, not camera location, owns combat framing. No

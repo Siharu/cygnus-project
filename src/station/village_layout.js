@@ -53,7 +53,19 @@ export function villageElevationLocal(x, z) {
   const r2 = ((x - m.x) / m.rx) ** 2 + ((z - m.z) / m.rz) ** 2;
   if (!(r2 < 1)) return 0;
   const t = 1 - r2;
-  return -m.depth * t * t * (3 - 2 * t);
+  // A shallow tread between staggered banks. The edge retains zero slope.
+  const dx=x-91, dz=z-25;
+  const across=dz-.83*Math.sin(dx*.37);
+  const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+  const tread=smooth((Math.abs(across)-.35)/2.1);
+  const ripple=.033*Math.sin(3.8*dx+dz)*Math.sin(3.3*dz-.8*dx)
+              +.045*Math.cos(dx*1.9+dz*2.1);
+  const hummock=.22*Math.sin(dx*.87+dz*.52)+.15*Math.cos(dz*1.26-dx*.38);
+  const close=1-smooth((Math.hypot(dx,dz)-4)/2);
+  const banks=tread*(.34+hummock)+.16*Math.sin(dx*.63)*Math.sin(dz*.69);
+  const knoll=1.18*Math.exp(-(((dx-12)/5.4)**2+((dz+5)/6)**2));
+  const relief=banks+knoll+close*ripple*(.25+.75*tread);
+  return (-m.depth+relief)*t*t*(3-2*t);
 }
 export function villageElevationAt(x, z) {
   return villageElevationLocal(x - VILLAGE_ORIGIN, z - VILLAGE_ORIGIN);

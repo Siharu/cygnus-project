@@ -9,7 +9,7 @@ export function directIrradiance(incidence,visibility,power,dusk=0){
 }
 export function authoredSurfaceIrradiance(incidence,visibility,power,dusk=0){
  const p=clamp(power),t=clamp(dusk),x=clamp((p-.10)/.56),envelope=x*x*(3-2*x);
- const sun=[1.40,1.13,.59],gold=[1.63,.96,.36],ambient=[.46,.56,.69];
+ const sun=[1.05,.91,.68],gold=[1.67,.81,.28],ambient=[.48,.585,.695];
  const direct=clamp(incidence)*clamp(visibility)*p;
  return ambient.map((v,i)=>1+(v-1)*envelope+(sun[i]+(gold[i]-sun[i])*t)*direct);
 }
@@ -26,8 +26,8 @@ vec3 worldIrradiance(float incidence,float visibility,float power,float dusk){
 // the low-frequency warm key is separately shadowed at the material.
 vec3 authoredSurfaceIrradiance(float incidence,float visibility,float power,float dusk){
   float envelope=smoothstep(.10,.66,clamp(power,0.,1.));
-  vec3 sky=mix(vec3(1.),vec3(.46,.56,.69),envelope);
-  vec3 key=mix(vec3(1.40,1.13,.59),vec3(1.63,.96,.36),clamp(dusk,0.,1.));
+  vec3 sky=mix(vec3(1.),vec3(.48,.585,.695),envelope);
+  vec3 key=mix(vec3(1.05,.91,.68),vec3(1.67,.81,.28),clamp(dusk,0.,1.));
   return sky+key*clamp(incidence,0.,1.)*clamp(visibility,0.,1.)*power;
 }
 float directSunPower(float sunHeight,float day,float rain,float cloud){

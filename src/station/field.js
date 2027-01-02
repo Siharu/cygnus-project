@@ -1,3 +1,4 @@
+import {grassShoulders} from './grass_layers.js';
 // ===== DRIFTER — THE MEADOW (open grassland between WNCORE Station and the Silvan trail) =====
 // A wide field of animated grass under the night sky, with the forest standing as a wall of trees ahead and to both sides.
 // Same camera as the overlook ledge: a low perspective shot from behind the drifter, looking north.
@@ -216,6 +217,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
         const v=.82+hash2(ix+93,iz+63)*.28,h=.26+hash2(ix+18,iz+102)*.21;
         fillers.push({x,z,y:hill(x,z)-.04,h,spread:h*1.85,ry:hash2(ix+31,iz+12)*Math.PI*2,rgb:[.40*v,.58*v,.46*v],order:hash2(ix+187,iz+443)});
       }
+      const allowed=(x,z)=>inField(x,z)&&(z>=-30||Math.abs(x-trailX(z))>=1.5)
+      records.push(...grassShoulders(records,allowed,(x,z)=>hill(x,z)-.024,1400))
       records.push(...fillers.sort((a,b)=>a.order-b.order).slice(0,2600));
       rooted=createNativeGrassBatch({T,group:grp,IM,map:bladeMap,records,chunkSize:32,name:'Meadow native grass'});continue;
     }

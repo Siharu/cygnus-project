@@ -1,3 +1,4 @@
+import {grassPigment} from './grass_layers.js';
 // HD-2D ground art treatment. Preserve native material clusters in albedo: world
 // splat boundaries, marks, rain/reflective maps, lighting and camera stay intact.
 // Keep original JPG/PNG assets untouched; captures use the original revision as baseline.
@@ -31,12 +32,13 @@ export function terrainTileSource(image,kind,worldSpan=7) {
   const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
   const scale=Math.min(1,terrainTileSide(kind,worldSpan)/Math.max(w,h));
   const ow=Math.max(1,Math.round(w*scale)),oh=Math.max(1,Math.round(h*scale));
-  if(w===ow&&h===oh)return image;
+  if(w===ow&&h===oh&&kind!=='grass')return image;
   let entries=cache.get(image);if(!entries){entries=new Map();cache.set(image,entries);}
-  const key=ow+'x'+oh;if(entries.has(key))return entries.get(key);
+  const key=kind+':'+ow+'x'+oh;if(entries.has(key))return entries.get(key);
   const full=document.createElement('canvas');full.width=w;full.height=h;
   const g=full.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0);
   const pixels=terrainAreaSample(g.getImageData(0,0,w,h).data,w,h,ow,oh);
+  if(kind==='grass')grassPigment(pixels,ow,oh);
   const tile=document.createElement('canvas');tile.width=ow;tile.height=oh;
   const out=tile.getContext('2d'),id=out.createImageData(ow,oh);id.data.set(pixels);out.putImageData(id,0,0);
   entries.set(key,tile);return tile;

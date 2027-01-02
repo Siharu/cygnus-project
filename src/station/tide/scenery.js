@@ -1,3 +1,4 @@
+import {foundationCover} from '../../env/foundation_cover.js'
 import {createLegacyCardRelief} from '../../env/legacy_card_relief.js'
 import {createPlateShadowGeometry,authoredFoundationFeet} from '../../env/sprite_relief_geometry.js'
 import {bindFoliageLight} from '../../env/foliage_surface_light.js'
@@ -11,6 +12,7 @@ import {distantShipGeometry} from '../city_distant_ship.js'
 import {createNativeGrassBatch,prepareNativeGrassMap} from '../native_grass.js'
 const {cos,sin,min,max,abs}=Math
 export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
+ const coverSites=[]
  const groundingFootprints=[],batches={},rot=isoRotation(T),shadows=[],flares=[],mats=[],eye=new T.Vector3(1,1,1).normalize()
  const salt=L.id===12,focus=new T.Vector2()
  function item(key,x,z,h,c=.03,ax=.5,b=1,y=0,mirror=false){
@@ -29,8 +31,16 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   const foot=groundingFootprint(key,L.O+x,L.O+z,w,h)
   const feet=authoredFoundationFeet(key,x,z,h);
   if(feet.length){
+   coverSites.push(feet)
+   if(y===rootY&&IM[key+'_normal']&&L.environment?.plateDepth!==false)y-=Math.min(.115,.009*h)
    for(const f of feet)groundingFootprints.push({x:f.x+L.O,z:f.z+L.O,rx:f.rx,rz:f.rz,kind:'rock',rect:true});
-  }else if(foot)groundingFootprints.push(foot)
+  }else if(foot){
+   groundingFootprints.push(foot)
+   if((foot.kind==='rock'||foot.kind==='prop')&&h>=1.2&&h<=14&&Math.abs(y-rootY)<.2){
+    const hx=Math.min(1.5,foot.rx),hz=Math.min(1.5,foot.rz)
+    coverSites.push([{x,z,c:1,s:0,hx,hz}])
+   }
+  }
   ;(batches[key]??=[]).push({x,y,z,h,w,c,ax,b,mirror})
   if(feet.length){for(const f of feet)shadows.push([f.x,f.z,f.rx*.76,f.rz*.76,L.elevation?.(f.x,f.z)??0]);}
   else if(h>.65&&key!=='cable_bundle'&&key!=='whiteboard'){
@@ -103,21 +113,13 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
    item(pick(grass),X,Z,.36+rng()*.55,.06,.5,.87,0,rng()<.5)
   }
  }
- // Foundations trap damp soil and seeds. Add actual local plants rather
- // than painting a green screen tint. Preserve the open walkable route.
- for(const [name,x,z,h] of L.decor||[]){
-  if(!/^arch_[0-7]$/.test(name)&&!/^bell_[0-7]$/.test(name))continue;
-  const feet=authoredFoundationFeet(name,x,z,h);
-  for(const f of feet){
-   for(let j=0;j<14;j++){
-    const phi=j*2.399963+.71,rad=.38+.39*(j%4);
-    const dx=(f.hx+rad)*cos(phi),dz=(f.hz+rad)*sin(phi);
-    const X=f.x+dx*f.c-dz*f.s,Z=f.z+dx*f.s+dz*f.c,q=surface(L,X,Z);
-    if(q.edge>-.12||q.road<1.65)continue;
-    const key=['fol_fern_clump','fol_low_wide_bush','fol_creeping_groundcover','fol_white_wildflower_patch','grass_tuft','fol_dense_bush'][j%6];
-    const size=[1.24,1.96,.78,.74,.82,2.10][j%6]*(.83+.38*((j*7)%11)/10)*Math.max(1,h/13);
-    item(key,X,Z,size,.065,.5,.61+.13*((j*3)%5)/4,0,j%2===0);
-   }
+ // Foundation bands inherit existing native grass textures and wind.
+ for(const feet of coverSites){
+  const settings=L.environment?.groundCover
+  if(settings===false)continue
+  const key=IM.grass_tuft?'grass_tuft':'fol_tall_wild_grass'
+  for(const tuft of foundationCover(feet,(x,z)=>surface(L,x,z),settings??{})){
+   item(key,tuft.x,tuft.z,tuft.h/(key==='grass_tuft'?.65:.9),.08,.5,tuft.tone)
   }
  }
  // One line of cable per route, with faded amber tape at regular intervals.
@@ -186,7 +188,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
      diffuseColor.rgb=mix(diffuseColor.rgb,mix(cold,glass,uLampMix),lit);`)
    }
   }
-  if(IM[key+'_depth'])bindSpriteSurfaceLight(T,mat,IM[key+'_depth'],uniforms,IM[key+'_normal'])
+  if(IM[key+'_depth'])bindSpriteSurfaceLight(T,mat,IM[key+'_depth'],uniforms,IM[key+'_normal'],{cameraDepth:L.environment?.plateDepth!==false})
   else if(/^fol_/.test(key))bindFoliageLight(T,mat,uniforms)
   mat.userData.environmentSurface=surfaceMaterial(key);mat.userData.mineral=/^drift_(turq|violet|shard)(?:_[0-7])?$/.test(key);mats.push(mat)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,rows.length)

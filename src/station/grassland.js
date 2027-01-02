@@ -1,3 +1,4 @@
+import {grassShoulders} from './grass_layers.js';
 import {createNativeGrassBatch,prepareNativeGrassMap} from './native_grass.js';
 import {createHerbCardGeometry,bindHerbGrassWind} from './grass_motion.js';
 // ===== DRIFTER — GRASSLAND (wind-animated grass) =====
@@ -54,6 +55,10 @@ export function createGrass({ T, sc, IM, LT, AMB, OFF, rnd, noise, clear }) {
       const records=items.map(g=>{const fl=rnd()<.5,v=.88+rnd()*.24,ph=rnd(),speed=rnd();
         return {x:g.x,z:g.z,y:-.025,h:g.s*.78,spread:g.s*1.12,ry:ph*Math.PI*2,rgb:tintAt(g,v)};});
       if(bladeMap&&records.length){
+        const allowed=(x,z)=>clear(x,z)
+        const valid=records.filter(q=>allowed(q.x,q.z))
+        records.length=0
+        records.push(...valid,...grassShoulders(valid,allowed,()=>-.018))
         const live=createNativeGrassBatch({T,group:sc,IM,map:bladeMap,records,name:'Station native grass'});
         meshes.push(...live.meshes);continue;
       }

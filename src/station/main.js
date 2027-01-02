@@ -1,3 +1,4 @@
+import {actorLightState,createOutdoorActorMaterial} from '../env/actor_surface_light.js';
 import {createBackroomsHum} from './backrooms_audio.js';
 import {BACKROOM_MAP,backroomEdgeAllowed} from './backrooms_layout.js';
 import {BACKROOM_CAMERA} from './backrooms_camera.js';
@@ -559,6 +560,8 @@ pmat.stencilWrite=true;pmat.stencilRef=1;pmat.stencilZPass=T.ReplaceStencilOp;
 // Its own material, because the companions copy pmat's tint.
 const cmat=pmat.clone();cmat.color.setHex(0x303030);cmat.emissive.setHex(0xd8d4d0);cmat.emissiveIntensity=.62;cmat.map=cmat.emissiveMap=bt0;
 const imat=createInteriorActorMaterial(T,bt0),roomActorColor=new T.Color();
+const outdoorActorLight=createOutdoorActorMaterial(T,bt0,objectShadows.uniforms);
+let outdoorActorState=null;
 const PH=2.215,PW=PH*64/96;
 const ps=new T.Mesh(new T.PlaneGeometry(PW,PH),pmat);ps.frustumCulled=false;ps.renderOrder=2;
 const psc=document.createElement('canvas');psc.width=psc.height=64;{const g=psc.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(1,3,7,.52)');gr.addColorStop(.38,'rgba(1,3,7,.34)');gr.addColorStop(.72,'rgba(1,3,7,.12)');gr.addColorStop(1,'rgba(1,3,7,0)');g.fillStyle=gr;g.fillRect(0,0,64,64)}
@@ -1550,6 +1553,7 @@ function updateDrifterLight(){
   const beam=lampSpec(LAMP);pL.distance=beam.radius;pL.intensity=beam.radius && !(MAP===2 && disrupted(ENEMIES.blackout,P)) ?(.85-.45*d)*tone*(LAMP.mode==='high'?1.45:1):0;
   const localShade=Math.min(LGT?.shade??1,1-.46*coverAt(MAP,P.x,P.z,chest));
   const cast=lightAtActor(d,localShade,WX?.rain??0,tw,nearL,nearL?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35]);
+  outdoorActorState=actorLightState(TOD,WX,{blocked:1-localShade,specialSky:ENV.events.length>0,lamp:nearL,lampRGB:nearL?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35]});
   pmat.color.setRGB(...cast.map(v=>tone*v));
   pmat.emissiveMap=pmat.map;
   pmat.emissive.setHex(MAP==1?0x1f241b:d>.6?0x2b2924:0x221d18);
@@ -1832,7 +1836,7 @@ async function travel(to,walkedRidgeExit=false,restoring=false,opts={}){
   else if(to==6&&!EMB){const mod=await import('./embankment.js');EMB=await mod.buildEmbankment({T,sc,IM,ren},(p,m)=>LD.set(p,m))}
   else if(to==7&&!EXBASE){const mod=await import('./experiment_base.js');EXBASE=await mod.buildExperimentBase({T,sc,IM,PUD},(p,m)=>LD.set(p,m))}
   else if(to==8&&!DEEPWOOD){const mod=await import('./deepwood.js');DEEPWOOD=await mod.buildDeepwood({T,sc,IM,ren,sfx:wildlifeSfx},(p,m)=>LD.set(p,m))}
-  else if(to==10&&!VILLAGE){const mod=await import('./village.js');VILLAGE=await mod.buildVillage({T,sc,IM,PUD,ren},(p,m)=>LD.set(p,m))}
+  else if(to==10&&!VILLAGE){const mod=await import('./village.js');VILLAGE=await mod.buildVillage({T,sc,IM,PUD,ren,surfaceShadowUniforms:objectShadows.uniforms},(p,m)=>LD.set(p,m))}
   else if(to===BACKROOM_MAP&&!shores[to]){
    LD.set(.34,'…');const mod=await import('./backrooms.js');
    const art=await mod.loadBackroomArt(T);shores[to]=mod.buildBackrooms({T,sc,art});LD.set(1,'');
@@ -2457,6 +2461,7 @@ function anim(dt,t){
  if(artActor&&!artRoom){ // native painted light for low shots and the fixed-angle duel, preserving the sprite's own colour and silhouette
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul);if(MAP===BACKROOM_MAP)cmat.emissive.setRGB(.85,.79,.62)}
+ if(outd&&!shipCovered&&MAP!==BACKROOM_MAP&&MAP!==26&&!CINE&&!secretCombatScene()&&!ENV.events.length&&outdoorActorState){outdoorActorLight.update(outdoorActorState,pmat.map);ps.material=outdoorActorLight.material;}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const b8geo=b8Meta?b8Geometry(b8Meta,PH,IS):null;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(b8geo?.scaleX??IS*aspRatio,b8geo?.scaleY??IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):shuElev(P.x,P.z);const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+((contactRig||b8geo)?0:shv.dx),(b8geo?.centerY??PH*IS/2)+((contactRig||b8geo)?0:bob+shv.dy)+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8||MAP===10||MAP===SECRET_MAP?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;

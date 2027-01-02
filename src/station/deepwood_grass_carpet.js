@@ -1,3 +1,4 @@
+import {addUnderstory,patchScale,blendBladeAtlas} from './grass_layers.js';
 // Real tapered grass ribbon geometry, planted densely in the Deepwood soil.
 // The blade strip atlas samples existing, painted grass artwork; not a new
 // global tint, fake ground decal, or camera-facing grass/bush sprite.
@@ -155,6 +156,12 @@ export function nativeBladeMap(T,IM){
  const cvs=document.createElement('canvas');cvs.width=im.width;cvs.height=im.height;
  const ctx=cvs.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0);
  const a=extractNativeBladeAtlas(ctx.getImageData(0,0,cvs.width,cvs.height).data,cvs.width,cvs.height);
+ let soil=null;
+ if(IM.tile_soil0?.width){
+  const swatch=document.createElement("canvas");swatch.width=swatch.height=8;
+  const g=swatch.getContext("2d");g.drawImage(IM.tile_soil0,0,0,8,8);soil=g.getImageData(0,0,8,8).data;
+ }
+ blendBladeAtlas(a,soil);
  const tex=new T.DataTexture(a.bytes,a.width,a.height,T.RGBAFormat,T.UnsignedByteType);
  tex.colorSpace=T.NoColorSpace;tex.magFilter=T.NearestFilter;
  // Native pixels remain crisp close up; filtered mips prevent thin distant
@@ -166,7 +173,7 @@ export function nativeBladeMap(T,IM){
 /** Radially planted, individually curved blade ribbons: all vertices and
  * normals are genuine 3D. No rotation toward camera. y=0 is rooted; the
  * taper ends at a single pointed vertex. */
-export function createGrassClumpGeometry(T,{variant=0,detail=true}={}){
+export function createGrassClumpGeometry(T,{variant=0,detail=true,understory=0}={}){
  const R=dwRand(0x482d7+variant*971),vs=[],uv=[],idx=[],bend=[],cols=[];
  const n=detail?7:4,seg=detail?3:2;
  for(let i=0;i<n;i++){
@@ -190,6 +197,7 @@ export function createGrassClumpGeometry(T,{variant=0,detail=true}={}){
   uv.push((uvA+uvB)*.5,1);bend.push(1);cols.push(1,1,1);
   idx.push(tip-2,tip-1,tip);
  }
+ if(understory)addUnderstory({vs,idx,cols,uv,bend},variant,understory);
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(vs,3));
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -206,7 +214,7 @@ export function createDeepwoodGrassCarpet({T,group,IM,trees=[],rockSites=[],natu
  const records=planDeepwoodGrassCarpet({trees,rockSites,maxClumps}),map=nativeBladeMap(T,IM);
  const mat=bindRootedGrassWind(new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,fog:true}));
  naturalLight.bind(mat,{kind:'foliage',wind:false,receiveCanopy:true,gain:.92});
- const geos=[0,1,2].map(variant=>[createGrassClumpGeometry(T,{variant,detail:true}),createGrassClumpGeometry(T,{variant,detail:false})]);
+ const geos=[0,1,2].map(variant=>[createGrassClumpGeometry(T,{variant,detail:true,understory:6}),createGrassClumpGeometry(T,{variant,detail:false})]);
  const chunks=new Map(),dummy=new T.Object3D(),color=new T.Color();
  for(const q of records){
   const ix=Math.floor(q.x/CHUNK),iz=Math.floor(q.z/CHUNK),key=ix+','+iz;
@@ -218,7 +226,7 @@ export function createDeepwoodGrassCarpet({T,group,IM,trees=[],rockSites=[],natu
   for(let i=0;i<list.length;i++){
    const q=list[i];
    dummy.position.set(q.x,q.y,q.z);dummy.rotation.set(0,q.ry,0);
-   dummy.scale.set(q.spread,q.h,q.spread);dummy.updateMatrix();
+   dummy.scale.set(q.spread,q.h*patchScale(q.x,q.z),q.spread);dummy.updateMatrix();
    m.setMatrixAt(i,dummy.matrix);color.setRGB(q.tone,q.tone,q.tone);m.setColorAt(i,color);
   }
   m.computeBoundingSphere();m.castShadow=false;m.receiveShadow=false;m.visible=false;group.add(m);return m;

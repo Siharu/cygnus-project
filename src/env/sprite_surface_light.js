@@ -70,7 +70,7 @@ vec3 plateIrradiance(vec2 uv){
 }
 `;
 
-export function bindSpriteSurfaceLight(T,material,image,uniforms,normalImage=null) {
+export function bindSpriteSurfaceLight(T,material,image,uniforms,normalImage=null,{cameraDepth=false}={}) {
   if(!material||!image||!uniforms?.uSunWorld||!uniforms?.uMoonWorld||!uniforms?.uDay||!uniforms?.uRain||!uniforms?.uTwil)return false;
   if(material.userData.spriteSurfaceDepth)return false;
   const depth=new T.Texture(image);
@@ -79,8 +79,9 @@ export function bindSpriteSurfaceLight(T,material,image,uniforms,normalImage=nul
   material.userData.spriteSurfaceDepth=depth;
   const normalTex=normalImage?new T.Texture(normalImage):depth;
   if(normalImage){normalTex.magFilter=normalTex.minFilter=T.NearestFilter;normalTex.generateMipmaps=false;normalTex.colorSpace=T.NoColorSpace;normalTex.needsUpdate=true;}
+  const reliefDepth=!!(cameraDepth&&normalImage);
   const prior=material.onBeforeCompile,cache=material.customProgramCacheKey();
-  material.customProgramCacheKey=()=>cache+'|physical-sprite-surface-v2|'+(normalImage?'source-normal':'relief');
+  material.customProgramCacheKey=()=>cache+(reliefDepth?'|z3':'')+'|physical-sprite-surface-v2|'+(normalImage?'source-normal':'relief');
   material.onBeforeCompile=function(shader,renderer){
     prior.call(this,shader,renderer);
     Object.assign(shader.uniforms,surfaceOcclusionUniforms(T,uniforms.surfaceShadowUniforms),{
@@ -105,6 +106,27 @@ export function bindSpriteSurfaceLight(T,material,image,uniforms,normalImage=nul
       diffuseColor.rgb*=plateIrradiance(vMapUv);
       #endif
     `);
+    // Match the actual baked surface used by the sun camera. The card was
+    // advanced along its eye axis so the ground would not slice through it.
+    // Restore pixel depth only for aligned orthographic views.
+    if(reliefDepth&&shader.vertexShader){
+      shader.vertexShader='varying vec2 plateClipZ;\n'+shader.vertexShader.replace(
+       'vReliefPoint=(reliefModel',`
+       vec3 axisView=mat3(viewMatrix)*mat3(reliefModel)*vec3(0.,0.,1.);
+       plateClipZ=vec2(0.);
+       if(projectionMatrix[3][3]>.5 && normalize(axisView).z>.999){
+         plateClipZ=vec2(axisView.z,normalize(axisView).z)*projectionMatrix[2][2]*.5;
+       }
+       vReliefPoint=(reliefModel`);
+      shader.fragmentShader='varying vec2 plateClipZ;\n'+shader.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, '$&\n gl_FragDepth=gl_FragCoord.z;').replace(
+       'diffuseColor.rgb*=plateIrradiance(vMapUv);',`
+        diffuseColor.rgb*=plateIrradiance(vMapUv);
+        vec4 surfaceZ=texture2D(uSpriteSurfaceDepth,vMapUv);
+        if(surfaceZ.a>.5){
+          float dz=(surfaceZ.r*255.-128.)*uSpriteSurfacePixel.y-.2625*sqrt(2.);
+          gl_FragDepth=clamp(gl_FragCoord.z+plateClipZ.x*dz-.035*plateClipZ.y,0.,1.);
+        }`);
+    }
     if(normalImage)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=mix(1.,.125,step(.025,directSunPower(uSpriteSurfaceSun.y,uSpriteSurfaceDay,uSpriteSurfaceRain,uSpriteSurfaceCloud))*uSpriteSunActive*step(.005,uSurfaceShadow));');
   };
   material.needsUpdate=true;

@@ -1,3 +1,4 @@
+import {FIELD_LIGHT} from './meadow_light.js';
 import {MEADOW_AIR_GLSL} from './meadow_look.js';
 // Near-field meadow flora: rooted 3D stem, leaf and cupped-petal geometry.
 // Colors follow the native painted 18 meadow/6 rose sprite palette. At a
@@ -117,11 +118,11 @@ attribute float plantPetal;
 uniform vec2 uVolumeEye,uWind,uBlightCenter;
 uniform float uVolumeRadius,uTime,uSway,uSpeed,uBloom,uBlightRadius,uBlightStrength;
 uniform vec3 uSolar;
-varying vec3 vNormal,vColor,vLocal;
+varying vec2 vRootXZ;varying float vRootY;varying vec3 vNormal,vColor,vLocal;
 varying float vPetal,vBlight,vDepth,vLife,vTip;
 ${MEADOW_VOLUME_LOD_GLSL}
 void main(){
- vec2 local=aGround.xz;
+ vec2 local=aGround.xz;vRootXZ=local;vRootY=aGround.y;
  float grow=aRecovery<=0.?1.:smoothstep(aRecovery-.045,aRecovery+.045,uBloom);
  vLife=grow*meadowVolumePick(local,uVolumeRadius,uVolumeEye);
  if(vLife<.012){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -143,10 +144,11 @@ void main(){
  vDepth=-eye.z;gl_Position=projectionMatrix*eye;
 }`;
 const FRAGMENT=`
+${FIELD_LIGHT}
 ${MEADOW_AIR_GLSL}
 uniform vec3 uSolar,uFogColor;
 uniform float uDirect,uWarm,uDay,uNight,uBlood,uBloom,uFogDensity;
-varying vec3 vNormal,vColor,vLocal;
+varying vec2 vRootXZ;varying float vRootY;varying vec3 vNormal,vColor,vLocal;
 varying float vPetal,vBlight,vDepth,vLife,vTip;
 float grain(vec3 p){return fract(sin(dot(floor(p*123.),vec3(12.9898,78.233,37.719)))*43758.5453);}
 void main(){
@@ -158,17 +160,15 @@ void main(){
  float g=grain(vLocal);
  // Deliberately palette-clustered detail instead of smooth plastic highlights.
  vec3 pigment=vColor*(.86+.18*step(.38,g)+.065*step(.83,g))*mix(.57,1.,smoothstep(.0,.39,vTip));
- float ambient=mix(.22,.68,uDay)*(mix(.80,1.,clamp(n.y*.5+.5,0.,1.)));
- float direct=(lambert*.48+back*.19*vPetal)*uDirect;
- vec3 c=pigment*(vec3(.88,.98,1.04)*ambient+direct*mix(vec3(1.09,1.03,.84),vec3(1.40,1.04,.64),uWarm));
- c+=pigment*.36*uDay*vPetal;
+ vec3 c=pigment*fieldLight(rootNormal(vRootXZ),vec3(vRootXZ.x,vRootY+vTip*.3,vRootXZ.y));
+ c*=.79+.21*max(0.,n.y)+uDirect*(.22*lambert+.12*back*vPetal)*fieldVisibility(vec3(vRootXZ.x,vRootY+vTip*.3,vRootXZ.y));
  vec3 hue=pigment/max(.18,max(max(pigment.r,pigment.g),pigment.b));
  c+=mix(hue,vec3(.45,.82,1.),.18)*vPetal*uNight*(.90+.23*g);
  float dead=dot(c,vec3(.3,.59,.11));
  c=mix(c,vec3(dead*.072),clamp(vBlight,0.,1.));
  c=mix(c,vec3(dead*.29+.035,dead*.024,dead*.039),uBlood*.84);
  float fog=1.-exp(-pow(max(0.,vDepth)*uFogDensity,2.));
- gl_FragColor=vec4(meadowAerial(mix(c,uFogColor,fog),vDepth,uDay,uBlood),1.);
+ gl_FragColor=vec4(meadowAerial(mix(c,uFogColor,fog),vDepth,uDay,uBlood),mix(1.,.125,fieldReceiver()));
 }`;
 export function buildMeadowVolumetricFlowers({T,group,sites,uniforms}){
  const byKey=new Map();

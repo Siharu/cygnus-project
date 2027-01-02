@@ -22,7 +22,7 @@ import { VILLAGE_EXTERIOR_NOTES } from './village_story.js';
 
 const O = VILLAGE_ORIGIN;
 
-export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {}) {
+export async function buildVillage({ T, sc, IM, PUD, ren, surfaceShadowUniforms }, progress = () => {}) {
   progress(0.08, 'Following the overgrown lane…');
 
   const group = new T.Group();
@@ -62,11 +62,11 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
     const key='fol_pine_'+v+'_tree';
     roseImages[key]=await loadImage(new URL('../../assets/game/village_architecture/woodland/pine_'+v+'.png',import.meta.url).href,{label:key,w:80,h:138,required:true});
   }
-  for(const n of ['turf_atlas','path_atlas','grass_lush','grass_fine','grass_broad']){
-    roseImages['meadow_'+n]=await loadImage(new URL('../../assets/game/village_architecture/meadow_ground/'+n+'.png',import.meta.url).href,{label:'meadow_'+n,w:n.endsWith('atlas')?512:416,h:n.endsWith('atlas')?512:80,required:true});
+  for(const n of ['pasture','path_atlas','grass_lush','grass_fine','grass_broad']){
+    roseImages['meadow_'+n]=await loadImage(new URL('../../assets/game/village_architecture/meadow_ground/'+n+'.png',import.meta.url).href,{label:'meadow_'+n,w:n==='pasture'?1254:n.endsWith('atlas')?512:416,h:n==='pasture'?1254:n.endsWith('atlas')?512:80,required:true});
   }
   const terrain = buildVillageTerrain({
-    T,
+    T, surfaceShadowUniforms,
     IM: { ...IM, ...roseImages },
     ren,
     group,
@@ -106,6 +106,7 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
     skyYaw: 0,
     shadowCasters,
     environmentObjects,
+    ground:terrain.ground,
     rootedGrassCount:terrain.rootedGrassCount,
     surfaceAt: villageSurfaceAt,
     elev: villageElevationAt,

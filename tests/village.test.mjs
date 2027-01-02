@@ -112,7 +112,7 @@ function makeMockCanvas(w = 64, h = 64) {
     fill() {},
     stroke() {},
     createRadialGradient() { return { addColorStop() {} }; },
-    getImageData() { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
+    getImageData(_x,_y,iw=w,ih=h) { return { data: new Uint8ClampedArray(iw * ih * 4), width: iw, height: ih }; },
     putImageData() {},
     createImageData(iw, ih) { return { data: new Uint8ClampedArray(iw * ih * 4), width: iw, height: ih }; },
   };
