@@ -1,3 +1,4 @@
+import {groundedPlacement,groundingFootprint,surfaceMaterial,surfaceWetFactor} from '../../env/environment_grounding.js'
 import {tagBatchShadow} from '../../env/shadow_casters.js'
 import {projectScenery} from './lighting.js'
 import {buildings,fixtures,mooring,isoRotation} from './native.js'
@@ -6,7 +7,7 @@ import {distantShipGeometry} from '../city_distant_ship.js'
 import {createNativeGrassBatch,prepareNativeGrassMap} from '../native_grass.js'
 const {cos,sin,min,max,abs}=Math
 export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
- const batches={},rot=isoRotation(T),shadows=[],flares=[],mats=[],eye=new T.Vector3(1,1,1).normalize()
+ const groundingFootprints=[],batches={},rot=isoRotation(T),shadows=[],flares=[],mats=[],eye=new T.Vector3(1,1,1).normalize()
  const salt=L.id===12,focus=new T.Vector2()
  function item(key,x,z,h,c=.03,ax=.5,b=1,y=0,mirror=false){
   const im=IM[key]
@@ -18,8 +19,11 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   }
   // The island shelves share one physical elevation for scenery and ground.
   const rootY=L.elevation?.(x,z)??0
-  y+=rootY
+  const placement=groundedPlacement({key,x,z,height:h,terrainY:rootY,offsetY:y})
+  y=placement.y
   const w=h*im.width/im.height/(key==='grass_tuft'?4:1)
+  const foot=groundingFootprint(key,L.O+x,L.O+z,w,h)
+  if(foot)groundingFootprints.push(foot)
   ;(batches[key]??=[]).push({x,y,z,h,w,c,ax,b,mirror})
   if(h>.65&&key!=='cable_bundle'&&key!=='whiteboard'){
    const big=h>5,r=key==='street_lamp'?.43:big?min(4,w*.31):min(.93,w*.32)
@@ -155,7 +159,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
      diffuseColor.rgb=mix(diffuseColor.rgb,mix(cold,glass,uLampMix),lit);`)
    }
   }
-  mat.userData.mineral=/^drift_(turq|violet|shard)/.test(key);mats.push(mat)
+  mat.userData.environmentSurface=surfaceMaterial(key);mat.userData.mineral=/^drift_(turq|violet|shard)/.test(key);mats.push(mat)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,rows.length)
   mesh.name=key;mesh.frustumCulled=false
   rows.forEach(({x,y,z,h,w,c,ax,b,mirror},i)=>{
@@ -192,12 +196,14 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   ship=new T.Mesh(distantShipGeometry(T),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   ship.name='city-offshore-vessel';ship.position.set(mooring.x,-.33,mooring.z);ship.scale.setScalar(.256);ship.rotation.y=mooring.yaw;group.add(ship)
  }
- return (t,P,shade)=>{
+ const update=(t,P,shade,weather)=>{
   focus.set(P.x-L.O,P.z-L.O)
-  for(const m of mats){m.color.copy(shade);if(m.userData.mineral)m.color.multiplyScalar(1.02+uniforms.uLamps.value*(.67+.14*sin(t*1.2)))}
+  for(const m of mats){m.color.copy(shade);m.color.multiplyScalar(surfaceWetFactor(m.userData.environmentSurface,weather?.wet));if(m.userData.mineral)m.color.multiplyScalar(1.02+uniforms.uLamps.value*(.67+.14*sin(t*1.2)))}
   if(ship)ship.position.y=-.36+.036*sin(t*.8)
   project()
   lights.uniforms.power.value=uniforms.uLamps.value*(.81+.018*cos(t*2.8))
   lights.uniforms.tint.value.setRGB(1,.59,.27)
  }
+ update.groundingFootprints=groundingFootprints
+ return update
 }

@@ -2,10 +2,12 @@
 // B canopy/awning ceiling, A opaque volume top. Open volumes use -10000.
 // Exact modular roof footprints stay in their original high resolution atlas.
 import {roofUniforms} from './roof_height.js';
+import {createGroundingField,groundingFootprint} from './environment_grounding.js';
 
 let active;
 export const receiverUniforms={
-  uSiteBounds:{value:new Float32Array(4)},uRoofMask:{value:null}
+  uSiteBounds:{value:new Float32Array(4)},uRoofMask:{value:null},
+  uGroundingField:{value:null},uGroundingRegion:{value:new Float32Array(4)},uGroundingSize:{value:new Float32Array(2)}
 };
 function pixel(region,w,h,x,z){
   const i=Math.floor((x-region[0])*region[2]*w), j=Math.floor((z-region[1])*region[3]*h);
@@ -54,16 +56,18 @@ export function activateReceivers(T,map,zone,sprites=[],buildings=[],site=()=>0)
   if(!Number.isInteger(map.id)||![x0,x1,z0,z1].every(Number.isFinite)||x1<=x0||z1<=z0)throw Error('Invalid exterior bounds');
   const size=d=>Math.min(384,Math.max(64,Math.ceil(d*3)));
   const w=size(x1-x0),h=size(z1-z0),dx=(x1-x0)/w,dz=(z1-z0)/h;
+  const terrain=new Float32Array(w*h);
   const data=new Float32Array(w*h*4),region=new Float32Array([x0,z0,1/(x1-x0),1/(z1-z0)]);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const x=x0+(i+.5)*dx,z=z0+(j+.5)*dz,k=4*(j*w+i);
     const floor=zone?.elev?.(x,z)??0;
+    terrain[j*w+i]=floor;
     const y=Math.max(floor,zone?.waterAt?.(x,z)??-Infinity);
     if(!Number.isFinite(y))throw Error('Invalid terrain height');
     data[k]=Math.max(site(x,z),zone?.campAt?.(x,z) ? .94 : 0);
     data[k+1]=y;data[k+2]=y+3;data[k+3]=-10000;
   }
-  const proxies=[];
+  const proxies=[], grounding=[];
   function stamp({x,z,rx,rz,height,kind,cover=1}){
     if(![x,z,rx,rz,height,cover].every(Number.isFinite)||rx<=0||rz<=0||height<=0||cover<0||cover>1||
        !['solid','canopy','awning'].includes(kind))throw Error('Invalid environment footprint');
@@ -84,13 +88,16 @@ export function activateReceivers(T,map,zone,sprites=[],buildings=[],site=()=>0)
       }
     }
   }
-  for(const b of buildings)stamp({...b,height:b.h,kind:'solid'});
+  for(const b of buildings){stamp({...b,height:b.h,kind:'solid'});grounding.push({...b,kind:'foundation'});}
   for(const b of zone?.environmentObjects??[]){
     stamp(b);
+    if(b.kind==='solid')grounding.push({...b,kind:b.groundKind??'foundation'});
     if(!b.nativeShadow&&b.kind==='solid')proxies.push({...b,y:zone?.elev?.(b.x,b.z)??0});
   }
   function collect(s){
     const u=s.userData||{},key=u.key||'';
+    const footprint=groundingFootprint(key,u.x??s.position.x,u.z??s.position.z,Math.abs(u.w||s.scale?.x||0),u.h||s.scale?.y||0);
+    if(!u.hide){if(u.grounding)grounding.push(u.grounding);else if(footprint)grounding.push(footprint); }
     if(u.environment){stamp(u.environment);return;}
     const tree=/tree|pine|banyan|sapling/.test(key);
     if(!tree&&!/^(rok_|crate|barrel|truck|car_|rock_|boulder)/.test(key))return;
@@ -107,7 +114,15 @@ export function activateReceivers(T,map,zone,sprites=[],buildings=[],site=()=>0)
   receiverUniforms.uRoofMask.value?.dispose();
   receiverUniforms.uRoofMask.value=tex;
   receiverUniforms.uSiteBounds.value.set(region);
-  active={id:map.id,map,zone,revision,w,h,data,region,proxies};
+  // Native batch factories provide the same immutable physical anchor records.
+  // These do not become weather blockers, colliders or light-depth proxies.
+  grounding.push(...(zone?.groundingFootprints??[]));
+  const field=createGroundingField(T,map.bounds,(x,z)=>zone?.elev?.(x,z)??0,grounding,{w,h,terrain});
+  receiverUniforms.uGroundingField.value?.dispose();
+  receiverUniforms.uGroundingField.value=field.texture;
+  receiverUniforms.uGroundingRegion.value.set(field.region);
+  receiverUniforms.uGroundingSize.value.set([field.w,field.h]);
+  active={id:map.id,map,zone,revision,w,h,data,region,proxies,grounding:field.count};
 }
 export const receiverProxies=id=>active?.id===id?active?.proxies:null;
 
@@ -126,3 +141,5 @@ export function windLee(id,x,z,wind){
   }
   return lee;
 }
+
+export const groundingDiagnostics=()=>active?{map:active.id,footprints:active.grounding,size:[...receiverUniforms.uGroundingSize.value]}:null;

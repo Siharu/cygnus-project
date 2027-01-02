@@ -56,10 +56,14 @@ vec3 geometrySun(vec3 c,vec2 screen,float cloudSun){
   float spot=(1.-surface)*neighbor;
   float s=strength*fade;
   vec3 honey=mix(vec3(1.,.94,.72),vec3(1.,.79,.49),1.-smoothstep(.20,.57,uTerrainSun.z));
-  // Restore directional contrast but avoid double-darkening the stencil
-  // and raised receiver shadows that already exist in the scene.
-  c*=mix(vec3(1.),vec3(.77,.86,.93),shade*s);
-  c+=c*honey*(.23*spot*s);
+  // Real direct-versus-diffuse separation on every physical receiver.
+  // The original shadow passes remain responsible for geometry occlusion;
+  // avoid duplicating them by applying a restrained chromatic response.
+  float diffuseLum=dot(c,vec3(.24,.67,.09));
+  float highlightRoom=1.-smoothstep(.54,.90,diffuseLum);
+  float directSurface=(1.-surface)*(.075+.25*spot)*s*highlightRoom;
+  c*=mix(vec3(1.),vec3(.73,.85,.96),shade*s);
+  c+=c*honey*directSurface;
   // Integrate direct light along the part of the view ray in front of the
   // first opaque surface. Adjacent shadow columns make a beam visible.
   // Stable sampling in world/light space, not scrolling screen stripes.

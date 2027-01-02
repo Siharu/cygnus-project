@@ -42,7 +42,7 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
 
  const image=portrait||(!salt&&!L.locked?await new T.TextureLoader().loadAsync(new URL('../../../assets/game/drifter_b8/signature-idle.webp',import.meta.url).href).then(tex=>tex.image):null)
  const hunt=await encounters(T,group,L,api,read,image)
- const area={...L,objects,group,hunt,ground,water,amb:[1.02,1.07,1.2],fog:0x405264,fogD:.008,skyYaw:shoreYaw,
+ const area={...L,objects,group,hunt,ground,water,groundingFootprints:updateScenery.groundingFootprints,amb:[1.02,1.07,1.2],fog:0x405264,fogD:.008,skyYaw:shoreYaw,
   air:{shelter:.12,hiss:1,patter:.96,roar:salt?1.2:.7,wind:1.1},
   elev:()=>0,surfaceAt:(x,z)=>surface(L,x-O,z-O).road<1.85?'earth':'grass',
   waterAt:(x,z)=>surface(L,x-O,z-O).edge>.4?-.33:null,
@@ -64,7 +64,7 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
    const warm=mode===8?1.1:mode===6?-.35:mode>=4?.86:mode===1?.16:0
    const c=warm*weight,shade=uniforms.shade.value
    shade.setRGB(shade.r*(1+.29*c),shade.g*(1-.31*c),shade.b*(1-.43*c))
-   updateScenery(t,P,shade)
+   updateScenery(t,P,shade,weather)
    const up=area.skyMode===4
    specks.material.color.setHex(up?0x07080c:salt?0x99cadd:0xffc591)
    for(let i=1;i<dust.length;i+=3)dust[i]=(dust[i]+dt*(up?7:.43)*(1+.3*sin(i)))%16

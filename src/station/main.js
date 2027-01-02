@@ -135,6 +135,8 @@ import { bindGameSky, createSky, createSkyUniforms, syncSkyUniforms } from './ci
 import { ENV, updateEnv } from '../env/env.js';
 import { createObjectShadows, OBJECT_SHADOW_GLSL } from '../env/object_shadows.js';
 import {geometrySunStrength, GEOMETRY_SUN_GLSL} from '../env/geometry_sun.js';
+import {ENV_GROUNDING_GLSL,surfaceMaterial,surfaceWetFactor} from '../env/environment_grounding.js';
+import {groundingDiagnostics} from '../env/receivers.js';
 import { createLightSystem, CLOUD_SHADOW_GLSL, ATMOSPHERE_GLSL, FOCUS_GLSL, outdoorDarkness } from '../env/light.js';
 import { naturalDayFromEnv, restoreDayDisplayHex } from '../env/daylight_balance.js';
 import { createThinkThunkFx, THINKTHUNK_FX_DECL, THINKTHUNK_FX_UV, THINKTHUNK_FX_COLOR } from './thinkthunk_fx.js';
@@ -232,7 +234,7 @@ rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.for
 rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T),strikeRefraction=createStrikeRefraction(T),ghuulRefraction=createGhuulRefraction(T),thinkFx=createThinkThunkFx(T);
-const pu={...thinkFx.uniforms,...impact.uniforms,...strikeRefraction.uniforms,...ghuulRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uGeometrySun:{value:new T.Vector2()},uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},uDepthFocus:{value:new T.Vector4()},uFocusTier:{value:0},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uNativeLighting:{value:0},uNaturalDay:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+const pu={...thinkFx.uniforms,...impact.uniforms,...strikeRefraction.uniforms,...ghuulRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uGroundingStrength:{value:new T.Vector2()},uGeometrySun:{value:new T.Vector2()},uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},uDepthFocus:{value:new T.Vector4()},uFocusTier:{value:0},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uNativeLighting:{value:0},uNaturalDay:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 const focusProjection=new T.Vector3();
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact,uStrikeLens,uStrikeArc,uGhuulField,uGhuulAir;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${THINKTHUNK_FX_DECL}
@@ -240,6 +242,7 @@ ${CLOUD_SHADOW_GLSL}
 ${SUN_FLARE_DECL_GLSL}
 ${OBJECT_SHADOW_GLSL}
 ${GEOMETRY_SUN_GLSL}
+${ENV_GROUNDING_GLSL}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+vec2(1.,1.)),f.x),f.y);}
 void main(){vec2 uv=u;float ln=floor(u.y*70.);float tear=step(.975,h1(vec2(ln,floor(time*14.))))*wrong;uv.x+=tear*.03*(h1(vec2(ln,floor(time*14.)+3.))-.5);
@@ -263,6 +266,7 @@ if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);f
 vec3 cloudShade=ck*cloudTransmission(gp,litP,warm,uv,cf);
 c*=1.-cloudShade;cloudSun=1.-clamp(cloudShade.r*1.5,0.,1.);}
 c*=1.-vec3(1.,.91,.78)*objectShade(uv,warm,lu0);
+c=groundedEnvironment(c,uv);
 // The scene-owned light path keeps true depth-aware shadows without
 // repeating the legacy display-space color filters or screen-side key.
 if(uNativeLighting<.5){
@@ -2205,6 +2209,10 @@ function anim(dt,t){
  const localLights=Zw?.environmentLights?LT.concat(Zw.environmentLights):LT;
  const simDt=worldClockRuns()&&G.ui.screen!=='map'?dt:0;
  if(outd)prepareExterior(T,ENV,MAP,MAP===0?(relayPower?.receiverZone??Zw):Zw,SPR,MAP===0?stationShells:undefined);
+ // Use the shared quality and shelter contract. Land contact remains subtle
+ // under cloud/storm/night and does not leak into enclosed or aquatic scenes.
+ const grounded=outd&&!shipCovered&&!Zw?.underwater&&setCfg.qShadows;
+ const groundingDebug=setCfg.dev&&globalThis.__CYGNUS_GROUNDING_REVIEW__===false;
  WX.update(simDt,t,{map:MAP,lampFactor:TOD.lampFactor,daylight:TOD.daylight,sunY:TOD.sunDir.y,cx:cp.x,cz:cp.z,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),out:outd&&!shipCovered,air:Zw&&Zw.air,lamps:localLights,
   persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null}); // one weather state, whichever camera is up
 
@@ -2215,6 +2223,7 @@ function anim(dt,t){
  survivalClock(newHour-oldHour,Math.floor(newHour)!==Math.floor(oldHour));
  advanceSky(simDt,outd?selectSky(MAP,Zw):0,calm||!setCfg.fxSway);
  updateEnv(dt,t,{tod:TOD,wx:WX,map:MAP,player:P,room:IN,building:BQ,quality:setCfg,localShelter:shipCovered?{roof:1,lee:1}:MAP===1&&outd&&FST?.campAt(P.x,P.z)?CAMP_SHELTER:null});
+ pu.uGroundingStrength.value.set(grounded&&!groundingDebug?(ENV.quality.tier>0?.34:.21):0,grounded&&!groundingDebug&&ENV.quality.tier>0?.24:0);
  updateGroundAir(T,simDt,ENV,MAP);
  steps.update(st===1?dt:0,MAP,IN);
  IMOOD.compute(dt,t,ENV,P,G?.story.S.flags);
@@ -2749,7 +2758,11 @@ function anim(dt,t){
    for(const halo of u.halos||[])halo.material.opacity*=mat.opacity;
   }
   const fu=u.mat.userData.fu;if(fu){const tg=(!view&&u.x+u.z>pD+.4&&Math.abs(sx+(.5-u.ax)*u.w-pSx)<u.w*.36&&pSy>sy+.1&&pSy<sy+u.h*.95)?.26:1;u.f+=(tg-u.f)*Math.min(1,dt*9);fu.value=s.userData.f;}
-  let r=sprAmb[0]*wam[0]+fl,g=sprAmb[1]*wam[1]+fl,b=sprAmb[2]*wam[2]+fl;
+  // A material absorbs wet incident light before practical lamp contribution.
+  // Legacy painted textures are retained. Explicit material metadata wins.
+  const surface=u.surfaceMaterial??(u.environmentSurface??=surfaceMaterial(u.key)||'none');
+  const rainFactor=outd&&surface!=='none'?surfaceWetFactor(surface,WX.wet,Math.max(shipCovered?1:0,coverAt(MAP,u.x,u.z,s.position.y+u.h+.1))):1;
+  let r=sprAmb[0]*wam[0]*rainFactor+fl,g=sprAmb[1]*wam[1]*rainFactor+fl,b=sprAmb[2]*wam[2]*rainFactor+fl;
   for(const L of (u.flat?[]:u.L||LT)){
    const local=(MAP===0||MAP===2)&&!L.dyn&&L.occlusion;
    const d=Math.hypot(u.x-L.x,u.z-L.z),R=local?practicalRadius(L):L.R;
@@ -3065,7 +3078,7 @@ function loop(now){requestAnimationFrame(loop);playtest.frame(now-last);syncSecr
  impact.sync(setCfg,calm);
  if(G.ui.screen!='map'){if(!CINE?.inFlight()){if(MAP===6&&EMB)EMB.renderReflections(ren,cam);if(MAP===8&&DEEPWOOD)DEEPWOOD.renderReflections(ren,cam);if(MAP===SECRET_MAP&&SECRET_AREA)SECRET_AREA.renderReflections?.(ren,cam,{quality:setCfg.qShadows?ENV.quality.tier:0});if(MAP===7&&EXBASE)EXBASE.renderReflections(ren,cam);if(caveCamera)BI.renderCaveReflections(ren,cam,{time:now/1000,quality:ENV.quality.tier,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,include:[ps]});renderPuddleReflections()}ren.setRenderTarget(rt);if(CINE?.inFlight())CINE.renderApproach();else if(!CINE?.renderPov()){ren.render(sc,cam);avatarOcclusion.render(ren,cam,ps,rt,st===1&&MAP===0&&setCfg.outline&&!busy&&!open&&!G.open&&!CINE&&!travelOccluded&&!fieldPhotoDue(now));}ren.setRenderTarget(null);ren.render(pS,pC);flushFieldPhoto(ren.domElement,G.story.S,now);drawAssetDiagnostics(now)}else hideAssetDiagnostics();G.frame(dt,now/1000);samplePlaytest()}
 if(DEBUG){const h=location.hash.slice(1).split(',').map(Number);if(h.length==2&&!isNaN(h[0])){P.x=h[0];P.z=h[1];cp.x=P.x;cp.z=P.z}}
-window.__W={reefState:()=>MAP===REEF_ID?zone(MAP)?.diagnostics():null,objectiveRoute:()=>lastObjectiveRoute?{...lastObjectiveRoute}:null,stationColliders:()=>({boxes:sol.map(b=>({...b})),circles:circ.map(c=>({...c}))}),drifterB8State:()=>({meta:lastB8Meta,scale:{x:ps.scale.x,y:ps.scale.y},position:{y:ps.position.y},loader:B8.inspect(),greeting:motion?.action==='greeting'?motion.pet:null}),assetDiagnostics:()=>assetDiagnostics.inspect(),get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),relayPowerState:()=>relayPower?.inspect()??null,mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
+window.__W={grounding:()=>groundingDiagnostics(),reefState:()=>MAP===REEF_ID?zone(MAP)?.diagnostics():null,objectiveRoute:()=>lastObjectiveRoute?{...lastObjectiveRoute}:null,stationColliders:()=>({boxes:sol.map(b=>({...b})),circles:circ.map(c=>({...c}))}),drifterB8State:()=>({meta:lastB8Meta,scale:{x:ps.scale.x,y:ps.scale.y},position:{y:ps.position.y},loader:B8.inspect(),greeting:motion?.action==='greeting'?motion.pet:null}),assetDiagnostics:()=>assetDiagnostics.inspect(),get TITLE(){return TITLE},get room(){return IN},get busy(){return busy},get started(){return st==1},get sound(){return {state:AC&&AC.state,title:!!TSND}},get interactionState(){return motion?{action:motion.action,phase:motion.pair?.phase??null,target:motion.target??null,ground:motion.pair?.ground??null}:null},get contactState(){return {phase:CONTACTS.phase,display:CONTACTS.display}},footfallState:()=>steps.inspect(),relayPowerState:()=>relayPower?.inspect()??null,mem:()=>({...ren.info.memory}),bounds:m=>zone(m)&&zone(m).bounds,get G(){return G},get optionalEncounterTest(){if(!G?.inDeveloperSandbox()||MAP!==SECRET_MAP||!SECRET_RUNTIME)return null;const s=SECRET_RUNTIME.state;return {stage:s.stage,mode:s.mode,phase:s.phase,height:s.y,progress:s.progress,fromPond:Math.hypot(s.x-s.pond.water.x,s.z-s.pond.water.z),toLanding:s.introLeap?Math.hypot(s.x-s.introLeap.tx,s.z-s.introLeap.tz):null,parasites:SECRET_RUNTIME.parasiteState.alive,toxin:SECRET_RUNTIME.toxinState,music:aud.secretMusic?.inspect(),tacticStage:s.tacticStage,lastTacticOutcome:s.lastTacticOutcome}},act,doSwing,hasCrowbar,ENEMIES,tryRoll,PSPR,get brainOn(){return brainOn},setBrain:v=>{brainOn=!!v},brainDebug:v=>{brainDebugOn=!!v},get near(){return near},get IN(){return IN},perf:()=>({map:MAP,room:IN,sprites:SPR.length,lights:LT.length,solids:sol.length,circles:circ.length,visible:SPR.filter(s=>s.visible).length,calls:window.__W.calls(),ms:+FT.toFixed(1),fps:Math.round(1000/FT)}),get CLIFF(){return CLIFF},get FIELD(){return FIELD},PALS,palAt,get view(){return view},get CITY(){return CITY},get SHU(){return SHU},get BIMO(){return BIMO},NAV,CRIT,WX,TOD,LGT,P,start,travel,get FST(){return FST},get DEEPWOOD(){return DEEPWOOD},get MAP(){return MAP},tp:(x,z)=>{P.x=x;P.z=z;cp.x=x-BIAS;cp.z=z-BIAS},BLD,SPR,get n(){return SPR.length},grass:GRASS.count,calls:()=>{ren.info.autoReset=false;ren.info.reset();ren.setRenderTarget(rt);ren.render(sc,cam);ren.setRenderTarget(null);const c=ren.info.render.calls;ren.info.autoReset=true;return c},ground:()=>GB.cv.toDataURL('image/png'),cull:()=>SPR.filter(s=>s.visible).length};
 ren.setClearColor(0x05070b,1);ren.clear();
 requestAnimationFrame(loop);
 bootProgress.phase('Preparing title');

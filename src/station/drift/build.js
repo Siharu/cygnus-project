@@ -82,7 +82,7 @@ export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas,qualityTier=
   const [,x,z,h]=L.decor[1+Math.floor(rnd()*(L.decor.length-1))]
   dust[3*i]=x+rnd()*6-3;dust[3*i+1]=(L.elevation?.(x,z)??0)+rnd()*h;dust[3*i+2]=z+rnd()*6-3
  }group.add(flecks)}
- const area={...L,...(id===17?{arrivals:{...L.arrivals,[REEF_ID]:ISLAND_REEF_RETURN}}:{}),ground,water,objects,group,skyYaw:shoreYaw,skyMode:0,
+ const area={...L,...(id===17?{arrivals:{...L.arrivals,[REEF_ID]:ISLAND_REEF_RETURN}}:{}),ground,water,objects,group,groundingFootprints:sprites.groundingFootprints,skyYaw:shoreYaw,skyMode:0,
   amb:[.94,1,1.08],fog:isle?0x586f84:0x746c61,fogD:.009,air:{shelter:.06,hiss:1,patter:.97,roar:isle?1.2:.5,wind:1},
   elev:(x,z)=>L.elevation?.(x-O,z-O)??0,surfaceAt:(x,z)=>!isle&&Math.abs(z-O)<2?'asphalt':L.road(x-O,z-O)<2?'earth':isle&&L.elevation(x-O,z-O)>.2?'rock':'grass',
   waterAt:(x,z)=>surface(L,x-O,z-O).edge>.41?-.33:null,
@@ -91,7 +91,7 @@ export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas,qualityTier=
    syncSkyUniforms(sky,tod,weather,t,fog);motion.update(weather,t)
    syncShoreLight(uniforms,tod,weather,cam,L,shadows)
    const shade=uniforms.shade.value
-   sprites(t,P,shade)
+   sprites(t,P,shade,weather)
    if(isle){
     flecks.material.opacity=.56+.25*Math.sin(t*.93)
     flecks.position.y=.6+.45*Math.sin(t*.55)
