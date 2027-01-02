@@ -118,7 +118,7 @@ attribute float plantPetal;
 uniform vec2 uVolumeEye,uWind,uBlightCenter;
 uniform float uVolumeRadius,uTime,uSway,uSpeed,uBloom,uBlightRadius,uBlightStrength;
 uniform vec3 uSolar;
-varying vec2 vRootXZ;varying float vRootY;varying vec3 vNormal,vColor,vLocal;
+varying vec2 vRootXZ;varying float vRootY;varying vec3 vNormal,vColor,vLocal,vPlantPoint;
 varying float vPetal,vBlight,vDepth,vLife,vTip;
 ${MEADOW_VOLUME_LOD_GLSL}
 void main(){
@@ -141,14 +141,14 @@ void main(){
  float rd=max(.001,uBlightRadius);
  vBlight=uBlightStrength*(1.-smoothstep(rd*.58,rd,length(local-uBlightCenter)));
  vec4 eye=modelViewMatrix*vec4(p+aGround,1.);
- vDepth=-eye.z;gl_Position=projectionMatrix*eye;
+ vPlantPoint=p+aGround;vDepth=-eye.z;gl_Position=projectionMatrix*eye;
 }`;
 const FRAGMENT=`
 ${FIELD_LIGHT}
 ${MEADOW_AIR_GLSL}
 uniform vec3 uSolar,uFogColor;
 uniform float uDirect,uWarm,uDay,uNight,uBlood,uBloom,uFogDensity;
-varying vec2 vRootXZ;varying float vRootY;varying vec3 vNormal,vColor,vLocal;
+varying vec2 vRootXZ;varying float vRootY;varying vec3 vNormal,vColor,vLocal,vPlantPoint;
 varying float vPetal,vBlight,vDepth,vLife,vTip;
 float grain(vec3 p){return fract(sin(dot(floor(p*123.),vec3(12.9898,78.233,37.719)))*43758.5453);}
 void main(){
@@ -160,8 +160,7 @@ void main(){
  float g=grain(vLocal);
  // Deliberately palette-clustered detail instead of smooth plastic highlights.
  vec3 pigment=vColor*(.86+.18*step(.38,g)+.065*step(.83,g))*mix(.57,1.,smoothstep(.0,.39,vTip));
- vec3 c=pigment*fieldLight(rootNormal(vRootXZ),vec3(vRootXZ.x,vRootY+vTip*.3,vRootXZ.y));
- c*=.79+.21*max(0.,n.y)+uDirect*(.22*lambert+.12*back*vPetal)*fieldVisibility(vec3(vRootXZ.x,vRootY+vTip*.3,vRootXZ.y));
+ vec3 c=pigment*fieldLightWithTransmission(n,vPlantPoint,mix(.31,.53,vPetal));
  vec3 hue=pigment/max(.18,max(max(pigment.r,pigment.g),pigment.b));
  c+=mix(hue,vec3(.45,.82,1.),.18)*vPetal*uNight*(.90+.23*g);
  float dead=dot(c,vec3(.3,.59,.11));

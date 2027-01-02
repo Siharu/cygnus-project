@@ -1,3 +1,5 @@
+import {MEADOW_CANOPY_GLSL} from './meadow_canopy_light.js';
+import {WORLD_IRRADIANCE_GLSL} from '../env/world_irradiance.js';
 import {SURFACE_OCCLUSION_GLSL} from '../env/surface_occlusion.js';
 // Local gradient and pigment are static. Only solar and weather uniforms change.
 export function meadowSlopeTexture(T,height){
@@ -18,6 +20,8 @@ uniform sampler2D fieldSlope,fieldTurf;
 uniform vec3 fieldSun;
 uniform vec2 fieldOrigin;
 ${SURFACE_OCCLUSION_GLSL}
+${WORLD_IRRADIANCE_GLSL}
+${MEADOW_CANOPY_GLSL}
 uniform float fieldDay,fieldDirect,fieldWarm,fieldFlash;
 vec3 rootNormal(vec2 xz){
  vec2 uv=(xz-vec2(63.,5.))/vec2(64.,40.);
@@ -27,17 +31,16 @@ vec3 rootNormal(vec2 xz){
 }
 float fieldVisibility(vec3 localPoint){
  vec3 worldPoint=localPoint+vec3(fieldOrigin.x,0.,fieldOrigin.y);
- return 1.-surfaceCoverage(worldPoint)*surfaceOcclusion(worldPoint,1.-smoothstep(.12,.58,fieldSun.y));
+ float coverage=surfaceCoverage(worldPoint);
+ float nearVisibility=1.-coverage*surfaceOcclusion(worldPoint,1.-smoothstep(.12,.58,fieldSun.y));
+ return min(nearVisibility,meadowCanopyVisibility(localPoint,fieldSun));
 }
 float fieldReceiver(){return step(.025,fieldDirect)*step(.005,uSurfaceShadow);}
+vec3 fieldLightWithTransmission(vec3 normal,vec3 localPoint,float transmission){
+ return worldIrradiance(normal,fieldSun,fieldDay,fieldDirect,fieldWarm,fieldVisibility(localPoint),transmission,fieldFlash);
+}
 vec3 fieldLight(vec3 normal,vec3 localPoint){
- float facing=clamp(dot(normal,fieldSun),0.,1.);
- // Sunlit sky remains bright even at a shallow sun angle; cloud reduces
- // the directional term, not both source terms twice.
- float sky=clamp(max(fieldDay,.86*smoothstep(-.045,.24,fieldSun.y)*mix(.40,1.,smoothstep(.05,.60,fieldDirect))),0.,1.);
- vec3 ambient=mix(vec3(.14,.20,.31),vec3(.82,.84,.86),sky);
- vec3 beam=mix(vec3(.96,.85,.69),vec3(1.23,.86,.54),fieldWarm);
- return ambient+beam*fieldDirect*(.12+.43*facing)*fieldVisibility(localPoint)+vec3(.48*fieldFlash);
+ return fieldLightWithTransmission(normal,localPoint,0.);
 }
 vec3 pasture(vec2 xz){
  vec2 uv=xz/3.9;

@@ -32,19 +32,20 @@ export function buildMeadowGrass({T,group,elevLocal,uniforms,hasGrassArt=false})
   const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('aTone',new T.Float32BufferAttribute(tones,1));g.setAttribute('aRoot',new T.InstancedBufferAttribute(new Float32Array(anchors),3));g.setAttribute('aShape',new T.InstancedBufferAttribute(new Float32Array(shape),4));g.instanceCount=anchors.length/3;count+=g.instanceCount;
   const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,depthWrite:true,depthTest:true,vertexShader:`
  attribute vec3 aRoot;attribute vec4 aShape;attribute float aTone;uniform vec2 uWind;uniform float uTime,uSway;
- varying vec2 vRootXZ;varying float vRootY,vTone,vDepth,vHue;
+ varying vec2 vRootXZ;varying vec3 vBladePoint;varying float vRootY,vTone,vDepth,vHue;
  void main(){float c=cos(aShape.z),s=sin(aShape.z);vec3 p=position;
  p.xz=mat2(c,s,-s,c)*p.xz*aShape.x*2.;p.y*=aShape.x*aShape.y;
  float bend=sin(dot(aRoot.xz,uWind)*.42-uTime*1.42);
  p.xz+=uWind*p.y*p.y*uSway*(.25+.22*bend);
- vec4 eye=modelViewMatrix*vec4(aRoot+p,1.);vRootXZ=aRoot.xz;vRootY=aRoot.y;vTone=aTone;vDepth=-eye.z;vHue=aShape.w;gl_Position=projectionMatrix*eye;}`,
+ vec4 eye=modelViewMatrix*vec4(aRoot+p,1.);vRootXZ=aRoot.xz;vRootY=aRoot.y;vBladePoint=aRoot+p;vTone=aTone;vDepth=-eye.z;vHue=aShape.w;gl_Position=projectionMatrix*eye;}`,
  fragmentShader:`
  uniform vec3 uSolar,uFogColor;uniform float uDirect,uDay,uBlood,uFogDensity;
- varying vec2 vRootXZ;varying float vRootY,vTone,vDepth,vHue;
+ varying vec2 vRootXZ;varying vec3 vBladePoint;varying float vRootY,vTone,vDepth,vHue;
  ${FIELD_LIGHT}
  ${MEADOW_AIR_GLSL}
  void main(){vec3 c=leafTone(vRootXZ,vTone*(1.03+.34*vHue));
- c*=fieldLight(rootNormal(vRootXZ),vec3(vRootXZ.x,vRootY+.12,vRootXZ.y));
+ vec3 bladeNormal=normalize(cross(dFdx(vBladePoint),dFdy(vBladePoint)));
+ c*=fieldLightWithTransmission(bladeNormal,vBladePoint,.58);
  c=mix(c,c*vec3(.48,.13,.18),uBlood*.8);
  float haze=1.-exp(-pow(max(vDepth,0.)*uFogDensity,2.));c=mix(c,uFogColor,haze);
  gl_FragColor=vec4(meadowAerial(c,vDepth,uDay,uBlood),mix(1.,.125,fieldReceiver()));}`});

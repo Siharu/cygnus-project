@@ -1,3 +1,4 @@
+import {buildCanopyHeight} from './meadow_canopy_light.js';
 import {surfaceOcclusionUniforms} from '../env/surface_occlusion.js';
 import {FIELD_LIGHT,meadowSlopeTexture} from './meadow_light.js';
 import {MEADOW_LOOK,meadowNoise,meadowDrift,meadowClearing,MEADOW_AIR_GLSL} from './meadow_look.js';
@@ -407,6 +408,7 @@ export function buildVillageTerrain({
   const fieldUniforms={
     ...surfaceOcclusionUniforms(T,surfaceShadowUniforms),fieldOrigin:{value:new T.Vector2(O,O)},
     fieldSlope:{value:meadowSlopeTexture(T,villageElevationLocal)},fieldTurf:u.uMeadowGrassMap,
+    uMeadowCanopy:{value:u.uMeadowGrassMap.value},uMeadowCanopyActive:{value:0},
     fieldSun:u.uMeadowSolar,fieldDay:u.day,fieldWarm:u.uMeadowWarm,
     fieldDirect:u.uMeadowDirect,fieldFlash:u.flash
   };
@@ -510,7 +512,7 @@ void main(){
  float soilBreak=n(p*vec2(1.3,2.1))*.64+.24*n(p*4.6)+.12*n(p*12.);
  newTurf*=mix(vec3(.73,.76,.73),vec3(.83,.84,.81),wornTurf)*(.82+.36*n(p*.29));
  newTurf=mix(newTurf,vec3(.53,.415,.24)*(.76+.4*n(p*7.)),wornTurf*smoothstep(.44,.74,soilBreak)*.85);
- vec2 rootUV=(p-vec2(85.,19.))/12.;
+ vec2 rootUV=(p-vec2(63.,5.))/vec2(64.,40.);
  newTurf*=1.-.39*texture2D(uRestRoots,clamp(rootUV,0.,1.)).r*(1.-smoothstep(.47,.50,max(abs(rootUV.x-.5),abs(rootUV.y-.5))));
  vec3 newPath=groundTile(uMeadowPathMap,p/4.15,7.);
  grass=mix(grass,newTurf*vec3(.96,.96,.94),turfRegion);
@@ -565,7 +567,7 @@ void main(){
 
  // Shared daylight surface & contact shadow response.
  float hard=paveMask;
- float fieldRegion=max(meadow,smoothstep(113.,145.,p.x));
+ float fieldRegion=smoothstep(45.,65.,p.x);
  float dayK=surfaceDay(dayRaw,dayTwil,dayBlack,daySunY)*(1.-fieldRegion);
  if(dayK>.001){
   c=dayMaterial(c,dayK,1.-hard*.85);
@@ -574,7 +576,7 @@ void main(){
   c*=1.+relief*dayK*directDay*(.065+.095*hard);
   c*=1.-dayContact(p)*dayK*(.42+.10*directDay);
  }
- c*=mix(vec3(1.),vec3(.52,.64,.70),canopyShade(p)*(1.-fieldRegion*fieldReceiver()));
+ c*=mix(vec3(1.),vec3(.52,.64,.70),canopyShade(p)*(1.-fieldRegion));
 
  // Rainwater damp darkening, soft wet sheen, and shallow stone/lane puddles driven by W.wet/W.rain.
  float wAmt=clamp(wet,0.,1.);
@@ -616,9 +618,10 @@ void main(){
  float westEdge=max(0.,1.-2.*(p.x-uGroundRegion.x)*uGroundRegion.z);
  float verge=max(smoothstep(.73,.97,max(westEdge,edgeUV.y)),smoothstep(242.,302.,p.x));
  c*=1.-verge*.12*(1.-meadow*.9);
- float skyOpen=max(meadow,smoothstep(113.,145.,p.x));
+ float skyOpen=fieldRegion;
  vec3 outdoor=mix(vec3(.36,.46,.59),vec3(1.),day);
- c*=mix(outdoor,fieldLight(normalize(vGroundNormal),vec3(p.x,vGroundY,p.y)),skyOpen);
+ vec3 terrainLight=fieldLight(normalize(vGroundNormal),vec3(p.x,vGroundY-.025,p.y));
+ c*=mix(outdoor,terrainLight,skyOpen);
  c+=c*vec3(.10,.16,.07)*meadow*uMeadowBloom*uMeadowSkyLift;
  // World-space distant-flower material (one coverage layer under the
  // wind-animated sprite clusters). The anti-aliased cells aggregate into
@@ -638,7 +641,7 @@ void main(){
  petalColor=mix(petalColor,vec3(.78,.76,.65),step(.83,h(bloomCell+6.)));
  petalColor=mix(petalColor,vec3(.86,.78,.58),.32);
 
- vec3 petalLit=mix(petalColor,grass,.35+.25*smoothstep(38.,120.,yardDepth))*fieldLight(normalize(vGroundNormal),vec3(p.x,vGroundY,p.y))+mix(petalColor,vec3(.38,.81,1.),.38)*uMeadowNightGlow*.93;
+ vec3 petalLit=mix(petalColor,grass,.35+.25*smoothstep(38.,120.,yardDepth))*terrainLight+mix(petalColor,vec3(.38,.81,1.),.38)*uMeadowNightGlow*.93;
  c=mix(c,petalLit,cover*mix(spot,.13,smoothstep(50.,145.,yardDepth))*mix(.64,.39,day));
 
  float bloodEdge=1.-smoothstep(.77,1.14,meadowR+(n(q*.43)-.5)*.12);
@@ -672,7 +675,7 @@ void main(){
   horizonGround.position.y=ground.position.y;
   horizonGround.renderOrder=ground.renderOrder;
   group.add(horizonGround);
-  const landscape=buildVillageMeadowLandscape({T,group,elevLocal:villageElevationLocal,images:IM});
+  const landscape=buildVillageMeadowLandscape({T,group,elevLocal:villageElevationLocal,images:IM,canopyUniforms:fieldUniforms});
 
 
   // --- Layered vegetation & rocks (deterministic PRNG) ---
@@ -771,11 +774,30 @@ void main(){
       return null;
     }
     const isTree = isCanopyTree(key, height);
-    const mat = ownMat || isTree
+    const sourceLit = x>51 && z>-28 && z<78 && (isTree||rock||/bush|shrub/.test(key));
+    const mat = ownMat || isTree || sourceLit
       ? new T.SpriteMaterial({ map: getTex(key, flip), alphaTest, transparent: false, color: 0xa7b2a0 })
       : getSharedMat(key, alphaTest, flip);
     if (!mat) return null;
-    if (ownMat || isTree) perSpriteMats.push(mat);
+    if(sourceLit){
+      mat.userData.meadowSourceLit=true;
+      mat.customProgramCacheKey=()=> 'meadow-woody-world-v1';
+      mat.onBeforeCompile=shader=>{
+        Object.assign(shader.uniforms,fieldUniforms);
+        shader.vertexShader='varying vec3 vWoodyPoint,vWoodyRight,vWoodyFront;varying vec2 vWoodyUV;\n'+shader.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;',`
+          mat3 invView=transpose(mat3(viewMatrix));
+          vWoodyPoint=cameraPosition+invView*mvPosition.xyz-vec3(${O}.0,0.,${O}.0);
+          vWoodyRight=normalize(vec3(invView[0].x,0.,invView[0].z));
+          vWoodyFront=normalize(vec3(invView[2].x,0.,invView[2].z));vWoodyUV=uv;
+          gl_Position = projectionMatrix * mvPosition;`);
+        shader.fragmentShader=FIELD_LIGHT+'varying vec3 vWoodyPoint,vWoodyRight,vWoodyFront;varying vec2 vWoodyUV;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+          vec3 n=paintedReliefNormal(vWoodyRight,vWoodyFront,vWoodyUV,.8);
+          diffuseColor.rgb*=fieldLightWithTransmission(n,vWoodyPoint+fieldSun*.38,.15);
+        `).replace('#include <colorspace_fragment>','').replace('#include <tonemapping_fragment>','').replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=mix(1.,.125,fieldReceiver());');
+      };
+      mat.color.setRGB(1,1,1);
+    }
+    if (ownMat || isTree || sourceLit) perSpriteMats.push(mat);
 
     const aspect = img.width / img.height;
     const span = height * aspect;
@@ -1226,9 +1248,10 @@ uniform vec4 uWalker;
 uniform vec2 uFlowerBlightCenter,uMeadowWind;
 uniform float uMeadowSpeed,uMeadowBlood,uMeadowBloom,uMeadowSkyLift;
 uniform vec3 uMeadowSolar;
-varying vec2 vRootXZ;varying float vRootY,vPlantDepth,vPlantTip,vPlantLightSide;
+varying vec2 vRootXZ,vLeafUV;varying vec3 vLeafPoint,vLeafRight,vLeafFront,vTuftNormal;varying float vRootY,vPlantDepth,vPlantTip,vPlantLightSide;
 attribute vec2 meadowRecovery;
 attribute float meadowVolume;
+attribute vec3 meadowRootNormal;
 uniform vec2 uVolumeEye;
 uniform float uVolumeRadius;
 ${MEADOW_VOLUME_LOD_GLSL}
@@ -1266,6 +1289,10 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
  mvPosition+=vec4(transformed.x*billboardWidth*growth, (transformed.y+meadowRecovery.y)*billboardHeight*growth-meadowRecovery.y*billboardHeight,0.,0.);
  mvPosition.xyz+=bendOffset*growth;
  vPlantDepth=max(0.,-mvPosition.z);
+ mat3 invView=transpose(mat3(viewMatrix));
+ vLeafPoint=cameraPosition+invView*mvPosition.xyz-vec3(${O}.0,0.,${O}.0);
+ vLeafRight=normalize(vec3(invView[0].x,0.,invView[0].z));
+ vLeafFront=normalize(vec3(invView[2].x,0.,invView[2].z));vLeafUV=uv;vTuftNormal=meadowRootNormal;
  gl_Position=projectionMatrix*mvPosition;
  float distFlower=length(localGround-uFlowerBlightCenter);
  float flowerRadius=max(.001,uFlowerBlightRadius);
@@ -1278,14 +1305,18 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
  vMeadowBlood=(1.-smoothstep(.77,1.14,meadowR))*uMeadowBlood;
  vMeadowBloom=meadow*uMeadowBloom*uFlowerKind;
 `);
-        shader.fragmentShader=FIELD_LIGHT+'varying vec2 vRootXZ;varying float vRootY,vPlantDepth;\n'+MEADOW_AIR_GLSL+'\nuniform float uMeadowAirDay;\n'+'uniform float uGrassStrip;varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,vPlantTip,vPlantLightSide,vMeadowFlowerRegion;uniform float uMeadowDirect,uMeadowWarm,uMeadowNightGlow;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>','if(region<.01){gl_FragColor=linearToOutputTexel(gl_FragColor);}').replace('#include <tonemapping_fragment>','').replace('#include <opaque_fragment>','#include <opaque_fragment>\n if(region>.98)gl_FragColor.a=mix(1.,.125,fieldReceiver());').replace('#include <color_fragment>',`
- #include <color_fragment>
+        shader.fragmentShader=FIELD_LIGHT+'varying vec2 vRootXZ,vLeafUV;varying vec3 vLeafPoint,vLeafRight,vLeafFront,vTuftNormal;varying float vRootY,vPlantDepth;\n'+MEADOW_AIR_GLSL+'\nuniform float uMeadowAirDay;\n'+'uniform float uGrassStrip;varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,vPlantTip,vPlantLightSide,vMeadowFlowerRegion;uniform float uMeadowDirect,uMeadowWarm,uMeadowNightGlow;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>','if(region<.01){gl_FragColor=linearToOutputTexel(gl_FragColor);}').replace('#include <tonemapping_fragment>','').replace('#include <opaque_fragment>','#include <opaque_fragment>\n if(region>.98)gl_FragColor.a=mix(1.,.125,fieldReceiver());').replace('#include <alphatest_fragment>',`
+ #include <alphatest_fragment>
  if(vMeadowReveal<.012)discard;
- float region=max(uGrassStrip,vMeadowFlowerRegion);
+ float region=max(uGrassStrip,max(vMeadowFlowerRegion,smoothstep(45.,65.,vRootXZ.x)));
  vec3 paint=diffuseColor.rgb/max(diffuse,vec3(.01));
  if(uGrassStrip>.5){
    float value=dot(paint,vec3(.30,.59,.11));
-   paint=leafTone(vRootXZ,(.63+value*1.36)*mix(.73,1.22,vPlantTip));
+   float detail=1.-smoothstep(6.,27.,vPlantDepth);
+   // The distant card depicts many unresolved blades: filter the authored
+   // contrast, not the sunlight. Avoid whole-card hard bright/dark stripes.
+   float tone=mix((.84+value*.64)*mix(.88,1.08,vPlantTip),(.63+value*1.36)*mix(.73,1.22,vPlantTip),detail);
+   paint=leafTone(mix(vRootXZ,vLeafPoint.xz,.55),tone);
  }else{
    paint*=mix(.67,1.,smoothstep(.02,.48,vPlantTip));
    paint*=1.+vMeadowBloom*vMeadowLift*.17;
@@ -1294,8 +1325,33 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
  // and form legible color drifts instead of high-contrast subpixel confetti.
  float farPlant=smoothstep(25.,95.,vPlantDepth)*uMeadowAirDay;
  if(uGrassStrip<.5)paint=mix(paint,leafTone(vRootXZ,1.23),.54*farPlant*region);
- vec3 lit=paint*fieldLight(rootNormal(vRootXZ),vec3(vRootXZ.x,vRootY,vRootXZ.y));
- lit*=1.+.08*vPlantTip*vPlantLightSide*uMeadowDirect;
+ vec3 leafNormal=paintedReliefNormal(vLeafRight,vLeafFront,vLeafUV,.75);
+ // A grass strip contains several different bent blades, not one vertical
+ // card. Infer their independent world headings from the planted instance
+ // and a continuous curve across the painted leaves. The real close
+ // blades use their own triangle normals. Thin leaves transmit sunlight.
+ if(uGrassStrip>.5){
+   float az=6.283185*fract(sin(dot(vRootXZ,vec2(17.13,57.17)))*43758.5453);
+   az+=1.2*(vLeafUV.x-.5)+.36*sin(vLeafUV.x*12.+az);
+   float tilt=.95+.6*vPlantTip;
+   leafNormal=normalize(vec3(cos(az)*.72,tilt,sin(az)*.72));
+ }
+ else leafNormal=normalize(leafNormal+vec3(0.,.46*smoothstep(.45,.9,vPlantTip),0.));
+ float visibility=fieldVisibility(vLeafPoint);
+ vec3 energy=worldIrradiance(leafNormal,fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,mix(.45,.60,uGrassStrip),fieldFlash);
+ if(uGrassStrip>.5){
+   // Average four opposing blade headings around the actual local terrain
+   // normal once a tuft is too small to resolve. This preserves sunlight
+   // direction, slope response and world shadow, with no extra depth taps.
+   vec3 n=normalize(vTuftNormal);
+   vec3 t=normalize(cross(n,vec3(0.,0.,1.))),b=normalize(cross(t,n));
+   vec3 average=(worldIrradiance(normalize(n+t*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash)+
+      worldIrradiance(normalize(n-t*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash)+
+      worldIrradiance(normalize(n+b*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash)+
+      worldIrradiance(normalize(n-b*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash))*.25;
+   energy=mix(energy,average,smoothstep(6.,27.,vPlantDepth));
+ }
+ vec3 lit=paint*energy;
  diffuseColor.rgb=mix(diffuseColor.rgb,lit,region);
  // Petal-only bioluminescence: preserve color pattern, not green leaves
  // or stems. The brightness lives on moving native flower geometry.
@@ -1311,10 +1367,16 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
  `).replace('#include <fog_fragment>','#include <fog_fragment>\n#ifdef USE_FOG\n gl_FragColor.rgb=meadowAerial(gl_FragColor.rgb,vFogDepth,uMeadowAirDay,vMeadowBlood);\n#endif');
       };
       const batchGeometry=plane.clone();
-      const recovery=new Float32Array(items.length*2),vol=new Float32Array(items.length);
-      for(let i=0;i<items.length;i++){recovery[i*2]=items[i].recovery;recovery[i*2+1]=items[i].yRatio;vol[i]=isVolumetricFlower(items[i])?1:0;}
+      const recovery=new Float32Array(items.length*2),vol=new Float32Array(items.length),rootN=new Float32Array(items.length*3);
+      const normalAt=(x,z)=>x>=164?meadowRidgeGroundAt(x,z,villageElevationLocal):villageElevationLocal(x,z);
+      for(let i=0;i<items.length;i++){
+        const p=items[i];recovery[i*2]=p.recovery;recovery[i*2+1]=p.yRatio;vol[i]=isVolumetricFlower(p)?1:0;
+        const nx=(normalAt(p.x-.2,p.z)-normalAt(p.x+.2,p.z))/.4,nz=(normalAt(p.x,p.z-.2)-normalAt(p.x,p.z+.2))/.4;
+        const mag=Math.hypot(nx,1,nz);rootN.set([nx/mag,1/mag,nz/mag],i*3);
+      }
       batchGeometry.setAttribute('meadowRecovery',new T.InstancedBufferAttribute(recovery,2));
       batchGeometry.setAttribute('meadowVolume',new T.InstancedBufferAttribute(vol,1));
+      batchGeometry.setAttribute('meadowRootNormal',new T.InstancedBufferAttribute(rootN,3));
       const mesh=new T.InstancedMesh(batchGeometry,mat,items.length);
       mesh.name='fol_village_low_'+key;
       mesh.userData.key=key;
@@ -1531,8 +1593,8 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
     const mat=new T.MeshBasicMaterial({map:underTexture,color:0xa7b2a0,alphaTest:.46,side:T.DoubleSide,depthWrite:true,fog:true});
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,fieldUniforms);shader.uniforms.uUnderBlood=u.uMeadowBlood;
-      shader.vertexShader='varying vec2 vUnderGround;varying float vUnderY;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\n vUnderGround=instanceMatrix[3].xz;vUnderY=instanceMatrix[3].y;`);
-      shader.fragmentShader=FIELD_LIGHT+'uniform float uUnderBlood;varying vec2 vUnderGround;varying float vUnderY;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>','').replace('#include <tonemapping_fragment>','').replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=mix(1.,.125,fieldReceiver());').replace('#include <color_fragment>',`#include <color_fragment>\n float soilL=dot(diffuseColor.rgb/max(diffuse,vec3(.01)),vec3(.3,.59,.11));diffuseColor.rgb=leafTone(vUnderGround,.56+soilL*1.18)*fieldLight(rootNormal(vUnderGround),vec3(vUnderGround.x,vUnderY,vUnderGround.y));\n float q=1.-smoothstep(.77,1.14,length((vUnderGround-vec2(95.,25.))/vec2(27.,16.)));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.38,.12,.17),q*uUnderBlood);`);
+      shader.vertexShader='varying vec2 vUnderGround;varying vec3 vUnderPoint,vUnderNormal;varying float vUnderY;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\n vUnderGround=instanceMatrix[3].xz;vUnderY=instanceMatrix[3].y;vUnderPoint=(instanceMatrix*vec4(position,1.)).xyz;vUnderNormal=normalize(instanceMatrix[2].xyz);`);
+      shader.fragmentShader=FIELD_LIGHT+'uniform float uUnderBlood;varying vec2 vUnderGround;varying vec3 vUnderPoint,vUnderNormal;varying float vUnderY;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>','').replace('#include <tonemapping_fragment>','').replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=mix(1.,.125,fieldReceiver());').replace('#include <alphatest_fragment>',`#include <alphatest_fragment>\n float soilL=dot(diffuseColor.rgb/max(diffuse,vec3(.01)),vec3(.3,.59,.11));diffuseColor.rgb=leafTone(vUnderGround,.56+soilL*1.18)*fieldLight(normalize(vUnderNormal),vUnderPoint);\n float q=1.-smoothstep(.77,1.14,length((vUnderGround-vec2(95.,25.))/vec2(27.,16.)));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.38,.12,.17),q*uUnderBlood);`);
     };
     mat.customProgramCacheKey=()=> 'native-meadow-understory';
     const mesh=new T.InstancedMesh(geo,mat,underPlan.length);
@@ -1557,21 +1619,24 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
     uSolar:u.uMeadowSolar,uDirect:u.uMeadowDirect,uDay:u.day,uBlood:u.uMeadowBlood,
     uFogColor:u.fogColor,uFogDensity:u.fogDensity,uMeadowAirColor:u.uMeadowAirColor,uMeadowAirRange:u.uMeadowAirRange,
   }});
-  // Bake a soft contact footprint for each real tuft once, in local map space.
-  const roots=meadowGrass.meshes[0].geometry.attributes.aRoot;
-  const pixels=new Uint8Array(256*256);
-  for(let i=0;i<roots.count;i++){
-    const cx=(roots.getX(i)-85)*256/12,cz=(roots.getZ(i)-19)*256/12;
-    for(let z=Math.max(1,Math.floor(cz)-6);z<=Math.min(254,cz+6);z++)
-    for(let x=Math.max(1,Math.floor(cx)-6);x<=Math.min(254,cx+6);x++){
-      const weight=Math.max(0,1-((x+.5-cx)**2+(z+.5-cz)**2)/36);
-      const k=z*256+x;
-      pixels[k]=Math.min(255,pixels[k]+100*weight*weight);
+  // Ground-local contact occlusion follows actual grass and flower sites,
+  // independent of time of day. Max composition prevents darkening the entire
+  // field where several dense clusters overlap.
+  const contactW=512,contactH=320,pixels=new Uint8Array(contactW*contactH);
+  const stampRoot=(x,z,radius,weight)=>{
+    const cx=(x-63)*8,cz=(z-5)*8,r=Math.max(1.3,radius*8);
+    for(let j=Math.max(1,Math.floor(cz-r));j<=Math.min(contactH-2,Math.ceil(cz+r));j++)
+    for(let i=Math.max(1,Math.floor(cx-r));i<=Math.min(contactW-2,Math.ceil(cx+r));i++){
+      const k=j*contactW+i,f=Math.max(0,1-((i+.5-cx)**2+(j+.5-cz)**2)/(r*r));
+      pixels[k]=Math.max(pixels[k],Math.round(weight*f*f));
     }
-  }
-  const rootTex=new T.DataTexture(pixels,256,256,T.RedFormat);
-  rootTex.minFilter=rootTex.magFilter=T.LinearFilter;
-  rootTex.needsUpdate=true;
+  };
+  const roots=meadowGrass.meshes[0].geometry.attributes.aRoot;
+  for(let i=0;i<roots.count;i++)stampRoot(roots.getX(i),roots.getZ(i),.23,185);
+  for(const p of lowPlantSites)if(p.recovery<=0&&isVillageRoseMeadow(p.x,p.z,.25))
+    stampRoot(p.x,p.z,Math.max(.13,Math.min(.38,p.w*.24)),p.key.startsWith('meadow_grass_')?180:145);
+  const rootTex=new T.DataTexture(pixels,contactW,contactH,T.RedFormat);
+  rootTex.minFilter=rootTex.magFilter=T.LinearFilter;rootTex.needsUpdate=true;
   u.uRestRoots={value:rootTex};
   ground.material.addEventListener('dispose',()=>rootTex.dispose());
   const volumeFlowers=buildMeadowVolumetricFlowers({T,group,sites:lowPlantSites,uniforms:{
@@ -1950,9 +2015,15 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
         )
       : Promise.resolve();
 
+  const crownSites=[...(landscape.woodland.lightSites??[]),...foliage.filter(s=>s.userData?.x>O+51&&isCanopyTree(s.userData.key,s.userData.h)).map(s=>({x:s.position.x,z:s.position.z,y:s.userData.groundY,width:s.scale.x,height:s.scale.y,key:s.userData.key}))];
+  const canopyHeight=buildCanopyHeight(T,crownSites);
+  fieldUniforms.uMeadowCanopy.value=canopyHeight;
+  ground.material.addEventListener('dispose',()=>canopyHeight.dispose());
+
   function update(t, W, tod, lighting, fogColor) {
     const w = W || {};
     const sunshine=sampleMeadowPlantLight(tod,w,lighting??{});
+    fieldUniforms.uMeadowCanopyActive.value=lighting?.shadows===false?0:1;
     u.uMeadowSolar.value.set(...sunshine.dir);u.uMeadowDirect.value=sunshine.direct;u.uMeadowWarm.value=sunshine.warmth;u.uMeadowNightGlow.value=sunshine.nightGlow;
     plantShadows.update(sunshine);
     landscape.update(t,W,tod,lighting,fogColor);
@@ -2019,7 +2090,7 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
     lastTintR = light * 0.94;
     lastTintG = light * 0.98;
     lastTintB = light * 1.02;
-    for (const mat of allMats) mat.color.setRGB(lastTintR, lastTintG, lastTintB);
+    for (const mat of allMats) if(!mat.userData.meadowSourceLit)mat.color.setRGB(lastTintR, lastTintG, lastTintB);
 
     // Subtle low drifting ground mist wisps driven by shared mist, rain & daylight.
     if (mistSprites.length) {
