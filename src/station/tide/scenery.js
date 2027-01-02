@@ -16,11 +16,14 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
    const wet=surface(L,x,z).edge
    if(wet>(key==='fol_marsh_reeds'||key==='fol_cattails'?.39:.045))return
   }
+  // The island shelves share one physical elevation for scenery and ground.
+  const rootY=L.elevation?.(x,z)??0
+  y+=rootY
   const w=h*im.width/im.height/(key==='grass_tuft'?4:1)
   ;(batches[key]??=[]).push({x,y,z,h,w,c,ax,b,mirror})
   if(h>.65&&key!=='cable_bundle'&&key!=='whiteboard'){
    const big=h>5,r=key==='street_lamp'?.43:big?min(4,w*.31):min(.93,w*.32)
-   shadows.push([x,z,r,big?r*.76:r*.66])
+   shadows.push([x,z,r,big?r*.76:r*.66,rootY])
   }
  }
  for(const [key,x,z] of L.structures){
@@ -42,8 +45,11 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  const thicket=['fol_low_wide_bush','fol_dense_bush','fol_fallen_leafy_branch']
  const reeds=['fol_marsh_reeds','fol_cattails'],rock=['rok_31','rok_01','rok_03','rok_23']
  const occupied=[]
- for(let i=0;i<(L.span?L.isle?34500:19000:16000);i++){
-  const x=L.span?(rng()-.5)*(L.isle?218:172):rng()*106-53,z=L.span?(rng()-.5)*(L.isle?231:96):rng()*128-64,q=surface(L,x,z)
+ for(let i=0;i<(L.span?L.isle?57500:19000:16000);i++){
+  const outer=L.isle&&i>=34500
+  const x=L.span?(rng()-.5)*(L.isle?outer?350:218:172):rng()*106-53,z=L.span?(rng()-.5)*(L.isle?outer?354:231:96):rng()*128-64
+  if(outer&&L.legacyDistance&&L.legacyDistance(x,z)<=0)continue
+  const q=surface(L,x,z)
   if(L.span){
    if(q.foundation<.8||q.edge>.48||q.road<2.2||q.shore>0)continue
    if(L.isle){
@@ -113,7 +119,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  for(const [key,rows] of Object.entries(batches)){
   if((key==='grass_tuft'||key==='fol_tall_wild_grass')&&bladeMap){
    rows.forEach((q,i)=>{
-    const terrain=surface(L,q.x,q.z),y=terrain.edge>0?max(-1.6,-terrain.edge*.81):-.034;
+    const terrain=surface(L,q.x,q.z),y=terrain.edge>0?max(-1.6,-terrain.edge*.81):(L.elevation?.(q.x,q.z)??0)-.034;
     const size=q.h*(key==='grass_tuft'?.65:.9);
     rooted.push({x:q.x,z:q.z,y:y-.018,h:size,spread:size*1.12,ry:(i*2.399963+q.x*.16),tone:q.b});
    });continue;
@@ -161,7 +167,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   group.add(mesh)
   // Share the actual tall coastal cutouts with the world light-depth atlas.
   // Grass, low reeds, glows and contact sprites stay out of the fixed pass.
-  if (/^bld_|tree|^rok_|^street_lamp$/.test(key) && rows.some(q=>q.h>1.45)) tagBatchShadow(mesh);
+  if ((/^bld_|tree|^rok_|^street_lamp$/.test(key) && rows.some(q=>q.h>1.45)) || (L.isle&&/^drift_(arch|needle|tilt|cairn|rib|bell|wreck|spindle|husk|turq|violet)$/.test(key)&&rows.some(q=>q.h>5))) tagBatchShadow(mesh);
  }
  const liveGrass=rooted.length?createNativeGrassBatch({T,group,IM,map:bladeMap,records:rooted,name:'Coastal rooted grass',fog:false,detail:false}):null
  if(liveGrass?.material)mats.push(liveGrass.material)
@@ -174,7 +180,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   const g=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,rows.length)
   rows.forEach(([x,z,w,h,s],i)=>{
    if(glow){obj.quaternion.copy(rot);obj.position.set(x,0,z).addScaledVector(eye,s>3?.78:6.7);obj.translateX(w);obj.translateY(h);obj.scale.set(s,s,1)}
-   else{obj.rotation.set(-Math.PI/2,0,0);obj.position.set(x,.01,z);obj.scale.set(w*3.8,h*3.8,1)}
+   else{obj.rotation.set(-Math.PI/2,0,0);obj.position.set(x,(s||0)+.01,z);obj.scale.set(w*3.8,h*3.8,1)}
    obj.updateMatrix();g.setMatrixAt(i,obj.matrix)
   })
   g.name=glow?'bulbs':'contact';g.frustumCulled=false;group.add(g);return material

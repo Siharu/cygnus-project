@@ -1,4 +1,5 @@
 import {BACKROOM_MAP,BACKROOM_ORIGIN} from '../station/backrooms_layout.js';
+import {ISLAND_BOUNDS} from '../station/drift/island_expansion.js';
 import {SHIP_DECKS,SHIP_DECK_IDS,SHIP_ORIGINS,SHIP_NAMES,shipDeckBounds} from '../station/drift/decks.js';
 import {SECRET_MAP,SECRET_BOUNDS} from '../station/secret_access.js';
 import {CITY_INTERIOR_ENV} from '../station/city_interiors.js';
@@ -457,7 +458,7 @@ export const MAP_ENV = {
     windShelter:[],roofZones:[],interiors:[],water:{level:-0.33,reflect:false},rainFloor:0,groundWet:0.4,fogBase:.009,ambienceBed:'road'
   },
   17: {
-    id:17,name:'Uncharted island',skyYaw:Math.PI,camera:'iso',biome:'forest',bounds:{x0:17876,x1:18124,z0:17876,z1:18124},
+    id:17,name:'Uncharted island',skyYaw:Math.PI,camera:'iso',biome:'forest',bounds:ISLAND_BOUNDS,
     environment:{humidity:.73,canopy:0,windExposure:0.85,drainage:.55},
     debris:{kinds:['leaf','twig'],tint:[[.30,.34,.29]],density:0.24},
     windShelter:[],roofZones:[],interiors:[],water:{level:-0.33,reflect:false},rainFloor:0,groundWet:0.4,fogBase:.009,ambienceBed:'coast'

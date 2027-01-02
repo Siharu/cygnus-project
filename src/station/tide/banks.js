@@ -51,7 +51,7 @@ export function banks(T,group,L,IM,u){
   const apron=clamp(1.52-q.foundation)
   const laid=L.span?L.id===16&&abs(z)<2.6:salt&&((abs(x)<4.7&&abs(z)>31)||abs(z)<2&&abs(x)<11)
   const patch=clamp(.49+.29*sin(x*.61+cos(z*.28))+.28*sin(x*.14-z*.62))
-  const rise=q.edge>0?max(-1.6,-q.edge*.81):-.034
+  const rise=q.edge>0?max(-1.6,-q.edge*.81):(L.elevation?.(x,z,q.shore)??0)-.034
   pos.setY(i,rise)
   weights.push(max(trail,apron),patch,max(apron,laid?clamp(2.6-q.road):0))
   // Bake shoreline distance, shelter, and lamp paths on the terrain grid.
@@ -93,7 +93,19 @@ export function banks(T,group,L,IM,u){
   vec3 paving=mix(texture2D(asphalt0,p).rgb,texture2D(pave0,p).rgb,.15+.65*vBlend.y);
   float r=clamp(vBlend.x+.91*(turf.g-.32)*vBlend.x*(1.-vBlend.x),0.,1.);
   vec3 c=mix(mix(turf,dirt,r),paving,vBlend.z);
-  ${L.isle?'vec3 slate=mix(texture2D(asphalt0,p*.78).rgb,dirt,.31); c=mix(c,slate, .65+.23*sin(p.y*1.76+cos(p.x*1.7))); c*=vec3(.78,.91,1.22);':''}
+  ${L.isle?`vec3 slate=mix(texture2D(asphalt0,p*.78).rgb,dirt,.31);
+   c=mix(c,slate, .65+.23*sin(p.y*1.76+cos(p.x*1.7))); c*=vec3(.78,.91,1.22);
+   float shelf=smoothstep(.12,1.55,at.y);
+   float north=smoothstep(95.,168.,-at.z);
+   float east=smoothstep(66.,155.,at.x), west=smoothstep(70.,155.,-at.x);
+   vec3 mineral=mix(vec3(.86,1.03,1.06),vec3(.94,.84,1.12),east);
+   mineral=mix(mineral,vec3(.82,.88,.89),west*.8);
+   mineral=mix(mineral,vec3(.92,.83,.76),north*.68);
+   c*=mix(vec3(1.),mineral,shelf);
+   vec3 norm=normalize(cross(dFdx(at),dFdy(at))); if(norm.y<0.)norm=-norm;
+   vec3 skyKey=normalize(mix(uMoonWorld,uSunWorld,smoothstep(.1,.42,uDay)));
+   float slope=dot(norm,skyKey)-max(0.,skyKey.y);
+   c*=1.+slope*(.24+.10*uMoonPower)*(1.-.58*uRain)*shelf;`:''}
   float cloud=.91+.09*sin(1.09*p.x+sin(p.y*1.38)+uT*.11);
   vec3 lit=vTint.x*shade*cloud*(1.-.16*uRain)*(1.-shadeAt(at.xz));
   vec3 pool=vec3(1.90,1.04,.42)*vTint.y*uLamps;

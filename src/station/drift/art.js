@@ -1,7 +1,7 @@
 // Small pixel cutouts, created once at section load in the same projection as the station art.
 import {generator} from './layout.js'
 export function paintArt(key,makeCanvas){
- const size={coach:[243,168],gantry:[120,202],signal:[43,114],skiff:[138,84],arch:[272,218],tilt:[174,210],needle:[148,232],cairn:[180,252],turq:[180,213],violet:[198,211],shard:[94,140]}
+ const size={rib:[326,260],bell:[326,260],husk:[172,232],spindle:[172,232],wreck:[275,219],coach:[243,168],gantry:[120,202],signal:[43,114],skiff:[138,84],arch:[272,218],tilt:[174,210],needle:[148,232],cairn:[180,252],turq:[180,213],violet:[198,211],shard:[94,140]}
  const [w,h]=size[key],C=makeCanvas?makeCanvas(w,h):document.createElement('canvas')
  C.width=w;C.height=h;C._key='drift_'+key
  const g=C.getContext('2d'),R=generator(key.charCodeAt(1)*591+w)
@@ -55,7 +55,65 @@ export function paintArt(key,makeCanvas){
    if(R()<.3)stroke(p[3],1,X,Y,X+H*.09*lean,Y-H*.09)
   }
  }
- if(key==='arch'){
+ if(key==='spindle'||key==='husk'){
+  const red=key==='husk'
+  for(let j=0;j<9;j++){
+   let x=84+(R()-.5)*96,y=198+R()*21,z=32+R()*107
+   for(let [c,w] of [['171827',9],[red?'853834':'51646b',6],[red?'ca6143':'bcba97',2]])
+    stroke(c,w,x,y,91+(x-84)*.31,160,x+15,z+32,x+4,z)
+   for(let i=0;i<9;i++)rect(red?'6c2926':'647575',x+4+R()*16,z+R()*56,2,8+R()*22)
+  }
+  for(let j=0;j<16;j++){
+   let y=37+9*j,w=9+Math.sin(j*.21)*29
+   for(let s of [-1,1]){
+    stroke('161820',6,85,y,85+w*s,y+10,85+w*s*1.3,y+23,85+w*s*.82,y+32)
+    stroke(red?'c15746':'cccca9',3,85,y,85+w*s,y+10,85+w*s*1.3,y+23,85+w*s*.82,y+32)
+   }
+  }
+  stoneFan(86,210,119)
+ }else if(key==='rib'||key==='bell'){
+  const deep=key==='bell'
+  for(let s of [-1,1]){
+   for(let j=0;j<10;j++){
+    let x=163+s*(128-5*j),y=226-j*16
+    basalt(x,y,32+R()*22,38+R()*44,-s*.22)
+    stroke('41313a',3,x,y-23,x-s*9,y+17,x-s*22,y+54)
+   }
+   for(let j=0;j<8;j++){
+    let y=232-j*16,x=163+s*(101-j*2),z=38+j*7
+    for(let [c,w] of [['151721',15],[deep?'8c4340':'667d82',11],[deep?'d2875d':'b2cbc1',4]]){
+     stroke(c,w,x,y,x+s*19,y-32,x+s*7,y-z,x-s*14,y-z-21,x-s*56,y-z-42,x-s*77,y-z-52)
+    }
+    stroke('372127',2,x+s*7,y-z,x-s*19,y-z-14,x-s*33,y-z+28+R()*24)
+   }
+   stoneFan(163+s*97,234,90)
+  }
+  for(let j=0;j<35;j++){
+   let x=92+R()*145
+   stroke('33212b',2,x,32,x-12,58,x+6,100+R()*85)
+  }
+  if(deep){
+   for(let i=0;i<119;i++){
+    let a=i/119,W=Math.sqrt(1-(a*2-1)**2)*(27+9*Math.sin(a*8)),x=163+Math.cos(a*6)*6
+    rect('2b1527',x-W,44+i,W*2,1);rect('902e39',x-W,44+i,W*1.18,1)
+    rect('ff6a38',x-W*.68+Math.sin(i*.18)*5,44+i,W*.41,1);rect('ffd87c',x-W*.45,44+i,4,1)
+   }
+   for(let j=0;j<23;j++){
+    let x=148+R()*29
+    stroke(j%4?'802333':'e45039',2,x,138,x+13,163,x-9,172+j,x+10,177+R()*65)
+   }
+  }else for(let j=0;j<8;j++){g.save();g.translate(133+8*j,33+R()*16);g.scale(1,-1);prism(0,0,51+R()*61,14,R()*.23-.12,false);g.restore()}
+ }else if(key==='wreck'){
+  for(let i=0;i<10;i++)basalt(30+R()*196,194,33+R()*37,70+R()*112,.1)
+  poly('221c25',17,96,232,57,263,166,56,197)
+  for(let j=0;j<38;j++){
+   let x=21+5.53*j,y=96-j
+   stroke(j%4===0?'663329':'92452f',5,x,y,x+36,y+93)
+   stroke('352b31',2,x+16,y+43,x+18,y+52+R()*42)
+  }
+  for(let j=0;j<6;j++){let x=55+32*j,y=126-6*j;rect('c7834c',x,y,21,22);rect('0e1119',x+3,y+3,15,16);rect('882830',x+6,y+8,6,4)}
+  stoneFan(140,189,191)
+ }else if(key==='arch'){
   for(let side of [-1,1]){
    for(let i=0;i<7;i++){
     let a=i*.22,x=136+side*99*Math.cos(a),y=182-135*Math.sin(a)

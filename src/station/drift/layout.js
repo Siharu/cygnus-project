@@ -1,4 +1,5 @@
 import {buildings,fixtures} from '../tide/native.js'
+import {ISLAND_ORIGIN,ISLAND_HALF,ISLAND_SPAN,ISLAND_BOUNDS,ISLAND_OUTER_PATHS,ISLAND_OUTER_LOBES,ISLAND_OUTER_SIGHTS,ISLAND_RESERVED_APPROACHES,ISLAND_VISTAS,islandElevation,indexIslandSolids} from './island_expansion.js'
 export const isDrift=id=>Number.isInteger(id)&&id>=14&&id<=23
 export const crossing={
  16:{label:'Follow the tracks to East Siding',x:143,z:9.5,back:[139,9.5]},
@@ -10,7 +11,7 @@ export function generator(seed){
 const {abs,min,max,sqrt,sin,cos,hypot}=Math
 export function layout(id){
  if(id!==16&&id!==17)throw Error('Invalid city excursion')
- const isle=id===17,O=isle?18000:17000,rng=generator(1834+id-4)
+ const isle=id===17,O=isle?ISLAND_ORIGIN:17000,rng=generator(1834+id-4)
  const paths=isle?[
   [[0,110],[0,92],[-9,78],[-15,61],[-36,50],[-49,31],[-45,6],[-34,-13],[-13,-31],[0,-48],[0,-77],[6,-98]],
   [[-15,61],[13,60],[38,44],[51,25],[52,4],[38,-16],[16,-29],[-13,-31]],
@@ -24,19 +25,24 @@ export function layout(id){
   [[-29,0],[-22,20],[-3,28],[19,28],[31,0]],
   [[31,0],[36,-18],[54,-28],[65,-13],[55,0]]
  ]
- const segments=paths.flatMap(p=>p.slice(1).map(([u,v],i)=>{
+ const makeSegments=rows=>rows.flatMap(p=>p.slice(1).map(([u,v],i)=>{
   const [x,z]=p[i],dx=u-x,dz=v-z;return {x,z,dx,dz,inv:1/(dx*dx+dz*dz)}
  }))
- function road(x,z){
+ const originalPaths=paths.slice(),originalSegments=makeSegments(originalPaths)
+ if(isle)paths.push(...ISLAND_OUTER_PATHS)
+ const segments=isle?makeSegments(paths):originalSegments
+ function roadAlong(rows,x,z){
   let q=1e8
-  for(const s of segments){
+  for(const s of rows){
    const k=max(0,min(1,((x-s.x)*s.dx+(z-s.z)*s.dz)*s.inv))
    q=min(q,(x-s.x-s.dx*k)**2+(z-s.z-s.dz*k)**2)
   }
   return sqrt(q)
  }
+ const road=(x,z)=>roadAlong(segments,x,z)
+ const legacyRoad=(x,z)=>roadAlong(originalSegments,x,z)
  // A single signed coastline is shared by walking, wetness, marks and water.
- function distance(x,z,r=road(x,z)){
+ function coast(x,z,r,expanded){
   const ellipse=(u,v,w,h)=>(sqrt(((x-u)/w)**2+((z-v)/h)**2)-1)*min(w,h)
   const chips=1.7*sin(.25*x+.13*z)+1.2*sin(.31*z-.14*x)+.5*cos(.67*x+.24*z)
   if(!isle){
@@ -45,10 +51,14 @@ export function layout(id){
   }
   let shore=min(ellipse(-9,9,75,86),ellipse(-49,-50,53,46),ellipse(42,-48,54,49),
    ellipse(2,-84,31,30),ellipse(-8,87,21,23),ellipse(73,19,27,31),ellipse(-75,9,21,33))
+  if(expanded)for(const [u,v,w,h] of ISLAND_OUTER_LOBES)shore=min(shore,ellipse(u,v,w,h))
   const hollow=min(ellipse(-6,37,26,14),ellipse(4,-13,19,11),ellipse(-49,-48,19,15),
     ellipse(38,-50,19,12),ellipse(0,-76,15,14),ellipse(-74,-10,21,9),ellipse(80,-14,23,12))
   return min(r-3.35,max(shore,-hollow)+chips*1.8)
  }
+ const distance=(x,z,r=road(x,z))=>coast(x,z,r,true)
+ const legacyDistance=(x,z,r=legacyRoad(x,z))=>coast(x,z,r,false)
+ const elevation=(x,z,shore=distance(x,z))=>isle?islandElevation(x,z,shore,legacyDistance(x,z)):0
  const structures=isle?[]:[['bld_checkpoint_booth',-62,-8],['bld_maintenance_depot',-22,-35],['bld_water_tower',-4,20],['bld_utility_shed',52,-34],['bld_ruined_building',65,8]]
  const props=isle?[]:[['crate_stack',-54,-5],['barrel_metal_rust',-52,-5],['bench_wood_se',-28,-3],['pallet',-27,-4],['crate_stack',31,-4],['crate_stack',30,-6],['bench_wood_se',69,3],
  ...[-69,-51,-33,-15,4,22,39,56,72].map(x=>['street_lamp',x,-2.85])]
@@ -88,13 +98,48 @@ export function layout(id){
    ['tilt',38,-26,21],['cairn',-56,42,17],['turq',-35,39,13]
   ]
   for(const [k,x,z,h] of sights)add(k,x,z,h,h*.16,h*.13)
+  // Preserve the legacy random draw sequence and old collidable footprints.
+  // The expansion itself adds no new collision on old dry land.
   for(let i=0;i<1950;i++){
-   const x=rng()*204-102,z=rng()*224-112,r=road(x,z)
-   if(r<5.45||distance(x,z,r)>-.45||solid.some(([u,v,w,h])=>abs(u-x)<w+3&&abs(v-z)<h+3))continue
+   const x=rng()*204-102,z=rng()*224-112,r=legacyRoad(x,z)
+   if(r<5.45||legacyDistance(x,z,r)>-.45||solid.some(([u,v,w,h])=>abs(u-x)<w+3&&abs(v-z)<h+3))continue
    const crystal=sin(x*.124)+cos(z*.113)>.18,sz=2+7*rng()**2
-   add(crystal?(x*z>0?'turq':'violet'):rng()<.5?'needle':'tilt',x,z,sz,sz*.16,sz*.16,.08,rng()<.5)
+   const key=crystal?(x*z>0?'turq':'violet'):rng()<.5?'needle':'tilt',mirror=rng()<.5
+   add(key,x,z,sz,sz*.16,sz*.16,.08,mirror)
   }
-  for(let p of paths)for(let [x,z] of p)add('shard',x+2.35,z-.45,1.55,.33)
+  for(let p of originalPaths)for(let [x,z] of p)add('shard',x+2.35,z-.45,1.55,.33)
+  // New geology stays outside previously walkable ground. The large
+  // silhouettes are deliberately concentrated at authored scenic turnouts.
+  const reserved=(x,z,pad)=>ISLAND_RESERVED_APPROACHES.some(a=>hypot(x-a.x,z-a.z)<3.5+pad)
+  const clear=(x,z,rx,rz)=>legacyDistance(x,z)>max(rx,rz)+.55&&distance(x,z)<-max(rx,rz)-.25&&
+   road(x,z)>max(rx,rz)+1.9&&!reserved(x,z,max(rx,rz))&&
+   !solid.some(([u,v,w,h])=>abs(u-x)<w+rx+.85&&abs(v-z)<h+rz+.85)
+  for(const [k,x,z,h] of ISLAND_OUTER_SIGHTS){
+   const rx=h*.18,rz=h*.13
+   let at=clear(x,z,rx,rz)?[x,z]:null
+   // Fit the recovered silhouette to the actual coast/footprint. Some of
+   // the original preview placements straddled water or the trail centre.
+   for(let r=1;!at&&r<=15;r++)for(let i=0;!at&&i<24;i++){
+    const a=i*Math.PI/12,px=x+r*cos(a),pz=z+r*sin(a)
+    if(clear(px,pz,rx,rz))at=[px,pz]
+   }
+   if(at)add(k,...at,h,rx,rz,.065)
+  }
+  const outerR=generator(71642)
+  for(let i=0;i<3550;i++){
+   const x=outerR()*344-172,z=outerR()*350-178,r=road(x,z)
+   if(r<5.45||legacyDistance(x,z)<2||distance(x,z,r)>-1||reserved(x,z,1))continue
+   const crystal=sin(x*.124)+cos(z*.113)>.18,sz=2+7*outerR()**2,rx=sz*.16
+   if(!clear(x,z,rx,rx)||solid.some(([u,v,w,h])=>abs(u-x)<w+2.3&&abs(v-z)<h+2.3))continue
+   const key=outerR()<.15?(x<0?'spindle':'husk'):crystal?(x*z>0?'turq':'violet'):outerR()<.5?'needle':'tilt'
+   add(key,x,z,sz,rx,rx,.08,outerR()<.5)
+  }
+  // New path-edge cairns are not obstacles, and never overwrite a legacy
+  // landmark or one of the reserved cave approaches.
+  for(let p of ISLAND_OUTER_PATHS)for(let [x,z] of p)
+   if(legacyDistance(x+2.35,z-.45)>1&&!reserved(x+2.35,z-.45,.5)&&distance(x+2.35,z-.45)<-.3)
+    add('shard',x+2.35,z-.45,1.55,0)
+
  }else{
   for(const x of [-46,-34,-21,24,36])add('coach',x,-5.9,8.05,5.4,1.45,.19)
   for(const [x,z] of [[-59,4],[-11,4],[16,-5],[61,-4]])add('gantry',x,z,10.6,.62,.62,.04)
@@ -102,13 +147,14 @@ export function layout(id){
   add('turq',68,-6,4,1.1)
  }
  const entry=isle?[0,110]:[-74,0],start=isle?[0,106]:[-70,0]
- const spawn={x:O+start[0],z:O+start[1]},half=isle?124:88
- const bounds={x0:O-half,x1:O+half,z0:O-half,z1:O+half}
+ const spawn={x:O+start[0],z:O+start[1]},half=isle?ISLAND_HALF:88
+ const bounds=isle?ISLAND_BOUNDS:{x0:O-half,x1:O+half,z0:O-half,z1:O+half}
+ const nearby=indexIslandSolids(solid)
  function col(p,r=.4){
   let x=p.x-O,z=p.z-O
   if(!Number.isFinite(x+z)||max(abs(x),abs(z))>half+2){Object.assign(p,spawn);return}
   for(let k=0;k<5;k++){
-   for(const [u,v,w,h] of solid){
+   for(const [u,v,w,h] of nearby(x,z,r)){
     const a=x-u,b=z-v,X=w+r-abs(a),Z=h+r-abs(b)
     if(X>0&&Z>0){if(X<Z)x+=Math.sign(a||1)*X;else z+=Math.sign(b||1)*Z}
    }
@@ -120,5 +166,5 @@ export function layout(id){
   if(distance(x,z)>0){Object.assign(p,spawn);return}
   p.x=x+O;p.z=z+O
  }
- return {id,O,isle,span:isle?280:200,paths,segments,structures,props,solid,decor,entry,start,nodes,spawn,bounds,road,distance,col,resume:p=>col(p),look:{amb:[0,0,0],fogT:[0,0,0]}}
+ return {id,O,isle,span:isle?ISLAND_SPAN:200,...(isle?{legacyDistance,elevation,vistas:ISLAND_VISTAS,reservedApproaches:ISLAND_RESERVED_APPROACHES,resolution:352}:{}),paths,segments,structures,props,solid,decor,entry,start,nodes,spawn,bounds,road,distance,col,resume:p=>col(p),look:{amb:[0,0,0],fogT:[0,0,0]}}
 }

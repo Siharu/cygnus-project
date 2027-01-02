@@ -77,11 +77,11 @@ export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas}){
  const flecks=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(dust,3)),new T.PointsMaterial({color:0xb5e8f9,size:.062,transparent:true,depthWrite:false}))
  if(isle){for(let i=0;i<480;i++){
   const [,x,z,h]=L.decor[1+Math.floor(rnd()*(L.decor.length-1))]
-  dust[3*i]=x+rnd()*6-3;dust[3*i+1]=rnd()*h;dust[3*i+2]=z+rnd()*6-3
+  dust[3*i]=x+rnd()*6-3;dust[3*i+1]=(L.elevation?.(x,z)??0)+rnd()*h;dust[3*i+2]=z+rnd()*6-3
  }group.add(flecks)}
  const area={...L,ground,water,objects,group,skyYaw:shoreYaw,skyMode:0,
   amb:[.94,1,1.08],fog:isle?0x586f84:0x746c61,fogD:.009,air:{shelter:.06,hiss:1,patter:.97,roar:isle?1.2:.5,wind:1},
-  elev:()=>0,surfaceAt:(x,z)=>!isle&&Math.abs(z-O)<2?'asphalt':L.road(x-O,z-O)<2?'earth':'grass',
+  elev:(x,z)=>L.elevation?.(x-O,z-O)??0,surfaceAt:(x,z)=>!isle&&Math.abs(z-O)<2?'asphalt':L.road(x-O,z-O)<2?'earth':isle&&L.elevation(x-O,z-O)>.2?'rock':'grass',
   waterAt:(x,z)=>surface(L,x-O,z-O).edge>.41?-.33:null,
   setVisible(v){group.visible=v},
   update(t,cam,weather,tod,fog,P,dt,evade,shadows=true){
