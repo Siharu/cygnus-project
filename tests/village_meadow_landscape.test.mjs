@@ -32,7 +32,7 @@ test('Native daylight, wind-driven atmosphere, rain, black rain, shared fog and 
  land.update(0,{cloud:.2,rain:.4,black:.1,flash:.5},dawn,{},fog);
  for(const r of land.ridges){
   const u=r.material.uniforms;
-  assert.equal(u.uDay.value,dawn.daylight*(1-.33*.2));assert.equal(u.uTwilight.value,dawn.twilight);
+  assert.equal(u.uDay.value,dawn.daylight*(1-.12*.2-.20*.4-.45*.1));assert.equal(u.uTwilight.value,dawn.twilight);
   assert.equal(u.uCloud.value,.2);assert.equal(u.uRain.value,.4);assert.equal(u.uBlack.value,.1);assert.equal(u.uFlash.value,.5);assert.ok(u.uFogColor.value.equals(fog));
   assert.ok(Math.abs(u.uSun.value.x-dawn.sunDir[0])<1e-5);
  }

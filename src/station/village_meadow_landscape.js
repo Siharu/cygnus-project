@@ -214,7 +214,7 @@ attribute float aFacing;
 attribute vec3 aTint;
 attribute float aLean;
 uniform vec3 uSun;
-uniform float uDay,uTwilight,uCloud,uRain,uShadows,uHeightScale;
+uniform float uDay,uTwilight,uCloud,uRain,uShadows,uHeightScale,uDirect;
 uniform sampler2D uRidgeHeight;
 uniform vec4 uHeightBounds;
 uniform vec2 uHeightTexel;
@@ -238,7 +238,7 @@ void main(){
  vUv=vec2(aFacing<0.?1.-uv.x:uv.x,uv.y);
  vDepth=max(0.,-eye.z);vHaze=aTone.y;vTone=aTone.x;
  vec3 sun=normalize(uSun),nrm=normalize(aSlope);
- float direct=clamp(1.-uCloud*.79-uRain*.72,0.,1.)*smoothstep(.008,.11,sun.y);
+ float direct=uDirect;
  float vis=1.;
  if(uShadows>.5&&direct>.001){
   vec2 axis=normalize(sun.xz);
@@ -257,7 +257,7 @@ const WOODLAND_FRAGMENT=`
 ${MEADOW_AIR_GLSL}
 ${WORLD_IRRADIANCE_GLSL}
 ${MEADOW_CANOPY_GLSL}
-uniform float uDirect,uWarm;
+uniform float uDirect,uWarm,uMoon;
 uniform vec3 uFogColor,uSun;
 uniform float uDay,uTwilight,uCloud,uRain,uBlack,uFlash;
 uniform sampler2D uPlantMap;
@@ -277,7 +277,7 @@ void main(){
  pigment=mix(pigment,pigment*vec3(.98,.98,.86),highDay*smoothstep(.40,.86,dot(pigment,vec3(.26,.64,.10)))*.45);
  vec3 normal=paintedReliefNormal(vWoodRight,vWoodFront,vUv,.83);
  float visibility=min(vSolar,meadowCanopyVisibility(vWoodPoint,uSun));
- vec3 c=pigment*vTone*vTint*worldIrradiance(normal,uSun,uDay,uDirect,uWarm,visibility,.18,uFlash);
+ vec3 c=pigment*vTone*vTint*worldIrradiance(normal,uSun,uDay,uDirect,uWarm,visibility,.18,uFlash,uMoon);
  c*=1.-uRain*.17;
  c=mix(c,c*vec3(.47,.29,.34),uBlack*.67);
  float density=vHaze*(1.+.56*uRain+.42*uCloud);
@@ -368,7 +368,7 @@ const FRAGMENT=`
 ${MEADOW_AIR_GLSL}
 ${WORLD_IRRADIANCE_GLSL}
 ${MEADOW_CANOPY_GLSL}
-uniform float uDirect,uWarm;
+uniform float uDirect,uWarm,uMoon;
 uniform vec3 uColor,uFogColor,uSun;
 uniform float uDay,uTwilight,uCloud,uRain,uBlack,uFlash,uHaze,uRock,uShadows;
 uniform sampler2D uRidgeHeight,uForestContact;
@@ -432,7 +432,7 @@ vec3 baseTurf(vec2 p,float occlusion,float cosine){
  b=mix(b,b*vec3(.92,1.04,.86),open*.94);
  b*=.88+.16*noise(p*.19);
  b*=1.-uBaseWet*.18;
- b*=worldIrradiance(normalize(vNormal),normalize(uSun),uDay,uDirect,uWarm,occlusion,0.,uFlash);
+ b*=worldIrradiance(normalize(vNormal),normalize(uSun),uDay,uDirect,uWarm,occlusion,0.,uFlash,uMoon);
  // Very low mountain facets blend to the same fog behaviour as the native
  // apron; beyond their toes lighter, layered mountain haze takes over.
  float fog=1.-exp(-uBaseFogDensity*uBaseFogDensity*vDepth*vDepth);
@@ -471,7 +471,7 @@ void main(){
  // slopes cool; direct sunlight reaches only slopes actually facing the sun.
  vec3 solar=normalize(uSun);
  float cosine=max(0.,dot(nrm,solar));
- float direct=clamp(1.-uCloud*.82-uRain*.80,0.,1.)*smoothstep(.005,.105,solar.y);
+ float direct=uDirect;
  float visibility=1.;
  if(direct>.005&&cosine>.00){
   visibility=sunlightVisibility(solar);
@@ -479,7 +479,7 @@ void main(){
  }
  float day=max(uDay,uTwilight*.48);
  visibility=min(visibility,meadowCanopyVisibility(vSurface,solar));
- c*=worldIrradiance(nrm,solar,uDay,uDirect,uWarm,visibility,0.,uFlash);
+ c*=worldIrradiance(nrm,solar,uDay,uDirect,uWarm,visibility,0.,uFlash,uMoon);
  c*=1.-uRain*.23;
  c=mix(c,c*vec3(.48,.28,.31),uBlack*.76);
  // Base haze follows the game atmosphere; different depth and altitude give
@@ -508,7 +508,7 @@ export function buildVillageMeadowLandscape({T,group,elevLocal=()=>0,images=null
   // The native apron is built immediately before the scenery by village_terrain.
   const base=group.children.find(c=>c.name==='Village distant grassy sunrise horizon')?.material?.uniforms;
   const shared={
-    uMeadowCanopy:canopyUniforms.uMeadowCanopy??{value:heightAtlas},uMeadowCanopyActive:canopyUniforms.uMeadowCanopyActive??{value:0},uDirect:{value:0},uWarm:{value:0},
+    uMeadowCanopy:canopyUniforms.uMeadowCanopy??{value:heightAtlas},uMeadowCanopyActive:canopyUniforms.uMeadowCanopyActive??{value:0},uDirect:{value:0},uWarm:{value:0},uMoon:{value:0},
     uMeadowAirColor:base?.uMeadowAirColor??{value:new T.Color(MEADOW_LOOK.fogColor)},uMeadowAirRange:base?.uMeadowAirRange??{value:new T.Vector2(MEADOW_LOOK.fogStart,MEADOW_LOOK.fogEnd)},
     uFogColor:{value:new T.Color(0x899c9a)},uSun:{value:new T.Vector3(1,.1,-.2)},
     uDay:{value:.65},uTwilight:{value:0},uCloud:{value:0},uRain:{value:0},
@@ -545,17 +545,16 @@ export function buildVillageMeadowLandscape({T,group,elevLocal=()=>0,images=null
   const contact=woodland.sites.length?forestContactTexture(T,woodland.sites):null;
   if(contact){shared.uForestContact.value=contact;shared.uForestActive.value=1;}
   function update(t,W,tod,lighting,fogColor){
-    const w=W||{};const solarState=sampleMeadowPlantLight(tod,w,lighting??{});shared.uDirect.value=solarState.direct;shared.uWarm.value=solarState.warmth;
+    const w=W||{};const solarState=sampleMeadowPlantLight(tod,w,lighting??{});shared.uDirect.value=solarState.direct;shared.uWarm.value=solarState.warmth;shared.uMoon.value=solarState.moon;
     const read=(v,f=0)=>Number.isFinite(v)?v:f;
-    shared.uDay.value=clamp(read(tod?.daylight,.65))*(1-.33*clamp(read(w.cloud)));
+    shared.uDay.value=solarState.day;
     shared.uTwilight.value=clamp(read(tod?.twilight));
     shared.uCloud.value=clamp(read(w.cloud));
     shared.uRain.value=clamp(read(w.rain));
     shared.uBlack.value=clamp(read(w.black));
     shared.uFlash.value=clamp(read(w.flash));
     shared.uShadows.value=lighting?.shadows===false?0:1;
-    const sun=tod?.sunDir??tod?.lightDir;
-    if(sun)shared.uSun.value.set(read(sun.x??sun[0],1),read(sun.y??sun[1],.1),read(sun.z??sun[2],-.2)).normalize();
+    shared.uSun.value.set(...solarState.dir);
     if(fogColor?.isColor)shared.uFogColor.value.copy(fogColor);
     else if(fogColor!=null)shared.uFogColor.value.set(fogColor);
   }

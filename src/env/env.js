@@ -5,7 +5,7 @@
 // Pure ES module: works in browser and Node.js without Three.js; zero per-frame allocations.
 
 import { CLOUD_TEMPO, cfFbm, octavesForTier } from './cloud_field.js';
-import { rotateDomeDir } from '../station/day_night.js';
+import { createWorldLightFrame, updateWorldLightFrame, finalizeWorldLightFrame } from './world_lighting.js';
 import { getMapEnv, getInteriorEnv, resolveInteriorId } from './maps_env.js';
 import { updateExposure } from './exposure.js';
 export { resolveInteriorId };
@@ -16,32 +16,11 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
 const smoothstep = (e0, e1, x) => smooth((x - e0) / (e1 - e0));
 
-function hexToRgb(hex, out) {
-  out[0] = ((hex >> 16) & 255) / 255;
-  out[1] = ((hex >> 8) & 255) / 255;
-  out[2] = (hex & 255) / 255;
-  return out;
-}
-
 function mixRgb(a, b, t, out) {
   const k = clamp01(t);
   out[0] = a[0] + (b[0] - a[0]) * k;
   out[1] = a[1] + (b[1] - a[1]) * k;
   out[2] = a[2] + (b[2] - a[2]) * k;
-  return out;
-}
-
-function setNormalized(x, y, z, out) {
-  const len = Math.hypot(x, y, z);
-  if (len > 1e-8) {
-    out.x = x / len;
-    out.y = y / len;
-    out.z = z / len;
-  } else {
-    out.x = 0;
-    out.y = 1;
-    out.z = 0;
-  }
   return out;
 }
 
@@ -70,7 +49,6 @@ export function setCloudDensityFn(fn) {
 }
 
 // Reusable scratch buffers (zero per-frame allocations)
-const _rot = [0, 1, 0];
 const _nTop = [0, 0, 0], _nHor = [0, 0, 0];
 const _tTop = [0.078, 0.118, 0.255], _tHor = [0.43, 0.30, 0.33];
 const _bTop = [0.034, 0.064, 0.160], _bHor = [0.22, 0.18, 0.29];
@@ -79,7 +57,6 @@ const _dTop = [0.11, 0.28, 0.54], _dHor = [0.52, 0.65, 0.76];
 const _glow0 = [0.66, 0.26, 0.28], _glow1 = [0.82, 0.44, 0.28], _glow2 = [0.86, 0.64, 0.44], _glow3 = [0.84, 0.76, 0.66];
 const _nUnder = [0.032, 0.038, 0.068], _tUnder = [0.76, 0.40, 0.26], _dUnder = [0.56, 0.64, 0.72], _oUnder = [0.30, 0.36, 0.43];
 const _blkSky = [0.032, 0.026, 0.052];
-const _moonLow = [0.92, 0.78, 0.64], _moonHigh = [0.82, 0.87, 0.96];
 
 const _interiorState = {
   id: null,
@@ -89,30 +66,14 @@ const _interiorState = {
 };
 
 // Frozen ENV contract object (docs/ENV_CONTRACT.md)
+const worldLight=createWorldLightFrame();
 export const ENV = {
   time: { hour: 18.35, day: 0, phaseName: 'DUSK' },
-  sun: {
-    dir: { x: 0.45, y: 0.2, z: 0.87 },
-    up: true,
-    elev: Math.asin(0.2),
-    color: [0.96, 0.71, 0.53],
-    intensity: 0.72,
-  },
-  moon: {
-    dir: { x: -0.2, y: 0.2, z: 0.96 },
-    up: true,
-    phase: 0.44,
-    illum: 0.93,
-    color: [0.82, 0.87, 0.96],
-    intensity: 0,
-  },
-  key: {
-    dir: { x: 0.45, y: 0.2, z: 0.87 },
-    body: 'sun',
-    color: [0.96, 0.71, 0.53],
-    intensity: 0.72,
-    shadowStrength: 0.5,
-  },
+  worldLight,
+  // Compatibility aliases: the exact same objects, not parallel sources.
+  sun:worldLight.sun,
+  moon:worldLight.moon,
+  key:worldLight.key,
   sky: {
     zenith: [0.078, 0.118, 0.255],
     horizon: [0.43, 0.30, 0.33],
@@ -252,7 +213,6 @@ export function updateEnv(dt, t, ctx = null) {
   const wxMistRaw = wx && Number.isFinite(wx.mist) ? wx.mist : 1;
   const mist = clamp01((wxMistRaw - 1) / 0.95);
   const flash = clamp01(wx && Number.isFinite(wx.flash) ? wx.flash : 0);
-  const wxSun = clamp01(wx && Number.isFinite(wx.sun) ? wx.sun : 1);
   const windSpeed = Math.max(0, wx && Number.isFinite(wx.windNow) ? wx.windNow : (wx && Number.isFinite(wx.wind) ? wx.wind : 1));
   const windBase = Math.max(0.15, wx && Number.isFinite(wx.wind) ? wx.wind : 1);
   const storm = clamp01(rain * 0.55 + Math.max(0, (windSpeed - 1.4) / 2.2) * 0.45);
@@ -282,47 +242,8 @@ export function updateEnv(dt, t, ctx = null) {
   ENV.wind.gust = clamp01((gustRatio - 0.65) / 0.85);
   ENV.wind.gustPhase = timeSec * (0.4 + 0.25 * Math.min(4, windSpeed));
 
-  // ---- Sun, Moon, Key (world-space unit vectors, rotated by MAP_ENV.skyYaw) ----
-  const sunSrc = (tod && tod.sunDir) ? tod.sunDir : [0.45, 0.2, 0.87];
-  rotateDomeDir(sunSrc, skyYaw, _rot);
-  setNormalized(_rot[0], _rot[1], _rot[2], ENV.sun.dir);
-  ENV.sun.up = ENV.sun.dir.y > 0;
-  ENV.sun.elev = Math.asin(clamp(ENV.sun.dir.y, -1, 1));
-
-  const moonSrc = (tod && tod.moonDir) ? tod.moonDir : [-0.2, 0.2, 0.96];
-  rotateDomeDir(moonSrc, skyYaw, _rot);
-  setNormalized(_rot[0], _rot[1], _rot[2], ENV.moon.dir);
-  ENV.moon.up = ENV.moon.dir.y > 0;
-  ENV.moon.phase = tod && Number.isFinite(tod.moonPhase) ? tod.moonPhase : ENV.moon.phase;
-  ENV.moon.illum = tod && Number.isFinite(tod.moonIllum)
-    ? tod.moonIllum
-    : 0.5 * (1 - Math.cos(ENV.moon.phase * Math.PI * 2));
-
-  const activeBody = (tod && tod.activeBody === 'moon') ? 'moon' : 'sun';
-  const lightSrc = (tod && tod.lightDir)
-    ? tod.lightDir
-    : (activeBody === 'moon' ? moonSrc : sunSrc);
-  rotateDomeDir(lightSrc, skyYaw, _rot);
-  setNormalized(_rot[0], _rot[1], _rot[2], ENV.key.dir);
-  ENV.key.body = activeBody;
-
-  const sunHex = tod && Number.isFinite(tod.sunHex) ? tod.sunHex : 0xf6b488;
-  hexToRgb(sunHex, ENV.key.color);
-  hexToRgb(sunHex, ENV.sun.color);
-  mixRgb(_moonLow, _moonHigh, smoothstep(0, 0.18, ENV.moon.dir.y), ENV.moon.color);
-
-  const todSunI = tod && Number.isFinite(tod.sunI) ? tod.sunI : 0.72;
-  const keyIntensity = Math.max(0, todSunI * wxSun);
-  const sunUpWeight = smoothstep(-0.04, 0.04, ENV.sun.dir.y);
-  const moonBounce = tod && Number.isFinite(tod.moonBounce)
-    ? tod.moonBounce
-    : ENV.moon.illum * smoothstep(-0.02, 0.11, ENV.moon.dir.y);
-  const wxCover = clamp01(Math.max(rain * 0.95, smoothstep(0.35, 0.95, cloudCov) * 0.92, black));
-
-  ENV.sun.intensity = keyIntensity * sunUpWeight;
-  ENV.moon.intensity = Math.max(0, (0.32 + 0.26 * moonBounce) * (1 - wxCover * 0.65) * wxSun * smoothstep(-0.02, 0.08, ENV.moon.dir.y));
-  ENV.key.intensity = keyIntensity;
-  ENV.key.shadowStrength = clamp01(tod && Number.isFinite(tod.shadowStrength) ? tod.shadowStrength : 0);
+  // ---- Canonical celestial source frame, single world rotation and weather gate ----
+  updateWorldLightFrame(worldLight,tod,wx,skyYaw);
 
   // ---- Sky palette (matches city_sea.js SKY_GLSL elevation weights) ----
   const se = ENV.sun.dir.y;
@@ -386,6 +307,7 @@ export function updateEnv(dt, t, ctx = null) {
   // ---- Sky Event Layer (ATMOSPHERE_PLAN.md §10) ----
   ENV.events.length = 0;
   if (_skyEvents.length > 0) {
+    const k=ENV.key,before={body:k.body,intensity:k.intensity,x:k.dir.x,y:k.dir.y,z:k.dir.z,r:k.color[0],g:k.color[1],b:k.color[2]};
     const nowDay = day + hour / 24;
     for (let i = 0; i < _skyEvents.length; i++) {
       const ev = _skyEvents[i];
@@ -397,6 +319,7 @@ export function updateEnv(dt, t, ctx = null) {
         ev.apply(ENV, c);
       }
     }
+    finalizeWorldLightFrame(worldLight,before);
   }
 
   cloudTime = timeSec;

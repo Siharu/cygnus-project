@@ -112,8 +112,9 @@ test('handover fades every directional effect before the active body changes', (
   for (const x of [-1, 1]) {
     const state = computeKeyLightState({key: {dir: {x, y: .05, z: 0}, shadowStrength: 0}, cloud: {coverage: .55}});
     assert.equal(state.shaftBase + state.cloudShadowStrength + state.castStr, 0);
-    assert.equal(state.dlDir.y, 1);
-    assert.equal(Math.hypot(state.dlDir.x, state.dlDir.z), 0);
+    assert.ok(Math.abs(state.dlDir.y-.05/Math.hypot(x,.05))<1e-9);
+    assert.ok(Math.abs(state.dlDir.x-x/Math.hypot(x,.05))<1e-9);
+    assert.equal(state.dlIntensity,0);
   }
 });
 

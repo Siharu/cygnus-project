@@ -1,5 +1,5 @@
+import {readWorldLight} from '../../env/world_lighting.js';
 import {shorePlates,plateUV,castPlate} from './littoral.js'
-import {rotateDomeDir} from '../day_night.js'
 import {garden,fishPlate,medusa,flier} from './marine.js';
 import {swimmer} from './swimmer.js';
 import {
@@ -350,7 +350,7 @@ export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
  // Local light is in addition to the universal environment; it is removed
  // when the map is hidden via this owning group.
  const hemi=new T.HemisphereLight(0x9fe4ec,0x29494c,1.7),sun=new T.DirectionalLight(0xc5fff0,1.45);
- sun.position.set(-22,35,-10);group.add(hemi,sun);
+ sun.position.set(0,35,0);group.add(hemi,sun,sun.target);
  const objects=[];
  let lastPos=null,elapsed=0,tier=qualityTier,visible=false;
  function canUse(link,p){
@@ -373,7 +373,7 @@ export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
  }
  const A={
   id:REEF_ID,O,group,ground,water,objects,spawn:{...REEF_SPAWN},bounds:REEF_BOUNDS,
-  solid:[],paths:[],skyYaw:Math.PI,skyMode:0,amb:[.65,1,1.1],fog:0x0d414f,fogD:.025,
+  solid:[],paths:[],skyYaw:0,skyMode:0,amb:[.65,1,1.1],fog:0x0d414f,fogD:.025,
   air:{shelter:1,hiss:0,patter:0,wind:0,roar:0},shelteredAt:()=>true,underwater:true,groundShadowReceiver:'terrain',
   elev:(x,z)=>reefFloor(x-O,z-O),surfaceAt:()=> 'water',waterAt:()=>null,
   hideLandDrifter:true,hideGroundFootsteps:true,noCompanions:true,swimSpeed:3.2,
@@ -392,7 +392,7 @@ export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
    if(v&&!visible){dive.reset();lastPos=null;elapsed=0;player.mesh.visible=true;}
    visible=!!v;group.visible=visible;
   },
-  update(t,cam,weather={},tod={},fog,P,dt=0,evade=false,shadows=true,reduced=false){
+  update(t,cam,weather={},tod={},fog,P,dt=0,evade=false,shadows=true,reduced=false,worldLight=null){
    if(!P)return;
    const x=P.x-O,z=P.z-O;
    dt=clamp(Number.isFinite(dt)?dt:0,0,.1);elapsed+=dt;
@@ -403,15 +403,15 @@ export async function buildReef({T,sc,IM={},api={},makeCanvas,qualityTier=1}){
    if(dt>0)col(P,.42);
    const X=P.x-O,Z=P.z-O;lastPos={x:X,z:Z};
    const day=clamp(tod?.daylight??1)*(1-.34*clamp(weather?.rain??0)),storm=clamp(weather?.storm??weather?.rain??0);
-   const body=tod?.activeBody==='moon'?tod.moonDir:tod?.sunDir
-   rotateDomeDir(body??[.54,.75,.3],Math.PI,U.uBody.value)
+   const frame=readWorldLight(tod,weather,{worldLight,skyYaw:0}),body=frame.key.dir;
+   U.uBody.value.set(body.x,body.y,body.z)
    U.uDusk.value=tod?.twilight??0
    const sx=-U.uBody.value.x*.69,sz=-U.uBody.value.z*.69
-   for(const card of cards)card.cast(sx,sz,shadows?(.16+.34*day)*(1-.56*storm):0,A.plateTurn)
+   for(const card of cards)card.cast(sx,sz,shadows?(.16+.34*day)*frame.key.shadowStrength*Math.sqrt(Math.max(0,frame.key.direct)):0,A.plateTurn)
    U.uTime.value=elapsed;U.uDay.value=day;U.uWeather.value=storm;U.uFocus.value.set(X,Z);
    const dusk=U.uDusk.value
    U.uWaterColor.value.setRGB(.018+.04*day+.073*dusk,.052+.195*day+.018*dusk,.118+.21*day-.026*dusk);
-   hemi.intensity=.6+day*1.05;sun.intensity=.25+day*1.38;
+   hemi.intensity=.6+frame.skyDay*1.05;sun.position.copy(U.uBody.value).multiplyScalar(40);sun.color.setRGB(...frame.key.color);sun.intensity=1.38*frame.key.direct;
    player.update(state,X,Z,elapsed,day,reduced);
    shadow.visible=shadows;shadow.position.set(X+sx*state.y*.33,reefFloor(X+sx*state.y*.33,Z+sz*state.y*.33)+.085,Z+sz*state.y*.33);shadow.material.opacity=.52*Math.exp(-(state.y-reefFloor(X,Z))*.13);
    const focal={x:X,z:Z,y:state.y};

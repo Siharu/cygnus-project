@@ -598,7 +598,7 @@ ${SKY_GLSL}${AIR_COVER_GLSL}${WATER_MOTION_GLSL}
   update(t,cam,W,TOD,fog,opts){
    syncSkyUniforms(skyU,TOD,W,t,fog);sky.position.set(cam.x-DW_X,cam.y,cam.z-DW_Z);waterMotion.update(W,t);
    dwRain.value=W.rain;localTime.value=t;cloudAmount.value=W.cloud||0;day.value=TOD.daylight;flashLight.value=W.flash||0;leafWind.value=opts?.sway===false?0:Math.min(3,W.windNow||0);
-   TOD.dirForYaw(TOD.lightDir,Math.PI,sunTA);lightDir.value.copy(sunTA);const cast=canopyLightState(TOD,sunTA,W,opts);shadeWeight.value=cast.weight;canopy.update(sunTA,t,cast.weight);const wildlifeIrradiance=naturalLight.update(TOD,W,t,opts);nativeArt.update(cam);grassCarpet.update(t,cam,W,opts);turnEmbeddedRocks(cam);updateBeams(cam,W,TOD,opts);fruit.update(opts?.story,TOD);wildlife.update(t,cam,W,TOD,opts?.player,{...opts,irradiance:wildlifeIrradiance,shadowWeight:cast.weight});
+   if(opts?.worldLight?.ready){const d=opts.worldLight.key.dir;sunTA.set(d.x,d.y,d.z);}else TOD.dirForYaw(TOD.lightDir,Math.PI,sunTA);lightDir.value.copy(sunTA);const cast=canopyLightState(TOD,sunTA,W,opts);shadeWeight.value=cast.weight;canopy.update(sunTA,t,cast.weight);const wildlifeIrradiance=naturalLight.update(TOD,W,t,opts);nativeArt.update(cam);grassCarpet.update(t,cam,W,opts);turnEmbeddedRocks(cam);updateBeams(cam,W,TOD,opts);fruit.update(opts?.story,TOD);wildlife.update(t,cam,W,TOD,opts?.player,{...opts,irradiance:wildlifeIrradiance,shadowWeight:cast.weight});
   },renderReflections,setVisible(v){group.visible=v;},_debug:{trees,rockSites,fruitSites,fruit,wildlife,understoryCount:wildFloor.length,grassCount:grassCarpet.count,grassChunks:grassCarpet.chunkCount,secondaryLake,secondaryForest,paths:DW_PATHS}
  };
  sc.add(group);progress(1,'A forest beyond the map.');return api;

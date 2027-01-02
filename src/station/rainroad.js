@@ -313,14 +313,14 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
       pos.set(OX + x, roadY(pz + 3) + 5.6, P.z + 11);
       tgt.set(OX + (P.x - OX) * .35 + ahead * .65, roadY(pz - 30) + (tall > 1.5 ? 1.0 : 1.9), P.z - 30); return 0;
     },
-    update(t, cam, fog, W, P, tod = null, shadows=true) {
+    update(t, cam, fog, W, P, tod = null, shadows=true,worldLight=null) {
       const { rain, flash } = W, dry = 1 - .12 * W.wet;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
       wx.update(W, 1, 0, 0, false, tod);
-      if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.68, -0.54);
+      if(worldLight?.ready){const d=worldLight.key.dir;_lightW.set(d.x,d.y,d.z);}else if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.68, -0.54);
       if (ren&&shadows) moonS.update(ren, _lightW, t);
-      const wxSh = Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
-      lit.uMoon.value = shadows ? (tod ? tod.shadowStrength : 1) * wxSh : 0;
+      const wxSh = worldLight?.ready?Math.sqrt(Math.max(0,worldLight.key.direct)):Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
+      lit.uMoon.value = shadows ? (worldLight?.key?.shadowStrength??tod?.shadowStrength??1) * wxSh : 0;
       lit.uLamp.value = (Math.random() < .012 ? .35 : 1) * lampK;   // lamp stutters at night/dusk
       if (lampHalo) lampHalo.material.opacity = .55 * lampK;
       if (hutHalo) hutHalo.material.opacity = .22 * lampK; cabin.update(lampK);

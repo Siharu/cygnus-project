@@ -17,6 +17,22 @@ Subsystems (sky, light, storm, audio, interiors, exposure, map chart, enemies) r
 - **Moon cycle**: **16 in-game days** (`MOON_CYCLE_DAYS = 16` in `src/station/day_night.js`), `phase ∈ [0, 1)` where `0 = new`, `0.5 = full`.
 - **No per-frame allocations**: `updateEnv(dt, t, ctx)` mutates `ENV` sub-objects and arrays in place. Readers must not retain references expecting snapshots across frames; copy values if needed.
 
+### Canonical world-light frame (January 2 migration)
+`src/env/world_lighting.js` owns celestial world rotation, independent
+solar/lunar source energy, macro weather transmission, key handoff and the
+shared irradiance shader. `ENV.worldLight` is a read-only live frame to
+consumers (reused per update), and `ENV.sun`, `ENV.moon`, `ENV.key` are exact
+object aliases. `direct` is source gain relative to clear noon solar
+power; `intensity` is calibrated scene-energy input. `skyDay` is bounded
+diffuse daylight, distinct from direct extinction. Do NOT re-rotate or
+multiply source direct by WX.sun/cloud/rain. Direction is always actual body
+direction, never a zenith blend; body handoff fades energy. Scene-local
+occlusion and art calibration belong downstream. Standalone previews use
+`readWorldLight(tod, wx, {skyYaw})`; live consumers pass `{worldLight:ENV.worldLight}`.
+Sky events can change source state through the existing event hook. Output
+post-processing, contact, reflection/portal details and material migration are
+separate staged tasks. The frame is not an immutable history snapshot.
+
 ---
 
 ## 2. Frozen `ENV` Fields (`src/env/env.js`)
@@ -30,18 +46,18 @@ Subsystems (sky, light, storm, audio, interiors, exposure, map chart, enemies) r
 | | `up` | `boolean` | `dir.y > 0` | Whether the sun is above the horizon |
 | | `elev` | `number` | `[-π/2, π/2]` rad | Solar elevation angle (`asin(dir.y)`) |
 | | `color` | `RGB` | `[0..1, 0..1, 0..1]` | Direct sunlight colour |
-| | `intensity` | `number` | `>= 0` (typ. `0..1`) | Direct solar intensity (`0` well below horizon) |
+| | `intensity` | `number` | `>= 0` (typ. `0..1`) | Direct solar intensity (zero at/below horizon) |
 | `ENV.moon` | `dir` | `Vec3` | unit vector (world) | Direction toward moon, rotated by `ENV.sky.yaw` |
 | | `up` | `boolean` | `dir.y > 0` | Whether the moon is above the horizon |
 | | `phase` | `number` | `[0, 1)` | Synodic phase over 16-day cycle (`0` new, `0.5` full) |
 | | `illum` | `number` | `[0, 1]` | Illuminated fraction `0.5 * (1 - cos(2π * phase))` |
 | | `color` | `RGB` | `[0..1, 0..1, 0..1]` | Moonlight colour (warmer near horizon, cool silver high) |
 | | `intensity` | `number` | `>= 0` (typ. `0..0.6`) | Direct moonlight intensity (`0` below horizon / new moon) |
-| `ENV.key` | `dir` | `Vec3` | unit vector (world) | **THE** active directional key light vector (`y >= 0.059`) |
+| `ENV.key` | `dir` | `Vec3` | unit vector (world) | **THE** actual active directional key light vector (may lie below the horizon, zero direct power then) |
 | | `body` | `string` | `'sun' \| 'moon'` | Active shadow-casting body (`TOD.activeBody`) |
 | | `color` | `RGB` | `[0..1, 0..1, 0..1]` | Active key light colour |
 | | `intensity` | `number` | `>= 0` (typ. `0..1`) | Active key light intensity (excludes lightning flash) |
-| | `shadowStrength` | `number` | `[0, 1]` | Weather-attenuated shadow strength (`0` at sun/moon handover) |
+| | `shadowStrength` | `number` | `[0, 1]` | Geometric caster handover weight, zero for absent source; renderer scales cast presentation by source power |
 | `ENV.sky` | `zenith` | `RGB` | `[0..1, 0..1, 0..1]` | Overhead sky zenith colour |
 | | `horizon` | `RGB` | `[0..1, 0..1, 0..1]` | Horizon sky band colour |
 | | `glow` | `RGB` | `[0..1, 0..1, 0..1]` | Directional sun/twilight horizon glow colour |

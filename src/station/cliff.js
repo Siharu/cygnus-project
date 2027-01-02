@@ -690,7 +690,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       pos.set(OX + x, 8.8, OZ + z + 13); tgt.set(OX + x, tall > 1.5 ? 2.2 : 3.5, OZ + z - 13); return 0;
     },
     air: { shelter: 1, hiss: .75, patter: .9, roar: .8, wind: 1.7, floor: -9, splash: [OX - 14, OZ + .8, OX + 14, OZ + 22] },   // open air above the drop
-    update(t, cam, fog, W, tod = null) {
+    update(t, cam, fog, W, tod = null,worldLight=null) {
       const { rain, flash } = W, c = !!API.climb;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0, lampK = tod ? tod.lampFactor : 1;
       wx.update(W, .25, 0, 0, false, tod);
@@ -725,7 +725,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       for (const m of mist) { const q = m.userData; m.position.x = q.x + Math.sin(t * .045 + q.ph) * 18; m.position.y=q.y-5*clearAir; m.scale.y=q.w*(.13-.05*clearAir); m.material.opacity = Math.min(.9, q.a * (.85 + .15 * Math.sin(t * .13 + q.ph * 3)) * (c ? .35 : 1) * (.82 + .18 * Math.min(1.5, W.mist)) * (1 - day * .22)*(1-.80*clearAir)*overlookMistAccent(q.z,rain,u.uMistAir.value,u.uStormAir.value)); m.material.color.setRGB(mistR, mistG, mistB); }
       lamp.material.opacity = power * (Math.pow(Math.max(0, Math.sin(t * .8)), 6) * .95 + .08) * Math.max(.12, lampK);
       {
-        if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);
+        if(worldLight?.ready){const d=worldLight.moon.dir;_moonW.set(d.x,d.y,d.z);}else if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);
         const hVis = !c && rain < .6 && W.cloud < .45 && _moonW.y > .01 && (tod ? tod.moonBounce : 1) > .04 && (day + twil * .6) < .55;
         const hScale = tod ? tod.moonBounce * (1 - W.black * .9) : 1;
         for (let i = 0; i < halo.length; i++) {

@@ -8,9 +8,9 @@ import {secretIrradiance,createSecretNaturalLighting} from '../src/station/secre
 test('native lighting keeps Deepwood orientation but aligns clearing with its unrotated sky',()=>{
  const tod=sampleDayNight(8),natural=deepwoodIrradiance(tod);
  const secret=secretIrradiance(tod);
- assert.deepEqual(natural.sun,rotateDomeDir(tod.sunDir,Math.PI));
- assert.deepEqual(secret.sun,rotateDomeDir(tod.sunDir,0));
- assert.deepEqual(secret.moon,rotateDomeDir(tod.moonDir,0));
+ assert.ok(Math.hypot(...natural.sun.map((v,i)=>v-rotateDomeDir(tod.sunDir,Math.PI)[i]))<1e-8);
+ assert.ok(Math.hypot(...secret.sun.map((v,i)=>v-rotateDomeDir(tod.sunDir,0)[i]))<1e-8);
+ assert.ok(Math.hypot(...secret.moon.map((v,i)=>v-rotateDomeDir(tod.moonDir,0)[i]))<1e-8);
  assert.deepEqual(secret.ambient,natural.ambient);
  assert.deepEqual(secret.solar,natural.solar);
 });

@@ -10,6 +10,11 @@ export function canopySunWeight(y,cloud=0,rain=0,black=0) {
 export const isCanopyTree=(key,h)=>/^fol_.*(?:tree|sapling)/.test(key)&&h>=1.35;
 // Blend owns the transition between legacy stencil and terrain field.
 export function canopyLightState(tod,dir,W={},options={}){
+  if(options.worldLight?.ready){
+    const key=options.worldLight.key;
+    const blend=options.shadows===false||!key.up?0:smooth(.065,.18,key.dir.y);
+    return {blend,weight:blend*key.shadowStrength*Math.sqrt(Math.max(0,key.direct))};
+  }
   const blend=!tod||!dir||options?.shadows===false||options?.specialSky?0:
     canopySunWeight(dir.y,W.cloud??0,W.rain??0,W.black??0);
   const strength=clamp(tod?.shadowStrength??0,0,1);

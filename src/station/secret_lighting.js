@@ -10,8 +10,8 @@ const mix=(a,b,w)=>a+(b-a)*w;
 const blend=(a,b,w)=>a.map((x,i)=>mix(x,b[i],w));
 export const SECRET_SKY_YAW=0;
 
-export function secretIrradiance(tod={},wx={},skyU=null,{threat=0,phase3=0}={}){
- const native=deepwoodIrradiance(tod,wx,skyU,{skyYaw:SECRET_SKY_YAW});
+export function secretIrradiance(tod={},wx={},skyU=null,{threat=0,phase3=0,worldLight=null}={}){
+ const native=deepwoodIrradiance(tod,wx,skyU,{skyYaw:SECRET_SKY_YAW,worldLight});
  const phase=sat(phase3),amount=Math.max(sat(threat),phase);
  if(amount===0)return native;
  // Broad red sky fill leaves green/blue channels with contrast, while the

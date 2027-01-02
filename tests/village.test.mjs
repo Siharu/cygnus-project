@@ -448,7 +448,7 @@ test('Protected shared contracts remain unchanged except reviewed shared rendere
   const protectedFiles = [
     // Shared sunlight is now intentionally upgraded after village integration.
     // The independently tested old/new shaft contract is asserted immediately below.
-    'src/env/env.js',
+    // ENV celestial calculation is now explicitly migrated to world_lighting.js.
     'src/env/storm.js',
     // lighting.js now has an explicit shader-ground safety guard, independently tested in region_integration.test.mjs.
     'src/station/weather.js',
@@ -461,6 +461,13 @@ test('Protected shared contracts remain unchanged except reviewed shared rendere
   const protectedBase = 'cb83de649cfd2fbfa4194f90be6055d6b67711aa';
   const diff = execFileSync('git', ['diff', protectedBase, '--', ...protectedFiles], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(diff.trim(), '', `unexpected diff in protected files:\n${diff}`);
+  // The requested canonical celestial refactor may change ENV's source
+  // assembly, but must not alter exposure or sky/weather palette calculations.
+  const baseEnv=execFileSync('git',['show',protectedBase+':src/env/env.js'],{cwd:ROOT,encoding:'utf8'});
+  const nowEnv=fs.readFileSync(path.join(ROOT,'src/env/env.js'),'utf8');
+  const skyPart=s=>s.slice(s.indexOf('  // ---- Sky palette'),s.indexOf('  // ---- Sky Event Layer (ATMOSPHERE_PLAN.md §10) ----',s.indexOf('  // ---- Sky palette')));
+  assert.equal(skyPart(nowEnv),skyPart(baseEnv),'sky palette, cloud motion and exposure remain unchanged by source refactor');
+  assert.match(nowEnv,/updateWorldLightFrame\(worldLight,tod,wx,skyYaw\)/);
   // Allow ONLY the reviewed migration away from old authored solar beams.
   // Keep the original atmospheric/weather math exactly unchanged.
   const baseLight=execFileSync('git',['show',protectedBase+':src/env/light.js'],{cwd:ROOT,encoding:'utf8'});
@@ -477,5 +484,13 @@ test('Protected shared contracts remain unchanged except reviewed shared rendere
     .replace('state.shaftBase * (env.key?.body==="sun" ? 1-clamp01(geometrySun) : 1)','state.shaftBase')
     .replace('Retain legacy forest clearing lights only for non-solar key light.','Forest-only lights remain anchored to their clearings.')
     .replace("(i < NATM || (env.key?.body !== 'sun' && getMapEnv(map).biome === 'forest'))","(i < NATM || getMapEnv(map).biome === 'forest')");
-  assert.equal(withoutGeometry,baseLight,'only the explicit geometry-sun/owned-surface migration may change shared lighting');
+  // Undo precisely the reviewed source direction and power changes for
+  // comparison with the immutable pre-migration renderer. Everything else
+  // (including existing weather/scattering math) must stay unchanged.
+  const originalDir=baseLight.slice(baseLight.indexOf('  // Smooth handover weight:'),baseLight.indexOf('  // Unified shadow cast angles'));
+  const canonicalDir=withoutGeometry.slice(withoutGeometry.indexOf('  // A physical source must keep'),withoutGeometry.indexOf('  // Unified shadow cast angles'));
+  const sourceRestored=withoutGeometry.replace(canonicalDir,originalDir)
+    .replace('o.dlIntensity = dlScale * keyI * (1-.31*shade) * (1+.20*dayContrast);','o.dlIntensity = dlScale * keyI * (1-.31*shade) * (1+.20*dayContrast) + flash * 1.6;')
+    .replace('o.castStr = outd ? clamp01(shStr * (env?.worldLight?.ready?Math.sqrt(Math.max(0,env.key.direct)): (0.20 + wxSun * 0.85 + flash * 0.65))) : 0;','o.castStr = outd ? clamp01(shStr * (0.20 + wxSun * 0.85 + flash * 0.65)) : 0;');
+  assert.equal(sourceRestored,baseLight,'only the reviewed geometry/source migration may change shared lighting');
 });

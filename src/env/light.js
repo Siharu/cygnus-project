@@ -589,17 +589,11 @@ export function computeKeyLightState(env, opts = null, out = null) {
   const shStr = clamp01(key && Number.isFinite(key.shadowStrength) ? key.shadowStrength : 0);
   o.shadowStrength = shStr;
 
-  // Smooth handover weight: reaches 0 whenever shadowStrength hits 0 (sun/moon flip),
-  // gliding dlDir smoothly through zenith (0, 1, 0) so directional shading never pops.
+  // A physical source must keep its direction at handoff. Fade the
+  // source/cast energy, never swing an illuminated world toward zenith.
   const handoverK = smoothstep(0.0, 0.25, shStr);
   o.handoverK = handoverK;
-  const ddx = dx * handoverK;
-  const ddy = 1 + (dy - 1) * handoverK;
-  const ddz = dz * handoverK;
-  const dlLen = Math.hypot(ddx, ddy, ddz) || 1;
-  o.dlDir.x = ddx / dlLen;
-  o.dlDir.y = ddy / dlLen;
-  o.dlDir.z = ddz / dlLen;
+  o.dlDir.x=dx;o.dlDir.y=dy;o.dlDir.z=dz;
 
   // Unified shadow cast angles for ALL maps (0-6):
   //   shadowAng  : baked ground shadow azimuth (lighting.js)
@@ -644,14 +638,14 @@ export function computeKeyLightState(env, opts = null, out = null) {
     const dlScale = station ? 1.0 : profile.camera === 'iso' ? 1.26 : 0.96;
     const shade = daylightAdaptation(env) * (moisture.state(mapId)?.profile.canopy ?? 0);
     o.hemiIntensity = hemiScale * todHemiI * wxHemi * (1-.10*shade) * (1-.28*dayContrast) + flash * 1.2;
-    o.dlIntensity = dlScale * keyI * (1-.31*shade) * (1+.20*dayContrast) + flash * 1.6;
+    o.dlIntensity = dlScale * keyI * (1-.31*shade) * (1+.20*dayContrast);
   } else {
     o.hemiIntensity = 0.5;
     o.dlIntensity = 0.4;
   }
 
   // Cast shadow strength (fade cleanly to 0 at handover, soften under cloud/rain, snap on lightning)
-  o.castStr = outd ? clamp01(shStr * (0.20 + wxSun * 0.85 + flash * 0.65)) : 0;
+  o.castStr = outd ? clamp01(shStr * (env?.worldLight?.ready?Math.sqrt(Math.max(0,env.key.direct)): (0.20 + wxSun * 0.85 + flash * 0.65))) : 0;
 
   // Cloud shadow strength & key-projected offset (zero in clear sky, zero at handover, fades in solid overcast)
   const clClear = smoothstep(CLEAR_SKY_CLOUD_FLOOR, 0.28, cov);

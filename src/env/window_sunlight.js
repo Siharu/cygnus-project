@@ -23,15 +23,16 @@ export function aperturePaneMask(u,v,kind,soft=.026){
   return m;
 }
 export function solarDirectionInRoom(env,yaw=0){
-  const d=env?.sun?.dir||{x:0,y:-1,z:0},c=Math.cos(yaw),s=Math.sin(yaw);
+  const d=(env?.worldLight?.ready?env.worldLight.key.dir:env?.sun?.dir)||{x:0,y:-1,z:0},c=Math.cos(yaw),s=Math.sin(yaw);
   return {x:d.x*c-d.z*s,y:d.y,z:d.z*c+d.x*s};
 }
 export function directApertureStrength(env,w,dir,cloudPass=1){
   const rain=clamp(env?.wx?.rain??0),cov=clamp(env?.cloud?.coverage??0);
-  if(env?.wx?.name==='black'||dir.y<=.015||!env?.sun?.up)return 0;
+  const frame=env?.worldLight?.ready?env.worldLight:null,source=frame?.key??env?.sun;
+  if(env?.wx?.name==='black'||dir.y<=.015||!source?.up)return 0;
   const face=dir.x*w.facing[0]+dir.z*w.facing[2];
-  return clamp((env.sun.intensity??0)*1.05*ss(.025,.19,face)*ss(.02,.12,dir.y)*
-    clamp(cloudPass)*(1-rain)**2*(1-ss(.68,.98,cov))*apertureOpen(w));
+  return clamp((source.intensity??0)*1.05*ss(.025,.19,face)*ss(.02,.12,dir.y)*
+    clamp(cloudPass)*(frame?1:(1-rain)**2*(1-ss(.68,.98,cov)))*apertureOpen(w));
 }
 // Ray from local receiver toward a window plane. No hit when light is on the
 // back of the wall or the receiver is behind its plane (including exterior).
@@ -197,12 +198,12 @@ export function createApertureLighting(T,{origin=[0,0,0],windows=[],bounds=[-10,
     update(env,t=0,cloudPassArray){
       dir=solarDirectionInRoom(env,yaw);
       uniforms.uRoomSun.value.set(dir.x,dir.y,dir.z);
-      const cov=clamp(env?.cloud?.coverage??0),rain=clamp(env?.wx?.rain??0),day=ss(-.10,.28,dir.y);
+      const cov=clamp(env?.cloud?.coverage??0),rain=clamp(env?.wx?.rain??0),day=env?.worldLight?.ready?env.worldLight.skyDay:ss(-.10,.28,dir.y);
       diffuse=(.11+.66*day)*(env?.wx?.name==='black'?.25:1)*(.85+.15*cov);
       // Warm but not orange-painted noon highlights; sunrise/sunset inherit
       // the solar spectrum produced by the shared day/night environment.
-      const warm=1-ss(.08,.55,dir.y),c=env?.sun?.color??[1,.95,.83];
-      sunColor=[clamp(.95+.15*c[0],0,1.1),.83-.19*warm,.58-.22*warm];
+      const warm=1-ss(.08,.55,dir.y),c=(env?.worldLight?.ready?env.worldLight.key.color:env?.sun?.color)??[1,.95,.83];
+      sunColor=env?.worldLight?.ready&&env.worldLight.key.body==='moon'?[...c]:[clamp(.95+.15*c[0],0,1.1),.83-.19*warm,.58-.22*warm];
       skyColor=env?.sky?.horizon??[.80,.86,.93];
       uniforms.uRoomSunColor.value.setRGB(...sunColor);
       uniforms.uRoomSkyColor.value.setRGB(...skyColor);

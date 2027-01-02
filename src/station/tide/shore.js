@@ -54,13 +54,13 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
 
   reset(){hunt.reset()},
   setVisible(v){group.visible=v},
-  update(t,cam,weather,tod,fog,P,dt,evade,shadows=true){
+  update(t,cam,weather,tod,fog,P,dt,evade,shadows=true,reducedMotion=false,worldLight=null){
    syncSkyUniforms(u,tod,weather,t,fog)
    hunt.update(P,dt,evade)
    const {mode,weight}=skyState
    u.uWrong.value.set(mode,weight,skyState.t,skyState.reduced?1:0)
    motion.update(weather,t)
-   syncShoreLight(uniforms,tod,weather,cam,L,shadows)
+   syncShoreLight(uniforms,tod,weather,cam,L,shadows,worldLight)
    const warm=mode===8?1.1:mode===6?-.35:mode>=4?.86:mode===1?.16:0
    const c=warm*weight,shade=uniforms.shade.value
    shade.setRGB(shade.r*(1+.29*c),shade.g*(1-.31*c),shade.b*(1-.43*c))

@@ -131,14 +131,14 @@ export function buildShip({T,sc,IM,id,api,makeCanvas,atlas,fitted,marine}){
   fog:!outdoor?0x101820:0x6f868a,fogD:.009,amb:[.95,.94,.94],air,
   surfaceAt:()=>inside?'board':'metal',elev:()=>0,waterAt:()=>null,
   setVisible(v){group.visible=v},
-  update(t,cam,weather,tod,fog,P,dt,evade,shadows=true,reducedMotion=false){
+  update(t,cam,weather,tod,fog,P,dt,evade,shadows=true,reducedMotion=false,worldLight=null){
    focus.set(P.x-O,P.z-O);hatch?.update(P.x-O,P.z-O)
    bridgeLight?.update(ENV,t)
    const cover=shelteredAt(P.x,P.z);Object.assign(air,cover?{shelter:1,hiss:0,patter:0,roar:.1,wind:0}:{shelter:0,hiss:1,patter:1,roar:1.3,wind:1})
    if(wallView){const c=cam.position??cam;wallView.set({x:c.x-O,z:c.z-O},{x:P.x-O,z:P.z-O},1)}
    if(!sea){fans.update(t,paint.color,reducedMotion);return}
    syncSkyUniforms(sky,tod,weather,t,fog);sea.motion.update(weather,t)
-   syncShoreLight(sea.uniforms,tod,weather,cam,L,shadows)
+   syncShoreLight(sea.uniforms,tod,weather,cam,L,shadows,worldLight)
    if(!cover){paint.color.copy(sea.uniforms.shade.value);artPaint?.color.copy(sea.uniforms.shade.value);marinePaint?.color.copy(sea.uniforms.shade.value)}else{paint.color.setRGB(.98,.91,.88);artPaint?.color.setRGB(.98,.91,.88);marinePaint?.color.setRGB(.98,.91,.88)}
    fans.update(t,paint.color,reducedMotion);lowerFans?.update(t,sea.uniforms.shade.value,reducedMotion)
   }}

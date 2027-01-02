@@ -61,7 +61,8 @@ test('native reef samples true world position without double-transforming visibl
  const reef=readFileSync(new URL('../src/station/drift/reef_native.js',import.meta.url),'utf8');
  assert.match(reef,/vec4 w=vec4\(p,1\.\);\s*vLocal=\(modelMatrix\*w\)\.xyz-uReefOrigin/);
  assert.match(reef,/gl_Position=projectionMatrix\*modelViewMatrix\*w/);
- assert.match(reef,/rotateDomeDir\(body\?\?\[\.54,\.75,\.3\],Math.PI/);
+ assert.match(reef,/readWorldLight\(tod,weather,\{worldLight,skyYaw:0\}\)/);
+ assert.match(reef,/U.uBody.value.set\(body.x,body.y,body.z\)/);
  assert.doesNotMatch(reef,/function makeGate\(/);
  assert.match(reef,/const face=\[0,0,4,6,7,2,4,6\]/,'pier uses an actual oblique isometric view');
 });

@@ -22,7 +22,7 @@ uniform vec2 fieldOrigin;
 ${SURFACE_OCCLUSION_GLSL}
 ${WORLD_IRRADIANCE_GLSL}
 ${MEADOW_CANOPY_GLSL}
-uniform float fieldDay,fieldDirect,fieldWarm,fieldFlash;
+uniform float fieldDay,fieldDirect,fieldWarm,fieldFlash,fieldMoon;
 vec3 rootNormal(vec2 xz){
  vec2 uv=(xz-vec2(63.,5.))/vec2(64.,40.);
  vec2 g=texture2D(fieldSlope,uv).rg*2.-1.;
@@ -37,7 +37,7 @@ float fieldVisibility(vec3 localPoint){
 }
 float fieldReceiver(){return step(.025,fieldDirect)*step(.005,uSurfaceShadow);}
 vec3 fieldLightWithTransmission(vec3 normal,vec3 localPoint,float transmission){
- return worldIrradiance(normal,fieldSun,fieldDay,fieldDirect,fieldWarm,fieldVisibility(localPoint),transmission,fieldFlash);
+ return worldIrradiance(normal,fieldSun,fieldDay,fieldDirect,fieldWarm,fieldVisibility(localPoint),transmission,fieldFlash,fieldMoon);
 }
 vec3 fieldLight(vec3 normal,vec3 localPoint){
  return fieldLightWithTransmission(normal,localPoint,0.);

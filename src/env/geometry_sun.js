@@ -65,12 +65,12 @@ vec3 geometrySun(vec3 c,vec2 screen,float cloudSun,float nativeReceiver){
   float diffuseLum=dot(c,vec3(.24,.67,.09));
   float highlightRoom=1.-smoothstep(.64,.96,diffuseLum);
   float own=clamp(nativeReceiver,0.,1.);
-  float surfaceEnergy=s*mix(.72,.14,own)*highlightRoom;
+  float surfaceEnergy=s*.72*(1.-own)*highlightRoom;
   vec3 response=worldIrradiance(.92,1.-surface,surfaceEnergy,uTwil);
   // The object-depth pass already casts the shadow. This receiver operation
   // adds the sun-facing contribution and a small warm bounced light pool.
   c*=max(vec3(.97),response);
-  float pool=(1.-surface)*s*(.033+.072*spot)*highlightRoom;
+  float pool=(1.-surface)*s*(.033+.072*spot)*highlightRoom*(1.-own);
   c+=honey*pool*smoothstep(.015,.15,diffuseLum);
   // Integrate direct light along the part of the view ray in front of the
   // first opaque surface. Adjacent shadow columns make a beam visible.

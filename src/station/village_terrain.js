@@ -361,6 +361,7 @@ export function buildVillageTerrain({
     uMeadowSolar: { value: new T.Vector3(1,.15,0) },
     uMeadowDirect: { value: 0 },
     uMeadowWarm: { value: 0 },
+    uMeadowMoon: { value: 0 },
     uMeadowAirRange:{value:new T.Vector2(MEADOW_LOOK.fogStart,MEADOW_LOOK.fogEnd)},uMeadowAirColor:{value:new T.Color(MEADOW_LOOK.fogColor)},
     dayLightDir: { value: new T.Vector2(0.5, 0.5) },
     uDayContact: { value: contact.texture },
@@ -409,7 +410,7 @@ export function buildVillageTerrain({
     ...surfaceOcclusionUniforms(T,surfaceShadowUniforms),fieldOrigin:{value:new T.Vector2(O,O)},
     fieldSlope:{value:meadowSlopeTexture(T,villageElevationLocal)},fieldTurf:u.uMeadowGrassMap,
     uMeadowCanopy:{value:u.uMeadowGrassMap.value},uMeadowCanopyActive:{value:0},
-    fieldSun:u.uMeadowSolar,fieldDay:u.day,fieldWarm:u.uMeadowWarm,
+    fieldSun:u.uMeadowSolar,fieldDay:u.day,fieldWarm:u.uMeadowWarm,fieldMoon:u.uMeadowMoon,
     fieldDirect:u.uMeadowDirect,fieldFlash:u.flash
   };
   Object.assign(u,fieldUniforms);
@@ -1338,17 +1339,17 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
  }
  else leafNormal=normalize(leafNormal+vec3(0.,.46*smoothstep(.45,.9,vPlantTip),0.));
  float visibility=fieldVisibility(vLeafPoint);
- vec3 energy=worldIrradiance(leafNormal,fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,mix(.45,.60,uGrassStrip),fieldFlash);
+ vec3 energy=worldIrradiance(leafNormal,fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,mix(.45,.60,uGrassStrip),fieldFlash,fieldMoon);
  if(uGrassStrip>.5){
    // Average four opposing blade headings around the actual local terrain
    // normal once a tuft is too small to resolve. This preserves sunlight
    // direction, slope response and world shadow, with no extra depth taps.
    vec3 n=normalize(vTuftNormal);
    vec3 t=normalize(cross(n,vec3(0.,0.,1.))),b=normalize(cross(t,n));
-   vec3 average=(worldIrradiance(normalize(n+t*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash)+
-      worldIrradiance(normalize(n-t*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash)+
-      worldIrradiance(normalize(n+b*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash)+
-      worldIrradiance(normalize(n-b*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash))*.25;
+   vec3 average=(worldIrradiance(normalize(n+t*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash,fieldMoon)+
+      worldIrradiance(normalize(n-t*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash,fieldMoon)+
+      worldIrradiance(normalize(n+b*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash,fieldMoon)+
+      worldIrradiance(normalize(n-b*.75),fieldSun,fieldDay,fieldDirect,fieldWarm,visibility,.60,fieldFlash,fieldMoon))*.25;
    energy=mix(energy,average,smoothstep(6.,27.,vPlantDepth));
  }
  vec3 lit=paint*energy;
@@ -2024,7 +2025,7 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
     const w = W || {};
     const sunshine=sampleMeadowPlantLight(tod,w,lighting??{});
     fieldUniforms.uMeadowCanopyActive.value=lighting?.shadows===false?0:1;
-    u.uMeadowSolar.value.set(...sunshine.dir);u.uMeadowDirect.value=sunshine.direct;u.uMeadowWarm.value=sunshine.warmth;u.uMeadowNightGlow.value=sunshine.nightGlow;
+    u.uMeadowSolar.value.set(...sunshine.dir);u.uMeadowDirect.value=sunshine.direct;u.uMeadowWarm.value=sunshine.warmth;u.uMeadowMoon.value=sunshine.moon;u.uMeadowNightGlow.value=sunshine.nightGlow;
     plantShadows.update(sunshine);
     landscape.update(t,W,tod,lighting,fogColor);
     // Preserve other isometric compositing, but make real topography occlude
@@ -2048,7 +2049,7 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
     u.time.value = t;
     u.wet.value = clamp01(w.wet ?? 0);
     u.rain.value = clamp01(w.rain ?? 0);
-    u.day.value = (tod?.daylight ?? 0.75) * (1 - 0.33 * (w.cloud ?? 0));
+    u.day.value = sunshine.day;
     u.flash.value = w.flash ?? 0;
     u.dayRaw.value = tod?.daylight ?? 0.75;
     u.dayTwil.value = tod?.twilight ?? 0;
@@ -2075,7 +2076,7 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
       : tod?.lightDir;
     if (dir) u.dayLightDir.value.set(dir.x, dir.z).normalize();
 
-    const keyDir = tod?.lightDir;
+    const keyDir = lighting?.worldLight?.key?.dir ?? tod?.lightDir;
     const cast = canopyLightState(tod, keyDir, w, lighting);
     u.uCanopyWeight.value = cast.weight;
     if (keyDir && canopy) canopy.update(keyDir, t, cast.weight);

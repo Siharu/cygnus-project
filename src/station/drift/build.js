@@ -104,9 +104,9 @@ export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas,qualityTier=
   elev:(x,z)=>L.elevation?.(x-O,z-O)??0,surfaceAt:(x,z)=>!isle&&Math.abs(z-O)<2?'asphalt':L.road(x-O,z-O)<2?'earth':isle&&L.elevation(x-O,z-O)>.2?'rock':'grass',
   waterAt:(x,z)=>surface(L,x-O,z-O).edge>.41?-.33:null,
   setVisible(v){group.visible=v},
-  update(t,cam,weather,tod,fog,P,dt,evade,shadows=true){
+  update(t,cam,weather,tod,fog,P,dt,evade,shadows=true,reducedMotion=false,worldLight=null){
    syncSkyUniforms(sky,tod,weather,t,fog);motion.update(weather,t)
-   syncShoreLight(uniforms,tod,weather,cam,L,shadows)
+   syncShoreLight(uniforms,tod,weather,cam,L,shadows,worldLight)
    const shade=uniforms.shade.value
    sprites(t,P,shade,weather)
    if(isle){

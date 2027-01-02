@@ -1,17 +1,15 @@
 // Grounded instanced foliage lighting; shares the same solar vector and
 // weather state as the native scene, never a painted screen-side shadow.
+import {readWorldLight,directionArray} from '../env/world_lighting.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
-const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 export function sampleMeadowPlantLight(tod={},w={},lighting={}){
- const d=tod.sunDir??[1,0,0],x=d.x??d[0]??1,y=d.y??d[1]??0,z=d.z??d[2]??0,mag=Math.hypot(x,y,z)||1;
- const dir=[x/mag,y/mag,z/mag], sunY=dir[1];
- const cloud=clamp(w.cloud??0),rain=clamp(w.rain??0),black=clamp(w.black??0);
- const direct=smooth(-.01,.14,sunY)*(1-cloud*.82)*(1-rain*.90)*(1-black)*(lighting.specialSky?0:1);
- const warmth=(1-smooth(.10,.46,sunY))*direct;
- // Emission ramps up naturally after dusk and fades at dawn; black
- // rain and the special sky suppress the benign bioluminescence.
- const nightGlow=(1-smooth(-.21,-.065,sunY))*(1-black)*(lighting.specialSky?0:1);
- return {dir,direct,warmth,nightGlow,shadow:lighting.shadows===false?0:direct,day:clamp(tod.daylight??0),stretch:clamp(Math.sqrt(dir[0]**2+dir[2]**2)/Math.max(.12,sunY),.4,4.2)};
+ const frame=readWorldLight(tod,w,lighting),key=frame.key,dir=directionArray(key);
+ // Special sky may explicitly suppress the ordinary source; the event-owned
+ // world frame remains the authority when supplied by the live scene.
+ const suppressed=lighting.specialSky&&!lighting.worldLight;
+ const direct=suppressed?0:key.direct;
+ return {dir,direct,warmth:key.warmth,moon:key.body==='moon'?1:0,nightGlow:lighting.specialSky?0:frame.nightGlow,
+   shadow:lighting.shadows===false?0:direct,day:frame.skyDay,stretch:clamp(Math.hypot(dir[0],dir[2])/Math.max(.12,dir[1]),.4,4.2)};
 }
 export function buildMeadowPlantShadows({T,group,sites,elevLocal,bloom}){
  const selected=sites.filter(s=>(s.planting==='meadow_horizon'&&s.x<158)||['wildflower_meadow','meadow_recovery'].some(k=>s.planting.includes(k))||/^wildflower_/.test(s.planting));

@@ -574,8 +574,8 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
     u.uDropRain.value = W.rain || 0;
       u.uDull.value = Math.min(1, Math.max(0, (W.cloud - .55) * 1.8, W.rain));
       if (tod) {
-        tod.dirForYaw(tod.lightDir, SKY_YAW, u.uLightW.value);
-        u.uShStr.value = tod.shadowStrength * (1 - u.uDull.value * .75);
+        if(options?.worldLight?.ready){const d=options.worldLight.key.dir;u.uLightW.value.set(d.x,d.y,d.z);}else tod.dirForYaw(tod.lightDir, SKY_YAW, u.uLightW.value);
+        u.uShStr.value = options?.worldLight?.ready?options.worldLight.key.shadowStrength*Math.sqrt(Math.max(0,options.worldLight.key.direct)):tod.shadowStrength * (1 - u.uDull.value * .75);
         const sun=(!options?.specialSky&&tod.activeBody==='sun')?canopySunWeight(tod.sunDir.y,W.cloud,W.rain,W.black):0;
         u.uNaturalDay.value=sun;
         const cast=canopyLightState(tod,u.uLightW.value,W,options);

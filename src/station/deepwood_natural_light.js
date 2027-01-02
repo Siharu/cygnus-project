@@ -2,7 +2,7 @@
 // time-of-day grade. Sky irradiance and the moving solar/lunar direct terms
 // illuminate the real surface normal and canopy silhouettes attenuate only
 // their direct rays. No postprocessing or edits to the global game palette.
-import {rotateDomeDir} from './day_night.js';
+import {readWorldLight,directionArray} from '../env/world_lighting.js';
 import {forestHumidity} from './environment_depth.js';
 
 const clamp01=x=>Math.max(0,Math.min(1,x));
@@ -17,40 +17,27 @@ function tint(rgb,amount){
 }
 function asArray(v,fallback){if(!v)return fallback;return v.x===undefined?v:[v.x,v.y,v.z];}
 function scaled(v,amount){return v.map(x=>x*amount);}
-export function deepwoodIrradiance(tod={},wx={},skyU=null,{skyYaw=Math.PI}={}){
-  // Dome uniforms are synchronized before this call; using them also respects
-  // celestial events. They are expressed in the canonical sky coordinate frame.
-  const sun=asArray(skyU?.uSun?.value,asArray(tod.sunDir,[0,.68,1]));
-  const moon=asArray(skyU?.uMoonDir?.value,asArray(tod.moonDir,[0,-.2,1]));
-  const phase=skyU?.uMoonPhase?.value??tod.moonPhase??.5;
-  const moonDisc=.5*(1-Math.cos(phase*Math.PI*2));
-  const day=clamp01(tod.daylight??smooth(-.04,.28,sun[1]));
-  const twil=clamp01(tod.twilight??0);
-  const moonBounce=moonDisc*smooth(-.02,.10,moon[1]);
+export function deepwoodIrradiance(tod={},wx={},skyU=null,{skyYaw=Math.PI,worldLight=null}={}){
+  // Runtime consumes ENV's already-rotated and attenuated source frame.
+  // Standalone previews can pass canonical dome data through the same owner.
+  const localClock={...tod,sunDir:skyU?.uSun?.value??tod.sunDir,moonDir:skyU?.uMoonDir?.value??tod.moonDir,moonPhase:skyU?.uMoonPhase?.value??tod.moonPhase};
+  if(skyU?.uMoonPhase&&!worldLight)delete localClock.moonIllum;
+  const frame=readWorldLight(localClock,{...wx,cloud:skyU?.uCloud?.value??wx.cloud},{skyYaw,worldLight});
+  const day=frame.day,twil=frame.twilight,cloud=frame.cloud,rain=frame.rain,black=frame.black;
+  const moonBounce=frame.moon.illum*smooth(0,.09,frame.moon.dir.y);
+  // Deepwood's authored albedo is calibrated to its original color scale.
+  // Only the direct source powers are shared; diffuse/art calibration stays local.
   const daylightSky=day+.14*twil*(1-day);
-  const cloud=clamp01(skyU?.uCloud?.value??wx.cloud??0);
-  const rain=clamp01(wx.rain??0);
-  const black=clamp01(wx.black??0);
-  // Clouds scatter direct sunlight into diffuse light; overcast skies do
-  // not remove all daylight. Rain darkens both, black-rain is much denser.
-  const over=smooth(.24,.95,cloud);
-  const storm=1-.26*rain-.54*black;
-  const solarUp=smooth(0,.17,sun[1]);
-  const lunarUp=smooth(0,.09,moon[1]);
-  const ambientI=mix(.085+.085*moonBounce,1.32,daylightSky)
-    *(1-.12*over)*storm;
-  const sunI=1.18*solarUp*(1-.84*over)*(1-.72*rain)*(1-.85*black);
-  const moonI=.37*moonDisc*lunarUp*(1-day)*(1-.85*over)*(1-.7*rain)*(1-.90*black);
-  // The sky and direct-light chromaticity are derived from the existing TOD
-  // physical-mood colors. Reduce their saturation to preserve painted texture.
+  const ambientI=mix(.085+.085*moonBounce,1.32,daylightSky)*(1-.12*smooth(.24,.95,cloud))*(1-.26*rain-.54*black);
+  const sunI=1.18*frame.sun.direct;
+  const moonI=frame.moon.intensity;
   const ambientHex=tod.skyHex??(day>.5?0xd4e6f8:0x5478a0);
   const skyTint=tint(rgbHex(ambientHex),mix(.62,.21,day));
-  const sunTint=tint(rgbHex(tod.sunHex??0xfaf0dc),mix(.22,.48,twil));
-  const lunarTint=tint(rgbHex(0x86a6d0),.66);
-  return {sun:rotateDomeDir(sun,skyYaw),moon:rotateDomeDir(moon,skyYaw),
-    ambient:scaled(skyTint,ambientI),solar:scaled(sunTint,sunI),
-    lunar:scaled(lunarTint,moonI),flash:clamp01(wx.flash??skyU?.uFlash?.value??0),
-    ambientI,sunI,moonI};
+  const sunTint=tint(frame.sun.color.map(linear),mix(.22,.48,twil));
+  const lunarTint=tint(frame.moon.color.map(linear),.66);
+  return {sun:directionArray(frame.sun),moon:directionArray(frame.moon),
+    ambient:scaled(skyTint,ambientI),solar:scaled(sunTint,sunI),lunar:scaled(lunarTint,moonI),
+    flash:frame.flash,ambientI,sunI,moonI};
 }
 
 export function createDeepwoodNaturalLighting(T,{skyU=null,canopy=null,shadeWeight=null,origin=[0,0],skyYaw=Math.PI,correctModelNormals=false}={}){
@@ -164,7 +151,7 @@ vec2 dwnForestCover(vec2 p){
     return mat;
   }
   function update(tod,W,t,opts={}){
-    const I=deepwoodIrradiance(tod,W,skyU,{skyYaw});
+    const I=deepwoodIrradiance(tod,W,skyU,{skyYaw,worldLight:opts.worldLight});
     uniforms.uDWNLDiffuseSky.value.fromArray(I.ambient);
     uniforms.uDWNLSun.value.fromArray(I.sun).normalize();
     uniforms.uDWNLMoon.value.fromArray(I.moon).normalize();

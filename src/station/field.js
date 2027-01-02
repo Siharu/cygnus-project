@@ -288,24 +288,24 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       pos.set(OX + x, 7.6, OZ + z + 12.5); tgt.set(OX + x, tall > 1.5 ? 2.6 : 3.6, OZ + z - 28); return 0;
     },
     air: { shelter: 1, hiss: .6, patter: 1.45, roar: .75, wind: 1.15, splash: [OX - 40, OZ - 100, OX + 40, OZ + 50] },
-    update(t, cam, fog, W, P, tod = null, shadows=true) {
+    update(t, cam, fog, W, P, tod = null, shadows=true,worldLight=null) {
       const { rain, flash } = W, wind = windUniforms.uSwayW.value, dry = 1 - .12 * W.wet;
       const day = tod ? tod.daylight : 0, twil = tod ? tod.twilight : 0;
       const amb = [W.amb[0] * dry * (1 + day * .55 + twil * .28), W.amb[1] * dry * (1 + day * .55 + twil * .18), W.amb[2] * dry * (1 + day * .42 + twil * .20)];
       wx.update(W, 1, 0, 0, false, tod);
-      if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.6, -0.54);
+      if(worldLight?.ready){const d=worldLight.key.dir;_lightW.set(d.x,d.y,d.z);}else if (tod) tod.dirForYaw(tod.lightDir, SKY_YAW, _lightW); else _lightW.set(-0.5, 0.6, -0.54);
       if (ren&&shadows) moonS.update(ren, _lightW, t);
-      const wxSh = Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
+      const wxSh = worldLight?.ready?Math.sqrt(Math.max(0,worldLight.key.direct)):Math.max(0, 1 - Math.max(rain * .85, Math.max(0, W.cloud - .35) * .85, W.black || 0));
       const film = wx.uniforms.uWaterState.value[0];
       const sheen = film * day * wxSh * (.34 + .66 * Math.max(0, -_lightW.z));
       dew.value.set(.88*sheen,.97*sheen,sheen*(1-.5*twil));
-      moonS.uniforms.uMoon.value = shadows ? (tod ? tod.shadowStrength : 1) * wxSh : 0;
+      moonS.uniforms.uMoon.value = shadows ? (worldLight?.key?.shadowStrength??tod?.shadowStrength??1) * wxSh : 0;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);
       rooted?.update(cam,amb);
       for (const m of meshes) m.material.color.setRGB(amb[0], amb[1], amb[2]);
       {
-        if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);
+        if(worldLight?.ready){const d=worldLight.moon.dir;_moonW.set(d.x,d.y,d.z);}else if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);
         const hVis = rain < .6 && W.cloud < .45 && _moonW.y > .01 && (tod ? tod.moonBounce : 1) > .04 && (day + twil * .6) < .55;
         const hScale = tod ? tod.moonBounce * (1 - W.black * .9) : 1;
         for (let i = 0; i < halo.length; i++) {

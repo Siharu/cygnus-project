@@ -1,4 +1,4 @@
-import {rotateDomeDir} from '../day_night.js'
+import {readWorldLight} from '../../env/world_lighting.js'
 
 // Both isometric shores share the same world orientation. No camera-dependent
 // UVs for scenery, so a step or a camera shake cannot drag a tree across water.
@@ -12,18 +12,20 @@ export function shoreUniforms(T){
   uViewXZ:{value:new T.Vector2()},uLightPath:{value:new T.Vector2()}
  }
 }
-export function syncShoreLight(u,tod,weather,cam,L,shadows=true){
+export function syncShoreLight(u,tod,weather,cam,L,shadows=true,worldLight=null){
  const d=tod?.daylight??.65,tw=tod?.twilight??0
- u.uSunActive.value=tod?.activeBody==='moon'?0:1
- rotateDomeDir(tod?.sunDir||[.4,.45,.8],shoreYaw,u.uSunWorld.value)
- rotateDomeDir(tod?.moonDir||[0,-1,0],shoreYaw,u.uMoonWorld.value)
- u.uMoonPower.value=tod?.moonBounce??0
+ const frame=readWorldLight(tod,weather,{skyYaw:shoreYaw,worldLight});
+ const solar=frame.sun.dir,lunar=frame.moon.dir;
+ u.uSunActive.value=frame.key.body==='moon'?0:1
+ u.uSunWorld.value.set(solar.x,solar.y,solar.z)
+ u.uMoonWorld.value.set(lunar.x,lunar.y,lunar.z)
+ u.uMoonPower.value=clamp(frame.moon.intensity/.37)
  u.uLamps.value=clamp(tod?.lampFactor??1-d)
  u.uViewXZ.value.set(cam.x-L.O-22,cam.z-L.O-22)
- const body=tod?.activeBody==='moon'?u.uMoonWorld.value:u.uSunWorld.value
+ const body=frame.key.dir
  const len=Math.min(3.5,tod?.shadowLenMul??1)
  u.uLightPath.value.set(-body.x,-body.z).normalize().multiplyScalar(.90*len)
- u.uCastStrength.value=shadows?clamp(tod?.shadowStrength??0)*(.37+.13*d):0
+ u.uCastStrength.value=shadows?frame.key.shadowStrength*Math.sqrt(clamp(frame.key.direct))*(.37+.13*d):0
  u.uSoft.value=tod?.shadowSoftness??0
  const a=tod?.mapLook?.(L.id,weather,L.look)?.amb||[.62+.54*d,.69+.45*d,.82+.32*d]
  const v=1-.23*(weather?.cloud||0)-.17*(weather?.rain||0)-.42*(weather?.black||0)

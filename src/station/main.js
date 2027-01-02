@@ -279,7 +279,7 @@ c*=1.-cloudShade;cloudSun=1.-clamp(cloudShade.r*1.5,0.,1.);}
 // silhouette occlusion, but avoid dividing away the same direct light twice.
 // Only surfaces which encoded their own direct-light receiver skip a
 // duplicate fixed cast. Moving shadows and legacy artwork still receive it.
-float nativeReceiver=uSceneDirectLight*float(abs(texture2D(t,uv).a-.125)<.035);
+float nativeReceiver=float(abs(texture2D(t,uv).a-.125)<.035);
 c*=1.-vec3(1.,.91,.78)*objectShade(uv,warm,lu0,nativeReceiver);
 c=groundedEnvironment(c,uv);
 // The scene-owned light path keeps true depth-aware shadows without
@@ -290,11 +290,8 @@ c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.90,.98,1.08),dark*.18*(1.-litP));
 // Subtle edge framing (never crushes lamps or corners to black)
 float vig=mix(.74,.86,uDay);
 c*=vig+(1.-vig)*(1.-smoothstep(.42,1.08,length(u-.5)*1.15));
-// the sun is somewhere: the half of the frame that faces it is lit and warm, the half turned away is shaded and cool (uSun = side, strength, warmth)
-float sd=(u.x*2.-1.)*uSun.x;
-c*=1.+uSun.y*.34*sd;
-c+=vec3(.070,.034,-.012)*uSun.z*uSun.y*smoothstep(-.15,1.,sd);
-c*=mix(vec3(1.),vec3(.90,.95,1.08),uSun.y*smoothstep(0.,1.,-sd));
+// Directional sunlight belongs to source material normals and world-space
+// visibility, not the left/right half of the screen.
 // Native direct-light materials have physical visibility, so do not also
 // grade the left/right screen halves as if the sun were a display filter.
 c=mix(c,beforeLegacyFrame,max(uNaturalDay,uSceneDirectLight));
@@ -1561,7 +1558,7 @@ function updateDrifterLight(){
   const beam=lampSpec(LAMP);pL.distance=beam.radius;pL.intensity=beam.radius && !(MAP===2 && disrupted(ENEMIES.blackout,P)) ?(.85-.45*d)*tone*(LAMP.mode==='high'?1.45:1):0;
   const localShade=Math.min(LGT?.shade??1,1-.46*coverAt(MAP,P.x,P.z,chest));
   const cast=lightAtActor(d,localShade,WX?.rain??0,tw,nearL,nearL?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35]);
-  outdoorActorState=actorLightState(TOD,WX,{blocked:1-localShade,specialSky:ENV.events.length>0,lamp:nearL,lampRGB:nearL?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35]});
+  outdoorActorState=actorLightState(TOD,WX,{worldLight:ENV.worldLight,blocked:setCfg.qShadows&&ENV.quality.tier>0?0:coverAt(MAP,P.x,P.z,chest),specialSky:ENV.events.length>0,lamp:nearL,lampRGB:nearL?[lr/nearL,lg/nearL,lb/nearL]:[1,.65,.35]});
   pmat.color.setRGB(...cast.map(v=>tone*v));
   pmat.emissiveMap=pmat.map;
   pmat.emissive.setHex(MAP==1?0x1f241b:d>.6?0x2b2924:0x221d18);
@@ -2288,15 +2285,15 @@ function anim(dt,t){
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  relayPower?.update({visible:MAP===0&&outd,dt:simDt,env:ENV,wet:WX.wet,reduced:calm||!setCfg.fxSway||baseMotion.matches||document.hidden});
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd&&!shipCovered,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});if(MAP==10&&VILLAGE&&IN<0)VILLAGE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,meadowVista:view>0,playerPos:P});
- if(MAP===SECRET_MAP&&SECRET_AREA&&outd)SECRET_AREA.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,sway:!calm&&setCfg.fxSway,player:P,dt,camera:cam,storm:ENV.wx.storm,climate:moisture.state(SECRET_MAP)?.climate});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD,ENV.worldLight);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows,ENV.worldLight);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows,ENV.worldLight);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,worldLight:ENV.worldLight});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});if(MAP==10&&VILLAGE&&IN<0)VILLAGE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,meadowVista:view>0,playerPos:P,worldLight:ENV.worldLight});
+ if(MAP===SECRET_MAP&&SECRET_AREA&&outd)SECRET_AREA.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,sway:!calm&&setCfg.fxSway,player:P,dt,camera:cam,storm:ENV.wx.storm,climate:moisture.state(SECRET_MAP)?.climate,worldLight:ENV.worldLight});
  tideSound.listen(outd&&!busy?MAP:0,!!Zw?.hunt?.active);
  if(MAP===BACKROOM_MAP&&outd)Zw.update(t,cam.position,P,calm||!setCfg.fxSway||baseMotion.matches);
  if(isCoast(MAP)&&outd)Zw.update(t,cam.position,WX,TOD,sc.fog.color,P,
    busy||open||G.open||CINE||isFainted()||document.hidden?0:simDt,
-   Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock),setCfg.qShadows,calm||!setCfg.fxSway||baseMotion.matches);
+   Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock),setCfg.qShadows,calm||!setCfg.fxSway||baseMotion.matches,ENV.worldLight);
  updateReefControl();
- if(MAP===8&&DEEPWOOD&&outd)DEEPWOOD.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,sway:!calm&&setCfg.fxSway,player:P,pals:livePals,dt,story:G?.story.S,camera:cam,storm:ENV.wx.storm,climate:moisture.state(8)?.climate});
+ if(MAP===8&&DEEPWOOD&&outd)DEEPWOOD.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0,sway:!calm&&setCfg.fxSway,player:P,pals:livePals,dt,story:G?.story.S,camera:cam,storm:ENV.wx.storm,climate:moisture.state(8)?.climate,worldLight:ENV.worldLight});
  GRASS.update(t,MAP==0&&IN<0,P,effWind,(look.amb[0]/AMB0[0])*WX.amb[0]*(1-.08*WX.wet),(look.amb[1]/AMB0[1])*WX.amb[1]*(1-.08*WX.wet),(look.amb[2]/AMB0[2])*WX.amb[2]*(1-.08*WX.wet),ENV.wind.dirx,ENV.wind.dirz);
  // signal bursts + proximity to the mast
  const dm=IN>=0?6:dsq(P.x-bs.x,P.z-bs.z);let base=MAP==2&&IN<0?CITY.wrong(P):.1*sm(16,5,dm);burstT-=dt;if(burstT<0){burstU=.5;burstT=22+Math.random()*30}burstU=Math.max(0,burstU-dt);
@@ -2469,7 +2466,7 @@ function anim(dt,t){
  if(artActor&&!artRoom){ // native painted light for low shots and the fixed-angle duel, preserving the sprite's own colour and silhouette
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul);if(MAP===BACKROOM_MAP)cmat.emissive.setRGB(.85,.79,.62)}
- if(outd&&!shipCovered&&MAP!==BACKROOM_MAP&&MAP!==26&&!CINE&&!secretCombatScene()&&!ENV.events.length&&outdoorActorState){outdoorActorLight.update(outdoorActorState,pmat.map,MAP===10?zone(MAP)?.ground?.material?.uniforms:null);ps.material=outdoorActorLight.material;}
+ if(outd&&!shipCovered&&MAP!==BACKROOM_MAP&&MAP!==26&&!CINE&&!secretCombatScene()&&outdoorActorState){outdoorActorLight.update(outdoorActorState,pmat.map,MAP===10?zone(MAP)?.ground?.material?.uniforms:null);ps.material=outdoorActorLight.material;}
  const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const b8geo=b8Meta?b8Geometry(b8Meta,PH,IS):null;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(b8geo?.scaleX??IS*aspRatio,b8geo?.scaleY??IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):shuElev(P.x,P.z);const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+((contactRig||b8geo)?0:shv.dx),(b8geo?.centerY??PH*IS/2)+((contactRig||b8geo)?0:bob+shv.dy)+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8||MAP===10||MAP===SECRET_MAP?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
@@ -2543,7 +2540,7 @@ function anim(dt,t){
    if(tx?.dizziness>0)ps.rotateZ(Math.sin(tx.time*3.2)*.095*tx.dizziness);
  }
  const stumble=staggerLean(P,clock,calm||!setCfg.fxSway);if(stumble){const d=(P.staggerX||0)*Math.cos(camAz)-(P.staggerZ||0)*Math.sin(camAz);ps.rotateZ(-stumble*(d<0?-1:1));}
- LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd:outd&&!shipCovered,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather,surfaceOwned:!!(outd&&view>0&&zone(MAP)?.ground?.material?.userData?.directIrradiance)});
+ LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd:outd&&!shipCovered,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather,surfaceOwned:!!(outd&&zone(MAP)?.ground?.material?.userData?.directIrradiance)});
  if(MAP===BACKROOM_MAP||MAP===REEF_ID){pu.uNativeLighting.value=1;pu.uNaturalDay.value=0;pu.uHighSun.value=0;pu.uSunContrast.value=0;pu.uMoonReach.value=0;pu.uAir.value.set(1,0,0,0);pu.ck.value=0;}
  // Native HD-2D lens belongs to the quiet scenic approach. During the actual
  // duel all depth cues stay sharp so neither combatant nor warnings get blurred.
@@ -2804,7 +2801,7 @@ function anim(dt,t){
  // into covered ship decks through the cutaway camera.
  pu.uGeometrySun.value.set(geometrySunStrength(ENV,WX,{outdoors:outd&&!shipCovered&&setCfg.qShadows,hang,quality:calm?0:setCfg.qWeather}),ENV.quality.tier>=2?1:.5);
  pu.uSceneDirectLight.value=outd&&!shipCovered&&Zw?.ground?.material?.userData?.directIrradiance?1:0;
- LIGHT.updateShafts(dt,t,{env:ENV,outd:outd&&!shipCovered,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir,shaftQuality:calm?0:setCfg.qWeather,geometrySun:pu.uObjectShade.value>0?pu.uGeometrySun.value.x:0,surfaceOwned:!!(outd&&view>0&&Zw?.ground?.material?.userData?.directIrradiance)});
+ LIGHT.updateShafts(dt,t,{env:ENV,outd:outd&&!shipCovered,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir,shaftQuality:calm?0:setCfg.qWeather,geometrySun:pu.uObjectShade.value>0?pu.uGeometrySun.value.x:0,surfaceOwned:!!(outd&&Zw?.ground?.material?.userData?.directIrradiance)});
  updateFireflies(t,dt,MAP,ENV,TOD,P,outd&&!calm&&setCfg.qWeather>0);
  for(const m of MIST){m.s.visible=outd&&!shipCovered&&!view&&setCfg.qWeather>.25;
   if(!m.s.visible)continue;

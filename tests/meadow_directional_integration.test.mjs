@@ -37,6 +37,6 @@ test('Meadow surface, actor and foliage use the same no-floor directional kernel
  assert.match(src('station/meadow_volumetric_flowers.js'),/fieldLightWithTransmission\(n,vPlantPoint/);
  assert.match(src('station/village_terrain.js'),/worldIrradiance\(leafNormal,fieldSun,fieldDay,fieldDirect,fieldWarm,visibility/);
  assert.match(src('station/village_terrain.js'),/meadowRootNormal/);
- assert.match(src('env/actor_surface_light.js'),/worldIrradiance\(normal,actorSun,actorDay,actorSkyPower/);
+ assert.match(src('env/actor_surface_light.js'),/worldIrradiance\(normal,actorSun,actorDay,actorDirect/);
  assert.match(src('station/village_meadow_landscape.js'),/worldIrradiance\(normal,uSun,uDay,uDirect/);
 });
