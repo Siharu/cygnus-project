@@ -235,7 +235,7 @@ rt.depthTexture=new T.DepthTexture(4,4,T.UnsignedInt248Type);rt.depthTexture.for
 rt.texture.userData.sunFlareMask=true;
 const objectShadows=createObjectShadows(T,sc);
 const impact=createImpact(T),strikeRefraction=createStrikeRefraction(T),ghuulRefraction=createGhuulRefraction(T),thinkFx=createThinkThunkFx(T);
-const pu={...thinkFx.uniforms,...impact.uniforms,...strikeRefraction.uniforms,...ghuulRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uGroundingStrength:{value:new T.Vector2()},uGeometrySun:{value:new T.Vector2()},uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},uDepthFocus:{value:new T.Vector4()},uFocusTier:{value:0},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uNativeLighting:{value:0},uNaturalDay:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
+const pu={...thinkFx.uniforms,...impact.uniforms,...strikeRefraction.uniforms,...ghuulRefraction.uniforms,...objectShadows.uniforms,...groundUniforms,uGroundingStrength:{value:new T.Vector2()},uSceneDirectLight:{value:0},uGeometrySun:{value:new T.Vector2()},uReceiverDepth:{value:rt.depthTexture},uHasDepth:{value:!!rt.depthTexture},uDepthFocus:{value:new T.Vector4()},uFocusTier:{value:0},t:{value:rt.texture},px:{value:new T.Vector2(1,1)},time:{value:0},wrong:{value:0},kb:{value:FXK.kb},kg:{value:FXK.kg},kn:{value:FXK.kn},kt:{value:FXK.kt},dark:{value:0},ck:{value:0},uDay:{value:0},uTwil:{value:0},uSun:{value:new T.Vector3()},g0:{value:new T.Vector2()},gx:{value:new T.Vector2()},gy:{value:new T.Vector2()},uPer:{value:0},uIV:{value:new T.Matrix4()},uCP:{value:new T.Vector3()},uCldOff:{value:new T.Vector2()},uCldKey:{value:new T.Vector2()},uCldCov:{value:.1},uCldOct:{value:3},uCldOptics:{value:0},uCldOrigin:{value:new T.Vector2()},uExperimentGrade:{value:0},uNativeLighting:{value:0},uNaturalDay:{value:0},uHighSun:{value:0},uSunContrast:{value:0},uSunFlare:{value:new T.Vector4()},uMoonReach:{value:0},uRoadLights:{value:new Float32Array(36)},uRoadOcclusion:{value:createCityRoadOcclusion(T)},uBeam:{value:new T.Vector4()},uAir:{value:new T.Vector4(0,0,0,0)},uGndY:{value:0}};
 const focusProjection=new T.Vector3();
 pS.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:pu,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`uniform sampler2D t;uniform vec4 uImpact,uStrikeLens,uStrikeArc,uGhuulField,uGhuulAir;uniform vec2 uImpactOrigin;uniform vec2 px;uniform float time,wrong,kb,kg,kn,kt,dark,ck,uDay,uTwil,uPer,uCldCov,uGndY;uniform vec3 uSun,uCP;uniform vec2 g0,gx,gy,uCldOff,uCldKey;uniform mat4 uIV;varying vec2 u;
 ${THINKTHUNK_FX_DECL}
@@ -266,7 +266,9 @@ if(ck>0.){vec2 gp=g0+gx*u.x+gy*u.y;float cf=1.;
 if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=max(.5,uCP.y-uGndY)/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*(1.-smoothstep(55.,185.,k));}else cf=0.;}
 vec3 cloudShade=ck*cloudTransmission(gp,litP,warm,uv,cf);
 c*=1.-cloudShade;cloudSun=1.-clamp(cloudShade.r*1.5,0.,1.);}
-c*=1.-vec3(1.,.91,.78)*objectShade(uv,warm,lu0);
+// Projected cast shade is already present on native ground; keep depth and
+// silhouette occlusion, but avoid dividing away the same direct light twice.
+c*=1.-vec3(1.,.91,.78)*objectShade(uv,warm,lu0)*mix(1.,.56,uSceneDirectLight*clamp(uGeometrySun.x,0.,1.));
 c=groundedEnvironment(c,uv);
 // The scene-owned light path keeps true depth-aware shadows without
 // repeating the legacy display-space color filters or screen-side key.
@@ -281,7 +283,9 @@ float sd=(u.x*2.-1.)*uSun.x;
 c*=1.+uSun.y*.34*sd;
 c+=vec3(.070,.034,-.012)*uSun.z*uSun.y*smoothstep(-.15,1.,sd);
 c*=mix(vec3(1.),vec3(.90,.95,1.08),uSun.y*smoothstep(0.,1.,-sd));
-c=mix(c,beforeLegacyFrame,uNaturalDay);
+// Native direct-light materials have physical visibility, so do not also
+// grade the left/right screen halves as if the sun were a display filter.
+c=mix(c,beforeLegacyFrame,max(uNaturalDay,uSceneDirectLight));
 }
 // Apply optical lamp bloom & halation AFTER weather shading, with soft filmic highlight shoulder
 // Only interiors use screen-space bloom. Outdoor emitters carry their own glow.
@@ -2782,6 +2786,7 @@ function anim(dt,t){
 // The shared shadow atlas uses actual geometry and never admits sunlight
  // into covered ship decks through the cutaway camera.
  pu.uGeometrySun.value.set(geometrySunStrength(ENV,WX,{outdoors:outd&&!shipCovered&&setCfg.qShadows,hang,quality:calm?0:setCfg.qWeather}),ENV.quality.tier>=2?1:.5);
+ pu.uSceneDirectLight.value=outd&&!shipCovered&&Zw?.ground?.material?.userData?.directIrradiance?1:0;
  LIGHT.updateShafts(dt,t,{env:ENV,outd:outd&&!shipCovered,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir,shaftQuality:calm?0:setCfg.qWeather,geometrySun:pu.uObjectShade.value>0?pu.uGeometrySun.value.x:0});
  updateFireflies(t,dt,MAP,ENV,TOD,P,outd&&!calm&&setCfg.qWeather>0);
  for(const m of MIST){m.s.visible=outd&&!shipCovered&&!view&&setCfg.qWeather>.25;

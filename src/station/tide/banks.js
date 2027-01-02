@@ -1,3 +1,4 @@
+import {DIRECT_IRRADIANCE_GLSL} from '../../env/direct_irradiance.js'
 import {shoreUniforms,SHORE_LIGHT_GLSL} from './lighting.js'
 import {terrainTileSource,setTerrainFilters} from '../terrain_pixels.js'
 import {createWaterMotion,WATER_MOTION_GLSL} from '../water_motion.js'
@@ -84,8 +85,8 @@ export function banks(T,group,L,IM,u){
  fragmentShader:`
  varying vec3 vBlend,vTint,at;
  uniform sampler2D grass0,grass1,soil0,soil1,pave0,asphalt0;
- uniform vec3 shade;uniform float uT,uRain;
- ${L.isle?'uniform vec3 uSunWorld,uMoonWorld;uniform float uDay,uMoonPower;':''}
+ uniform vec3 shade,uSunWorld,uMoonWorld;uniform float uT,uRain,uDay,uTwil,uCov,uMoonPower;
+ ${DIRECT_IRRADIANCE_GLSL}
  ${SHORE_LIGHT_GLSL.replace('160.0',(extent||160).toFixed(1))}
  void main(){
   vec2 p=at.xz/7.;
@@ -108,11 +109,21 @@ export function banks(T,group,L,IM,u){
    float slope=dot(norm,skyKey)-max(0.,skyKey.y);
    c*=1.+slope*(.24+.10*uMoonPower)*(1.-.58*uRain)*shelf;`:''}
   float cloud=.91+.09*sin(1.09*p.x+sin(p.y*1.38)+uT*.11);
-  vec3 lit=vTint.x*shade*cloud*(1.-.16*uRain)*(1.-shadeAt(at.xz));
+  // Ground receives the same actual direct/sky energy split as the plates.
+  // The projected silhouette controls visibility; its existing soft kernel
+  // creates a real sunlit paving patch through the arch instead of a tint.
+  float castMask=shadeAt(at.xz);
+  float visibility=1.-.88*clamp(castMask/max(.05,uCastStrength),0.,1.);
+  vec3 groundNormal=normalize(cross(dFdx(at),dFdy(at)));
+  if(groundNormal.y<0.)groundNormal=-groundNormal;
+  float sunPower=directSunPower(uSunWorld.y,uDay,uRain,uCov);
+  float incidence=clamp(dot(groundNormal,normalize(uSunWorld))*mix(1.82,1.18,smoothstep(.12,.50,uSunWorld.y)),0.,1.);
+  vec3 irradiance=worldIrradiance(incidence,visibility,sunPower,uTwil);
+  vec3 lit=vTint.x*shade*cloud*(1.-.16*uRain)*irradiance*mix(1.-castMask,1.,sunPower);
   vec3 pool=vec3(1.90,1.04,.42)*vTint.y*uLamps;
   gl_FragColor=vec4(c*(lit+pool)+pool*.044,1.);
  }`}))
- ground.name='station ground';group.add(ground)
+ ground.name='station ground';ground.material.userData.directIrradiance=true;group.add(ground)
  sea.setAttribute('blend',new T.Float32BufferAttribute(coast,3))
  const water=new T.Mesh(sea,new T.ShaderMaterial({
   uniforms,vertexShader:`

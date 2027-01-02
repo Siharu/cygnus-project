@@ -15,7 +15,7 @@ test('native depth material inherits shared sun/moon/weather uniforms and preser
  assert.equal(sh.uniforms.uSpriteSurfaceRain,U.uRain);
  assert.equal(sh.uniforms.uSpriteSurfaceDepth.value.colorSpace,T.NoColorSpace);
  assert.match(sh.fragmentShader,/diffuseColor.rgb\*=plateIrradiance\(vMapUv\)/);
- assert.match(material.customProgramCacheKey(),/physical-sprite-surface-v1/);
+ assert.match(material.customProgramCacheKey(),/physical-sprite-surface-v2/);
 });
 test('transparent depth neighbors do not invent a surface; normal and height use encoded authored data',()=>{
  assert.match(SPRITE_SURFACE_LIGHT_GLSL,/step\(.5,p.a\)/);

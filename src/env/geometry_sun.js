@@ -1,3 +1,4 @@
+import {DIRECT_IRRADIANCE_GLSL} from './direct_irradiance.js';
 // Shared, world-space sunlight scattering over the existing static shadow atlas.
 // No authored beam props, framebuffer-brightness inference or map identifiers.
 // The atlas includes the actual alpha-cut tree cards and solid architecture.
@@ -21,6 +22,8 @@ export function geometrySunStrength(env,wx,{outdoors=true,hang=false,quality=1}=
 // defines the illuminated air, neighboring shade and its ground footprint.
 export const GEOMETRY_SUN_GLSL=`
 uniform vec2 uGeometrySun; // x direction/weather envelope; y sample quality
+uniform float uSceneDirectLight;
+${DIRECT_IRRADIANCE_GLSL}
 float geoOcclusion(vec3 q){
   if(q.z<=0.||q.z>=1.||any(lessThan(q.xy,vec2(.0)))||any(greaterThan(q.xy,vec2(1.))))return 0.;
   return smoothstep(.0016,.0042,q.z-texture2D(uFixedDepth,q.xy).r);
@@ -56,14 +59,19 @@ vec3 geometrySun(vec3 c,vec2 screen,float cloudSun){
   float spot=(1.-surface)*neighbor;
   float s=strength*fade;
   vec3 honey=mix(vec3(1.,.94,.72),vec3(1.,.79,.49),1.-smoothstep(.20,.57,uTerrainSun.z));
-  // Real direct-versus-diffuse separation on every physical receiver.
-  // The original shadow passes remain responsible for geometry occlusion;
-  // avoid duplicating them by applying a restrained chromatic response.
+  // Legacy receivers still inherit visible key light from the world atlas.
+  // Native materials have already separated direct and ambient energy, so
+  // apply only a small local bounce here instead of darkening them twice.
   float diffuseLum=dot(c,vec3(.24,.67,.09));
-  float highlightRoom=1.-smoothstep(.54,.90,diffuseLum);
-  float directSurface=(1.-surface)*(.18+.40*spot)*s*highlightRoom;
-  c*=mix(vec3(1.),vec3(.68,.81,.96),shade*s);
-  c+=c*honey*directSurface;
+  float highlightRoom=1.-smoothstep(.64,.96,diffuseLum);
+  float own=clamp(uSceneDirectLight,0.,1.);
+  float surfaceEnergy=s*mix(.72,.14,own)*highlightRoom;
+  vec3 response=worldIrradiance(.92,1.-surface,surfaceEnergy,uTwil);
+  // The object-depth pass already casts the shadow. This receiver operation
+  // adds the sun-facing contribution and a small warm bounced light pool.
+  c*=max(vec3(.97),response);
+  float pool=(1.-surface)*s*(.033+.072*spot)*highlightRoom;
+  c+=honey*pool*smoothstep(.015,.15,diffuseLum);
   // Integrate direct light along the part of the view ray in front of the
   // first opaque surface. Adjacent shadow columns make a beam visible.
   // Stable sampling in world/light space, not scrolling screen stripes.

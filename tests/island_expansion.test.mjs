@@ -83,7 +83,9 @@ test('real native ground stores the same shelf heights without raising triangle 
  assert.deepEqual(A.bounds,ISLAND_BOUNDS)
  assert.deepEqual(A.objects.filter(o=>o.t==='f').map(o=>o.to),[14,26])
  assert.equal(A.ground.geometry.index.count/3+A.water.geometry.index.count/3,495616)
- assert.match(A.ground.material.fragmentShader,/uniform vec3 uSunWorld,uMoonWorld;uniform float uDay,uMoonPower;/)
+ assert.match(A.ground.material.fragmentShader,/uniform vec3 shade,uSunWorld,uMoonWorld;uniform float uT,uRain,uDay,uTwil,uCov,uMoonPower;/)
+ assert.match(A.ground.material.fragmentShader,/worldIrradiance\(incidence,visibility,sunPower,uTwil\)/)
+ assert.equal(A.ground.material.userData.directIrradiance,true)
  for(const key of ['uSunWorld','uMoonWorld','uDay','uMoonPower'])assert.ok(A.ground.material.uniforms[key])
  const pos=A.ground.geometry.attributes.position
  let high=0
