@@ -412,7 +412,7 @@ export function stepAlert(mem, sense, profile, dt, {
   // Menace Pacing Valve (anti-camping): if an active hunter lingers within 12 m without visual confirmation
   // for 10.0 s, force a retreat so tight interiors never stalemate at doorways.
   const dPlayerSq = (playerX - actorX) * (playerX - actorX) + (playerZ - actorZ) * (playerZ - actorZ);
-  if ((mem.alert === 'chase' || mem.alert === 'search') && !sense.seen && dPlayerSq <= 144) {
+  if ((mem.alert === 'chase' || mem.alert === 'search') && !(requiresVisual ? mem.seenNow : mem.heardNow) && dPlayerSq <= 144) {
     mem.lingerNoLosT = (mem.lingerNoLosT || 0) + dt;
     if (mem.lingerNoLosT >= 10.0) {
       mem.lingerNoLosT = 0;
@@ -443,7 +443,7 @@ export function stepAlert(mem, sense, profile, dt, {
       mem.loseT += dt;
       // Evidence does not accumulate while the Drifter is behind cover.
       // Brief breaks decay suspicion; a longer break becomes a local search.
-      mem.noticeT = Math.min(tellSec, mem.noticeT + dt);
+      if(requiresVisual||mem.loseT>.65)mem.noticeT = Math.min(tellSec, mem.noticeT + dt);
       if (mem.loseT > 1.1) {
         // Player slipped away before tell completed -> inspect last known point briefly instead of snapping to chase
         mem.alert = 'search';

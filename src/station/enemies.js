@@ -41,6 +41,7 @@ import { streetField, stopPoint, entrance, pursuitAim, pursuitSpeed } from './pu
 import { stepEcosystem } from './enemy_ecosystem.js';
 import { factionPlan, stepFaction, cancelFaction, factionOf, cooperativeApproach } from './creature_faction.js';
 import { createAfflictedMind, stepAfflictedMind } from './afflicted_behavior.js';
+import {createDailyLife, stepDailyLife, noteDailyDanger, enemyRoute, jawieApproach} from './enemy_daily.js';
 
 // Tunable combat hit-feel constants (Siharu can adjust all swing/impact punch here)
 export const COMBAT_FEEL = {
@@ -59,7 +60,7 @@ export const COMBAT_FEEL = {
 export { litAt, hearR, ENEMY_SHEETS, ENEMY_PROFILES, MAP_ENEMIES };
 
 export function canCommitHuskSwing(a, scripted = false) {
-  return scripted || !!(a.mem.warned && (a.kind === 'disabled_blind'
+  return scripted || !!(a.mem.warned && ((a.profile || ENEMY_PROFILES[a.kind])?.soundOnly
     ? a.mem.heardNow : a.mem.seenNow && a.mem.visualWarned));
 }
 
@@ -333,6 +334,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       patrol: spec.patrol || null,
       patrolIdx: 0,
       motion: huskMotion(spec.id, spec.kind),
+      dailyLife: createDailyLife(spec.id,spec.kind,trait),
       timeOfDay: spec.timeOfDay || 'any',
       weather: spec.weather || null,
       seaViewOnly: !!spec.seaViewOnly,
@@ -416,7 +418,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const points=developerEnemyPositions(kind,count,ctx,[...(activeMap===ctx.map?list:[]),...developerActors]);
     if(points.length!==count)return fail('space');
     loadKind(kind);const prof=ENEMY_PROFILES[kind];
-    for(const p of points){const a=mkActor({id:'developer-enemy-'+(++developerSeq),kind,...p,w:prof.w,h:prof.h,developerSpawned:true,timeOfDay:'any'},ctx.map);developerActors.add(a);}
+    for(const p of points){const a=mkActor({id:'developer-enemy-'+(++developerSeq),kind,...p,w:prof.w,h:prof.h,developerSpawned:true,timeOfDay:'any',pack:kind==='jawie'?'developer-jawie-'+ctx.map:null},ctx.map);developerActors.add(a);}
     developerMap=ctx.map;return {ok:true,count,total:developerActors.size,reason:null};
   }
   let blackout=null;
@@ -532,7 +534,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
   function sweep(a, tr, prof, dt, ctx, opts) {
     const m = a.mem;
     const before = Math.hypot(tr.targetX-a.x,tr.targetZ-a.z);
-    const r = step(a,tr.targetX,tr.targetZ,prof.searchSpeed,dt,ctx,opts);
+    const r = routedPursuit(a,tr.targetX,tr.targetZ,prof.searchSpeed,dt,ctx,opts);
     const progress = before - Math.hypot(tr.targetX-a.x,tr.targetZ-a.z);
     // Footprint collision may prevent progress without flagging "blocked".
     // Wait, look, then try the next waypoint instead of running into the wall.
@@ -670,7 +672,43 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     };
   }
 
+  function dailyPatrol(a,prof,dt,ctx,stepOpts) {
+    if(!a.dailyLife||ctx.pursuit||ctx.treeLine)return null;
+    const opts={...stepOpts,avoidLight:!!(prof.avoidLight||prof.edgeOfLight)};
+    a.dailyActing=true;
+    const plan=stepDailyLife(a,dt,{hour:ctx.TOD?.hour??ctx.env?.time?.hour??12,
+      env:ctx.dailyEnv,world:ctx,opts,actors:ctx.dailyActors});
+    if(!plan)return null;
+    if(plan.goal){
+      const goal=enemyRoute(a,plan.goal,ctx,opts,dt);
+      if(goal){
+        const x=a.x,z=a.z,dx=goal.x-x,dz=goal.z-z,d=Math.hypot(dx,dz)||1,speed=(prof.patrolSpeed||1.35)*plan.speed;
+        const m=Math.min(d,speed*dt),nx=x+dx/d*m,nz=z+dz/d*m;
+        const crowded=ctx.dailyActors?.some(b=>b!==a&&b.mesh?.visible!==false&&
+          Math.hypot(nx-b.x,nz-b.z)<Math.max(1.8,(a.w+b.w)*.48)&&
+          Math.hypot(nx-b.x,nz-b.z)<Math.hypot(x-b.x,z-b.z)-.001);
+        if(!crowded)step(a,goal.x,goal.z,speed,dt,ctx,opts);
+        if(Math.hypot(a.x-x,a.z-z)>.006)return prof.moveAnim||'walk';
+      }
+    }
+    // Existing turn/idle performance library stays authoritative for Husks.
+    a.hx=plan.face.x;a.hz=plan.face.z;
+    if(pausePatrol(a,dt))a.resting=true;
+    return resolveClip(a.kind,plan.anim);
+  }
+
+  function routedPursuit(a,tx,tz,sp,dt,ctx,opts) {
+    if(ctx.pursuit||ctx.treeLine||!a.dailyLife)return step(a,tx,tz,sp,dt,ctx,opts);
+    const goal=enemyRoute(a,{x:tx,z:tz},ctx,opts,dt);
+    if(!goal)return -1;
+    const remaining=Math.hypot(tx-a.x,tz-a.z);
+    const x=a.x,z=a.z;step(a,goal.x,goal.z,sp,dt,ctx,opts);
+    return Math.hypot(a.x-x,a.z-z)>.005?remaining:-1;
+  }
+
   function updatePatrol(a, prof, dt, ctx, stepOpts) {
+    const daily=dailyPatrol(a,prof,dt,ctx,stepOpts);
+    if(daily!==null)return daily;
     if (pausePatrol(a,dt)) { a.resting = true; return 'idle'; }
     if (!a.patrol || !a.patrol.length) return 'idle';
     const tgt = a.patrol[a.patrolIdx];
@@ -797,6 +835,20 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
     const activeCount = Math.min(_elig.length, maxActive);
     const activeActors = [];
     for (let i = 0; i < activeCount; i++) activeActors.push(_elig[i].a);
+    ctx.dailyEnv=env;ctx.dailyActors=activeActors;
+    // Habits continue beyond the visible actor budget in the current map.
+    // No offscreen combat, damage, player targeting or sprite loads. A
+    // staggered, bounded coarse movement step uses the same collision rules.
+    if(!ctx.pursuit&&!view)for(let i=activeCount;i<_elig.length;i++){
+      const {a,d}=_elig[i];
+      if(d<24||!a.dailyLife||!a.profile||a.profile.presenceOnly||a.profile.sightingOnly||
+        a.kind==='glowbub'||a.mem.alert!=='idle'||a.stun||a.retreat||a.atkT)continue;
+      a.dailyCoarse=(a.dailyCoarse??((a.trait?.seed??i*57)%100)/100)+dt;
+      if(a.dailyCoarse<1)continue;
+      a.dailyCoarse-=1;
+      for(let n=0;n<4;n++)dailyPatrol(a,a.profile,.25,ctx,stepOpts);
+      a.dailyActing=false;
+    }
     const ecoMap = stepEcosystem(activeActors, dt, { player: P, playerInSafe, env:ctx.env, world:ctx, scripted:!!ctx.pursuit });
     const factionActors=activeActors.filter(a=>loaded[a.kind]?.ready);
     const contactEnv={map:mapId,scripted:!!ctx.pursuit||!!ctx.treeLine,
@@ -913,7 +965,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
 
       const dx = P.x - a.x, dz = P.z - a.z, d = Math.hypot(dx, dz);
       const fromX = a.x, fromZ = a.z;
-      a.resting = false;
+      a.resting = false;a.dailyActing=false;
+      if(!ctx.pursuit)noteDailyDanger(a.dailyLife,a,dt);
       let watched = false;
       let anim = 'idle';
       let yOffset = 0;
@@ -1138,6 +1191,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             } else {
               if (a.anchor) { a.hx = a.anchor.x - a.x; a.hz = a.anchor.z - a.z; }
               anim = bigLight ? 'idle' : 'special';
+              if(a.dailyLife){a.dailyActing=true;a.dailyLife.mode=bigLight?'anchor':'rest';a.dailyLife.phase=env.night?'night':'day';}
             }
           }
         }
@@ -1163,7 +1217,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
           anim = a.atkClip;
           advanceSwing(a, prof, dt, ctx, 0.22);
         } else if (a.state === 'fold') {
-          a.t = 0;
+          if(tracked)a.t = 0;
           a.mem.alert = 'idle';
           if (tracked) {
             a.state = 'notice';
@@ -1173,7 +1227,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
             if(d<16 && clearContact(a,P,ctx))doSight(a, prof, ctx);
             playTellSfx(prof, d);
           }
-          anim = 'idle';
+          anim = tracked?'idle':dailyPatrol(a,prof,dt,ctx,nOpts)??'idle';
         } else if (a.state === 'notice') {
           if (a.mem.seenNow && !a.shadowTellVisible) {
             a.shadowTellVisible = true;
@@ -1341,12 +1395,13 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               a.hx=dx;a.hz=dz;a.atkClip=pickAttack(a,prof);a.atkT=prof.attackDur;a.t=0;anim=a.atkClip;
             }else if(d>prof.attackRange-.12&&Math.hypot(P.x-a.homeX,P.z-a.homeZ)<prof.softLeash){
               const target=cooperativeApproach(a,factionActors,playerState,contactEnv)||P;
-              const r=step(a,target.x,target.z,Math.min(3.5,prof.chaseSpeed)*obsHaste,dt,ctx,stepOpts);
+              const r=routedPursuit(a,target.x,target.z,Math.min(3.5,prof.chaseSpeed)*obsHaste,dt,ctx,stepOpts);
               anim=r>.22?(prof.chaseAnim||prof.moveAnim||'walk'):'idle';
             }else anim=prof.noticeAnim||'idle';
           }else{
             a.turned=false;
-            anim=mind.anim??updatePatrol(a,prof,dt,ctx,stepOpts);
+            const peaceful=!contactMode&&!sense.seen&&!sense.heard&&!a.humanHitPending;
+            anim=(peaceful?dailyPatrol(a,prof,dt,ctx,stepOpts):null)??mind.anim??(peaceful?updatePatrol(a,prof,dt,ctx,stepOpts):'idle');
           }
         }
       }
@@ -1445,7 +1500,8 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
               const cadence = a.trait && chaseCadence(a.trait,a.mem,dt,{
                 distance:d,visible:a.mem.seenNow,attackRange:prof.attackRange,scripted:ctx.pursuit,calm:obsCalm,
               });
-              const r = cadence?.hold ? -1 : step(a, tr.targetX, tr.targetZ, sp * (cadence?.speedMul ?? 1), dt, ctx, moveOpts);
+              const aim = ctx.pursuit?{x:tr.targetX,z:tr.targetZ}:jawieApproach(a,{x:tr.targetX,z:tr.targetZ},activeActors,ctx,moveOpts);
+              const r = cadence?.hold ? -1 : routedPursuit(a, aim.x, aim.z, sp * (cadence?.speedMul ?? 1), dt, ctx, moveOpts);
               anim = r < 0 ? resolveClip(a.kind, 'special') : resolveClip(a.kind, prof.chaseAnim || 'walk');
             }
           } else if (tr.alert === 'search') {

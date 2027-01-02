@@ -87,7 +87,7 @@ import { createWeather } from './weather.js';
 import { createLighting } from './lighting.js';
 import {stationPracticalVisibility,practicalAttenuation,practicalRadius} from './practical_lights.js';
 import {isPlayerExitDanger} from './creature_faction.js';
-import {lightVisible} from '../env/receivers.js';
+import {lightVisible,coverAt} from '../env/receivers.js';
 import { moisture } from '../env/moisture.js';
 import { createProgression } from './progression.js';
 import { installProgressMenu } from './progress_menu.js';
@@ -2547,7 +2547,7 @@ function anim(dt,t){
  const localDanger=contactEligible&&ENEMIES.actors.some(a=>!a.developerSpawned&&a.profile?.category==='husk'&&a.mesh?.visible&&(a.atkT>0||a.mem?.alert==='chase')&&Math.hypot(a.x-P.x,a.z-P.z)<7&&visibleContactActor(a)&&clearContact(a,P,contactWorld));
  const contactDirective=CONTACTS.step(enemyDt,{eligible:contactEligible,P,actors:ENEMIES.contactCandidates||[],world:contactWorld,flags:G.story.S.flags,env:ENV,threatened:!!localDanger,playerFighting:MELEE.phase!=='idle'||P.rollUntil>clock||isPlayerStaggered(P,clock),isOnScreen:visibleContactActor});
  ENEMIES.update(enemyDt,{strayedContact:contactDirective,dev:G.inDeveloperSandbox()===true,devHere:G.inDeveloperSandbox()===true&&devEnemyContext().devHere,
-  pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:disrupted(ENEMIES.blackout,P)?'off':LAMP.mode,glitch:setCfg.fxGlitch,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,elev:shuElev,quat:cam.quaternion,
+  pursuit:G.pursuit(),treeLine:G.pursuit() && G.story.S.flags.treeLine,map:MAP,view,here:outd&&G.enemiesAllowed()&&(MAP==0||(MAP==1&&!!FST)||(MAP==2&&!!CITY)),cityVisited,lampMode:disrupted(ENEMIES.blackout,P)?'off':LAMP.mode,glitch:setCfg.fxGlitch,origin:MAP==2?CITY?.origin:MAP==1?{x:1000,z:0}:{x:0,z:0},P,col,boxes:sol,circles:circ,bounds:zone(MAP)?.bounds,coverAt:(x,z)=>coverAt(MAP,x,z,shuElev(x,z)+1),elev:shuElev,quat:cam.quaternion,
   tone:Math.min(1.1,.52+TOD.daylight*.58),lampFactor:lampK,sneak:!!G?.sneak,run,moving:mv>.5,surface:surface(),rolling:P.rollUntil>clock,fighting:MELEE.phase==='active'||(MELEE.phase==='recovery'&&MELEE.phaseT<.12),
   isPlayerEvading:age=>normalCityCombat()&&Math.hypot(P.x-P.rollX,P.z-P.rollZ)>.25&&rollEvadesAt(P.rollStart,P.rollUntil,clock-age),
   onPlayerEvade:()=>sfx('clothing',.32),daylight:TOD.daylight,rain:WX.rain,lights:LT,WX,TOD,obsedia:G?.obsedia,env:ENV,

@@ -51,3 +51,37 @@ test('developer spawn on low outdoor camera uses actual land AI without creating
  assert.ok(enemies.spawnDeveloper('skoth',1,low).ok);enemies.update(.05,low);
  assert.equal(enemies.actors.length,1);assert.equal(enemies.actors[0].mesh.visible,true);
 });
+
+test('actual native actor update selects daily activities without player contact across daylight and night',t=>{
+ const {enemies,ctx}=simulation(t);
+ for(const [kind,n] of [['jawie',2],['infected_build',1],['skoth',1]])assert.ok(enemies.spawnDeveloper(kind,n,ctx).ok);
+ enemies.update(.05,ctx);
+ const observed=enemies.actors.map(a=>({a,x:a.x,z:a.z,modes:new Set(),distance:0,phases:new Set()}));
+ // Isolated distant observer, no direct player contact or actor state edits.
+ ctx.P.x=40;ctx.P.z=-40;
+ for(let n=0;n<2400;n++){
+  const hour=n/100,daylight=hour>6&&hour<19?1:0;
+  enemies.update(.1,{...ctx,TOD:{hour},daylight,WX:{name:'clear'},moving:false});
+  for(const o of observed){
+   o.distance+=Math.hypot(o.a.x-o.x,o.a.z-o.z);o.x=o.a.x;o.z=o.a.z;
+   if(o.a.dailyActing){o.modes.add(o.a.dailyLife.mode);o.phases.add(o.a.dailyLife.phase);}
+   assert.equal(o.a.atkT,0);
+  }
+ }
+ for(const o of observed){
+  assert.ok(o.distance>2,o.a.kind+' '+o.distance);
+  assert.ok(o.phases.size>=3,o.a.kind+' phases '+[...o.phases]);
+  assert.ok(o.modes.size>=2,o.a.kind+' modes '+[...o.modes]);
+ }
+ assert.ok(observed.find(o=>o.a.kind==='infected_build').modes.has('work'));
+});
+
+test('native Jawie starts a normal committed swing after a real audible tell',t=>{
+ const {enemies,ctx}=simulation(t);assert.ok(enemies.spawnDeveloper('jawie',1,ctx).ok);enemies.update(.05,ctx);
+ const a=enemies.actors[0];ctx.P.x=a.x;ctx.P.z=a.z+1.6;let first=null,hit=0;
+ for(let i=0;i<180;i++){
+  enemies.update(1/30,{...ctx,TOD:{hour:12},moving:true,run:true,onPlayerHit:()=>hit++});
+  if(a.atkT>0&&first===null)first=i/30;
+ }
+ assert.ok(first>=1.5&&first<4,'first windup '+first);assert.ok(hit>0);
+});
