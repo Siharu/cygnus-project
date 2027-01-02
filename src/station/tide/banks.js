@@ -1,3 +1,5 @@
+import {authoredFoundationFeet,footprintDistance} from '../../env/sprite_relief_geometry.js'
+import {SURFACE_OCCLUSION_GLSL,surfaceOcclusionUniforms} from '../../env/surface_occlusion.js';
 import {DIRECT_IRRADIANCE_GLSL} from '../../env/direct_irradiance.js'
 import {shoreUniforms,SHORE_LIGHT_GLSL} from './lighting.js'
 import {terrainTileSource,setTerrainFilters} from '../terrain_pixels.js'
@@ -26,7 +28,7 @@ export function surface(L,x,z){
 }
 // Blend the station tile library at its original pixels per metre. Keep the
 // collision boundary smooth while allowing the shoreline to break up visually.
-export function banks(T,group,L,IM,u){
+export function banks(T,group,L,IM,u,surfaceShadowUniforms=null){
  const salt=L.id===12||L.span>0,extent=L.span||0
  const plane=()=>extent?new T.PlaneGeometry(extent,extent,L.resolution??(L.isle?352:284),L.resolution??(L.isle?352:284)):new T.PlaneGeometry(136,154,244,276)
  const geo=plane().rotateX(-Math.PI/2)
@@ -34,8 +36,10 @@ export function banks(T,group,L,IM,u){
  const sea=plane().rotateX(-Math.PI/2),coast=[]
  const sx=cos(mooring.yaw),sz=sin(mooring.yaw)
  const pos=geo.attributes.position,weights=[],light=[],lamps=L.props.filter(p=>p[0]==='street_lamp')
+ const feet=(L.decor||[]).flatMap(([key,x,z,h])=>authoredFoundationFeet(key,x,z,h));
  const maps=['grass0','grass1','soil0','soil1','pave0','asphalt0']
- const uniforms={...u,...shoreUniforms(T),...motion.uniforms,...createOceanUniforms(T),...createMarineSwellUniforms(T),...createPaintedOceanUniforms(T,salt),oceanHull:{value:L.oceanHull?1:0},salt:{value:salt?1:0},shade:{value:new T.Color(1,1,1)}}
+ const uniforms={...u,...shoreUniforms(T),...surfaceOcclusionUniforms(T,surfaceShadowUniforms),...motion.uniforms,...createOceanUniforms(T),...createMarineSwellUniforms(T),...createPaintedOceanUniforms(T,salt),oceanHull:{value:L.oceanHull?1:0},salt:{value:salt?1:0},shade:{value:new T.Color(1,1,1)}}
+ Object.defineProperty(uniforms,'surfaceShadowUniforms',{value:surfaceShadowUniforms});
  uniforms.uMarineSwell.value=salt?1:0
  for(const name of maps){
   const im=IM['tile_'+name]
@@ -54,7 +58,7 @@ export function banks(T,group,L,IM,u){
   const patch=clamp(.49+.29*sin(x*.61+cos(z*.28))+.28*sin(x*.14-z*.62))
   const rise=q.edge>0?max(-1.6,-q.edge*.81):(L.elevation?.(x,z,q.shore)??0)-.034
   pos.setY(i,rise)
-  weights.push(max(trail,apron),patch,max(apron,laid?clamp(2.6-q.road):0))
+  weights.push(max(trail,apron),patch,max(apron,laid?clamp(2.6-q.road):L.isle?.78*clamp(1.85-q.road):0))
   // Bake shoreline distance, shelter, and lamp paths on the terrain grid.
   // The outermost strip extends open water past the widescreen frustum.
   if(abs(x)>(extent?extent*.5-.01:67.99))sea.attributes.position.setX(i,x*4)
@@ -75,28 +79,35 @@ export function banks(T,group,L,IM,u){
   let a=0
   for(const [,lx,lz] of lamps){const d=(x-lx+.72)**2+(z-lz-.72)**2;if(d<50)a+=.84/(1+.21*d)-.07}
   const base=(.82+.14*sin(x*.49+sin(z*.3))+.09*cos(z*.74+x*.23))*(1-.43*wet)*(.42+.58*clamp(q.foundation+.38))
-  light.push(base,Math.max(0,a),0)
+  let moss=0;
+  if(q.edge<-.12&&q.road>1.35)for(const f of feet){
+   if(abs(x-f.x)>f.rx+3||abs(z-f.z)>f.rz+3)continue;
+   const distance=footprintDistance(f,x,z);
+   moss=max(moss,clamp(1-max(0,distance)/2.65)*clamp((q.road-1.35)*1.2));
+  }
+  light.push(base,Math.max(0,a),moss)
  }
  geo.setAttribute('blend',new T.Float32BufferAttribute(weights,3))
  geo.setAttribute('tint',new T.Float32BufferAttribute(light,3))
  const ground=new T.Mesh(geo,new T.ShaderMaterial({uniforms,vertexShader:`
- attribute vec3 blend,tint;varying vec3 vBlend,vTint,at;
- void main(){vBlend=blend;vTint=tint;at=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ attribute vec3 blend,tint;varying vec3 vBlend,vTint,at,groundWorld;
+ void main(){vBlend=blend;vTint=tint;at=position;groundWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`
- varying vec3 vBlend,vTint,at;
+ varying vec3 vBlend,vTint,at,groundWorld;
  uniform sampler2D grass0,grass1,soil0,soil1,pave0,asphalt0;
- uniform vec3 shade,uSunWorld,uMoonWorld;uniform float uT,uRain,uDay,uTwil,uCov,uMoonPower;
+ uniform vec3 shade,uSunWorld,uMoonWorld;uniform float uT,uRain,uDay,uTwil,uCov,uMoonPower,uSunActive;
  ${DIRECT_IRRADIANCE_GLSL}
+ ${SURFACE_OCCLUSION_GLSL}
  ${SHORE_LIGHT_GLSL.replace('160.0',(extent||160).toFixed(1))}
  void main(){
   vec2 p=at.xz/7.;
   vec3 turf=mix(texture2D(grass0,p).rgb,texture2D(grass1,p.yx).rgb,vBlend.y);
   vec3 dirt=mix(texture2D(soil0,p).rgb,texture2D(soil1,p.yx).rgb,vBlend.y);
-  vec3 paving=mix(texture2D(asphalt0,p).rgb,texture2D(pave0,p).rgb,.15+.65*vBlend.y);
+  vec3 paving=mix(texture2D(asphalt0,p).rgb,texture2D(pave0,p).rgb,${L.isle?'.68+.30*vBlend.y':'.15+.65*vBlend.y'});
   float r=clamp(vBlend.x+.91*(turf.g-.32)*vBlend.x*(1.-vBlend.x),0.,1.);
   vec3 c=mix(mix(turf,dirt,r),paving,vBlend.z);
   ${L.isle?`vec3 slate=mix(texture2D(asphalt0,p*.78).rgb,dirt,.31);
-   c=mix(c,slate, .65+.23*sin(p.y*1.76+cos(p.x*1.7))); c*=vec3(.78,.91,1.22);
+   c=mix(c,slate,(.65+.23*sin(p.y*1.76+cos(p.x*1.7)))*(1.-.88*vBlend.z)); c*=mix(vec3(.78,.91,1.22),vec3(1.12,1.03,.84),vBlend.z);
    float shelf=smoothstep(.12,1.55,at.y);
    float north=smoothstep(95.,168.,-at.z);
    float east=smoothstep(66.,155.,at.x), west=smoothstep(70.,155.,-at.x);
@@ -108,20 +119,27 @@ export function banks(T,group,L,IM,u){
    vec3 skyKey=normalize(mix(uMoonWorld,uSunWorld,smoothstep(.1,.42,uDay)));
    float slope=dot(norm,skyKey)-max(0.,skyKey.y);
    c*=1.+slope*(.24+.10*uMoonPower)*(1.-.58*uRain)*shelf;`:''}
+  // Moss uses the existing painted ground substrate, only near authored
+  // foundations where trapped soil supports the real shrub clusters.
+  float moss=vTint.z*(.55+.45*smoothstep(.14,.46,turf.g));
+  c=mix(c,turf*vec3(.88,1.00,.76),moss*.82);
   float cloud=.91+.09*sin(1.09*p.x+sin(p.y*1.38)+uT*.11);
   // Ground receives the same actual direct/sky energy split as the plates.
   // The projected silhouette controls visibility; its existing soft kernel
   // creates a real sunlit paving patch through the arch instead of a tint.
   float castMask=shadeAt(at.xz);
   float visibility=1.-.88*clamp(castMask/max(.05,uCastStrength),0.,1.);
+  float coverage=uSunActive*surfaceCoverage(groundWorld);
+  if(coverage>.001)visibility=mix(visibility,1.-surfaceOcclusion(groundWorld,1.-smoothstep(.12,.58,uSunWorld.y)),coverage);
   vec3 groundNormal=normalize(cross(dFdx(at),dFdy(at)));
   if(groundNormal.y<0.)groundNormal=-groundNormal;
   float sunPower=directSunPower(uSunWorld.y,uDay,uRain,uCov);
-  float incidence=clamp(dot(groundNormal,normalize(uSunWorld))*mix(1.82,1.18,smoothstep(.12,.50,uSunWorld.y)),0.,1.);
-  vec3 irradiance=worldIrradiance(incidence,visibility,sunPower,uTwil);
-  vec3 lit=vTint.x*shade*cloud*(1.-.16*uRain)*irradiance*mix(1.-castMask,1.,sunPower);
+  float incidence=clamp(dot(groundNormal,normalize(uSunWorld))*mix(2.2,1.44,smoothstep(.12,.50,uSunWorld.y)),0.,1.);
+  vec3 irradiance=authoredSurfaceIrradiance(incidence,visibility,sunPower,uTwil);
+  irradiance+=vec3(.085,.077,.047)*sunPower*(1.-visibility);
+  vec3 lit=vTint.x*shade*cloud*(1.-.16*uRain)*irradiance*mix(1.-castMask*mix(1.,.15,smoothstep(.06,.30,sunPower)*uSunActive),1.,sunPower);
   vec3 pool=vec3(1.90,1.04,.42)*vTint.y*uLamps;
-  gl_FragColor=vec4(c*(lit+pool)+pool*.044,1.);
+  gl_FragColor=vec4(c*(lit+pool)+pool*.044,mix(1.,.125,step(.025,sunPower)*uSunActive*step(.005,uSurfaceShadow)));
  }`}))
  ground.name='station ground';ground.material.userData.directIrradiance=true;group.add(ground)
  sea.setAttribute('blend',new T.Float32BufferAttribute(coast,3))
@@ -140,7 +158,7 @@ export function banks(T,group,L,IM,u){
    gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
   }`,
   fragmentShader:`
-  uniform float uT,uDay,uTwil,uCloud,uBlack,uFlash,salt,uOctaves,uCov,oceanHull;
+  uniform float uT,uDay,uTwil,uCloud,uBlack,uFlash,salt,uOctaves,uCov,oceanHull,uSunActive;
   uniform vec2 uCloudOffset;
   uniform vec3 uFog,uSunWorld,uMoonWorld,shade;
   uniform sampler2D uMirror;
@@ -153,6 +171,7 @@ export function banks(T,group,L,IM,u){
   ${OCEAN_SURFACE_GLSL}
   ${MARINE_SWELL_GLSL}
   ${PAINTED_OCEAN_GLSL}
+  ${SURFACE_OCCLUSION_GLSL}
   float swashNoise(vec2 p){
    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
    return mix(mix(waterHash(i),waterHash(i+vec2(1,0)),f.x),
@@ -173,7 +192,10 @@ export function banks(T,group,L,IM,u){
    float surge=swashNoise(shoreSwellUV(p.x+.9*broad,off,vec2(.37,.68),.42,t));
    float wave=(waves.z-.5)*(.86+.55*rough)+(broad-.5)*.48;
    float day=clamp(uDay+.16*uTwil,0.,1.);
-   float shadow=clamp(vBlend.y+shadeAt(p)*1.52,0.,1.);
+   float seaCoverage=uSunActive*surfaceCoverage(w);
+   float seaCast=shadeAt(p)*1.52;
+   if(seaCoverage>.001)seaCast=mix(seaCast,surfaceOcclusion(w,1.-smoothstep(.12,.58,uSunWorld.y)),seaCoverage);
+   float shadow=clamp(vBlend.y+seaCast,0.,1.);
    float cloudLight=oceanCloudTransmission(w,uSunWorld,uCov,uCloudOffset,uOctaves);
    float shelfOff=mix(off+.42*wave,8.+off,oceanHull);
    vec3 col=oceanBody(shelfOff,6.8,day,uCloud,waves.z,uMoonPower);
@@ -234,7 +256,7 @@ export function banks(T,group,L,IM,u){
    col=mix(col,froth,foam*(.65+.35*day)*cloudLight);
    col+=vec3(.33,.39,.45)*drops.z;
    col=mix(col,vec3(.017,.017,.028),uBlack*.84)+vec3(.12)*uFlash;
-   gl_FragColor=vec4(col,1.);
+   gl_FragColor=vec4(col,mix(1.,.125,step(.025,seaCoverage)*step(.10,uDay)));
   }`}))
  water.position.y=-.33;water.name='reflected sky';group.add(water)
  return {ground,water,uniforms,motion}

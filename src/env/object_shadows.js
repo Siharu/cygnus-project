@@ -34,7 +34,7 @@ float blocker(sampler2D tex, mat4 vp, vec3 world, float texel, float bias) {
   }
   return shade*.25*(1.-smoothstep(.39,.5,edge));
 }
-float objectShade(vec2 screen,float warm,float lum){
+float objectShade(vec2 screen,float warm,float lum,float nativeReceiver){
   if(uObjectShade<=0. || uAir.x!=2.) return 0.;
   float z=texture2D(uReceiverDepth,screen).r;
   // Streamed city streets do not write depth. Wet ground can also write
@@ -55,7 +55,7 @@ float objectShade(vec2 screen,float warm,float lum){
     return mix(groundShade,uObjectShade*blocker(uFixedDepth,uFixedVP,world,uGroundShadowSoft/1024.,.0019)*(1.-warm),raised);
   }
   if(raised<=0.) return 0.;
-  float fixedShade=blocker(uFixedDepth,uFixedVP,world,uGroundShadowSoft/1024.,.0019);
+  float fixedShade=blocker(uFixedDepth,uFixedVP,world,uGroundShadowSoft/1024.,.0019)*(1.-nativeReceiver);
   float movingShade=blocker(uMovingDepth,uMovingVP,world,1./512.,.0012);
   float lamp=warm*smoothstep(.24,.71,lum);
   return uObjectShade*raised*max(fixedShade,movingShade)*(1.-lamp);
@@ -91,27 +91,59 @@ function layer(T,size,extent) {
 
   // Registered static instance batches keep their exact visible transforms
   // and alpha silhouettes. Share the attribute, not a second copy of art.
-  function instance(o,solid){
+  // Source solid batches span the island. Cull at the actual orthographic
+  // light volume (including each caster's transformed sphere), not at the
+  // view camera, so a distant off-screen caster can still throw a shadow.
+  const one=new T.Matrix4(),worldMatrix=new T.Matrix4(),sphereCenter=new T.Vector3(),delta=new T.Vector3();
+  const right=new T.Vector3(),lightUp=new T.Vector3(),lightCenter=new T.Vector3(),axis=new T.Vector3(0,1,0);
+  function selectedInstances(o,g,selection,slot){
+    const bound=g.boundingSphere??(g.computeBoundingSphere(),g.boundingSphere);
+    if(!bound||!selection)return {attribute:o.instanceMatrix,count:o.count};
+    const {P,y,dir}=selection;
+    lightCenter.set(P.x,y+2,P.z);
+    right.crossVectors(axis,dir).normalize();
+    if(right.lengthSq()<.1)right.set(1,0,0);
+    lightUp.crossVectors(dir,right).normalize();
+    const src=o.instanceMatrix.array;
+    let attr=slot.userData.reliefScratch;
+    if(!attr||attr.count<o.count){attr=new T.InstancedBufferAttribute(new Float32Array(o.count*16),16).setUsage(T.DynamicDrawUsage);slot.userData.reliefScratch=attr;}
+    const data=attr.array;let count=0;
+    const distance=Math.max(50,extent*1.65),far=Math.max(100,extent*4);
+    for(let i=0;i<o.count;i++){
+      one.fromArray(src,16*i);worldMatrix.multiplyMatrices(o.matrixWorld,one);
+      sphereCenter.copy(bound.center).applyMatrix4(worldMatrix);
+      delta.copy(sphereCenter).sub(lightCenter);
+      const radius=bound.radius*worldMatrix.getMaxScaleOnAxis();
+      if(Math.abs(delta.dot(right))>extent+radius||Math.abs(delta.dot(lightUp))>extent+radius)continue;
+      const depth=distance-delta.dot(dir);
+      if(depth+radius<.1||depth-radius>far)continue;
+      data.set(src.subarray(16*i,16*i+16),16*count++);
+    }
+    attr.needsUpdate=true;return {attribute:attr,count};
+  }
+  function instance(o,solid,selection){
     let m=instanceSlots[instanceCount];
     if(!m){
       m=new T.InstancedMesh(o.geometry,new T.MeshBasicMaterial({side:T.DoubleSide,alphaTest:.4}),o.count);
       m.matrixAutoUpdate=false;m.frustumCulled=false;
       instanceSlots.push(m);scene.add(m);
     }
-    m.geometry=o.geometry;m.instanceMatrix=o.instanceMatrix;m.count=o.count;
-    const texture=solid?null:o.material.map||o.material.uniforms?.map?.value||null;
+    m.geometry=o.userData.shadowRelief||o.geometry;
+    const selected=o.userData.shadowRelief?selectedInstances(o,m.geometry,selection,m):{attribute:o.instanceMatrix,count:o.count};
+    m.instanceMatrix=selected.attribute;m.count=selected.count;
+    const texture=solid||o.userData.shadowRelief?null:o.material.map||o.material.uniforms?.map?.value||null;
     if(!!texture!==!!m.material.map)m.material.needsUpdate=true;
     m.material.map=texture;m.matrix.copy(o.matrixWorld);m.matrixWorldNeedsUpdate=true;
-    m.visible=true;instanceCount++;
+    m.visible=m.count>0;instanceCount++;
   }
 
-  function model(owner,proxy,solid=false) {
+  function model(owner,proxy,solid=false,selection=null) {
     for(let o=owner;o;o=o.parent) if(!o.visible) return;
     if (proxy!==owner) owner.updateWorldMatrix(true,false);
     proxy.updateWorldMatrix(true,true);
     proxy.traverseVisible(o=>{
       if (!o.isMesh || o.isSkinnedMesh || (!solid && Array.isArray(o.material))) return;
-      if(o.isInstancedMesh){if(owner===proxy&&staticShadowDescriptor(o))instance(o,solid);return;}
+      if(o.isInstancedMesh){if(owner===proxy&&staticShadowDescriptor(o))instance(o,solid,selection);return;}
       const m=slot(o.geometry,solid ? {} : o.material);
       if(proxy===owner) m.matrix.copy(o.matrixWorld);
       else m.matrix.multiplyMatrices(owner.matrixWorld,o.matrixWorld);
@@ -198,8 +230,8 @@ export function createObjectShadows(T,world,{fixedExtent=23}={}) {
       for(const {owner:shell,desc} of buildings) {
         if(desc.center){shell.updateWorldMatrix(true,false);worldCenter.fromArray(desc.center).applyMatrix4(shell.matrixWorld);}
         else shell.getWorldPosition(worldCenter);
-        if((worldCenter.x-P.x)**2+(worldCenter.z-P.z)**2>(desc.range+desc.extent)**2)continue;
-        if(!casters.has(shell)) fixed.model(shell,shell,desc.solid);
+        if(!shell.userData.shadowRelief&&(worldCenter.x-P.x)**2+(worldCenter.z-P.z)**2>(desc.range+desc.extent)**2)continue;
+        if(!casters.has(shell)) fixed.model(shell,shell,desc.solid,{P,y,dir});
       }
       lastProxies=proxies;
       // Descriptor fallback for solids without a renderable mesh, including

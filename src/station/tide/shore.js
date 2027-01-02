@@ -22,7 +22,7 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
    images[key]=sheet.image;sheet.dispose()
   }))
  }
- const u=createSkyUniforms(T),{ground,water,uniforms,motion}=banks(T,group,L,images,u)
+ const u=createSkyUniforms(T),{ground,water,uniforms,motion}=banks(T,group,L,images,u,api.surfaceShadowUniforms)
  const updateScenery=scenery(T,group,L,images,META,rng,uniforms,makeCanvas)
  // Reverse rain at the spillway, spores rising around the receivers.
  const dust=new Float32Array(720*3)

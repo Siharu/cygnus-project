@@ -19,7 +19,7 @@ test('native depth material inherits shared sun/moon/weather uniforms and preser
 });
 test('transparent depth neighbors do not invent a surface; normal and height use encoded authored data',()=>{
  assert.match(SPRITE_SURFACE_LIGHT_GLSL,/step\(.5,p.a\)/);
- assert.match(SPRITE_SURFACE_LIGHT_GLSL,/mat3\(viewMatrix\)\*uSpriteSurfaceSun/);
+ assert.match(SPRITE_SURFACE_LIGHT_GLSL,/transpose\(basis\)\*uSpriteSurfaceSun/);
  assert.match(SPRITE_SURFACE_LIGHT_GLSL,/\(m.g\*255.-16.\)/);
  assert.doesNotMatch(SPRITE_SURFACE_LIGHT_GLSL,/gl_FragCoord/);
 });

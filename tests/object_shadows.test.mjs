@@ -181,3 +181,17 @@ test('registered bounded instance crowns reuse the actual alpha and transforms a
  P.x=0;assert.equal(frame()[0].length,1);
  parent.visible=false;assert.equal(frame(2)[0].length,0);
 });
+
+test('relief batches compact only shape instances touching the light frustum without mutating the visible batch',()=>{
+ const scene=new T.Scene(),{frame,light}=setup(scene);
+ const m=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:new T.Texture()}),3);
+ m.setMatrixAt(0,new T.Matrix4().makeTranslation(0,2,0));
+ m.setMatrixAt(1,new T.Matrix4().makeTranslation(170,2,170));
+ m.setMatrixAt(2,new T.Matrix4().makeTranslation(-170,2,-170));
+ m.userData.shadowRelief=new T.BoxGeometry(2,4,2);m.userData.shadowRelief.computeBoundingSphere();
+ const original=m.instanceMatrix;scene.add(m);tagBatchShadow(m);
+ const [a]=frame()[0];assert.equal(a.count,1);assert.notEqual(a.instanceMatrix,original);
+ assert.equal(a.map,null);assert.equal(m.count,3);assert.equal(m.instanceMatrix,original);
+ light.dir.set(-.4,.8,.4).normalize();const [next]=frame()[0];
+ assert.equal(next.instanceMatrix,a.instanceMatrix);assert.equal(next.count,1);
+});

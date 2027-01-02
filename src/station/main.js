@@ -268,7 +268,10 @@ vec3 cloudShade=ck*cloudTransmission(gp,litP,warm,uv,cf);
 c*=1.-cloudShade;cloudSun=1.-clamp(cloudShade.r*1.5,0.,1.);}
 // Projected cast shade is already present on native ground; keep depth and
 // silhouette occlusion, but avoid dividing away the same direct light twice.
-c*=1.-vec3(1.,.91,.78)*objectShade(uv,warm,lu0)*mix(1.,.56,uSceneDirectLight*clamp(uGeometrySun.x,0.,1.));
+// Only surfaces which encoded their own direct-light receiver skip a
+// duplicate fixed cast. Moving shadows and legacy artwork still receive it.
+float nativeReceiver=uSceneDirectLight*float(abs(texture2D(t,uv).a-.125)<.035);
+c*=1.-vec3(1.,.91,.78)*objectShade(uv,warm,lu0,nativeReceiver);
 c=groundedEnvironment(c,uv);
 // The scene-owned light path keeps true depth-aware shadows without
 // repeating the legacy display-space color filters or screen-side key.
@@ -302,7 +305,7 @@ c=mix(c,beforeLegacyTone,uNaturalDay);
 }
 ${ATMOSPHERE_GLSL}
 ${DAYLIGHT_ACCENT_GLSL}
-c=geometrySun(c,uv,cloudSun);
+c=geometrySun(c,uv,cloudSun,nativeReceiver);
 ${SUN_FLARE_GLSL}
 c*=1.-uImpact.w*vec3(.04,.34,.39)*smoothstep(.12,.66,length(u-.5));
 c+=(h1(u*vec2(1731.,911.)+time)-.5)*kn*(uAir.x==0.?1.:0.);${THINKTHUNK_FX_COLOR}
@@ -721,6 +724,7 @@ const backroomHum=createBackroomsHum(()=>AC,()=>aud.amb);
 const tideSound=createTideAudio(()=>AC,()=>aud.sfx||aud.mg,()=>!muted&&st===1&&!document.hidden);
 const shores={};
 const tideApi={
+ surfaceShadowUniforms:objectShadows.uniforms,
  flags:()=>G.story.S.flags,allowed:()=>!!G.story.S.flags.cityCall||G.inDeveloperSandbox(),
  save:k=>{if(!G.story.S.flags[k]){G.story.flag(k);G.mark();}},
  notify:text=>toast(text),fx:key=>tideSound.call(key),

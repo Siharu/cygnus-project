@@ -8,12 +8,13 @@ export function shoreUniforms(T){
  return {
   uMirror:{value:null},uCast:{value:null},uLamps:{value:0},
   uCastStrength:{value:0},uSoft:{value:0},uMoonPower:{value:0},
-  uSunWorld:{value:new T.Vector3()},uMoonWorld:{value:new T.Vector3()},
+  uSunActive:{value:1},uSunWorld:{value:new T.Vector3()},uMoonWorld:{value:new T.Vector3()},
   uViewXZ:{value:new T.Vector2()},uLightPath:{value:new T.Vector2()}
  }
 }
 export function syncShoreLight(u,tod,weather,cam,L,shadows=true){
  const d=tod?.daylight??.65,tw=tod?.twilight??0
+ u.uSunActive.value=tod?.activeBody==='moon'?0:1
  rotateDomeDir(tod?.sunDir||[.4,.45,.8],shoreYaw,u.uSunWorld.value)
  rotateDomeDir(tod?.moonDir||[0,-1,0],shoreYaw,u.uMoonWorld.value)
  u.uMoonPower.value=tod?.moonBounce??0

@@ -12,6 +12,17 @@ export async function shoreDepth(T,IM,makeCanvas){
  const tex=await new T.TextureLoader().loadAsync(new URL('../../../assets/game/drift/shore_depth.png',import.meta.url).href)
  const im=tex.image;tex.dispose();IM.shore_depth=im;return im
 }
+export async function shoreNormalData(T,IM,makeCanvas){
+ if(makeCanvas)return {normals:null,shapes:[]};
+ if(IM.shore_normalData)return IM.shore_normalData;
+ try{
+ const tex=await new T.TextureLoader().loadAsync(new URL('../../../assets/game/drift/shore_normals.png',import.meta.url).href);
+ const normals=tex.image;tex.dispose();
+ const response=await fetch(new URL('../../../assets/game/drift/shore_shapes.json',import.meta.url));
+ if(!response.ok)throw new Error('Missing authored shore geometry');
+ return IM.shore_normalData={normals,shapes:await response.json()};
+ }catch(error){console.warn("Optional authored relief unavailable, retaining original depth art",error);return {normals:null,shapes:[]};}
+}
 export function cutPlate(im,k,make,face=0){
  const c=make?make(160,160):Object.assign(document.createElement('canvas'),{width:160,height:160})
  c.getContext('2d').drawImage(im,(face&7)*160,k*160,160,160,0,0,160,160)

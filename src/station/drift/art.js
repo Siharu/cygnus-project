@@ -4,6 +4,10 @@ export function paintArt(key,makeCanvas){
  const size={rib:[326,260],bell:[326,260],husk:[172,232],spindle:[172,232],wreck:[275,219],coach:[243,168],gantry:[120,202],signal:[43,114],skiff:[138,84],arch:[272,218],tilt:[174,210],needle:[148,232],cairn:[180,252],turq:[180,213],violet:[198,211],shard:[94,140]}
  const [w,h]=size[key],C=makeCanvas?makeCanvas(w,h):document.createElement('canvas')
  C.width=w;C.height=h;C._key='drift_'+key
+ // The exact projected shape calls feed a shadow-only physical proxy for
+ // legacy geology; retain original art and procedural random sequence.
+ const shadowParts=/^(turq|violet|shard|needle|tilt|cairn)$/.test(key)?[]:null;
+ if(shadowParts)C._shadowParts=shadowParts
  const g=C.getContext('2d'),R=generator(key.charCodeAt(1)*591+w)
  function poly(c,...p){
   g.beginPath();for(let j=0;j<p.length;j+=2)g.lineTo(Math.round(p[j]),Math.round(p[j+1]))
@@ -16,6 +20,7 @@ export function paintArt(key,makeCanvas){
  function rect(c,x,y,a,b){g.fillStyle='#'+c;g.fillRect(Math.round(x),Math.round(y),Math.round(a),Math.round(b))}
  const ink='161a21',rust='99513a',gold='dba25c'
  function basalt(x,y,W,H,lean=0,glint=false){
+  if(shadowParts)shadowParts.push({kind:'basalt',x,y,w:W,h:H,lean});
   let L=x-W*.5,A=x+W*.5,T=y-H,F=lean*H
   let a=L+F+W*.08,b=A+F-W*.13,m=x+F+W*(R()-.52)*.33,p=x+W*.05
   poly('121922',L,y-H*.06,L-W*.04,T+H*.44,a-1,T+5,m,T,b+1,T+H*.06,A+W*.06,y-H*.2,A,y-4,p,y+2)
@@ -38,6 +43,7 @@ export function paintArt(key,makeCanvas){
   for(let i=0;i<12;i++)basalt(x+(R()-.5)*s,y+R()*s*.075,(.12+R()*.16)*s,(.05+R()*.17)*s,.06)
  }
  function prism(x,y,H,width,lean,violet){
+  if(shadowParts)shadowParts.push({kind:'prism',x,y,w:width,h:H,lean});
   const p=violet?['211f40','533c77','795795','bd80c8','edb9de','ffe5d3']:['0e303a','145267','238590','65b8af','ade5cd','f5edc9']
   const vx=x+lean*H,vy=y-H,m=x-width*.12,s=vx-width*.15-lean*H*.21,z=vy+H*.22
   poly(p[0],x-width*.45,y-width*.1,s-width*.41,z,vx,vy,s+width*.65,z+5,x+width*.5,y-3,m,y+4)

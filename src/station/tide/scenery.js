@@ -1,3 +1,6 @@
+import {createLegacyCardRelief} from '../../env/legacy_card_relief.js'
+import {createPlateShadowGeometry,authoredFoundationFeet} from '../../env/sprite_relief_geometry.js'
+import {bindFoliageLight} from '../../env/foliage_surface_light.js'
 import {bindSpriteSurfaceLight} from '../../env/sprite_surface_light.js'
 import {groundedPlacement,groundingFootprint,surfaceMaterial,surfaceWetFactor} from '../../env/environment_grounding.js'
 import {tagBatchShadow} from '../../env/shadow_casters.js'
@@ -24,9 +27,13 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   y=placement.y
   const w=h*im.width/im.height/(key==='grass_tuft'?4:1)
   const foot=groundingFootprint(key,L.O+x,L.O+z,w,h)
-  if(foot)groundingFootprints.push(foot)
+  const feet=authoredFoundationFeet(key,x,z,h);
+  if(feet.length){
+   for(const f of feet)groundingFootprints.push({x:f.x+L.O,z:f.z+L.O,rx:f.rx,rz:f.rz,kind:'rock',rect:true});
+  }else if(foot)groundingFootprints.push(foot)
   ;(batches[key]??=[]).push({x,y,z,h,w,c,ax,b,mirror})
-  if(h>.65&&key!=='cable_bundle'&&key!=='whiteboard'){
+  if(feet.length){for(const f of feet)shadows.push([f.x,f.z,f.rx*.76,f.rz*.76,L.elevation?.(f.x,f.z)??0]);}
+  else if(h>.65&&key!=='cable_bundle'&&key!=='whiteboard'){
    const big=h>5,r=key==='street_lamp'?.43:big?min(4,w*.31):min(.93,w*.32)
    shadows.push([x,z,r,big?r*.76:r*.66,rootY])
   }
@@ -96,6 +103,23 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
    item(pick(grass),X,Z,.36+rng()*.55,.06,.5,.87,0,rng()<.5)
   }
  }
+ // Foundations trap damp soil and seeds. Add actual local plants rather
+ // than painting a green screen tint. Preserve the open walkable route.
+ for(const [name,x,z,h] of L.decor||[]){
+  if(!/^arch_[0-7]$/.test(name)&&!/^bell_[0-7]$/.test(name))continue;
+  const feet=authoredFoundationFeet(name,x,z,h);
+  for(const f of feet){
+   for(let j=0;j<14;j++){
+    const phi=j*2.399963+.71,rad=.38+.39*(j%4);
+    const dx=(f.hx+rad)*cos(phi),dz=(f.hz+rad)*sin(phi);
+    const X=f.x+dx*f.c-dz*f.s,Z=f.z+dx*f.s+dz*f.c,q=surface(L,X,Z);
+    if(q.edge>-.12||q.road<1.65)continue;
+    const key=['fol_fern_clump','fol_low_wide_bush','fol_creeping_groundcover','fol_white_wildflower_patch','grass_tuft','fol_dense_bush'][j%6];
+    const size=[1.24,1.96,.78,.74,.82,2.10][j%6]*(.83+.38*((j*7)%11)/10)*Math.max(1,h/13);
+    item(key,X,Z,size,.065,.5,.61+.13*((j*3)%5)/4,0,j%2===0);
+   }
+  }
+ }
  // One line of cable per route, with faded amber tape at regular intervals.
  // All vertices live above the path and stay below the character's feet.
  const wire=[],colors=[]
@@ -162,17 +186,32 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
      diffuseColor.rgb=mix(diffuseColor.rgb,mix(cold,glass,uLampMix),lit);`)
    }
   }
-  if(IM[key+'_depth'])bindSpriteSurfaceLight(T,mat,IM[key+'_depth'],uniforms)
+  if(IM[key+'_depth'])bindSpriteSurfaceLight(T,mat,IM[key+'_depth'],uniforms,IM[key+'_normal'])
+  else if(/^fol_/.test(key))bindFoliageLight(T,mat,uniforms)
   mat.userData.environmentSurface=surfaceMaterial(key);mat.userData.mineral=/^drift_(turq|violet|shard)(?:_[0-7])?$/.test(key);mats.push(mat)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,rows.length)
   mesh.name=key;mesh.frustumCulled=false
+  if(/^fol_/.test(key))mesh.geometry.setAttribute('aFoliageRoot',new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(q=>[q.x,q.y,q.z,q.h])),4))
   rows.forEach(({x,y,z,h,w,c,ax,b,mirror},i)=>{
-   obj.quaternion.copy(rot);obj.scale.set(mirror?-w:w,h,1)
+   obj.quaternion.copy(rot);obj.scale.set(mirror?-w:w,h,(IM[key+'_normal']||IM[key]?._shadowParts)?h:1)
    obj.position.set(x,y,z).addScaledVector(eye,c*h*1.416+.035)
    obj.translateX((.5-ax)*w*(mirror?-1:1));obj.translateY((.5-c)*h)
    obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,col.setRGB(b,b,b))
   })
   group.add(mesh)
+  // Source-model primitives are used exclusively by the fixed light camera.
+  // Same instance transforms as visible art, with real thickness and arch gap.
+  const sourceKey=/^drift_(arch|pier|violet|coral|wreck|bell|vent|reel)_([0-7])$/.exec(key);
+  if(sourceKey&&IM.shore_shapes&&rows.some(q=>q.h>5)){
+   const ids={arch:0,pier:1,violet:2,coral:3,wreck:4,bell:5,vent:6,reel:7};
+   const k=ids[sourceKey[1]],scale=[1.03,1.02,1,1.04,.94,1.18,1.19,1.29][k];
+   const shadowGeometry=createPlateShadowGeometry(T,IM.shore_shapes[k],+sourceKey[2],scale);
+   if(shadowGeometry)mesh.userData.shadowRelief=shadowGeometry;
+  }else if(IM[key]?._shadowParts&&rows.some(q=>q.h>5)){
+   const strongest=rows.reduce((a,b)=>a.h>=b.h?a:b);
+   const proxy=createLegacyCardRelief(T,IM[key]._shadowParts,IM[key].width,IM[key].height,strongest.c);
+   if(proxy)mesh.userData.shadowRelief=proxy;
+  }
   // Share the actual tall coastal cutouts with the world light-depth atlas.
   // Grass, low reeds, glows and contact sprites stay out of the fixed pass.
   if ((/^bld_|tree|^rok_|^street_lamp$/.test(key) && rows.some(q=>q.h>1.45)) || (L.isle&&/^drift_(arch|pier|needle|tilt|cairn|rib|bell|wreck|spindle|husk|turq|violet|vent|reel)(?:_[0-7])?$/.test(key)&&rows.some(q=>q.h>5))) tagBatchShadow(mesh);
@@ -181,7 +220,9 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  if(liveGrass?.material)mats.push(liveGrass.material)
  function spot(rows,glow){
   const material=new T.ShaderMaterial({
-   transparent:true,depthWrite:false,blending:glow?T.AdditiveBlending:T.NormalBlending,
+   transparent:true,depthWrite:false,blending:T.CustomBlending,
+   blendEquation:T.AddEquation,blendSrc:T.SrcAlphaFactor,blendDst:glow?T.OneFactor:T.OneMinusSrcAlphaFactor,
+   blendEquationAlpha:T.AddEquation,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
    uniforms:{power:{value:glow?.53:.39},tint:{value:glow?new T.Color(1,.51,.18):new T.Color(.006,.01,.019)}},
    vertexShader:'varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
    fragmentShader:'varying vec2 v;uniform vec3 tint;uniform float power;void main(){float q=max(0.,1.-2.*length(v));gl_FragColor=vec4(tint,power*(q*q+1.6*pow(q,24.)));}'})

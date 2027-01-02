@@ -28,7 +28,7 @@ float geoOcclusion(vec3 q){
   if(q.z<=0.||q.z>=1.||any(lessThan(q.xy,vec2(.0)))||any(greaterThan(q.xy,vec2(1.))))return 0.;
   return smoothstep(.0016,.0042,q.z-texture2D(uFixedDepth,q.xy).r);
 }
-vec3 geometrySun(vec3 c,vec2 screen,float cloudSun){
+vec3 geometrySun(vec3 c,vec2 screen,float cloudSun,float nativeReceiver){
   float strength=uGeometrySun.x*cloudSun;
   if(uAir.x!=2. || strength<.002 || uObjectShade<.012 || !uHasDepth)return c;
   float depth=texture2D(uReceiverDepth,screen).r;
@@ -64,7 +64,7 @@ vec3 geometrySun(vec3 c,vec2 screen,float cloudSun){
   // apply only a small local bounce here instead of darkening them twice.
   float diffuseLum=dot(c,vec3(.24,.67,.09));
   float highlightRoom=1.-smoothstep(.64,.96,diffuseLum);
-  float own=clamp(uSceneDirectLight,0.,1.);
+  float own=clamp(nativeReceiver,0.,1.);
   float surfaceEnergy=s*mix(.72,.14,own)*highlightRoom;
   vec3 response=worldIrradiance(.92,1.-surface,surfaceEnergy,uTwil);
   // The object-depth pass already casts the shadow. This receiver operation
