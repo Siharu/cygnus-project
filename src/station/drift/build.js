@@ -1,4 +1,4 @@
-import {shorePlates,cutPlate} from './littoral.js'
+import {shorePlates,shoreDepth,cutPlate} from './littoral.js'
 import {REEF_ID,ISLAND_REEF_GATE,ISLAND_REEF_RETURN} from './reef_layout.js'
 import {buildShip} from './ship.js'
 import {isShipDeck} from './decks.js'
@@ -55,13 +55,14 @@ export async function buildDrift({T,sc,IM,META={},id,api,makeCanvas,qualityTier=
  // placement, collision and shared light receiver path. Each world prop
  // selects its orientation once; no view-dependent relocation.
  if(isle){
-  const plates=await shorePlates(T,IM,makeCanvas),seen={}
+  const [plates,depth]=await Promise.all([shorePlates(T,IM,makeCanvas),shoreDepth(T,IM,makeCanvas)]),seen={}
   const kinds={arch:0,pier:1,violet:2,coral:3,wreck:4,bell:5,vent:6,reel:7}
   for(const row of L.decor){
    const key=row[0],k=kinds[key];if(k==null)continue
    const face=((seen[key]??0)*3)%8;seen[key]=(seen[key]??0)+1
    row[0]=key+'_'+face;row[4]=.2625;row[8]=false
    images['drift_'+row[0]]??=cutPlate(plates,k,makeCanvas,face)
+   images['drift_'+row[0]+'_depth']??=cutPlate(depth,k,makeCanvas,face)
   }
  }
  for(const [name] of L.decor)images['drift_'+name]??=paintArt(name,makeCanvas)

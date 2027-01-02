@@ -1,3 +1,4 @@
+import {bindSpriteSurfaceLight} from '../../env/sprite_surface_light.js'
 import {groundedPlacement,groundingFootprint,surfaceMaterial,surfaceWetFactor} from '../../env/environment_grounding.js'
 import {tagBatchShadow} from '../../env/shadow_casters.js'
 import {projectScenery} from './lighting.js'
@@ -161,6 +162,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
      diffuseColor.rgb=mix(diffuseColor.rgb,mix(cold,glass,uLampMix),lit);`)
    }
   }
+  if(IM[key+'_depth'])bindSpriteSurfaceLight(T,mat,IM[key+'_depth'],uniforms)
   mat.userData.environmentSurface=surfaceMaterial(key);mat.userData.mineral=/^drift_(turq|violet|shard)(?:_[0-7])?$/.test(key);mats.push(mat)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,rows.length)
   mesh.name=key;mesh.frustumCulled=false

@@ -31,7 +31,7 @@ Parent: shared universal renderer checkpoint afe90171210db2053fd1febbad543a3119a
   contact response toward the before/after image. The demo's exact baked
   32-metre art/depth/occlusion map is not a general game renderer: its 12/18
   sample shadow/contact, per-point CPU depth edges and staged geometry are not
-  automatically reproduced. New runtime atlas uses the actual game geometry.
+  automatically reproduced. New runtime atlas uses the actual game geometry. The paired authored depth atlas now drives per-pixel surface normals, material height, sunlight, moonlight, rain and root shading on imported plates via the reusable sprite surface adapter (not screen-space luminance). The painted pixels remain the original asset. Real point-cloud self-shadow geometry itself remains preview-only.
 
 No remote push. All source tests must pass; native browser evidence recorded
 separately. Real-device cost, the full natural chapter route, and stronger

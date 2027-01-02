@@ -99,6 +99,7 @@ test('real native ground stores the same shelf heights without raising triangle 
   const family=A.group.children.filter(o=>o.name===k||new RegExp('^'+k+'_[0-7]$').test(o.name));
   assert.ok(family.length>0,k+' must remain visible')
   assert.ok(family.every(o=>o.isInstancedMesh&&o.userData.shadowStatic),k+' must retain actual world shadow registration')
+  if(k==='drift_bell'||k==='drift_wreck')assert.ok(family.every(o=>o.material.userData.spriteSurfaceDepth?.isTexture),k+' must bind the actual paired depth texture')
  }
  assert.ok(L.decor.some(q=>q[0]==='pier'&&q[1]===3.6&&q[2]===104.3));
  assert.ok(A.groundingFootprints.some(q=>Math.abs(q.x-18003.6)<.01));

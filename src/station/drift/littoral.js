@@ -5,6 +5,13 @@ export async function shorePlates(T,IM,makeCanvas){
  const tex=await new T.TextureLoader().loadAsync(new URL('../../../assets/game/drift/shore_plates.png',import.meta.url).href)
  const im=tex.image;tex.dispose();IM.shore_plates=im;return im
 }
+// Paired actual depth / local height payload from Codex's editable art bake.
+export async function shoreDepth(T,IM,makeCanvas){
+ if(IM.shore_depth)return IM.shore_depth
+ if(makeCanvas)return makeCanvas(1280,1280)
+ const tex=await new T.TextureLoader().loadAsync(new URL('../../../assets/game/drift/shore_depth.png',import.meta.url).href)
+ const im=tex.image;tex.dispose();IM.shore_depth=im;return im
+}
 export function cutPlate(im,k,make,face=0){
  const c=make?make(160,160):Object.assign(document.createElement('canvas'),{width:160,height:160})
  c.getContext('2d').drawImage(im,(face&7)*160,k*160,160,160,0,0,160,160)
