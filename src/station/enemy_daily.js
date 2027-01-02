@@ -165,6 +165,8 @@ export function stepDailyLife(a,dt,{hour=12,env={},world={},opts={},actors=[]}={
    else if(life.energy<.22||life.alarm>.42&&roll<life.caution)mode='rest';
    else if(life.curiosity>.65&&mode==='rest'&&roll>.65)mode=a.kind.startsWith('infected_')?'rounds':'range';
   }
+  if(mode==='rally'&&!actors.some(b=>b!==a&&b.kind==='jawie'&&b.pack&&b.pack===a.pack&&b.mesh?.visible!==false&&b.mem?.alert==='idle'&&dist(a,b)<9&&collisionSegmentClear(a,b,world.boxes||[],world.circles||[],0)))mode='range';
+  if(mode==='social'&&!actors.some(b=>b!==a&&b.profile?.friendlyAtRange&&b.mesh?.visible!==false&&b.mem?.alert==='idle'&&dist(a,b)<9&&collisionSegmentClear(a,b,world.boxes||[],world.circles||[],0)))mode='watch';
   const s=SETTINGS[mode];life.remaining=s[1]+(s[2]-s[1])*hash(life.id+':duration:'+life.serial);
   life.mode=mode;life.goal=(s[0]||mode==='rest'||mode==='social'||mode==='work')?chooseGoal(a,life,mode,world,opts,actors):null;
   if(mode==='shelter'&&!life.goal&&(world.coverAt?.(a.x,a.z)||0)<=.5)life.mode='rest';
