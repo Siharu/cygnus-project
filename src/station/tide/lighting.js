@@ -1,4 +1,5 @@
 import {readWorldLight} from '../../env/world_lighting.js'
+import {projectShell} from './port_shells.js'
 
 // Both isometric shores share the same world orientation. No camera-dependent
 // UVs for scenery, so a step or a camera shake cannot drag a tree across water.
@@ -50,8 +51,8 @@ export function projectScenery(T,IM,batches,u,makeCanvas,extent=span){
  const mirror=layer(1024,u.uMirror),cast=layer(640,u.uCast)
  const objects=[]
  for(const [key,rows] of Object.entries(batches)){
-  if(!key.startsWith('drift_')&&!key.startsWith('bld_')&&!key.includes('tree')&&key!=='street_lamp'&&!key.includes('bush')&&!key.startsWith('rok_'))continue
-  for(const row of rows)if(row.h>=1.45)objects.push({...row,image:IM[key]})
+  if(!key.startsWith('drift_')&&!key.startsWith('lw_')&&!key.startsWith('bld_')&&!key.includes('tree')&&key!=='street_lamp'&&!key.includes('bush')&&!key.startsWith('rok_')&&!rows.some(row=>row.shell))continue
+  for(const row of rows)if(row.h>=1.45||row.shell||key.startsWith('lw_'))objects.push({...row,image:IM[key]})
  }
  objects.sort((a,b)=>a.x+a.z-b.x-b.z)
  function paint(layer,dx,dz,reflected){
@@ -59,6 +60,7 @@ export function projectScenery(T,IM,batches,u,makeCanvas,extent=span){
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,size,size)
   const norm=Math.hypot(dx,dz)||1
   for(const r of objects){
+   if(!reflected&&r.shell){projectShell(g,r.shell,k,dx,dz,size);continue}
    const w=(r.mirror?-1:1)*k
    const base=reflected?.33+r.y:0
    const length=reflected?1:Math.min(1,24/(norm*r.h))

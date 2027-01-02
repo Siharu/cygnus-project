@@ -34,7 +34,8 @@ export function landmarks(id,open){
   open?['bld_checkpoint_booth',-6,-47]:['bld_checkpoint_booth',-.7,-15.8]
  ]
 }
-export const fixtures={
+import {portFixtures} from './low_water_plan.js'
+export const fixtures={...portFixtures,
  street_lamp:[4.3*69/135,50.5/69,.08,.22],crate_stack:[1.55,.498,.3113,.56],
  crate_wood_closed:[1.25,.3902,.2884,.47],barrel_metal_rust:[.85,.5,.1621,.31],
  bench_wood_se:[2.15,.5022,.2797,.52],pallet:[1.55,.5,.4236,0],

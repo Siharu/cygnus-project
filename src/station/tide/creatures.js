@@ -1,3 +1,4 @@
+import {creatureSurface} from '../enemy_light.js'
 import {poseFor} from './poses.js'
 const files=new Map()
 export async function readRig(kind,read=async path=>{
@@ -26,22 +27,8 @@ export async function readRig(kind,read=async path=>{
 }
 export function puppet(T,actor,kind){
  const root=new T.Group(),bones=[]
- const material=new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,
-  uniforms:{style:{value:0},hit:{value:0}},
-  vertexShader:`varying vec3 tint;varying vec3 normalV;
-   void main(){tint=color;normalV=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform float hit,style;varying vec3 tint;varying vec3 normalV;
-   void main(){
-   vec3 n=normalize(normalV);if(!gl_FrontFacing)n=-n;
-   float l=max(0.,dot(n,vec3(-.54,.69,.46)));
-   float e=pow(1.-abs(n.z),3.);
-   vec3 c=tint*(.23+.96*l)+vec3(.26,.18,.14)*e;
-   if(style==6.)c*=vec3(.69,1.2,1.35);
-   if(style==8.)c=mix(vec3(.037,.022,.031),vec3(.88,.76,.53),smoothstep(.28,.44,c.r+.22*e));
-   if(style==9.)c*=vec3(1.52,.49,.48);
-   if(tint.r>tint.g*1.65)c+=vec3(.23,.01,.004);
-   gl_FragColor=vec4(c+vec3(.67,.38,.15)*hit,1.);
-   }`})
+ const material=creatureSurface(T)
+ root.userData.tideRig=true
  for(const {name,p,col} of actor.groups){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.BufferAttribute(p,3));geo.setAttribute('color',new T.BufferAttribute(col,3))

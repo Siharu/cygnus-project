@@ -1,4 +1,5 @@
 import {pursuitLane,trackHeading,checkPerimeter} from './field_response.js';
+import {spriteLight} from './enemy_light.js';
 import { hostileWindupCue } from './sfx.js';
 import {DEVELOPER_ENEMY_KINDS,DEVELOPER_ENEMY_LIMIT,developerEnemyScene,developerEnemyRequest,developerEnemyPositions} from './developer_enemy_spawn.js';
 import {intercept} from './companion_field.js';
@@ -1638,6 +1639,7 @@ export function createEnemies({ T, sc, say, sfx, hitSfx }) {
       }
       a.mesh.position.set(a.x, elev + a.h * 0.5 + yOffset, a.z);
       if (ctx.quat) a.mesh.quaternion.copy(ctx.quat);
+      spriteLight(T,a,ctx,elev,showShadow);
 
       if (showShadow) {
         const sx = a.sh.scale.x;

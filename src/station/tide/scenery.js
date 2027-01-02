@@ -5,7 +5,9 @@ import {bindFoliageLight} from '../../env/foliage_surface_light.js'
 import {bindSpriteSurfaceLight} from '../../env/sprite_surface_light.js'
 import {groundedPlacement,groundingFootprint,surfaceMaterial,surfaceWetFactor} from '../../env/environment_grounding.js'
 import {tagBatchShadow} from '../../env/shadow_casters.js'
+import {portLines} from './low_water_plan.js'
 import {projectScenery} from './lighting.js'
+import {addPortShells,PORT_SOLIDS} from './port_shells.js'
 import {buildings,fixtures,mooring,isoRotation} from './native.js'
 import {surface} from './banks.js'
 import {distantShipGeometry} from '../city_distant_ship.js'
@@ -48,15 +50,20 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
    shadows.push([x,z,r,big?r*.76:r*.66,rootY])
   }
  }
- for(const [key,x,z] of L.structures){
-  const [rx,rz,h]=buildings[key],c=(rx+rz)*.4082/h+.02,m=META[key]
+ for(const [slot,x,z] of L.structures){
+  const [rx,rz,defaultHeight]=buildings[slot],m=META[slot]
+  const key=L.port?m?.key??slot:slot,h=L.port?m?.height??defaultHeight:defaultHeight
+  const c=L.port&&m?.base!=null?m.base:(rx+rz)*.4082/h+.02
   item(key,x,z,h,c,m?.ax??.5,1.11)
-  for(const [u,v] of m?.glows||[])flares.push([x,z,(u-m.ax)*h*m.w/m.h,(1-v-c)*h,1.72])
+  if(L.port&&m?.key){
+   const bulb={bld_checkpoint_booth:[-.3,3.02,3.04],bld_utility_shed:[.14,3.73,3.03],bld_maintenance_depot:[3.72,3.65,3.25],bld_watchtower:[0,10.08,1.18]}[slot]
+   if(bulb)flares.push([x+bulb[0],z+bulb[2],0,.8165*bulb[1],1.72])
+  }else for(const [u,v] of m?.glows||[])flares.push([x,z,(u-m.ax)*h*m.w/m.h,(1-v-c)*h,1.72])
  }
  for(const [key,x,z] of L.props){
   const im=IM[key];if(!im)continue
   const [w,ax,c]=fixtures[key],h=w*im.height/im.width
-  item(key,x,z,h,c,ax,1.14)
+  item(key,x,z,h,c,ax,key.startsWith('lw_')?.94:1.14)
   if(key==='street_lamp')flares.push([x,z,-1.033,3.35,3.6])
   if(key==='transmitter_cabinet')flares.push([x,z,.19,h*.36,1.05])
  }
@@ -125,6 +132,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  // One line of cable per route, with faded amber tape at regular intervals.
  // All vertices live above the path and stay below the character's feet.
  const wire=[],colors=[]
+ if(L.port)portLines(wire,colors)
  for(const path of L.span?[]:L.paths)for(let j=1;j<path.length;j++){
   const [x,z]=path[j-1],[u,v]=path[j],dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
   const count=Math.ceil(len*5)
@@ -144,10 +152,16 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  line.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  const cable=new T.Mesh(line,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}))
  cable.name='receiver lead';if(!L.span)group.add(cable)
+ const shells=addPortShells(T,group,L,IM,batches,uniforms,focus)
+ const environmentObjects=[]
+ for(const key of shells){const shape=PORT_SOLIDS[key.replace(/^bld_lw_/,'')];if(!shape)continue;
+  for(const row of batches[key])environmentObjects.push({kind:'solid',x:L.O+row.x,z:L.O+row.z,rx:shape[0],rz:shape[1],height:shape[2],nativeShadow:true});
+ }
  const project=projectScenery(T,IM,batches,uniforms,makeCanvas,L.span)
  const obj=new T.Object3D(),col=new T.Color()
  const rooted=[],bladeMap=prepareNativeGrassMap(T,IM)
  for(const [key,rows] of Object.entries(batches)){
+  if(shells.has(key))continue
   if((key==='grass_tuft'||key==='fol_tall_wild_grass')&&bladeMap){
    rows.forEach((q,i)=>{
     const terrain=surface(L,q.x,q.z),y=terrain.edge>0?max(-1.6,-terrain.edge*.81):(L.elevation?.(q.x,q.z)??0)-.034;
@@ -252,5 +266,6 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   lights.uniforms.tint.value.setRGB(1,.59,.27)
  }
  update.groundingFootprints=groundingFootprints
+ update.environmentObjects=environmentObjects
  return update
 }

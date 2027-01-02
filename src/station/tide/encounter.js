@@ -24,7 +24,7 @@ export async function encounters(T,group,L,api,read,image){
    m.rotation.x=-Math.PI/2;group.add(m);m.visible=false;return m
   }
   const warnings=Array.from({length:3},()=>[circle(.94,1,0xffb578,1),circle(0,1,0xeb492a,.22)])
-  const cut=circle(.88,1,0xffd780,.95),shadow=circle(0,1,0x08030f,.54)
+  const cut=circle(.88,1,0xffd780,.95),shadow=circle(0,1,0x08030f,.33)
   const ribbon=new T.Mesh(new T.PlaneGeometry(.26,1,1,16),new T.MeshBasicMaterial({color:0xf22430,side:T.DoubleSide}))
   group.add(ribbon)
   function draw(){
@@ -51,7 +51,7 @@ export async function encounters(T,group,L,api,read,image){
    cut.visible=shown&&s.phase==='recover'&&s.age>=.28
    cut.position.set(s.e.x,.115,s.e.y)
    shadow.visible=shown&&s.phase!=='unmake'
-   shadow.position.set(s.e.x,.061,s.e.y);shadow.scale.set(1.05,.74,1)
+   shadow.position.set(s.e.x,.061,s.e.y);shadow.scale.set(.68,.47,1);shadow.material.opacity=.33/(1+Math.max(0,s.height))
    ribbon.visible=shown&&boss&&s.form>0&&s.phase!=='unmake'
    if(ribbon.visible){
     ribbon.rotation.y=Math.PI/4;ribbon.position.set(s.e.x+.32,.16,s.e.y+.32)

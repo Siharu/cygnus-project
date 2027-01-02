@@ -1,5 +1,8 @@
+import {shoreActors} from '../enemy_light.js'
 import {shoreYaw,syncShoreLight} from './lighting.js'
 import {layout} from './layout.js'
+import {loadPortProps} from './low_water_plan.js'
+import {loadWaterfront} from './low_water_art.js'
 import {syncSkyUniforms,createSkyUniforms} from '../city_sea.js'
 import {encounters} from './encounter.js'
 import {gear} from './native.js'
@@ -22,6 +25,18 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
    images[key]=sheet.image;sheet.dispose()
   }))
  }
+ // Real Low Water shell art ships with its own directional atlas and props.
+ // The injected rig-reader path is a source-test fixture without DOM image IO.
+ if(salt&&!read){
+  const loader=new T.TextureLoader()
+  const [meta,atlas]=await Promise.all([
+   loadWaterfront(T,images,META),
+   images.lw_shells?Promise.resolve(null):loader.loadAsync(new URL('../../../assets/game/low_water/shells.png',import.meta.url).href),
+   loadPortProps(T,images)
+  ])
+  META=meta
+  if(atlas){images.lw_shells=atlas.image;atlas.dispose()}
+ }
  const u=createSkyUniforms(T),{ground,water,uniforms,motion}=banks(T,group,L,images,u,api.surfaceShadowUniforms)
  const updateScenery=scenery(T,group,L,images,META,rng,uniforms,makeCanvas)
  // Reverse rain at the spillway, spores rising around the receivers.
@@ -42,7 +57,8 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
 
  const image=portrait||(!salt&&!L.locked?await new T.TextureLoader().loadAsync(new URL('../../../assets/game/drifter_b8/signature-idle.webp',import.meta.url).href).then(tex=>tex.image):null)
  const hunt=await encounters(T,group,L,api,read,image)
- const area={...L,objects,group,hunt,ground,water,groundingFootprints:updateScenery.groundingFootprints,amb:[1.02,1.07,1.2],fog:0x405264,fogD:.008,skyYaw:shoreYaw,
+ const lightHunt=shoreActors(T,group,L,uniforms)
+ const area={...L,objects,group,hunt,ground,water,groundingFootprints:updateScenery.groundingFootprints,environmentObjects:updateScenery.environmentObjects,amb:[1.02,1.07,1.2],fog:0x405264,fogD:.008,skyYaw:shoreYaw,
   air:{shelter:.12,hiss:1,patter:.96,roar:salt?1.2:.7,wind:1.1},
   elev:()=>0,surfaceAt:(x,z)=>surface(L,x-O,z-O).road<1.85?'earth':'grass',
   waterAt:(x,z)=>surface(L,x-O,z-O).edge>.4?-.33:null,
@@ -53,6 +69,8 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
   },
 
   reset(){hunt.reset()},
+  renderActors(renderer,camera){lightHunt.render(renderer,camera)},
+  actorLightingDiagnostics(){return lightHunt.inspect()},
   setVisible(v){group.visible=v},
   update(t,cam,weather,tod,fog,P,dt,evade,shadows=true,reducedMotion=false,worldLight=null){
    syncSkyUniforms(u,tod,weather,t,fog)
@@ -65,6 +83,7 @@ export async function buildShore({T,sc,IM,META={},id,api,read,portrait,makeCanva
    const c=warm*weight,shade=uniforms.shade.value
    shade.setRGB(shade.r*(1+.29*c),shade.g*(1-.31*c),shade.b*(1-.43*c))
    updateScenery(t,P,shade,weather)
+   lightHunt(tod,weather,shadows,worldLight)
    const up=area.skyMode===4
    specks.material.color.setHex(up?0x07080c:salt?0x99cadd:0xffc591)
    for(let i=1;i<dust.length;i+=3)dust[i]=(dust[i]+dt*(up?7:.43)*(1+.3*sin(i)))%16

@@ -1,0 +1,18 @@
+# Low Water and enemy pixel integration (2027-01-02)
+
+Source baseline: local `003eae4` on `experiment/local-ship-backrooms`, descended from hosted `experiment/map-integration` at `a97ca20`. The previous world-light consolidation remains the sole celestial-source owner. This is an experimental branch checkpoint, not a production release.
+
+## Codex handoff
+Recovered the cumulative `Low-Water-3D-and-Enemy-Light.zip` (SHA-256 `7c7a38b6c64d1d75e3a408a4a79321e0d2f0289ea11c7252f3d4836dc8d7f10a`), which supersedes the Harbour and Prop Pass kits for the same waterfront. Reconciled its changes with the current local tree instead of running its older-baseline installer. The separate interior studies are assets only, not playable rooms. The earlier clear/rain download contained screenshot studies only, not new mergeable source.
+
+## Integration
+- Six original harbour architecture families, each with front/back/left/right/roof/iso art; 14 native prop types. Shared family palettes of up to 96 colors, nearest-filtered packed atlas, extruded 3px gutters, consistent physical texel density on small detail surfaces; real shell geometry and directional shading retained.
+- Low Water-specific planned layout, working approach routes and weathered service pads, properly oriented seating, ropes, rails and equipment. Added physical terminal canopy support collisions and clipped visual path leads to playable bounds. Map13 chapter gate unchanged. Six physical solid receiver descriptors integrate with the shared world cover/grounding field.
+- Existing geometry-based casting and the shore shadow/reflection pass receive the shells; preserve the shared world-space source directions, avoid per-map exposure changes. Far shore cast uses convex outlines (not exact holes); the painted reflection art remains a proxy.
+- Both native Low Water Unaccounted use their original live 3D skeleton/pose buffers for lighting, shadows and a cropped nearest-neighbor color+depth sprite at approximately 43.34 texels/metre (Drifter-scale). The capture is isolated to each visible creature; other terrain, sprites, camera and UI remain untouched. Scene depth is restored per sampled pixel; special forms, hit feedback and combat telegraphs remain.
+- Source direction, power, phase, weather and lightning use the authoritative shared frame; shadow projections follow the real limb matrices, and a single union mask prevents overlapping limb alpha from painting black triangle stacks. Ordinary authored enemy sprites keep their animations and receive current-frame projected casts; Noire and aquatic special rendering is excluded. No combat or story changes.
+
+## Verification and limits
+The original Tide route, combat and gate checks remain unweakened. The new suite covers 41,724 reachable samples, six frontages/three story nodes/exits, palette and atlas correctness, finite mesh geometry/UVs, physical source/receiver wiring, posed rig projections, render-target lifecycle and shadow union. Native captures are controlled software-WebGL scenes from the actual game, not natural gameplay completion or real device performance. Playable interiors, additional boss renderers outside this path, true optical reflections and full hardware acceptance remain open.
+
+Final source suite: `node --test tests/*.test.mjs` — 1,816/1,816 passing. The controlled isolated WebGL2 fixture compiled the real shell and creature materials, depth-preserving pixel composition and cast masks (zero GL or browser errors). The full game scene must also be checked before publishing; the earlier integration candidate exposed a reserved GLSL identifier and was corrected.

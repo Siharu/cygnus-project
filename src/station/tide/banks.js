@@ -11,6 +11,7 @@ import {CLOUD_FIELD_GLSL} from '../../env/cloud_field.js'
 import {buildings,mooring} from './native.js'
 const {min,max,sin,cos,abs,hypot}=Math
 const clamp=v=>max(0,min(1,v))
+import {portWear} from './low_water_plan.js'
 export function surface(L,x,z){
  let road=1e4,foundation=1e4
  for(const q of L.segments){
@@ -78,7 +79,7 @@ export function banks(T,group,L,IM,u,surfaceShadowUniforms=null){
   coast.push(q.edge-.33/.81,shadow,glow)
   let a=0
   for(const [,lx,lz] of lamps){const d=(x-lx+.72)**2+(z-lz-.72)**2;if(d<50)a+=.84/(1+.21*d)-.07}
-  const base=(.82+.14*sin(x*.49+sin(z*.3))+.09*cos(z*.74+x*.23))*(1-.43*wet)*(.42+.58*clamp(q.foundation+.38))
+  const base=(L.port?portWear(x,z,weights):1)*(.82+.14*sin(x*.49+sin(z*.3))+.09*cos(z*.74+x*.23))*(1-.43*wet)*(.42+.58*clamp(q.foundation+.38))
   let moss=0;
   if(q.edge<-.12&&q.road>1.35)for(const f of feet){
    if(abs(x-f.x)>f.rx+3||abs(z-f.z)>f.rz+3)continue;

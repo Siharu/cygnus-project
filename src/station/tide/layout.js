@@ -5,6 +5,7 @@ import {landmarks,furnishings,fixtures,buildings} from './native.js'
 export const FINAL_AREA_OPEN=false
 export const isTide=m=>m===12||m===13
 export const origin=id=>id===12?11000:12000
+import {planPort} from './low_water_plan.js'
 export function layout(id){
  const a=id===12,O=origin(id),open=FINAL_AREA_OPEN,locked=!a&&!open
  const paths=a?[
@@ -47,11 +48,14 @@ export function layout(id){
  const bounds={x0:O-40,x1:O+40,z0:O-51,z1:O+51}
  const spawn={x:O,z:O+45},spawnEnd={x:O,z:O-(locked?10:44)}
  const structures=landmarks(id,open),props=furnishings(id,nodes,open)
+ if(a)planPort(structures,props,segments,zones)
  const solid=structures.map(([name,x,z])=>[x,z,...buildings[name].slice(0,2)])
  for(const [name,x,z] of props){
   const r=fixtures[name][3]
-  if(r)solid.push([x,z,r,name==='bench_wood_se'?.9:r])
+  if(r)solid.push(name==='lw_bench'?[x,z,.35,1.02]:[x,z,r,name==='bench_wood_se'?.9:r])
  }
+ // The native terminal canopy has two physical support posts. The centre remains open.
+ if(a){const [,x,z]=structures.find(q=>q[0]==='bld_ruined_building');for(const dx of [-2.3,2.3])solid.push([x+dx,z+5.72,.075,.075]);}
  function col(p,r=.4){
   let x=p.x-O,z=p.z-O
   if(!Number.isFinite(x+z)||Math.abs(x)>55||Math.abs(z)>65){Object.assign(p,spawn);return}
@@ -67,6 +71,7 @@ export function layout(id){
    x-=dx/h*(d+.005);z-=dz/h*(d+.005)
   }
   if(distance(x,z)>0){Object.assign(p,spawn);return}
+  if(a)z=Math.max(-50,Math.min(50,z))
   p.x=O+x;p.z=O+z
  }
  // Old review saves could start anywhere in the former arena.
@@ -74,5 +79,5 @@ export function layout(id){
   if(locked&&Math.hypot(p.x-O,p.z-O+30)<17.5)Object.assign(p,spawnEnd)
   col(p)
  }
- return {id,O,locked,resume,structures,props,paths,segments,zones,nodes,distance,col,bounds,spawn,spawnEnd}
+ return {id,O,locked,port:a,resume,structures,props,paths,segments,zones,nodes,distance,col,bounds,spawn,spawnEnd}
 }
