@@ -13,7 +13,7 @@
 
 </div>
 
-> **Experimental branch:** This is the independent **experiment/area** playtest, not the public release or active development branch. Do not merge it into main or feature/env-bundle.
+> **Experimental branch:** This is the cumulative **experiment/map-integration** playtest (reviewed checkpoint `3557730`, 2027-01-02), not the public release. Keep the experiment isolated from main, feature/env-bundle and the other experimental branches.
 
 ## The assignment
 
@@ -58,22 +58,22 @@ These images are captured from the **actual experimental game renderer during de
 | Status | Current state |
 | --- | --- |
 | Chapter 1 | Playable implementation; full normal-speed fresh-save and older-save acceptance still in review |
-| World | Outdoor scenes, including intersections and the station hub; walk-in interiors and optional exploration |
-| Environment | Day/night, weather, lighting, shadows, water, shelter and local wildlife response |
+| World | Station, forest, city and optional areas; expanded Overgrown Village, Low Water, ship decks, island and native reef |
+| Environment | Shared day/night/weather frame and canonical directional-light source; material, shadow, wind and indoor integration still under review |
 | Controls | Keyboard and touch, isometric world zoom, accessibility settings |
-| Verification | **1,437 Node tests and 4 offline launcher tests passed**; targeted live browser checks also passed. Full fresh-save chapter and hardware acceptance remain open. |
+| Verification | **1,816/1,816 Node tests passed** on the content-equivalent published checkpoint; five staged native Low Water captures without observed browser/shader errors. Full fresh-save chapter and hardware acceptance remain open. |
 | Chapter 1.1 | Story planning only; not yet implemented |
 
-The previous published checkpoint added detailed ground materials, shared shadows, optional real-time city conversations and private reflection. The previous `d28ddbd` checkpoint expanded Chapter 1 and improved native lamp/roof geometry, companion reactions, audio and accessibility. The reviewed follow-up adds quest recovery, custom controls, map exploration, surface contacts, optional encounter improvements, developer-only testing tools and additional regression coverage. The full encounter bank and recorded enemy voices remain future work. The screenshots above remain explicitly historical gameplay capture evidence; no new screenshot is represented as verified on the latest candidate.
+The integration includes the region expansions, ship and reef, updated Drifter and companion presentation, distinct ordinary-enemy daily schedules, weather/lighting consolidation and Low Water pixel-aligned buildings/enemies. The field chart records surveyed locations, but still has schematic or missing geometry for several newly integrated areas; [the current audit](docs/FIELD_CHART_CURRENT_AUDIT.md) explains its limits. The screenshots above remain explicitly historical gameplay evidence. [Current handoff](PROGRESS_STATUS.md) distinguishes source tests, staged native evidence and outstanding natural gameplay/device verification.
 
 Remaining before a release: complete human pacing and continuity playthrough, author approval of sprite visuals, encounter and environment review, physical mobile/PC performance and audio review. No claim of final device FPS is made.
 
 ## Play the experimental build
 
-Get the latest reviewed code from [experiment/area on GitHub](https://github.com/Siharu/cygnus-project/tree/experiment/area). Download the whole branch ZIP or clone it:
+Get the latest integration candidate from [experiment/map-integration on GitHub](https://github.com/Siharu/cygnus-project/tree/experiment/map-integration). Download the whole branch ZIP or clone it:
 
 ```sh
-git clone --single-branch --branch experiment/area https://github.com/Siharu/cygnus-project.git
+git clone --single-branch --branch experiment/map-integration https://github.com/Siharu/cygnus-project.git
 cd cygnus-project
 ```
 
@@ -99,10 +99,10 @@ On touch screens use the left movement area, right contextual interaction contro
 
 ## Development
 
-The running game uses locally vendored Three.js r187 with a hybrid pixel-art/3D world and both isometric and perspective cameras. The environment, story, save, interaction and interface systems are shared across the registered regions. Nexus Engine is a separate experiment and is **not connected to this build**.
+The running game uses locally vendored Three.js r187 with a hybrid pixel-art/3D world and both isometric and perspective cameras. Core environment, story, save, interaction and interface systems are shared across registered regions; material/caster/receiver implementation is not yet universal. Nexus Engine is a separate experiment and is **not connected to this build**.
 
 - [Changelog](CHANGELOG.md)
-- [Current handoff and verification notes](PROGRESS_STATUS.md)
+- [Current handoff and verification notes](PROGRESS_STATUS.md) · [Active roadmap](IMPROVEMENTS.md) · [Documentation index](docs/README.md) · [Legacy archive](legacy/docs/README.md)
 - [Chapter 1 progression and development notes — spoilers](docs/CHAPTER_ONE_PROGRESSION.md)
 - [Assignments](docs/ASSIGNMENT_TRACKING.md) · [ThinkThunk](docs/THINKTHUNK_NARRATIVE.md) · [Chart](docs/CHART_ATLAS_ART.md)
 
@@ -123,3 +123,5 @@ See [LICENSE](LICENSE) for the repository's license.
 *Somewhere, a receiver is still on.*
 
 </div>
+
+Latest QA and repair queue: [working 2.0.md](docs/working%202.0.md) and [January 2 regression review](docs/REGRESSION_REVIEW_2027-01-02.md).

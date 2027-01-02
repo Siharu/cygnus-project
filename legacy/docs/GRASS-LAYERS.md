@@ -1,5 +1,7 @@
 # A Different Sky • Ground cover
 
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
+
 Target Dot's local Source Surface Lighting checkpoint 5abab50, independent of the optional Foundation.patch. The patch does not target the older GitHub branch. Run git apply --check Grass-Layers.patch before git apply Grass-Layers.patch, then node --test tests/grass_layers.test.mjs. Tested against recovered source files, with terrain_pixels.js and layout/wind dependencies from GitHub cb83de6. This is a review patch.
 
 Grass tiles processed through terrainTileSource receive a deterministic wrapped pixel layer before terrain masks. Native grass batches get extra short triangles within existing clumps, the original painted atlas blended toward a small soil swatch at the roots, and position-dependent height. The blend is a per-atlas approximation, not a terrain readback at every blade. Wind and interaction still use the existing GPU code. Deepwood adds blades to near chunks only. The lower detail mesh is unchanged.

@@ -1,5 +1,7 @@
 # A Different Sky — experimental playtest update
 
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
+
 **Experimental only. Never apply to main or feature/env-bundle.** Baseline: `experiment/area` at `acd150bdf65b240dd0b18fa327642d0f12f55a83`. The cumulative overlay includes the local Deepwood work, native fruit/wildlife/lighting, and the Chapter 1 call-and-return revision; it does not require applying the earlier incremental archive series first.
 
 ## Install and play locally

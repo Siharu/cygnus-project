@@ -1,5 +1,7 @@
 # A DIFFERENT SKY — Foundation Plan
 
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
+
 > **Status note — 2026-12-17, source `0a17c45`:** Historical foundation plan. Tasks 1–2 were implemented; companion navigation and remaining performance issues need regression checks. City/overlook missing-image fallback exists in safe_img.js; automated smoke and environment checks exist. Do not merge to main without approval; use AGENTS.md and PROGRESS_STATUS.md for current work.
 
 

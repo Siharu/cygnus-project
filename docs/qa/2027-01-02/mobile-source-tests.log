@@ -1,0 +1,48 @@
+✔ only actual outdoor survey samples add bounded cells, including across revisits (64.404475ms)
+✔ out-of-order exploration survives JSON and preserves exact projected position through unloaded map bounds (2.368445ms)
+✔ Bimo scouting and reports are not player walk records, old established visit records stay intact (0.470647ms)
+✔ actual walking reveals local ground, leaves intervening unexplored region concealed and cache robust (1.377868ms)
+✔ real save slots, export/import and legacy migration retain survey alongside quest flags (10.050875ms)
+✔ interior locate uses real exterior entrances on the correct map (4.448637ms)
+✔ real shed and crates: recover legal exit and route from judge coordinates to actual door (71.194191ms)
+✔ cottage marker from behind roof never crosses building; path reaches door with normal movement (93.851601ms)
+✔ actual relay room furniture and stair collider: judge/mobile coordinates have reachable upstairs approach (22.17257ms)
+✔ continuous check catches thin box, diagonal corner and small round props (1.536974ms)
+✔ unreachable authorized target has no fabricated waypoint through closed wall (14.429424ms)
+✔ a tight shed corner remains stable inside arrival tolerance until next segment is visible (11.525086ms)
+✔ a cached failed path retries after genuine movement to a reachable start (0.526755ms)
+✔ universal stamina meter is hidden visually by default, accessible, opt-in and stable across areas (1.950156ms)
+✔ objective detail and pulse expire even when the same objective is updated every frame (5.291753ms)
+✔ objective detail is always retrievable and new content resets its reading window (0.661136ms)
+✔ autosave frequent 4s checkpoint cadence produces at most one brief notice in 12s (0.452105ms)
+✔ mobile first-use guidance is brief, scaled and does not reveal game locations (1.517407ms)
+✔ reserve warning remains higher priority than introductory tip (0.481871ms)
+✔ layout source retains live status receiver controls, touch focus and modal controls (0.692836ms)
+✔ mobile geometry model: 320×568, HUD 1×, safe margins 0/0/0/0 (5.013122ms)
+✔ mobile geometry model: 393×720, HUD 1.3×, safe margins 20/8/24/8 (0.619779ms)
+✔ mobile geometry model: 768×1024, HUD 1.3×, safe margins 0/0/0/0 (0.377626ms)
+✔ mobile geometry model: 667×375, HUD 1×, safe margins 8/24/8/24 (0.549677ms)
+✔ mobile geometry model: 844×390, HUD 1.3×, safe margins 0/35/20/35 (0.4761ms)
+✔ actual touch prompt retains selected object between pointerdown and click, cancels a drag, and cycles (1.62627ms)
+✔ touch ownership stays on canvas; title/settings controls do not synthesize game events (6.246124ms)
+✔ floating movement uses actions independently of physical keyboard bindings, plus multi-touch (4.940887ms)
+✔ cancel and lost pointer capture never trigger rest, interact or a charged attack (2.178041ms)
+✔ ordinary tap, companion tap, swipe, and hold are mutually exclusive (1.646899ms)
+✔ gesture interruption and opening a screen clear all active actions (2.205463ms)
+✔ two completed quick left taps rest once; a drag or canceled tap does not (1.584532ms)
+✔ primary touch hints distinguish handheld input from hybrid desktop mouse (0.994579ms)
+✔ mobile menus retain dedicated pan regions; game input and chart canvas own only their surfaces (7.654099ms)
+✔ entire nearby label and NEXT are separate native buttons with stable nodes (4.95347ms)
+✔ pressed target and prompt position are stable until release despite an updated focus (0.484014ms)
+✔ prompt drag/cancel/release outside/hidden and blur do not activate or leave prompt locked (5.206083ms)
+✔ desktop focus keyboard activation uses current focus, retains the keyboard prompt and hides unavailable next (1.1924ms)
+✔ mobile interaction buttons always anchor in the lower safe area; desktop placement stays adaptive (5.576304ms)
+✔ detail-zero touch click uses captured interaction, not changed focus; canceled touch stays canceled (6.106005ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4409.616894

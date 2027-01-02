@@ -1,0 +1,104 @@
+{
+  "started": true,
+  "busy": false,
+  "map": 0,
+  "room": -1,
+  "x": -7.4791100942354385,
+  "z": 12.520889905764555,
+  "view": 0,
+  "near": {
+    "n": "Lower the barrier",
+    "t": "x",
+    "x": -6.752101402232871,
+    "z": 10.0516604419193,
+    "to": null,
+    "b": null,
+    "kind": null
+  },
+  "route": {
+    "x": -9.25,
+    "z": 10,
+    "label": "THROUGH GATE",
+    "distance": 31.55429557559632,
+    "final": false
+  },
+  "guide": {
+    "title": "Find the four operators",
+    "text": "Check the cottage and all three tower floors. Report to WNCORE HQ.",
+    "target": {
+      "map": 0,
+      "x": 16.65,
+      "z": 1.85,
+      "room": -1
+    },
+    "count": null
+  },
+  "screen": null,
+  "open": false,
+  "flags": {
+    "searched": {},
+    "chapterOne": true,
+    "chapterExpanded": true,
+    "handoverMinute": 1101,
+    "mugsWarm": true
+  },
+  "done": {},
+  "body": "E\nLower the barrier\nX \u00b7 2/2\nThe barrier groans upward and locks open.\nWNCORE STATION 01\nnetwork \u00b7 continuity\n\nTHROUGH GATE 32m\nAssignment\nOBJECTIVE\nFind the four operators\n18:24\nWNCORE NET\nGOOD\nSTA\n100",
+  "buttons": [
+    {
+      "text": "E\nLower the barrier",
+      "id": "",
+      "action": null,
+      "m": null,
+      "p": null,
+      "disabled": false,
+      "aria": null
+    },
+    {
+      "text": "X \u00b7 2/2",
+      "id": "",
+      "action": null,
+      "m": null,
+      "p": null,
+      "disabled": false,
+      "aria": null
+    },
+    {
+      "text": "Assignment",
+      "id": "h-logbook",
+      "action": "open:log",
+      "m": null,
+      "p": null,
+      "disabled": false,
+      "aria": null
+    },
+    {
+      "text": "",
+      "id": "h-dock-toggle",
+      "action": null,
+      "m": null,
+      "p": null,
+      "disabled": false,
+      "aria": null
+    },
+    {
+      "text": "OBJECTIVE\nFind the four operators",
+      "id": "h-obj",
+      "action": null,
+      "m": null,
+      "p": null,
+      "disabled": false,
+      "aria": null
+    },
+    {
+      "text": "",
+      "id": "wx-toggle",
+      "action": null,
+      "m": null,
+      "p": null,
+      "disabled": false,
+      "aria": null
+    }
+  ],
+  "class": "calm-ui pen-cursor-on has-field-book"
+}

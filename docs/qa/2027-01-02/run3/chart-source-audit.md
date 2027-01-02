@@ -1,0 +1,11 @@
+# World chart audit — 3557730
+Source-only evidence; no native UI visual inspected in this source-only pass.
+
+- 23 map IDs in `src/station/story/map3d.js:REGION` match all `CHART_REGION_IDS` exactly. Current IDs: 0–8, 10, 12–23, 26. Hidden maps 9, 27 excluded intentionally; reserved 24/25 absent. Native survey cells (32×32) record actual feet on public areas and reproject cell centers if map bounds changed.
+- `src/station/story/game.js:237` obtains each current area's bounds or persisted survey bounds, records current actual exploration, and rebuilds chart; supports new areas incl island and decks.
+- 22/22 `node --test tests/chart*.test.mjs` pass.
+- **Partial, not universal cartography:** `main.js:2819–2828` feeds only legacy `SPR` metadata (`fol_`, `rok_`, `street_lamp`, `bld_`) and lights, no `zone.environmentObjects`, roof geometry, or native instanced foliage. `overhead_map_art.js` final props pass renders only `rok_`/`fol_`; the roof code is explicitly for Station only.
+- `overhead_map_art.js:surfaceKind` maps unknown, rock, sea and reef surfaces to grass; base land canvas is grass. New maritime scenes do not automatically earn water/coast/architecture cartography.
+- `map3d.js:ROUTES` defines only six routes (`sheetRoad`, `trail`, `ovRoad`, `cityRoute`, `wetRoute`, `embRoute`) and `chart_model.js` state routes only four. No authored geographic links for village/shore/East Siding/ship/reef. New region positions are schematic and deck placement not an accurate interior floor plan. This is distinct from real travel behavior, which remains separate.
+- Recommendation: shared map manifest for route adjacency + region bounds + surveyed mask, expose actual native footprints/water surface classifications through chart world metadata, persistent discovery gate, map overlays for ship interiors separate from geographic ocean chart, maintain hidden-area exclusions. Add rendering tests for visited Low Water/expanded island/ship/reef and no-spoiler checks.
+- Direct UI navigation also lags: `story/ui.js:512–514` hardcodes nine legacy focus shortcuts (Station, Meadow, Silvan, Overlook, City, Rain Road, Embankment, Base, Deepwood); new visited public maps do not get a direct focus button. Generate focus shortcuts from the same discovered-region manifest, with sensible ship-deck grouping.

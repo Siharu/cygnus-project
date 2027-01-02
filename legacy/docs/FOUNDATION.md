@@ -1,4 +1,6 @@
 # Surface light and ground cover
+
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
 Local patch for Dot's 5abab50fe71061e0828eff71904935bdf5bd46ba, experiment/local-ship-backrooms. The GitHub experiment/area head checked during review did not contain these modules. Do not apply this patch to that older tree.
 
 Apply with git apply --check Foundation.patch and git apply Foundation.patch from the matching game root. Run node --test tests/foundation_cover.test.mjs.

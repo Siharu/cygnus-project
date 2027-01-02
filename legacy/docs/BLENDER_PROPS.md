@@ -1,5 +1,7 @@
 # Blender prop brief: A Different Sky
 
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
+
 > **Status note — 2026-12-17, source `0a17c45`:** Historical art work order, not a current instruction to branch from main. Furniture is placed in ten rooms; overlap/visibility polish landed at 7354466. Preserve existing art and verify remaining room issues before modeling replacements.
 
 

@@ -2,6 +2,18 @@
 
 Notable changes to the **A Different Sky** field build, newest first.
 
+## Experimental integration checkpoint · January 2, 2027
+
+- Published `experiment/map-integration` at `3557730` with the cumulative local region, presentation, gameplay and atmosphere work. Earlier protected branches were not replaced.
+- Expanded the Overgrown Village and flower basin; integrated the Kraken's Paw-associated ship decks, crystal island and native Lantern Reef. Closed and reserved sections remain gated.
+- Canonical solar/lunar world-light frame and shared directional irradiance integration; material, shading, wind, bloom and room coverage still require broader acceptance.
+- Distinct 16-species ordinary-enemy daily routines, hearing-only Jawie attack repair, continued combat/Drifter/companion presentation improvements.
+- Low Water original architecture/prop families, native shadow receivers, and two Unaccounted pose-derived pixel/depth renderers. No full boss behavior rewrite or harbour interior implementation implied.
+- Integrated baseline verification **1,816/1,816 Node tests**, five staged native Low Water captures without observed browser/asset/shader errors. Full uninterrupted fresh-game and physical hardware acceptance remain open.
+- Active documentation consolidated into [current handoff](PROGRESS_STATUS.md), [roadmap](IMPROVEMENTS.md), [index](docs/README.md). Historical work orders and outdated installation plans preserved under [legacy/docs](legacy/docs/README.md), not deleted.
+
+---
+
 ## Experimental branch review · December 24, 2026
 
 - Six independent release reviews across quest flow, controls, save compatibility, visuals, performance, combat and deployment.
@@ -391,7 +403,7 @@ Merged into the integration branch: WNCORE steps 3-6 (agent A), HUD redesign (ag
 - The operator forum is shown on the station computer's screen, from the Drifter's point of view.
 
 ### Notes
-- This build is Act One, Part 1. See `PLAN.md` for what comes next.
+- This build is Act One, Part 1. See `legacy/docs/PLAN.md` for what comes next.
 
 ---
 ## [2026-12-02e] — Arrival cinematic, WNCORE receiver, field discussion board
@@ -464,7 +476,7 @@ In a still capture the posts did not change between frames, and the fence flicke
 - Meadow grass flattens a little more around the Drifter.
 
 ### Changed
-- Each map now owns its sprites, lights and colliders (`swapWorld` in `main.js`, PLAN.md Task 1). Leaving a map stashes them; revisiting restores them. Station and Meadow work no longer scans the forest's and city's thousands of entries. `tools/check_worlds.py` checks the counts.
+- Each map now owns its sprites, lights and colliders (`swapWorld` in `main.js`, legacy/docs/PLAN.md Task 1). Leaving a map stashes them; revisiting restores them. Station and Meadow work no longer scans the forest's and city's thousands of entries. `tools/check_worlds.py` checks the counts.
 - `__W.perf()` also reports lights, solids and circles.
 
 ### Not done
@@ -481,7 +493,7 @@ Terrain transitions, ambient audio, shadows, HUD layout audit, performance measu
 - Weather is saved with the game (state, time left, wetness) and restored on load, ignoring a `?weather=` override. Saves without weather keep random weather.
 
 ### Not done yet
-Drifter visibility and prompt placement, Overlook path when wet, per-map sprite/collider ownership (PLAN.md Task 1), terrain transitions, new ambient sounds, shadows, HUD layout, performance work. Cloud strength in transitions is only checked in a slow software renderer.
+Drifter visibility and prompt placement, Overlook path when wet, per-map sprite/collider ownership (legacy/docs/PLAN.md Task 1), terrain transitions, new ambient sounds, shadows, HUD layout, performance work. Cloud strength in transitions is only checked in a slow software renderer.
 
 ---
 ## [2026-12-01] — World refinement, first pass: one weather on every map (branch `chart-port`)

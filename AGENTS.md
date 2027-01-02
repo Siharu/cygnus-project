@@ -25,7 +25,7 @@
 
 > **Previous handoff after 78f1399.** Read the first section of PROGRESS_STATUS.md. The integrated enemy ecosystem lives in src/station/enemy_ecosystem.js. Keep one update path, the full warning before harm and the safe map gates. Preserve the reduced lamp bloom from 9b27f6e and the sky depth mask from 27aa828. Music remains pending.
 
-> **Previous checkpoint after 9fbe4aa on feature/env-bundle.** Environment 2.0 living world pass pushed after the relay chair work. Fetch and fast-forward this branch only. Keep main untouched. Music is pending Siharu's tracks. Preserve ambient sound and the restored relay0 furniture. Read the top of PROGRESS_STATUS.md and the World Studio section in ENVIRONMENT_2.0.md before continuing. Next work is validation on hardware, live companion shelter navigation and the expanded route. Run one Chromium job at a time.
+> **Previous checkpoint after 9fbe4aa on feature/env-bundle.** Environment 2.0 living world pass pushed after the relay chair work. Fetch and fast-forward this branch only. Keep main untouched. Music is pending Siharu's tracks. Preserve ambient sound and the restored relay0 furniture. Read the top of PROGRESS_STATUS.md and the World Studio section in legacy/docs/ENVIRONMENT_2.0.md before continuing. Next work is validation on hardware, live companion shelter navigation and the expanded route. Run one Chromium job at a time.
 
 > [PROGRESS_STATUS.md](PROGRESS_STATUS.md) is the live implementation status. Older plans are historical acceptance/reference material, not instructions to restart their branches.
 
@@ -42,15 +42,15 @@ Relay pickups use visual offsets in interior.js to match the painted surfaces. K
 
 E06 fireflies — Station and Silvan use src/env/fireflies.js. Keep the existing Meadow effect separate. Use tests/fireflies.test.mjs for world anchoring, disturbance and shelter.
 
-Modular city handoff — Integrated Antigravity gables from c09a7c8. Keep userData.modularType on static meshes and material group 2 on roof triangles. The shared shadow pass reads the mesh and bakeRoofs uses that group for visual rain cover. Keep the one-byte height texture compatible with both WebGL versions. See E07 in ENVIRONMENT_2.0.md before changing geometry or streamed pavement.
+Modular city handoff — Integrated Antigravity gables from c09a7c8. Keep userData.modularType on static meshes and material group 2 on roof triangles. The shared shadow pass reads the mesh and bakeRoofs uses that group for visual rain cover. Keep the one-byte height texture compatible with both WebGL versions. See E07 in legacy/docs/ENVIRONMENT_2.0.md before changing geometry or streamed pavement.
 
 Sheltered air — Use airCover in src/env/ground_air.js for low fog and storm particles. Modular roofs use world height. Authored masks fade with height above ground. Keep this visual response separate from gameplay exposure.
 
-Storm recovery — The existing moisture clock also advances canopy water and wildlife disturbance. Keep it once per frame. Drips share nearby foliage and the storm particle allowance. See the recovery notes in ENVIRONMENT_2.0.md.
+Storm recovery — The existing moisture clock also advances canopy water and wildlife disturbance. Keep it once per frame. Drips share nearby foliage and the storm particle allowance. See the recovery notes in legacy/docs/ENVIRONMENT_2.0.md.
 
 Leaf litter — src/env/leaf_litter.js reads foliage sprites, shadow casters, wind cards and habitat.river. Keep the pool within the storm debris budget. At 85% capacity older settled leaves make room for new gusts. Read local film through moisture.sample. The soft sprite trail in wind.js clears on travel and reduced motion. Test with tests/leaf_litter.test.mjs.
 
-Object shadows — For wrapped sprites and rigid models see [the registration example](ENVIRONMENT_2.0.md#object-shadows). Depth-writing surfaces receive automatically on WebGL2. Register the caster once, release it on unload, and avoid duplicate sprite and proxy casters. Keep the stencil ground path intact.
+Object shadows — For wrapped sprites and rigid models see [the registration example](legacy/docs/ENVIRONMENT_2.0.md#object-shadows). Depth-writing surfaces receive automatically on WebGL2. Register the caster once, release it on unload, and avoid duplicate sprite and proxy casters. Keep the stencil ground path intact.
 
 Cloud receivers — WebGL2 uses the resolved depth-stencil texture in light.js. Keep depth writes on for opaque and alpha-tested receivers. Check Silvan WNC-01B with broken clouds and verify both camera types with env_check. Leave stencil settings alone.
 
@@ -58,7 +58,7 @@ Low sun reference — Compare Silvan WNC-01B at 06:30 and 18:30 clear. Check the
 
 High sun reference — Check the Silvan WNC-01B clearing near world (924, -28) at 14:00 clear before tuning bloom. Preserve readable concrete and player silhouettes. The outdoor response in light.js eases off in low sun, thick mist and full overcast. Use biome canopy density instead of map IDs.
 
-Read [ENVIRONMENT_2.0.md](ENVIRONMENT_2.0.md) for the living world plan, worker assignments and runtime contract. Continue from the latest status in [PROGRESS_STATUS.md](PROGRESS_STATUS.md). Use [site.js](src/env/site.js) for raw site conditions and `moisture.sample` in [moisture.js](src/env/moisture.js) for local ground water. The main loop already advances moisture, so rendering and audio consumers must only read it. Keep player exposure and the frozen ENV schema intact. Preserve the restored indoor look at `2b2285b`, including the room-specific focus, glow and Drifter tint.
+Read [legacy/docs/ENVIRONMENT_2.0.md](legacy/docs/ENVIRONMENT_2.0.md) for the historical living-world plan and worker assignments; consult [ENV contract](docs/ENV_CONTRACT.md) and [world-light consolidation](docs/WORLD_LIGHTING_DEPENDENCY_AUDIT.md) for the active contract. Continue from the latest status in [PROGRESS_STATUS.md](PROGRESS_STATUS.md). Use [site.js](src/env/site.js) for raw site conditions and `moisture.sample` in [moisture.js](src/env/moisture.js) for local ground water. The main loop already advances moisture, so rendering and audio consumers must only read it. Keep player exposure and the frozen ENV schema intact. Preserve the restored indoor look at `2b2285b`, including the room-specific focus, glow and Drifter tint.
 
 ## The project
 - **A Different Sky** (formerly Drifter's Tale): an atmospheric HD-2D exploration game at WNCORE Station 01.
@@ -200,13 +200,13 @@ On maps 0-2 the drifter uses material `pmat`; on 3-6, `cmat`.
 Also load the game and check for page errors; tests do not cover visuals.
 
 ## Art
-Detailed pixel art, dark outline, muted worn colours. Isometric camera: pitch 35.264, yaw 45. Full brief: `BLENDER_PROPS.md`.
+Detailed pixel art, dark outline, muted worn colours. Isometric camera: pitch 35.264, yaw 45. Full brief: `legacy/docs/BLENDER_PROPS.md`.
 
 ## Story
-Act One, Part 1 is the current release. See "Story plan" in `PLAN.md`. Do not raise, answer or invent the held mysteries.
+Act One, Part 1 is the current release. See "Story plan" in `legacy/docs/PLAN.md`. Do not raise, answer or invent the held mysteries.
 
 ## Next
-First: live `PROGRESS_STATUS.md` and the task board above. Use `ENVIRONMENT_2.0.md` for the living-world plan. Older backlog items below are historical or need revalidation:
+First: live `PROGRESS_STATUS.md` and the task board above. Use `legacy/docs/ENVIRONMENT_2.0.md` for the historical living-world design. Older backlog items below are historical or need revalidation:
 1. Furniture polish: booth drawer crowds the exit door; some pump-room wall pieces barely show; drifter too bright near lamps in pump room, shed, depot.
 2. Buildify city test: make a small sample block in this art style and see if it works in-game. File on Siharu's PC: `D:\buildify_1.0.blend`. Not started.
 3. More maps and scenic places before more story (Siharu's direction). Rail-crossing scene is an idea.
@@ -231,7 +231,7 @@ Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.
 - Low food/water has stamina and vignette penalties; exposure adds wetness and warmth. Review balance.
 - No complete gameplay sequence beyond the Act One story yet.
 
-**Technical** (details in `PLAN.md`)
+**Technical** (details in `legacy/docs/PLAN.md`)
 - Collider speed fix implemented in Foundation Plan Task 2; regression-test when changing movement.
 - Shu and Bimo get stuck and can overlap (Task 3).
 - City/overlook missing-art fallback exists in safe_img.js; other loader coverage remains a regression concern.
@@ -239,4 +239,4 @@ Drifter Blender source on Siharu's PC: `D:\drifter\drifter_boxtrace_wide_runfix.
 - Browser checks exist: smoke, HUD, env_check, interior matrix and benchmarks; fresh visual/hardware validation remains.
 
 ## Older docs
-`docs/archive/NEXT_PLAN.md`, `docs/archive/MASTER_BUNDLE.md` and the earlier atmosphere prompts are historical plans. `IMPROVEMENTS.md` is the backlog; `ENVIRONMENT_2.0.md` is the current living-world plan. `docs/LIGHTING_HANDOVER.md` and `docs/LIGHTING_AUDIT.md` retain historical context. `docs/HUD_NOTES.md` describes current controls. `README.md` is the public overview; `PLAN.md` is the original foundation plan.
+`docs/archive/NEXT_PLAN.md`, `docs/archive/MASTER_BUNDLE.md` and the earlier atmosphere prompts are historical plans. `IMPROVEMENTS.md` is the backlog; `legacy/docs/ENVIRONMENT_2.0.md` is the archived living-world design. `docs/LIGHTING_HANDOVER.md` and `docs/LIGHTING_AUDIT.md` retain historical context. `docs/HUD_NOTES.md` describes current controls. `README.md` is the public overview; `legacy/docs/PLAN.md` is the archived original foundation plan.

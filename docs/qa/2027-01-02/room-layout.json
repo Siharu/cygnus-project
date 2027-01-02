@@ -1,0 +1,255 @@
+[
+  {
+    "id": "army_command",
+    "n": 7,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "filing_cabinet",
+        "x": -6.22,
+        "z": -4.35,
+        "rx": 0.65,
+        "rz": 0.59
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "army_mess",
+    "n": 5,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "cabinet_wood_sw_closed",
+        "x": -4.1,
+        "z": 3.85,
+        "rx": 0.88,
+        "rz": 0.46
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "army_stores",
+    "n": 4,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "depot_p_relay_parts",
+        "x": 0.35,
+        "z": -2.5,
+        "rx": 0.65,
+        "rz": 0.75
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "city_shop",
+    "n": 7,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "city_flat",
+    "n": 5,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "cottage_p_wardrobe",
+        "x": -4.8,
+        "z": 0.35,
+        "rx": 0.55,
+        "rz": 0.78
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "city_office",
+    "n": 7,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "shelf_archive",
+        "x": -4.45,
+        "z": 2.45,
+        "rx": 0.64,
+        "rz": 0.76
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "village_hall",
+    "n": 10,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "village_gardener",
+    "n": 7,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "ruin_p_cracked_sink",
+        "x": -4.65,
+        "z": -3.95,
+        "rx": 0.56,
+        "rz": 0.7
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "village_w4",
+    "n": 4,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "village_e3",
+    "n": 5,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "village_e4",
+    "n": 15,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "class_board",
+        "x": 0,
+        "z": -4.65,
+        "rx": 1.3,
+        "rz": 0.3
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "village_east_house",
+    "n": 6,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "city_underground",
+    "n": 0,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "cottage",
+    "n": 10,
+    "partitions": 6,
+    "violations": [],
+    "wall": [],
+    "outside": [
+      {
+        "name": "cottage_p_wardrobe",
+        "x": -7.36,
+        "z": -1.05,
+        "rx": 0.7,
+        "rz": 1
+      }
+    ],
+    "spawnLegal": true
+  },
+  {
+    "id": "rain_cabin",
+    "n": 2,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "booth",
+    "n": 6,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "wtower",
+    "n": 5,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "shed",
+    "n": 8,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "depot",
+    "n": 14,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "wtch",
+    "n": 5,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  },
+  {
+    "id": "ruin",
+    "n": 9,
+    "partitions": 0,
+    "violations": [],
+    "wall": [],
+    "outside": [],
+    "spawnLegal": true
+  }
+]

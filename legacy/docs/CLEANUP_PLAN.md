@@ -1,6 +1,8 @@
 # Cleanup plan and retention history
 
-Ver. 0.0.1 moved two superseded setup files to [legacy](legacy/README.md). Existing asset quarantine and Blender sources remain in place. The original integration notes below are historical.
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
+
+Ver. 0.0.1 moved two superseded setup files to [legacy](../README.md). Existing asset quarantine and Blender sources remain in place. The original integration notes below are historical.
 
 > **Status note — 2026-12-17, source `0a17c45`:** C0/C1-prep/C2 were completed and integrated: 868 unused files quarantined, not deleted (historical crawl). C1/C4 and retention decisions remain on hold pending Siharu's approval. The newer city creature roster is integrated; keep enemy art, GLBs and Blender sources. Re-run manifest before any further asset change.
 

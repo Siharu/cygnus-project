@@ -1,5 +1,7 @@
 # ATMOSPHERE PLAN v2 — one environment system for every map (2026-12-16)
 
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
+
 > **Status note — 2026-12-17, source `0a17c45`:** Historical implementation plan. Shared ENV, sky, lighting, weather, chart and exposure now exist on feature/env-bundle. Current living-world work and actual evidence: ENVIRONMENT_2.0.md and PROGRESS_STATUS.md. Codex is paused on quota; do not start a competing renderer or restart the old branch.
 
 

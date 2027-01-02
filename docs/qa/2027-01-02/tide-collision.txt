@@ -1,0 +1,3 @@
+Structures [["bld_checkpoint_booth",-6,35,3,3],["bld_water_tower",-28,-37,2.4,2.4],["bld_utility_shed",28,24,3,3],["bld_maintenance_depot",-28,10,6,3.2],["bld_ruined_building",25,-22,5,4.5],["bld_watchtower",-6,-43,2.2,2.2]]
+{"kind":7,"tested":898,"clipped":3,"water":34,"first":{"p":{"x":-21.5,"y":7.5},"frame":534,"phase":"strike","e":{"x":-22.178545609046495,"y":6.859151369233864},"building":{"name":"bld_maintenance_depot","x":-28,"z":10,"w":6,"d":3.2}},"firstWater":{"p":{"x":-28,"y":-3},"frame":539,"phase":"strike","e":{"x":-29.526727620354613,"y":-4.441909419223802},"distance":0.5113794737425685}}
+{"kind":8,"tested":921,"clipped":0,"water":0,"first":null,"firstWater":null}

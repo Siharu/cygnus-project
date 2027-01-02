@@ -1,0 +1,350 @@
+[
+  {
+    "shot": "02_arrival",
+    "state": {
+      "map": 0,
+      "room": -1,
+      "started": true,
+      "busy": false,
+      "open": false,
+      "near": null,
+      "p": [
+        -6.5,
+        13.5,
+        0,
+        0
+      ],
+      "flags": {
+        "searched": {},
+        "chapterOne": true,
+        "chapterExpanded": true,
+        "handoverMinute": 1101,
+        "mugsWarm": true
+      },
+      "objectives": null,
+      "notes": [],
+      "vit": {
+        "food": 0.8499338650793645,
+        "water": 0.7998456851851852,
+        "warmth": 0.9994615536767916,
+        "wetness": 0,
+        "cold": false,
+        "coldExposure": 0,
+        "coldRest": 0,
+        "warn": {
+          "cold": 0,
+          "food": 0,
+          "water": 0
+        },
+        "_breathT": 1.2,
+        "survival": {
+          "food": {
+            "hours": 0.011110666666674263,
+            "fainted": false,
+            "sinceFaint": 0
+          },
+          "water": {
+            "hours": 0.011110666666674263,
+            "fainted": false,
+            "sinceFaint": 0
+          }
+        },
+        "stamina": 1
+      },
+      "gui": "WNCORE STATION 01\nnetwork \u00b7 continuity\n\nTHROUGH GATE 30m\nAssignment\nOBJECTIVE\nFind the four operators\nPocket receiver\nPress Tab for time, weather & signal.\nField guide \u2197\n\u00d7\n18:21\nWNCORE NET\nGOOD\nSTA\n100",
+      "btns": [
+        {
+          "t": "Assignment",
+          "sel": "#h-logbook",
+          "a": "open:log",
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "",
+          "sel": "#h-dock-toggle",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "OBJECTIVE\nFind the four operators",
+          "sel": "#h-obj",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "Pocket receiver\nPress Tab for time, weather & signal.\nField guide \u2197",
+          "sel": "#field-help-guide",
+          "a": "open:manual",
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "\u00d7",
+          "sel": "#field-help-dismiss",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "",
+          "sel": "#wx-toggle",
+          "a": null,
+          "p": null,
+          "m": null
+        }
+      ]
+    }
+  },
+  {
+    "shot": "03_cottage",
+    "state": {
+      "map": 0,
+      "room": 9,
+      "started": true,
+      "busy": false,
+      "open": false,
+      "near": {
+        "n": "Kitchen table",
+        "x": 296.07,
+        "z": 301.93
+      },
+      "p": [
+        294.1,
+        302.1,
+        0,
+        0
+      ],
+      "flags": {
+        "searched": {},
+        "chapterOne": true,
+        "chapterExpanded": true,
+        "handoverMinute": 1101,
+        "mugsWarm": true,
+        "fieldHelpSeen:status": true,
+        "fieldHelpSeen:marker": true,
+        "knocked": true
+      },
+      "objectives": null,
+      "notes": [],
+      "vit": {
+        "food": 0.8491626984126899,
+        "water": 0.7980462962962878,
+        "warmth": 1,
+        "wetness": 0,
+        "cold": false,
+        "coldExposure": 0,
+        "coldRest": 0,
+        "warn": {
+          "cold": 0,
+          "food": 0,
+          "water": 0
+        },
+        "_breathT": 1.2,
+        "survival": {
+          "food": {
+            "hours": 0.14066666666682437,
+            "fainted": false,
+            "sinceFaint": 0
+          },
+          "water": {
+            "hours": 0.14066666666682437,
+            "fainted": false,
+            "sinceFaint": 0
+          }
+        },
+        "stamina": 0.9870000000000001
+      },
+      "gui": "E\nExamine kitchen table\nX \u00b7 2/2\nWNCORE STATION 01\nnetwork \u00b7 continuity\n\n0m\nAssignment\nOBJECTIVE\nSearch the cottage\nInspect what is nearby\nUse E to inspect; X cycles.\nField guide \u2197\n\u00d7\n18:29\nWNCORE NET\nGOOD\nSTA\n100",
+      "btns": [
+        {
+          "t": "E\nExamine kitchen table",
+          "sel": null,
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "X \u00b7 2/2",
+          "sel": null,
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "Assignment",
+          "sel": "#h-logbook",
+          "a": "open:log",
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "",
+          "sel": "#h-dock-toggle",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "OBJECTIVE\nSearch the cottage",
+          "sel": "#h-obj",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "Inspect what is nearby\nUse E to inspect; X cycles.\nField guide \u2197",
+          "sel": "#field-help-guide",
+          "a": "open:manual",
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "\u00d7",
+          "sel": "#field-help-dismiss",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "",
+          "sel": "#wx-toggle",
+          "a": null,
+          "p": null,
+          "m": null
+        }
+      ]
+    }
+  },
+  {
+    "shot": "04_cottage_recorded",
+    "state": {
+      "map": 0,
+      "room": 9,
+      "started": true,
+      "busy": false,
+      "open": false,
+      "near": {
+        "n": "Kitchen table",
+        "x": 296.07,
+        "z": 301.93
+      },
+      "p": [
+        294.1,
+        302.1,
+        0,
+        0
+      ],
+      "flags": {
+        "searched": {
+          "cottage": true
+        },
+        "chapterOne": true,
+        "chapterExpanded": true,
+        "handoverMinute": 1101,
+        "mugsWarm": true,
+        "fieldHelpSeen:status": true,
+        "fieldHelpSeen:marker": true,
+        "knocked": true,
+        "cottageMugsWarm": true,
+        "reportingStyle": "silent"
+      },
+      "objectives": null,
+      "notes": [
+        {
+          "title": "Kitchen table",
+          "id": "cottage"
+        }
+      ],
+      "vit": {
+        "food": 0.8490436587301498,
+        "water": 0.797768537037028,
+        "warmth": 1,
+        "wetness": 0,
+        "cold": false,
+        "coldExposure": 0,
+        "coldRest": 0,
+        "warn": {
+          "cold": 0,
+          "food": 0,
+          "water": 0
+        },
+        "_breathT": 1.2,
+        "survival": {
+          "food": {
+            "hours": 0.16066533333350463,
+            "fainted": false,
+            "sinceFaint": 0
+          },
+          "water": {
+            "hours": 0.16066533333350463,
+            "fainted": false,
+            "sinceFaint": 0
+          }
+        },
+        "stamina": 1
+      },
+      "gui": "E\nExamine kitchen table\nX \u00b7 2/2\nWNCORE STATION 01\nnetwork \u00b7 continuity\n\nEXIT 1m\nAssignment\nOBJECTIVE\nCheck the tower\nInspect what is nearby\nUse E to inspect; X cycles.\nField guide \u2197\n\u00d7\n18:30\nWNCORE NET\nGOOD\nSTA\n100",
+      "btns": [
+        {
+          "t": "E\nExamine kitchen table",
+          "sel": null,
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "X \u00b7 2/2",
+          "sel": null,
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "Assignment",
+          "sel": "#h-logbook",
+          "a": "open:log",
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "",
+          "sel": "#h-dock-toggle",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "OBJECTIVE\nCheck the tower",
+          "sel": "#h-obj",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "Inspect what is nearby\nUse E to inspect; X cycles.\nField guide \u2197",
+          "sel": "#field-help-guide",
+          "a": "open:manual",
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "\u00d7",
+          "sel": "#field-help-dismiss",
+          "a": null,
+          "p": null,
+          "m": null
+        },
+        {
+          "t": "",
+          "sel": "#wx-toggle",
+          "a": null,
+          "p": null,
+          "m": null
+        }
+      ]
+    }
+  }
+]

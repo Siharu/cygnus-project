@@ -1,0 +1,343 @@
+[
+  {
+    "step": "000-title",
+    "state": {
+      "started": false,
+      "busy": false,
+      "map": 0,
+      "room": -1,
+      "x": -6.5,
+      "z": 13.5,
+      "view": 0,
+      "near": null,
+      "route": null,
+      "guide": {
+        "title": "Check the relay station",
+        "text": "Nobody has come out to meet the helicopter.",
+        "target": {
+          "map": 0,
+          "room": -1,
+          "door": true
+        },
+        "count": null
+      },
+      "screen": null,
+      "open": false,
+      "flags": {
+        "searched": {}
+      },
+      "done": {},
+      "body": "CYGNUS SIGNAL SERIES\n\nA DIFFERENT\nSKY\nContinue\nNew Game\nLoad Game\nSettings\nCredits\nQuit Game\nCygnus Signal Series\nA DIFFERENT\nSKY\nAcquiring signal \u00b7 Preparing title\n\nHaru Nexis Studio\nVer. 0.0.1",
+      "buttons": [
+        {
+          "text": "Continue",
+          "id": "",
+          "action": null,
+          "m": "continue",
+          "p": null,
+          "disabled": true,
+          "aria": "true"
+        },
+        {
+          "text": "New Game",
+          "id": "",
+          "action": null,
+          "m": "new",
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "Load Game",
+          "id": "",
+          "action": null,
+          "m": "load",
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "Settings",
+          "id": "",
+          "action": null,
+          "m": "settings",
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "Credits",
+          "id": "",
+          "action": null,
+          "m": "credits",
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "Quit Game",
+          "id": "",
+          "action": null,
+          "m": "exit",
+          "p": null,
+          "disabled": false,
+          "aria": null
+        }
+      ],
+      "class": "titling calm-ui hud-idle"
+    },
+    "timestamp": 1798879805.3956735
+  },
+  {
+    "step": "001-intro",
+    "state": {
+      "started": true,
+      "busy": false,
+      "map": 0,
+      "room": -1,
+      "x": -6.5,
+      "z": 13.5,
+      "view": 0,
+      "near": null,
+      "route": {
+        "x": -5.45,
+        "z": 6.15,
+        "label": "THROUGH GATE",
+        "distance": 29.939061013388972,
+        "final": false
+      },
+      "guide": {
+        "title": "Find the four operators",
+        "text": "Check the cottage and all three tower floors. Report to WNCORE HQ.",
+        "target": {
+          "map": 0,
+          "x": 16.65,
+          "z": 1.85,
+          "room": -1
+        },
+        "count": null
+      },
+      "screen": null,
+      "open": true,
+      "flags": {
+        "searched": {},
+        "chapterOne": true,
+        "chapterExpanded": true
+      },
+      "done": {},
+      "body": "WNCORE \u00a0 / \u00a0 314-010\nRelay Station\n\n>>",
+      "buttons": [
+        {
+          "text": ">>",
+          "id": "",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        }
+      ],
+      "class": "calm-ui pen-cursor-on cine hud-idle"
+    },
+    "timestamp": 1798879846.5387125
+  },
+  {
+    "step": "002-arrival",
+    "state": {
+      "started": true,
+      "busy": false,
+      "map": 0,
+      "room": -1,
+      "x": -6.5,
+      "z": 13.5,
+      "view": 0,
+      "near": null,
+      "route": {
+        "x": -5.45,
+        "z": 6.15,
+        "label": "THROUGH GATE",
+        "distance": 29.939061013388972,
+        "final": false
+      },
+      "guide": {
+        "title": "Find the four operators",
+        "text": "Check the cottage and all three tower floors. Report to WNCORE HQ.",
+        "target": {
+          "map": 0,
+          "x": 16.65,
+          "z": 1.85,
+          "room": -1
+        },
+        "count": null
+      },
+      "screen": null,
+      "open": false,
+      "flags": {
+        "searched": {},
+        "chapterOne": true,
+        "chapterExpanded": true,
+        "handoverMinute": 1101,
+        "mugsWarm": true
+      },
+      "done": {},
+      "body": "Nobody at the pad. I need the handover before I start the island survey.\nWNCORE STATION 01\nnetwork \u00b7 continuity\n\nAssignment\n18:21\nWNCORE NET\nGOOD\nSTA\n100",
+      "buttons": [
+        {
+          "text": "Assignment",
+          "id": "h-logbook",
+          "action": "open:log",
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "",
+          "id": "h-dock-toggle",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "",
+          "id": "wx-toggle",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        }
+      ],
+      "class": "calm-ui pen-cursor-on hud-idle has-field-book"
+    },
+    "timestamp": 1798879847.8559482
+  },
+  {
+    "step": "004-booth-story-gate",
+    "state": {
+      "started": true,
+      "busy": false,
+      "map": 0,
+      "room": -1,
+      "x": -7.467109862855847,
+      "z": 12.532890137144152,
+      "view": 0,
+      "near": {
+        "n": "Enter the checkpoint booth",
+        "t": "b",
+        "x": -8.955551797679462,
+        "z": 11.030221077444283,
+        "to": null,
+        "b": "booth",
+        "kind": null
+      },
+      "route": {
+        "x": -5.45,
+        "z": 6.15,
+        "label": "THROUGH GATE",
+        "distance": 29.208468396295125,
+        "final": false
+      },
+      "guide": {
+        "title": "Find the four operators",
+        "text": "Check the cottage and all three tower floors. Report to WNCORE HQ.",
+        "target": {
+          "map": 0,
+          "x": 16.65,
+          "z": 1.85,
+          "room": -1
+        },
+        "count": null
+      },
+      "screen": null,
+      "open": false,
+      "flags": {
+        "searched": {},
+        "chapterOne": true,
+        "chapterExpanded": true,
+        "handoverMinute": 1101,
+        "mugsWarm": true
+      },
+      "done": {},
+      "body": "E\nEnter the checkpoint booth\nX \u00b7 1/2\nWNCORE STATION 01\nnetwork \u00b7 continuity\n\nTHROUGH GATE 29m\nAssignment\nOBJECTIVE\nFind the four operators\nPocket receiver\nPress Tab for time, weather & signal.\nField guide \u2197\n\u00d7\n18:22\nWNCORE NET\nGOOD\nSTA\n100",
+      "buttons": [
+        {
+          "text": "E\nEnter the checkpoint booth",
+          "id": "",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "X \u00b7 1/2",
+          "id": "",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "Assignment",
+          "id": "h-logbook",
+          "action": "open:log",
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "",
+          "id": "h-dock-toggle",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "OBJECTIVE\nFind the four operators",
+          "id": "h-obj",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "Pocket receiver\nPress Tab for time, weather & signal.\nField guide \u2197",
+          "id": "field-help-guide",
+          "action": "open:manual",
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "\u00d7",
+          "id": "field-help-dismiss",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        },
+        {
+          "text": "",
+          "id": "wx-toggle",
+          "action": null,
+          "m": null,
+          "p": null,
+          "disabled": false,
+          "aria": null
+        }
+      ],
+      "class": "calm-ui pen-cursor-on has-field-book hud-idle"
+    },
+    "timestamp": 1798879916.2796948
+  }
+]

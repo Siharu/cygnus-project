@@ -1,0 +1,5 @@
+DOM ready
+Title ready
+Continue activated
+Map12 ready
+lowwater-kind7-staged {'actors': [{'visible': True, 'pixelGrid': {'left': -0.01436765093021554, 'bottom': -0.15611958817763372, 'right': 0.2947569939597211, 'top': 0.18787662392043541, 'w': 262, 'h': 164, 'div': 1, 'count': 20}, 'castMask': {'w': 105, 'h': 195, 'cx': -20.229166666666664, 'cz': 4.229166666666667, 'cell': 0.041666666666666664}}, {'visible': False, 'pixelGrid': None, 'castMask': None}], 'shells': 6, 'hunts': [{'kind': 7, 'phase': 'wind', 'x': -21.006075773258875, 'z': 5.030378866294419}, {'kind': 8, 'phase': 'sleep', 'x': 20, 'z': 5}]}

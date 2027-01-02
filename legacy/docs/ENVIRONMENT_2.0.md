@@ -1,5 +1,7 @@
 # Environment 2.0 — A Different Sky
 
+> **Archived reference (2027-01-02):** Historical planning or checkpoint evidence only. Do not run the old installer/branch instructions against the current build. Use [current handoff](../../PROGRESS_STATUS.md), [roadmap](../../IMPROVEMENTS.md), and [archive index](README.md).
+
 **Living World Initiative · Design and implementation handoff for Claude, Codex and Gemini**
 
 Planning baseline `2b2285b` on `feature/env-bundle`. Read the branch tip before acting. This document proposes work. It does not mark proposed features as shipped or grant permission to edit another lane.
@@ -96,9 +98,9 @@ E01 profile/site sampling and E02 reproducible benchmarks implemented. E03 sessi
 
 The E04/E05 changes above are implemented in part, not a declaration that their full acceptance criteria have passed.
 
-**E01 · 16e574e** — [site.js](src/env/site.js) implements the profile resolver and point sampler. [Tests](tests/site.test.mjs) cover all maps, unknown IDs, zero overrides, malformed profiles, indoor sampling and overlapping zones. The shared hub remains unchanged. E03 now also consumes these profiles during play. Player exposure remains separate.
+**E01 · 16e574e** — [site.js](../../src/env/site.js) implements the profile resolver and point sampler. [Tests](../../tests/site.test.mjs) cover all maps, unknown IDs, zero overrides, malformed profiles, indoor sampling and overlapping zones. The shared hub remains unchanged. E03 now also consumes these profiles during play. Player exposure remains separate.
 
-**E02 · benchmark** — [env_benchmark.mjs](tools/env_benchmark.mjs) captures a fixed route in a fresh browser, with two Meadow frames. Run from the repository root with a local game server on port 3000 and Playwright available. Use different output directories.
+**E02 · benchmark** — [env_benchmark.mjs](../../tools/env_benchmark.mjs) captures a fixed route in a fresh browser, with two Meadow frames. Run from the repository root with a local game server on port 3000 and Playwright available. Use different output directories.
 
 ```sh
 node tools/env_benchmark.mjs --shots /tmp/env2-base --seed 314
@@ -107,13 +109,13 @@ node tools/env_benchmark.mjs --shots /tmp/env2-next --seed 314 --compare /tmp/en
 
 Compare checks scene identity, spawn, hour, weather, camera, tier, rain and mist. Compare images visually. Weather is staged for these shots. Clearing explicitly preserves storm wetness because loading a preset otherwise resets it. This only tests immediate recovery. Animation timing and performance counters can vary even with a fixed seed. Record the Git SHA with each run. The runner uses software rendering.
 
-**E03 · b7e2f1d** — [Moisture](src/env/moisture.js) tracks a fast surface film and slower saturation for each registered map. [Ground air](src/env/ground_air.js) exposes a shared 128×128 shelter mask and four water parameters to materials. Current consumers are the station, forest, cliff, Meadow and Wet Road ground materials plus the shared outdoor mist and the Meadow grass. Other terrain shaders still use their existing wetness. The game steps moisture once after ENV, including time spent away from a map. Pause and map overlay freeze the integration. History lives in memory and starts from global wetness on fresh load. No save migration.
+**E03 · b7e2f1d** — [Moisture](../../src/env/moisture.js) tracks a fast surface film and slower saturation for each registered map. [Ground air](../../src/env/ground_air.js) exposes a shared 128×128 shelter mask and four water parameters to materials. Current consumers are the station, forest, cliff, Meadow and Wet Road ground materials plus the shared outdoor mist and the Meadow grass. Other terrain shaders still use their existing wetness. The game steps moisture once after ENV, including time spent away from a map. Pause and map overlay freeze the integration. History lives in memory and starts from global wetness on fresh load. No save migration.
 
 Use `moisture.sample(mapId, ENV, x, z, out, indoor)` for local film and saturation. Use `sampleSite` for raw weather. Both layers are normalized fractions. Local cover attenuates incoming water and slows surface drying. No flow between adjacent sites or persistent footprint grid yet. The mask interpolates across texels, so CPU box edges are sharper. Two exposure endpoints per map make state bounded by the registry, independent of player travel. Profile drainage and humidity are tunable. The benchmark advances only water history by 180 simulated seconds per preset and four for clearing. These are staged shots.
 
 ### Runtime audit and integration contract
 
-- Clock and WX feed `updateEnv` in [env.js](src/env/env.js). Exposure samples the player before sky event callbacks. Cloud offsets advance at the end. Read the completed frame for other positions. Preserve the existing weather driver in `weather.js`, including global wetness and its 45 s uptake and 150 s drying time constants.
+- Clock and WX feed `updateEnv` in [env.js](../../src/env/env.js). Exposure samples the player before sky event callbacks. Cloud offsets advance at the end. Read the completed frame for other positions. Preserve the existing weather driver in `weather.js`, including global wetness and its 45 s uptake and 150 s drying time constants.
 - Call `resolveProfile(MAP_ENV[id])` once on load. The map entry stays immutable by convention. Profiles inherit numeric defaults. `climate` is reserved. Existing `forest` and proposed `temperate_forest` resolve alike. Use registered biome keys for production. Ground and acoustics are hints, not material collision data.
 - Call `sampleSite(profile, ENV, worldX, worldZ, reusableOut, indoor)` after ENV updates. Use a separate output for each retained sample. Pass indoor explicitly per emitter. Indoor samples suppress rain and wind. Wetness still reports global WX and must not be used as indoor floor wetness.
 - Existing roof and wind boxes from `exposure.js` are reused. Circular shelter overlays take the maximum, with linear feathering inward from their radius. They affect the site sample only. The storm renderer has its own wind fallback and packed shader zones. Check parity before authoring new production overlays. Never blindly multiply roof and player exposure twice.
@@ -183,14 +185,14 @@ Only the integrator changes shared wiring, the central board and the integration
 
 | Current source | Responsibility to inspect before extending |
 |---|---|
-| [ENV](src/env/env.js) and [map registry](src/env/maps_env.js) | Time, weather, key, sky yaw, events, cloud offsets, wind, rooms, quality and map metadata |
-| [Weather](src/station/weather.js) and [wind](src/station/wind.js) | Presets, transitions, rainfall, gusts and existing visual/audio ownership |
-| [Cloud field](src/env/cloud_field.js), [sky](src/station/city_sea.js), [light](src/env/light.js) | Shared density, celestial direction, cloud shadows, shafts, focus, fog and grade |
-| [Storm](src/env/storm.js), [wet surfaces](src/station/wet.js), [Overlook](src/station/cliff.js) | Debris, existing surface effects, local geometry and valley fog |
-| [Rooms](src/env/interior_mood.js), [ambience](src/env/ambience.js), [exposure](src/env/exposure.js) | Room tint, windows, shelter, sound and gameplay consequences |
-| [Main loop](src/station/main.js) | Trace update order and camera transitions. Keep changes to minimal one-line hooks |
+| [ENV](../../src/env/env.js) and [map registry](../../src/env/maps_env.js) | Time, weather, key, sky yaw, events, cloud offsets, wind, rooms, quality and map metadata |
+| [Weather](../../src/station/weather.js) and [wind](../../src/station/wind.js) | Presets, transitions, rainfall, gusts and existing visual/audio ownership |
+| [Cloud field](../../src/env/cloud_field.js), [sky](../../src/station/city_sea.js), [light](../../src/env/light.js) | Shared density, celestial direction, cloud shadows, shafts, focus, fog and grade |
+| [Storm](../../src/env/storm.js), [wet surfaces](../../src/station/wet.js), [Overlook](../../src/station/cliff.js) | Debris, existing surface effects, local geometry and valley fog |
+| [Rooms](../../src/env/interior_mood.js), [ambience](../../src/env/ambience.js), [exposure](../../src/env/exposure.js) | Room tint, windows, shelter, sound and gameplay consequences |
+| [Main loop](../../src/station/main.js) | Trace update order and camera transitions. Keep changes to minimal one-line hooks |
 
-Three.js r128, plain ES modules. Preserve the existing renderer, art, save compatibility and quality controls. Never touch `fixStencilMask()` or shadow-material stencil settings. No production debug hooks, new dependencies or deletion of GLBs, Blender sources or enemy art. Only the exposure owner can bump `SAVE_VERSION`. Respect the Lane A/B split in [AGENTS.md](AGENTS.md), including weather audio, story, combat and companion ownership.
+Three.js r128, plain ES modules. Preserve the existing renderer, art, save compatibility and quality controls. Never touch `fixStencilMask()` or shadow-material stencil settings. No production debug hooks, new dependencies or deletion of GLBs, Blender sources or enemy art. Only the exposure owner can bump `SAVE_VERSION`. Respect the Lane A/B split in [AGENTS.md](../../AGENTS.md), including weather audio, story, combat and companion ownership.
 
 ### Proposed shared contract
 
@@ -315,7 +317,7 @@ The target is an original, quiet, post-collapse HD-2D world. Siharu's Octopath T
 
 **Longer-term rendering** — Prototype depth-aware focus, ambient occlusion, contact shadows, local volumetric lamp glow, wet reflections and gradual exposure adaptation separately. Current focus uses screen height. Compare against the existing approach before adding render targets. Consider gentle camera easing, look-ahead and foreground parallax with reduced-motion support. Keep movement responsive.
 
-**Small moments** — Ambient events declare habitat, time window, weather, recent history, probability per simulated interval, cooldown and maximum simultaneous instances. Examples include a gate swaying, leaves shedding rain and fireflies returning. Environmental storytelling props such as an abandoned meal or a maintenance cart require appropriate approved art and narrative context. Consult [the storytelling spec](docs/ENV_STORYTELLING_SPEC.md). Do not invent canon.
+**Small moments** — Ambient events declare habitat, time window, weather, recent history, probability per simulated interval, cooldown and maximum simultaneous instances. Examples include a gate swaying, leaves shedding rain and fireflies returning. Environmental storytelling props such as an abandoned meal or a maintenance cart require appropriate approved art and narrative context. Consult [the storytelling spec](../../docs/ENV_STORYTELLING_SPEC.md). Do not invent canon.
 
 ## Performance and memory
 
@@ -380,7 +382,7 @@ For a quick room check append `--room cottage`. At the planning baseline the env
 
 ## Handoff
 
-Only the integrator updates shared progress files during parallel implementation. Each worker returns this block before context runs low. Keep [PROGRESS_STATUS.md](PROGRESS_STATUS.md) current and update AGENTS.md when durable rules change.
+Only the integrator updates shared progress files during parallel implementation. Each worker returns this block before context runs low. Keep [PROGRESS_STATUS.md](../../PROGRESS_STATUS.md) current and update AGENTS.md when durable rules change.
 
 ```text
 Ticket / owner / status (planned, active, blocked, verified, integrated)

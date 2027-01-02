@@ -1,6 +1,6 @@
 # Lighting audit (agent C takeover)
 
-> **Status note — 2026-12-17, source `0a17c45`:** Historical wave-2 audit; retain the original findings and stencil invariant. Current lighting is described in ENVIRONMENT_2.0.md and PROGRESS_STATUS.md; later shared cloud receivers and atmospheric changes supersede earlier limits.
+> **Status note — 2026-12-17, source `0a17c45`:** Historical wave-2 audit; retain the original findings and stencil invariant. Current lighting is described in WORLD_LIGHTING_DEPENDENCY_AUDIT.md and PROGRESS_STATUS.md; the former design is in legacy/docs/ENVIRONMENT_2.0.md; later shared cloud receivers and atmospheric changes supersede earlier limits.
 
 
 ## Root cause: no shadows on any map

@@ -3,12 +3,12 @@
 > **Inventory reconciliation (2026-12-17, `0a17c45`):** Existing per-folder counts and crawl results below are the C2 snapshot, not a new runtime crawl. The current Git tree contains 1,218 files under `assets/` (including this README), 95,310,002 bytes. Preserve GLBs, Blender sources, enemy art and quarantine until Siharu approves retention decisions.
 
 
-Maintained per `CLEANUP_PLAN.md` (Section 1d). Runtime verification: `tools/unused_assets.py` + `tools/asset_manifest.txt`. Byte-identical duplicate audit: `docs/DEDUPE_LIST.md`.
+Maintained per `legacy/docs/CLEANUP_PLAN.md` (Section 1d). Runtime verification: `tools/unused_assets.py` + `tools/asset_manifest.txt`. Byte-identical duplicate audit: `docs/DEDUPE_LIST.md`.
 
 ## Rules
 1. **Runtime copy wins:** active game art lives under `assets/game/**` (plus the few direct runtime paths listed below until C1 loader consolidation).
 2. **Never delete GLBs or Blender sources:** `assets/companion/final/*.glb`, `assets/enemies/models_glb/**`, and `assets/enemies/blender_source/**` are always kept.
-3. **Never touch `assets/enemies/` except preview renders:** `assets/enemies/spritesheets/`, `textures/`, `models_glb/`, `blender_source/`, and `manifests/` stay intact (`ENEMY_PLAN.md` / Agent 9 wires in the remaining 18 sprite sets).
+3. **Never touch `assets/enemies/` except preview renders:** `assets/enemies/spritesheets/`, `textures/`, `models_glb/`, `blender_source/`, and `manifests/` stay intact (`legacy/docs/ENEMY_PLAN.md` / Agent 9 wires in the remaining 18 sprite sets).
 4. **Quarantine before delete:** confirmed-unused files (never requested in `tools/asset_manifest.txt` and never referenced in source) are moved into `_to_delete/` in one reversible commit before any permanent removal.
 
 ## Asset Folder Table (Post-C2)
@@ -31,7 +31,7 @@ Maintained per `CLEANUP_PLAN.md` (Section 1d). Runtime verification: `tools/unus
 | `assets/HUB/03_Checkpoint_Gate/` | **used** | 2 | 3.89 MB | Raised & lowered checkpoint gate (`checkpoint.js`). Optional C1 move to `assets/game/`. |
 | `assets/drifter_player_complete_animations_8d/` | **used (1 file)** | 1 | 0.30 MB | `drifter_player_roll_8d.png` (`assets.js:90`). Optional C1 move to `assets/game/player_roll.png`. |
 | `assets/enemies/spritesheets/` | **used + planned** | 72 | 7.97 MB | City roster expanded since the C2 crawl; see `enemy_roster.js` and `enemy_spawns.js` for actual usage. Maps 0–1 remain enemy-free; Oldbones is deferred. Refresh runtime manifest before changing assets. |
-| `assets/enemies/manifests/` | **planned** | 1 | 0.04 MB | `creatures_manifest.json` — enemy spec source for Agent 9 (`ENEMY_PLAN.md`) |
+| `assets/enemies/manifests/` | **planned** | 1 | 0.04 MB | `creatures_manifest.json` — enemy spec source for Agent 9 (`legacy/docs/ENEMY_PLAN.md`) |
 | `assets/enemies/models_glb/` | **source only** | 19 | 10.02 MB | Creature GLB models for re-rendering / inspection. **Keep forever.** |
 | `assets/enemies/blender_source/` | **source only** | 19 | 30.08 MB | Creature `.blend` source files. **Keep forever.** |
 | `assets/enemies/textures/` | **source only** | 19 | 0.07 MB | Source textures for enemy models. **Keep.** |

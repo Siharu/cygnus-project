@@ -97,7 +97,7 @@ separate staged tasks. The frame is not an immutable history snapshot.
 
 ---
 
-## 3. Reserved Sky Event Layer (`ATMOSPHERE_PLAN.md §10`)
+## 3. Reserved Sky Event Layer (`legacy/docs/ATMOSPHERE_PLAN.md §10`)
 
 No sky is locked on any map. Special sky events (eclipse, red moon, aurora, meteors, black-rain sky, story overrides) plug in via:
 
