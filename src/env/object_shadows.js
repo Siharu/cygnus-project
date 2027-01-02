@@ -66,10 +66,11 @@ function layer(T,size,extent) {
   const target=new T.WebGLRenderTarget(size,size);
   target.depthTexture=new T.DepthTexture(size,size,T.UnsignedIntType);
   const scene=new T.Scene(), vp=new T.Matrix4();
-  const eye=new T.OrthographicCamera(-extent,extent,extent,-extent,.1,100);
+  const eye=new T.OrthographicCamera(-extent,extent,extent,-extent,.1,Math.max(100,extent*4));
   const quad=new T.PlaneGeometry(), center=new T.Vector3(), shift=new T.Vector3();
-  const slots=[];
-  let count=0;
+  const slots=[], instanceSlots=[];
+  const emptyInstanceMatrix=new T.InstancedBufferAttribute(new Float32Array(0),16);
+  let count=0, instanceCount=0;
 
   function slot(geometry,material) {
     let m=slots[count];
@@ -88,12 +89,29 @@ function layer(T,size,extent) {
     return m;
   }
 
+  // Registered static instance batches keep their exact visible transforms
+  // and alpha silhouettes. Share the attribute, not a second copy of art.
+  function instance(o,solid){
+    let m=instanceSlots[instanceCount];
+    if(!m){
+      m=new T.InstancedMesh(o.geometry,new T.MeshBasicMaterial({side:T.DoubleSide,alphaTest:.4}),o.count);
+      m.matrixAutoUpdate=false;m.frustumCulled=false;
+      instanceSlots.push(m);scene.add(m);
+    }
+    m.geometry=o.geometry;m.instanceMatrix=o.instanceMatrix;m.count=o.count;
+    const texture=solid?null:o.material.map||o.material.uniforms?.map?.value||null;
+    if(!!texture!==!!m.material.map)m.material.needsUpdate=true;
+    m.material.map=texture;m.matrix.copy(o.matrixWorld);m.matrixWorldNeedsUpdate=true;
+    m.visible=true;instanceCount++;
+  }
+
   function model(owner,proxy,solid=false) {
     for(let o=owner;o;o=o.parent) if(!o.visible) return;
     if (proxy!==owner) owner.updateWorldMatrix(true,false);
     proxy.updateWorldMatrix(true,true);
     proxy.traverseVisible(o=>{
-      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || (!solid && Array.isArray(o.material))) return;
+      if (!o.isMesh || o.isSkinnedMesh || (!solid && Array.isArray(o.material))) return;
+      if(o.isInstancedMesh){if(owner===proxy&&staticShadowDescriptor(o))instance(o,solid);return;}
       const m=slot(o.geometry,solid ? {} : o.material);
       if(proxy===owner) m.matrix.copy(o.matrixWorld);
       else m.matrix.multiplyMatrices(owner.matrixWorld,o.matrixWorld);
@@ -119,8 +137,12 @@ function layer(T,size,extent) {
       slots[i].material.map=null;
       slots[i].geometry=quad;
     }
+    for(let i=instanceCount;i<instanceSlots.length;i++){
+      const m=instanceSlots[i];m.visible=false;m.material.map=null;m.geometry=quad;
+      m.instanceMatrix=emptyInstanceMatrix;m.count=0;
+    }
     center.set(P.x,y+2,P.z);
-    eye.position.copy(center).addScaledVector(dir,50);
+    eye.position.copy(center).addScaledVector(dir,Math.max(50,extent*1.65));
     eye.lookAt(center);
     eye.updateMatrixWorld();
     vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
@@ -130,7 +152,7 @@ function layer(T,size,extent) {
       renderer.render(scene,eye);
     } finally {
       renderer.setRenderTarget(prev);
-      count=0;
+      count=0;instanceCount=0;
     }
   }
   const box=new T.BoxGeometry();
@@ -142,9 +164,9 @@ function layer(T,size,extent) {
   return {target,vp,sprite,model,bake,footprint};
 }
 
-export function createObjectShadows(T,world) {
+export function createObjectShadows(T,world,{fixedExtent=23}={}) {
   const buildings=[];
-  const fixed=layer(T,1024,23), moving=layer(T,512,7);
+  const fixed=layer(T,1024,Math.max(23,Math.min(100,fixedExtent))), moving=layer(T,512,7);
   const uniforms={
     uFixedDepth:{value:null}, uMovingDepth:{value:null},
     uFixedVP:{value:fixed.vp}, uMovingVP:{value:moving.vp}, uObjectShade:{value:0},
@@ -174,7 +196,8 @@ export function createObjectShadows(T,world) {
         });
       }
       for(const {owner:shell,desc} of buildings) {
-        shell.getWorldPosition(worldCenter);
+        if(desc.center){shell.updateWorldMatrix(true,false);worldCenter.fromArray(desc.center).applyMatrix4(shell.matrixWorld);}
+        else shell.getWorldPosition(worldCenter);
         if((worldCenter.x-P.x)**2+(worldCenter.z-P.z)**2>(desc.range+desc.extent)**2)continue;
         if(!casters.has(shell)) fixed.model(shell,shell,desc.solid);
       }

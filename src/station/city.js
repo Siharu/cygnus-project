@@ -15,6 +15,7 @@ import { CAT } from './city_catalog.js';
 import * as L from './city_layout.js';
 import { CITY_FOOD, PROPS, PROP_SIZE, supplySpriteMetrics } from './props.js';
 import { retouch, straighten, GLARE } from './city_shade.js';
+import {installCrossings} from './drift/port.js';
 import { expand, SHORE, ROADS_X, ROADS_Z, NOTES as SHORE_NOTES } from './city_expand.js';
 import {cityShoreContact} from './city_shore_contact.js';
 import {createCityGroundStreamPolicy} from './city_ground_stream.js';
@@ -596,6 +597,7 @@ export async function buildCity(ctx, progress = () => {}) {
   progress(1, '???');
 
   const near = (a, b, d) => Math.max(0, Math.min(1, 1 - Math.hypot(a.x - b.x, a.z - b.z) / d));
+  installCrossings(T,grp,objects,OX,OZ);
   const fixtureProjection=new T.Vector3();
   const sightBoxes={boxes:lightOccluders};
   const _tc = new T.Color(), _tc2 = new T.Color(), _lk = { fogHex: 0, fogD: 0, amb: [0, 0, 0], fogT: [0, 0, 0] };

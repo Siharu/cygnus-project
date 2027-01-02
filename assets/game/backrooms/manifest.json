@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "source": "Original asset sheet generated for A Different Sky with OpenAI image generation; normalized and sliced with scripts/backrooms/slice_art.py. No generated map backgrounds.",
+  "artStyle": "Gritty HD-2D pixel material art; yellow vintage wallpaper, worn ochre carpet, stained acoustic ceiling and two recessed luminaire states.",
+  "files": {
+    "wallpaper.png": {"size":[128,192],"repeat":"horizontal","role":"full-height wallpaper"},
+    "carpet.png": {"size":[128,128],"repeat":"both","role":"continuous floor"},
+    "ceiling.png": {"size":[128,128],"repeat":"both","role":"continuous ceiling"},
+    "fluorescent-on.png": {"size":[128,40],"repeat":"none","alpha":"corner mask","role":"lit fixture underside"},
+    "fluorescent-off.png": {"size":[128,40],"repeat":"none","alpha":"corner mask","role":"dead fixture underside"}
+  },
+  "sourceMaster": "scripts/backrooms/art-master.png",
+  "license": "Project-authored original generated assets; record use of generated art for distribution disclosures."
+}

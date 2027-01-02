@@ -7,7 +7,7 @@ const stationRooms=['Control room · floor 1','Equipment room · floor 2','Brief
 const stationBuildings={cottage:'Operator cottage',depot:'Maintenance depot',shed:'Utility shed',wtch:'Watchtower',wtower:'Water tower',ruin:'Collapsed building',booth:'Checkpoint booth'};
 export const checkpointName = key => key==='auto'?'Autosave':key==='backup'?'Previous autosave':'Slot '+key.slice(4);
 export function checkpointSummary(st){
- const p=st.player||{},region=regions[p.map]||({10:'Overgrown Village',12:'Low Water',13:'The Listening Field'})[p.map]||'Field location';
+ const p=st.player||{},region=regions[p.map]||({10:'Overgrown Village',12:'Low Water',13:'The Listening Field',14:'Outer deck',15:'Crew quarters',18:'Officers’ deck',19:'Bridge',20:'Radar roof',21:'Machinery deck',22:'Cargo holds',23:'Hold catwalk',16:'East Siding',17:'Uncharted island'})[p.map]||'Field location';
  let location=region;
  if(p.map===0&&p.room>=0){
   const room=stationRooms[p.room]||stationBuildings[p.building]||'Interior';

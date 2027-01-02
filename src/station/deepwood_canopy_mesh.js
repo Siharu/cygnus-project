@@ -1,5 +1,6 @@
 // Porous fixed world-space leaf masses using native painted alpha sprites.
 // A radial volume anchors staggered overlapping sprays, never the camera.
+import {tagBatchShadow} from '../env/shadow_casters.js';
 import {dwNearest,dwRand} from './deepwood_layout.js';
 const BASE=new URL('../../assets/game/deepwood_art/',import.meta.url),TAU=Math.PI*2;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -171,7 +172,7 @@ export async function attachDeepwoodCanopyVolumes({T,group,ren,crowns,naturalLig
    color.setRGB(q.shade,q.shade,q.shade);mesh.setColorAt(i,color);
   }
   mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.frustumCulled=true;
-  mesh.castShadow=false;mesh.receiveShadow=false;group.add(mesh);
+  mesh.castShadow=false;mesh.receiveShadow=false;group.add(mesh);tagBatchShadow(mesh);
  }
  return {count:crowns.length,tuftCount:totalTufts,meshes:batches.size};
 }

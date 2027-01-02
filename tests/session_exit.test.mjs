@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkpointReason } from '../src/station/story/checkpoint_safety.js';
+import {backroomSaveAllowed} from '../src/station/backrooms_layout.js';
 import { resumeRelocationActive } from '../src/station/story/travel.js';
 import { createDevSession } from '../src/station/story/dev_session.js';
 const source=readFileSync(new URL('../src/station/story/game.js',import.meta.url),'utf8');
 // Exercise the actual checkpoint and exit methods together; do not duplicate
 // checkpoint policy in the fixture (or stub out the auto write they call).
 const methods=source.slice(source.indexOf('    checkpointStatus('),source.indexOf('    newGame() {'));
-const setup = new Function('cfg','checkpointReason','resumeRelocationActive','createDevSession', `
+const setup = new Function('cfg','checkpointReason','resumeRelocationActive','createDevSession','backroomSaveAllowed', `
   const a={started:true,busy:false,fainted:false,rope:false,map:0,room:-1,x:1,z:2,...cfg.a};
   const settings={dev:!!cfg.dev},sandbox=createDevSession();
   if(cfg.sandbox){sandbox.enter({dev:true},true);}
@@ -26,8 +27,8 @@ const setup = new Function('cfg','checkpointReason','resumeRelocationActive','cr
   const game={inDeveloperSandbox:()=>sandbox.active(),pursuit:()=>cfg.pursuit,snapshot:()=>{events.push('snapshot');return sandbox.snapshot({state:true,settings})},${methods}};
   return {game,events,diagnostics,get dirty(){return dirty},get leaving(){return leaving},get safeT(){return safeT}};
 `);
-const session=cfg=>setup(cfg,checkpointReason,resumeRelocationActive,createDevSession);
-for (const cfg of [{sandbox:true},{noStorage:true},{restoreFailed:true},{loading:true},{intro:true},{begun:false},{beginning:true},{a:{started:false}},{a:{busy:true}},{a:{fainted:true}},{a:{rope:true}},{danger:true},{pursuit:true},{liveDanger:true}]) test('save & exit blocked '+JSON.stringify(cfg),()=>{
+const session=cfg=>setup(cfg,checkpointReason,resumeRelocationActive,createDevSession,backroomSaveAllowed);
+for (const cfg of [{a:{map:27}},{sandbox:true},{noStorage:true},{restoreFailed:true},{loading:true},{intro:true},{begun:false},{beginning:true},{a:{started:false}},{a:{busy:true}},{a:{fainted:true}},{a:{rope:true}},{danger:true},{pursuit:true},{liveDanger:true}]) test('save & exit blocked '+JSON.stringify(cfg),()=>{
   const {game,events}=session(cfg); assert.equal(game.leaveStatus().canSave,false);assert.equal(game.leaveSession('title',true).ok,false);assert.deepEqual(events,[]);
 });
 const NORMAL_STATE={state:true,settings:{dev:false},developerSandbox:false};

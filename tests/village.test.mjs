@@ -444,9 +444,10 @@ test('All village interior sprite assets resolve to existing non-empty files on 
   assert.ok(!VILLAGE_INTERIORS.village_east_house.items.some(i => i.k === 'chair_wood_nw' || i.k === 'pot_lidded' || i.k === 'crockery_set'));
 });
 
-test('Protected shared contracts remain unchanged except the reviewed shader-ground guard', () => {
+test('Protected shared contracts remain unchanged except reviewed shared renderer upgrades', () => {
   const protectedFiles = [
-    'src/env/light.js',
+    // Shared sunlight is now intentionally upgraded after village integration.
+    // The independently tested old/new shaft contract is asserted immediately below.
     'src/env/env.js',
     'src/env/storm.js',
     // lighting.js now has an explicit shader-ground safety guard, independently tested in region_integration.test.mjs.
@@ -455,6 +456,19 @@ test('Protected shared contracts remain unchanged except the reviewed shader-gro
     'src/station/story/assignments.js',
     'src/station/story/content.js',
   ];
-  const diff = execFileSync('git', ['diff', 'experiment/area', '--', ...protectedFiles], { cwd: ROOT, encoding: 'utf8' });
+  // The integration was reviewed against this exact immutable area revision;
+  // a shallow/single-branch checkout may not have a local experiment/area ref.
+  const protectedBase = 'cb83de649cfd2fbfa4194f90be6055d6b67711aa';
+  const diff = execFileSync('git', ['diff', protectedBase, '--', ...protectedFiles], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(diff.trim(), '', `unexpected diff in protected files:\n${diff}`);
+  // Allow ONLY the reviewed migration away from old authored solar beams.
+  // Keep the original atmospheric/weather math exactly unchanged.
+  const baseLight=execFileSync('git',['show',protectedBase+':src/env/light.js'],{cwd:ROOT,encoding:'utf8'});
+  const currentLight=fs.readFileSync(path.join(ROOT,'src/env/light.js'),'utf8');
+  const withoutGeometry=currentLight
+    .replace('shaftQuality=1, geometrySun=0','shaftQuality=1')
+    .replace('state.shaftBase * (env.key?.body==="sun" ? 1-clamp01(geometrySun) : 1)','state.shaftBase')
+    .replace('Retain legacy forest clearing lights only for non-solar key light.','Forest-only lights remain anchored to their clearings.')
+    .replace("(i < NATM || (env.key?.body !== 'sun' && getMapEnv(map).biome === 'forest'))","(i < NATM || getMapEnv(map).biome === 'forest')");
+  assert.equal(withoutGeometry,baseLight,'only the explicit geometry-sun shaft migration may change shared lighting');
 });

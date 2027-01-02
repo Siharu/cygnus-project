@@ -104,16 +104,16 @@ test('actual production Erina message body is visible only after reading; placeh
 test('production archive view and ending hooks guard session latch, not diagnostic preference',()=>{
  const storage=store(),s=state(),scattered=createScatteredPages(storage);
  s.settings.dev=true;
- let latched=false;
+ let latched=false,map=0;
  const source=readFileSync(new URL('../src/station/story/game.js',import.meta.url),'utf8');
  const methods=source.slice(source.indexOf('    archiveView(title=false)'),source.indexOf('    inDeveloperSandbox:'));
- const game=new Function('S','scattered','qualified','recordWitnessedEnding','isLatched',`
+ const game=new Function('S','scattered','qualified','recordWitnessedEnding','isLatched','A','BACKROOM_MAP',`
    const begun=true,loading=false,restoreFailed=false;
    let dirty=false;
    const saves={list:()=>[]};
    const game={inDeveloperSandbox:isLatched,${methods}};
    return game;
- `)(()=>s,scattered,qualified,recordWitnessedEnding,()=>latched);
+ `)(()=>s,scattered,qualified,recordWitnessedEnding,()=>latched,()=>({map}),27);
  assert.equal(game.archiveView().unlocked,true);
  assert.equal(game.recordEnding({id:'genuine',title:'Genuine ending'}),true);
  const before=storage.getItem(SCATTERED_KEY);
@@ -121,5 +121,9 @@ test('production archive view and ending hooks guard session latch, not diagnost
  assert.equal(game.archiveView().unlocked,false);
  assert.equal(game.archiveView(true).unlocked,false);
  assert.equal(game.recordEnding({id:'forbidden',title:'Sandbox ending'}),false);
+ assert.equal(storage.getItem(SCATTERED_KEY),before);
+ latched=false;map=27;
+ assert.equal(game.archiveView().unlocked,false);assert.equal(game.archiveView(true).unlocked,false);
+ assert.equal(game.recordEnding({id:'trap',title:'Unsaveable occurrence'}),false);
  assert.equal(storage.getItem(SCATTERED_KEY),before);
 });

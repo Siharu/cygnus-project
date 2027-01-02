@@ -1,3 +1,4 @@
+import {tagBatchShadow} from '../../env/shadow_casters.js'
 import {projectScenery} from './lighting.js'
 import {buildings,fixtures,mooring,isoRotation} from './native.js'
 import {surface} from './banks.js'
@@ -33,17 +34,27 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   if(key==='street_lamp')flares.push([x,z,-1.033,3.35,3.6])
   if(key==='transmitter_cabinet')flares.push([x,z,.19,h*.36,1.05])
  }
+ for(const [key,...a] of L.decor||[])item('drift_'+key,...a)
  const pick=arr=>arr[Math.floor(rng()*arr.length)]
  const trees=['fol_round_canopy_tree','fol_wide_branching_tree','fol_slim_canopy_tree','fol_young_tree']
  const grass=['fol_tall_wild_grass','fol_fern_clump','grass_tuft','fol_creeping_groundcover']
  const thicket=['fol_low_wide_bush','fol_dense_bush','fol_fallen_leafy_branch']
  const reeds=['fol_marsh_reeds','fol_cattails'],rock=['rok_31','rok_01','rok_03','rok_23']
  const occupied=[]
- for(let i=0;i<16000;i++){
-  const x=rng()*106-53,z=rng()*128-64,q=surface(L,x,z)
+ for(let i=0;i<(L.span?L.isle?34500:19000:16000);i++){
+  const x=L.span?(rng()-.5)*(L.isle?218:172):rng()*106-53,z=L.span?(rng()-.5)*(L.isle?231:96):rng()*128-64,q=surface(L,x,z)
+  if(L.span){
+   if(q.foundation<.8||q.edge>.48||q.road<2.2||q.shore>0)continue
+   if(L.isle){
+    const seam=sin(x*.22+z*.08)+cos(z*.36)
+    if(rng()<.21){item(pick(rock),x,z,.36+rng()*1.52,.12,.5,.69+rng()*.25);continue}
+    if(seam>.84&&rng()<.19){item(rng()<.6?"drift_shard":"drift_turq",x,z,.34+rng()*1.6,.09,.5,1,0,rng()<.5);continue}
+    if(seam>-.31)continue
+   }else if(q.road>8&&rng()<.021){const k=pick(trees);item(k,x,z,4+rng()*5,.04,META[k]?.ax,.81);continue}
+  }
   if(q.foundation<.7||q.road<1.95||q.shore<-.8||q.edge>1.2&&salt)continue
   const bank=q.edge>-.28,cluster=sin(x*.81+sin(z*.42))+cos(z*.96+.62*sin(x))
-  if(!salt&&q.shore>2.95&&q.edge<-.34&&rng()<.52){
+  if(!L.span&&!salt&&q.shore>2.95&&q.edge<-.34&&rng()<.52){
    if(occupied.some(p=>(x-p[0])**2+(z-p[1])**2<15))continue
    if(Math.abs(x)<22&&z<0&&z>-52)continue
    // The path to the field and both cabinets need a clear screen-space approach.
@@ -76,7 +87,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  // One line of cable per route, with faded amber tape at regular intervals.
  // All vertices live above the path and stay below the character's feet.
  const wire=[],colors=[]
- for(const path of L.paths)for(let j=1;j<path.length;j++){
+ for(const path of L.span?[]:L.paths)for(let j=1;j<path.length;j++){
   const [x,z]=path[j-1],[u,v]=path[j],dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
   const count=Math.ceil(len*5)
   function point(i,w){
@@ -94,8 +105,8 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  line.setAttribute('position',new T.Float32BufferAttribute(wire,3))
  line.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  const cable=new T.Mesh(line,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}))
- cable.name='receiver lead';group.add(cable)
- const project=projectScenery(T,IM,batches,uniforms,makeCanvas)
+ cable.name='receiver lead';if(!L.span)group.add(cable)
+ const project=projectScenery(T,IM,batches,uniforms,makeCanvas,L.span)
  const obj=new T.Object3D(),col=new T.Color()
  for(const [key,rows] of Object.entries(batches)){
   const tex=new T.Texture(IM[key]);tex.magFilter=T.NearestFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true
@@ -129,7 +140,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
      diffuseColor.rgb=mix(diffuseColor.rgb,mix(cold,glass,uLampMix),lit);`)
    }
   }
-  mats.push(mat)
+  mat.userData.mineral=/^drift_(turq|violet|shard)/.test(key);mats.push(mat)
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,rows.length)
   mesh.name=key;mesh.frustumCulled=false
   rows.forEach(({x,y,z,h,w,c,ax,b,mirror},i)=>{
@@ -139,6 +150,9 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
    obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,col.setRGB(b,b,b))
   })
   group.add(mesh)
+  // Share the actual tall coastal cutouts with the world light-depth atlas.
+  // Grass, low reeds, glows and contact sprites stay out of the fixed pass.
+  if (/^bld_|tree|^rok_|^street_lamp$/.test(key) && rows.some(q=>q.h>1.45)) tagBatchShadow(mesh);
  }
  function spot(rows,glow){
   const material=new T.ShaderMaterial({
@@ -163,7 +177,7 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  }
  return (t,P,shade)=>{
   focus.set(P.x-L.O,P.z-L.O)
-  for(const m of mats)m.color.copy(shade)
+  for(const m of mats){m.color.copy(shade);if(m.userData.mineral)m.color.multiplyScalar(1.02+uniforms.uLamps.value*(.67+.14*sin(t*1.2)))}
   if(ship)ship.position.y=-.36+.036*sin(t*.8)
   project()
   lights.uniforms.power.value=uniforms.uLamps.value*(.81+.018*cos(t*2.8))

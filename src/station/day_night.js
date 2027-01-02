@@ -72,6 +72,8 @@ const MAP_LOOK = {
   8: { nightFog: 0x111b25, dayFog: 0x93acb5, twilFog: 0x575364, nightFogD: .011, dayFogD: .0036, nightAmb: [.49,.57,.69], dayAmb:[1.12,1.1,1.04],twilAmb:[.91,.79,.75] },
   12:{nightFog:0x0d1726,dayFog:0x849eaa,twilFog:0x865460,nightFogD:.018,dayFogD:.009,nightAmb:[.52,.64,.75],dayAmb:[1.22,1.18,1.17],twilAmb:[1.11,.88,.87]},
   13:{nightFog:0x101522,dayFog:0x879693,twilFog:0x60536a,nightFogD:.021,dayFogD:.011,nightAmb:[.51,.57,.69],dayAmb:[1.16,1.13,1.02],twilAmb:[1.04,.86,.84]},
+  16:{nightFog:0x111923,dayFog:0x909e94,twilFog:0x674855,nightFogD:.016,dayFogD:.008,twilFogD:.011,nightAmb:[.49,.57,.73],dayAmb:[1.19,1.11,1.05],twilAmb:[1.13,.84,.74]},
+  17:{nightFog:0x14162d,dayFog:0x799ba5,twilFog:0x5e486d,nightFogD:.017,dayFogD:.009,twilFogD:.012,nightAmb:[.48,.59,.84],dayAmb:[1.06,1.12,1.18],twilAmb:[1.01,.81,1.04]},
   9: { nightFog: 0x182736, dayFog: 0x9bb6ac, twilFog: 0x685766, nightFogD: .012, dayFogD: .005, nightAmb:[.62,.68,.76],dayAmb:[1.12,1.1,1.03],twilAmb:[.96,.84,.82] },
   // Secluded overgrown woodland village: moodier damp slate-moss haze and hushed twilight.
   10: { nightFog: 0x0e181b, dayFog: 0x687c76, twilFog: 0x434852, nightFogD: 0.0168, dayFogD: 0.0102, nightAmb: [0.45, 0.55, 0.61], dayAmb: [0.93, 0.97, 0.92], twilAmb: [0.76, 0.72, 0.72] },
@@ -426,7 +428,7 @@ export function createDayNight({ T, search } = {}) {
       return TOD;
     },
     mapLook(mapId, WX = null, out = null) {
-      const m = MAP_LOOK[mapId] || MAP_LOOK[0];
+      const m = MAP_LOOK[mapId===14||mapId===15||(mapId>=18&&mapId<=23)?12:mapId] || MAP_LOOK[0];
       const d = TOD.daylight, tw = TOD.twilight, wNight = clamp01(1 - d - tw * 0.55);
       const sum = Math.max(0.001, wNight + d + tw);
       const wn = wNight / sum, wd = d / sum, wt = tw / sum;

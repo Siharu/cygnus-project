@@ -5,6 +5,7 @@ import { ENV, setCloudDensityFn } from '../env/env.js';
 import { CLOUD_PARAMS, CLOUD_FIELD_GLSL, cloudDensity, octavesForTier } from '../env/cloud_field.js';
 import { rotateDomeDir } from './day_night.js';
 import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
+import { createOceanUniforms,OCEAN_SURFACE_GLSL } from './ocean_surface.js';
 import { CITY_PIER_INLAND_METERS } from './city_shore_contact.js';
 
 let gameClock;
@@ -782,14 +783,14 @@ export function createSky(T, u) {
 
 export function createSea({ T, grp, ox, oz, water, pierW, pierEnd, aniso = 8 }) {
   const waterMotion=createWaterMotion(T);
-  const u = createSkyUniforms(T, { uShore: { value: oz + water }, ...waterMotion.uniforms });
+  const u = createSkyUniforms(T, { uShore: { value: oz + water }, ...waterMotion.uniforms,...createOceanUniforms(T) });
   const sky = createSky(T, u);
   grp.add(sky);
 
   const sea = new T.Mesh(new T.PlaneGeometry(1800, 900).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: u, depthWrite: false, depthTest: false,
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader: `uniform float uT,uRain,uFlash,uCloud,uShore;uniform vec3 uFog;varying vec3 w;${SKY_GLSL}${WATER_MOTION_GLSL}
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud,uShore,uCov,uOctaves;uniform vec2 uCloudOffset;uniform vec3 uFog;varying vec3 w;${SKY_GLSL}${WATER_MOTION_GLSL}${CLOUD_FIELD_GLSL}${OCEAN_SURFACE_GLSL}
 float cityCoast(float x){
  return uShore+.9+sin(x*.13)*.75+sin(x*.047+2.)*.55+(n(vec2(x*.31,3.))-.5)*1.3;
 }
@@ -817,39 +818,43 @@ void main(){
  vec2 local=p-vec2(${Number(ox).toFixed(4)},${Number(oz).toFixed(4)});
  vec3 chop=waterChop(local,.58)*(1.-smoothstep(140.,550.,dist));
  vec3 impact=waterRain(local,uT,1.-smoothstep(16.,72.,dist));
- vec2 slope=broadSlope*fade+chop.xy*.18+impact.xy*.10;
- vec3 r=reflect(v,normalize(vec3(slope.x,1.,slope.y)));r.y=abs(r.y);
+ float detail=1.-smoothstep(65.,350.,dist);
+ vec4 ocean=oceanSample(local,uT,.83,detail,uOctaves);
+ vec2 slope=broadSlope*fade+chop.xy*.16+impact.xy*.12-ocean.xy;
+ vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+ vec3 r=reflect(v,normal);r.y=abs(r.y);
  vec3 sDir=normalize(uSun),mDir=normalize(uMoonDir);
  float se=sDir.y;
  float dayK=smoothstep(-.04,.28,se);
  float lowK=smoothstep(-.15,.02,se)*(1.-smoothstep(.06,.32,se));
  float cv=clamp(max(uCloud,uRain)*1.25,0.,1.);
- vec3 deep=mix(vec3(.012,.062,.115)*mix(.72,1.1,uMoonLight),vec3(.035,.235,.36),dayK);
- deep=mix(deep,vec3(.06,.08,.14),lowK*.55);
+ float cloudLight=oceanCloudTransmission(w,sDir,uCov,uCloudOffset,uOctaves);
+ vec3 deep=oceanBody(max(0.,off),12.,dayK,uCloud,ocean.z,uMoonLight);
+ deep=mix(deep,vec3(.06,.08,.14),lowK*.36);
  deep=mix(deep,vec3(.015,.012,.025),uBlack*.8);
- float fr=.12+.88*pow(1.-clamp(-v.y,0.,1.),4.);
- vec3 c=mix(deep,skyCol(r,uFog,uRain,uT),fr*.75);
- c+=(wave+dot(chop.xy,vec2(.38,.62))*.16)*mix(vec3(.045,.055,.085),vec3(.08,.11,.15),dayK);
+ float fr=.07+.93*pow(1.-clamp(-v.y,0.,1.),4.);
+ vec3 c=mix(deep,skyCol(r,uFog,uRain,uT),fr*.48);
+ c+=(wave*.38+(ocean.z-.5)*.52+dot(chop.xy,vec2(.38,.62))*.09)*mix(vec3(.034,.045,.069),vec3(.068,.089,.112),dayK);
+ c*=mix(.63,1.,cloudLight);
  c+=impact.z*mix(vec3(.035,.047,.06),vec3(.055,.075,.082),dayK)*(1.-.80*uWaterMotion.w);
- // Sun and Moon specular paths on water (both read canonical uSun / uMoonDir)
- float gl=smoothstep(.54,.92,n(shoreSwellUV(p.x,swellOff,vec2(.66,2.6),1.3,uT))*.6+a*.4);
+ float gl=smoothstep(.45,.82,n(shoreSwellUV(p.x,swellOff,vec2(.66,2.6),1.3,uT))*.25+ocean.w*.52+a*.23);
  float mIllum=.5*(1.-cos(uMoonPhase*6.2831853));
- float mUp=smoothstep(0.,.10,mDir.y)*mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
- float mCol=exp(-pow((v.x-v.z*mDir.x/max(.18,mDir.z))*(9.-4.*fade)*(1.-.25*rough),2.));
- c+=vec3(.78,.82,.94)*mCol*(gl*.85+.10)*smoothstep(0.,6.,off)*mUp*(1.-.37*rough);
- float sUp=smoothstep(-.02,.08,sDir.y)*(1.-cv*.88)*(1.-uBlack*.92);
- float sCol=exp(-pow((v.x-v.z*sDir.x/max(.18,sDir.z))*(6.5-2.8*fade)*(1.-.25*rough),2.));
+ float mUp=mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
+ c+=vec3(.60,.71,.94)*oceanSpecular(normal,-v,mDir,rough,gl)*mUp*cloudLight;
+ float sUp=(1.-cv*.88)*(1.-uBlack*.92);
  vec3 sPathCol=mix(vec3(.98,.58,.36),vec3(1.,.95,.84),smoothstep(.02,.30,se));
- c+=sPathCol*sCol*(gl*.98+.15)*smoothstep(0.,6.,off)*sUp*(1.-.37*rough);
- float edge=off+(n(vec2(w.x*.9,uT*.3))-.5)*1.1;
+ c+=sPathCol*oceanSpecular(normal,-v,sDir,rough,gl)*sUp*cloudLight;
+ // Broad directional reflected sky texture remains visible when the sun
+ // is not at the exact mirror angle; only the direct glitter is directional.
+ c+=vec3(.060,.089,.11)*smoothstep(.52,.82,ocean.w+(ocean.z-.5)*.46)*dayK*(1.-uBlack)*cloudLight;
+ float edge=off+(ocean.w-.5)*1.1;
  float roll=fract(uT*.085+n(vec2(w.x*.04,1.))*.5);
- float f1=smoothstep(1.1+.42*rough,.25,edge)*smoothstep(-.35,.2,edge),f2=smoothstep(.9+.35*rough,0.,abs(edge-shoreBreaker(roll,12.,1.)))*roll;
- float lace=.45+.55*n(shoreSwellUV(p.x,offshore,vec2(2.4),.9,uT));
- float foam=clamp((f1+f2*.8)*lace,0.,1.);
- float cap=chop.z*smoothstep(.69,.98,uWaterMotion.x)*smoothstep(7.,20.,off)*(1.-uWaterMotion.w);
+ float breaker=(1.-smoothstep(.08,.9+.35*rough,abs(edge-shoreBreaker(roll,12.,1.))))*
+   smoothstep(.08,.24,roll)*smoothstep(.36,.74,ocean.w);
+ float foam=clamp(oceanWash(off,p.x,uT,rough,a,ocean.w,2.2)+breaker*.52,0.,1.);
+ float cap=max(chop.z,smoothstep(.68,.88,ocean.w)*smoothstep(.55,.82,ocean.z))*smoothstep(.62,.98,uWaterMotion.x)*smoothstep(7.,20.,off)*(1.-uWaterMotion.w);
  c+=mix(vec3(.085,.095,.12),vec3(.26,.29,.30),dayK)*cap*.64;
- c=mix(mix(vec3(.10,.11,.14),vec3(.32,.34,.33),dayK),c,smoothstep(0.,7.,off));   // shallows take the colour of the sand
- c=mix(c,mix(vec3(.48,.52,.64),vec3(.86,.90,.93),dayK),foam);
+ c=mix(c,mix(vec3(.48,.52,.64),vec3(.82,.89,.92),dayK),foam*cloudLight);
  c=mix(c,skyCol(vec3(v.x,.008,v.z),uFog,uRain,uT),smoothstep(90.,520.,dist));
  c+=uFlash*.12;
  float alpha=smoothstep(-.1,5.5,off);

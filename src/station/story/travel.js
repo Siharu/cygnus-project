@@ -1,3 +1,5 @@
+import {BACKROOM_MAP,BACKROOM_PARENT} from '../backrooms_layout.js';
+import {SHIP_PASSAGES,SHIP_RETURN} from '../drift/decks.js';
 import {cityMissionReady} from './chapter.js';
 import {cliffRopeState} from './cliff_rope.js';
 import {cityInteriorDoor,isCityInterior} from '../city_interiors.js';
@@ -7,11 +9,16 @@ import { villageDoorPosition, isVillageInterior } from '../village_interiors.js'
 import { VILLAGE_SPAWN } from '../village_layout.js';
 // Chapter gates are for a player choosing a road, never for loading a saved area.
 // The physical section graph is a set of branches leading back to WNCORE.
-const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1,9:8,10:5,12:6,13:12};
+const RETURN_TOWARD_STATION = {1:4,2:3,3:0,4:0,5:1,6:0,7:6,8:1,9:8,10:5,12:6,13:12,16:2,17:14,...SHIP_RETURN};
 
 export function travelBlock(state, from, to, loading = false, sandbox = false) {
+  if(from===BACKROOM_MAP)return 'There is no way out here.';
+  if(to===BACKROOM_MAP)return from===BACKROOM_PARENT?undefined:'I cannot find that passage.';
   if (sandbox || loading) return;
   const f = state.flags;
+  const passages={...SHIP_PASSAGES,16:[2],17:[14]};
+  if ((passages[to]&&!passages[to].includes(from))||(passages[from]&&!passages[from].includes(to))) return 'I need to go back the way I came.';
+  if (from===2&&(to===14||to===16)&&(!f.cityCall||(f.chase&&!f.escaped))) return 'I should go back to HQ first.';
   if (to===10 && from!==5) return "I need to take the lane from the wet road.";
   if (to===12 && from===6 && !f.cityCall) return 'I should get my report about the city back to HQ first.';
   if ((to===12&&from!==6&&from!==13)||(to===13&&from!==12)) return 'I need to reach the slipway first.';

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {MAP_ENV,MAP_IDS} from '../src/env/maps_env.js';
+import {BACKROOM_MAP} from '../src/station/backrooms_layout.js';
 import {layout,isTide,FINAL_AREA_OPEN} from '../src/station/tide/layout.js';
 import {VILLAGE_BOUNDS,VILLAGE_SPAWN} from '../src/station/village_layout.js';
 import {fresh,migrate,exportSaveData} from '../src/station/story/core.js';
@@ -16,8 +17,10 @@ import {devAreaById} from '../src/station/story/dev_areas.js';
 import {meleeConfigForScene} from '../src/station/combat_melee.js';
 
 test('unique registered map ids, bounds, chart projection, and creator-owned encounter isolation',()=>{
- assert.deepEqual(MAP_IDS,REGION_IDS);
- for(const id of [10,12,13]){
+ assert.deepEqual(MAP_IDS.filter(id=>id!==BACKROOM_MAP),REGION_IDS);
+ assert.ok(MAP_ENV[BACKROOM_MAP]);assert.ok(!REGION_IDS.includes(BACKROOM_MAP));
+ assert.ok(!REGION[BACKROOM_MAP]&&!CHART_REGION_IDS[BACKROOM_MAP]&&!devAreaById(BACKROOM_MAP));
+ for(const id of [10,12,13,14,15,16,17,18,19,20,21,22,23]){
   for(const other of MAP_IDS.filter(m=>m!==id)){
    const a=MAP_ENV[id].bounds,b=MAP_ENV[other].bounds;
    assert.ok(a.x1<=b.x0||a.x0>=b.x1||a.z1<=b.z0||a.z0>=b.z1, 'overlap '+id+'/'+other);
@@ -31,6 +34,7 @@ test('unique registered map ids, bounds, chart projection, and creator-owned enc
  assert.equal(selectSky(10,{skyMode:8}),0);
  assert.notEqual(meleeConfigForScene(10),meleeConfigForScene(12));
  assert.equal(FINAL_AREA_OPEN,false);assert.equal(layout(13).locked,true);
+ assert.equal(MAP_ENV[15].roofZones[0].factor,1);assert.equal(MAP_ENV[15].windShelter[0].factor,1);assert.equal(MAP_ENV[15].water,null);
 });
 test('travel from the appropriate branch only; all new map saves restore without mixing regions',()=>{
  const S=fresh();S.flags.cityCall=true;

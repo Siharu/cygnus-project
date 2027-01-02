@@ -1,8 +1,9 @@
+import {backroomSaveAllowed} from '../backrooms_layout.js';
 // ===== STORY CORE — state, rules and saves. No DOM, no Three.js (tested with node).
 import { normalizeEquippedWeapon } from '../secret_weapon.js';
 import { normalizeSurvival, restoreSurvival } from '../vitals.js';
 import { normalizeContacts } from './contact_review.js';
-import { REGION_LAYOUT, REGION_IDS, migrateRegionLayout } from './region_migration.js';
+import { REGION_LAYOUT, REGION_IDS, migrateRegionLayout, SHIP_DECK_LAYOUT, shipDeckSpawn } from './region_migration.js';
 import { normalizeExploration } from './chart_exploration.js';
 import { OBJECTIVES, OPTIONAL, PLACES, MESSAGES, ITEMS, SUBJECTS, FORUM, huskText, visibleThreads, onlineOperators } from './content.js';
 
@@ -166,7 +167,7 @@ export function reportingStyle(S) {
 export { visibleThreads, onlineOperators };   // defined in content.js (forum.js may only import content.js)
 
 export function fresh() {
-  return { saveVersion: SAVE_VERSION, build: BUILD, regionLayout: REGION_LAYOUT, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], exploration: {}, thinkthunk: {}, contacts: [],
+  return { saveVersion: SAVE_VERSION, build: BUILD, regionLayout: REGION_LAYOUT, shipDeckLayout:SHIP_DECK_LAYOUT, play: 0, seq: 0, done: {}, flags: { searched: {} }, notes: [], hyps: [], pins: [], exploration: {}, thinkthunk: {}, contacts: [],
     book: { total: BOOK_PAGES, reserved: OWN_PAGES, used: 0 },
     bag: [{ id: 'fieldkit', qty: 1 }], quick: null, equippedWeapon: null, places: { station: { state: 'reported' } }, msgs: [], timers: [], read: {},
     companion: null, companions: cloneCompanions(), bimoExp: null, locked: false, player: { map: 0, x: -6.5, z: 13.5 }, vit: { food: .85, water: .8, warmth: 1, wetness: 0, cold: false }, taken: [], settings: cloneSettings(),
@@ -708,11 +709,19 @@ export function migrate(s) {
   // The restore path intentionally bypasses Chapter 1 travel gates. Validate
   // the saved section and coordinates before it reaches the world loader.
   // Room was optional in earlier saves; known interiors restore in place.
+  if(s.saveVersion<5&&s.player?.map>=14)return null;
   s=migrateRegionLayout(s);
+  // The unpublished first cutaway used map 15 with a different physical origin.
+  // Never interpret its old local coordinates as a new room. Preserve all flags.
+  if(s.shipDeckLayout!==SHIP_DECK_LAYOUT){
+   if(s.player?.map>=18)return null;
+   if(s.player?.map===15&&(s.player?.room??-1)<0){s={...s,player:{...s.player,...shipDeckSpawn(15)},regionRelocated:true,exploration:{...s.exploration}};delete s.exploration[15];}
+   s={...s,shipDeckLayout:SHIP_DECK_LAYOUT};
+  }
   const q = s.player;
   if (typeof q !== 'object' || !Number.isInteger(q.map) || !REGION_IDS.includes(q.map) ||
       !Number.isFinite(q.x) || !Number.isFinite(q.z) ||
-      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || ([9,12,13].includes(q.map) && q.room >= 0)) return null;
+      (q.room !== undefined && (!Number.isInteger(q.room) || q.room < -1)) || ([9,12,13,14,15,16,17,18,19,20,21,22,23].includes(q.map) && q.room >= 0)) return null;
   const hasId = n => n && typeof n === 'object' && typeof n.id === 'string' && n.id.length > 0;
   if (!s.notes.every(hasId) || !s.msgs.every(hasId)) return null;
   if (s.taken !== undefined && (!Array.isArray(s.taken) || !s.taken.every(k => typeof k === 'string'))) return null;
@@ -760,7 +769,7 @@ function saveSnapshot(state) {
   // Omit animation/audio cue timers from both slots and exported files.
   // Normalize a copy, preserving the live timers and persistent warning latch.
   const {regionRelocated,...rest}=state;
-  return ensureV4({ ...rest, saveVersion: SAVE_VERSION, regionLayout: REGION_LAYOUT, savedAt: new Date().toISOString() });
+  return ensureV4({ ...rest, saveVersion: SAVE_VERSION, regionLayout: REGION_LAYOUT, shipDeckLayout:SHIP_DECK_LAYOUT, savedAt: new Date().toISOString() });
 }
 
 export function selectCheckpoint(saves,requested){
@@ -770,11 +779,11 @@ export function selectCheckpoint(saves,requested){
   }
   return {state:saves.latest(),missing:false,explicit:false};
 }
-export function createSaves(storage, prefix = 'drifter.') {
+export function createSaves(storage, prefix = 'drifter.', canWrite=()=>true) {
   const read = k => { try { const raw = storage.getItem(prefix + k); if(!raw)return null; const parsed=JSON.parse(raw); return parsed?.developerSandbox===true?null:migrate(parsed); } catch { return null; } };
   const raw = k => { try { return storage.getItem(prefix + k); } catch { return null; } };
   function write(k, state) {
-    if(state?.developerSandbox===true||state?.settings?.dev===true)return false;
+    if(!canWrite()||!backroomSaveAllowed(state?.player?.map)||state?.developerSandbox===true||state?.settings?.dev===true)return false;
     try {
       const text = JSON.stringify(saveSnapshot(state));
       storage.setItem(prefix + 'tmp', text);
@@ -796,6 +805,7 @@ export function createSaves(storage, prefix = 'drifter.') {
   };
 }
 export function exportSaveData(state) {
+  if(!backroomSaveAllowed(state?.player?.map))throw Error('This location cannot be saved.');
   return JSON.stringify(saveSnapshot(state), null, 2);
 }
 export function parseSaveImport(text) {

@@ -234,7 +234,7 @@ export function createInterior(T, sc, IX, IZ, sol, yard) {
     S[i] = relayFootprints(r.items).map(b => ({ ...b, x: IX + b.x, z: IZ + b.z }));
     for (const g of r.glows || []) FX[i].push(mkGlow(R, g));
     const halfWidth = LAYOUT.T * 1.5; // Three tiles across.
-    RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i), halfWidth, halfWidth, yard);
+    RIGS[i] = buildInteriorMoodRig(T, R, getInteriorEnv(0, 'relay' + i), halfWidth, halfWidth, yard,S[i]);
   };
 
   // preload every interior image shortly after start so the first entry never pops in

@@ -1,3 +1,5 @@
+import {BACKROOM_MAP,BACKROOM_ORIGIN} from '../station/backrooms_layout.js';
+import {SHIP_DECKS,SHIP_DECK_IDS,SHIP_ORIGINS,SHIP_NAMES,shipDeckBounds} from '../station/drift/decks.js';
 import {SECRET_MAP,SECRET_BOUNDS} from '../station/secret_access.js';
 import {CITY_INTERIOR_ENV} from '../station/city_interiors.js';
 import {CITY_UNDERGROUND_ENV} from '../station/city_underground.js';
@@ -441,6 +443,42 @@ export const MAP_ENV = {
     debris:{kinds:['leaf','spore'],tint:[[.31,.34,.19],[.68,.57,.44]],density:.57},
     windShelter:[],roofZones:[],interiors:[],water:{level:-.33,reflect:false},
     rainFloor:0,groundWet:.32,fogBase:.014,ambienceBed:'forest'
+  },
+  14: {
+    id:14,name:'Outer deck',skyYaw:Math.PI,camera:'iso',biome:'coast',bounds:{x0:14442,x1:14558,z0:14487,z1:14513},
+    environment:{humidity:.73,canopy:0,windExposure:0.85,drainage:.55},
+    debris:{kinds:['leaf','twig'],tint:[[.30,.34,.29]],density:0.24},
+    windShelter:[],roofZones:[],interiors:[],water:{level:-4.48,reflect:false},rainFloor:0,groundWet:0.4,fogBase:.009,ambienceBed:'coast'
+  },
+  16: {
+    id:16,name:'East Siding',skyYaw:Math.PI,camera:'iso',biome:'coast',bounds:{x0:16912,x1:17088,z0:16912,z1:17088},
+    environment:{humidity:.73,canopy:0,windExposure:0.85,drainage:.55},
+    debris:{kinds:['leaf','twig'],tint:[[.30,.34,.29]],density:0.24},
+    windShelter:[],roofZones:[],interiors:[],water:{level:-0.33,reflect:false},rainFloor:0,groundWet:0.4,fogBase:.009,ambienceBed:'road'
+  },
+  17: {
+    id:17,name:'Uncharted island',skyYaw:Math.PI,camera:'iso',biome:'forest',bounds:{x0:17876,x1:18124,z0:17876,z1:18124},
+    environment:{humidity:.73,canopy:0,windExposure:0.85,drainage:.55},
+    debris:{kinds:['leaf','twig'],tint:[[.30,.34,.29]],density:0.24},
+    windShelter:[],roofZones:[],interiors:[],water:{level:-0.33,reflect:false},rainFloor:0,groundWet:0.4,fogBase:.009,ambienceBed:'coast'
+  },
+  ...Object.fromEntries(SHIP_DECK_IDS.map(id=>{
+   const d=SHIP_DECKS[id],bounds=shipDeckBounds(id),O=SHIP_ORIGINS[id],out=d.roof,
+    roof=out?null:id===18?{...bounds,z0:O-6.8,z1:O+3.8}:id===19?{...bounds,z0:O-6.2,z1:O+3}:bounds;
+   return [id,{id,name:SHIP_NAMES[id],skyYaw:Math.PI,camera:'iso',biome:out?'coast':'station',bounds,
+    environment:{humidity:.73,canopy:0,windExposure:out?.85:0,drainage:.55},debris:{kinds:['leaf','twig'],tint:[[.30,.34,.29]],density:0},
+    windShelter:roof?[{box:roof,factor:1}]:[],roofZones:roof?[{box:roof,kind:'solid',factor:1}]:[],interiors:[],
+    water:null,rainFloor:0,groundWet:out?.4:0,fogBase:.009,ambienceBed:out?'coast':'road'}]
+  })),
+  [BACKROOM_MAP]: {
+    // Only the shared light/roof receiver needs a finite sample envelope.
+    // The playable rooms stream indefinitely outside it; localShelter is
+    // authoritative everywhere and no sun, rain or wind is rendered here.
+    id:BACKROOM_MAP,name:'Unsurveyed interior',skyYaw:0,camera:'iso',biome:'station',
+    bounds:{x0:BACKROOM_ORIGIN-40,x1:BACKROOM_ORIGIN+40,z0:BACKROOM_ORIGIN-40,z1:BACKROOM_ORIGIN+40},
+    environment:{humidity:.45,canopy:0,windExposure:0,drainage:.95},
+    debris:{kinds:['paper'],tint:[[.30,.29,.21]],density:0},
+    windShelter:[],roofZones:[],interiors:[],water:null,rainFloor:0,groundWet:0,fogBase:.007,ambienceBed:'road'
   },
   [SECRET_MAP]: {
     id:SECRET_MAP,name:'Uncharted',skyYaw:0,camera:'iso',biome:'forest',

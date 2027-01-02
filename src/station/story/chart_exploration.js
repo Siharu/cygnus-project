@@ -4,7 +4,7 @@
 export const SURVEY_GRID = 32;
 export const CHART_REGION_IDS = Object.freeze({
   0: 'station', 1: 'silvan', 2: 'city', 3: 'overlook', 4: 'meadow',
-  5: 'wetroad', 6: 'embankment', 7: 'base', 8: 'deepwood', 10:'village', 12:'lowwater', 13:'listening',
+  5: 'wetroad', 6: 'embankment', 7: 'base', 8: 'deepwood', 10:'village', 12:'lowwater', 13:'listening',14:'kpdeck',15:'kphold',16:'siding',17:'offshore',18:'kpofficers',19:'kpbridge',20:'kproof',21:'kpmachinery',22:'kpcargo',23:'kpcatwalk',
 });
 export const EXTRA_CHART_PLACES = Object.freeze({
   wetroad: {n:'Rain Road',map:5,optional:true},
@@ -13,6 +13,16 @@ export const EXTRA_CHART_PLACES = Object.freeze({
   village:{n:'Overgrown Village',map:10,optional:true},
   lowwater:{n:'Low Water',map:12,optional:true},
   listening:{n:'The Listening Field',map:13,optional:true},
+  siding:{n:'East Siding',map:16,optional:true},
+  offshore:{n:'Uncharted island',map:17,optional:true},
+  kpdeck:{n:'Outer deck',map:14,optional:true},
+  kphold:{n:'Crew quarters',map:15,optional:true},
+  kpofficers:{n:'Officers’ deck',map:18,optional:true},
+  kpbridge:{n:'Bridge',map:19,optional:true},
+  kproof:{n:'Radar roof',map:20,optional:true},
+  kpmachinery:{n:'Machinery deck',map:21,optional:true},
+  kpcargo:{n:'Cargo holds',map:22,optional:true},
+  kpcatwalk:{n:'Hold catwalk',map:23,optional:true},
   deepwood: {n:'Deepwood',map:8,optional:true},
 });
 const STATION_BOUNDS = Object.freeze({x0:-49,x1:49,z0:-49,z1:49});

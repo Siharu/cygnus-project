@@ -1,8 +1,9 @@
+export {SHIP_DECK_LAYOUT,shipDeckSpawn} from '../drift/decks.js';
 // Old parallel experimental branches both used 10/9000. Never guess from
 // overlapping coordinates. The new roster keeps village 10 and reserves 11;
 // Codex's shore regions become 12/11000 and 13/12000.
 export const REGION_LAYOUT='village-tide-separated-v1';
-export const REGION_IDS=Object.freeze([0,1,2,3,4,5,6,7,8,9,10,12,13]);
+export const REGION_IDS=Object.freeze([0,1,2,3,4,5,6,7,8,9,10,12,13,14,15,16,17,18,19,20,21,22,23]);
 const OLD_LOW={x0:8960,x1:9040,z0:8949,z1:9051};
 const OLD_FIELD={x0:9960,x1:10040,z0:9949,z1:10051};
 const same=(a,b)=>a&&Object.keys(b).every(k=>a[k]===b[k]);

@@ -1,4 +1,5 @@
 import { windowView, fitGlass } from './window_view.js';
+import {createApertureLighting, directApertureAt, directApertureStrength, solarDirectionInRoom, apertureOpen} from './window_sunlight.js';
 // ===== A DIFFERENT SKY — INTERIOR MOOD & WINDOW LIGHT (Agent 5) =====
 // Connects all 10 interiors (relay rooms 0-2 + 7 hub buildings) to the shared ENV state:
 //   - Per-window light (pane tint + glow, sheared floor beam, volumetric shaft, cloud shadows,
@@ -127,10 +128,9 @@ export function exteriorLightning(env){
   return clamp01(Number.isFinite(wx?.flashExterior)?wx.flashExterior:(wx?.flash||0));
 }
 export function windowTransmission(win){
-  if(win?.kind==='boarded')return .62;
-  if(win?.kind==='slit')return .70;
-  if(win?.kind==='opening'||win?.hasGlass===false)return 1;
-  return .86;
+  const base=win?.kind==='boarded'?.62:win?.kind==='slit'?.70:
+    win?.kind==='opening'||win?.hasGlass===false?1:.86;
+  return base*(1-clamp01(win?.curtain??0));
 }
 const _apertureOut={window:0,door:0,reach:0};
 export function roomApertures(desc,openness,flags=null,out=_apertureOut){
@@ -827,10 +827,85 @@ function makeQuadGeo(T) {
  * volumetric shafts, doorway spill, optional open-roof sky pool, and shared dust motes to a room group.
  * Zero Three.js lights are created.
  */
-export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
+// The painted kit and native mesh furniture share the same optical rig.
+// Use measured movement footprints as coarse optical proxies, never change
+// gameplay collision. Actual model bounding height overrides painted estimates.
+const roomSunRigs=new Map();
+function receiverHeight(o,name){
+  if(name?.includes('partition'))return 4.35;
+  if(o?.isMesh&&o.geometry){
+    o.geometry.computeBoundingBox?.();
+    const h=o.geometry.boundingBox?.max.y;
+    if(Number.isFinite(h)&&h>.2)return clamp(h*o.scale.y,.3,5.4);
+  }
+  if(/bed|bunk/.test(name))return 1.15;
+  if(/table|desk|workbench|counter/.test(name))return 1.55;
+  if(/chair|seat|bench/.test(name))return 1.48;
+  if(/crate|box|pile|basket/.test(name))return 1.02;
+  const h=o?.isSprite?o.scale.y*(1-o.center.y)*1.225:2;
+  return clamp(h,.35,4.5);
+}
+function syncRoomOpticalBoxes(rig){
+  for(const b of rig.boxes){
+    if(b.source)b.active=b.source.visible;
+    if(b.actor){b.x=b.actor.x-b.origin[0];b.z=b.actor.z-b.origin[2];}
+  }
+}
+function roomReceiverRig(T,group,desc,halfX,halfZ,yard,colliders){
+  const origin=[group.position.x,group.position.y,group.position.z];
+  const owners=new Map(),items=new Map();
+  for(const o of group.children){
+    const owner=o.userData?.collisionOwner??o.userData?.colliders?.[0]?.owner;
+    if(owner)items.set(owner,o);
+  }
+  let ownerN=0;
+  const boxes=colliders.filter(b=>b.rx>0&&b.rz>0&&!/stairwell_hole|door|window/.test(b.name||''))
+    .map(b=>{
+      const key=b.owner||b.name||'anonymous';
+      if(!owners.has(key))owners.set(key,++ownerN);
+      const o=items.get(key),height=receiverHeight(o,b.name||key);
+      return {x:b.x-origin[0],z:b.z-origin[2],rx:b.rx,rz:b.rz,height,owner:owners.get(key),source:o};
+    });
+  // Prefer partitions first and the optical geometry nearest a real opening.
+  const priority=b=>b.height>4?0:1+Math.min(...desc.windows.map(w=>Math.hypot(w.pos[0]-b.x,w.pos[2]-b.z)));
+  boxes.sort((a,b)=>priority(a)-priority(b));
+  const bounds=[-halfX-.22,halfX+.22,-halfZ-.22,halfZ+.22];
+  for(const o of group.children)if(o.renderOrder===-10){
+    let rx=0,rz=0;
+    if(o.isSprite){rx=rz=o.scale.x*Math.SQRT1_2*.5;}
+    else if(o.geometry){o.geometry.computeBoundingBox?.();const b=o.geometry.boundingBox;if(b){rx=Math.max(Math.abs(b.min.x),Math.abs(b.max.x));rz=Math.max(Math.abs(b.min.z),Math.abs(b.max.z));}}
+    bounds[0]=Math.min(bounds[0],o.position.x-rx);bounds[1]=Math.max(bounds[1],o.position.x+rx);
+    bounds[2]=Math.min(bounds[2],o.position.z-rz);bounds[3]=Math.max(bounds[3],o.position.z+rz);
+  }
+  // Reserve two optical prisms for Drifter's body and narrower head.
+  // Their positions follow the real live actor, not the camera billboard.
+  // Only windows casting a ray toward the floor can produce this shadow.
+  const actorBoxes=yard?.player?[
+    {x:0,z:0,rx:.34,rz:.25,height:1.95,owner:999,actor:yard.player,origin},
+    {x:0,z:0,rx:.31,rz:.27,bottom:1.95,height:2.62,owner:999,actor:yard.player,origin},
+  ]:[];
+  const rig=createApertureLighting(T,{origin,windows:desc.windows,bounds,boxes:[...actorBoxes,...boxes],yaw:yard?.windowSite?.(desc.id)?.rotation??0});
+  for(const root of group.children){
+    // Existing glazing shader owns wall panel holes. Floors, rugs, furniture
+    // and real interior models take the shared direct/diffuse receiver.
+    if(root.renderOrder>-8&&root.renderOrder<-.1)continue;
+    const owner=owners.get(root.userData?.collisionOwner??root.userData?.colliders?.[0]?.owner)||0;
+    const floor=root.renderOrder===-10||root.renderOrder===-9;
+    root.traverse(o=>{
+      const m=o.material;
+      if(!m||Array.isArray(m)||m.transparent||o.renderOrder<-10)return;
+      rig.bind(m,{sprite:!!o.isSprite,floor,owner});
+    });
+  }
+  roomSunRigs.set(desc.id,rig);
+  return rig;
+}
+
+export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard, colliders=[]) {
   if (!T || !group || !desc) return null;
   const A = getSharedAssets(T);
   const wins = Array.isArray(desc.windows) ? desc.windows : [];
+  const sunRig = wins.length ? roomReceiverRig(T,group,desc,halfX,halfZ,yard,colliders) : null;
   // r187 double-sided transparent materials otherwise draw back and front
   // faces separately. These planar cards need only one pass, like r128.
   // Floor and wall art do not write depth. Keep depth testing on these
@@ -988,6 +1063,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
     shaftMesh.renderOrder = 2;
     shaftMesh.frustumCulled = false;
     group.add(shaftMesh);
+    sunRig?.bind(shaftMat,{volume:true});
 
     winRigs.push({
       def: w,
@@ -1087,7 +1163,7 @@ export function buildInteriorMoodRig(T, group, desc, halfX, halfZ, yard) {
     motes = { pts, posBuf, posAttr, meta, count, mat: mMat };
   }
 
-  return { id: desc.id, desc, winRigs, doorSpill, roofPool, motes };
+  return { id: desc.id, desc, winRigs, doorSpill, roofPool, motes, sunRig };
 }
 
 // A long, oblique sunset beam from a corner window can extend through the
@@ -1106,19 +1182,31 @@ export function floorBeamReach(win, wallHalfWidth, { beamLength, beamShear }) {
 export function sampleInteriorWindowLight(env,desc,x,z,t,out={strength:0,color:[1,1,1]}){
   let sum=0,r=0,g=0,b=0;
   if(!env){out.strength=0;out.color[0]=out.color[1]=out.color[2]=1;return out;}
+  const rig=roomSunRigs.get(desc?.id);
+  if(rig){
+    syncRoomOpticalBoxes(rig);
+    rig.update(env,t);
+    const lit=rig.sample(x,1.1,z,999);
+    sum=lit.strength;r=lit.color[0]*sum;g=lit.color[1]*sum;b=lit.color[2]*sum;
+  }else {
+    const dir=solarDirectionInRoom(env);
+    for(const w of desc?.windows||[]){
+      const wl=computeWindowLight(env,w,t,_winOut),dx=w.pos[0]-x,dz=w.pos[2]-z;
+      const depth=dx*w.facing[0]+dz*w.facing[2];
+      if(depth<0)continue;
+      const bounce=wl.intensity*.30*apertureOpen(w)*Math.exp(-.42*(dx*dx+dz*dz));
+      const direct=directApertureStrength(env,w,dir,wl.cloudPass)*directApertureAt(w,dir,[],x,1.1,z);
+      const weight=clamp01(direct+bounce);
+      sum+=weight;r+=weight*wl.color[0];g+=weight*wl.color[1];b+=weight*wl.color[2];
+    }
+  }
+  // Lightning is diffuse sky transmission rather than a sun-direction ray.
   for(const w of desc?.windows||[]){
-    const wl=computeWindowLight(env,w,t,_winOut);
-    const [wx,,wz]=w.pos,[nx,,nz]=w.facing;
-    const back=Math.abs(nz)>Math.abs(nx);
-    const depth=-(x-wx)*nx-(z-wz)*nz-.22;
-    const lateral=(back?x-wx:z-wz)-wl.beamShear*depth;
-    if(depth<0||depth>wl.beamLength)continue;
-    const along=depth/Math.max(.01,wl.beamLength);
-    const half=w.size[0]*(.52+.094*along);
-    const beam=(1-smoothstep(half*.65,half*1.3+.12,Math.abs(lateral)))*(1-along*.65);
-    const near=(1-smoothstep(.1,2.5,depth))*(1-smoothstep(half,half*2.0,Math.abs(lateral)));
-    const weight=clamp01(beam*wl.beamIntensity*.8+near*wl.intensity*.20);
-    sum+=weight;r+=weight*wl.color[0];g+=weight*wl.color[1];b+=weight*wl.color[2];
+    const flash=exteriorLightning(env)*apertureOpen(w);
+    const dx=w.pos[0]-x,dz=w.pos[2]-z,depth=dx*w.facing[0]+dz*w.facing[2];
+    if(depth<0)continue;
+    const weight=flash*.28*Math.exp(-.32*(dx*dx+dz*dz));
+    sum+=weight;r+=weight*.88;g+=weight*.94;b+=weight;
   }
   out.strength=clamp01(sum);
   out.color[0]=sum>0?r/sum:1;out.color[1]=sum>0?g/sum:1;out.color[2]=sum>0?b/sum:1;
@@ -1132,6 +1220,11 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
   if (!rig || !env || !mood) return;
   const winRigs = rig.winRigs;
   const wind = env.wind || { dirx: 1, dirz: 0, speed: 1 };
+  const sunlight=rig.sunRig;
+  if(sunlight){
+    syncRoomOpticalBoxes(sunlight);
+    sunlight.update(env,t);
+  }
 
   for (let i = 0; i < winRigs.length; i++) {
     const wr = winRigs[i];
@@ -1155,7 +1248,8 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
 
     // 3. Additive pane glow
     wr.glowMat.color.setRGB(cr, cg, cb);
-    wr.glowMat.opacity = wl.intensity * .065 + wl.flash * .45;
+    wr.glowMat.opacity = wl.intensity * .045 + wl.flash * .30;
+    if(wr.view?.sunGlare)wr.view.sunGlare.value=sunlight?.strength[i]??0;
 
     // 4. Rain streaks on glass (disabled when quality tier == 0)
     if (wr.rainMesh && wr.rainUniforms) {
@@ -1192,28 +1286,34 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
     bp.needsUpdate = true;
 
     wr.beamMat.color.setRGB(cr, cg, cb);
-    wr.beamMat.opacity = clamp(wl.beamIntensity * (wl.shaftOpacity > 0.015 ? 0.44 : 0.09), 0.02, 0.62);
+    // Direct sun is now painted onto actual receiver pixels above;
+    // retain the old broad footprint only for a brief diffuse sky strike.
+    wr.beamMesh.visible=wl.flash>.01;
+    wr.beamMat.opacity=wl.flash*.16;
 
-    // 6. Volumetric air shaft from window pane down into the floor beam
-    const showShaft = wl.shaftOpacity > 0.015;
-    wr.shaftMesh.visible = showShaft;
-    if (showShaft) {
-      const shHalf = wr.sw * 0.44;
-      const shLen = len;
-      const shShear = wl.beamShear * shLen;
-      const sp = wr.shaftGeo.attributes.position;
-      sp.setXYZ(0, wr.wx + wr.inX * 0.14 - wr.tx * shHalf, wr.wy + wr.sh * 0.25, wr.wz + wr.inZ * 0.14 - wr.tz * shHalf);
-      sp.setXYZ(1, wr.wx + wr.inX * 0.14 + wr.tx * shHalf, wr.wy + wr.sh * 0.25, wr.wz + wr.inZ * 0.14 + wr.tz * shHalf);
-      sp.setXYZ(2, wr.wx + wr.inX * (0.14 + shLen) + wr.tx * (shShear + shHalf * 1.15), 0.12, wr.wz + wr.inZ * (0.14 + shLen) + wr.tz * (shShear + shHalf * 1.15));
-      sp.setXYZ(3, wr.wx + wr.inX * (0.14 + shLen) + wr.tx * (shShear - shHalf * 1.15), 0.12, wr.wz + wr.inZ * (0.14 + shLen) + wr.tz * (shShear - shHalf * 1.15));
-      sp.needsUpdate = true;
-      wr.shaftMat.color.setRGB(cr, cg, cb);
-      wr.shaftMat.opacity = wl.shaftOpacity;
+    // 6. Physical aperture-to-floor shaft: a thin illuminated slice of air,
+    // alpha-masked by the same window/occluder ray as furniture and floor.
+    const strength=sunlight?.strength[i]??0,dir=sunlight?.direction;
+    const showShaft=strength>.035&&(env.quality?.tier??1)>0;
+    wr.shaftMesh.visible=showShaft;
+    wr._sunStrength=strength;
+    if(showShaft){
+      const shHalf=wr.sw*.48, y=wr.wy+wr.sh*.30;
+      const rayLen=y/Math.max(.04,dir.y);
+      const x0=wr.wx-dir.x*.08,z0=wr.wz-dir.z*.08;
+      const x1=wr.wx-dir.x*rayLen,z1=wr.wz-dir.z*rayLen;
+      const sp=wr.shaftGeo.attributes.position;
+      sp.setXYZ(0,x0-wr.tx*shHalf,y-dir.y*.08,z0-wr.tz*shHalf);
+      sp.setXYZ(1,x0+wr.tx*shHalf,y-dir.y*.08,z0+wr.tz*shHalf);
+      sp.setXYZ(2,x1+wr.tx*shHalf,.035,z1+wr.tz*shHalf);
+      sp.setXYZ(3,x1-wr.tx*shHalf,.035,z1-wr.tz*shHalf);
+      sp.needsUpdate=true;
+      wr.shaftMat.color.setRGB(cr,cg,cb);
+      wr.shaftMat.opacity=.13;
+      wr._len=rayLen;
+      wr._shear=0;
     }
-
-    // Store latest floor reach on wr for dust motes (no allocation)
-    wr._len = len;
-    wr._shear = shear;
+    wr._dir=dir;
   }
 
   // 7. Doorway outdoor floor spill (scales with live openness)
@@ -1243,7 +1343,7 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
   // 9. Dust motes floating lazily inside sun beams
   if (rig.motes) {
     const m = rig.motes;
-    const show = mood.dustStrength > 0.04;
+    const show = mood.dustStrength > 0.04 && winRigs.some(w=>w._sunStrength>.035);
     m.pts.visible = show;
     if (show) {
       const buf = m.posBuf;
@@ -1256,11 +1356,12 @@ export function updateInteriorMoodRig(rig, env, mood, t, rainEffects=true) {
         const driftX = Math.sin(t * 0.42 + ph) * 0.24;
         const driftY = Math.cos(t * 0.31 + ph * 1.3) * 0.18;
         const driftZ = Math.sin(t * 0.37 + ph * 0.7) * 0.24;
-        const reach = (wr._len || 3.0) * (0.15 + vF * 0.72);
-        const lat = uF * wr.sw * 0.85 + (wr._shear || 0) * vF * 0.6;
-        buf[i * 3 + 0] = wr.wx + wr.inX * reach + wr.tx * lat + driftX;
-        buf[i * 3 + 1] = lerp(wr.wy + 0.15, 0.35, vF) + driftY;
-        buf[i * 3 + 2] = wr.wz + wr.inZ * reach + wr.tz * lat + driftZ;
+        const reach=(wr._len||0)*(.10+vF*.79),d=wr._dir;
+        const x=wr.wx-(d?.x??0)*reach+wr.tx*uF*wr.sw*.85+driftX*.32;
+        const y=wr.wy-(d?.y??0)*reach+driftY*.32;
+        const z=wr.wz-(d?.z??0)*reach+wr.tz*uF*wr.sw*.85+driftZ*.32;
+        const lit=wr._sunStrength>.035&&y>.08&&sunlight?.sample(x,y,z).strength>.035;
+        buf[i*3]=x;buf[i*3+1]=lit?y:-100;buf[i*3+2]=z;
       }
       m.posAttr.needsUpdate = true;
       m.mat.opacity = clamp(mood.dustStrength * 0.48, 0, 0.52);

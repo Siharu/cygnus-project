@@ -1,3 +1,5 @@
+import {BACKROOM_MAP,backroomSaveAllowed} from '../backrooms_layout.js';
+import {SHIP_NAMES} from '../drift/decks.js';
 import {createScatteredPages,ensureArchiveRun,qualified,recordWitnessedEnding} from './scattered_pages.js';
 import {SECRET_SPECIMEN,SECRET_SPECIMEN_POS} from '../secret_reward.js';
 import {CROWN_SHARD_ID,CROWN_SHARD_DEF,claimCrownShard,equipMeleeWeapon,activeMeleeWeapon} from '../secret_weapon.js';
@@ -45,7 +47,7 @@ export function createGame(api) {
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('./story.css', import.meta.url).href; document.head.appendChild(link); const link2 = document.createElement('link'); link2.rel = 'stylesheet'; link2.href = new URL('./hud.css', import.meta.url).href; document.head.appendChild(link2);
   for (const f of ['./radio.css', './forum.css', './intro.css', './items.css','./thinkthunk.css','./scattered_pages.css']) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(f, import.meta.url).href; document.head.appendChild(l); }
   let storage, persistent = true; try { storage = window.localStorage; storage.getItem('x'); } catch { persistent = false; const m = new Map(); storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; }
-  const saves = createSaves(storage), scattered=createScatteredPages(storage);
+  const saves = createSaves(storage,'drifter.',()=>backroomSaveAllowed(api.state().map)), scattered=createScatteredPages(storage);
   // device preferences (volume, sizes, quality...) are kept apart from the story save, so a new game or an old slot never resets them
   const PREFS = 'drifter.settings';
   const readPrefs = () => { try { const p = JSON.parse(storage.getItem(PREFS)); return p && typeof p === 'object' ? p : null; } catch { return null; } };
@@ -75,7 +77,7 @@ export function createGame(api) {
   // something the Drifter can note with a key press is in view (spec 3.1); `pending` is open for a short while, then the chance passes
   let pending = null, animalT = 0; const seenAt = {};
   let figureChoiceDeferred=0;
-  const locOf = a => a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
+  const locOf = a => a.map===BACKROOM_MAP?null:a.map===16?'East Siding':a.map===17?'Uncharted island':SHIP_NAMES[a.map]?SHIP_NAMES[a.map]:a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : null;
   const dayNow = () => isDayHour(api.tod?.save ? api.tod.save().hour : S().time?.hour);
   const obsedia = createObsedia();
   const fishing = createFishing();
@@ -105,7 +107,7 @@ export function createGame(api) {
   const game = {
     story, saves, map,
     archiveView(title=false) {
-      if(game.inDeveloperSandbox())return {unlocked:false,runs:[]};
+      if(game.inDeveloperSandbox()||A().map===BACKROOM_MAP)return {unlocked:false,runs:[]};
       if(title){
         // Recover actual completed pre-feature slots, without overwriting saves.
         const slots=saves.list().map(x=>x.state).filter(s=>qualified(s));
@@ -117,7 +119,7 @@ export function createGame(api) {
       return scattered.view(S());
     },
     recordEnding(ending) {
-      if(!begun||loading||restoreFailed||game.inDeveloperSandbox())return false;
+      if(!begun||loading||restoreFailed||game.inDeveloperSandbox()||A().map===BACKROOM_MAP)return false;
       if(!recordWitnessedEnding(S(),ending))return false;
       scattered.capture(S());dirty=true;return true;
     },
@@ -162,9 +164,9 @@ export function createGame(api) {
       const figureSearchPoint=origin?{x:origin.x,z:origin.z+5}:null;
       return { figureMoving,figureWaiting:enc.active&&enc.f.state==='wait',figureVisible:!!figureVisibleNow,figureSearchPoint,map: a.map, room: a.room, building: a.building, x:a.x,z:a.z, rope:!!a.rope, waiting: !!scouting?.intro };
     },
-    objective(a=A()) {return guide(S(),game.objectiveWhere(a));},
-    assignments(){return assignmentEntries(S(),game.objectiveWhere());},
-    trackAssignment(id){if(!selectAssignment(S(),id,game.objectiveWhere()))return false;game.mark();return true;},
+    objective(a=A()) {return a.map===BACKROOM_MAP?null:guide(S(),game.objectiveWhere(a));},
+    assignments(){return A().map===BACKROOM_MAP?[]:assignmentEntries(S(),game.objectiveWhere());},
+    trackAssignment(id){if(A().map===BACKROOM_MAP||!selectAssignment(S(),id,game.objectiveWhere()))return false;game.mark();return true;},
     where() { const a = A(); return { location: locOf(a), map: a.map, x: a.x, z: a.z }; },   // for the Husk report: where the Drifter stands now
     sighted(id) { // the world says a creature, animal or person is in view. First time: the note key can write it. Seen again after a while: it writes itself.
       const sub = SUBJECTS[id]; if (game.inDeveloperSandbox() || !sub || !begun || loading || restoreFailed || resumeRelocationActive(resumeRelocation,A()) || !A().started || !unlocks(S()).log) return;
@@ -173,7 +175,7 @@ export function createGame(api) {
       pending = { id, until: now + 20 };
     },
     noteKey() { // the note key, or the touch button
-      const a = A();if(a.map===SECRET_MAP)return false;
+      const a = A();if(a.map===SECRET_MAP||a.map===BACKROOM_MAP)return false;
       if (!pending || S().play > pending.until || ui.screen || radio.isOpen || a.busy || a.open) return false;
       const id = pending.id; pending = null;
       api.photographRecord(id, SUBJECTS[id].title);
@@ -183,7 +185,7 @@ export function createGame(api) {
       return !!n;
     },
     transmission(id) {
-      if(!game.canOpen())return false;
+      if(!game.canOpen()||A().map===BACKROOM_MAP)return false;
       if(id==='erina'&&A().map!==0&&!S().msgs.find(m=>m.id===id)?.answered){
         ui.notify('Out of range of the station network. I need to return.');return false;
       }
@@ -191,7 +193,7 @@ export function createGame(api) {
     },
     connected: () => A().map === 0 && A().room === 0,
     signal: () => netSignal({ map: A().map, room: A().room, rain: api.weather?.rain ?? 0 }),
-    snapshot() { const a = A(); const st = S(); if(!game.inDeveloperSandbox()&&!restoreFailed){ensureArchiveRun(st);scattered.capture(st);} if(Number.isFinite(a.stamina))st.vit.stamina=Math.max(0,Math.min(1,a.stamina)); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope && !(a.map===SECRET_MAP&&api.exitDanger?.())) st.player = checkpointPlayerPosition(a); return devSession.snapshot(st); },
+    snapshot() { const a = A(); const st = S(); if(!backroomSaveAllowed(a.map))return {...st,player:checkpointPlayerPosition(a)}; if(!game.inDeveloperSandbox()&&!restoreFailed){ensureArchiveRun(st);scattered.capture(st);} if(Number.isFinite(a.stamina))st.vit.stamina=Math.max(0,Math.min(1,a.stamina)); if (api.weather?.save) st.weather = api.weather.save(); if (api.tod?.save) st.time = api.tod.save(); if (!enc.danger && !a.busy && !a.rope && !(a.map===SECRET_MAP&&api.exitDanger?.())) st.player = checkpointPlayerPosition(a); return devSession.snapshot(st); },
     logOpened() { story.flag('logbookOpened'); if (S().flags.chapterOne?S().flags.bimoScoutDemo:'OP-04' in S().done) story.flag('logbookReviewed'); },
     // No notification, no automatically opened UI, no WNCORE draft. Record
     // only when the live encounter controller attests the actual observation.
@@ -232,11 +234,11 @@ export function createGame(api) {
       return ui.screen==='thinkthunk';
     },
 
-    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13]) { const b = api.bounds(m) || explorationBounds(S(),m); if (b) bounds[m] = b; else delete bounds[m]; } const a = A(); if(begun&&!introEnd&&!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&!resumeRelocationActive(resumeRelocation,a)&&recordExploration(S(),a,api.bounds(a.map)))dirty=true; map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = a.map===SECRET_MAP?null:game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
+    openMap(keep) { for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]) { const b = api.bounds(m) || explorationBounds(S(),m); if (b) bounds[m] = b; else delete bounds[m]; } const a = A(); if(a.map!==BACKROOM_MAP&&begun&&!introEnd&&!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&!resumeRelocationActive(resumeRelocation,a)&&recordExploration(S(),a,api.bounds(a.map)))dirty=true; map.rebuild(story, a.room >= 0 ? (api.exteriorPos?.() || { map: 0, x: PLACES.station.x, z: PLACES.station.z, indoors: true }) : a); const objective = a.map===SECRET_MAP||a.map===BACKROOM_MAP?null:game.objective(a); map.setTrackedTarget?.(objective?.target, objective?.title); if (!keep) map.centre(); },
     setCrouch(value) { sneak=!!value; },
     cancelCrouchDodge() { api.cancelCrouchDodge?.(); },
     dodgeTap() { return api.dodgeTap?.() || false; },
-    mark() { dirty = true; if(!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&qualified(S()))scattered.capture(S()); },
+    mark() { if(A().map===BACKROOM_MAP)return;dirty = true; if(!game.inDeveloperSandbox()&&!loading&&!restoreFailed&&qualified(S()))scattered.capture(S()); },
     finishOptionalEncounter(position) {
       // Only the committed final boss hit calls this. Save once while the
       // victory animation plays so closing the tab cannot revive the boss.
@@ -244,7 +246,7 @@ export function createGame(api) {
       if(a.map!==SECRET_MAP||s.flags[SECRET_DEFEATED])return false;
       story.flag(SECRET_DEFEATED);if(Number.isFinite(position?.x)&&Number.isFinite(position?.z))story.flag(SECRET_SPECIMEN_POS,{x:position.x,z:position.z});dirty=true;
       story.record({id:'optional-field-encounter',cat:'Field notes',title:'What moved above me',text:'It tracked my movements. Its shape and its attacks changed as I resisted. I cannot identify what it was.',source:'My own observation',status:'observed',disposition:'private'});
-      if(begun&&persistent&&!loading&&!restoreFailed&&!game.inDeveloperSandbox()&&saves.write('auto',game.snapshot())){dirty=false;safeT=4;ui.autosaved();}
+      if(backroomSaveAllowed(A().map)&&begun&&persistent&&!loading&&!restoreFailed&&!game.inDeveloperSandbox()&&saves.write('auto',game.snapshot())){dirty=false;safeT=4;ui.autosaved();}
       return true;
     },
     inspectOptionalSpecimen(q) {
@@ -259,7 +261,7 @@ export function createGame(api) {
           if(!claimCrownShard(story)){api.toast('My bag is full. The shard can wait here.');return false;}
           story.record({id:'optional-field-weapon',cat:'Field notes',title:'Crown shard',text:'It dropped after the creature stopped moving. Hard and layered like bone, but unfamiliar. I kept it; I do not know its composition.',source:'Recovered object',status:'observed',disposition:'private'});
           dirty=true;ui.pickup(CROWN_SHARD_ID,CROWN_SHARD_DEF,1);api.sfx('rustle',.45);
-          if(begun&&persistent&&!loading&&!restoreFailed&&!game.inDeveloperSandbox()&&saves.write('auto',game.snapshot())){dirty=false;safeT=4;ui.autosaved();}
+          if(backroomSaveAllowed(A().map)&&begun&&persistent&&!loading&&!restoreFailed&&!game.inDeveloperSandbox()&&saves.write('auto',game.snapshot())){dirty=false;safeT=4;ui.autosaved();}
           return true;
         }});
     },
@@ -327,7 +329,7 @@ export function createGame(api) {
     },
     checkpointStatus({exporting=false}={}) {
       const a=A();
-      const reason=resumeRelocationActive(resumeRelocation,a)?'Move a short distance from the recovered location before saving again.':(!persistent&&!exporting)?'Browser storage is unavailable. Export a save first if you want to keep this progress.':checkpointReason({begun,beginning,loading,restoreFailed,leaving,intro:!!introEnd},a,{danger:enc.danger,pursuit:game.pursuit(),exitDanger:!!api.exitDanger?.(),sandbox:game.inDeveloperSandbox()});
+      const reason=!backroomSaveAllowed(a.map)?'No checkpoint can be made here. Load a previous save to leave.':resumeRelocationActive(resumeRelocation,a)?'Move a short distance from the recovered location before saving again.':(!persistent&&!exporting)?'Browser storage is unavailable. Export a save first if you want to keep this progress.':checkpointReason({begun,beginning,loading,restoreFailed,leaving,intro:!!introEnd},a,{danger:enc.danger,pursuit:game.pursuit(),exitDanger:!!api.exitDanger?.(),sandbox:game.inDeveloperSandbox()});
       return {canSave:!reason,reason};
     },
     writeCheckpoint(key='auto',source='manual'){
@@ -356,7 +358,7 @@ export function createGame(api) {
       } else location.reload();
       return { ok: true };
     },
-    newGame() { if(game.inDeveloperSandbox())return game.leaveSession('title',false); try { for (const k of ['auto', 'backup']) storage.removeItem('drifter.' + k); } catch { /* nothing stored */ } location.reload(); },
+    newGame() { if(game.inDeveloperSandbox()||A().map===BACKROOM_MAP)return game.leaveSession('title',false); try { for (const k of ['auto', 'backup']) storage.removeItem('drifter.' + k); } catch { /* nothing stored */ } location.reload(); },
     load(key) { // loading rebuilds the world, so nothing from the current run leaks into the save
       if (!saves.read(key)) return ui.notify('That save cannot be read.');
       try { storage.setItem('drifter.pending', key); } catch { return ui.notify('Could not select that checkpoint. Browser storage is unavailable.'); }
@@ -689,7 +691,7 @@ export function createGame(api) {
       return true;
     },
     examined(q) { // any existing examine point
-      const a = A(), loc = a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
+      const a = A(), loc = a.map===16?'East Siding':a.map===17?'Uncharted island':SHIP_NAMES[a.map]?SHIP_NAMES[a.map]:a.map===10?'Overgrown Village':a.map===12?'Low Water':a.map===13?'Listening Field':a.map===8 ? 'Deepwood' : a.map===7 ? 'Abandoned military base' : a.map === 2 ? 'city' : a.room >= 0 ? 'station' : a.map === 1 ? 'silvan' : a.map === 4 ? 'meadow' : a.map === 3 ? 'overlook' : /blockade/i.test(q.n) ? (q.x < 0 ? 'block_w' : 'block_e') : 'station';
       if (S().flags.chapterOne && q.b === 'cottage') return;
       if(['Control desk','Briefing table','Old duty desk','Weathered chart','Logbook','Duty log'].includes(q.n))api.sfx('paperInspect',.53);
       if (q.n === 'Operator’s cottage' || q.n === 'Operator\'s cottage') { story.search('cottage'); if ('OP-01' in S().done) beat('empty', 'All four posts are empty. Nobody is here.'); }
@@ -755,6 +757,7 @@ export function createGame(api) {
         actions };
     },
     canTravel(to) {
+      if(to===BACKROOM_MAP&&!saves.list().some(s=>!!s.state)){api.toast('I should make a checkpoint before opening this hatch.');return false;}
       const why = travelBlock(S(), A().map, to, loading, game.inDeveloperSandbox());
       if (why) {
         if(S().flags.chapterOne&&S().flags.assignmentFocus&&S().flags.assignmentFocus!=='current'){
@@ -765,10 +768,10 @@ export function createGame(api) {
       return true;
     },
     arrived(from, to) {
-      if (loading||game.inDeveloperSandbox()) return; // restoring or sandbox jump is not a new visit
+      if (to===BACKROOM_MAP||from===BACKROOM_MAP||loading||game.inDeveloperSandbox()) return; // private unsaveable scene, restoring or sandbox jump
       const photoKey = to >= 3 ? MAP_PHOTO_KEY[to] : null;
       if (photoKey && !S().photos?.[photoKey]) queueFieldPhoto(photoKey, { style: 'polaroid', delayMs: 1200 });
-      if(to===10||from===10||to===12||to===13||from===12||from===13){
+      if([10,12,13,14,15,16,17,18,19,20,21,22,23].includes(to)||[10,12,13,14,15,16,17,18,19,20,21,22,23].includes(from)){
         dirty=true;return;
       }
       if(to===SECRET_MAP){if(scouting&&!scouting.intro)scouting=null;story.flag(SECRET_VISITED);dirty=true;return;}
@@ -792,7 +795,7 @@ export function createGame(api) {
     },
     fieldFocus:()=>escapeFocus(S(),A().map),
     scout() {
-      if (!A().started||A().map===SECRET_MAP) return;
+      if (!A().started||A().map===SECRET_MAP||A().map===BACKROOM_MAP) return;
       const trip=S().bimoExp;
       if(trip){
         if(A().busy || A().open || game.fieldFocus())return;
@@ -822,6 +825,13 @@ export function createGame(api) {
       const a = A();
       if (ui.screen === 'map') { map.render(t); }
       if (!begun || !a.started || loading || restoreFailed || leaving) return;
+      if(a.map===BACKROOM_MAP){
+        // Isolate the trapped occurrence from the story, archive, autosave,
+        // transmissions, exploration and companions. Menus still permit loading.
+        document.body.classList.toggle('radio-on',false);
+        ui.hudUpdate({stamina:a.stamina,focused:false,helpEligible:false,show:!ui.screen&&!radio.isOpen&&!a.busy&&!introEnd,guide:null,noteable:'',tools:unlocks(S()),sneak,marker:null,companion:'',mode:''});
+        return;
+      }
       if(game.inDeveloperSandbox()){
         // Sandbox still exercises the physics clock, survival, effects and
         // combat, but no radio queue, story triggers or quest state machine.

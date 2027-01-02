@@ -17,6 +17,16 @@ export function tagStaticShadow(owner,{solid=false,range=43,extent=0}={}) {
   owner.userData.shadowStatic={solid:!!solid,range,extent};tagRevision++;
   return owner;
 }
+// Batch geometry reports its actual bounds, not an arbitrary map radius.
+export function tagBatchShadow(owner,{solid=false}={}){
+  if(owner.isInstancedMesh){owner.computeBoundingSphere?.();}
+  else owner.geometry?.computeBoundingSphere?.();
+  const b=owner.isInstancedMesh?owner.boundingSphere:owner.geometry?.boundingSphere;
+  if(!b||!Number.isFinite(b.radius))return owner;
+  tagStaticShadow(owner,{solid,range:38,extent:b.radius});
+  owner.userData.shadowStatic.center=[b.center.x,b.center.y,b.center.z];
+  return owner;
+}
 export function staticShadowDescriptor(owner) {
   if(owner?.userData?.shadowStatic)return owner.userData.shadowStatic;
   // Backward compatibility for older modular buildings and wrapped props.

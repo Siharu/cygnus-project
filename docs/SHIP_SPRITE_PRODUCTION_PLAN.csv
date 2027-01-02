@@ -1,0 +1,138 @@
+Asset ID,Category,Status,Sprite format,Suggested width/depth/height m,States,Decks,Estimated placements,Shared,Fit notes,Runtime status (first playable pass)
+cargo_survey_vessel,ship/fixtures,Local fitted art,5D,,fixed,,0,True,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+deck_winch,ship/fixtures,Local fitted art,5D,,fixed,M,4,False,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+watertight_door,ship/fixtures,Local fitted art,5D,,fixed,M,1,True,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+bridge_console,ship/fixtures,Local fitted art,5D,,fixed,B,2,False,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+marine_pump,ship/fixtures,Local fitted art,5D,,fixed,E,3,False,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+captain_bunk,ship/fixtures,Local fitted art,5D,,fixed,O,1,False,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+galley_stove,ship/fixtures,Local fitted art,5D,,fixed,M,1,False,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+crew_lockers,ship/fixtures,Local fitted art,5D,,fixed,O M,13,False,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+diesel_generator,ship/fixtures,Local fitted art,5D,,fixed,E,2,False,Already fitted in local preview; not published.,Existing fitted library; selected shapes reused or adapted
+captain_desk,furniture,Local fitted art,5D,,fixed,O,2,False,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+mess_table,furniture,Local fitted art,5D,,fixed,M,2,False,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+mess_bench,furniture,Local fitted art,5D,,fixed,M,2,False,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+provisions_rack,furniture,Local fitted art,5D,,fixed,O M,6,False,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+bulkhead_plain,structure,Local fitted art,5D,,fixed,B O M,86,True,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+bulkhead_porthole,structure,Local fitted art,5D,,fixed,,0,True,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+bulkhead_portal,structure,Local fitted art,5D,,fixed,E,3,True,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+bulkhead_engine,structure,Local fitted art,5D,,fixed,E H,26,True,Local fitted review candidate; retain existing palette.,Existing fitted library; selected shapes reused or adapted
+enclosed_lifeboat_davit,exterior-safety,Art made,5D,7.4/3.2/3.8,fixed,O,2,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+liferaft_canister_cradle,exterior-safety,Art made,5D,2.2/1.15/1.4,fixed,O,2,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+lifebuoy_rope_stand,exterior-safety,Art made,5D,0.85/0.45/1.55,fixed,O M,4,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+fire_hose_cabinet,exterior-safety,Art made,5D,0.8/0.25/0.8,fixed,O M,6,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+hydraulic_folding_cargo_hatch,exterior-work,Art made,5D,12/10/0.8,fixed,M,3,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+anchor_chain_windlass,exterior-work,Art made,5D,3.6/2.9/1.6,fixed,M,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+pedestal_cargo_crane,exterior-work,Art made,5D,8/3.3/6.5,fixed,M,2,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+twin_cowl_vent,exterior-work,Art made,5D,2.0/1.0/1.25,fixed,M,3,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+grated_companionway_stairs,access,Art made,5D,4.5/1.25/3.4,fixed,B O M E,4,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+caged_maintenance_ladder,access,Art made,5D,0.8/0.65/3.5,fixed,R,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+open_personnel_hatch,access,Art made,5D,1.8/1.2/1.25,fixed,R B M,5,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+deckhouse_access_vestibule,access,Art made,5D,4.6/3.4/3.2,fixed,M,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+chart_plotting_table,navigation,Art made,5D,2.5/1.2/1.2,fixed,B,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+helm_gyro_pedestal,navigation,Art made,5D,0.85/0.7/1.45,fixed,B,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+marine_radio_rack,navigation,Art made,5D,1.5/0.7/2.0,fixed,B,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+radar_scanner_mast,navigation,Art made,5D,3.7/1.1/2.5,fixed,R,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+crew_single_berth,accommodation,Art made,5D,2.2/1/1.25,fixed,O,2,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+compact_washroom_module,accommodation,Art made,5D,1.9/1.1/2.0,fixed,O M,3,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+laundry_washer_dryer,accommodation,Art made,5D,0.75/0.8/1.75,fixed,M,2,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+infirmary_treatment_cot,accommodation,Art made,5D,2.2/0.95/1.2,fixed,M,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+main_propulsion_engine,engineering,Art made,5D,7.5/3.2/5.3,fixed,E,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+engine_electrical_switchboard,engineering,Art made,5D,3.5/0.8/2.4,fixed,E,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+workshop_repair_bench,engineering,Art made,5D,2.6/0.85/1.2,fixed,E,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+steering_gear_assembly,engineering,Art made,5D,4.3/2.8/1.65,fixed,E,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+cargo_hold_ribbed_wall_bay,cargo-hold,Art made,5D,5.5/0.45/3.6,fixed,H,30,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+grated_maintenance_catwalk,cargo-hold,Art made,5D,4.4/1.4/1.3,fixed,C,14,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+strapped_cargo_pallet,cargo-hold,Art made,5D,3/1.3/1.4,fixed,H,10,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+sliding_cargo_bulkhead,cargo-hold,Art made,5D,6.4/0.44/3.5,fixed,H,1,False,Existing source art; fit shared mesh/collision before acceptance.,Fitted art or selected cropped detail in active deck geometry
+deck_plate_tiles,Structure / surfaces,To make,tile,,dry/wet/rusted,R B M,6,True,Seamless 64–128 px steel floor; wet response via material.,Planned; native substitute only where essential
+interior_lino_tiles,Structure / surfaces,To make,tile,,clean/scuffed,B O M,18,False,Muted grey-green accommodation floor.,Planned; native substitute only where essential
+engine_grating_tiles,Structure / surfaces,To make,tile,,dry/oil-stained,E,4,False,Open grating over dark recess with physical collision.,Planned; native substitute only where essential
+cargo_hold_floor_tiles,Structure / surfaces,To make,tile,,dry/worn,H,2,False,"Heavy steel hold deck, welded plates.",Planned; native substitute only where essential
+ceiling_panel_tiles,Structure / surfaces,To make,tile,,fixed,B O M,16,True,Removable with camera cutaway; lamps separate.,Planned; native substitute only where essential
+stiffener_column,Structure / surfaces,To make,5D,0.35/0.35/3.0,fixed,,0,True,Structural vertical support; exact collider.,Planned; native substitute only where essential
+sealed_bulkhead_end,Structure / surfaces,To make,5D,2.0/0.25/3.0,fixed,,0,True,Terminal panel with end cap and corner seam.,Planned; native substitute only where essential
+bulkhead_corner,Structure / surfaces,To make,5D,0.4/0.4/3.0,fixed,O M,69,True,Re-use in all levels.,Planned; native substitute only where essential
+exterior_bridge_window,Structure / surfaces,To make,5D,1.65/0.22/1.35,fixed,B,5,False,Real transparent glass and frame; no painted fake opening.,Planned; native substitute only where essential
+cabin_interior_door,Structure / surfaces,To make,5D,1.65/0.15/2.25,open/closed,O M,15,False,Hinged geometry; doorway remains traversable.,Planned; native substitute only where essential
+watertight_door_open,Structure / surfaces,To make,5D,1.65/0.25/2.4,open,M E H,3,False,Existing door closed art reused; animate pivot and collision.,Planned; native substitute only where essential
+stair_landing,Structure / surfaces,To make,5D,2.0/1.8/0.25,fixed,B O M E,7,False,Real tread and landing geometry.,Planned; native substitute only where essential
+railing_module,Structure / surfaces,To make,5D,2.2/0.1/1.1,fixed,R B O M E C,124,True,"Transparent spaces or physical bars, no full-box visual.",Planned; native substitute only where essential
+pipe_elbow_run,Structure / surfaces,To make,5D,2.0/0.4/0.5,fixed,E,12,True,"Straight, elbow and T via reusable geometry; no baked wall.",Planned; native substitute only where essential
+vent_duct_section,Structure / surfaces,To make,5D,1.8/0.6/0.6,fixed,,0,True,Ceiling mounted; cut with ceiling.,Planned; native substitute only where essential
+cable_tray,Structure / surfaces,To make,5D,2.0/0.45/0.2,fixed,E,4,True,"Overhead tray, separate collision-free layer.",Planned; native substitute only where essential
+bulkhead_lamp,Structure / surfaces,To make,5D,0.35/0.18/0.22,off/on/emergency,R B O M E H C,40,False,"Emission mask, shared scene lights.",Planned; native substitute only where essential
+ceiling_light_strip,Structure / surfaces,To make,5D,1.2/0.18/0.13,off/on/flicker,B O M E,34,False,Emission mask; actual light responds to power.,Planned; native substitute only where essential
+drain_grate,Structure / surfaces,To make,tile,,fixed,M,8,True,Floor decal and small recessed geometry.,Planned; native substitute only where essential
+deck_number_sign,Structure / surfaces,To make,decal,,editable,B O M E H C,34,True,Code-rendered lettering; no AI text.,Planned; native substitute only where essential
+safety_stripe_set,Structure / surfaces,To make,decal,,fixed,M H,6,True,"Flat marking, no collider; match yellow muted.",Planned; native substitute only where essential
+krakens_paw_plate,Structure / surfaces,Adapt existing,decal,,fixed,M,1,True,Existing faction identity only; no invented ship name. First reuse existing fitted atlas; create missing separate faces only.,Existing native adaptation; further art polish pending
+mooring_bollard_pair,Deck / roof,To make,5D,1.4/0.6/0.65,fixed,M,4,False,Port and starboard mooring spots.,Planned; native substitute only where essential
+fairlead_roller,Deck / roof,To make,5D,1.2/0.6/0.55,fixed,M,4,False,Align with winch/rope path.,Planned; native substitute only where essential
+coiled_mooring_rope,Deck / roof,To make,5D,1.0/1.0/0.3,dry/wet,M,4,False,No repeating identical rotation.,Planned; native substitute only where essential
+anchor_chain_segment,Deck / roof,To make,5D,2.5/0.6/0.35,fixed,M,2,False,Physically connected to windlass/hawse.,Planned; native substitute only where essential
+hawse_pipe,Deck / roof,To make,5D,0.8/0.6/0.5,fixed,M,2,False,Recess; chain locker inaccessible.,Planned; native substitute only where essential
+foredeck_bell,Deck / roof,To make,5D,0.45/0.45/0.7,fixed,M,1,False,No gratuitous horror cue.,Planned; native substitute only where essential
+cargo_container,Deck / roof,Adapt existing,5D,6.05/2.44/2.59,closed/open variant,M,4,False,Existing painted container face; redraw side doors only as needed. First reuse existing fitted atlas; create missing separate faces only.,Existing native adaptation; further art polish pending
+cargo_lashing_bar,Deck / roof,To make,5D,1.2/0.12/0.1,fixed,M,10,False,At crate/hatch edges not traversed lanes.,Planned; native substitute only where essential
+deck_cargo_crate,Deck / roof,Adapt existing,5D,1.1/1.1/1.0,intact/open,M,4,False,Reuse native crate if fit matches; 5D standardized. First reuse existing fitted atlas; create missing separate faces only.,Existing native adaptation; further art polish pending
+crane_hook_block,Deck / roof,To make,5D,0.48/0.48/0.72,fixed/sway,M,2,False,Pivot and rope separate.,Planned; native substitute only where essential
+crane_operator_cab,Deck / roof,To make,5D,1.3/1.3/1.9,fixed,M,2,False,True glass; do not occlude whole crane lattice.,Planned; native substitute only where essential
+exhaust_funnel,Deck / roof,Adapt existing,5D,4.5/4.4/6.0,fixed,,0,True,Existing local hull art usable; geometry retrofit as needed. First reuse existing fitted atlas; create missing separate faces only.,Existing native adaptation; further art polish pending
+navigation_light,Deck / roof,To make,5D,0.22/0.22/0.35,off/on,R B M,7,False,Actual red/green/white colored light.,Planned; native substitute only where essential
+antenna_whip_array,Deck / roof,To make,5D,1.2/0.35/2.4,fixed,R,2,False,Roof silhouette; thin geometry.,Planned; native substitute only where essential
+weather_instrument,Deck / roof,To make,5D,1.0/0.5/1.1,spin/rest,R,1,False,Anemometer actual motion.,Planned; native substitute only where essential
+gangway_boarding_ramp,Deck / roof,To make,5D,3.4/1.45/0.65,deployed/stowed,M,1,False,Open rails; keep tender gate aligned.,Planned; native substitute only where essential
+deck_storage_chest,Deck / roof,To make,5D,1.2/0.65/0.7,closed/open,M,3,False,"Weatherproof box, lifejacket storage variant.",Planned; native substitute only where essential
+radar_display_unit,Bridge / offices,To make,5D,0.7/0.55/0.9,off/on,B,2,False,Dim rotating sweep overlay.,Planned; native substitute only where essential
+engine_order_telegraph,Bridge / offices,To make,5D,0.45/0.4/1.1,fixed,B,1,False,Generic fictional controls.,Planned; native substitute only where essential
+bridge_operator_chair,Bridge / offices,To make,5D,0.64/0.64/1.05,fixed,B,2,False,Swivel; never block helm aisle.,Planned; native substitute only where essential
+binoculars_mount,Bridge / offices,To make,5D,0.35/0.35/1.25,fixed,B,2,False,Bridge wing fixture.,Planned; native substitute only where essential
+chart_drawer_cabinet,Bridge / offices,To make,5D,1.1/0.58/1.0,closed/open,B O,2,False,Paper map overlay.,Planned; native substitute only where essential
+logbook_open,Bridge / offices,To make,5D,0.36/0.25/0.06,closed/open,B O,2,False,Reuse real Codex pages; preserve readable clue separately.,Planned; native substitute only where essential
+desk_radio_handset,Bridge / offices,To make,5D,0.25/0.15/0.08,cradled/lifted,B,1,False,Cord separate.,Planned; native substitute only where essential
+office_drawer,Bridge / offices,To make,5D,0.7/0.6/0.75,closed/open,O,2,False,Drawer movement and collider stable.,Planned; native substitute only where essential
+wall_clock,Bridge / offices,To make,5D,0.26/0.08/0.26,hands code-driven,B O E,3,False,Clock time fact only when story decides.,Planned; native substitute only where essential
+cabin_chair,Bridge / offices,To make,5D,0.53/0.52/0.9,fixed,B O M E,12,False,Use across cabins.,Planned; native substitute only where essential
+cabin_wardrobe,Bridge / offices,To make,5D,0.85/0.6/1.9,closed/open,O,2,False,Distinct from narrow crew lockers.,Planned; native substitute only where essential
+cabin_bookshelf,Bridge / offices,To make,5D,0.85/0.35/1.7,fixed,O,1,False,Files/novels not readable fake text.,Planned; native substitute only where essential
+crew_bunk_double,Living / services,To make,5D,2.05/0.92/2.0,fixed,M,6,False,Two compact berths.,Planned; native substitute only where essential
+folding_cabin_desk,Living / services,To make,5D,0.85/0.55/0.78,folded/open,O M,5,False,Real clearance.,Planned; native substitute only where essential
+crew_bed_linen,Living / services,To make,decal,,tidy/disturbed,M,12,False,"Texture variant, no extra collision.",Planned; native substitute only where essential
+shower_cubicle,Living / services,To make,5D,0.95/0.95/2.1,door open/closed,O M,3,False,Separate from washroom module.,Planned; native substitute only where essential
+bathroom_mirror,Living / services,To make,5D,0.45/0.06/0.65,fixed,O M,3,False,"Low-cost mirror tint, no fake character reflection.",Planned; native substitute only where essential
+galley_sink_counter,Living / services,To make,5D,1.5/0.65/0.9,fixed,M,1,False,Stainless surface; water controlled separately.,Planned; native substitute only where essential
+galley_fridge,Living / services,To make,5D,0.8/0.75/1.9,closed/open,M,2,False,"Door hinge, shelves inside.",Planned; native substitute only where essential
+galley_extract_hood,Living / services,To make,5D,1.8/0.8/0.4,fixed,M,1,False,Above stove; cutaway-aware.,Planned; native substitute only where essential
+tea_kettle_mug_set,Living / services,To make,5D,0.42/0.3/0.27,fixed,M,3,False,Small authored mundane traces.,Planned; native substitute only where essential
+provisions_tin_sack_set,Living / services,To make,5D,0.8/0.45/0.5,fixed,M,4,False,"Variations on shelf, not random scatter.",Planned; native substitute only where essential
+mess_wall_bench,Living / services,To make,5D,1.65/0.58/0.9,fixed,M,2,False,Compact seating; existing mess bench as alternative.,Planned; native substitute only where essential
+first_aid_cabinet,Living / services,To make,5D,0.55/0.22/0.65,closed/open,M,1,False,Not a giant loot marker.,Planned; native substitute only where essential
+medical_trolley,Living / services,To make,5D,0.65/0.45/0.9,fixed,M,1,False,"Wheels, narrow profile.",Planned; native substitute only where essential
+laundry_basket,Living / services,To make,5D,0.55/0.4/0.48,empty/linen,O M,3,False,Optional clothing.,Planned; native substitute only where essential
+cleaning_mop_bucket,Living / services,To make,5D,0.45/0.5/1.4,fixed,M,1,False,Janitor store prop.,Planned; native substitute only where essential
+electric_heater,Living / services,To make,5D,0.62/0.23/0.61,off/on,M,1,False,No actual heat status unless wired.,Planned; native substitute only where essential
+wall_noticeboard,Living / services,To make,5D,0.9/0.1/0.65,fixed,O M,3,False,Text is code-native or approved story art.,Planned; native substitute only where essential
+engine_control_desk,Engineering / holds,To make,5D,2.3/0.8/1.25,off/on,E,1,False,Gauges overlay; keeps existing kpMotor clue.,Planned; native substitute only where essential
+engine_shaft_coupling,Engineering / holds,To make,5D,2.4/0.9/0.9,still/turn,E,2,False,Animated only if story says powered.,Planned; native substitute only where essential
+auxiliary_pump_manifold,Engineering / holds,To make,5D,1.8/0.9/1.25,off/on,E,4,False,Pipe network joins actual pumps.,Planned; native substitute only where essential
+lubricant_tank,Engineering / holds,To make,5D,1.3/1.1/1.6,fixed,E,1,False,"Closed tank, no accessible void.",Planned; native substitute only where essential
+compressed_air_receiver,Engineering / holds,To make,5D,1.35/0.65/1.0,fixed,E,2,False,Non-interactive set dressing.,Planned; native substitute only where essential
+tool_chest,Engineering / holds,To make,5D,0.9/0.55/0.85,closed/open,E,1,False,Workshop.,Planned; native substitute only where essential
+bench_vise,Engineering / holds,To make,5D,0.28/0.3/0.23,fixed,E,1,False,Mount on workbench.,Planned; native substitute only where essential
+spare_parts_rack,Engineering / holds,To make,5D,1.8/0.65/1.9,fixed,E,2,False,Constrained shelf items.,Planned; native substitute only where essential
+oil_drum,Engineering / holds,To make,5D,0.58/0.58/0.9,fixed,E,2,False,Not barrels everywhere.,Planned; native substitute only where essential
+engine_fire_extinguisher,Engineering / holds,To make,5D,0.25/0.21/0.6,fixed,E,3,False,"Wall bracket, clear route.",Planned; native substitute only where essential
+engine_inspection_platform,Engineering / holds,To make,5D,3.2/1.3/1.15,fixed,E,2,False,Real elevated grating with railing.,Planned; native substitute only where essential
+steering_hydraulic_pipes,Engineering / holds,To make,5D,2.2/0.6/0.5,fixed,E,2,False,Attach steering gear.,Planned; native substitute only where essential
+hold_lashing_hooks,Engineering / holds,To make,5D,0.35/0.18/0.2,fixed,H,22,False,Wall fitting.,Planned; native substitute only where essential
+hold_deck_ladder,Engineering / holds,To make,5D,0.65/0.22/4.6,fixed,H C,4,False,Actual access route; closed if unsafe.,Planned; native substitute only where essential
+hold_hatch_coaming,Engineering / holds,To make,5D,2.0/1.4/0.5,covered/open,M H,4,False,Opening mesh not collision box.,Planned; native substitute only where essential
+empty_pallet,Engineering / holds,To make,5D,1.2/0.8/0.16,fixed,H,5,False,Few sparse pieces.,Planned; native substitute only where essential
+wrapped_crystal_cargo,Engineering / holds,To make,5D,1.4/1.1/1.15,sealed/exposed,H,1,False,Art option only; no new lore or interaction without approval.,Planned; native substitute only where essential
+freight_trolley,Engineering / holds,To make,5D,1.5/0.75/0.9,fixed,H,1,False,Wheel/handle separation.,Planned; native substitute only where essential
+cargo_identification_tag,Engineering / holds,To make,decal,,editable,H,1,False,No invented operator names; code-native.,Planned; native substitute only where essential
+existing_hull_uv,native reuse,Local fitted art,reuse,,fixed,,0,True,Retain fitted hull silhouette; rebuild painted superstructure UV only where stairs/hatches change.,Existing fitted library; selected shapes reused or adapted
+existing_deck_uv,native reuse,Local fitted art,reuse,,fixed,,0,True,Retain deck-plan artwork and mask obsolete painted fittings.,Existing fitted library; selected shapes reused or adapted
+existing_crate_mesh,native reuse,Local fitted art,reuse,,fixed,,0,True,Reuse native geometry and art until 5D redraw approved.,Existing fitted library; selected shapes reused or adapted
+existing_portal_frame,native reuse,Local fitted art,reuse,,fixed,,0,True,Fitted actual jamb/cap and cutaway shader; retain clear aperture.,Existing fitted library; selected shapes reused or adapted
+existing_ship_glass,native reuse,Local fitted art,reuse,,fixed,,0,True,Reuse material where available; new transparent window family checked at fit.,Existing fitted library; selected shapes reused or adapted

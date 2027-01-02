@@ -12,6 +12,7 @@
 //   RR.setVisible(bool)
 //
 // Tweakables: the BEND and CLIMB constants (shader and JS read the same numbers), RW (road half-width), the rows below.
+import {tagBatchShadow} from '../env/shadow_casters.js';
 import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
 import {terrainAtlasCanvas,setTerrainFilters} from './terrain_pixels.js';
 import { windUniforms, CARD_WIND_GLSL } from './wind.js';
@@ -180,7 +181,9 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;
  c+=(t.rgb*1.8+.02)*lampLight(wp);
  c*=uAmb;gl_FragColor=vec4(haze(c,d*hzm,wp),1.);}`,
     }));
-    m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
+    m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]);
+    if(/tree|pine|banyan|rok_/.test(key))tagBatchShadow(m);
+    return m;
   };
   const aspect = k => img[k].width / img[k].height;
   const card = (key, x, z, h, s, widen = 1, dy = -.4) => [x, groundY(x, z) + dy, z, h * aspect(key) * widen, h, s];   // stands on the slope

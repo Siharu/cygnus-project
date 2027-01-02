@@ -22,6 +22,7 @@ uniform vec4 weather;
 uniform vec4 aperture;
 uniform vec3 edges;
 uniform float uSceneReady;
+uniform float uWindowSunGlare;
 uniform vec3 uSkyView;
 ${GLASS_RUNOFF_GLSL}
 vec3 throughGlass(vec2 uv) {
@@ -44,7 +45,10 @@ vec3 throughGlass(vec2 uv) {
   float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
   scene*=mix(.69,1.,smoothstep(0.,.08,edge));
   vec3 captured=vec3(.48,.57,.64)*(.20+.46*weather.w+.34*weather.z);
-  return clamp(scene*(1.-wet.x*.44)+captured*wet.y*.45,0.,1.);
+  scene=scene*(1.-wet.x*.44)+captured*wet.y*.45;
+  // Directional sunlight on the actual glass apertures, not the painted frame.
+  scene=mix(scene,vec3(1.,.88,.68),clamp(uWindowSunGlare*.55,0.,.62));
+  return clamp(scene,0.,1.);
 }
 `;
 
@@ -56,7 +60,7 @@ function glaze(material, view, bounds, flip, split, native=false) {
       exterior:{value:view.map}, weather:{value:view.weather},
       aperture:{value:[w,h,x0,x1]}, edges:{value:[y0,y1,height]},
       ...view.water,
-      uSceneReady:view.sceneReady??{value:1},uSkyView:view.skyView??{value:[.35,.4,.46]},
+      uWindowSunGlare:view.sunGlare??{value:0},uSceneReady:view.sceneReady??{value:1},uSkyView:view.skyView??{value:[.35,.4,.46]},
     });
     const uvCode=`
       vec2 pixel=vec2(vMapUv.x,1.-vMapUv.y)*aperture.xy;
@@ -115,7 +119,7 @@ export function windowView(T, yard, id, win) {
   const z=(b?.z??0)+nz*(extent+.17)+tz*cs-tx*sn;
   const eye=site?dy/1.4+(site.eyeBase??0):dy+(relay?5*Number(id.slice(-1)):id==='wtch'?8:id==='wtower'?10:0);
   const canCapture=!!(b&&yard?.ren&&yard?.player&&(site?.groups?.length||yard.ground));
-  const weather=new T.Vector4(),sceneReady={value:0},skyView={value:new T.Color(.35,.4,.46)};
+  const weather=new T.Vector4(),sceneReady={value:0},sunGlare={value:0},skyView={value:new T.Color(.35,.4,.46)};
   const grid=glassGrid(win,!!win.nativeGlazing);
   const seed=dx*.31+dz*.19+dy*.17+id.length*.71;
   const water={
@@ -136,7 +140,7 @@ export function windowView(T, yard, id, win) {
     if(wet>.02)baseGlassRunoff(t,wet,seed,water.uDrops.value,grid);
   };
   if(!canCapture&&win.hasGlass===false)return null;
-  if(!canCapture)return {map:cloudy,weather,water,sceneReady,skyView,paint(env,t,rainEffects=true,rainStrength=env.wx.rain||0){updateWeather(env,t,rainEffects,rainStrength);}};
+  if(!canCapture)return {map:cloudy,weather,water,sceneReady,sunGlare,skyView,paint(env,t,rainEffects=true,rainStrength=env.wx.rain||0){updateWeather(env,t,rainEffects,rainStrength);}};
   const aspect=win.size[0]/win.size[1];
   const height = 2 ** Math.round(Math.log2(128 / aspect));
   const target = new T.WebGLRenderTarget(128, height, {
@@ -242,5 +246,5 @@ export function windowView(T, yard, id, win) {
     catch(e){sceneReady.value=0;throw e;}
     finally { ren.setRenderTarget(previous,face,mip); }
   }
-  return {map:target.texture,weather,water,sceneReady,skyView,paint};
+  return {map:target.texture,weather,water,sceneReady,sunGlare,skyView,paint};
 }

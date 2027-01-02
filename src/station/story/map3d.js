@@ -27,6 +27,16 @@ export const REGION = {
   10:{at:[-67,166],c:null,half:[13,13]},
   12:{at:[10,56],c:null,half:[10,12]},
   13:{at:[15,81],c:null,half:[12,12]},
+  16:{at:[88,52],c:null,half:[16,9]},
+  17:{at:[60,138],c:null,half:[26,27]},
+  14:{at:[47,88],c:null,half:[11,5]},
+  15:{at:[67,90],c:null,half:[7,6]},
+  18:{at:[72,101],c:null,half:[4.2,3.5]},
+  19:{at:[84,101],c:null,half:[4.2,3.5]},
+  20:{at:[96,101],c:null,half:[4.2,3.5]},
+  21:{at:[72,115],c:null,half:[4.2,3.5]},
+  22:{at:[84,115],c:null,half:[4.2,3.5]},
+  23:{at:[96,115],c:null,half:[4.2,3.5]},
   8:{at:[-47,104],c:null,half:[14,19]},
 };
 const S = .42, R = Math.SQRT1_2;
@@ -547,7 +557,7 @@ export function createMap({ images, bounds, weather, tod = null, env = null, sta
     found.deep=regionSurveyed(CUR.exploration,8)||!!trackedFlags.deepwoodVisited;
     found.river=['V','X'].includes(CUR.st.silvan);
     const visited=id=>['V','X'].includes(CUR.st[id]);
-    const areas=[[1,visited('silvan')],[2,found.city],[3,found.over],[4,visited('meadow')],[5,found.wet],[6,found.emb],[7,found.base],[8,found.deep],[10,regionSurveyed(CUR.exploration,10)],[12,regionSurveyed(CUR.exploration,12)],[13,regionSurveyed(CUR.exploration,13)]];
+    const areas=[[1,visited('silvan')],[2,found.city],[3,found.over],[4,visited('meadow')],[5,found.wet],[6,found.emb],[7,found.base],[8,found.deep],[10,regionSurveyed(CUR.exploration,10)],[12,regionSurveyed(CUR.exploration,12)],[13,regionSurveyed(CUR.exploration,13)],...[14,15,16,17,18,19,20,21,22,23].map(i=>[i,regionSurveyed(CUR.exploration,i)])];
     regionData=areas.filter(([,known])=>known).map(([id])=>[id,worldForChart?.(id)]).filter(([,info])=>info);
     const key=JSON.stringify([CUR.st,CUR.off,CUR.exploration,found,bounds,regionData.map(([id])=>id)]);
     if(key!==groundKey||!ground||!fogC||art.ready&&art.revision!==artRevision){

@@ -15,7 +15,7 @@ function setup(world){
     render(scene){
       scene.updateMatrixWorld();
       calls.push(scene.children.filter(m=>m.visible).map(m=>({
-        matrix:m.matrixWorld.clone(), map:m.material.map
+        matrix:m.matrixWorld.clone(), map:m.material.map, instanced:m.isInstancedMesh, count:m.count, instanceMatrix:m.instanceMatrix
       })));
     }
   };
@@ -158,11 +158,26 @@ test('world-aligned city street lamp projects actual oriented alpha geometry, no
  assert.deepEqual(actual.matrix.elements,pole.matrixWorld.elements);
 });
 
-import {tagStaticShadow} from '../src/env/shadow_casters.js';
+import {tagStaticShadow,tagBatchShadow} from '../src/env/shadow_casters.js';
 test('a static root registered after loading is discovered without moving map and hidden roots do not cast',()=>{
  const scene=new T.Scene(),{frame}=setup(scene);assert.equal(frame(0)[0].length,0);
  const group=new T.Group(),box=new T.Mesh(new T.BoxGeometry());group.add(box);scene.add(group);
  tagStaticShadow(group,{solid:true});assert.equal(frame(0)[0].length,1);
  group.visible=false;assert.equal(frame(1)[0].length,0);
  group.visible=true;assert.equal(frame(0)[0].length,1);
+});
+
+test('registered bounded instance crowns reuse the actual alpha and transforms and vanish on map changes',()=>{
+ const scene=new T.Scene(),{frame,P}=setup(scene);
+ const parent=new T.Group();parent.position.x=100;scene.add(parent);
+ const m=new T.InstancedMesh(new T.PlaneGeometry(3,4),new T.MeshBasicMaterial({map:new T.Texture()}),2);
+ m.setMatrixAt(0,new T.Matrix4().makeTranslation(-95,8,0));
+ m.setMatrixAt(1,new T.Matrix4().makeTranslation(-91,7,3));
+ parent.add(m);tagBatchShadow(m);
+ const [a]=frame()[0];assert.equal(a.instanced,true);assert.equal(a.count,2);
+ assert.equal(a.instanceMatrix,m.instanceMatrix);assert.equal(a.map,m.material.map);
+ assert.equal(a.matrix.elements[12],100);
+ P.x=200;assert.equal(frame()[0].length,0);
+ P.x=0;assert.equal(frame()[0].length,1);
+ parent.visible=false;assert.equal(frame(2)[0].length,0);
 });

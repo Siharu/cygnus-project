@@ -1,3 +1,4 @@
+import {loadCheckpointPost} from './checkpoint_post.js';
 // ===== DRIFTER — CHECKPOINT (booth + road apron + up/down barrier) =====
 // Built at load from the two renders in assets/HUB/03_Checkpoint_Gate/Corrected_Crosswise/
 // (Raised / Lowered). Nothing is pre-cut: the magenta background is keyed out here, the two
@@ -139,6 +140,19 @@ export async function createCheckpoint(ctx) {
     }
   }
   const gC = fromArr(L.ground, W, H), upC = fromArr(L.up, W, H), dnC = fromArr(L.dn, W, H);
+  // The old apron includes the painted cabin. Remove only that silhouette
+  // on the visual copy; keep original L.ground for existing scatter/footprint.
+  // A failed new atlas leaves the complete legacy rendering untouched.
+  let postModel=null, apronC=gC;
+  if(ctx.sc) {
+    try {
+      postModel=await loadCheckpointPost(T,ctx.x,ctx.z);
+      const apron=new Uint8ClampedArray(L.ground),mask=polyMask(GEO.booth,W,H);
+      for(let i=0;i<mask.length;i++)if(mask[i])apron[i*4+3]=0;
+      apronC=fromArr(apron,W,H);
+      ctx.sc.add(postModel.root);
+    } catch(e) { console.warn('Checkpoint mesh fallback',e);postModel=null; }
+  }
 
   // pixel <-> world (true-iso projection of the game camera; anchor = booth base centre)
   const toWorld = (u, v) => { const a = (u - U0) * K / SX, b = (v - V0) * K / SY; return [ctx.x + (a + b) / 2, ctx.z + (b - a) / 2]; };
@@ -158,12 +172,13 @@ export async function createCheckpoint(ctx) {
 
   // ---- ground apron
   const gb = bboxA(L.ground, W, H, 2);
-  const gs = piece('ground', gC, cut(gC, gb[0], gb[1], gb[2], gb[3], SC), U0, V0);
+  const gs = piece('ground', apronC, cut(apronC, gb[0], gb[1], gb[2], gb[3], SC), U0, V0);
   gs.material.depthTest = false; gs.material.depthWrite = false; gs.renderOrder = -90; gs.userData.flat = 1;
 
   // ---- uprights
   const B = GEO.base;
   const boothSp = polyPiece('booth', GEO.booth, U0, V0); boothSp.userData.collisionOwner = 'station-checkpoint:booth';
+  if(postModel){boothSp.layers.disable(0);boothSp.shadowModel=postModel.opaque;}
   const postSp = polyPiece('post', GEO.post, B.post[0], B.post[1]); postSp.userData.collisionOwner = 'station-checkpoint:post';
   const farpostSp = polyPiece('farpost', GEO.farpost, B.farpost[0], B.farpost[1]); farpostSp.userData.collisionOwner = 'station-checkpoint:farpost';
   const jerseySp = polyPiece('jersey', GEO.jersey, B.jersey[0], B.jersey[1]); jerseySp.userData.collisionOwner = 'station-checkpoint:jersey';
@@ -210,7 +225,7 @@ export async function createCheckpoint(ctx) {
   LT.push({ x: bw[0] + 3 * K / 0.019, z: bw[1] + 3 * K / 0.019, y: 2.4, c: 0xffb868, I: 1.6 });
   const lights = glow => {
     const S3 = new T.Vector3(bw[0], 0, bw[1]);
-    for (const [u, v, size, col] of [[455, 345, 3.4, 0xffa850], [625, 385, 1.8, 0xffb060], [768, 497, 1.2, 0xff7a30]])
+    for (const [u, v, size, col] of (postModel?[[768, 497, 1.2, 0xff7a30]]:[[455, 345, 3.4, 0xffa850], [625, 385, 1.8, 0xffb060], [768, 497, 1.2, 0xff7a30]]))
       glow(viewPt(S3, (u - U0) * K, -(v - V0) * K, .6), size * K / 0.019, new T.Color(col), .5, Math.random() * 9);
   };
 
@@ -239,5 +254,5 @@ export async function createCheckpoint(ctx) {
     { x: bp[0], z: bp[1], n: 'Checkpoint booth', get note() { return (isUp ? 'The barrier is raised.' : 'The barrier is down.') + ' The log inside ends with today\'s date and no name.'; } },
     { x: gp[0], z: gp[1], t: 'x', get n() { return isUp ? 'Lower the barrier' : 'Raise the barrier'; }, fn: toggle },
   ];
-  return { objects, toggle, lights, isUp: () => isUp, world: toWorld };
+  return { objects, toggle, lights, isUp: () => isUp, world: toWorld, postModel, boothSp };
 }

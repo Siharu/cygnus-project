@@ -12,6 +12,7 @@
 // Everything is drawn from images already loaded into IM (assets/game): fol_* foliage, rok_* boulders, tile_grass*
 // for the ground, and the four-frame grass_* strips for the animated grass. Foliage sways with the same vertex wind
 // the overlook uses; the grass also steps through its wind frames.
+import {tagBatchShadow} from '../env/shadow_casters.js';
 import { softGroundTexture, SOFT_GROUND_GLSL } from './soft_ground.js';
 import {terrainAtlasCanvas,setTerrainFilters} from './terrain_pixels.js';
 import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_sea.js';
@@ -124,7 +125,9 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);
       fragmentShader: `uniform sampler2D map;uniform vec3 tint,uAmb,uFog;uniform float lift,rim,uT,uFlash,uRain;varying vec2 q;varying float s,d;varying vec3 wp;${SKY_GLSL}${HAZE}${MOON_GLSL}${DAY_SURFACE_GLSL}
 void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.75*q.y)+vec3(.02,.025,.045)*q.y*lift;float over=texture2D(map,q+vec2(.012,.03)).a;if(over<.42)c+=mix(vec3(.12,.17,.34)*uMoonLight,vec3(.42,.40,.30),uDay+uTwil*.6)*rim*q.y*s;float mv=mix(.65,moonVis(wp+uShDir*.55),uMoon);vec3 nLit=mix(vec3(.50,.60,.74)*mix(.80,1.05,uMoonLight),vec3(1.04,1.16,1.38)*mix(.74,1.08,uMoonLight),mv);vec3 dLit=mix(vec3(.78,.84,.88),vec3(1.18,1.15,1.02),mv);c*=mix(nLit,dLit,clamp(uDay+uTwil*.5,0.,1.));c*=uAmb;c=dayMaterial(c,.65*surfaceDay(uDay,uTwil,uBlack,normalize(uSun).y),${key.startsWith('rok_')?'0.':'1.'});gl_FragColor=vec4(haze(c,d,wp),1.);}`,
     }));
-    m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]); return m;
+    m.frustumCulled = false; grp.add(m); casters.push([m, texOf(key)]);
+    if(/tree|pine|banyan|rok_/.test(key))tagBatchShadow(m);
+    return m;
   };
   const card = (key, x, z, h, s, widen = 1) => [x, hill(x, z) - .5, z, h * img[key].width / img[key].height * widen, h, s];
 

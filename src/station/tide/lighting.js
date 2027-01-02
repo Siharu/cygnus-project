@@ -33,7 +33,7 @@ export function syncShoreLight(u,tod,weather,cam,L,shadows=true){
 // The fixed orthographic view lets us project the original cutout art into
 // map space once. Water then re-lights and refracts the image every frame.
 // Shadow footprints are projected separately, along the moving light vector.
-export function projectScenery(T,IM,batches,u,makeCanvas){
+export function projectScenery(T,IM,batches,u,makeCanvas,extent=span){
  const factory=makeCanvas||(typeof document!=='undefined'&&document.createElement?
   ()=>document.createElement('canvas'):null)
  if(!factory)return ()=>{}
@@ -42,12 +42,12 @@ export function projectScenery(T,IM,batches,u,makeCanvas){
   const g=cv.getContext('2d');g.imageSmoothingEnabled=true
   const tex=slot.value=new T.CanvasTexture(cv)
   tex.flipY=false;tex.generateMipmaps=false;tex.minFilter=tex.magFilter=T.LinearFilter
-  return {g,tex,size,k:size/span}
+  return {g,tex,size,k:size/extent}
  }
  const mirror=layer(1024,u.uMirror),cast=layer(640,u.uCast)
  const objects=[]
  for(const [key,rows] of Object.entries(batches)){
-  if(!key.startsWith('bld_')&&!key.includes('tree')&&key!=='street_lamp'&&!key.includes('bush')&&!key.startsWith('rok_'))continue
+  if(!key.startsWith('drift_')&&!key.startsWith('bld_')&&!key.includes('tree')&&key!=='street_lamp'&&!key.includes('bush')&&!key.startsWith('rok_'))continue
   for(const row of rows)if(row.h>=1.45)objects.push({...row,image:IM[key]})
  }
  objects.sort((a,b)=>a.x+a.z-b.x-b.z)

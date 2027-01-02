@@ -18,6 +18,7 @@ import { ENV } from '../env/env.js';
 import {createSkyFlockWeather,stepSkyFlockWeather} from './bird_weather.js';
 import { createWet } from './wet.js';
 import { createWaterMotion,WATER_MOTION_GLSL } from './water_motion.js';
+import { createOceanUniforms,OCEAN_SURFACE_GLSL } from './ocean_surface.js';
 import { CAT } from './city_catalog.js';
 import { HEIGHT } from './city_layout.js';
 import { retouch, straighten } from './city_shade.js';
@@ -147,8 +148,8 @@ void main(){vec2 p=w.xz-vec2(${OX}.,${OZ}.);if(p.y<coast(p.x))discard;
   // the sea: the sky thrown back off moving water, with sun/moon road matching the sky dome
   const water = new T.Mesh(new T.PlaneGeometry(7200, 3060).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { ...u, ...waterMotion.uniforms, uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
-    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}${WATER_MOTION_GLSL}
+    uniforms: { ...u, ...waterMotion.uniforms,...createOceanUniforms(T), uSky: { value: skyInv }, uSkyMat: { value: skyMat } }, vertexShader: vs,
+    fragmentShader: `uniform float uT,uRain,uFlash,uCloud;uniform vec3 uFog;uniform mat3 uSkyMat;varying vec3 w;${SKY_GLSL}${HAZE}${COAST}${WATER_MOTION_GLSL}${OCEAN_SURFACE_GLSL}
 void main(){float d=length(w-cameraPosition); // per pixel: the plane has only four corners
  vec2 p=w.xz-vec2(${OX}.,${OZ}.);vec3 v=normalize(w-cameraPosition);
  // Northern ocean faces the opposite world direction to the city.
@@ -165,39 +166,39 @@ void main(){float d=length(w-cameraPosition); // per pixel: the plane has only f
  vec2 broadSlope=landward*((a+b-1.)*.15+crest*.032)+along*(a-.5)*.045;
  float rough=uWaterMotion.z;
  vec3 chop=waterChop(p,.21)*(1.-smoothstep(900.,2650.,d));
- vec2 slope=broadSlope+chop.xy*.16;
- vec3 r=reflect(v,normalize(vec3(slope.x,1.,slope.y)));r.y=abs(r.y);
- float fr=.16+.84*pow(1.-clamp(-v.y,0.,1.),4.);
+ float detail=1.-smoothstep(620.,2100.,d);
+ vec4 ocean=oceanSample(p,uT,.18,detail,uOctaves);
+ vec2 slope=broadSlope*.68+chop.xy*.14-ocean.xy*.65;
+ vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+ vec3 r=reflect(v,normal);r.y=abs(r.y);
+ float fr=.07+.93*pow(1.-clamp(-v.y,0.,1.),4.);
  vec3 ws=uSkyMat*normalize(uSun),wm=uSkyMat*normalize(uMoonDir);
  float se=ws.y;
  float dayK=smoothstep(-.04,.28,se);
  float cv=clamp(max(uCloud,uRain)*1.25,0.,1.);
- vec3 deep=mix(vec3(.012,.062,.115)*mix(.72,1.12,uMoonLight),vec3(.035,.235,.36),dayK);
+ float cloudLight=oceanCloudTransmission(w,ws,uCov,uCloudOffset,uOctaves);
+ vec3 deep=oceanBody(max(0.,off),27.,dayK,uCloud,ocean.z,uMoonLight);
  deep=mix(deep,vec3(.015,.012,.025),uBlack*.82);
- vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.76,.92,dayK),fr*.72);
- c+=((a-.5)*.8+(b-.5)*.5+(s-.5)*.7+crest*.18+dot(chop.xy,vec2(.40,.60))*.18)*mix(vec3(.06,.075,.12),vec3(.10,.16,.22),dayK);
- float wide=(.05+.11*smoothstep(620.,280.,d))*(1.+.30*rough);
- float gl=smoothstep(.47,.8,n(shoreSwellUV(p.x,swellOff,vec2(.16,.5),.55,uT))*.55+a*.25+b*.25);
- // Phased moon path (absent on new moon or when moon is below horizon)
+ vec3 c=mix(deep,skyCol(uSky*r,uFog,uRain,uT)*mix(.76,.92,dayK),fr*.54);
+ c+=((a-.5)*.27+(b-.5)*.21+(s-.5)*.33+crest*.06+(ocean.z-.5)*.73)*mix(vec3(.044,.059,.085),vec3(.078,.109,.144),dayK);
+ c*=mix(.65,1.,cloudLight);
+ float gl=smoothstep(.45,.82,n(shoreSwellUV(p.x,swellOff,vec2(.16,.5),.55,uT))*.26+ocean.w*.55+a*.19);
  float mIllum=.5*(1.-cos(uMoonPhase*6.2831853));
- float mUp=smoothstep(0.,.10,wm.y)*mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
- float mAng=atan(v.x,-v.z)-atan(wm.x,-wm.z);
- float mRoad=exp(-pow(mAng/wide,2.));
- c+=vec3(.84,.86,.98)*mRoad*(gl*1.15+.20)*mUp*(1.-.37*rough);
- // Sun path (fades cleanly as sun sets below horizon)
- float sUp=smoothstep(-.02,.08,ws.y)*(1.-cv*.88)*(1.-uBlack*.92);
- float sAng=atan(v.x,-v.z)-atan(ws.x,-ws.z);
- float sRoad=exp(-pow(sAng/(wide*1.35),2.));
+ float mUp=mIllum*(1.-dayK*.88)*(1.-cv*.9)*(1.-uBlack*.9);
+ c+=vec3(.60,.71,.95)*oceanSpecular(normal,-v,wm,rough,gl)*mUp*cloudLight;
+ float sUp=(1.-cv*.88)*(1.-uBlack*.92);
  vec3 sPathCol=mix(vec3(.98,.58,.36),vec3(1.,.95,.82),smoothstep(.02,.30,se));
- c+=sPathCol*sRoad*(gl*1.2+.24)*sUp*(1.-.37*rough);
- // Each breaker appears offshore, rolls toward land and dissolves in
- // the existing shoreline wash; no lateral sinusoidal travelling foam.
+ c+=sPathCol*oceanSpecular(normal,-v,ws,rough,gl)*sUp*cloudLight;
+ c+=vec3(.06,.09,.115)*smoothstep(.53,.81,ocean.w+(ocean.z-.5)*.48)*dayK*(1.-uBlack)*cloudLight;
+ // Breakers advance along signed shore distance. The new optical field is
+ // not used for collision, tides or changing the crossing boundaries.
  float roll=fract(uT*.065+n(vec2(p.x*.018,1.))*.18);
- float breaking=smoothstep(2.2+rough*.7,0.,abs(off-shoreBreaker(roll,15.,2.)))*smoothstep(.05,.18,roll);
- float foam=(smoothstep(5.+rough*2.,0.,off)+breaking*.65)*(.45+.55*n(shoreSwellUV(p.x,off,vec2(.9),.6,uT)));
- float cap=chop.z*smoothstep(.69,.98,uWaterMotion.x)*smoothstep(13.,28.,off)*(1.-uWaterMotion.w);
+ float breaking=(1.-smoothstep(.12,2.2+rough*.7,abs(off-shoreBreaker(roll,15.,2.))))*
+    smoothstep(.05,.18,roll)*smoothstep(.37,.73,ocean.w);
+ float foam=clamp(oceanWash(off,p.x,uT,rough,a,ocean.w,4.8)+breaking*.56,0.,1.);
+ float cap=max(chop.z,smoothstep(.69,.89,ocean.w)*smoothstep(.55,.83,ocean.z))*smoothstep(.62,.98,uWaterMotion.x)*smoothstep(13.,28.,off)*(1.-uWaterMotion.w);
  c+=mix(vec3(.08,.095,.13),vec3(.25,.29,.32),dayK)*cap*.66;
- c=mix(c,mix(vec3(.48,.52,.68),vec3(.86,.90,.94),dayK),clamp(foam,0.,1.)*.75);
+ c=mix(c,mix(vec3(.48,.52,.68),vec3(.82,.89,.92),dayK),foam*.83*cloudLight);
  // Fade into the actual dome before the camera clips the sea plane.
  vec3 waterAir=haze(c,d,w);
  vec3 sea=mix(waterAir,c,.40*(1.-.75*uStormAir));

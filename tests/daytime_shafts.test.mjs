@@ -73,16 +73,17 @@ test('world-space day shafts have finite stable energy, no arbitrary pulse, and 
   const cam=new T.OrthographicCamera(-20,20,15,-15,.1,400);
   cam.position.set(22,22,22);cam.lookAt(0,0,0);cam.updateMatrixWorld();
   const shafts=Array.from({length:12},()=>({s:new T.Sprite(new T.SpriteMaterial()),b:.09,ph:0}));
-  function update(t,shaftQuality=1){
+  function update(t,shaftQuality=1,geometrySun=0){
     system.updateLights(.016,t,{env,outd:true,map:0});
     system.updateShafts(.016,t,{env,outd:true,view:0,map:0,cam,pv:null,P:{x:0,z:0},
-      zn:null,SHAFT:shafts,NATM:shafts.length,cdir:new T.Vector3(),shaftQuality});
+      zn:null,SHAFT:shafts,NATM:shafts.length,cdir:new T.Vector3(),shaftQuality,geometrySun});
     return shafts.reduce((v,q)=>v+q.s.material.opacity,0);
   }
   const first=update(0);
   assert.ok(first>0&&first<=.63+1e-7);
   assert.ok(Math.abs(update(3)-first)<1e-7,'day light follows moving cloud, not a sine pulse');
   assert.equal(update(3,0),0);
+  assert.equal(update(3,1,1),0,'world geometry replaces legacy daytime beam sprites');
   env.cloud.density=()=>.5;assert.equal(update(4),0);
   env.cloud.coverage=.1;assert.equal(update(4),0);
   env.cloud.coverage=.98;assert.equal(update(4),0);

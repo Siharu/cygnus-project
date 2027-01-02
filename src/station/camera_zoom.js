@@ -4,8 +4,13 @@ export const WORLD_ZOOM_MIN=1, WORLD_ZOOM_MAX=1.5;
 export function clampWorldZoom(v){
  return Number.isFinite(v)?Math.max(WORLD_ZOOM_MIN,Math.min(WORLD_ZOOM_MAX,v)):WORLD_ZOOM_MIN;
 }
-export function worldZoomForView(v,{perspective=false,cinematic=false}={}){
- return perspective||cinematic?1:clampWorldZoom(v);
+export function shipExplorationZoom(map,covered){
+ if(map===14||map===20)return 1.48;
+ if([15,18,19,21,22,23].includes(map))return covered?1.90:1.48;
+ return 1;
+}
+export function worldZoomForView(v,{perspective=false,cinematic=false,shipScale=1}={}){
+ return perspective||cinematic?1:Math.min(2.35,clampWorldZoom(v)*shipScale);
 }
 // At default the fixed cutaway and mast composition are unchanged. As the
 // visible area shrinks, follow the Drifter instead of a room-centred crop.
@@ -13,8 +18,8 @@ export function worldZoomFocus(baseX,baseZ,player,zoom){
  const weight=Math.min(1,Math.max(0,(clampWorldZoom(zoom)-1)/.5));
  return {x:baseX+(player.x-baseX)*weight,z:baseZ+(player.z-baseZ)*weight,weight};
 }
-export function worldZoomCompose(base,{meeting=1,caveReveal=0,portrait=false}={}){
- base=clampWorldZoom(base);
+export function worldZoomCompose(base,{meeting=1,caveReveal=0,portrait=false,ship=false}={}){
+ base=ship?Math.max(1,Math.min(2.35,Number.isFinite(base)?base:1)):clampWorldZoom(base);
  if(caveReveal>0){
    const r=Math.min(1,Math.max(0,caveReveal));
    // The panoramic wide view is authored; magnification applies in normal

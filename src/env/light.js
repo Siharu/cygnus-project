@@ -875,11 +875,11 @@ export function createLightSystem() {
      * Updates all light shafts (persp maps 3-6 via shaftAim, iso maps 0-2 via shaftAimOrtho).
      * Every shaft is modulated by sampleCloudGap(ENV, x, z, t) -> zero shafts in clear sky or solid cloud.
      */
-    updateShafts(dt, t, { env, outd, view, map, cam, pv, P, zn, SHAFT, NATM, cdir, shaftQuality=1 }) {
+    updateShafts(dt, t, { env, outd, view, map, cam, pv, P, zn, SHAFT, NATM, cdir, shaftQuality=1, geometrySun=0 }) {
       if (!SHAFT || !SHAFT.length) return;
       // Ground gaps cannot tell whether the visible moon has a cloud edge.
       // In sky views let the dome alone scatter moonlight through its banks.
-      const base = view > 0 && env.key?.body === "moon" ? 0 : state.shaftBase;
+      const base = view > 0 && env.key?.body === "moon" ? 0 : state.shaftBase * (env.key?.body==="sun" ? 1-clamp01(geometrySun) : 1);
       const dayWeight=highDayShaftWeight(env);
       const quality=clamp01(shaftQuality);
       const limit=1.15-.52*dayWeight;
@@ -888,10 +888,10 @@ export function createLightSystem() {
       const ce = cam.matrixWorld.elements;
 
       // The same sprites serve the city seafront, the low-camera maps and the
-      // isometric maps. Forest-only lights remain anchored to their clearings.
+      // isometric maps. Retain legacy forest clearing lights only for non-solar key light.
       for (let i = 0; i < SHAFT.length; i++) {
         const q = SHAFT[i];
-        q.s.visible = outd && base > .001 && (i < NATM || getMapEnv(map).biome === 'forest');
+        q.s.visible = outd && base > .001 && (i < NATM || (env.key?.body !== 'sun' && getMapEnv(map).biome === 'forest'));
         if (!q.s.visible) q.s.material.opacity = 0;
       }
       if (base <= .001 || !outd) return;
