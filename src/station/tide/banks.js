@@ -85,6 +85,7 @@ export function banks(T,group,L,IM,u){
  varying vec3 vBlend,vTint,at;
  uniform sampler2D grass0,grass1,soil0,soil1,pave0,asphalt0;
  uniform vec3 shade;uniform float uT,uRain;
+ ${L.isle?'uniform vec3 uSunWorld,uMoonWorld;uniform float uDay,uMoonPower;':''}
  ${SHORE_LIGHT_GLSL.replace('160.0',(extent||160).toFixed(1))}
  void main(){
   vec2 p=at.xz/7.;
