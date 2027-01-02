@@ -1,0 +1,1953 @@
+{
+  "12": {
+    "lamps": [
+      {
+        "x": 2.8,
+        "z": 43,
+        "nearestRoad": [
+          0,
+          43
+        ],
+        "roadDistance": 2.8,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -1.35,
+        "maxFootEdge": -0.853,
+        "bulbEdge": -1.849,
+        "waterPoolFraction": 0.176,
+        "pathPoolFraction": 0.386,
+        "reflectWaterFraction": 0.938
+      },
+      {
+        "x": -3.1,
+        "z": 34,
+        "nearestRoad": [
+          -0.849,
+          32.03
+        ],
+        "roadDistance": 2.991,
+        "headingDot": -0.998,
+        "angle": 176.186,
+        "baseEdge": -5.166,
+        "maxFootEdge": -4.805,
+        "bulbEdge": -6.508,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.349,
+        "reflectWaterFraction": 0.118
+      },
+      {
+        "x": 11,
+        "z": 30,
+        "nearestRoad": [
+          10,
+          28
+        ],
+        "roadDistance": 2.236,
+        "headingDot": -0.316,
+        "angle": 108.435,
+        "baseEdge": -1.672,
+        "maxFootEdge": -1.409,
+        "bulbEdge": -1.195,
+        "waterPoolFraction": 0.202,
+        "pathPoolFraction": 0.299,
+        "reflectWaterFraction": 0.988
+      },
+      {
+        "x": 29,
+        "z": 34,
+        "nearestRoad": [
+          29,
+          32
+        ],
+        "roadDistance": 2,
+        "headingDot": -0.707,
+        "angle": 135,
+        "baseEdge": -3.613,
+        "maxFootEdge": -3.217,
+        "bulbEdge": -2.89,
+        "waterPoolFraction": 0.108,
+        "pathPoolFraction": 0.281,
+        "reflectWaterFraction": 0.606
+      },
+      {
+        "x": -16,
+        "z": 22,
+        "nearestRoad": [
+          -14.2,
+          19.6
+        ],
+        "roadDistance": 3,
+        "headingDot": -0.99,
+        "angle": 171.87,
+        "baseEdge": -0.478,
+        "maxFootEdge": -0.228,
+        "bulbEdge": 0.435,
+        "waterPoolFraction": 0.453,
+        "pathPoolFraction": 0.139,
+        "reflectWaterFraction": 0.787
+      },
+      {
+        "x": -18.25,
+        "z": -12,
+        "nearestRoad": [
+          -16.291,
+          -10.955
+        ],
+        "roadDistance": 2.221,
+        "headingDot": -0.291,
+        "angle": 106.928,
+        "baseEdge": -1.309,
+        "maxFootEdge": -0.96,
+        "bulbEdge": -0.819,
+        "waterPoolFraction": 0.189,
+        "pathPoolFraction": 0.296,
+        "reflectWaterFraction": 0.121
+      },
+      {
+        "x": -34,
+        "z": -29,
+        "nearestRoad": [
+          -32.385,
+          -30.077
+        ],
+        "roadDistance": 1.941,
+        "headingDot": -0.981,
+        "angle": 168.69,
+        "baseEdge": -4.138,
+        "maxFootEdge": -3.662,
+        "bulbEdge": -3.211,
+        "waterPoolFraction": 0.098,
+        "pathPoolFraction": 0.226,
+        "reflectWaterFraction": 0.194
+      },
+      {
+        "x": 17,
+        "z": -18,
+        "nearestRoad": [
+          17.936,
+          -19.616
+        ],
+        "roadDistance": 1.867,
+        "headingDot": -0.966,
+        "angle": 165.069,
+        "baseEdge": -1.796,
+        "maxFootEdge": -1.405,
+        "bulbEdge": -1.685,
+        "waterPoolFraction": 0.094,
+        "pathPoolFraction": 0.454,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 2.9,
+        "z": -30,
+        "nearestRoad": [
+          2.172,
+          -28.743
+        ],
+        "roadDistance": 1.453,
+        "headingDot": 0.966,
+        "angle": 14.931,
+        "baseEdge": -8.762,
+        "maxFootEdge": -8.316,
+        "bulbEdge": -8.612,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.598,
+        "reflectWaterFraction": 0.047
+      },
+      {
+        "x": 2.9,
+        "z": -45,
+        "nearestRoad": [
+          0,
+          -45
+        ],
+        "roadDistance": 2.9,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -1.215,
+        "maxFootEdge": -0.777,
+        "bulbEdge": -1.751,
+        "waterPoolFraction": 0.167,
+        "pathPoolFraction": 0.334,
+        "reflectWaterFraction": 0.3
+      },
+      {
+        "x": -6,
+        "z": 2,
+        "nearestRoad": [
+          -6,
+          0
+        ],
+        "roadDistance": 2,
+        "headingDot": -0.707,
+        "angle": 135,
+        "baseEdge": -1.621,
+        "maxFootEdge": -1.1,
+        "bulbEdge": -0.889,
+        "waterPoolFraction": 0.254,
+        "pathPoolFraction": 0.25,
+        "reflectWaterFraction": 0.973
+      },
+      {
+        "x": 8,
+        "z": -3,
+        "nearestRoad": [
+          8.959,
+          -0.89
+        ],
+        "roadDistance": 2.317,
+        "headingDot": 0.351,
+        "angle": 69.444,
+        "baseEdge": -1.282,
+        "maxFootEdge": -1.153,
+        "bulbEdge": -1.774,
+        "waterPoolFraction": 0.148,
+        "pathPoolFraction": 0.398,
+        "reflectWaterFraction": 0
+      }
+    ],
+    "props": [
+      {
+        "k": "street_lamp",
+        "x": 2.8,
+        "z": 43,
+        "edge": -1.35,
+        "shore": -0.62,
+        "road": 2.8
+      },
+      {
+        "k": "street_lamp",
+        "x": -3.1,
+        "z": 34,
+        "edge": -5.166,
+        "shore": -5.141,
+        "road": 2.991
+      },
+      {
+        "k": "street_lamp",
+        "x": 11,
+        "z": 30,
+        "edge": -1.672,
+        "shore": -1.184,
+        "road": 2.236
+      },
+      {
+        "k": "street_lamp",
+        "x": 29,
+        "z": 34,
+        "edge": -3.613,
+        "shore": -3.172,
+        "road": 2
+      },
+      {
+        "k": "street_lamp",
+        "x": -16,
+        "z": 22,
+        "edge": -0.478,
+        "shore": -0.42,
+        "road": 3
+      },
+      {
+        "k": "street_lamp",
+        "x": -18.25,
+        "z": -12,
+        "edge": -1.309,
+        "shore": -1.199,
+        "road": 2.221
+      },
+      {
+        "k": "street_lamp",
+        "x": -34,
+        "z": -29,
+        "edge": -4.138,
+        "shore": -3.764,
+        "road": 1.941
+      },
+      {
+        "k": "street_lamp",
+        "x": 17,
+        "z": -18,
+        "edge": -1.796,
+        "shore": -1.553,
+        "road": 1.867
+      },
+      {
+        "k": "street_lamp",
+        "x": 2.9,
+        "z": -30,
+        "edge": -8.762,
+        "shore": -7.932,
+        "road": 1.453
+      },
+      {
+        "k": "street_lamp",
+        "x": 2.9,
+        "z": -45,
+        "edge": -1.215,
+        "shore": -0.52,
+        "road": 2.9
+      },
+      {
+        "k": "street_lamp",
+        "x": -6,
+        "z": 2,
+        "edge": -1.621,
+        "shore": -1.42,
+        "road": 2
+      },
+      {
+        "k": "street_lamp",
+        "x": 8,
+        "z": -3,
+        "edge": -1.282,
+        "shore": -1.103,
+        "road": 2.317
+      },
+      {
+        "k": "transmitter_cabinet",
+        "x": -32,
+        "z": -32.32,
+        "edge": -3.854,
+        "shore": -3.68,
+        "road": 1.32
+      },
+      {
+        "k": "cable_bundle",
+        "x": -30.78,
+        "z": -31.44,
+        "edge": -4.653,
+        "shore": -4.113,
+        "road": 0.44
+      },
+      {
+        "k": "transmitter_cabinet",
+        "x": 32,
+        "z": 30.68,
+        "edge": -4.92,
+        "shore": -4.344,
+        "road": 1.32
+      },
+      {
+        "k": "cable_bundle",
+        "x": 33.22,
+        "z": 31.56,
+        "edge": -3.948,
+        "shore": -3.737,
+        "road": 1.297
+      },
+      {
+        "k": "lw_timetable",
+        "x": 18,
+        "z": -17.39,
+        "edge": -2.796,
+        "shore": -2.537,
+        "road": 0.883
+      },
+      {
+        "k": "lw_scale",
+        "x": -8.45,
+        "z": 38.85,
+        "edge": -3.826,
+        "shore": -3.425,
+        "road": 2.45
+      },
+      {
+        "k": "crate_wood_closed",
+        "x": -9.42,
+        "z": 39.38,
+        "edge": -3.139,
+        "shore": -2.336,
+        "road": 3.42
+      },
+      {
+        "k": "pallet",
+        "x": -9.7,
+        "z": 39.5,
+        "edge": -2.774,
+        "shore": -2.04,
+        "road": 3.7
+      },
+      {
+        "k": "lw_timetable",
+        "x": -2.24,
+        "z": 36.3,
+        "edge": -5.468,
+        "shore": -5.124,
+        "road": 2.24
+      },
+      {
+        "k": "lw_bench",
+        "x": -2.21,
+        "z": 38.57,
+        "edge": -4.328,
+        "shore": -4.107,
+        "road": 2.21
+      },
+      {
+        "k": "lw_traps",
+        "x": 30.4,
+        "z": 28.25,
+        "edge": -5.016,
+        "shore": -4.812,
+        "road": 3.4
+      },
+      {
+        "k": "lw_traps",
+        "x": 31.72,
+        "z": 28.05,
+        "edge": -4.05,
+        "shore": -3.519,
+        "road": 3.95
+      },
+      {
+        "k": "lw_rope",
+        "x": 30.22,
+        "z": 29.22,
+        "edge": -5.656,
+        "shore": -5.16,
+        "road": 2.78
+      },
+      {
+        "k": "lw_bollard",
+        "x": 33.55,
+        "z": 28.4,
+        "edge": -2.016,
+        "shore": -1.811,
+        "road": 3.92
+      },
+      {
+        "k": "lw_ring",
+        "x": 33.35,
+        "z": 27.31,
+        "edge": -2.023,
+        "shore": -1.733,
+        "road": 4.88
+      },
+      {
+        "k": "barrel_metal_rust",
+        "x": 31.86,
+        "z": 26.72,
+        "edge": -3.464,
+        "shore": -2.742,
+        "road": 4.979
+      },
+      {
+        "k": "lw_winch",
+        "x": -31.46,
+        "z": 16.3,
+        "edge": -4.123,
+        "shore": -3.927,
+        "road": 3.46
+      },
+      {
+        "k": "lw_rope",
+        "x": -32.62,
+        "z": 16.65,
+        "edge": -3.417,
+        "shore": -2.734,
+        "road": 4.62
+      },
+      {
+        "k": "barrel_metal_rust",
+        "x": -33.38,
+        "z": 15.42,
+        "edge": -2.339,
+        "shore": -1.989,
+        "road": 5.38
+      },
+      {
+        "k": "lw_bollard",
+        "x": -31.46,
+        "z": 20.6,
+        "edge": -1.537,
+        "shore": -1.644,
+        "road": 3.46
+      },
+      {
+        "k": "lw_bollard",
+        "x": -24.54,
+        "z": 20.6,
+        "edge": -1.74,
+        "shore": -1.644,
+        "road": 3.46
+      },
+      {
+        "k": "lw_ring",
+        "x": -32.39,
+        "z": 19.67,
+        "edge": -2.247,
+        "shore": -1.678,
+        "road": 4.39
+      },
+      {
+        "k": "lw_bench",
+        "x": 21.1,
+        "z": -13.73,
+        "edge": -3.192,
+        "shore": -3.187,
+        "road": 1.87
+      },
+      {
+        "k": "lw_bench",
+        "x": 21.1,
+        "z": -11.27,
+        "edge": -1.769,
+        "shore": -1.57,
+        "road": 2.645
+      },
+      {
+        "k": "lw_scale",
+        "x": 28.7,
+        "z": -16.68,
+        "edge": -3.919,
+        "shore": -3.938,
+        "road": 3.854
+      },
+      {
+        "k": "crate_stack",
+        "x": 29.83,
+        "z": -16.58,
+        "edge": -3.031,
+        "shore": -2.835,
+        "road": 4.928
+      },
+      {
+        "k": "crate_wood_closed",
+        "x": 29.4,
+        "z": -15.53,
+        "edge": -3.726,
+        "shore": -3.275,
+        "road": 4.401
+      },
+      {
+        "k": "lw_control",
+        "x": -25.3,
+        "z": -34.1,
+        "edge": -3.781,
+        "shore": -3.298,
+        "road": 2.717
+      },
+      {
+        "k": "barrel_metal_rust",
+        "x": -24.65,
+        "z": -35.36,
+        "edge": -3.621,
+        "shore": -3.189,
+        "road": 3.695
+      },
+      {
+        "k": "lw_ring",
+        "x": -8.6,
+        "z": -40.25,
+        "edge": -3.327,
+        "shore": -3.066,
+        "road": 2.612
+      }
+    ],
+    "structures": [
+      {
+        "k": "bld_checkpoint_booth",
+        "x": -6,
+        "z": 35,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -6.79
+      },
+      {
+        "k": "bld_water_tower",
+        "x": -28,
+        "z": -37,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -5.8
+      },
+      {
+        "k": "bld_utility_shed",
+        "x": 28,
+        "z": 24,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -7.262
+      },
+      {
+        "k": "bld_maintenance_depot",
+        "x": -28,
+        "z": 10,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -5.552
+      },
+      {
+        "k": "bld_ruined_building",
+        "x": 25,
+        "z": -22,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -7.32
+      },
+      {
+        "k": "bld_watchtower",
+        "x": -6,
+        "z": -43,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -5.199
+      }
+    ],
+    "decorSummary": {
+      "total": 0,
+      "logicalWet": 0,
+      "visualSubmerged": 0,
+      "sample": []
+    }
+  },
+  "13": {
+    "lamps": [
+      {
+        "x": 3.1,
+        "z": 43,
+        "nearestRoad": [
+          0,
+          43
+        ],
+        "roadDistance": 3.1,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -6.671,
+        "maxFootEdge": -6.494,
+        "bulbEdge": -6.979,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.289,
+        "reflectWaterFraction": 0.2
+      },
+      {
+        "x": -3,
+        "z": 31,
+        "nearestRoad": [
+          0,
+          31
+        ],
+        "roadDistance": 3,
+        "headingDot": -0.707,
+        "angle": 135,
+        "baseEdge": -9.64,
+        "maxFootEdge": -9.232,
+        "bulbEdge": -8.882,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.246,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": -17,
+        "z": 24,
+        "nearestRoad": [
+          -15,
+          22
+        ],
+        "roadDistance": 2.828,
+        "headingDot": -1,
+        "angle": 180,
+        "baseEdge": -5.867,
+        "maxFootEdge": -5.546,
+        "bulbEdge": -4.66,
+        "waterPoolFraction": 0.041,
+        "pathPoolFraction": 0.121,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 20,
+        "z": 19,
+        "nearestRoad": [
+          20,
+          19
+        ],
+        "roadDistance": 0,
+        "headingDot": 0,
+        "angle": 90,
+        "baseEdge": -11.531,
+        "maxFootEdge": -11.06,
+        "bulbEdge": -11.187,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.545,
+        "reflectWaterFraction": 0.325
+      },
+      {
+        "x": -28,
+        "z": -13,
+        "nearestRoad": [
+          -26.5,
+          -14.5
+        ],
+        "roadDistance": 2.121,
+        "headingDot": -1,
+        "angle": 180,
+        "baseEdge": -5.694,
+        "maxFootEdge": -5.552,
+        "bulbEdge": -4.878,
+        "waterPoolFraction": 0.01,
+        "pathPoolFraction": 0.226,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 27,
+        "z": -18,
+        "nearestRoad": [
+          29.254,
+          -17.653
+        ],
+        "roadDistance": 2.281,
+        "headingDot": -0.591,
+        "angle": 126.254,
+        "baseEdge": -7.075,
+        "maxFootEdge": -6.608,
+        "bulbEdge": -7.05,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.381,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": -33.5,
+        "z": -25.8,
+        "nearestRoad": [
+          -30.899,
+          -26.089
+        ],
+        "roadDistance": 2.617,
+        "headingDot": -0.781,
+        "angle": 141.34,
+        "baseEdge": -10.712,
+        "maxFootEdge": -10.312,
+        "bulbEdge": -9.5,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.167,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 33,
+        "z": -26,
+        "nearestRoad": [
+          30.595,
+          -26.37
+        ],
+        "roadDistance": 2.433,
+        "headingDot": 0.591,
+        "angle": 53.746,
+        "baseEdge": -6.052,
+        "maxFootEdge": -5.585,
+        "bulbEdge": -6.645,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.377,
+        "reflectWaterFraction": 0.005
+      },
+      {
+        "x": 2.6,
+        "z": 1,
+        "nearestRoad": [
+          2.054,
+          3.456
+        ],
+        "roadDistance": 2.516,
+        "headingDot": 0.844,
+        "angle": 32.471,
+        "baseEdge": -9.091,
+        "maxFootEdge": -8.7,
+        "bulbEdge": -9.296,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.396,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 3.2,
+        "z": -11.9,
+        "nearestRoad": [
+          3.153,
+          -10.495
+        ],
+        "roadDistance": 1.406,
+        "headingDot": 0.73,
+        "angle": 43.091,
+        "baseEdge": -5.485,
+        "maxFootEdge": -5.244,
+        "bulbEdge": -5.377,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.502,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": -15,
+        "z": 7,
+        "nearestRoad": [
+          -15,
+          10
+        ],
+        "roadDistance": 3,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -4.962,
+        "maxFootEdge": -4.932,
+        "bulbEdge": -5.576,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.338,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 14,
+        "z": 8,
+        "nearestRoad": [
+          13.794,
+          4.7
+        ],
+        "roadDistance": 3.306,
+        "headingDot": -0.662,
+        "angle": 131.424,
+        "baseEdge": -4.258,
+        "maxFootEdge": -3.7,
+        "bulbEdge": -3.295,
+        "waterPoolFraction": 0.01,
+        "pathPoolFraction": 0.14,
+        "reflectWaterFraction": 0
+      }
+    ],
+    "props": [
+      {
+        "k": "bench_wood_se",
+        "x": -3.4,
+        "z": 37,
+        "edge": -5.71,
+        "shore": -0.75,
+        "road": 3.4
+      },
+      {
+        "k": "pallet",
+        "x": -2.8,
+        "z": 35,
+        "edge": -7.497,
+        "shore": -2.379,
+        "road": 2.8
+      },
+      {
+        "k": "crate_wood_closed",
+        "x": -3.9,
+        "z": 35.5,
+        "edge": -6.748,
+        "shore": -1.42,
+        "road": 3.9
+      },
+      {
+        "k": "barrel_metal_rust",
+        "x": -4,
+        "z": 36.6,
+        "edge": -5.533,
+        "shore": -0.412,
+        "road": 4
+      },
+      {
+        "k": "crate_stack",
+        "x": -34,
+        "z": -27,
+        "edge": -9.696,
+        "shore": -4,
+        "road": 3
+      },
+      {
+        "k": "pallet",
+        "x": 29,
+        "z": -29,
+        "edge": -10.672,
+        "shore": -6,
+        "road": 1.977
+      },
+      {
+        "k": "barrel_metal_rust",
+        "x": 32.8,
+        "z": -29,
+        "edge": -6.782,
+        "shore": -3.071,
+        "road": 1.8
+      },
+      {
+        "k": "bench_wood_se",
+        "x": 3,
+        "z": 4.6,
+        "edge": -10.028,
+        "shore": -3.239,
+        "road": 0.911
+      },
+      {
+        "k": "crate_stack",
+        "x": 23,
+        "z": 8,
+        "edge": -10.063,
+        "shore": -4.877,
+        "road": 0.632
+      },
+      {
+        "k": "barrel_metal_rust",
+        "x": 22,
+        "z": 8.6,
+        "edge": -8.527,
+        "shore": -3.984,
+        "road": 1.391
+      },
+      {
+        "k": "crate_stack",
+        "x": -3.9,
+        "z": -12.4,
+        "edge": -5.102,
+        "shore": -0.927,
+        "road": 2.288
+      },
+      {
+        "k": "street_lamp",
+        "x": 3.1,
+        "z": 43,
+        "edge": -6.671,
+        "shore": -1.05,
+        "road": 3.1
+      },
+      {
+        "k": "street_lamp",
+        "x": -3,
+        "z": 31,
+        "edge": -9.64,
+        "shore": -5.394,
+        "road": 3
+      },
+      {
+        "k": "street_lamp",
+        "x": -17,
+        "z": 24,
+        "edge": -5.867,
+        "shore": -1.322,
+        "road": 2.828
+      },
+      {
+        "k": "street_lamp",
+        "x": 20,
+        "z": 19,
+        "edge": -11.531,
+        "shore": -4.15,
+        "road": 0
+      },
+      {
+        "k": "street_lamp",
+        "x": -28,
+        "z": -13,
+        "edge": -5.694,
+        "shore": -2.029,
+        "road": 2.121
+      },
+      {
+        "k": "street_lamp",
+        "x": 27,
+        "z": -18,
+        "edge": -7.075,
+        "shore": -1.869,
+        "road": 2.281
+      },
+      {
+        "k": "street_lamp",
+        "x": -33.5,
+        "z": -25.8,
+        "edge": -10.712,
+        "shore": -4.227,
+        "road": 2.617
+      },
+      {
+        "k": "street_lamp",
+        "x": 33,
+        "z": -26,
+        "edge": -6.052,
+        "shore": -2.528,
+        "road": 2.433
+      },
+      {
+        "k": "street_lamp",
+        "x": 2.6,
+        "z": 1,
+        "edge": -9.091,
+        "shore": -1.634,
+        "road": 2.516
+      },
+      {
+        "k": "street_lamp",
+        "x": 3.2,
+        "z": -11.9,
+        "edge": -5.485,
+        "shore": -1.281,
+        "road": 1.406
+      },
+      {
+        "k": "street_lamp",
+        "x": -15,
+        "z": 7,
+        "edge": -4.962,
+        "shore": -1.15,
+        "road": 3
+      },
+      {
+        "k": "street_lamp",
+        "x": 14,
+        "z": 8,
+        "edge": -4.258,
+        "shore": -0.844,
+        "road": 3.306
+      },
+      {
+        "k": "transmitter_cabinet",
+        "x": -31,
+        "z": -27.84,
+        "edge": -11.899,
+        "shore": -6.16,
+        "road": 0.84
+      },
+      {
+        "k": "cable_bundle",
+        "x": -29.78,
+        "z": -27.44,
+        "edge": -11.88,
+        "shore": -5.703,
+        "road": 1.297
+      },
+      {
+        "k": "transmitter_cabinet",
+        "x": 31,
+        "z": -28.84,
+        "edge": -8.691,
+        "shore": -4.831,
+        "road": 0.024
+      },
+      {
+        "k": "cable_bundle",
+        "x": 32.22,
+        "z": -28.44,
+        "edge": -7.285,
+        "shore": -3.75,
+        "road": 1.291
+      },
+      {
+        "k": "desk_radio",
+        "x": 0,
+        "z": 2.16,
+        "edge": -9.753,
+        "shore": -3.31,
+        "road": 0.84
+      },
+      {
+        "k": "cable_bundle",
+        "x": 1.22,
+        "z": 2.56,
+        "edge": -10.001,
+        "shore": -3.456,
+        "road": 0.694
+      }
+    ],
+    "structures": [
+      {
+        "k": "bld_utility_shed",
+        "x": -6.9,
+        "z": 33,
+        "logicalWetFootprint": 0.388,
+        "visualCenterEdge": -6.656
+      },
+      {
+        "k": "bld_watchtower",
+        "x": 9.1,
+        "z": 32,
+        "logicalWetFootprint": 0.612,
+        "visualCenterEdge": -4.418
+      },
+      {
+        "k": "bld_relay_station",
+        "x": -35.6,
+        "z": -32.5,
+        "logicalWetFootprint": 0.612,
+        "visualCenterEdge": -5.695
+      },
+      {
+        "k": "bld_relay_station",
+        "x": 26,
+        "z": -33.7,
+        "logicalWetFootprint": 0.449,
+        "visualCenterEdge": -6.926
+      },
+      {
+        "k": "bld_ruined_building",
+        "x": -30,
+        "z": 3,
+        "logicalWetFootprint": 0.612,
+        "visualCenterEdge": -7.257
+      },
+      {
+        "k": "bld_maintenance_depot",
+        "x": 29,
+        "z": 11,
+        "logicalWetFootprint": 0.49,
+        "visualCenterEdge": -5.824
+      },
+      {
+        "k": "bld_checkpoint_booth",
+        "x": -0.7,
+        "z": -15.8,
+        "logicalWetFootprint": 0.857,
+        "visualCenterEdge": -5.768
+      }
+    ],
+    "decorSummary": {
+      "total": 0,
+      "logicalWet": 0,
+      "visualSubmerged": 0,
+      "sample": []
+    }
+  },
+  "16": {
+    "lamps": [
+      {
+        "x": -69,
+        "z": -2.85,
+        "nearestRoad": [
+          -69,
+          0
+        ],
+        "roadDistance": 2.85,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -4.946,
+        "maxFootEdge": -4.656,
+        "bulbEdge": -5.416,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.32,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": -51,
+        "z": -2.85,
+        "nearestRoad": [
+          -51.188,
+          -2.965
+        ],
+        "roadDistance": 0.22,
+        "headingDot": 0.235,
+        "angle": 76.43,
+        "baseEdge": -16.793,
+        "maxFootEdge": -16.503,
+        "bulbEdge": -16.578,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.66,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": -33,
+        "z": -2.85,
+        "nearestRoad": [
+          -33,
+          0
+        ],
+        "roadDistance": 2.85,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -9.462,
+        "maxFootEdge": -9.039,
+        "bulbEdge": -10.413,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.326,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": -15,
+        "z": -2.85,
+        "nearestRoad": [
+          -15,
+          0
+        ],
+        "roadDistance": 2.85,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -2.39,
+        "maxFootEdge": -2.018,
+        "bulbEdge": -2.545,
+        "waterPoolFraction": 0.053,
+        "pathPoolFraction": 0.323,
+        "reflectWaterFraction": 0.014
+      },
+      {
+        "x": 4,
+        "z": -2.85,
+        "nearestRoad": [
+          4,
+          0
+        ],
+        "roadDistance": 2.85,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -1.324,
+        "maxFootEdge": -0.837,
+        "bulbEdge": -2.384,
+        "waterPoolFraction": 0.073,
+        "pathPoolFraction": 0.391,
+        "reflectWaterFraction": 0.329
+      },
+      {
+        "x": 22,
+        "z": -2.85,
+        "nearestRoad": [
+          22,
+          0
+        ],
+        "roadDistance": 2.85,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -8.612,
+        "maxFootEdge": -8.418,
+        "bulbEdge": -7.663,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.323,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 39,
+        "z": -2.85,
+        "nearestRoad": [
+          39,
+          0
+        ],
+        "roadDistance": 2.85,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -4.66,
+        "maxFootEdge": -4.486,
+        "bulbEdge": -4.533,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.34,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 56,
+        "z": -2.85,
+        "nearestRoad": [
+          56.749,
+          -2.274
+        ],
+        "roadDistance": 0.945,
+        "headingDot": -0.129,
+        "angle": 97.431,
+        "baseEdge": -5.273,
+        "maxFootEdge": -5.144,
+        "bulbEdge": -6.143,
+        "waterPoolFraction": 0,
+        "pathPoolFraction": 0.576,
+        "reflectWaterFraction": 0
+      },
+      {
+        "x": 72,
+        "z": -2.85,
+        "nearestRoad": [
+          72,
+          0
+        ],
+        "roadDistance": 2.85,
+        "headingDot": 0.707,
+        "angle": 45,
+        "baseEdge": -6.298,
+        "maxFootEdge": -6.168,
+        "bulbEdge": -6.592,
+        "waterPoolFraction": 0.001,
+        "pathPoolFraction": 0.291,
+        "reflectWaterFraction": 0.552
+      }
+    ],
+    "props": [
+      {
+        "k": "crate_stack",
+        "x": -54,
+        "z": -5,
+        "edge": -13.829,
+        "shore": -13.446,
+        "road": 3.461
+      },
+      {
+        "k": "barrel_metal_rust",
+        "x": -52,
+        "z": -5,
+        "edge": -14.913,
+        "shore": -14.587,
+        "road": 1.754
+      },
+      {
+        "k": "bench_wood_se",
+        "x": -28,
+        "z": -3,
+        "edge": -6.207,
+        "shore": -6.028,
+        "road": 3
+      },
+      {
+        "k": "pallet",
+        "x": -27,
+        "z": -4,
+        "edge": -4.281,
+        "shore": -4.181,
+        "road": 4
+      },
+      {
+        "k": "crate_stack",
+        "x": 31,
+        "z": -4,
+        "edge": -4.195,
+        "shore": -3.715,
+        "road": 1.071
+      },
+      {
+        "k": "crate_stack",
+        "x": 30,
+        "z": -6,
+        "edge": -4.432,
+        "shore": -3.793,
+        "road": 2.569
+      },
+      {
+        "k": "bench_wood_se",
+        "x": 69,
+        "z": 3,
+        "edge": -7.349,
+        "shore": -6.98,
+        "road": 3
+      },
+      {
+        "k": "street_lamp",
+        "x": -69,
+        "z": -2.85,
+        "edge": -4.946,
+        "shore": -4.8,
+        "road": 2.85
+      },
+      {
+        "k": "street_lamp",
+        "x": -51,
+        "z": -2.85,
+        "edge": -16.793,
+        "shore": -15.923,
+        "road": 0.22
+      },
+      {
+        "k": "street_lamp",
+        "x": -33,
+        "z": -2.85,
+        "edge": -9.462,
+        "shore": -9.045,
+        "road": 2.85
+      },
+      {
+        "k": "street_lamp",
+        "x": -15,
+        "z": -2.85,
+        "edge": -2.39,
+        "shore": -2.177,
+        "road": 2.85
+      },
+      {
+        "k": "street_lamp",
+        "x": 4,
+        "z": -2.85,
+        "edge": -1.324,
+        "shore": -0.85,
+        "road": 2.85
+      },
+      {
+        "k": "street_lamp",
+        "x": 22,
+        "z": -2.85,
+        "edge": -8.612,
+        "shore": -8.064,
+        "road": 2.85
+      },
+      {
+        "k": "street_lamp",
+        "x": 39,
+        "z": -2.85,
+        "edge": -4.66,
+        "shore": -4.258,
+        "road": 2.85
+      },
+      {
+        "k": "street_lamp",
+        "x": 56,
+        "z": -2.85,
+        "edge": -5.273,
+        "shore": -4.967,
+        "road": 0.945
+      },
+      {
+        "k": "street_lamp",
+        "x": 72,
+        "z": -2.85,
+        "edge": -6.298,
+        "shore": -5.849,
+        "road": 2.85
+      },
+      {
+        "k": "whiteboard",
+        "x": -53,
+        "z": -1.4,
+        "edge": -15.78,
+        "shore": -15.348,
+        "road": 0.73
+      },
+      {
+        "k": "transmitter_cabinet",
+        "x": -25,
+        "z": -30.4,
+        "edge": -6.834,
+        "shore": -6.661,
+        "road": 1.4
+      },
+      {
+        "k": "transmitter_cabinet",
+        "x": -3,
+        "z": 26.6,
+        "edge": -6.523,
+        "shore": -6.318,
+        "road": 1.29
+      },
+      {
+        "k": "whiteboard",
+        "x": 54,
+        "z": -29.4,
+        "edge": -6.357,
+        "shore": -6.187,
+        "road": 1.4
+      },
+      {
+        "k": "transmitter_cabinet",
+        "x": 73,
+        "z": -1.4,
+        "edge": -4.832,
+        "shore": -4.059,
+        "road": 1.4
+      }
+    ],
+    "structures": [
+      {
+        "k": "bld_checkpoint_booth",
+        "x": -62,
+        "z": -8,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -5.949
+      },
+      {
+        "k": "bld_maintenance_depot",
+        "x": -22,
+        "z": -35,
+        "logicalWetFootprint": 0.041,
+        "visualCenterEdge": -5.774
+      },
+      {
+        "k": "bld_water_tower",
+        "x": -4,
+        "z": 20,
+        "logicalWetFootprint": 0,
+        "visualCenterEdge": -5.237
+      },
+      {
+        "k": "bld_utility_shed",
+        "x": 52,
+        "z": -34,
+        "logicalWetFootprint": 0.51,
+        "visualCenterEdge": -5.543
+      },
+      {
+        "k": "bld_ruined_building",
+        "x": 65,
+        "z": 8,
+        "logicalWetFootprint": 0.184,
+        "visualCenterEdge": -7.04
+      }
+    ],
+    "decorSummary": {
+      "total": 13,
+      "logicalWet": 0,
+      "visualSubmerged": 0,
+      "sample": []
+    }
+  },
+  "17": {
+    "lamps": [],
+    "props": [],
+    "structures": [],
+    "decorSummary": {
+      "total": 1256,
+      "logicalWet": 2,
+      "visualSubmerged": 1,
+      "sample": [
+        {
+          "k": "turq",
+          "x": 11,
+          "z": -3,
+          "h": 10,
+          "edge": 1.403,
+          "shore": 1.862,
+          "y": 0
+        }
+      ]
+    }
+  },
+  "ship": {
+    "decks": [
+      {
+        "id": 15,
+        "stairOverlap": [
+          {
+            "to": 14,
+            "px": -26,
+            "pz": -1.66,
+            "overlap": [],
+            "oob": 0.48
+          },
+          {
+            "to": 18,
+            "px": -26,
+            "pz": 1.3,
+            "overlap": [],
+            "oob": 0.48
+          },
+          {
+            "to": 21,
+            "px": -28,
+            "pz": 2.9,
+            "overlap": [],
+            "oob": 0.76
+          }
+        ],
+        "roomLamps": 10,
+        "extraFields": 0,
+        "roof": false
+      },
+      {
+        "id": 18,
+        "stairOverlap": [
+          {
+            "to": 15,
+            "px": -29.6,
+            "pz": 2.8,
+            "overlap": [],
+            "oob": 1.58
+          },
+          {
+            "to": 19,
+            "px": -29.6,
+            "pz": -1.52,
+            "overlap": [],
+            "oob": 1.58
+          }
+        ],
+        "roomLamps": 7,
+        "extraFields": 0,
+        "roof": false
+      },
+      {
+        "id": 19,
+        "stairOverlap": [
+          {
+            "to": 18,
+            "px": -34.1,
+            "pz": 1.8,
+            "overlap": [],
+            "oob": 1.22
+          },
+          {
+            "to": 20,
+            "px": -34.05,
+            "pz": 2.75,
+            "overlap": [],
+            "oob": 1.21
+          }
+        ],
+        "roomLamps": 2,
+        "extraFields": 1,
+        "roof": false
+      },
+      {
+        "id": 20,
+        "stairOverlap": [
+          {
+            "to": 19,
+            "px": -34.12,
+            "pz": 2.75,
+            "overlap": [],
+            "oob": 1.3
+          }
+        ],
+        "roomLamps": 0,
+        "extraFields": 0,
+        "roof": true
+      },
+      {
+        "id": 21,
+        "stairOverlap": [
+          {
+            "to": 15,
+            "px": -27.1,
+            "pz": 4.5,
+            "overlap": [],
+            "oob": 1.66
+          }
+        ],
+        "roomLamps": 5,
+        "extraFields": 4,
+        "roof": false
+      },
+      {
+        "id": 22,
+        "stairOverlap": [
+          {
+            "to": 23,
+            "px": -21,
+            "pz": -6.1,
+            "overlap": [],
+            "oob": 1.54
+          }
+        ],
+        "roomLamps": 0,
+        "extraFields": 10,
+        "roof": false
+      },
+      {
+        "id": 23,
+        "stairOverlap": [
+          {
+            "to": 14,
+            "px": -21.65,
+            "pz": -6.45,
+            "overlap": [],
+            "oob": 0.31
+          },
+          {
+            "to": 22,
+            "px": -16.9,
+            "pz": -6.45,
+            "overlap": [],
+            "oob": 0.31
+          }
+        ],
+        "roomLamps": 0,
+        "extraFields": 8,
+        "roof": false
+      }
+    ],
+    "cargo": {
+      "samples": 291,
+      "worst": [
+        {
+          "x": 25.75,
+          "z": -3.25,
+          "old": 0.504,
+          "actual": 0.344,
+          "diff": 0.161
+        },
+        {
+          "x": 25.75,
+          "z": 3.25,
+          "old": 0.344,
+          "actual": 0.504,
+          "diff": 0.161
+        },
+        {
+          "x": 28.25,
+          "z": -3.25,
+          "old": 0.504,
+          "actual": 0.344,
+          "diff": 0.161
+        },
+        {
+          "x": 26,
+          "z": -3.25,
+          "old": 0.495,
+          "actual": 0.342,
+          "diff": 0.153
+        },
+        {
+          "x": 26,
+          "z": 3.25,
+          "old": 0.342,
+          "actual": 0.495,
+          "diff": 0.153
+        }
+      ],
+      "old": {
+        "x": 27,
+        "z": 4,
+        "w": 3,
+        "d": 1.3,
+        "h": 1.4
+      },
+      "actual": [
+        27,
+        -4,
+        1.5,
+        0.65
+      ]
+    }
+  },
+  "reef": {
+    "colonies": 390,
+    "centerInsideCollider": 0,
+    "atOrAboveWater": 0,
+    "sites": [
+      {
+        "k": "reefNursery",
+        "n": "Turtle nursery",
+        "x": 5,
+        "z": 34,
+        "blockedLow": false
+      },
+      {
+        "k": "reefBell",
+        "n": "Sound the bell",
+        "x": 11,
+        "z": 16,
+        "blockedLow": false
+      },
+      {
+        "k": "reefVent",
+        "n": "Trace the bubbles",
+        "x": -18,
+        "z": 10,
+        "blockedLow": false
+      },
+      {
+        "k": "reefCable",
+        "n": "Read the cable tag",
+        "x": 18,
+        "z": -15,
+        "blockedLow": false
+      },
+      {
+        "k": "reefGlass",
+        "n": "Inspect the glass",
+        "x": -20,
+        "z": -26,
+        "blockedLow": false
+      }
+    ],
+    "links": [
+      {
+        "id": "island-landing",
+        "x": 0,
+        "z": 43,
+        "to": 17,
+        "other": [
+          0,
+          101
+        ],
+        "arrival": [
+          0,
+          45.65
+        ],
+        "name": "Surface at the island landing",
+        "bottom": false,
+        "blockedAtArrival": false
+      },
+      {
+        "id": "submerged-gallery",
+        "x": -28,
+        "z": -39,
+        "to": 25,
+        "other": [
+          117,
+          -50
+        ],
+        "arrival": [
+          -28,
+          -36.35
+        ],
+        "name": "Swim into the lower galleries",
+        "bottom": true,
+        "blockedAtArrival": false
+      }
+    ],
+    "cardOverlapCandidates": {
+      "count": 171,
+      "examples": [
+        {
+          "a": {
+            "x": -15.937520708426339,
+            "z": 37.20470257259533,
+            "kind": 3,
+            "variant": 13,
+            "height": 3.5382782147265965,
+            "phase": 0.6332937064934281
+          },
+          "b": {
+            "x": -15.021978843407235,
+            "z": 38.6846780725982,
+            "kind": 0,
+            "variant": 10,
+            "height": 1.0671816054265948,
+            "phase": 2.59918322577423
+          },
+          "d": 1.74
+        },
+        {
+          "a": {
+            "x": -15.937520708426339,
+            "z": 37.20470257259533,
+            "kind": 3,
+            "variant": 13,
+            "height": 3.5382782147265965,
+            "phase": 0.6332937064934281
+          },
+          "b": {
+            "x": -17.50625686341674,
+            "z": 38.10766134128641,
+            "kind": 2,
+            "variant": 12,
+            "height": 2.712778543960303,
+            "phase": 4.639074485353123
+          },
+          "d": 1.81
+        },
+        {
+          "a": {
+            "x": 28.547030947581217,
+            "z": 14.796711661168223,
+            "kind": 0,
+            "variant": 0,
+            "height": 2.768716811249033,
+            "phase": 3.2963064867505225
+          },
+          "b": {
+            "x": 29.690411883844213,
+            "z": 15.721720742998073,
+            "kind": 0,
+            "variant": 10,
+            "height": 2.542930047772825,
+            "phase": 2.5411757926632332
+          },
+          "d": 1.471
+        },
+        {
+          "a": {
+            "x": 33.179619924942976,
+            "z": -20.170896573573582,
+            "kind": 0,
+            "variant": 0,
+            "height": 2.4335692209191624,
+            "phase": 2.467907585822612
+          },
+          "b": {
+            "x": 31.279972413030883,
+            "z": -20.425740584601563,
+            "kind": 4,
+            "variant": 9,
+            "height": 2.5703212357591836,
+            "phase": 1.857717463674779
+          },
+          "d": 1.917
+        },
+        {
+          "a": {
+            "x": 22.975601148688586,
+            "z": -6.362555466338015,
+            "kind": 0,
+            "variant": 10,
+            "height": 1.2547530878335238,
+            "phase": 0.2351429552422132
+          },
+          "b": {
+            "x": 21.63195701381281,
+            "z": -7.346170408206102,
+            "kind": 2,
+            "variant": 2,
+            "height": 2.9273118127603084,
+            "phase": 2.1964845752790425
+          },
+          "d": 1.665
+        },
+        {
+          "a": {
+            "x": -35.07632103784489,
+            "z": 10.875889289589248,
+            "kind": 4,
+            "variant": 14,
+            "height": 2.559347801655531,
+            "phase": 0.5155290761410207
+          },
+          "b": {
+            "x": -36.32951968797361,
+            "z": 10.74100726794088,
+            "kind": 3,
+            "variant": 13,
+            "height": 2.3567548673134295,
+            "phase": 1.4763854529459015
+          },
+          "d": 1.26
+        }
+      ]
+    }
+  },
+  "backrooms": {
+    "dead": 164,
+    "lit": 1517,
+    "meanDead": 0.8,
+    "meanLit": 1.156,
+    "deadRange": [
+      0.786,
+      0.803
+    ],
+    "litRange": [
+      1.108,
+      1.198
+    ],
+    "closedLitDeadWalls": 107,
+    "examples": [
+      {
+        "x": -15,
+        "z": -1,
+        "on": false,
+        "neighborOn": true,
+        "a": 0.89,
+        "b": 0.921,
+        "diff": 0.031
+      },
+      {
+        "x": -15,
+        "z": 3,
+        "on": false,
+        "neighborOn": true,
+        "a": 0.889,
+        "b": 0.921,
+        "diff": 0.031
+      },
+      {
+        "x": -5,
+        "z": 12,
+        "on": true,
+        "neighborOn": false,
+        "a": 0.923,
+        "b": 0.892,
+        "diff": 0.031
+      },
+      {
+        "x": 10,
+        "z": -6,
+        "on": false,
+        "neighborOn": true,
+        "a": 0.889,
+        "b": 0.92,
+        "diff": 0.031
+      },
+      {
+        "x": 17,
+        "z": 19,
+        "on": false,
+        "neighborOn": true,
+        "a": 0.889,
+        "b": 0.92,
+        "diff": 0.031
+      },
+      {
+        "x": -19,
+        "z": 14,
+        "on": true,
+        "neighborOn": false,
+        "a": 0.925,
+        "b": 0.893,
+        "diff": 0.032
+      }
+    ]
+  }
+}

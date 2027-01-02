@@ -1,0 +1,1108 @@
+{
+  "lamps": [
+    {
+      "name": "forest way",
+      "pole": [
+        -19.4,
+        0,
+        33.9
+      ],
+      "flip": false,
+      "emitter": [
+        -20.131875925925925,
+        3.4,
+        34.631875925925925
+      ],
+      "halo": [
+        -21.324145110467217,
+        2.903932534748505,
+        33.439827817989375
+      ],
+      "worldGap": 1.7574320556206176,
+      "projectedYGap": 0.5683560692901759,
+      "towardRoadZ": 0.7318759259259267
+    },
+    {
+      "name": "yard",
+      "pole": [
+        -2.4,
+        0,
+        -7.2
+      ],
+      "flip": false,
+      "emitter": [
+        -3.1318759259259257,
+        3.4,
+        -6.468124074074074
+      ],
+      "halo": [
+        -4.324145110467217,
+        2.903932534748505,
+        -7.6601721820106246
+      ],
+      "worldGap": 1.7574320556206173,
+      "projectedYGap": 0.5683560692901768,
+      "towardRoadZ": 0.7318759259259258
+    },
+    {
+      "name": "west road",
+      "pole": [
+        -24.2,
+        0,
+        11.6
+      ],
+      "flip": true,
+      "emitter": [
+        -23.468124074074073,
+        3.4,
+        10.868124074074073
+      ],
+      "halo": [
+        -24.660172182010626,
+        2.903932534748505,
+        9.675854889532784
+      ],
+      "worldGap": 1.7574320556206173,
+      "projectedYGap": 0.5683560692901777,
+      "towardRoadZ": -0.7318759259259267
+    },
+    {
+      "name": "east road",
+      "pole": [
+        20.4,
+        0,
+        11.6
+      ],
+      "flip": false,
+      "emitter": [
+        19.668124074074072,
+        3.4,
+        12.331875925925926
+      ],
+      "halo": [
+        18.47585488953278,
+        2.903932534748505,
+        11.139827817989376
+      ],
+      "worldGap": 1.7574320556206176,
+      "projectedYGap": 0.568356069290175,
+      "towardRoadZ": 0.7318759259259267
+    },
+    {
+      "name": "city sign",
+      "pole": [
+        30.3,
+        0,
+        33.1
+      ],
+      "flip": true,
+      "emitter": [
+        31.031875925925927,
+        3.4,
+        32.368124074074075
+      ],
+      "halo": [
+        29.839827817989374,
+        2.903932534748505,
+        31.17585488953278
+      ],
+      "worldGap": 1.7574320556206224,
+      "projectedYGap": 0.5683560692901821,
+      "towardRoadZ": -0.7318759259259267
+    }
+  ],
+  "checkpoint": {
+    "bulb": [
+      -9.81,
+      3.12,
+      10.540000000000001
+    ],
+    "oldEmitter": [
+      -9.526315789473683,
+      2.4,
+      11.873684210526317
+    ],
+    "distance": 1.5419436775411557
+  },
+  "depotLights": [
+    {
+      "halo": [
+        -4.24,
+        2.77,
+        3.38
+      ],
+      "emitter": [
+        0,
+        2.4,
+        5
+      ],
+      "distance": 4.553998243302253
+    },
+    {
+      "halo": [
+        5.32,
+        2.82,
+        1.74
+      ],
+      "emitter": [
+        0,
+        2.4,
+        5
+      ],
+      "distance": 6.253511013822555
+    }
+  ],
+  "cottageTreads": [
+    {
+      "x": 16.2,
+      "z": 1.02,
+      "legal": true,
+      "height": 0.20000000298023224
+    },
+    {
+      "x": 16.2,
+      "z": 1.04,
+      "legal": true,
+      "height": 0.20000000298023224
+    },
+    {
+      "x": 16.2,
+      "z": 1.06,
+      "legal": true,
+      "height": 0.20000000298023224
+    },
+    {
+      "x": 16.2,
+      "z": 1.09,
+      "legal": true,
+      "height": 0.20000000298023135
+    },
+    {
+      "x": 16.2,
+      "z": 1.15,
+      "legal": true,
+      "height": 0.20000000298023135
+    },
+    {
+      "x": 16.2,
+      "z": 1.2,
+      "legal": true,
+      "height": 0.20000000298023224
+    },
+    {
+      "x": 16.2,
+      "z": 1.23,
+      "legal": true,
+      "height": 0.20000000298023224
+    }
+  ],
+  "cottagePhysicalWalk": [
+    {
+      "x": 16.2,
+      "z": 1.55
+    },
+    {
+      "x": 16.2,
+      "z": 1.4000000000000001
+    },
+    {
+      "x": 16.2,
+      "z": 1.2500000000000002
+    },
+    {
+      "x": 16.2,
+      "z": 1.1000000000000003
+    },
+    {
+      "x": 16.2249755859375,
+      "z": 1.0000244140625003
+    },
+    {
+      "x": 16.225048828125,
+      "z": 1.0000047888775079
+    },
+    {
+      "x": 16.225048828125,
+      "z": 1.0000047888775079
+    }
+  ],
+  "relayPlacedTop": [
+    {
+      "name": "toolbox_open",
+      "authored": {
+        "x": -1.8,
+        "y": 1.8,
+        "z": 1.2,
+        "support": {
+          "name": "workbench",
+          "y": 1.7999999523162842
+        }
+      },
+      "actual": {
+        "x": -0.19999999999999996,
+        "y": 3.106,
+        "z": 2.8,
+        "support": null
+      }
+    },
+    {
+      "name": "wrench",
+      "authored": {
+        "x": 0.6,
+        "y": 1.8,
+        "z": 1.4,
+        "support": {
+          "name": "workbench",
+          "y": 1.8259999752044678
+        }
+      },
+      "actual": {
+        "x": 2.2,
+        "y": 3.106,
+        "z": 3,
+        "support": null
+      }
+    }
+  ],
+  "relayPickupGood": {
+    "energyDrink": [
+      0.55,
+      1.81,
+      2.02
+    ],
+    "support": {
+      "name": "workbench",
+      "y": 1.7999999523162842
+    }
+  },
+  "chairs": [
+    {
+      "name": "chair_ladder",
+      "x": -2.2,
+      "z": -3.1,
+      "alignmentCos": 0.8088871537078267,
+      "angleDeg": 36.01265460758641
+    },
+    {
+      "name": "chair_slat",
+      "x": 1.9,
+      "z": -3,
+      "alignmentCos": 0.857580384948683,
+      "angleDeg": 30.954015430927807
+    },
+    {
+      "name": "chair_reader",
+      "x": -3.1,
+      "z": -0.6,
+      "alignmentCos": 0.9994051166082865,
+      "angleDeg": 1.9764010877820974
+    }
+  ],
+  "hubRooms": [
+    {
+      "id": "cottage",
+      "spawn": [
+        -5.9,
+        2.1
+      ],
+      "exit": [
+        -7.2,
+        1.9
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [],
+      "solidCount": 16
+    },
+    {
+      "id": "rain_cabin",
+      "spawn": [
+        1.25,
+        1.32
+      ],
+      "exit": [
+        2.25,
+        2.1
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [
+        {
+          "n": "Rest on the dry bunk",
+          "dx": -0.72,
+          "dz": -0.68
+        },
+        {
+          "n": "Shelter logbook",
+          "dx": 0.98,
+          "dz": 0.2
+        }
+      ],
+      "solidCount": 2
+    },
+    {
+      "id": "booth",
+      "spawn": [
+        2.77,
+        -2.75
+      ],
+      "exit": [
+        2.77,
+        -4.05
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [],
+      "solidCount": 6
+    },
+    {
+      "id": "wtower",
+      "spawn": [
+        -2.5,
+        -2.3
+      ],
+      "exit": [
+        -2.53,
+        -3.55
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [],
+      "solidCount": 5
+    },
+    {
+      "id": "shed",
+      "spawn": [
+        -2.04,
+        -2.15
+      ],
+      "exit": [
+        -2.47,
+        -3.44
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [
+        {
+          "n": "Climbing rope",
+          "dx": 2.1,
+          "dz": 1.35
+        }
+      ],
+      "solidCount": 8
+    },
+    {
+      "id": "depot",
+      "spawn": [
+        0,
+        -2.7
+      ],
+      "exit": [
+        0,
+        -3.99
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [],
+      "solidCount": 14
+    },
+    {
+      "id": "wtch",
+      "spawn": [
+        1.6,
+        -1.6
+      ],
+      "exit": [
+        2.74,
+        -2.74
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [],
+      "solidCount": 5
+    },
+    {
+      "id": "ruin",
+      "spawn": [
+        3,
+        -3.3
+      ],
+      "exit": [
+        3.03,
+        -4.57
+      ],
+      "spawnLegal": true,
+      "exitsApproachSamples": [],
+      "solidCount": 9
+    }
+  ],
+  "cottageContact": {
+    "actualParts": [
+      {
+        "name": "tabletop and legs",
+        "dx": 0.04,
+        "dz": 0.08,
+        "solid": [
+          1.48,
+          1.48
+        ]
+      },
+      {
+        "name": "front chair",
+        "dx": 0.02,
+        "dz": 2.05,
+        "solid": [
+          0.55,
+          0.49
+        ]
+      },
+      {
+        "name": "rear chair",
+        "dx": 0.35,
+        "dz": -1.78,
+        "solid": [
+          0.58,
+          0.54
+        ]
+      }
+    ],
+    "visualShadowHalf": 0.924
+  },
+  "roomRouteAudits": [
+    {
+      "id": "relay0",
+      "spawnLegality": [
+        {
+          "p": [
+            -4.5,
+            3.8
+          ],
+          "legal": true
+        },
+        {
+          "p": [
+            4.65,
+            -1.9
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 9461,
+      "targets": 11,
+      "reachableTargets": 11,
+      "minEligibleSamples": 479,
+      "approaches": [
+        {
+          "name": "Radio terminal",
+          "distance": 0.05,
+          "eligiblePositions": 1856
+        },
+        {
+          "name": "Control desk",
+          "distance": 0.05,
+          "eligiblePositions": 1450
+        },
+        {
+          "name": "Climb the stairs",
+          "distance": 1.4,
+          "eligiblePositions": 479
+        },
+        {
+          "name": "Leave the station",
+          "distance": 0,
+          "eligiblePositions": 849
+        },
+        {
+          "name": "Turn over the photo",
+          "distance": 0.045,
+          "eligiblePositions": 1656
+        },
+        {
+          "name": "WNCORE terminal",
+          "distance": 0.071,
+          "eligiblePositions": 844
+        },
+        {
+          "name": "Forum and archive monitor",
+          "distance": 0.071,
+          "eligiblePositions": 1167
+        },
+        {
+          "name": "Read the unfinished transmission",
+          "distance": 0.071,
+          "eligiblePositions": 1320
+        },
+        {
+          "name": "water bottle",
+          "distance": 0.15,
+          "eligiblePositions": 1005
+        },
+        {
+          "name": "instant noodles",
+          "distance": 0.25,
+          "eligiblePositions": 2026
+        },
+        {
+          "name": "soda can",
+          "distance": 0,
+          "eligiblePositions": 2127
+        }
+      ]
+    },
+    {
+      "id": "relay1",
+      "spawnLegality": [
+        {
+          "p": [
+            1.7,
+            3
+          ],
+          "legal": true
+        },
+        {
+          "p": [
+            4.65,
+            -1.9
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 7903,
+      "targets": 9,
+      "reachableTargets": 9,
+      "minEligibleSamples": 422,
+      "approaches": [
+        {
+          "name": "Server racks",
+          "distance": 0.602,
+          "eligiblePositions": 996
+        },
+        {
+          "name": "Climb the stairs",
+          "distance": 1.4,
+          "eligiblePositions": 422
+        },
+        {
+          "name": "Go downstairs",
+          "distance": 0.602,
+          "eligiblePositions": 985
+        },
+        {
+          "name": "Inspect the headset",
+          "distance": 0.041,
+          "eligiblePositions": 1049
+        },
+        {
+          "name": "Relay racks",
+          "distance": 0,
+          "eligiblePositions": 1969
+        },
+        {
+          "name": "Check the sign-in history",
+          "distance": 0.071,
+          "eligiblePositions": 2000
+        },
+        {
+          "name": "energy drink",
+          "distance": 0.25,
+          "eligiblePositions": 1124
+        },
+        {
+          "name": "tinned food",
+          "distance": 0,
+          "eligiblePositions": 1999
+        },
+        {
+          "name": "snack bar",
+          "distance": 0,
+          "eligiblePositions": 1309
+        }
+      ]
+    },
+    {
+      "id": "relay2",
+      "spawnLegality": [
+        {
+          "p": [
+            1.7,
+            3
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 9475,
+      "targets": 9,
+      "reachableTargets": 9,
+      "minEligibleSamples": 1289,
+      "approaches": [
+        {
+          "name": "Briefing table",
+          "distance": 0.15,
+          "eligiblePositions": 1419
+        },
+        {
+          "name": "Go downstairs",
+          "distance": 0.602,
+          "eligiblePositions": 1341
+        },
+        {
+          "name": "Read the shift log",
+          "distance": 0.05,
+          "eligiblePositions": 1538
+        },
+        {
+          "name": "Unfold the military survey",
+          "distance": 0.05,
+          "eligiblePositions": 1479
+        },
+        {
+          "name": "Station map",
+          "distance": 0.071,
+          "eligiblePositions": 1289
+        },
+        {
+          "name": "packaged sandwich",
+          "distance": 0.25,
+          "eligiblePositions": 1460
+        },
+        {
+          "name": "juice carton",
+          "distance": 0.25,
+          "eligiblePositions": 1480
+        },
+        {
+          "name": "milk carton",
+          "distance": 0.057,
+          "eligiblePositions": 1567
+        },
+        {
+          "name": "chips packet",
+          "distance": 0,
+          "eligiblePositions": 2103
+        }
+      ]
+    },
+    {
+      "id": "cottage",
+      "spawnLegality": [
+        {
+          "p": [
+            -5.9,
+            2.1
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 7477,
+      "targets": 9,
+      "reachableTargets": 9,
+      "minEligibleSamples": 675,
+      "approaches": [
+        {
+          "name": "Kitchen table",
+          "distance": 1.87,
+          "eligiblePositions": 982
+        },
+        {
+          "name": "Opened cat food",
+          "distance": 0.042,
+          "eligiblePositions": 1409
+        },
+        {
+          "name": "Stove",
+          "distance": 0.55,
+          "eligiblePositions": 1116
+        },
+        {
+          "name": "Wardrobe",
+          "distance": 0.255,
+          "eligiblePositions": 1263
+        },
+        {
+          "name": "Shelf radio",
+          "distance": 0,
+          "eligiblePositions": 1112
+        },
+        {
+          "name": "Bed",
+          "distance": 0.168,
+          "eligiblePositions": 675
+        },
+        {
+          "name": "Open book",
+          "distance": 0.158,
+          "eligiblePositions": 718
+        },
+        {
+          "name": "Armchair",
+          "distance": 0.78,
+          "eligiblePositions": 1131
+        },
+        {
+          "name": "exit",
+          "distance": 0,
+          "eligiblePositions": 1073
+        }
+      ]
+    },
+    {
+      "id": "rain_cabin",
+      "spawnLegality": [
+        {
+          "p": [
+            1.25,
+            1.32
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 1949,
+      "targets": 5,
+      "reachableTargets": 5,
+      "minEligibleSamples": 1004,
+      "approaches": [
+        {
+          "name": "Rest on the dry bunk",
+          "distance": 0.321,
+          "eligiblePositions": 1368
+        },
+        {
+          "name": "Shelter logbook",
+          "distance": 0.02,
+          "eligiblePositions": 1755
+        },
+        {
+          "name": "Tinned food",
+          "distance": 0.23,
+          "eligiblePositions": 1004
+        },
+        {
+          "name": "Water bottle",
+          "distance": 0.16,
+          "eligiblePositions": 1033
+        },
+        {
+          "name": "exit",
+          "distance": 0.05,
+          "eligiblePositions": 1010
+        }
+      ]
+    },
+    {
+      "id": "booth",
+      "spawnLegality": [
+        {
+          "p": [
+            2.77,
+            -2.75
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 8700,
+      "targets": 6,
+      "reachableTargets": 6,
+      "minEligibleSamples": 959,
+      "approaches": [
+        {
+          "name": "Guard desk",
+          "distance": 0.751,
+          "eligiblePositions": 1043
+        },
+        {
+          "name": "Barrier control",
+          "distance": 0.5,
+          "eligiblePositions": 1499
+        },
+        {
+          "name": "Key cabinet",
+          "distance": 0.253,
+          "eligiblePositions": 959
+        },
+        {
+          "name": "Electric heater",
+          "distance": 0.453,
+          "eligiblePositions": 1270
+        },
+        {
+          "name": "Field telephone",
+          "distance": 0.344,
+          "eligiblePositions": 1659
+        },
+        {
+          "name": "exit",
+          "distance": 0.058,
+          "eligiblePositions": 2169
+        }
+      ]
+    },
+    {
+      "id": "wtower",
+      "spawnLegality": [
+        {
+          "p": [
+            -2.5,
+            -2.3
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 7264,
+      "targets": 6,
+      "reachableTargets": 6,
+      "minEligibleSamples": 1275,
+      "approaches": [
+        {
+          "name": "Pump station",
+          "distance": 0.622,
+          "eligiblePositions": 1305
+        },
+        {
+          "name": "Vertical ladder",
+          "distance": 0.45,
+          "eligiblePositions": 1753
+        },
+        {
+          "name": "Bucket and mop",
+          "distance": 0.61,
+          "eligiblePositions": 1275
+        },
+        {
+          "name": "Tank hatch",
+          "distance": 0.05,
+          "eligiblePositions": 1826
+        },
+        {
+          "name": "Electrical panel",
+          "distance": 0.05,
+          "eligiblePositions": 1905
+        },
+        {
+          "name": "exit",
+          "distance": 0.058,
+          "eligiblePositions": 1764
+        }
+      ]
+    },
+    {
+      "id": "shed",
+      "spawnLegality": [
+        {
+          "p": [
+            -2.04,
+            -2.15
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 5106,
+      "targets": 9,
+      "reachableTargets": 9,
+      "minEligibleSamples": 697,
+      "approaches": [
+        {
+          "name": "Diesel generator",
+          "distance": 0.641,
+          "eligiblePositions": 697
+        },
+        {
+          "name": "Workbench",
+          "distance": 0.14,
+          "eligiblePositions": 1537
+        },
+        {
+          "name": "Jerry cans",
+          "distance": 0.158,
+          "eligiblePositions": 1114
+        },
+        {
+          "name": "Charger box",
+          "distance": 0.492,
+          "eligiblePositions": 1325
+        },
+        {
+          "name": "Tool board",
+          "distance": 0.045,
+          "eligiblePositions": 966
+        },
+        {
+          "name": "Climbing rope",
+          "distance": 0.05,
+          "eligiblePositions": 1248
+        },
+        {
+          "name": "Iron crowbar",
+          "distance": 0,
+          "eligiblePositions": 1950
+        },
+        {
+          "name": "Nailed supply crate",
+          "distance": 1.4,
+          "eligiblePositions": 816
+        },
+        {
+          "name": "exit",
+          "distance": 0.05,
+          "eligiblePositions": 1374
+        }
+      ]
+    },
+    {
+      "id": "depot",
+      "spawnLegality": [
+        {
+          "p": [
+            0,
+            -2.7
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 9999,
+      "targets": 9,
+      "reachableTargets": 9,
+      "minEligibleSamples": 755,
+      "approaches": [
+        {
+          "name": "Relay parts",
+          "distance": 0.591,
+          "eligiblePositions": 1481
+        },
+        {
+          "name": "Cold locker",
+          "distance": 0.621,
+          "eligiblePositions": 755
+        },
+        {
+          "name": "Operators’ ration stock",
+          "distance": 0.02,
+          "eligiblePositions": 929
+        },
+        {
+          "name": "Tyre rack",
+          "distance": 0.255,
+          "eligiblePositions": 1275
+        },
+        {
+          "name": "Tool chest",
+          "distance": 0.55,
+          "eligiblePositions": 1340
+        },
+        {
+          "name": "Engine on stand",
+          "distance": 0.78,
+          "eligiblePositions": 956
+        },
+        {
+          "name": "Engine hoist",
+          "distance": 0.611,
+          "eligiblePositions": 1593
+        },
+        {
+          "name": "Jammed depot crate",
+          "distance": 1.3,
+          "eligiblePositions": 1109
+        },
+        {
+          "name": "exit",
+          "distance": 0.01,
+          "eligiblePositions": 2014
+        }
+      ]
+    },
+    {
+      "id": "wtch",
+      "spawnLegality": [
+        {
+          "p": [
+            1.6,
+            -1.6
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 8969,
+      "targets": 7,
+      "reachableTargets": 7,
+      "minEligibleSamples": 1614,
+      "approaches": [
+        {
+          "name": "Searchlight",
+          "distance": 0.6,
+          "eligiblePositions": 1694
+        },
+        {
+          "name": "Watcher's stool",
+          "distance": 0.61,
+          "eligiblePositions": 1614
+        },
+        {
+          "name": "Binoculars",
+          "distance": 1,
+          "eligiblePositions": 1640
+        },
+        {
+          "name": "Pinned map",
+          "distance": 0.014,
+          "eligiblePositions": 1728
+        },
+        {
+          "name": "Alarm bell",
+          "distance": 0.01,
+          "eligiblePositions": 2125
+        },
+        {
+          "name": "Logbook shelf",
+          "distance": 0.014,
+          "eligiblePositions": 2014
+        },
+        {
+          "name": "exit",
+          "distance": 0.057,
+          "eligiblePositions": 2673
+        }
+      ]
+    },
+    {
+      "id": "ruin",
+      "spawnLegality": [
+        {
+          "p": [
+            3,
+            -3.3
+          ],
+          "legal": true
+        }
+      ],
+      "reachableSamples": 8153,
+      "targets": 6,
+      "reachableTargets": 6,
+      "minEligibleSamples": 751,
+      "approaches": [
+        {
+          "name": "Overturned desk",
+          "distance": 0.64,
+          "eligiblePositions": 909
+        },
+        {
+          "name": "Bed frame",
+          "distance": 0.61,
+          "eligiblePositions": 1216
+        },
+        {
+          "name": "Dead stump",
+          "distance": 0.661,
+          "eligiblePositions": 1497
+        },
+        {
+          "name": "Rubble",
+          "distance": 0.661,
+          "eligiblePositions": 1315
+        },
+        {
+          "name": "Cracked sink",
+          "distance": 1.25,
+          "eligiblePositions": 751
+        },
+        {
+          "name": "exit",
+          "distance": 0.042,
+          "eligiblePositions": 2196
+        }
+      ]
+    }
+  ]
+}

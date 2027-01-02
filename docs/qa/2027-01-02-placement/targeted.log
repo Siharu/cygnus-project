@@ -1,0 +1,63 @@
+✔ city lots never interpenetrate, seed 387607 (241.950663ms)
+✔ city lots never interpenetrate, seed 5 (179.861514ms)
+✔ city lots never interpenetrate, seed 6 (268.688438ms)
+✔ city lots never interpenetrate, seed 7 (174.856242ms)
+✔ city lots never interpenetrate, seed 123 (115.619813ms)
+✔ factory footprint matches modular types, including mirrored lots (1.070634ms)
+✔ physical contact is strongest beneath prop and fades into bare world, not camera space (12.479317ms)
+✔ natural rock burial is bounded and leaves x/z untouched; architecture and authored offsets unchanged (2.35125ms)
+✔ shared receiver auto inherits grounding from unlisted map and immutable batch anchors (8.359317ms)
+✔ grounding clamps GPU budget and uses scene inverse depth, with no sky fallback (34.163332ms)
+✔ shared wet materials respond differently, sheltered and dry unaffected (0.727141ms)
+✔ six authored building families share no more than 96 opaque palette colors; all alpha masks remain binary (380.984148ms)
+✔ nearest atlas has exact source pixels, preserving pixel-centred coordinates and extruded 3px padding (324.377084ms)
+✔ 20 real mesh families have finite vertices, normals, cropped atlas UVs and modest geometry (169.607662ms)
+✔ real shell render receives existing shared depth and source uniforms and fallback remains available (53.792402ms)
+✔ harbour plan connects six dry approaches and three story nodes without weakening map 13 gate (1120.415081ms)
+✔ city_shop reviewer wall/furniture wedge stays legal at 20/30/60 fps (87.74448ms)
+✔ city_flat reviewer wall/furniture wedge stays legal at 20/30/60 fps (18.853227ms)
+✔ city_office reviewer wall/furniture wedge stays legal at 20/30/60 fps (11.681023ms)
+✔ native painted cottage table and two chair ground contacts are covered (2.177095ms)
+✔ developer indoors reports real misplaced furniture and excludes intentionally stacked stock (19.545734ms)
+✔ every five-view fixture and vessel UV rectangle has a non-overlapping atlas allocation (14.081636ms)
+✔ both actual ship meshes use a single additional painted static batch and real 3D coordinates (862.988009ms)
+✔ bulkhead cutaway only cuts camera-side walls; rotations update occlusion and full view remains available (289.052323ms)
+✔ new maritime atlas includes 28 complete five-face families without overlapping allocations (23.700939ms)
+✔ each designed room principal fixture fits the footprint without intersecting another fixture or bulkhead (12.657487ms)
+✔ bridge has real transparent panes, all fitted deck batches have finite geometry, engine and catwalk retain level structure (1391.83116ms)
+✔ shaped props have native atlas crops and nondegenerate real multi-level geometry (232.64514ms)
+✔ mess has real open under-table volume, while tabletop and raised cup are hit by raycasts (131.842466ms)
+✔ shaped equipment retains declared collision footprints at each deck fixture (1109.909155ms)
+✔ machinery conduits, valves and louvers protrude on both faces and preserve cutaway binding (398.836548ms)
+✔ Route, journal, combat, restore 12 (2515.51506ms)
+✔ Route, journal, combat, restore 13 (1869.254814ms)
+✔ City report unlock and return routes (9.721642ms)
+✔ Warning bands, roll, grab, escape, defeat (8.39377ms)
+✔ Sky returns and reset (7.275387ms)
+✔ Creature effects honor mute and stop (8.179489ms)
+✔ Mix pauses on map exit and does not restart the bed every frame (4.035989ms)
+✔ Isometric view, movement and B8 cells agree in every direction (1.836539ms)
+✔ Chapter 1 gate holds for both receiver orders, stale flags, rolls and arena saves (1302.797188ms)
+✔ Water uses the local shoreline, actual precipitation and wind independently of camera (1472.45819ms)
+✔ World light, moon phase, storm, lamp controls and shadow settings (14.21884ms)
+✔ Tree and building reflections stay anchored while shadows change direction (1.699976ms)
+✔ Lamp halos and both shore shaders share one clock across map changes (1327.449005ms)
+✔ Map 10 expands asymmetrically while preserving original entrances and five buildings (5.078881ms)
+✔ Expanded terrain mask, translated vertices, and shadow regions cover entire playable extent (14296.936524ms)
+✔ Terrain builds grounded collidable trees in all new districts without approach or footprint overlap (88.870035ms)
+ℹ 440 solid tree trunks; 1893 native foliage/rock sprites
+✔ Real terrain solids plus all district prop footprints leave every approach and orchard trail reachable (1005.243931ms)
+ℹ 533 exterior solids; 138243/150025 grid nodes connected; 45 named targets
+✔ The lower rose meadow occupies one gently sloped grounded bowl, with no foundations affected (73.20229ms)
+✔ Non-playable meadow apron has rising rolling flower hills without altering village ground or collision (5.874329ms)
+✔ Dense low flowers, natural shoulders and flowerbeds are batched and grounded, with an inert blight hook (136.210217ms)
+ℹ {"blooms":1605,"counts":[104,397,199,409,91,162,56,126,61],"distant":2545,"recovery":753}
+ℹ 1605 low flower clusters (104/397/199/409/91/162/56/126/61 blue/yellow/pink/white/red), 18 fringe roses, 2545 distant tufts, 1096 lane shoulders, 126 bed plants; 25909 low cards in 31 draw batches
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21560.803248

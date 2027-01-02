@@ -1,0 +1,320 @@
+Meadow lone scenery trees 16 within playable bounds [
+  {
+    x: -18.815557920373976,
+    z: -41.47209211997688,
+    h: 9.45096317329444,
+    k: 3
+  },
+  {
+    x: 11.968306103721261,
+    z: 14.490452832076699,
+    h: 10.092997290194035,
+    k: 1
+  },
+  {
+    x: 22.44333997834474,
+    z: -5.234819993376732,
+    h: 14.883615339640528,
+    k: 1
+  },
+  {
+    x: -16.69659500475973,
+    z: -3.799309370107949,
+    h: 10.389271178282797,
+    k: 0
+  },
+  {
+    x: 25.967482185922563,
+    z: -36.01816855883226,
+    h: 13.742342948913574,
+    k: 0
+  },
+  {
+    x: -25.45008027367294,
+    z: 11.330881665460765,
+    h: 13.981563057750463,
+    k: 2
+  },
+  {
+    x: 13.75534953083843,
+    z: 8.785816821735352,
+    h: 10.061194793321192,
+    k: 0
+  },
+  {
+    x: 13.82138547487557,
+    z: -57.56684441398829,
+    h: 11.996371116489172,
+    k: 2
+  },
+  {
+    x: -21.609968126751482,
+    z: -78.30391718586907,
+    h: 13.55575372511521,
+    k: 1
+  },
+  {
+    x: -11.692918113432825,
+    z: 6.348665514495224,
+    h: 13.407026903238147,
+    k: 2
+  }
+]
+Meadow all tree centers within walkable bounds 10
+RainRoad pole offsets (inside WALK 5.6) [
+  {
+    z: 20,
+    x: 4000.1432801038936,
+    after: 4000.1432801038936,
+    centerUnblocked: true
+  },
+  {
+    z: 1,
+    x: 4001.685275540591,
+    after: 4001.685275540591,
+    centerUnblocked: true
+  },
+  {
+    z: -18,
+    x: 3989.8116246087507,
+    after: 3989.8116246087507,
+    centerUnblocked: true
+  },
+  {
+    z: -37,
+    x: 3983.442017086658,
+    after: 3983.442017086658,
+    centerUnblocked: true
+  },
+  {
+    z: -56,
+    x: 3992.2207271058273,
+    after: 3992.2207271058273,
+    centerUnblocked: true
+  },
+  {
+    z: -75,
+    x: 3994.1969659896727,
+    after: 3994.1969659896727,
+    centerUnblocked: true
+  },
+  {
+    z: -94,
+    x: 4002.4261116494713,
+    after: 4002.4261116494713,
+    centerUnblocked: true
+  }
+]
+RainRoad lamp center { x: 4001.714844938575, z: 4012 } { x: 4001.714844938575, z: 4012 }
+cabin approach clamp [
+  {
+    z: 3968.75,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3969,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3969.25,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3969.5,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3969.75,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3970,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3970.25,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3970.5,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3970.75,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3971,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  },
+  {
+    z: 3971.25,
+    rawX: 3983.4306687884978,
+    after: 3983.4306687884978,
+    dz: 0
+  }
+]
+cabin road center/deck height discontinuity near end [
+  {
+    z: -31.25,
+    roadY: 7.477216950657325,
+    deckY: 7.2407404544441505,
+    delta: -0.23647649621317424,
+    walkEndOffset: -4.666794478832344
+  },
+  {
+    z: -30,
+    roadY: 7.220740454444151,
+    deckY: 7.2407404544441505,
+    delta: 0.019999999999999574,
+    walkEndOffset: -4.849999999999909
+  },
+  {
+    z: -28.75,
+    roadY: 6.967026053409843,
+    deckY: 7.2407404544441505,
+    delta: 0.2737144010343071,
+    walkEndOffset: -5.145340597606264
+  }
+]
+Silvan trail luminaire centers 27 water centers [] walkable 27
+Silvan bridge deck vs actor [
+  {
+    bridge: -55,
+    deckTop: 0.37,
+    actorElev: 0.3,
+    firstPlankMin: -5.422892490487118,
+    lastPlankMax: 5.577107509512883,
+    nominalHalf: 5.402892490487118,
+    railX: 1.5,
+    legalCenter: 1.499
+  },
+  {
+    bridge: 6,
+    deckTop: 0.37,
+    actorElev: 0.3,
+    firstPlankMin: -6.964011808614417,
+    lastPlankMax: 7.115988191385586,
+    nominalHalf: 6.944011808614418,
+    railX: 1.5,
+    legalCenter: 1.499
+  },
+  {
+    bridge: 73,
+    deckTop: 0.37,
+    actorElev: 0.3,
+    firstPlankMin: -4.866009189474537,
+    lastPlankMax: 4.813990810525462,
+    nominalHalf: 4.846009189474538,
+    railX: 1.5,
+    legalCenter: 1.499
+  }
+]
+Wetland explicit tree center shoreline signed afstand [
+  {
+    z: -146,
+    x: -23.243838927265678,
+    shore: 25.741635391441793,
+    y: 0.03105344287138604,
+    waterY: -0.12
+  },
+  {
+    z: -164,
+    x: -26.36653493929449,
+    shore: 28.489196590627962,
+    y: 0.11063191713875672,
+    waterY: -0.12
+  },
+  {
+    z: -186,
+    x: -18.600660569476407,
+    shore: 24.759774700640854,
+    y: -0.043822412305888264,
+    waterY: -0.12
+  },
+  {
+    z: -205,
+    x: -12.200763514179247,
+    shore: 22.147877754432344,
+    y: 0.34435624133479525,
+    waterY: -0.12
+  },
+  {
+    z: -232,
+    x: 11.53202415526846,
+    shore: 2.7679442283696307,
+    y: 0.11856160223088716,
+    waterY: -0.12
+  },
+  {
+    z: -249,
+    x: -17.95429785828385,
+    shore: 31.74049662553428,
+    y: 0.06443586782752374,
+    waterY: -0.12
+  },
+  {
+    z: -266,
+    x: -31.950894601479817,
+    shore: 40.15587116417744,
+    y: -0.03235239321804026,
+    waterY: -0.12
+  }
+]
+Embankment understory 2543 wet centers 0 centers within WALK 0
+Embankment gate foot overlap playable width 0.22500000000000053 player radius .38
+Flood gauge center -3.1689323517799246 WALK4.4
+Cave interact spawn/approaches [
+  { id: 'shelf', stand: true, route: true, y: -0.047036507583682566 },
+  { id: 'ink', stand: true, route: true, y: -0.06707955581070188 },
+  { id: 'coral', stand: true, route: true, y: -0.04606082712198821 },
+  { id: 'cups', stand: true, route: true, y: -0.043425294835830054 },
+  { id: 'veil', stand: true, route: true, y: -0.05170088463560654 },
+  { id: 'tower', stand: true, route: true, y: -0.10656824010165414 },
+  {
+    id: 'spire-north',
+    stand: true,
+    route: true,
+    y: -0.039606809400591275
+  },
+  {
+    id: 'spire-south',
+    stand: true,
+    route: true,
+    y: 0.09296332578372526
+  },
+  { id: 'satellites', stand: true, route: true, y: 0.2239347752006484 }
+] [
+  { id: 'seep-flow', stand: true, route: true },
+  { id: 'root-network', stand: true, route: true },
+  { id: 'living-light', stand: true, route: true },
+  { id: 'far-seep', stand: true, route: true }
+]
+cave continuous floor vs .5m grid diagonal midpoint max |delta| 0.29335143902009736 [ 95.75, 8.75, -0.24722044893472273, 0.046130990085374635 ]
+Cave WALKABLE midpoint samples 14802 >5cm 136 >10cm 19 max 0.29335143902009736 {
+  mx: 95.75,
+  mz: 8.75,
+  h: -0.24722044893472273,
+  mesh: 0.046130990085374635
+}
+WetRoad crest max ground 13.426534721244492 lamp Y2 burial 11.426534721244492 dike roadY 3.4

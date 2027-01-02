@@ -27,7 +27,7 @@ The active engine is the locally vendored Three.js r187 (WebGL2); the Godot expe
 
 ## January 2 regression follow-up
 
-[Integrated regression review](docs/REGRESSION_REVIEW_2027-01-02.md) — the three replay attempts and source specialist results, including concrete ship collision and Low Water enemy world-collision defects. [Working 2.0](docs/working%202.0.md) is the implementation queue with exact file ownership, including companion defects. This is current QA scope; do not confuse with prior staged screenshot acceptance.
+[Integrated regression review](docs/REGRESSION_REVIEW_2027-01-02.md) — the three replay attempts and source specialist results, including concrete ship collision and Low Water enemy world-collision defects. [Working 2.0](docs/working%202.0.md) is the implementation queue with exact file ownership, including companion defects. [Whole-world placement follow-up](docs/WORLD_PLACEMENT_AUDIT_2027-01-02.md) adds source-measured lamp, terrain, rail/ship, window, root and prop geometry defects. This is current QA scope; do not confuse with prior staged screenshot acceptance.
 
 ## Where to continue safely
 

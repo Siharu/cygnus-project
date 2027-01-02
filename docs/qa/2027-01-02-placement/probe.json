@@ -1,0 +1,599 @@
+{
+  "rows": [
+    {
+      "map": 12,
+      "x": 2.8,
+      "z": 43,
+      "head": [
+        2.07,
+        43.73
+      ],
+      "target": [
+        0,
+        43
+      ],
+      "targetD": 2.8,
+      "facingDot": 0.707,
+      "footEdge": -1.35,
+      "headEdge": -1.849,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        6.03,
+        47.69
+      ],
+      "reflectionPeakEdge": 2.296,
+      "reflectionPeakAboveWater": true
+    },
+    {
+      "map": 12,
+      "x": -3.1,
+      "z": 34,
+      "head": [
+        -3.83,
+        34.73
+      ],
+      "target": [
+        -0.849,
+        32.03
+      ],
+      "targetD": 2.991,
+      "facingDot": -0.998,
+      "footEdge": -5.166,
+      "headEdge": -6.508,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        0.13,
+        38.69
+      ],
+      "reflectionPeakEdge": -3.696,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 12,
+      "x": 11,
+      "z": 30,
+      "head": [
+        10.27,
+        30.73
+      ],
+      "target": [
+        10,
+        28
+      ],
+      "targetD": 2.236,
+      "facingDot": -0.316,
+      "footEdge": -1.672,
+      "headEdge": -1.195,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        14.23,
+        34.69
+      ],
+      "reflectionPeakEdge": 3.606,
+      "reflectionPeakAboveWater": true
+    },
+    {
+      "map": 12,
+      "x": 29,
+      "z": 34,
+      "head": [
+        28.27,
+        34.73
+      ],
+      "target": [
+        29,
+        32
+      ],
+      "targetD": 2,
+      "facingDot": -0.707,
+      "footEdge": -3.613,
+      "headEdge": -2.89,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        32.23,
+        38.69
+      ],
+      "reflectionPeakEdge": 0.308,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 12,
+      "x": -16,
+      "z": 22,
+      "head": [
+        -16.73,
+        22.73
+      ],
+      "target": [
+        -14.2,
+        19.6
+      ],
+      "targetD": 3,
+      "facingDot": -0.99,
+      "footEdge": -0.478,
+      "headEdge": 0.435,
+      "headAboveWater": true,
+      "reflectionPeak": [
+        -12.77,
+        26.69
+      ],
+      "reflectionPeakEdge": 0.943,
+      "reflectionPeakAboveWater": true
+    },
+    {
+      "map": 12,
+      "x": -18.25,
+      "z": -12,
+      "head": [
+        -18.98,
+        -11.27
+      ],
+      "target": [
+        -16.291,
+        -10.955
+      ],
+      "targetD": 2.221,
+      "facingDot": -0.291,
+      "footEdge": -1.309,
+      "headEdge": -0.819,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        -15.02,
+        -7.31
+      ],
+      "reflectionPeakEdge": -1.1,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 12,
+      "x": -34,
+      "z": -29,
+      "head": [
+        -34.73,
+        -28.27
+      ],
+      "target": [
+        -32.385,
+        -30.077
+      ],
+      "targetD": 1.941,
+      "facingDot": -0.981,
+      "footEdge": -4.138,
+      "headEdge": -3.211,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        -30.77,
+        -24.31
+      ],
+      "reflectionPeakEdge": -2.036,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 12,
+      "x": 17,
+      "z": -18,
+      "head": [
+        16.27,
+        -17.27
+      ],
+      "target": [
+        17.936,
+        -19.616
+      ],
+      "targetD": 1.867,
+      "facingDot": -0.966,
+      "footEdge": -1.796,
+      "headEdge": -1.685,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        20.23,
+        -13.31
+      ],
+      "reflectionPeakEdge": -2.432,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 12,
+      "x": 2.9,
+      "z": -30,
+      "head": [
+        2.17,
+        -29.27
+      ],
+      "target": [
+        2.172,
+        -28.743
+      ],
+      "targetD": 1.453,
+      "facingDot": 0.966,
+      "footEdge": -8.762,
+      "headEdge": -8.612,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        6.13,
+        -25.31
+      ],
+      "reflectionPeakEdge": -2.806,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 12,
+      "x": 2.9,
+      "z": -45,
+      "head": [
+        2.17,
+        -44.27
+      ],
+      "target": [
+        0,
+        -45
+      ],
+      "targetD": 2.9,
+      "facingDot": 0.707,
+      "footEdge": -1.215,
+      "headEdge": -1.751,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        6.13,
+        -40.31
+      ],
+      "reflectionPeakEdge": -0.294,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 12,
+      "x": -6,
+      "z": 2,
+      "head": [
+        -6.73,
+        2.73
+      ],
+      "target": [
+        -6,
+        0
+      ],
+      "targetD": 2,
+      "facingDot": -0.707,
+      "footEdge": -1.621,
+      "headEdge": -0.889,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        -2.77,
+        6.69
+      ],
+      "reflectionPeakEdge": 3.218,
+      "reflectionPeakAboveWater": true
+    },
+    {
+      "map": 12,
+      "x": 8,
+      "z": -3,
+      "head": [
+        7.27,
+        -2.27
+      ],
+      "target": [
+        8.959,
+        -0.89
+      ],
+      "targetD": 2.317,
+      "facingDot": 0.351,
+      "footEdge": -1.282,
+      "headEdge": -1.774,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        11.23,
+        1.69
+      ],
+      "reflectionPeakEdge": -1.891,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": 3.1,
+      "z": 43,
+      "head": [
+        2.37,
+        43.73
+      ],
+      "target": [
+        0,
+        43
+      ],
+      "targetD": 3.1,
+      "facingDot": 0.707,
+      "footEdge": -6.671,
+      "headEdge": -6.979,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        6.33,
+        47.69
+      ],
+      "reflectionPeakEdge": -3.683,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": -3,
+      "z": 31,
+      "head": [
+        -3.73,
+        31.73
+      ],
+      "target": [
+        0,
+        31
+      ],
+      "targetD": 3,
+      "facingDot": -0.707,
+      "footEdge": -9.64,
+      "headEdge": -8.882,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        0.23,
+        35.69
+      ],
+      "reflectionPeakEdge": -8.186,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": -17,
+      "z": 24,
+      "head": [
+        -17.73,
+        24.73
+      ],
+      "target": [
+        -15,
+        22
+      ],
+      "targetD": 2.828,
+      "facingDot": -1,
+      "footEdge": -5.867,
+      "headEdge": -4.66,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        -13.77,
+        28.69
+      ],
+      "reflectionPeakEdge": -4.045,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": 20,
+      "z": 19,
+      "head": [
+        19.27,
+        19.73
+      ],
+      "target": [
+        20,
+        19
+      ],
+      "targetD": 0,
+      "facingDot": 0,
+      "footEdge": -11.531,
+      "headEdge": -11.187,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        23.23,
+        23.69
+      ],
+      "reflectionPeakEdge": -5.971,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": -28,
+      "z": -13,
+      "head": [
+        -28.73,
+        -12.27
+      ],
+      "target": [
+        -26.5,
+        -14.5
+      ],
+      "targetD": 2.121,
+      "facingDot": -1,
+      "footEdge": -5.694,
+      "headEdge": -4.878,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        -24.77,
+        -8.31
+      ],
+      "reflectionPeakEdge": -5.193,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": 27,
+      "z": -18,
+      "head": [
+        26.27,
+        -17.27
+      ],
+      "target": [
+        29.254,
+        -17.653
+      ],
+      "targetD": 2.281,
+      "facingDot": -0.591,
+      "footEdge": -7.075,
+      "headEdge": -7.05,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        30.23,
+        -13.31
+      ],
+      "reflectionPeakEdge": -5.513,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": -33.5,
+      "z": -25.8,
+      "head": [
+        -34.23,
+        -25.07
+      ],
+      "target": [
+        -30.899,
+        -26.089
+      ],
+      "targetD": 2.617,
+      "facingDot": -0.781,
+      "footEdge": -10.712,
+      "headEdge": -9.5,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        -30.27,
+        -21.11
+      ],
+      "reflectionPeakEdge": -10.849,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": 33,
+      "z": -26,
+      "head": [
+        32.27,
+        -25.27
+      ],
+      "target": [
+        30.595,
+        -26.37
+      ],
+      "targetD": 2.433,
+      "facingDot": 0.591,
+      "footEdge": -6.052,
+      "headEdge": -6.645,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        36.23,
+        -21.31
+      ],
+      "reflectionPeakEdge": -3.473,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": 2.6,
+      "z": 1,
+      "head": [
+        1.87,
+        1.73
+      ],
+      "target": [
+        2.054,
+        3.456
+      ],
+      "targetD": 2.516,
+      "facingDot": 0.844,
+      "footEdge": -9.091,
+      "headEdge": -9.296,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        5.83,
+        5.69
+      ],
+      "reflectionPeakEdge": -8.584,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": 3.2,
+      "z": -11.9,
+      "head": [
+        2.47,
+        -11.17
+      ],
+      "target": [
+        3.153,
+        -10.495
+      ],
+      "targetD": 1.406,
+      "facingDot": 0.73,
+      "footEdge": -5.485,
+      "headEdge": -5.377,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        6.43,
+        -7.21
+      ],
+      "reflectionPeakEdge": -6.186,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": -15,
+      "z": 7,
+      "head": [
+        -15.73,
+        7.73
+      ],
+      "target": [
+        -15,
+        10
+      ],
+      "targetD": 3,
+      "facingDot": 0.707,
+      "footEdge": -4.962,
+      "headEdge": -5.576,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        -11.77,
+        11.69
+      ],
+      "reflectionPeakEdge": -5.652,
+      "reflectionPeakAboveWater": false
+    },
+    {
+      "map": 13,
+      "x": 14,
+      "z": 8,
+      "head": [
+        13.27,
+        8.73
+      ],
+      "target": [
+        13.794,
+        4.7
+      ],
+      "targetD": 3.306,
+      "facingDot": -0.662,
+      "footEdge": -4.258,
+      "headEdge": -3.295,
+      "headAboveWater": false,
+      "reflectionPeak": [
+        17.23,
+        12.69
+      ],
+      "reflectionPeakEdge": -3.613,
+      "reflectionPeakAboveWater": false
+    }
+  ],
+  "ownBuilding": {
+    "facingAccepted": 1,
+    "runtimeCentreVisible": 0
+  },
+  "station": {
+    "du": -1.0351851851851852,
+    "dv": 3.3444444444444446,
+    "light": [
+      -0.7318759259259259,
+      3.4,
+      0.7318759259259259
+    ],
+    "halo": [
+      -1.9241451104672178,
+      2.903932534748505,
+      -0.46017218201062454
+    ],
+    "worldOffset": 1.7574320556206176
+  }
+}

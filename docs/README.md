@@ -8,6 +8,7 @@ The current experimental baseline is summarized in [PROGRESS_STATUS](../PROGRESS
 - [Chapter 1 fix ledger](CHAPTER1_PLAYTEST_FIX_LEDGER.md), [quest recovery](CHAPTER1_QUEST_RECOVERY.md), [reported issues](CHAPTER1_REPORTED_ISSUES_RECHECK.md), [acceptance review](CHAPTER1_ACCEPTANCE_REVIEW.md), [third-round review evidence](DOT_CHAPTER1_ROUND3_FINAL.md). Additional checkpoint-specific reports remain beside these.
 
 ## World / areas / assets
+- [Whole-world placement and orientation audit](WORLD_PLACEMENT_AUDIT_2027-01-02.md) — lamp roots, all active region/source coverage, fixtures and collision.
 - [Map integration handoff](REGION_INTEGRATION_HANDOFF.md), [new map conventions](NEW_MAP.md), [location library](LOCATION_LIBRARY.md), [village collision review](VILLAGE_COLLISION_AND_QA_REPORT.md), [Low Water architecture/enemy pixels](LOW_WATER_PIXEL_INTEGRATION.md).
 - [Ship decks](SHIP_DECK_EXPANSION.md), [five-view ship art](SHIP_FIVE_VIEW_REVIEW.md), [offshore merge](CODEX_OFFSHORE_MERGE.md), [expanded island](CRYSTAL_ISLAND_EXPANSION.md), [Lantern Reef](LANTERN_REEF_NATIVE.md), [Meadow foundation](CODEX_MEADOW_FOUNDATION_INTEGRATION.md).
 - [Asset placement handoff](PAINTED_BUILDING_ASSET_HANDOFF.md), [approved asset integration QA](DOT_APPROVED_ASSET_INTEGRATION_QA.md), [Drifter B8](DOT_DRIFTER_B8_INTEGRATION.md), [wardrobe](DRIFTER_WARDROBE.md), [signature and review repairs](DOT_SIGNATURE_DRIFTER_AND_REVIEW_REPAIRS.md).

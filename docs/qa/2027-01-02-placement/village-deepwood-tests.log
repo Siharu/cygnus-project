@@ -1,0 +1,60 @@
+✔ all landmarks are in the reachable connected trail network, safely away from the water (10.684746ms)
+✔ each side path can route back to the hidden entry using actual junction coordinates (40.638739ms)
+✔ ridge slopes are walkable and the stone basin falls away beyond the walk boundary (13.936045ms)
+✔ lake has a carved bank below the real waterline outside the trail (0.238686ms)
+✔ map eight descriptor, world save and chart coordinates are coherent (0.992395ms)
+✔ Drifter does not spoil the missing operators, city or Husk observation before the city is visited (6.85194ms)
+✔ Deepwood appends only newly earned clauses, never repeats vista or vacation (0.658841ms)
+✔ wild fruit is distributed in natural trail-side habitats with clear interaction reach (10.24439ms)
+✔ placement searches around existing tree and rock footprints even with dense wood (18.320023ms)
+✔ fruit defs are independent food items with native icons and silent species-specific regrowth (8.703793ms)
+✔ each apple retains one interaction site/crown record and uses four different integrated scaffold-fed fruit parts (22.373013ms)
+✔ wild apple has a four-cell ripe/bare native atlas with isolated UV rectangles and sparse fruit (23.403385ms)
+✔ former paired tree lines become independently offset seed colonies (89.456476ms)
+✔ placement remains deterministic and route-safe across seeds with mixed age forest and rock barriers (1925.864309ms)
+✔ arena geometry guarantees a dry unobstructed combat disk (41.586909ms)
+✔ two anchors sit inside boss reach and cannot obstruct walking (1.318302ms)
+✔ retreat and approach are continuously traversable without teleporting (1.43536ms)
+✔ out-of-bounds positions clamp to a reachable finite area (22.95123ms)
+✔ each pool bed is recessed beneath the water plane and outside fight floor (0.618309ms)
+✔ rear pool emergence and recovery bank share actual scene layout without wet combat floor (1.458205ms)
+✔ build API uses actual Three geometry and survives state/visibility transitions (2259.114564ms)
+✔ floor contact uses bounded physical footprint shading without darkening the combat clearing (0.375344ms)
+✔ arena resources are disposed once and low tier never captures a mirror (2688.604817ms)
+✔ final phase witnesses stay in world space beyond combat and vanish on reset (2139.385159ms)
+✔ native woodland atlas transitions toward grass, shore, and a worn approach without a paved grid (11.399275ms)
+✔ Map 10 expands asymmetrically while preserving original entrances and five buildings (3.769755ms)
+✔ Expanded terrain mask, translated vertices, and shadow regions cover entire playable extent (7362.301603ms)
+✔ Terrain builds grounded collidable trees in all new districts without approach or footprint overlap (49.151356ms)
+ℹ 440 solid tree trunks; 1893 native foliage/rock sprites
+✔ Real terrain solids plus all district prop footprints leave every approach and orchard trail reachable (517.231107ms)
+ℹ 533 exterior solids; 138243/150025 grid nodes connected; 45 named targets
+✔ The lower rose meadow occupies one gently sloped grounded bowl, with no foundations affected (36.12335ms)
+✔ Non-playable meadow apron has rising rolling flower hills without altering village ground or collision (6.940113ms)
+✔ Dense low flowers, natural shoulders and flowerbeds are batched and grounded, with an inert blight hook (70.881841ms)
+ℹ {"blooms":1605,"counts":[104,397,199,409,91,162,56,126,61],"distant":2545,"recovery":753}
+ℹ 1605 low flower clusters (104/397/199/409/91/162/56/126/61 blue/yellow/pink/white/red), 18 fringe roses, 2545 distant tufts, 1096 lane shoulders, 126 bed plants; 25909 low cards in 31 draw batches
+✔ flower vista is entered only deep into meadow; hysteresis prevents flip at edge; native sunrise is in view (1.89863ms)
+✔ battle director holds isometric framing; reveal and recovery retain scenic framing (0.462337ms)
+✔ Three native non-playable rugged ridge meshes with direct terrain continuity and sunrise saddle (403.62311ms)
+✔ Native daylight, wind-driven atmosphere, rain, black rain, shared fog and lightning update all ridge materials (270.731864ms)
+✔ Geometric ridge height atlas encodes combined occluders and supports shared sunlight visibility (324.900898ms)
+✔ Low mountain toes share the native apron atlas and live lighting/fog while retaining local physical relief (194.789319ms)
+✔ Native woodland uses a deterministic altitude/steepness treeline and actual triangle grounding outside the meadow (707.653656ms)
+✔ Native artwork is depth-tested/batched in seven or fewer world-anchored instance meshes with forest shadow mask (1101.228373ms)
+✔ all six approved archetypes have native-resolution fitted wall, ridge and fascia assets (27.476754ms)
+✔ fitted real geometry keeps low obstacles inside the authoritative footprint and actual roof normals (32.628292ms)
+✔ native map placement uses dimensions, rotation, nearest materials, static silhouette and oriented rain shelter (45.441824ms)
+✔ all Cropped V2 UV textures are packaged with verified checksums (43.373539ms)
+✔ runtime prop atlas is valid and loaded once instead of per texture (5.526517ms)
+✔ all eight bodies are grounded and fit exact rotated collision bounds (167.679019ms)
+✔ layout-provided prop dimensions are honored at arbitrary scale (8.058347ms)
+✔ trough has a recessed interior and bench remains open below seating (5.780568ms)
+ℹ tests 48
+ℹ suites 0
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23998.433496

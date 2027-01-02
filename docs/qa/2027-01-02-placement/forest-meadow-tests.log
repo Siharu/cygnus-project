@@ -1,0 +1,44 @@
+✔ living grove blankets all quadrants, dense under old canopy and varied along the root network (157.547348ms)
+✔ grove preserves pool boundaries, rock collisions, inspection approaches and existing walk-out path (616.772074ms)
+✔ grove geometry has dimensional gills, petals, rooted stems, moss and texel skin in a bounded seven draws (1408.370059ms)
+✔ gill and petal radiance breathes in phase bands following the mature fungus, with reduced motion steady (563.244074ms)
+✔ the cave floor has one connected grid and includes a separate return loop (31.948662ms)
+✔ entry, inspection positions and distinct chambers have safe routes to the ladder (455.439746ms)
+✔ substepped movement cannot tunnel through cave walls or the giant stem (1.078101ms)
+✔ the terminal cavern expands well past the preserved approach (5.348365ms)
+✔ ecology observations are distinct reachable sites and use honest field note language (9.45957ms)
+✔ giant mushroom reaction requires the real cavern approach and works from alternative routes (0.989214ms)
+✔ cached ladder guidance is stable at rest and remains traversable after small movements (30.343497ms)
+✔ terrain meshes use the exact collision perimeter and local visibility data (2758.415789ms)
+✔ vast limestone floor actually rises and dips, and outcrops block movement (5.292469ms)
+✔ rope progression requires actual cliff assessment, shed pickup, binding at anchor, then descent (23.117756ms)
+✔ a rope seen earlier does not collect itself and yields informed search after the cliff (3.715437ms)
+✔ existing city saves retain return rope and remove stale ridge marker (9.434665ms)
+✔ early city arrival routes back to actual missing station work, but preserves a witnessed pursuit (1.567595ms)
+✔ old non-chapter save is not granted a visible rope merely for reaching the overlook (1.557286ms)
+✔ legacy rope recovery targets the shed entrance until actually inside the shed (3.768606ms)
+Map6 registered alpha casters: 223 of 328 live proxies
+Embankment mirror fallback to sky mock reflection failure
+✔ experimental extension builds with the real Three.js r187 mesh and existing texture dimensions (3912.825033ms)
+✔ canal tips taper and the irregular shoreline shares the bank water height (12.544981ms)
+✔ meadow detail is repeatable, varied, and present on both sides of the old road (37.40407ms)
+✔ all jostled clusters avoid the walking corridor and water across 16 seeds (63.405111ms)
+✔ actual clipped river trail is walkable eastward and westward over its three crossings (92.293784ms)
+✔ bridge-edge bank collision returns each actor to its local deck independently (2.254846ms)
+✔ inspection standing point near a collidable dry landmark never lies in prop or river (5.395872ms)
+✔ all four authored forest micro-landmarks and both fishing banks connect to dry side paths (6.323591ms)
+✔ compass route follows all three safe crossings in both directions with a path-length estimate (23.610883ms)
+✔ a close destination on the opposite riverbank does not point across open water (3.199476ms)
+✔ off-trail positions rejoin the marked trail and respect local obstacle circles (7.554528ms)
+✔ short same-bank targets can be reached directly without a trail detour (0.376836ms)
+✔ an obstacle that blocks the authored trail requires a physically clear detour (7.305783ms)
+✔ spur uses a continuous dry approach rather than drawing across a water cut (6.147711ms)
+✔ bridge approach markers follow actual deck orientation on either bank (1.238552ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14891.65485
