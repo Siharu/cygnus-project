@@ -264,7 +264,15 @@ if(uNativeLighting<.5) c*=1.-dark*(1.-litP*(1.-uDay*.45))*(.18+.16*smoothstep(.3
 float cloudSun=1.;
 if(ck>0.){vec2 gp=g0+gx*u.x+gy*u.y;float cf=1.;
 // perspective cameras (maps 3-6, city seafront): cast a ray per pixel onto the map ground plane (uGndY); sky and far haze get no cloud shadow
-if(uPer>.5){vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=max(.5,uCP.y-uGndY)/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*(1.-smoothstep(55.,185.,k));}else cf=0.;}
+if(uPer>.5){
+ if(uSceneDirectLight>.5 && uHasDepth){
+  // Source-lit scenic surfaces write real elevation/depth. Cloud shadows
+  // must hit the actual terrain, leaves and actor, not a fictitious flat plane.
+  float receiver=texture2D(uReceiverDepth,uv).r;
+  if(receiver<.99995){vec4 hit=uIV*vec4(uv*2.-1.,receiver*2.-1.,1.);vec3 world=hit.xyz/hit.w;gp=world.xz;cf=1.-smoothstep(55.,185.,distance(world.xz,uCP.xz));}
+  else cf=0.;
+ }else{vec4 fp=uIV*vec4(u*2.-1.,1.,1.);vec3 rd=normalize(fp.xyz/fp.w-uCP);float dn=-rd.y;if(dn>.012){float k=max(.5,uCP.y-uGndY)/dn;gp=uCP.xz+rd.xz*k;cf=smoothstep(.012,.07,dn)*(1.-smoothstep(55.,185.,k));}else cf=0.;}
+}
 vec3 cloudShade=ck*cloudTransmission(gp,litP,warm,uv,cf);
 c*=1.-cloudShade;cloudSun=1.-clamp(cloudShade.r*1.5,0.,1.);}
 // Projected cast shade is already present on native ground; keep depth and
@@ -2535,7 +2543,7 @@ function anim(dt,t){
    if(tx?.dizziness>0)ps.rotateZ(Math.sin(tx.time*3.2)*.095*tx.dizziness);
  }
  const stumble=staggerLean(P,clock,calm||!setCfg.fxSway);if(stumble){const d=(P.staggerX||0)*Math.cos(camAz)-(P.staggerZ||0)*Math.sin(camAz);ps.rotateZ(-stumble*(d<0?-1:1));}
- LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd:outd&&!shipCovered,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather});
+ LIGHT.updatePostCloud({lights:LT,player:P,env:ENV,outd:outd&&!shipCovered,view:introPOV?1:view,hang,map:MAP,cam,pu,el:EL,cdir,cpt,shaftQuality:calm?0:setCfg.qWeather,surfaceOwned:!!(outd&&view>0&&zone(MAP)?.ground?.material?.userData?.directIrradiance)});
  if(MAP===BACKROOM_MAP||MAP===REEF_ID){pu.uNativeLighting.value=1;pu.uNaturalDay.value=0;pu.uHighSun.value=0;pu.uSunContrast.value=0;pu.uMoonReach.value=0;pu.uAir.value.set(1,0,0,0);pu.ck.value=0;}
  // Native HD-2D lens belongs to the quiet scenic approach. During the actual
  // duel all depth cues stay sharp so neither combatant nor warnings get blurred.
@@ -2796,7 +2804,7 @@ function anim(dt,t){
  // into covered ship decks through the cutaway camera.
  pu.uGeometrySun.value.set(geometrySunStrength(ENV,WX,{outdoors:outd&&!shipCovered&&setCfg.qShadows,hang,quality:calm?0:setCfg.qWeather}),ENV.quality.tier>=2?1:.5);
  pu.uSceneDirectLight.value=outd&&!shipCovered&&Zw?.ground?.material?.userData?.directIrradiance?1:0;
- LIGHT.updateShafts(dt,t,{env:ENV,outd:outd&&!shipCovered,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir,shaftQuality:calm?0:setCfg.qWeather,geometrySun:pu.uObjectShade.value>0?pu.uGeometrySun.value.x:0});
+ LIGHT.updateShafts(dt,t,{env:ENV,outd:outd&&!shipCovered,view,map:MAP,cam,pv,P,zn:zone(MAP),SHAFT,NATM,cdir,shaftQuality:calm?0:setCfg.qWeather,geometrySun:pu.uObjectShade.value>0?pu.uGeometrySun.value.x:0,surfaceOwned:!!(outd&&view>0&&Zw?.ground?.material?.userData?.directIrradiance)});
  updateFireflies(t,dt,MAP,ENV,TOD,P,outd&&!calm&&setCfg.qWeather>0);
  for(const m of MIST){m.s.visible=outd&&!shipCovered&&!view&&setCfg.qWeather>.25;
   if(!m.s.visible)continue;

@@ -466,9 +466,16 @@ test('Protected shared contracts remain unchanged except reviewed shared rendere
   const baseLight=execFileSync('git',['show',protectedBase+':src/env/light.js'],{cwd:ROOT,encoding:'utf8'});
   const currentLight=fs.readFileSync(path.join(ROOT,'src/env/light.js'),'utf8');
   const withoutGeometry=currentLight
+    // Source-lit perspective surfaces intentionally own their illumination;
+    // undo exactly this optional receiver contract for the legacy baseline.
+    .replace("shaftQuality = 1, surfaceOwned=false","shaftQuality = 1")
+    .replace("(sceneOwnsLighting(map)||surfaceOwned)","sceneOwnsLighting(map)")
+    .replace("if (pu.uBeam && !surfaceOwned)","if (pu.uBeam)")
+    .replace(", surfaceOwned=false","")
+    .replace('(view > 0 && env.key?.body === "moon") || (surfaceOwned && env.key?.body==="sun")','view > 0 && env.key?.body === "moon"')
     .replace('shaftQuality=1, geometrySun=0','shaftQuality=1')
     .replace('state.shaftBase * (env.key?.body==="sun" ? 1-clamp01(geometrySun) : 1)','state.shaftBase')
     .replace('Retain legacy forest clearing lights only for non-solar key light.','Forest-only lights remain anchored to their clearings.')
     .replace("(i < NATM || (env.key?.body !== 'sun' && getMapEnv(map).biome === 'forest'))","(i < NATM || getMapEnv(map).biome === 'forest')");
-  assert.equal(withoutGeometry,baseLight,'only the explicit geometry-sun shaft migration may change shared lighting');
+  assert.equal(withoutGeometry,baseLight,'only the explicit geometry-sun/owned-surface migration may change shared lighting');
 });

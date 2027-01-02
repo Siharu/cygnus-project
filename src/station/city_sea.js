@@ -224,7 +224,10 @@ void main() {
   // and lunar passes untouched. Fade in across higher sun elevations.
   float dayClouds = smoothstep(.24,.50,se);
   float titleClouds=uTitleOptics*smoothstep(-.11,.025,se)*(1.-uBlack)*(1.-.68*uStormAir);
-  float cloudRefine=max(dayClouds,titleClouds);
+  // Once the solar disk is well above the horizon, use broad vapor rather
+  // than the twilight-only comb-like cirrus strands. Keep actual cloud shapes.
+  float daylightDetail=smoothstep(.095,.225,se);
+  float cloudRefine=max(max(dayClouds,titleClouds),daylightDetail);
 
   vec2 sHz = normalize(vec2(sDir.x, sDir.z) + vec2(0.00001, 0.0));
   vec2 vHz = normalize(vec2(v.x, v.z) + vec2(0.00001, 0.0));
@@ -671,7 +674,7 @@ void main() {
     vec3 q = floor(g * uBands + dither * mix(.85,.65,cloudRefine) + 0.5) / uBands;
     // Keep nighttime pixel texture, while softening strong checker patterns
     // across luminous daylight haze (not the opaque world art).
-    g = mix(g, clamp(q, 0.0, 1.0), mix(.86,.56,cloudRefine));
+    g = mix(g, clamp(q, 0.0, 1.0), mix(.86,.12,cloudRefine));
     c = g * g;
   } else {
     // Minimal 8-bit anti-banding dither when smooth mode is selected

@@ -19,3 +19,15 @@ Canvas fixtures now return the requested getImageData size rather than the initi
 ## Boundaries
 
 The shared native vegetation batch and terrain tile treatment are inherited by compatible maps. Bespoke materials in other maps still need their own receiver binding and visual verification. This is not a claim of universal material parity, full gameplay replay, actual mobile performance, or complete lighting for companions and enemies.
+
+## Native-daylight correction after owner rejection
+
+The first native review was not accepted. The 08:00 image still had stretched cloud filaments, dark foliage and a dark actor, while the 14:00 capture was too vivid: lower-frame green-pixel median luma was 66.7 and 106.8 versus 86.4 in Codex's controlled image (reference image about 80.9). These are scene-dependent diagnostics, not an exact color-match metric.
+
+- Source-owned scenic lighting opts out of the duplicate legacy display grade and screen/sprite solar beams. Geometry-based sunlight/occlusion, depth-aware atmosphere and shared cloud transmission remain.
+- Meadow surfaces receive a bounded, separate sky ambient and direct beam with weather gating. Avoid legacy daylight gain a second time on the meadow region. Turf and leaves share a more neutral olive pigment and distant petals blend into the existing turf at distance, not a blanket blur or removal of the flower population.
+- Source-lit perspective cloud transmission uses actual receiver depth, rather than projecting every object onto a flat plane. Other renderer routes keep the original fallback.
+- Straight, high-aspect-ratio cirrus strands are limited to real twilight; above sunrise the sky uses the existing broad vapor model and less visible tonal dithering. The physical sky, clouds and sun are still rendered live.
+- Player daylight fill is calibrated separately from direct sunlight, retaining authored pixels and world-shadow reception, while weather attenuates the fill floor.
+
+Native captures must wait for the real isometric-to-vista fade to reach zero; a test that captures during the camera transition is not a valid daylight reference.

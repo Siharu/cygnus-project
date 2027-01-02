@@ -508,12 +508,12 @@ void main(){
  float wornTurf=1.-smoothstep(.16,1.06,length(bed)+.29*(n(p*1.9)-.5));
  vec3 newTurf=pasture(p);
  float soilBreak=n(p*vec2(1.3,2.1))*.64+.24*n(p*4.6)+.12*n(p*12.);
- newTurf*=mix(vec3(.66,.74,.63),vec3(.83,.84,.81),wornTurf)*(.82+.36*n(p*.29));
+ newTurf*=mix(vec3(.73,.76,.73),vec3(.83,.84,.81),wornTurf)*(.82+.36*n(p*.29));
  newTurf=mix(newTurf,vec3(.53,.415,.24)*(.76+.4*n(p*7.)),wornTurf*smoothstep(.44,.74,soilBreak)*.85);
  vec2 rootUV=(p-vec2(85.,19.))/12.;
  newTurf*=1.-.39*texture2D(uRestRoots,clamp(rootUV,0.,1.)).r*(1.-smoothstep(.47,.50,max(abs(rootUV.x-.5),abs(rootUV.y-.5))));
  vec3 newPath=groundTile(uMeadowPathMap,p/4.15,7.);
- grass=mix(grass,newTurf*vec3(.91,.97,.86),turfRegion);
+ grass=mix(grass,newTurf*vec3(.96,.96,.94),turfRegion);
  soil=mix(soil,newPath,turfRegion);
 
  grass=mix(grass,grass*vec3(1.05,1.04,.85),meadow*.56);
@@ -565,7 +565,8 @@ void main(){
 
  // Shared daylight surface & contact shadow response.
  float hard=paveMask;
- float dayK=surfaceDay(dayRaw,dayTwil,dayBlack,daySunY);
+ float fieldRegion=max(meadow,smoothstep(113.,145.,p.x));
+ float dayK=surfaceDay(dayRaw,dayTwil,dayBlack,daySunY)*(1.-fieldRegion);
  if(dayK>.001){
   c=dayMaterial(c,dayK,1.-hard*.85);
   vec2 slope=dayLightDir*.26;
@@ -573,7 +574,7 @@ void main(){
   c*=1.+relief*dayK*directDay*(.065+.095*hard);
   c*=1.-dayContact(p)*dayK*(.42+.10*directDay);
  }
- c*=mix(vec3(1.),vec3(.52,.64,.70),canopyShade(p));
+ c*=mix(vec3(1.),vec3(.52,.64,.70),canopyShade(p)*(1.-fieldRegion*fieldReceiver()));
 
  // Rainwater damp darkening, soft wet sheen, and shallow stone/lane puddles driven by W.wet/W.rain.
  float wAmt=clamp(wet,0.,1.);
@@ -637,7 +638,7 @@ void main(){
  petalColor=mix(petalColor,vec3(.78,.76,.65),step(.83,h(bloomCell+6.)));
  petalColor=mix(petalColor,vec3(.86,.78,.58),.32);
 
- vec3 petalLit=petalColor*fieldLight(normalize(vGroundNormal),vec3(p.x,vGroundY,p.y))+mix(petalColor,vec3(.38,.81,1.),.38)*uMeadowNightGlow*.93;
+ vec3 petalLit=mix(petalColor,grass,.35+.25*smoothstep(38.,120.,yardDepth))*fieldLight(normalize(vGroundNormal),vec3(p.x,vGroundY,p.y))+mix(petalColor,vec3(.38,.81,1.),.38)*uMeadowNightGlow*.93;
  c=mix(c,petalLit,cover*mix(spot,.13,smoothstep(50.,145.,yardDepth))*mix(.64,.39,day));
 
  float bloodEdge=1.-smoothstep(.77,1.14,meadowR+(n(q*.43)-.5)*.12);
@@ -1196,7 +1197,7 @@ void main(){
         map:tex,color:0xa7b2a0,alphaTest:.48,transparent:false,
         side:T.DoubleSide,fog:true,depthWrite:true,
       });
-      mat.customProgramCacheKey=()=> 'village-grounded-native-billboard-v16';
+      mat.customProgramCacheKey=()=> 'village-grounded-native-billboard-v17';
       mat.onBeforeCompile=shader=>{
         Object.assign(shader.uniforms,fieldUniforms);
         shader.uniforms.uMeadowTime=lowPlantTime;
@@ -1225,7 +1226,7 @@ uniform vec4 uWalker;
 uniform vec2 uFlowerBlightCenter,uMeadowWind;
 uniform float uMeadowSpeed,uMeadowBlood,uMeadowBloom,uMeadowSkyLift;
 uniform vec3 uMeadowSolar;
-varying vec2 vRootXZ;varying float vRootY,vPlantTip,vPlantLightSide;
+varying vec2 vRootXZ;varying float vRootY,vPlantDepth,vPlantTip,vPlantLightSide;
 attribute vec2 meadowRecovery;
 attribute float meadowVolume;
 uniform vec2 uVolumeEye;
@@ -1264,6 +1265,7 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
  vMeadowReveal=growth*(1.-meadowVolume*meadowVolumePick(localGround,uVolumeRadius,uVolumeEye));
  mvPosition+=vec4(transformed.x*billboardWidth*growth, (transformed.y+meadowRecovery.y)*billboardHeight*growth-meadowRecovery.y*billboardHeight,0.,0.);
  mvPosition.xyz+=bendOffset*growth;
+ vPlantDepth=max(0.,-mvPosition.z);
  gl_Position=projectionMatrix*mvPosition;
  float distFlower=length(localGround-uFlowerBlightCenter);
  float flowerRadius=max(.001,uFlowerBlightRadius);
@@ -1276,7 +1278,7 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
  vMeadowBlood=(1.-smoothstep(.77,1.14,meadowR))*uMeadowBlood;
  vMeadowBloom=meadow*uMeadowBloom*uFlowerKind;
 `);
-        shader.fragmentShader=FIELD_LIGHT+'varying vec2 vRootXZ;varying float vRootY;\n'+MEADOW_AIR_GLSL+'\nuniform float uMeadowAirDay;\n'+'uniform float uGrassStrip;varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,vPlantTip,vPlantLightSide,vMeadowFlowerRegion;uniform float uMeadowDirect,uMeadowWarm,uMeadowNightGlow;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>','if(region<.01){gl_FragColor=linearToOutputTexel(gl_FragColor);}').replace('#include <tonemapping_fragment>','').replace('#include <opaque_fragment>','#include <opaque_fragment>\n if(region>.98)gl_FragColor.a=mix(1.,.125,fieldReceiver());').replace('#include <color_fragment>',`
+        shader.fragmentShader=FIELD_LIGHT+'varying vec2 vRootXZ;varying float vRootY,vPlantDepth;\n'+MEADOW_AIR_GLSL+'\nuniform float uMeadowAirDay;\n'+'uniform float uGrassStrip;varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,vPlantTip,vPlantLightSide,vMeadowFlowerRegion;uniform float uMeadowDirect,uMeadowWarm,uMeadowNightGlow;\n'+shader.fragmentShader.replace('#include <colorspace_fragment>','if(region<.01){gl_FragColor=linearToOutputTexel(gl_FragColor);}').replace('#include <tonemapping_fragment>','').replace('#include <opaque_fragment>','#include <opaque_fragment>\n if(region>.98)gl_FragColor.a=mix(1.,.125,fieldReceiver());').replace('#include <color_fragment>',`
  #include <color_fragment>
  if(vMeadowReveal<.012)discard;
  float region=max(uGrassStrip,vMeadowFlowerRegion);
@@ -1288,8 +1290,12 @@ varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,
    paint*=mix(.67,1.,smoothstep(.02,.48,vPlantTip));
    paint*=1.+vMeadowBloom*vMeadowLift*.17;
  }
+ // Preserve dense flower cover, but distant petals converge toward the native turf
+ // and form legible color drifts instead of high-contrast subpixel confetti.
+ float farPlant=smoothstep(25.,95.,vPlantDepth)*uMeadowAirDay;
+ if(uGrassStrip<.5)paint=mix(paint,leafTone(vRootXZ,1.23),.54*farPlant*region);
  vec3 lit=paint*fieldLight(rootNormal(vRootXZ),vec3(vRootXZ.x,vRootY,vRootXZ.y));
- lit*=1.+.17*vPlantTip*vPlantLightSide*uMeadowDirect*fieldVisibility(vec3(vRootXZ.x,vRootY,vRootXZ.y));
+ lit*=1.+.08*vPlantTip*vPlantLightSide*uMeadowDirect;
  diffuseColor.rgb=mix(diffuseColor.rgb,lit,region);
  // Petal-only bioluminescence: preserve color pattern, not green leaves
  // or stems. The brightness lives on moving native flower geometry.

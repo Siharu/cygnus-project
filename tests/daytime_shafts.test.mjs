@@ -88,3 +88,18 @@ test('world-space day shafts have finite stable energy, no arbitrary pulse, and 
   env.cloud.coverage=.1;assert.equal(update(4),0);
   env.cloud.coverage=.98;assert.equal(update(4),0);
 });
+
+test('new source-lit surfaces retain physical cloud shade but do not duplicate legacy sun beams',()=>{
+ const system=createLightSystem(),env=frame({sunY:.32}),pu={...uniforms(),uNativeLighting:{value:0}};
+ const cam=new T.PerspectiveCamera(58,1.78,.1,400);
+ cam.lookAt(0,.32,-Math.sqrt(1-.32*.32));
+ system.updateLights(.016,0,{env,outd:true,map:10});
+ system.updatePostCloud({env,pu,cam,outd:true,view:1,map:10,surfaceOwned:true});
+ assert.equal(pu.uNativeLighting.value,1);
+ assert.equal(pu.uBeam.value.z,0);
+ assert.ok(pu.ck.value>0);
+ const shafts=Array.from({length:12},()=>({s:new T.Sprite(new T.SpriteMaterial({opacity:.3})),b:.09,ph:0}));
+ system.updateShafts(.016,0,{env,outd:true,view:1,map:10,cam,pv:cam,P:{x:0,z:0},
+  SHAFT:shafts,NATM:shafts.length,cdir:new T.Vector3(),surfaceOwned:true});
+ assert.ok(shafts.every(q=>!q.s.visible&&q.s.material.opacity===0));
+});

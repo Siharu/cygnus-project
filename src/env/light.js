@@ -778,7 +778,7 @@ export function createLightSystem() {
      * Updates post-shader ground cloud shadow uniforms for BOTH ortho (maps 0-2) and persp (maps 3-6).
      * Call AFTER aim() so camera matrices are current-frame.
      */
-    updatePostCloud({ lights, player, env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt, shaftQuality = 1 }) {
+    updatePostCloud({ lights, player, env, outd, view, hang, map, cam, pu, el = 0, cdir, cpt, shaftQuality = 1, surfaceOwned=false }) {
       if (!pu || !cam) return;
       const per = (view > 0 || cam.isPerspectiveCamera === true) && !hang;
       if (pu.uRoadLights) {
@@ -808,7 +808,7 @@ export function createLightSystem() {
       if(pu.uNaturalDay) pu.uNaturalDay.value=outd&&!hang?naturalDayFromEnv(env):0;
       if(pu.uSunContrast)pu.uSunContrast.value=outd&&!hang?state.gradeContrast:0;
       if(pu.uExperimentGrade)pu.uExperimentGrade.value=outd&&!hang&&experimentDayGrade(map)?1:0;
-      if(pu.uNativeLighting)pu.uNativeLighting.value=outd&&!hang&&sceneOwnsLighting(map)?1:0;
+      if(pu.uNativeLighting)pu.uNativeLighting.value=outd&&!hang&&(sceneOwnsLighting(map)||surfaceOwned)?1:0;
       if (pu.uAir) pu.uAir.value.set(!outd ? 1 : hang ? 3 : 2,
         Math.min(1,env.wx.mist+(moisture.state(map)?.climate.haze || 0)), env.wx.storm, env.wx.fog);
       if (pu.uBeam) pu.uBeam.value.set(0,0,0,0);
@@ -834,7 +834,7 @@ export function createLightSystem() {
         pu.uCP.value.setFromMatrixPosition(cam.matrixWorld);
       }
       if (per) {
-        if (pu.uBeam) {
+        if (pu.uBeam && !surfaceOwned) {
           const beam = pu.uBeam.value, dir = state.dir;
           beam.set(dir.x,dir.y,dir.z,0).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
           if (beam.w > .15) {
@@ -875,11 +875,11 @@ export function createLightSystem() {
      * Updates all light shafts (persp maps 3-6 via shaftAim, iso maps 0-2 via shaftAimOrtho).
      * Every shaft is modulated by sampleCloudGap(ENV, x, z, t) -> zero shafts in clear sky or solid cloud.
      */
-    updateShafts(dt, t, { env, outd, view, map, cam, pv, P, zn, SHAFT, NATM, cdir, shaftQuality=1, geometrySun=0 }) {
+    updateShafts(dt, t, { env, outd, view, map, cam, pv, P, zn, SHAFT, NATM, cdir, shaftQuality=1, geometrySun=0, surfaceOwned=false }) {
       if (!SHAFT || !SHAFT.length) return;
       // Ground gaps cannot tell whether the visible moon has a cloud edge.
       // In sky views let the dome alone scatter moonlight through its banks.
-      const base = view > 0 && env.key?.body === "moon" ? 0 : state.shaftBase * (env.key?.body==="sun" ? 1-clamp01(geometrySun) : 1);
+      const base = (view > 0 && env.key?.body === "moon") || (surfaceOwned && env.key?.body==="sun") ? 0 : state.shaftBase * (env.key?.body==="sun" ? 1-clamp01(geometrySun) : 1);
       const dayWeight=highDayShaftWeight(env);
       const quality=clamp01(shaftQuality);
       const limit=1.15-.52*dayWeight;
