@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "asset": "carpenter",
+  "source": "approved Village V2 art, orthographic crop and nearest-texel UV fit",
+  "ridgeAxis": "x",
+  "eaveRatio": 0.71,
+  "fitted": {
+    "front": {
+      "sourceCrop": [
+        20,
+        69,
+        379,
+        220
+      ],
+      "pixels": [
+        187,
+        79
+      ],
+      "mainRoofExcluded": true
+    },
+    "back": {
+      "sourceCrop": [
+        19,
+        69,
+        381,
+        220
+      ],
+      "pixels": [
+        188,
+        79
+      ],
+      "mainRoofExcluded": true
+    },
+    "left": {
+      "sourceCrop": [
+        17,
+        16,
+        202,
+        229,
+        77
+      ],
+      "pixels": [
+        96,
+        111
+      ],
+      "mainRoofExcluded": true
+    },
+    "right": {
+      "sourceCrop": [
+        18,
+        18,
+        203,
+        229,
+        77
+      ],
+      "pixels": [
+        96,
+        110
+      ],
+      "mainRoofExcluded": true
+    },
+    "roof": {
+      "sourceCrop": [
+        3,
+        2,
+        345,
+        203,
+        93
+      ],
+      "pixels": [
+        178,
+        104
+      ],
+      "ridgeAligned": true,
+      "physicalChimneyOnly": false,
+      "slopeAlignment": false
+    },
+    "fascia": {
+      "pixels": [
+        187,
+        11
+      ],
+      "sourceCrop": [
+        19,
+        61,
+        378,
+        82
+      ]
+    }
+  }
+}

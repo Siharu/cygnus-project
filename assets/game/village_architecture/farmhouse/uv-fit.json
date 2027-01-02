@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "asset": "farmhouse",
+  "source": "approved Village V2 art, orthographic crop and nearest-texel UV fit",
+  "ridgeAxis": "x",
+  "eaveRatio": 0.69,
+  "fitted": {
+    "front": {
+      "sourceCrop": [
+        19,
+        145,
+        380,
+        325
+      ],
+      "pixels": [
+        188,
+        94
+      ],
+      "mainRoofExcluded": true
+    },
+    "back": {
+      "sourceCrop": [
+        20,
+        145,
+        381,
+        325
+      ],
+      "pixels": [
+        188,
+        94
+      ],
+      "mainRoofExcluded": true
+    },
+    "left": {
+      "sourceCrop": [
+        22,
+        19,
+        234,
+        301,
+        109
+      ],
+      "pixels": [
+        110,
+        147
+      ],
+      "mainRoofExcluded": true
+    },
+    "right": {
+      "sourceCrop": [
+        19,
+        22,
+        233,
+        301,
+        109
+      ],
+      "pixels": [
+        111,
+        145
+      ],
+      "mainRoofExcluded": true
+    },
+    "roof": {
+      "sourceCrop": [
+        3,
+        2,
+        356,
+        276,
+        137
+      ],
+      "pixels": [
+        184,
+        142
+      ],
+      "ridgeAligned": true,
+      "physicalChimneyOnly": true,
+      "slopeAlignment": false
+    },
+    "fascia": {
+      "pixels": [
+        184,
+        11
+      ],
+      "sourceCrop": [
+        24,
+        139,
+        378,
+        160
+      ]
+    },
+    "chimney": {
+      "pixels": [
+        18,
+        37
+      ],
+      "sourceCrop": [
+        319,
+        4,
+        353,
+        76
+      ]
+    }
+  }
+}

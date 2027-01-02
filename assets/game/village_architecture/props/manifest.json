@@ -1,0 +1,1544 @@
+{
+  "version": 2,
+  "provenance": "John-approved village V2 five-view art; UV parts are cropped from those source sprites, physical runtime geometry is original. No reference buildings are reused.",
+  "textures": {
+    "cart_end_front": {
+      "source": "orchard_handcart/front.png",
+      "rect": [
+        40,
+        82,
+        211,
+        138
+      ],
+      "size": [
+        86,
+        28
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "e2e70b03aa598c03e202b9f045ab86b4e9e91b4548f056e4d612e8dc68b5b13a",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cart_end_back": {
+      "source": "orchard_handcart/back.png",
+      "rect": [
+        35,
+        12,
+        214,
+        139
+      ],
+      "size": [
+        90,
+        64
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "77486c2c3bfaee873cca169e08f960988976012d4976dc137c274236a1d1747f",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cart_long_left": {
+      "source": "orchard_handcart/left.png",
+      "rect": [
+        4,
+        8,
+        186,
+        43
+      ],
+      "size": [
+        91,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "1b028c241a49e8af534ec66dda2d155a7c96821ca8eaf7535cbf45456e6b0dce",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cart_long_right": {
+      "source": "orchard_handcart/right.png",
+      "rect": [
+        102,
+        8,
+        284,
+        44
+      ],
+      "size": [
+        91,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "90b7b39138f061d0ba7fc8b7c2ee493044380bdc99eb580d3570553be6924198",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cart_floor": {
+      "source": "orchard_handcart/roof.png",
+      "rect": [
+        12,
+        44,
+        193,
+        174
+      ],
+      "size": [
+        90,
+        65
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "9ca039cb77894746fbe50f8734c1821acf886d0ae967aa8c7a05540312ea4558",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cart_handle": {
+      "source": "orchard_handcart/roof.png",
+      "rect": [
+        215,
+        48,
+        310,
+        62
+      ],
+      "size": [
+        48,
+        7
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "3197bf2488d534568313eae654d551030ec726ed2469048eda88ba0d8d23d17e",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cart_wheel": {
+      "source": "orchard_handcart/left.png",
+      "rect": [
+        7,
+        39,
+        164,
+        196
+      ],
+      "size": [
+        78,
+        78
+      ],
+      "rotation": 0,
+      "mask": "wheel",
+      "sha": "abb7df24bc1e22c7771e9a0b09c21cf4596387c879dd06272bf85a788b59f386"
+    },
+    "cart_rim": {
+      "source": "orchard_handcart/left.png",
+      "rect": [
+        76,
+        43,
+        111,
+        55
+      ],
+      "size": [
+        18,
+        6
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "962ec8de22c19ec3ea2e6d3fb3b34eaa0bd9a29e73c1193c01253d68b4a24182",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "trough_front": {
+      "source": "water_trough/front.png",
+      "rect": [
+        10,
+        53,
+        331,
+        144
+      ],
+      "size": [
+        160,
+        46
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "f61c20fe9e6fc56dedc2679f10e743c2403c21c5bf5957d57bc3db3adcaa3ccd",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "trough_back": {
+      "source": "water_trough/back.png",
+      "rect": [
+        8,
+        46,
+        319,
+        141
+      ],
+      "size": [
+        156,
+        48
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "41d4f9acc6a90fe74a7d903ced188845a5600ba67484dcdac69a92c1f0589361",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "trough_left": {
+      "source": "water_trough/left.png",
+      "rect": [
+        12,
+        64,
+        170,
+        165
+      ],
+      "size": [
+        79,
+        50
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "412972954b5dea849795df4975de85c839c72f9174cf5f9d36a5638425e91cf7",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "trough_right": {
+      "source": "water_trough/right.png",
+      "rect": [
+        10,
+        64,
+        168,
+        165
+      ],
+      "size": [
+        79,
+        50
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "421994fd743c932c3926b8f52ee5ea5ed061b21d745514d54d505dd1ee4c9a98",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "trough_rim": {
+      "source": "water_trough/roof.png",
+      "rect": [
+        24,
+        3,
+        340,
+        24
+      ],
+      "size": [
+        158,
+        10
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "46ee98a1c50f71b7fd7c3c1370a15a5f295328b2f1a3ee6371ab28dc9eb976d7",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "trough_rim_end": {
+      "source": "water_trough/roof.png",
+      "rect": [
+        4,
+        25,
+        25,
+        132
+      ],
+      "size": [
+        54,
+        10
+      ],
+      "rotation": 90,
+      "mask": null,
+      "sha": "3f430da96d25bf9363e812f1b31f667a4001fd7029225df502be7669b6b6f377",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "trough_water": {
+      "source": "water_trough/roof.png",
+      "rect": [
+        37,
+        40,
+        326,
+        123
+      ],
+      "size": [
+        144,
+        42
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "3d55cf586f48fc9588c9eed6a10c522fc3b5c308d4dc2f63b4866579889d6629",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_upper": {
+      "source": "village_bench/front.png",
+      "rect": [
+        16,
+        7,
+        309,
+        42
+      ],
+      "size": [
+        146,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "1886747c596d4e2bc45a03ee19e857bf8a7f25636ae3352bcd47763f9cb2100e",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_lower": {
+      "source": "village_bench/front.png",
+      "rect": [
+        16,
+        49,
+        309,
+        82
+      ],
+      "size": [
+        146,
+        16
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "c54414d30c069419f74c80530e549c426fc59c2c178372fec90cfded0c80f531",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_upper_back": {
+      "source": "village_bench/back.png",
+      "rect": [
+        12,
+        8,
+        292,
+        44
+      ],
+      "size": [
+        140,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "f53d1098e5e331f0df07fea175746e333f6e18fb9bad75cd5c69faea85d16017",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_lower_back": {
+      "source": "village_bench/back.png",
+      "rect": [
+        12,
+        50,
+        292,
+        82
+      ],
+      "size": [
+        140,
+        16
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "2df48e0b6f23d38ae0b658b33b37d0012a5e4b7e2c44ecd9f707b58206df8a5e",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_top": {
+      "source": "village_bench/roof.png",
+      "rect": [
+        12,
+        72,
+        343,
+        139
+      ],
+      "size": [
+        166,
+        34
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "58837823b8d4cbd038400666e221b1741d63f587d3ecad935b3b27f503bc8182",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_edge": {
+      "source": "village_bench/front.png",
+      "rect": [
+        7,
+        97,
+        320,
+        120
+      ],
+      "size": [
+        156,
+        12
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "fd6f1552d268147e0896b16a9d76bb52948ffb00e5046db19e2ab40bc84df121",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_leg": {
+      "source": "village_bench/front.png",
+      "rect": [
+        21,
+        123,
+        50,
+        180
+      ],
+      "size": [
+        14,
+        28
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "0d8f2f69af35499cedce34f76aa29826a579c199a24a20cb6cf83945ff0c1489",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "bench_end": {
+      "source": "village_bench/left.png",
+      "rect": [
+        32,
+        109,
+        142,
+        124
+      ],
+      "size": [
+        55,
+        8
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "b5032351126505d871a28482558cf79dec7948a0751ce7db5404c23782cd2c88",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "pump_iron": {
+      "source": "hand_pump/front.png",
+      "rect": [
+        72,
+        71,
+        110,
+        130
+      ],
+      "size": [
+        19,
+        30
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "decd76ae711a03500225a09ea37309a28aaf1b437087fc5643b168f47695a6b9",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "pump_ring": {
+      "source": "hand_pump/front.png",
+      "rect": [
+        59,
+        54,
+        132,
+        65
+      ],
+      "size": [
+        36,
+        6
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "0916d274e3e9fe7d451e10ab13d5b64092f62fde939d26c886cf9da87c92ad17",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "pump_base_front": {
+      "source": "hand_pump/front.png",
+      "rect": [
+        20,
+        155,
+        168,
+        217
+      ],
+      "size": [
+        74,
+        31
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "9a53fcc98b6c5aa4e260b9cf4775e126c319c3e851c1fd61808259073e50df13",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "pump_base_side": {
+      "source": "hand_pump/back.png",
+      "rect": [
+        15,
+        155,
+        168,
+        217
+      ],
+      "size": [
+        76,
+        31
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "396dee650b06e054fdc8331cbf1ae4592e1b7385ca608458f6073ca5e43eda3a",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "pump_base_top": {
+      "source": "hand_pump/roof.png",
+      "rect": [
+        32,
+        8,
+        89,
+        59
+      ],
+      "size": [
+        28,
+        26
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "5a502a58ff240a39e19e86a800cb09c8874cfd077f03c4ae4d41d16629363f13",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "pump_lever": {
+      "source": "hand_pump/front.png",
+      "rect": [
+        136,
+        43,
+        151,
+        62
+      ],
+      "size": [
+        8,
+        10
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "d6a8bd0d00ad979c562b49fc397ca9ad5c8f72f009bf5e6d459dc23ce0e697ca",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "mail_front": {
+      "source": "mail_drop/front.png",
+      "rect": [
+        0,
+        0,
+        155,
+        187
+      ],
+      "size": [
+        78,
+        94
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "e7c99d565b79ad418d59eff62fa1a7ded58871ff80fbe89f7c3f7ade5f58c965"
+    },
+    "mail_back": {
+      "source": "mail_drop/back.png",
+      "rect": [
+        0,
+        0,
+        155,
+        187
+      ],
+      "size": [
+        78,
+        94
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "c1ad074837801617dbaf0ce8f97eef0d3e23b981ae1c3cf1d2a1b71c8ecb5c9b"
+    },
+    "mail_left": {
+      "source": "mail_drop/left.png",
+      "rect": [
+        0,
+        8,
+        92,
+        184
+      ],
+      "size": [
+        46,
+        88
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "8b860c4359602630783325f824788f6f3ef9c68c239ad1a717540dda8a30e794",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "mail_right": {
+      "source": "mail_drop/right.png",
+      "rect": [
+        23,
+        8,
+        116,
+        184
+      ],
+      "size": [
+        46,
+        88
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "2dde9de5cf7593cfcdaf4d1f5b0e77306020f7fcc86ba0f4ee2169b6e3678dda",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "mail_roof": {
+      "source": "mail_drop/roof.png",
+      "rect": [
+        8,
+        7,
+        207,
+        131
+      ],
+      "size": [
+        100,
+        62
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "53600b2ddafe9ae501fd5106916739ee5e63d79dd69fb67eb1c19a374b1acb0a",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "mail_leg": {
+      "source": "mail_drop/front.png",
+      "rect": [
+        7,
+        184,
+        28,
+        247
+      ],
+      "size": [
+        10,
+        32
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "d07170aeeb323df61c4a4368d8b26cc101a2638475fa6fca40e01c77f0cc2e10",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_front0": {
+      "source": "orchard_crate/front.png",
+      "rect": [
+        5,
+        45,
+        260,
+        83
+      ],
+      "size": [
+        128,
+        19
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "5c09842b50b5fad56cc56969b10d87a8933b50c3a7baf749ffcaabc953e09aad",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_back0": {
+      "source": "orchard_crate/back.png",
+      "rect": [
+        5,
+        45,
+        260,
+        83
+      ],
+      "size": [
+        128,
+        19
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "457a2a8b4b3100ba24e86d8ddc1cf687b2ee6e100a36f2ef6a8e5ef3ebfc9f7e",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_left0": {
+      "source": "orchard_crate/left.png",
+      "rect": [
+        8,
+        45,
+        166,
+        83
+      ],
+      "size": [
+        79,
+        19
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "f03df29162e4ffa917df706d0c512ccf2f2152773fb9f1f6016ca04aae3407b0",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_right0": {
+      "source": "orchard_crate/right.png",
+      "rect": [
+        8,
+        45,
+        166,
+        83
+      ],
+      "size": [
+        79,
+        19
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "2e828b649886f3edcf65e7468b1e83bea0d8f26bd5747d58cbecd39c6e22f1ee",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_front1": {
+      "source": "orchard_crate/front.png",
+      "rect": [
+        5,
+        94,
+        260,
+        130
+      ],
+      "size": [
+        128,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "49f254d33121f534fcbba19cb3f871ca1bc361975dc446e4fef5f7e194c17b26",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_back1": {
+      "source": "orchard_crate/back.png",
+      "rect": [
+        5,
+        94,
+        260,
+        130
+      ],
+      "size": [
+        128,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "6e74ebd2118d089a21506ead3852d9f6b2c9ceddfd1b19e2fbb95a263580fe75",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_left1": {
+      "source": "orchard_crate/left.png",
+      "rect": [
+        8,
+        94,
+        166,
+        130
+      ],
+      "size": [
+        79,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "c48093591e16f47448235568127c4b58a678f003f75a084e61f47c33634ae79a",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_right1": {
+      "source": "orchard_crate/right.png",
+      "rect": [
+        8,
+        94,
+        166,
+        130
+      ],
+      "size": [
+        79,
+        18
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "311cb75bcb8d2f848faeb8b7030b3e34ad23bbf8f7419ecef4b5132ddc47a244",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_front2": {
+      "source": "orchard_crate/front.png",
+      "rect": [
+        5,
+        140,
+        260,
+        181
+      ],
+      "size": [
+        128,
+        20
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "d4743f98c7cbb3a1b4392b10c1bac70adac3483fa3a80b9f1030b43d7f7c7b87",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_back2": {
+      "source": "orchard_crate/back.png",
+      "rect": [
+        5,
+        140,
+        260,
+        181
+      ],
+      "size": [
+        128,
+        20
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "daab6331b012d81382b650708c909405d491a8f9d89da0ac41d8a1f44939583a",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_left2": {
+      "source": "orchard_crate/left.png",
+      "rect": [
+        8,
+        140,
+        166,
+        181
+      ],
+      "size": [
+        79,
+        20
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "3a61dbc6f74535460af4c04e3d64c93b1ea9b22b9d8a697b4221a156f72cc49c",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_right2": {
+      "source": "orchard_crate/right.png",
+      "rect": [
+        8,
+        140,
+        166,
+        181
+      ],
+      "size": [
+        79,
+        20
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "941cf626ad191d29ee6a0262a262d65aa919238f69d62b2e8e14524398f5fe75",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_post": {
+      "source": "orchard_crate/left.png",
+      "rect": [
+        13,
+        6,
+        32,
+        181
+      ],
+      "size": [
+        10,
+        88
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "09fc88b76a6983c2b2fb7d66720159e2f841ad321bb11a54df748307ce79320a",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_fruitfloor": {
+      "source": "orchard_crate/roof.png",
+      "rect": [
+        31,
+        24,
+        258,
+        147
+      ],
+      "size": [
+        114,
+        62
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "ddb6204f7e03b83dbc1ce0a767ca7a6ecf9b0922754dee728767f4acf75315ba",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_front": {
+      "source": "feed_chest/front.png",
+      "rect": [
+        10,
+        45,
+        282,
+        157
+      ],
+      "size": [
+        136,
+        56
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "63190a2bf447d7230eec0fc51535f35dde6e1ac9e5a563a5826e7f6c416c2b0e",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_back": {
+      "source": "feed_chest/back.png",
+      "rect": [
+        9,
+        45,
+        278,
+        157
+      ],
+      "size": [
+        134,
+        56
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "da35f4e5bd625e7881aa6f4cd86782e5dcb27db43b825823a5028975ff960cbb",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_left": {
+      "source": "feed_chest/left.png",
+      "rect": [
+        10,
+        50,
+        173,
+        157
+      ],
+      "size": [
+        82,
+        54
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "3bd4f0051bfebf224ba5906e835e6e0ea2cd655c2aa9a4f2999fabb5c61437ef",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_right": {
+      "source": "feed_chest/right.png",
+      "rect": [
+        10,
+        50,
+        173,
+        157
+      ],
+      "size": [
+        82,
+        54
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "1d21045b71c2a660e71bd79f87de7b31013ee8f56f0a13e505472e85162a79e8",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_top": {
+      "source": "feed_chest/roof.png",
+      "rect": [
+        4,
+        1,
+        299,
+        160
+      ],
+      "size": [
+        148,
+        80
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "0ac8e82e72eb04306da495f636e0dff8f95c1a76c088f20c6d4518f2902fa3d2",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_lid_front": {
+      "source": "feed_chest/front.png",
+      "rect": [
+        6,
+        16,
+        286,
+        45
+      ],
+      "size": [
+        140,
+        14
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "31f0b1b5273e6ffc90cbbc789593e1aec910d4e58a336113626b5afa50a066ad",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_lid_back": {
+      "source": "feed_chest/back.png",
+      "rect": [
+        6,
+        16,
+        284,
+        45
+      ],
+      "size": [
+        139,
+        14
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "a83afa9704d31415a0bad0fb7fd6b3d5fc557778d7841950c4132c5ea3100acb",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "chest_leg": {
+      "source": "feed_chest/front.png",
+      "rect": [
+        13,
+        143,
+        37,
+        182
+      ],
+      "size": [
+        12,
+        20
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "300d78c99c50085094b675a55dde87e5eb199ec6fde51d221e7fc0b9478bbaa0",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cab_front": {
+      "source": "field_cabinet/front.png",
+      "rect": [
+        20,
+        18,
+        179,
+        157
+      ],
+      "size": [
+        80,
+        70
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "bfc22813e7e24cda402c5acc649c81ea62fa778511062823d5dedb3c7a21dae6",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cab_back": {
+      "source": "field_cabinet/back.png",
+      "rect": [
+        43,
+        18,
+        204,
+        157
+      ],
+      "size": [
+        80,
+        70
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "567d5d1d696dceaae7a3ef9c4066255e5c8db0efbb1c1d1e644444229871cdb8",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cab_left": {
+      "source": "field_cabinet/left.png",
+      "rect": [
+        11,
+        14,
+        124,
+        157
+      ],
+      "size": [
+        56,
+        72
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "e52676f66d8fde6d4dffd3706420ca9b43f1773f361544e6aa5e48e23685a2ac",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cab_right": {
+      "source": "field_cabinet/right.png",
+      "rect": [
+        9,
+        15,
+        122,
+        157
+      ],
+      "size": [
+        56,
+        71
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "65a8aeeb4d484ee95b1d1aaf32c4e72f7888749db80d88244c1c11427ff4359f",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cab_roof": {
+      "source": "field_cabinet/roof.png",
+      "rect": [
+        4,
+        4,
+        209,
+        129
+      ],
+      "size": [
+        102,
+        62
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "91a5c493447f5ee1ea9d36f9861473e13d76b29d8f12a8be99c58f9110ccbb3f",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cab_stone": {
+      "source": "field_cabinet/front.png",
+      "rect": [
+        5,
+        158,
+        215,
+        189
+      ],
+      "size": [
+        105,
+        16
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "604fdb39bf2ef6ad928ab36970f44e61e3dfb955051857fd7b023a3745ca103c",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "cab_pipe": {
+      "source": "field_cabinet/front.png",
+      "rect": [
+        188,
+        61,
+        207,
+        143
+      ],
+      "size": [
+        10,
+        41
+      ],
+      "rotation": 0,
+      "mask": null,
+      "sha": "1c156fd4144d1e6c49e2ecb3385440e2d38f4afbb8bc2a3aed2322c0bcf6a6cf",
+      "opacity": "physical UV patch, edge color extended"
+    },
+    "crate_apple": {
+      "source": "orchard_crate/roof.png",
+      "rect": [
+        164,
+        48,
+        216,
+        100
+      ],
+      "size": [
+        26,
+        26
+      ],
+      "sha": "6377d4c87de473e1eba2b39ec9e67b2e1ea524fb2cd10f6c634dd86010b2b245"
+    },
+    "crate_floor": {
+      "source": "orchard_crate/roof.png",
+      "rect": [
+        105,
+        42,
+        148,
+        73
+      ],
+      "size": [
+        22,
+        16
+      ],
+      "sha": "c456368b287a1d1360f76570a8d7c3aa5190d65c46b551f3d476794894312e58"
+    }
+  },
+  "atlas": {
+    "file": "atlas.png",
+    "size": [
+      1024,
+      512
+    ],
+    "gutter": 2,
+    "rects": {
+      "mail_back": [
+        2,
+        2,
+        78,
+        94
+      ],
+      "mail_front": [
+        84,
+        2,
+        78,
+        94
+      ],
+      "mail_left": [
+        166,
+        2,
+        46,
+        88
+      ],
+      "mail_right": [
+        216,
+        2,
+        46,
+        88
+      ],
+      "crate_post": [
+        266,
+        2,
+        10,
+        88
+      ],
+      "chest_top": [
+        280,
+        2,
+        148,
+        80
+      ],
+      "cart_wheel": [
+        432,
+        2,
+        78,
+        78
+      ],
+      "cab_left": [
+        514,
+        2,
+        56,
+        72
+      ],
+      "cab_right": [
+        574,
+        2,
+        56,
+        71
+      ],
+      "cab_back": [
+        634,
+        2,
+        80,
+        70
+      ],
+      "cab_front": [
+        718,
+        2,
+        80,
+        70
+      ],
+      "cart_floor": [
+        802,
+        2,
+        90,
+        65
+      ],
+      "cart_end_back": [
+        896,
+        2,
+        90,
+        64
+      ],
+      "crate_fruitfloor": [
+        2,
+        100,
+        114,
+        62
+      ],
+      "cab_roof": [
+        120,
+        100,
+        102,
+        62
+      ],
+      "mail_roof": [
+        226,
+        100,
+        100,
+        62
+      ],
+      "chest_front": [
+        330,
+        100,
+        136,
+        56
+      ],
+      "chest_back": [
+        470,
+        100,
+        134,
+        56
+      ],
+      "chest_left": [
+        608,
+        100,
+        82,
+        54
+      ],
+      "chest_right": [
+        694,
+        100,
+        82,
+        54
+      ],
+      "trough_left": [
+        780,
+        100,
+        79,
+        50
+      ],
+      "trough_right": [
+        863,
+        100,
+        79,
+        50
+      ],
+      "trough_back": [
+        2,
+        166,
+        156,
+        48
+      ],
+      "trough_front": [
+        162,
+        166,
+        160,
+        46
+      ],
+      "trough_water": [
+        326,
+        166,
+        144,
+        42
+      ],
+      "cab_pipe": [
+        474,
+        166,
+        10,
+        41
+      ],
+      "bench_top": [
+        488,
+        166,
+        166,
+        34
+      ],
+      "mail_leg": [
+        658,
+        166,
+        10,
+        32
+      ],
+      "pump_base_side": [
+        672,
+        166,
+        76,
+        31
+      ],
+      "pump_base_front": [
+        752,
+        166,
+        74,
+        31
+      ],
+      "pump_iron": [
+        830,
+        166,
+        19,
+        30
+      ],
+      "cart_end_front": [
+        853,
+        166,
+        86,
+        28
+      ],
+      "bench_leg": [
+        943,
+        166,
+        14,
+        28
+      ],
+      "pump_base_top": [
+        961,
+        166,
+        28,
+        26
+      ],
+      "crate_apple": [
+        993,
+        166,
+        26,
+        26
+      ],
+      "crate_back2": [
+        2,
+        218,
+        128,
+        20
+      ],
+      "crate_front2": [
+        134,
+        218,
+        128,
+        20
+      ],
+      "crate_left2": [
+        266,
+        218,
+        79,
+        20
+      ],
+      "crate_right2": [
+        349,
+        218,
+        79,
+        20
+      ],
+      "chest_leg": [
+        432,
+        218,
+        12,
+        20
+      ],
+      "crate_back0": [
+        448,
+        218,
+        128,
+        19
+      ],
+      "crate_front0": [
+        580,
+        218,
+        128,
+        19
+      ],
+      "crate_left0": [
+        712,
+        218,
+        79,
+        19
+      ],
+      "crate_right0": [
+        795,
+        218,
+        79,
+        19
+      ],
+      "bench_upper": [
+        2,
+        242,
+        146,
+        18
+      ],
+      "bench_upper_back": [
+        152,
+        242,
+        140,
+        18
+      ],
+      "crate_back1": [
+        296,
+        242,
+        128,
+        18
+      ],
+      "crate_front1": [
+        428,
+        242,
+        128,
+        18
+      ],
+      "cart_long_left": [
+        560,
+        242,
+        91,
+        18
+      ],
+      "cart_long_right": [
+        655,
+        242,
+        91,
+        18
+      ],
+      "crate_left1": [
+        750,
+        242,
+        79,
+        18
+      ],
+      "crate_right1": [
+        833,
+        242,
+        79,
+        18
+      ],
+      "bench_lower": [
+        2,
+        264,
+        146,
+        16
+      ],
+      "bench_lower_back": [
+        152,
+        264,
+        140,
+        16
+      ],
+      "cab_stone": [
+        296,
+        264,
+        105,
+        16
+      ],
+      "crate_floor": [
+        405,
+        264,
+        22,
+        16
+      ],
+      "chest_lid_front": [
+        431,
+        264,
+        140,
+        14
+      ],
+      "chest_lid_back": [
+        575,
+        264,
+        139,
+        14
+      ],
+      "bench_edge": [
+        718,
+        264,
+        156,
+        12
+      ],
+      "trough_rim": [
+        2,
+        284,
+        158,
+        10
+      ],
+      "trough_rim_end": [
+        164,
+        284,
+        54,
+        10
+      ],
+      "pump_lever": [
+        222,
+        284,
+        8,
+        10
+      ],
+      "bench_end": [
+        234,
+        284,
+        55,
+        8
+      ],
+      "cart_handle": [
+        293,
+        284,
+        48,
+        7
+      ],
+      "pump_ring": [
+        345,
+        284,
+        36,
+        6
+      ],
+      "cart_rim": [
+        385,
+        284,
+        18,
+        6
+      ],
+      "shadeIron": [
+        407,
+        284,
+        4,
+        4
+      ],
+      "shadeStone": [
+        415,
+        284,
+        4,
+        4
+      ],
+      "shadeWood": [
+        423,
+        284,
+        4,
+        4
+      ]
+    },
+    "sha": "9bd862b98b4835297ad46645000b68808d5d8319a84f1e8ac44b79c8475337b5"
+  }
+}

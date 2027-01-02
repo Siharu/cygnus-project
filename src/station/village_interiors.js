@@ -8,6 +8,7 @@ export const VILLAGE_INTERIOR_IDS = Object.freeze([
   'village_hall',
   'village_gardener',
   'village_east_house',
+  'village_w4', 'village_e3', 'village_e4',
 ]);
 
 export function isVillageInterior(id) {
@@ -23,6 +24,9 @@ export function villageDoorPosition(id, origin = VILLAGE_ORIGIN) {
 const names = {
   village_hall: ['Communal hall', 'The heavy oak door drags softly across the sill, unlatched for years.'],
   village_gardener: ["Gardener's cottage", 'Moss has climbed the frame, though the timber door still gives cleanly.'],
+  village_w4: ['Carpenter workshop', 'The sliding door has stopped just short of closing.'],
+  village_e3: ['Village shop', 'The handle is stiff but the latch has rusted through.'],
+  village_e4: ['Schoolhouse', 'The old school door moves slowly on its hinges.'],
   village_east_house: ['East cottage', 'The hinges groan softly in the damp air; the room inside is still.'],
 };
 
@@ -38,8 +42,17 @@ export const VILLAGE_ROOM_FLOOR = Object.freeze({
   village_hall: 'wood',
   village_gardener: 'wood',
   village_east_house: 'wood',
+  village_w4: 'wood', village_e3: 'wood', village_e4: 'wood',
 });
 
+// Native classroom assets from the shipped location kit. Ground anchor and
+// PPM are from assets/game/locations/sprites/anchors.json, at indoor 1.4x scale.
+const native=(w,h,ax,ay,ppm)=>({w,h,ax:ax/w,c:1-ay/h,W:w/ppm*1.4});
+export const VILLAGE_LOCATION_DEFS=Object.freeze({
+  pupil_desk:native(55,63,28,46,41.840637999059524),
+  chair:native(37,57,19,46,42.84492917556687),
+  class_board:native(85,109,45,84,39.35895531645849),
+});
 // Modular room builder matching base_interiors_layout.js / city_interiors.js (S = 3.5m at 1.4x indoor scale).
 // Back wall sits at z = -d (facing +z); left wall sits at x = -w (mirrored around anchor, facing +x).
 const S = 3.5, H = S / 2;
@@ -154,6 +167,59 @@ export const VILLAGE_INTERIORS = {
     io: VILLAGE_INTERIOR_NOTES?.village_gardener || [],
   },
 
+  // Workshop: native workbench, separate tools, stock boxes and a clear central aisle.
+  village_w4: modularRoom(3, 2, {
+    name: 'Abandoned carpenter workshop', spawn:[0,2.05], exit:[0,2.75],
+    exitLabel:'Step back onto the west lane', tint:0xb8b0a1,
+    key:[0xc7b493,.70,1.2,4.2,-2.6], acc:[0x8999a2,.35,-3,2.4,1],
+    items:[
+      ...shell(3,2,'camp_floor','camp',[1],[0]),
+      prop('shed_p_workbench',-3.6,-1.5,[.78,1.25],{W:3.4,wash:0xb1a795}),
+      prop('depot_p_tool_chest',3.4,-2.1,[.80,.76],{W:2.25,wash:0xaab1a0}),
+      prop('crate_wood_closed',3.55,1.2,[.60,.60],{W:1.80,wash:0xb0a085}),
+      prop('barrel_metal_rust',-4.2,1.7,[.42,.42],{W:1.05,wash:0xa4aa9e}),
+      {k:'toolbox_open',x:1.8,z:-2.3,W:.83,wash:0xa9a58f},
+      {k:'spare_parts_pile',x:2.15,z:.25,W:.88,wash:0xb9ac8d},
+      {k:'papers_loose',x:-.7,z:-2.4,W:.62,layer:'decal',wash:0xb6ac96},
+      {k:'lamp_wall_back_off',x:-3.5,z:-3.43,y:2.8,W:.6,layer:'wallart',wash:0xb8b49b},
+    ], io:VILLAGE_INTERIOR_NOTES.village_w4,
+  }),
+  // Provisions shop with back merchandise cabinets and separate service counter.
+  village_e3: modularRoom(3,2,{
+    name:'Abandoned village provisions shop',spawn:[0,2.05],exit:[0,2.75],
+    exitLabel:'Step back onto the east lane',tint:0xc2b9a5,
+    key:[0xcbbe9f,.74,1.5,4.2,-2.8],acc:[0x8c9ca7,.38,-3,2.4,1],
+    items:[
+      ...shell(3,2,'school_floor','camp',[1],[0]),
+      prop('cabinet_wood_sw_open',-3.35,-2.55,[.83,.48],{W:2.15,wash:0xb8ad98}),
+      prop('shelf_archive',3.35,-2.5,[.86,.48],{W:1.95,wash:0xb6b2a3}),
+      prop('booth_p_guard_desk',-4.05,.2,[.65,1.02],{W:2.7,wash:0xb4aa95}),
+      prop('crate_stack',3.6,1.4,[.62,.62],{W:1.7,wash:0xb9a58a}),
+      prop('box_card_open',1.95,2.15,[.38,.40],{W:1.05,wash:0xb0a797}),
+      {k:'paper_stack',x:-2.25,z:-1.75,W:.62,layer:'decal',wash:0xb9b19c},
+      {k:'wall_clock',x:-3.5,z:-3.43,y:3.2,W:.72,layer:'wallart',wash:0xb4b1a0},
+    ],io:VILLAGE_INTERIOR_NOTES.village_e3,
+  }),
+  // A modest classroom: 6 desks in two banks, broad central aisle, authentic
+  // native board and pupil-desk artwork; no supernatural event or forced choice.
+  village_e4:modularRoom(4,3,{
+    name:'Abandoned village schoolhouse',spawn:[0,3.65],exit:[0,4.45],
+    exitLabel:'Step back onto the east lane',tint:0xc5c1b0,
+    key:[0xd1c8aa,.78,2,4.3,-3.1],acc:[0x9aafbc,.36,-4,2.2,1],
+    items:[
+      ...shell(4,3,'school_floor','school',[0,3],[1]),
+      prop('class_board',0,-4.65,[1.30,.30],{W:3.0,wash:0xb3b4a6}),
+      prop('bookcase',5.5,-4.0,[.82,.53],{W:1.95,wash:0xb2aa93}),
+      prop('cabinet_wood_sw_closed',-5.6,-3.7,[.65,.55],{W:1.85,wash:0xb6af9d}),
+      ...[-2.95,2.95].flatMap(x=>[-2.1,.35,2.75].flatMap(z=>[
+        prop('pupil_desk',x,z,[.67,.45],{W:1.84,wash:0xb8ac94}),
+        prop('chair',x,z+1.03,[.28,.29],{W:1.14,wash:0xb6a990}),
+      ])),
+      {k:'papers_loose',x:.5,z:-1.35,W:.62,layer:'decal',wash:0xb8b7a3},
+      {k:'books_stack',x:4.55,z:1.1,W:.62,wash:0xb9af99},
+      {k:'wall_clock',x:-1.75,z:-5.17,y:3.45,W:.72,layer:'wallart',wash:0xb4b1a0},
+    ],io:VILLAGE_INTERIOR_NOTES.village_e4,
+  }),
   // 3×2 abandoned home pairing weathered stone floor tiles with timber camp walls.
   // Tall furniture sits flush against back/left walls; exit path stays wide open.
   village_east_house: modularRoom(3, 2, {
@@ -221,6 +287,12 @@ export const VILLAGE_INTERIOR_ENV = [
     leaks: [{ pos: [-0.8, 1.8], rate: 0.14 }],
     door: door(0.25, 5.54, 0.65),
   },
+  {id:'village_w4',name:VILLAGE_INTERIORS.village_w4.name,roofKind:'wood',baseOpenness:.27,
+    windows:[win(0,-S,'z'),win(-1.5*S,-H,'x')], leaks:[{pos:[-2.2,-2.3],rate:.15}],door:door(0,S,.50)},
+  {id:'village_e3',name:VILLAGE_INTERIORS.village_e3.name,roofKind:'wood',baseOpenness:.21,
+    windows:[win(0,-S,'z'),win(-1.5*S,-H,'x')],leaks:[{pos:[1.8,-2.3],rate:.12}],door:door(0,S,.48)},
+  {id:'village_e4',name:VILLAGE_INTERIORS.village_e4.name,roofKind:'wood',baseOpenness:.26,
+    windows:[win(-1.5*S,-1.5*S,'z'),win(1.5*S,-1.5*S,'z'),win(-2*S,0,'x')],leaks:[{pos:[4.3,3.15],rate:.15}],door:door(0,1.5*S,.55)},
   {
     id: 'village_east_house',
     name: VILLAGE_INTERIORS.village_east_house.name,

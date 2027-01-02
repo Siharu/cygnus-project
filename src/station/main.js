@@ -65,6 +65,7 @@ import {createAvatarOcclusion} from './avatar_occlusion.js';
 import {createBootProgress} from './boot_progress.js';
 import {isBaseInterior,baseDoorPosition,baseRoomRestore} from './base_interiors_layout.js';
 import {isVillageInterior,villageDoorPosition,villageRoomRestore} from './village_interiors.js';
+import {resolveMeadowVista,villageFlowerCameraPose} from './village_meadow_camera.js';
 import { createStationFences, clearScenery } from './fences.js';
 import {loadRelayPower} from './relay_power.js';
 import { createSfx, pickSurface } from './sfx.js';
@@ -585,7 +586,7 @@ const EXP_FX=createBreathPuff({T,sc});
 // her frames load in the background (assets/companion/); she joins the game once they are ready
 let SHU=null,BIMO=null;
 createCompanion({T,sc,pmat}).then(c=>{SHU=c}).catch(e=>console.warn('companion',e)).then(()=>createBimo({T,sc,pmat})).then(c=>{if(c)BIMO=c}).catch(e=>console.warn('Bimo scout dog',e)); // one after the other: ~350 frames at once is a lot for a phone
-const shuElev=(x,z)=>IN<0?(MAP==1&&FST?FST.elev(x,z):hill()?hill().elev(x,z):0):0;
+const shuElev=(x,z)=>IN<0?(MAP===10&&VILLAGE?VILLAGE.elev(x,z):MAP==1&&FST?FST.elev(x,z):hill()?hill().elev(x,z):0):0;
 function shuClamp(o){ // same walk limits as the player: current room, Silvan / city bounds, or the station
  if(IN>=0){o.x=Math.max(IX-IRX,Math.min(IX+IRX,o.x));o.z=Math.max(IZ-IRZ,Math.min(IZ+IRZ,o.z))}
  else if(MAP){const B=zone(MAP).bounds;o.x=Math.max(B.x0,Math.min(B.x1,o.x));o.z=Math.max(B.z0,Math.min(B.z1,o.z));if(hill())hill().col(o);if(MAP===7&&IN<0)EXBASE?.col(o,.28);if(MAP===10&&IN<0)VILLAGE?.col(o,.28)}
@@ -839,7 +840,7 @@ function survivalClock(hours,hourChanged){
  else if(result.warn.includes('water'))toast('My mouth is dry.');
 }
 function vitTick(dt){const VIT=G.story.S.vit;
- tickExposureVitals(VIT,ENV,dt,{P,resting:P.resting,drain:G.obsedia.drain,active:st==1&&!open&&!G.open&&!busy,calm:calm||!setCfg.fxSway,elev:IN<0?(MAP==1&&FST?FST.elev(P.x,P.z):hill()?hill().elev(P.x,P.z):0):0,PH,IS:IN>=0?1.4:1,fx:EXP_FX,toast,sneeze:()=>sneezeSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,live:()=>!muted&&st==1}),msgEl:$('msg')});
+ tickExposureVitals(VIT,ENV,dt,{P,resting:P.resting,drain:G.obsedia.drain,active:st==1&&!open&&!G.open&&!busy,calm:calm||!setCfg.fxSway,elev:shuElev(P.x,P.z),PH,IS:IN>=0?1.4:1,fx:EXP_FX,toast,sneeze:()=>sneezeSfx({ctx:()=>AC,out:()=>aud.sfx||aud.mg,live:()=>!muted&&st==1}),msgEl:$('msg')});
  // soft survival consequences (no death; respects calm/reduced effects)
  const ex=exhaustion(VIT);
  P.exhaust=Math.max(ex,VIT.wound==='Exhausted'?.75:0);
@@ -868,7 +869,7 @@ const baseClamp=o=>{o.x=Math.max(-41.5,Math.min(20.5,o.x));o.z=Math.max(-35.5,Ma
 const pa=new T.Vector3(),pb=new T.Vector3();
 function palAt(mx,my){ // which companion is under this screen point (a box round the body, never smaller than a fingertip)
  let best=null,bd=1e9;
- for(const p of PALS){if(!palHere(p))continue;const s=p.get().state,y=IN<0?(MAP==1&&FST?FST.elev(s.x,s.z):hill()?hill().elev(s.x,s.z):0):0,k=IN>=0?1.4:1;
+ for(const p of PALS){if(!palHere(p))continue;const s=p.get().state,y=shuElev(s.x,s.z),k=IN>=0?1.4:1;
   pa.set(s.x,y,s.z);pb.setFromMatrixColumn(cam.matrixWorld,1).add(pa);pa.project(cam);pb.project(cam);if(pa.z>1)continue;
   const x=(pa.x+1)*innerWidth/2,fy=(1-pa.y)*innerHeight/2,u=Math.abs(pb.y-pa.y)*innerHeight/2*k,hw=Math.max(24,p.w*u),top=fy-Math.max(40,p.h*u),bot=fy+Math.max(10,.3*u);
   if(Math.abs(mx-x)<hw&&my>top&&my<bot){const d=Math.hypot(mx-x,my-(top+bot)/2);if(d<bd){bd=d;best=p}}}
@@ -1728,7 +1729,7 @@ function markAt(t){
  if(!m)return null;
  if(MAP===0||(IN>=0&&BQ!==CITY_UNDERGROUND_ID)){const p=stationNavPoint(m,label);if(!p)return null;const contact=m.contact;at(p.x,p.z,p.label);m.routeDistance=p.routeDistance;m.contact=contact;lastObjectiveRoute={x:p.x,z:p.z,label:p.label,distance:p.routeDistance,final:p.final};}
  if(MAP===2&&IN<0){const p=cityQuestPoint(m);if(p){if(!p.final)at(p.x,p.z,'FOLLOW STREET');m.routeDistance=p.distance;}}
- const gy=IN<0?(MAP==1&&FST?FST.elev(m.x,m.z):hill()?hill().elev(m.x,m.z):0):0;pa.set(m.x,gy+y,m.z).project(cam);
+ const gy=shuElev(m.x,m.z);pa.set(m.x,gy+y,m.z).project(cam);
  const result={x:(pa.x+1)*innerWidth/2,y:(1-pa.y)*innerHeight/2,behind:pa.z>1,dist:Math.round(m.routeDistance??Math.hypot(m.x-P.x,m.z-P.z)),label,avoidRects:[projectedActorRect()]};
  if(m.contact){
   const p=new T.Vector3(m.contact.x,1.2,m.contact.z).project(cam);
@@ -1923,6 +1924,7 @@ const wxIcon=(n,night)=>{const c='#c2aa78',cloud='<path d="M5 13h8a3 3 0 0 0 .3-
 let clock=0,cp={x:P.x,z:P.z},wrong=0,burstT=18,burstU=0,last=performance.now(),zoomFocusScene='';
 const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#05060c;opacity:0;pointer-events:none;z-index:4';document.body.appendChild(veil);
 let secretShot=null;
+let villageVistaSky=null;
 const AZ0=Math.PI/4;let dip=0,view=0,camAz=AZ0,inAz=AZ0,inKeys='',inView=false,wasHang=false; // view 0: the usual isometric camera, 1: facing the sea (never in between: the building art only suits the first)
 const pv=new T.PerspectiveCamera(52,1,.5,900),tgt=new T.Vector3(),look=new T.Vector3();
 const behindYou=(x,z)=>view>0&&z<-7; // facing south, whatever stands between you and the camera
@@ -2013,10 +2015,11 @@ function aim(dt=0){ // the isometric camera, a low perspective look south over t
  }
  secretShot=null;
  if(MAP===BACKROOM_MAP&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt,dt,calm||!setCfg.fxSway,innerWidth/innerHeight);cam.lookAt(tgt);perspective();return}
+ if(MAP===10&&IN<0&&view>0&&VILLAGE){const q=villageFlowerCameraPose(P,VILLAGE.elev);camAz=q.azimuth;cam.position.set(...q.position);tgt.set(...q.target);cam.lookAt(tgt);perspective();return;}
  if(lowCamera(MAP)&&IN<0){camAz=zone(MAP).pose(P,cam.position,tgt);cam.lookAt(tgt);perspective();return}
  const k=view,mix=(a,b)=>a+(b-a)*k;camAz=mix(AZ0,Math.PI);
  const headroom=Math.min(.72,readableWorldZoom()-1)*PH;
- tgt.set(cp.x,(caveCamera?5.6*caveRevealZoom:0)+headroom*(caveCamera?1-caveRevealZoom:1),cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
+ tgt.set(cp.x,(caveCamera?5.6*caveRevealZoom:MAP===10&&IN<0&&VILLAGE?VILLAGE.elev(P.x,P.z):0)+headroom*(caveCamera?1-caveRevealZoom:1),cp.z).lerp(look.set(P.x,4.4,P.z+13),k);
  if(caveCamera&&caveRevealZoom>0)tgt.lerp(look.set(IX+heroFungus.x,5.6*caveRevealZoom,IZ+heroFungus.z),.18*caveRevealZoom);
  if(animalFrame)tgt.lerp(meetingCenter,animalFrame);
  if(reactionFrame)tgt.lerp(reactionCenter.set(P.x,PH*.36,P.z),reactionFrame*.65);
@@ -2079,7 +2082,7 @@ function drawWorldPrompt(rope){
  setPr((rope&&!open&&!busy)?(TOUCH?'Drag down to climb (far = slide) · up to go back':'[S] Down · [Shift] Slide · [W] Up'):show?'[E] '+worldPrompt(near):'',count,near?.pal?count:focus.index);
  focusMark.hidden=true;
  if(show&&!near.pal&&(count>1||focus.manual)){
-   const y=IN<0?(MAP===1&&FST?FST.elev(near.x,near.z):hill()?hill().elev(near.x,near.z):0):0;
+   const y=shuElev(near.x,near.z);
    focusProj.set(near.x,y+.08,near.z).project(cam);
    if(focusProj.z>=-1&&focusProj.z<=1&&Math.abs(focusProj.x)<.96&&Math.abs(focusProj.y)<.96){
      focusMark.hidden=false;focusMark.style.left=((focusProj.x+1)*innerWidth/2)+'px';focusMark.style.top=((1-focusProj.y)*innerHeight/2)+'px';
@@ -2238,7 +2241,7 @@ function anim(dt,t){
  const effWind=(calm||!setCfg.fxSway)?0:ENV.wind.speed;
  relayPower?.update({visible:MAP===0&&outd,dt:simDt,env:ENV,wet:WX.wet,reduced:calm||!setCfg.fxSway||baseMotion.matches||document.hidden});
  STORM.update(dt,t,{env:ENV,map:MAP,out:outd&&!shipCovered,view:weatherPerspective?1:view,cam,cp,P,hw:VH*asp0/wxZoom,hh:VH/wxZoom,ppu:innerHeight*ren.getPixelRatio()*wxZoom/(2*VH),persp:weatherPerspective?{cam,ppu:innerHeight*ren.getPixelRatio()/2,ground:!(MAP==3&&CLIFF.climb)}:null,calm,rain:setCfg.fxRain,sway:setCfg.fxSway,dens:setCfg.qWeather,flashes:setCfg.fxFlash,spr:SPR,sol,circ,zone:Zw});
- INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});if(MAP==10&&VILLAGE&&IN<0)VILLAGE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier});
+ INT.update(t,IMOOD,G?.story.S.flags,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0);BI.update(t,IMOOD,G?.story.S.flags,P,FXK.rn>0&&setCfg.fxRain&&!calm&&setCfg.qWeather>0,calm||!setCfg.fxSway,{cinematic:caveCamera&&caveRevealFrame(caveShot).perspective,camera:cam,dt,paused:busy||open||G.open||caveShot>=0,onCreatureCue:caveCreatureCue});if(MAP==1&&FST)FST.update(t,TOD,G?.story.S);if(MAP==2&&CITY&&outd)CITY.update(t,dt,P,{blackout:ENEMIES.blackout,camPos:cam.position,view,behind:behindYou,fog:sc.fog.color,rain:WX.rain,flash:WX.flash,cloud:WX.cloud,black:WX.black,starlight:WX.starlight,tod:TOD,qualityTier:ENV.quality.tier});if(MAP==3)CLIFF.update(t,cam.position,sc.fog.color,WX,TOD);if(MAP==4)FIELD.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==5&&RR&&IN<0)RR.update(t,cam.position,sc.fog.color,WX,P,TOD,setCfg.qShadows);if(MAP==6&&EMB)EMB.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,specialSky:ENV.events.length>0});if(MAP==7&&EXBASE&&IN<0)EXBASE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,rainFx:FXK.rn>0&&setCfg.fxRain&&!calm,rainDensity:setCfg.qWeather});if(MAP==10&&VILLAGE&&IN<0)VILLAGE.update(t,cam.position,WX,TOD,sc.fog.color,{hemi,dl,dt:simDt,reducedMotion:calm||!setCfg.fxSway||baseMotion.matches,shadows:setCfg.qShadows,specialSky:ENV.events.length>0,qualityTier:ENV.quality.tier,meadowVista:view>0,playerPos:P});
  if(MAP===SECRET_MAP&&SECRET_AREA&&outd)SECRET_AREA.update(t,cam.position,WX,TOD,sc.fog.color,{shadows:setCfg.qShadows,sway:!calm&&setCfg.fxSway,player:P,dt,camera:cam,storm:ENV.wx.storm,climate:moisture.state(SECRET_MAP)?.climate});
  tideSound.listen(outd&&!busy?MAP:0,!!Zw?.hunt?.active);
  if(MAP===BACKROOM_MAP&&outd)Zw.update(t,cam.position,P,calm||!setCfg.fxSway||baseMotion.matches);
@@ -2417,7 +2420,7 @@ function anim(dt,t){
  if(artActor&&!artRoom){ // native painted light for low shots and the fixed-angle duel, preserving the sprite's own colour and silhouette
   cmat.map=cmat.emissiveMap=pmat.map; // dims with the sky, but less than the scenery so the drifter stays readable
   const lit=i=>1-(1-WX.amb[i])*.35+WX.flash*.2;const cmMul=MAP==6?(.95+.40*TOD.daylight+.14*TOD.twilight):(.92+.48*TOD.daylight+.14*TOD.twilight);cmat.emissive.setRGB(.847*lit(0)*cmMul,.831*lit(1)*cmMul,.816*lit(2)*cmMul);if(MAP===BACKROOM_MAP)cmat.emissive.setRGB(.85,.79,.62)}
- const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const b8geo=b8Meta?b8Geometry(b8Meta,PH,IS):null;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(b8geo?.scaleX??IS*aspRatio,b8geo?.scaleY??IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):MAP==1&&FST?FST.elev(P.x,P.z):hill()&&IN<0?hill().elev(P.x,P.z):0;const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+((contactRig||b8geo)?0:shv.dx),(b8geo?.centerY??PH*IS/2)+((contactRig||b8geo)?0:bob+shv.dy)+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8||MAP===SECRET_MAP?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
+ const hang=MAP==3&&CLIFF.climb;const IS=IN>=0?1.4:1;const b8geo=b8Meta?b8Geometry(b8Meta,PH,IS):null;const aspRatio=(armedFrame?armedAspect:pose?1:PSPR.aspectOf(an))/(64/96);ps.scale.set(b8geo?.scaleX??IS*aspRatio,b8geo?.scaleY??IS,1);const EL=caveCamera?caveFloorHeight(P.x-IX,P.z-IZ):shuElev(P.x,P.z);const shv=shiverOffset(t,P.shiver||0,calm||!setCfg.fxSway);ps.position.set(P.x+((contactRig||b8geo)?0:shv.dx),(b8geo?.centerY??PH*IS/2)+((contactRig||b8geo)?0:bob+shv.dy)+EL,P.z);psh.position.set(P.x,.035+EL,P.z);psh.scale.set((1+Math.min(.18,mv*.025))*IS*(IN>=0?.68:1),IS*(IN>=0?.72:1),1);pL.position.set(P.x,2+(caveCamera||MAP===8||MAP===10||MAP===SECRET_MAP?EL:0),P.z);EXP_FX.update(dt,ENV.wind);
  // Unified key-light shadow angle, strength, and post-shader sun-side falloff from ENV.key
  const LS=LIGHT.updateFrame(dt,t,{env:ENV,tod:TOD,wx:WX,outd,hang,cam,pu}),castStr=LS.castStr,mapShAng2=LS.shadowAng2;
  pls.visible=setCfg.qShadows&&!shipCovered&&!hang&&IN<0&&(!CINE||psh.visible)&&castStr>.01; // during the arrival cinematic the cast shadow shows once the drifter is on the ground
@@ -2470,7 +2473,7 @@ function anim(dt,t){
  else{cp.x+=(focus.x-cp.x)*Math.min(1,dt*4);cp.z+=(focus.z-cp.z)*Math.min(1,dt*4);}
  zoomFocusScene=nextFocusScene;
  if(!!hang!==wasHang){wasHang=!!hang;dip=1} // fade in on the new shot
- const wantView=lowCamera(MAP)&&IN<0?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
+ const wantView=MAP===10&&IN<0&&VILLAGE&&resolveMeadowVista(P,view>0,VILLAGE.meadowCameraPhase)?1:lowCamera(MAP)&&IN<0?1:MAP==2&&CITY&&IN<0?CITY.view(P,view):0;
  if(wantView!==view||dip>0){dip=Math.max(0,Math.min(1,dip+(wantView!==view?dt*5:-dt*3.4)));
   if(dip>=1&&wantView!==view){view=wantView;cp.x=P.x-BIAS;cp.z=P.z-BIAS}
   veil.style.opacity=dip}
@@ -2478,7 +2481,7 @@ function anim(dt,t){
  else if(P.faintUntil){P.faintUntil=0;if(!dip)veil.style.opacity=0;}
  ps.visible=psh.visible||!!hang;if(CINE)CINE.update(dt);
  aud.score?.update(MAP!==SECRET_MAP&&MAP!==BACKROOM_MAP&&G.pursuit()&&!G.story.S.flags.treeLine&&!G.open&&!open&&!busy,!muted&&VOL_BUS.music>0);
- advanceCaveReveal(dt);frameMeeting(dt);aim(dt);const introPOV=CINE?.applyCamera()||false;if(MAP!==BACKROOM_MAP)STORM.applyShake(cam,view>0||introPOV);if(!introPOV)thinkFx.reframe({active:G.ui.screen==='thinkthunk',calm:calm||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches,dt,cam,sprite:ps,width:innerWidth,height:innerHeight,root:$('sui')});
+ advanceCaveReveal(dt);frameMeeting(dt);aim(dt);if(MAP===10&&IN<0&&view>0){villageVistaSky??=makeArrivalSky();villageVistaSky.show(cam,t);}else villageVistaSky?.hide();const introPOV=CINE?.applyCamera()||false;if(MAP!==BACKROOM_MAP)STORM.applyShake(cam,view>0||introPOV);if(!introPOV)thinkFx.reframe({active:G.ui.screen==='thinkthunk',calm:calm||!setCfg.fxSway||matchMedia('(prefers-reduced-motion: reduce)').matches,dt,cam,sprite:ps,width:innerWidth,height:innerHeight,root:$('sui')});
  if(MAP===BACKROOM_MAP&&zone(MAP)?.insideActor)ps.visible=false;
  ps.quaternion.copy(cam.quaternion);if(sw)ps.rotateZ(sw.tilt);
  updatePickupVisual({pose,b8Meta,contactRig,actor,right,up,poseHeight,an});

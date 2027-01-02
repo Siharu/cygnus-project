@@ -1,3 +1,5 @@
+import {MEADOW_LOOK,meadowNoise,meadowDrift,meadowClearing,MEADOW_AIR_GLSL} from './meadow_look.js';
+import {buildMeadowGrass} from './meadow_grass.js';
 // Overgrown secluded woodland terrain & layered native flora for Map 10.
 // Uses native 4-variant tile atlases (grass, soil, pave), single-plant fol_*/rok_*
 // sprites, native ruin_p_dead_tree / ruin_p_rubble_pile landmarks, and shared
@@ -6,6 +8,14 @@
 
 import {
   VILLAGE_ORIGIN,
+  VILLAGE_ROSE_MEADOW,
+  VILLAGE_FLOWERBEDS,
+  isVillageRoseMeadow,
+  villageElevationLocal,
+  VILLAGE_LOCAL_BOUNDS,
+  VILLAGE_GROUND_REGION,
+  VILLAGE_HORIZON_REGION,
+  VILLAGE_EXPANSION_APPROACHES,
   VILLAGE_BUILDINGS,
   VILLAGE_DOOR_APPROACHES,
   VILLAGE_WELL,
@@ -23,11 +33,18 @@ import { DAY_CONTACT_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { isCanopyTree, canopyLightState, CANOPY_SHADOW_GLSL } from './day_canopy_shadow.js';
 import { loadImage } from './safe_img.js';
 import {createNativeGrassBatch,prepareNativeGrassMap} from './native_grass.js';
-import {addSway} from './wind.js';
+import {addSway,windUniforms,GUST_GLSL} from './wind.js';
+import {buildVillageMeadowLandscape,meadowRidgeGroundAt} from './village_meadow_landscape.js';
+import {makeMeadowCoverLocations,makeMeadowUnderstoryLocations} from './meadow_cover.js';
+import {sampleMeadowPlantLight,buildMeadowPlantShadows} from './meadow_plant_light.js';
+import {MEADOW_VOLUME_LOD_GLSL,isVolumetricFlower,buildMeadowVolumetricFlowers} from './meadow_volumetric_flowers.js';
 
-const GROUND_SIZE = 200;
-const GROUND_HALF = GROUND_SIZE * 0.5;
-const MASK_RES = 512;
+const GROUND = VILLAGE_GROUND_REGION;
+const GROUND_W = GROUND.x1 - GROUND.x0;
+const GROUND_D = GROUND.z1 - GROUND.z0;
+const GROUND_CX = (GROUND.x0 + GROUND.x1) * 0.5;
+const GROUND_CZ = (GROUND.z0 + GROUND.z1) * 0.5;
+const MASK_RES = GROUND.maskSize;
 const O = VILLAGE_ORIGIN;
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -87,6 +104,9 @@ export function villageSurfaceAt(x, z) {
   if (Math.hypot(lx - g.cx, lz - g.cz) <= g.r - 0.8) return 'paving';
   if (isHallApron(lx, lz, 0.25) || isPorchThreshold(lx, lz, 0.35)) return 'paving';
   if (isGardenBed(lx, lz, 0.2)) return 'earth';
+  for (const b of VILLAGE_FLOWERBEDS) {
+    if (Math.abs(lx-b.x)<=b.rx && Math.abs(lz-b.z)<=b.rz) return 'earth';
+  }
   if (isVillageLane(lx, lz, 0.0)) return 'earth';
   for (const gd of VILLAGE_GARDENS) {
     if (insideBox(lx, lz, gd.x0, gd.x1, gd.z0, gd.z1, 0)) return 'earth';
@@ -104,11 +124,17 @@ function createSurfaceMaskTexture(T) {
   const g = VILLAGE_LANES.green;
   const ruin = VILLAGE_BUILDINGS.find(b => b.id === 'village_nw_ruin');
   const hollow = VILLAGE_LANDMARKS.rootHollow;
+  // Avoid expensive distances for the dozens of off-cell expanded lanes.
+  const laneBounds = VILLAGE_LANES.segments.map(s => {
+    const r = s.halfW + 1.05;
+    return { s, x0: Math.min(s.x0, s.x1) - r, x1: Math.max(s.x0, s.x1) + r,
+      z0: Math.min(s.z0, s.z1) - r, z1: Math.max(s.z0, s.z1) + r };
+  });
 
   for (let py = 0; py < MASK_RES; py++) {
-    const lz = -GROUND_HALF + ((py + 0.5) / MASK_RES) * GROUND_SIZE;
+    const lz = GROUND.z0 + ((py + 0.5) / MASK_RES) * GROUND_D;
     for (let px = 0; px < MASK_RES; px++) {
-      const lx = -GROUND_HALF + ((px + 0.5) / MASK_RES) * GROUND_SIZE;
+      const lx = GROUND.x0 + ((px + 0.5) / MASK_RES) * GROUND_W;
 
       // 1. Flagstone paving: irregular moss-invaded oval green, well apron, hall apron, cottage porches
       const gdx = (lx - g.cx) * 1.06;
@@ -133,7 +159,9 @@ function createSurfaceMaskTexture(T) {
 
       // 2. Dirt/gravel lanes matching VILLAGE_LANES.segments
       let lane = 0;
-      for (const s of VILLAGE_LANES.segments) {
+      for (const b of laneBounds) {
+        if (lx < b.x0 || lx > b.x1 || lz < b.z0 || lz > b.z1) continue;
+        const s = b.s;
         const d = distToSegment(lx, lz, s);
         const w = 1 - smooth(s.halfW * 0.42, s.halfW + 1.05, d);
         if (w > lane) lane = w;
@@ -165,6 +193,13 @@ function createSurfaceMaskTexture(T) {
         }
       }
 
+      // Low soil beds among the new cottages, not a separate raised mesh.
+      for (const b of VILLAGE_FLOWERBEDS) {
+        if (Math.abs(lx-b.x)>b.rx+.55 || Math.abs(lz-b.z)>b.rz+.55) continue;
+        const q = Math.hypot((lx-b.x)/b.rx, (lz-b.z)/b.rz);
+        soil = Math.max(soil, (1-smooth(.70,1.32,q))*.86);
+      }
+
       // Wet dark mossy humus seepage halo radiating around the Root Hollow basin
       if (hollow) {
         const hd = Math.hypot(lx - hollow.x, lz - hollow.z);
@@ -173,6 +208,7 @@ function createSurfaceMaskTexture(T) {
 
       // Subtle earth/drip line skirting every building
       for (const b of VILLAGE_BUILDINGS) {
+        if (Math.abs(lx - b.x) > b.rx + 1.35 || Math.abs(lz - b.z) > b.rz + 1.35) continue;
         const dx = Math.max(0, Math.abs(lx - b.x) - b.rx);
         const dz = Math.max(0, Math.abs(lz - b.z) - b.rz);
         const skirt = 1 - smooth(0.0, 1.35, Math.hypot(dx, dz));
@@ -285,12 +321,21 @@ export function buildVillageTerrain({
 
   const maskTex = createSurfaceMaskTexture(T);
 
+  const meadowArt=(name,fallback)=>{
+    if(!IM[name])return fallback;
+    const tex=setTerrainFilters(T,new T.Texture(IM[name]));tex.needsUpdate=true;tex.anisotropy=Math.min(8,maxAniso);return tex;
+  };
+  const nativeGrass=terrainAtlas('grass'),nativeSoil=terrainAtlas('soil');
   const u = {
     ...T.UniformsUtils.clone(T.UniformsLib.fog),
-    grassMap: { value: terrainAtlas('grass') },
-    soilMap: { value: terrainAtlas('soil') },
+    grassMap: { value: nativeGrass },
+    soilMap: { value: nativeSoil },
+    uMeadowGrassMap:{value:meadowArt('meadow_turf_atlas',nativeGrass)},
+    uMeadowPathMap:{value:meadowArt('meadow_path_atlas',nativeSoil)},
+    uMeadowArt:{value:IM.meadow_turf_atlas?1:0},
     paveMap: { value: terrainAtlas('pave') },
     uMask: { value: maskTex },
+    uGroundRegion: { value: new T.Vector4(GROUND.x0, GROUND.z0, 1 / GROUND_W, 1 / GROUND_D) },
     time: { value: 0 },
     wet: { value: 0 },
     rain: { value: 0 },
@@ -301,6 +346,14 @@ export function buildVillageTerrain({
     dayBlack: { value: 0 },
     daySunY: { value: 0 },
     directDay: { value: 0 },
+    uMeadowBlood: { value: 0 },
+    uMeadowBloom: { value: 0 },
+    uMeadowSkyLift: { value: 0 },
+    uMeadowNightGlow: { value: 0 },
+    uMeadowSolar: { value: new T.Vector3(1,.15,0) },
+    uMeadowDirect: { value: 0 },
+    uMeadowWarm: { value: 0 },
+    uMeadowAirRange:{value:new T.Vector2(MEADOW_LOOK.fogStart,MEADOW_LOOK.fogEnd)},uMeadowAirColor:{value:new T.Color(MEADOW_LOOK.fogColor)},
     dayLightDir: { value: new T.Vector2(0.5, 0.5) },
     uDayContact: { value: contact.texture },
     uDayContactRegion: { value: contact.region },
@@ -309,21 +362,39 @@ export function buildVillageTerrain({
     uCanopyWeight: { value: 0 },
   };
 
+  // Two-metre terrain mesh spacing closely follows the analytic 1.4m
+  // depression without adding another terrain shader or shifting the old map.
+  const groundGeometry = new T.PlaneGeometry(GROUND_W, GROUND_D, Math.ceil(GROUND_W/2), Math.ceil(GROUND_D/2))
+    .rotateX(-Math.PI / 2).translate(GROUND_CX, 0, GROUND_CZ);
+  const terrainPositions = groundGeometry.attributes.position;
+  for (let i=0; i<terrainPositions.count; i++) {
+    terrainPositions.setY(i, villageElevationLocal(terrainPositions.getX(i), terrainPositions.getZ(i)));
+  }
+  terrainPositions.needsUpdate = true;
+  groundGeometry.computeVertexNormals();
+  groundGeometry.computeBoundingBox();
+  groundGeometry.computeBoundingSphere();
+
   const ground = new T.Mesh(
-    new T.PlaneGeometry(GROUND_SIZE, GROUND_SIZE).rotateX(-Math.PI / 2),
+    groundGeometry,
     new T.ShaderMaterial({
       uniforms: u,
       depthWrite: false,
       depthTest: false,
       fog: true,
       vertexShader:
-        'varying vec2 p;varying float yardDepth;void main(){p=position.xz;yardDepth=-(modelViewMatrix*vec4(position,1.)).z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        'varying vec2 p;varying vec3 vGroundNormal;varying float yardDepth;void main(){p=position.xz;vGroundNormal=normal;yardDepth=-(modelViewMatrix*vec4(position,1.)).z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `
-uniform sampler2D grassMap,soilMap,paveMap,uMask;
+uniform sampler2D grassMap,soilMap,paveMap,uMask,uMeadowGrassMap,uMeadowPathMap;
+uniform float uMeadowArt;
+uniform vec4 uGroundRegion;
 varying float yardDepth;uniform vec3 fogColor;uniform float fogDensity;
 uniform float wet,rain,time,day,flash,dayRaw,dayTwil,dayBlack,daySunY,directDay;
+uniform float uMeadowBlood,uMeadowBloom,uMeadowSkyLift,uMeadowNightGlow;
+uniform vec3 uMeadowSolar;uniform float uMeadowDirect,uMeadowWarm;varying vec3 vGroundNormal;
 uniform vec2 dayLightDir;varying vec2 p;
 ${DAY_CONTACT_GLSL}${DAY_SURFACE_GLSL}${CANOPY_SHADOW_GLSL}
+${MEADOW_AIR_GLSL}
 
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -364,8 +435,8 @@ void main(){
  // Smooth unquantized multi-octave noise warp eliminates blocky/straight lane edges.
  float shS=n(p*.19),medS=n(p*.46+11.3),fineS=n(p*1.25+2.7);
  vec2 warp=(vec2(n(p*.28+3.1),n(p*.28+17.4))-.5)*1.45+(vec2(n(p*.78+5.7),n(p*.78+21.3))-.5)*.45;
- vec2 uvBase=clamp((p+100.)/200.,vec2(.0015),vec2(.9985));
- vec2 uvWarp=clamp((p+warp+100.)/200.,vec2(.0015),vec2(.9985));
+ vec2 uvBase=clamp((p-uGroundRegion.xy)*uGroundRegion.zw,vec2(.0015),vec2(.9985));
+ vec2 uvWarp=clamp((p+warp-uGroundRegion.xy)*uGroundRegion.zw,vec2(.0015),vec2(.9985));
  vec4 mRaw=texture2D(uMask,uvBase);
  vec4 mSoft=texture2D(uMask,uvWarp);
 
@@ -385,6 +456,23 @@ void main(){
  // Subtle moss variation & dry patches inside the meadow turf.
  float mossPatch=smoothstep(.42,.76,n(q*.28+41.)*.6+wild*.4);
  grass=mix(grass,grass*vec3(.72,.89,.68),mossPatch*.44);
+ // A slightly greener damp meadow inside the actual lowered terrain.
+ float meadowR=length((p-vec2(${VILLAGE_ROSE_MEADOW.x.toFixed(2)},${VILLAGE_ROSE_MEADOW.z.toFixed(2)}))/vec2(${VILLAGE_ROSE_MEADOW.rx.toFixed(2)},${VILLAGE_ROSE_MEADOW.rz.toFixed(2)}));
+ float meadow=1.-smoothstep(.58,1.12,meadowR);
+ float openHorizon=smoothstep(103.,132.,p.x)*(1.-smoothstep(50.,81.,abs(p.y-25.)))*(1.-smoothstep(239.,286.,p.x));
+ meadow=max(meadow,openHorizon);
+ // Fade into the finer custom turf before reaching the old meadow edge;
+ // only material pigment changes, never the ground/collision height.
+ float turfRegion=smoothstep(62.,76.,p.x)*(1.-smoothstep(19.,35.,abs(p.y-25.)));
+ turfRegion=max(turfRegion,openHorizon)*uMeadowArt;
+ // Small native turf fragments, at the same visual detail scale as the
+ // other outdoors rather than stretching top-down leaves across seven meters.
+ vec3 newTurf=mix(groundTile(uMeadowGrassMap,p/4.15,1.),groundTile(uMeadowGrassMap,p/8.30+.31,3.),.18);
+ vec3 newPath=groundTile(uMeadowPathMap,p/4.15,7.);
+ grass=mix(grass,newTurf*vec3(.91,.97,.86),turfRegion);
+ soil=mix(soil,newPath,turfRegion);
+
+ grass=mix(grass,grass*vec3(1.05,1.04,.85),meadow*.56);
  float leafMat=smoothstep(.52,.82,n(q*.33+5.)*.55+med*.45)*(1.-worn);
  vec3 floorBase=mix(grass,soil*vec3(.68,.67,.56),leafMat*.30);
 
@@ -393,7 +481,7 @@ void main(){
  vec3 laneCol=mix(soil*vec3(.90,.89,.82),soil*vec3(.76,.75,.68),rut*.32);
  float laneShoulder=1.-smoothstep(.34,.86,mRaw.g);
  float laneGrassCreep=smoothstep(.40,.80,n(p*.72+7.)*.6+medS*.4)*laneMask*laneShoulder;
- laneCol=mix(laneCol,grass*.88,laneGrassCreep*.62);
+ laneCol=mix(laneCol,grass*.88,laneGrassCreep*.84);
 
  // Cracked moss-invaded village flagstones with heavy turf creeping between stones.
  float crackMoss=smoothstep(.36,.70,n(p*.72+19.)*.55+medS*.45)*(1.-smoothstep(.65,.98,mRaw.r)*.32);
@@ -405,6 +493,9 @@ void main(){
  c=mix(c,paveCol,paveMask);
  // Dark damp humus overrides grass/lane inside tilled beds and Root Hollow seepage.
  c=mix(c,loam,soilMask*(1.-paveMask*.82));
+ // A continuous rolling meadow beyond the play boundary. Do not extend the
+ // edge-clamped road/soil mask through the landscape apron.
+ c=mix(c,grass*vec3(.92,1.04,.86),openHorizon*.94);
 
  // Cold standing seepage darkening & wet moss sheen around the Root Hollow basin.
  float hollowD=length(p-vec2(${(VILLAGE_LANDMARKS.rootHollow?.x ?? 0.5).toFixed(2)},${(VILLAGE_LANDMARKS.rootHollow?.z ?? -26.8).toFixed(2)}));
@@ -412,11 +503,18 @@ void main(){
  c=mix(c,c*vec3(.58,.68,.64),hollowSeep*.55);
 
  // Natural macro tonal breakup across the clearing.
- c*=.88+.16*sh;
+ c*=.93+.14*sh;
+ float meadowRest=(1.-smoothstep(.68,1.25,length(vec2((p.x-90.8)/6.,(p.y-25.1-.85*sin((p.x-91.)*.15))/2.5))))*meadow;
+ c=mix(c,soil*vec3(.90,.92,.76),meadowRest*.70*smoothstep(.32,.67,medS));
 
  // Soft dark woodland humus rim framing the secluded clearing.
- float rimDist=max(abs(p.x)/29.,abs(p.y)/30.);
+ // Broader district clearing, with darker grass remaining beneath the outer
+ // tree fringe. Lanes and worn soil stay readable wherever the village extends.
+ vec2 localOffset=p-vec2(0.,-46.);
+ float rimDist=max(abs(localOffset.x)/65.,abs(localOffset.y)/78.);
  float woodland=smoothstep(.88,1.55,rimDist+(sh-.5)*.22);
+ woodland*=1.-worn*.62;
+ woodland*=1.-meadow*.96;
  float southOpen=(1.-smoothstep(2.2,5.8,abs(p.x)))*smoothstep(18.,28.,p.y);
  woodland*=(1.-southOpen*.78);
  c=mix(c,c*vec3(.56,.63,.54),woodland*.58);
@@ -465,13 +563,54 @@ void main(){
  float flagSheen=hard*wAmt*(.22+.45*smoothstep(.45,.82,med));
  c+=mix(vec3(.025,.038,.055),vec3(.05,.065,.07),day)*flagSheen;
 
- // Soft outer world edge fade seamlessly into the woodland mist (100% before 100m plane edge).
- float verge=smoothstep(48.,88.,max(abs(p.x),abs(p.y)));
- c*=1.-verge*.30;
+ // Fade only beyond the 212m extended playable rectangle into horizon cards.
+ // The asymmetrical local bounds are encoded in the shared ground mask region.
+ vec2 edgeUV=abs((p-uGroundRegion.xy)*uGroundRegion.zw*2.-1.);
+ // The actual playable east boundary blends into a wide grassy apron.
+ // Fade the far horizon later so the rising-sun vista never ends at x=164.
+ float westEdge=max(0.,1.-2.*(p.x-uGroundRegion.x)*uGroundRegion.z);
+ float verge=max(smoothstep(.73,.97,max(westEdge,edgeUV.y)),smoothstep(242.,302.,p.x));
+ c*=1.-verge*.12*(1.-meadow*.9);
  c*=mix(vec3(.36,.46,.59),vec3(1.),day);
+ // Open sky illuminates the valley, without lifting the village or night.
+ c+=c*vec3(.48,.43,.28)*meadow*uMeadowSkyLift;
+ // True slope-dependent illumination from the native solar direction, not
+ // a fixed gradient on the screen or a scene-wide color lift.
+ float nDotL=max(0.,dot(normalize(vGroundNormal),normalize(uMeadowSolar)));
+ float slopeLight=clamp(nDotL-max(0.,uMeadowSolar.y),-.35,.35);
+ float skyOpen=max(meadow,smoothstep(113.,145.,p.x));
+ c*=1.+skyOpen*uMeadowDirect*(slopeLight*1.8+.14);
+ c+=c*vec3(.38,.17,.035)*skyOpen*uMeadowWarm*(.35+nDotL);
+ c+=c*vec3(.10,.16,.07)*meadow*uMeadowBloom*uMeadowSkyLift;
+ // World-space distant-flower material (one coverage layer under the
+ // wind-animated sprite clusters). The anti-aliased cells aggregate into
+ // colored drifts when individual blooms become subpixel; no image card.
+ float farPetal=smoothstep(109.,143.,p.x)*openHorizon;
+ vec2 flowerCell=p*2.6;
+ vec2 bloomCell=floor(flowerCell);
+ vec2 bloomOffset=vec2(h(bloomCell+13.),h(bloomCell+29.))*.62+.19;
+ float bloomDist=length(fract(flowerCell)-bloomOffset);
+ float filterWidth=clamp(length(fwidth(flowerCell))*.38,.025,.40);
+ float spot=1.-smoothstep(.12-filterWidth,.12+filterWidth,bloomDist);
+ float cluster=n(p*vec2(.235,.16)+42.)*.74+n(p*.82+19.)*.26;
+ float cover=farPetal*mix(.40,1.,smoothstep(.36,.68,cluster))*step(.18,h(bloomCell+82.));
+ float tint=n(p*.087+13.)*.66+n(p*.26+30.)*.34;
+ vec3 petalColor=mix(vec3(.24,.42,.73),vec3(.67,.30,.58),smoothstep(.26,.52,tint));
+ petalColor=mix(petalColor,vec3(.80,.68,.24),smoothstep(.51,.72,tint));
+ petalColor=mix(petalColor,vec3(.78,.76,.65),step(.83,h(bloomCell+6.)));
+ float litPetal=max(.12,day*.82+uMeadowDirect*.23);
+ vec3 petalLit=petalColor*litPetal+mix(petalColor,vec3(.38,.81,1.),.38)*uMeadowNightGlow*.93;
+ c=mix(c,petalLit,cover*mix(spot,.13,smoothstep(50.,145.,yardDepth))*mix(.64,.39,day));
+
+ float bloodEdge=1.-smoothstep(.77,1.14,meadowR+(n(q*.43)-.5)*.12);
+ float bloodyVeins=smoothstep(.32,.69,n(q*.85+52.)*.6+fine*.4);
+ vec3 bloodPigment=mix(vec3(.025,.006,.010),vec3(.21,.022,.027),bloodyVeins);
+ bloodPigment*=mix(.36,1.,day);
+ c=mix(c,bloodPigment,bloodEdge*uMeadowBlood*.95);
 #ifdef USE_FOG
  float airFade=1.-exp(-fogDensity*fogDensity*yardDepth*yardDepth);
- c=mix(c,fogColor,max(airFade,verge));
+ c=mix(c,fogColor,max(airFade,verge*(1.-openHorizon*.95)));
+ c=meadowAerial(c,yardDepth,day,dayBlack);
 #endif
  gl_FragColor=vec4(c+flash*.13,1.);
 }`,
@@ -480,6 +619,20 @@ void main(){
   ground.position.y = -0.025;
   ground.renderOrder = -100;
   group.add(ground);
+
+  const hr=VILLAGE_HORIZON_REGION;
+  const horizonGeo=new T.PlaneGeometry(hr.x1-hr.x0,hr.z1-hr.z0,70,Math.ceil(GROUND_D/2))
+    .rotateX(-Math.PI/2).translate((hr.x0+hr.x1)*.5,0,(hr.z0+hr.z1)*.5);
+  const hp=horizonGeo.attributes.position;
+  for(let i=0;i<hp.count;i++)hp.setY(i,villageElevationLocal(hp.getX(i),hp.getZ(i)));
+  hp.needsUpdate=true;horizonGeo.computeVertexNormals();horizonGeo.computeBoundingBox();horizonGeo.computeBoundingSphere();
+  const horizonGround=new T.Mesh(horizonGeo,ground.material);
+  horizonGround.name='Village distant grassy sunrise horizon';
+  horizonGround.position.y=ground.position.y;
+  horizonGround.renderOrder=ground.renderOrder;
+  group.add(horizonGround);
+  const landscape=buildVillageMeadowLandscape({T,group,elevLocal:villageElevationLocal,images:IM});
+
 
   // --- Layered vegetation & rocks (deterministic PRNG) ---
   const foliage = [];
@@ -511,7 +664,8 @@ void main(){
     tex = new T.Texture(source);
     tex.needsUpdate = true;
     tex.magFilter = T.NearestFilter;
-    tex.minFilter = T.LinearFilter;
+    tex.minFilter = key.startsWith('meadow_grass_')?T.LinearMipmapLinearFilter:T.LinearFilter;
+    tex.generateMipmaps=key.startsWith('meadow_grass_');
     texCache.set(cacheKey, tex);
     return tex;
   };
@@ -541,7 +695,7 @@ void main(){
   };
 
   const nearAnyDoor = (x, z, r = 1.8) => {
-    for (const d of Object.values(VILLAGE_DOOR_APPROACHES)) {
+    for (const d of [...Object.values(VILLAGE_DOOR_APPROACHES), ...VILLAGE_EXPANSION_APPROACHES]) {
       if (Math.hypot(x - d.x, z - d.z) < r) return true;
     }
     if (Math.hypot(x - VILLAGE_SPAWN_LOCAL.x, z - VILLAGE_SPAWN_LOCAL.z) < Math.max(r, 2.2)) return true;
@@ -550,9 +704,8 @@ void main(){
   };
 
   const nearAnyInspect = (x, z, r = 1.25) => {
-    for (const k of ['milepost', 'noticeboard', 'seDoorInspect', 'nwRuinInspect', 'kgInspect', 'hgBench', 'boBarrel', 'stoneEffigy', 'rootHollow', 'handcart']) {
-      const p = VILLAGE_LANDMARKS[k];
-      if (!p) continue;
+    for (const p of Object.values(VILLAGE_LANDMARKS)) {
+      if (!p.inspectLocal && p.id) continue;
       if (Math.hypot(x - p.x, z - p.z) < r) return true;
       if (p.inspectLocal && Math.hypot(x - p.inspectLocal.x, z - p.inspectLocal.z) < r) return true;
     }
@@ -570,9 +723,9 @@ void main(){
   function placeSprite(key, x, z, height, { baseY = 0, yRatio = 0.44, shadow = true, rock = false, ownMat = false, flip = false, alphaTest = 0.48 } = {}) {
     const img = IM[key];
     if (!img) return null;
-    if(key==='fol_tall_wild_grass'&&bladeMap){
+    if(key==='fol_tall_wild_grass'&&bladeMap&&!isVillageRoseMeadow(x,z)){
       const id=rootedPlants.length;
-      rootedPlants.push({x,z,y:baseY-.025,h:height*.94,spread:height*.95,ry:hash(id*31+19)*Math.PI*2,tone:.86+hash(id+51)*.22});
+      rootedPlants.push({x,z,y:villageElevationLocal(x,z)+baseY-.025,h:height*.94,spread:height*.95,ry:hash(id*31+19)*Math.PI*2,tone:.86+hash(id+51)*.22});
       if(shadow&&contact)contact.stamp(x,z,Math.max(.22,height*.32),Math.max(.22,height*.26),.19);
       return null;
     }
@@ -586,10 +739,13 @@ void main(){
     const aspect = img.width / img.height;
     const span = height * aspect;
     const s = new T.Sprite(mat);
-    s.position.set(x, baseY + height * yRatio, z);
+    const groundY = villageElevationLocal(x, z);
+    s.position.set(x, groundY + baseY + height * yRatio, z);
     s.scale.set(span, height, 1);
     s.userData.key = key;
     s.userData.h = height;
+    s.userData.groundY = groundY;
+    s.userData.groundOffset = baseY + height * yRatio;
     s.userData.x = O + x;
     s.userData.z = O + z;
     group.add(s);
@@ -612,14 +768,14 @@ void main(){
           visible: true,
           isSprite: true,
           material: mat,
-          position: new T.Vector3(O + x, baseY + height * 0.46, O + z),
+          position: new T.Vector3(O + x, groundY + baseY + height * 0.46, O + z),
           scale: s.scale,
           userData: {
             key,
             h: height,
             ax: 0.5,
             c: 0.5,
-            groundShadowY: 0,
+            groundShadowY: groundY,
             groundShadowC: 0.04,
             canopyGround,
             groundShadowWeight: 0,
@@ -631,22 +787,31 @@ void main(){
   }
 
   let treeIdx = 0;
-  function tryTree(key, x, z, height, { minSpacing = 3.25, keepClearPad = 0.72, solidPad = 0.85, forceDecorative = false, baseY = 0 } = {}) {
+  function tryTree(key, x, z, height, { minSpacing = 3.25, keepClearPad = 0.72, solidPad = 0.85, forceDecorative = false, authoredPocket = false, baseY = 0 } = {}) {
     if (inSouthTunnel(x, z, z <= 43)) return false;
-    if (!forceDecorative) {
-      if (isVillageKeepClear(x, z, keepClearPad)) return false;
+    if (isVillageRoseMeadow(x, z, 2.7)) return false;
+    // Sunrise is +X / slightly negative Z in the shared TOD; leave the
+    // meadow's distant flower horizon open in that direction.
+    if (x > 99 && z > -8 && z < 61) return false;
+    const b = VILLAGE_LOCAL_BOUNDS;
+    const inPlayable = x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1;
+    // Old horizon decoration now lies within expanded bounds. Apply the same
+    // trunk collision & approach exclusion as all playable trees.
+    const decorativeOnly = forceDecorative && !inPlayable;
+    if (!decorativeOnly) {
+      if (!authoredPocket && isVillageKeepClear(x, z, keepClearPad)) return false;
       if (isVillageLane(x, z, keepClearPad)) return false;
       if (overlapsSolid(x, z, solidPad)) return false;
+      if (nearAnyDoor(x, z, 1.8) || nearAnyInspect(x, z, 1.4)) return false;
     }
     for (const p of trunks) {
-      if (Math.hypot(x - p.x, z - p.z) < minSpacing) return false;
+      if (Math.hypot(x - p.x, z - p.z) < Math.max(3.05, minSpacing)) return false;
     }
     const flip = hash(treeIdx * 41 + 13) > 0.5;
     const s = placeSprite(key, x, z, height, { baseY, yRatio: 0.46, ownMat: true, flip });
     if (!s) return false;
     trunks.push({ x, z });
-    // Push solid trunk collider only inside playable bounds [-41, 41].
-    if (!forceDecorative && x >= -40.5 && x <= 40.5 && z >= -40.5 && z <= 40.5) {
+    if (inPlayable) {
       solids.push({
         x,
         z,
@@ -668,6 +833,10 @@ void main(){
   const heightForTree = (x, z, baseH) => {
     const seForeground = z > 28 && x > -10 && x < 24;
     if (seForeground) return Math.min(baseH, 4.4 + hash(Math.round(x * 7 + z * 13)) * 2.1);
+    if (Math.abs(x) > 42 || z < -42) {
+      const besideHouse = VILLAGE_BUILDINGS.some(b => Math.abs(x-b.x) < b.rx+4.6 && Math.abs(z-b.z) < b.rz+4.6);
+      if (besideHouse || isVillageLane(x, z, 3.0)) return Math.min(baseH, 5.6 + hash(Math.round(x * 5 + z * 9)) * 1.2);
+    }
     return baseH;
   };
 
@@ -757,7 +926,7 @@ void main(){
   // Monumental ancient banyan towering inside the Root Hollow north wall breach + corner orchard trees
   const hollow = VILLAGE_LANDMARKS.rootHollow;
   if (hollow) {
-    tryTree('fol_banyan_tree', hollow.x, -29.8, 10.2, { minSpacing: 1.5, forceDecorative: true });
+    tryTree('fol_banyan_tree', hollow.x, -29.8, 10.2, { minSpacing: 3.05, authoredPocket: true, solidPad: 0.45, keepClearPad: 0.4 });
   }
   const orchardCornerTrees = [
     ['fol_young_tree', -8.6, -29.6, 4.1],
@@ -765,12 +934,71 @@ void main(){
   ];
   for (const [k, x, z, h] of orchardCornerTrees) {
     if (!overlapsSolid(x, z, 0.45)) {
-      tryTree(k, x, z, h, { minSpacing: 2.5, forceDecorative: true });
+      tryTree(k, x, z, h, { minSpacing: 3.05, authoredPocket: true, solidPad: 0.45, keepClearPad: 0.4 });
     }
+  }
+
+
+  // 1b. Extension's orchard rows, far woodland margin, and settled district trees.
+  // Preserve the original tree-generation seeds above. Native young/round tree
+  // forms with modest offsets make the tended rows distinct from wild woodland.
+  const orchardKeys = ['fol_round_canopy_tree', 'fol_young_tree', 'fol_slim_canopy_tree'];
+  let oi = 0;
+  for (const z0 of [-94, -101, -113, -117]) {
+    for (const x0 of [-24, -15, -6, 6, 15, 24]) {
+      const i = oi++;
+      if (hash(i * 31 + 12103) < 0.12) continue; // wind-felled / missing trees
+      const x = x0 + (hash(i * 17 + 12211) - 0.5) * 1.15;
+      const z = z0 + (hash(i * 23 + 12301) - 0.5) * 1.10;
+      const h = 3.6 + hash(i * 29 + 12409) * 1.8;
+      tryTree(orchardKeys[i % orchardKeys.length], x, z, h, { minSpacing: 3.35, keepClearPad: 0.85, solidPad: 0.68 });
+    }
+  }
+
+  // Broad woodland on the new west/east playable edge and a deeper exterior
+  // backdrop. Nothing is a horizon card if its grounded trunk is walkable.
+  for (let i = 0; i < 400; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = side * (67 + hash(i * 17 + 12503) * 42);
+    const z = -151 + hash(i * 23 + 12601) * 214;
+    const key = CANOPY_POOL[Math.floor(hash(i * 31 + 12713) * CANOPY_POOL.length)];
+    const h = heightForTree(x, z, 5.5 + hash(i * 37 + 12809) * 5.1);
+    tryTree(key, x, z, h, { minSpacing: 3.7 });
+  }
+  for (let i = 0; i < 220; i++) {
+    const x = -109 + hash(i * 19 + 12907) * 218;
+    const z = -124 - hash(i * 29 + 13001) * 35;
+    const key = CANOPY_POOL[Math.floor(hash(i * 37 + 13103) * CANOPY_POOL.length)];
+    const h = 6.1 + hash(i * 41 + 13207) * 4.6;
+    // Keep the orchard path's dead-end clearing readable, not an abrupt wall.
+    if (Math.abs(x) < 5 && z > -132) continue;
+    tryTree(key, x, z, h, { minSpacing: 3.6 });
+  }
+  for (let i = 0; i < 145; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = side * (23.5 + hash(i * 19 + 13309) * 41.5);
+    const z = -40 - hash(i * 29 + 13411) * 78;
+    // Do not pack the farm commons or the tended orchard with tall wild crowns.
+    if (Math.abs(x) < 29 && z < -88) continue;
+    const key = i % 3 ? 'fol_round_canopy_tree' : 'fol_young_tree';
+    const h = heightForTree(x, z, 3.8 + hash(i * 37 + 13507) * 3.5);
+    tryTree(key, x, z, h, { minSpacing: 4.25, keepClearPad: 1.05, solidPad: 0.9 });
+  }
+
+  // North side of the east addition merges naturally into the forest.
+  // Its southern opening is reserved for the flowering field and sunrise.
+  for (let i=0;i<190;i++) {
+    const x=88+hash(i*23+15101)*54, z=-146+hash(i*31+15203)*137;
+    const key=CANOPY_POOL[Math.floor(hash(i*37+15301)*CANOPY_POOL.length)];
+    tryTree(key,x,z,5.4+hash(i*41+15409)*4.8,{minSpacing:3.7});
   }
 
   // 2. Dense woodland understory shrubs, ferns, fallen branches & mossy boulders in outer rim
   const tryScatter = (key, x, z, h, opts = {}) => {
+    if (isVillageRoseMeadow(x, z, .55)) return false;
+    for (const b of VILLAGE_FLOWERBEDS) {
+      if (Math.abs(x-b.x) < b.rx+.3 && Math.abs(z-b.z) < b.rz+.3) return false;
+    }
     const lanePad = opts.lanePad ?? 0.25;
     if (isVillageLane(x, z, lanePad)) return false;
     if (nearAnyDoor(x, z, opts.doorPad ?? 1.85)) return false;
@@ -847,6 +1075,437 @@ void main(){
       solidPad: 0.24,
     });
   }
+
+
+  // 3b. Distinct planted lots and north orchard ground cover. Keep the
+  // lane centers, actual front doors, benches and orchard paths unobstructed.
+  for (let i = 0; i < 470; i++) {
+    const x = -102 + hash(i * 31 + 13703) * 204;
+    const z = -146 + hash(i * 37 + 13813) * 204;
+    if (Math.abs(x) < 42 && z > -42) continue; // original authored core untouched
+    if (inSouthTunnel(x, z, false)) continue;
+    const rim = Math.abs(x) > 63 || z < -123;
+    const r = hash(i * 41 + 13901);
+    const isRock = r > 0.92;
+    const pool = isRock ? MOSS_ROCK_SMALL :
+      rim && r > 0.48 ? EDGE_BUSH_POOL :
+      r > 0.72 ? WILDFLOWER_POOL : EDGE_FLORA_POOL;
+    const k = pool[Math.floor(hash(i * 43 + 14009) * pool.length)];
+    const h = isRock ? 0.34 + hash(i * 47 + 14107) * 0.43 :
+      rim ? 0.54 + hash(i * 53 + 14213) * 0.98 : 0.28 + hash(i * 47 + 14309) * 0.66;
+    tryScatter(k, x, z, h, {
+      rock: isRock, flip: hash(i * 59 + 14411) > 0.5,
+      yRatio: k === 'fol_fallen_leafy_branch' || k === 'fol_creeping_groundcover' ? 0.30 : 0.40,
+      shadow: h > 0.42 || isRock, lanePad: 0.40, solidPad: 0.35,
+    });
+  }
+
+
+
+  // Dense low foliage uses only a few texture-key batches, not hundreds of
+  // separately sorted sprite draws. Instance records keep native grounded
+  // dimensions, deterministic variation, and camera-facing quad semantics.
+  const lowPlantSites=[];
+  const lowPlantMats=[];
+  const lowPlantMeshes=[];
+  const blightCenter={value:new T.Vector2(VILLAGE_ROSE_MEADOW.x,VILLAGE_ROSE_MEADOW.z)};
+  const blightRadius={value:0};
+  const blightStrength={value:0};
+  const lowPlantTime={value:0};
+  const lowPlantSway={value:.38};
+  const lowPlantWind={value:new T.Vector2(1,0)};
+  const lowPlantSpeed={value:0};
+  const volumeEye={value:new T.Vector2(95,25)},volumeRadius={value:0};
+  function setMeadowBlood(strength){ if(Number.isFinite(strength))u.uMeadowBlood.value=clamp01(strength); }
+  function setMeadowBloom(strength){ if(Number.isFinite(strength))u.uMeadowBloom.value=clamp01(strength); }
+  function getMeadowState(){
+    return {blood:u.uMeadowBlood.value,bloom:u.uMeadowBloom.value,skyLift:u.uMeadowSkyLift.value,direct:u.uMeadowDirect.value,shadowCount:plantShadows.count,nightGlow:u.uMeadowNightGlow.value,horizonFlowers:lowPlantSites.filter(p=>p.planting==='meadow_horizon').length,
+      grass:meadowGrass.count,grassArt:lowPlantSites.filter(p=>p.planting.startsWith('meadow_grass')||p.planting==='meadow_fill_grass').length,fillCount:coverPlan.length,understoryCount:underPlan.length,volume:{count:volumeFlowers.count,...volumeFlowers.getState(),batches:volumeFlowers.meshes.length},
+      wind:{x:lowPlantWind.value.x,z:lowPlantWind.value.y,speed:lowPlantSpeed.value,sway:lowPlantSway.value}};
+  }
+  function setFlowerBlight(worldX,worldZ,radius,strength) {
+    if (!Number.isFinite(worldX) || !Number.isFinite(worldZ) || !Number.isFinite(radius) || !Number.isFinite(strength)) return;
+    blightCenter.value.set(worldX-O,worldZ-O);
+    blightRadius.value=Math.max(0,radius);
+    blightStrength.value=radius>0?clamp01(strength):0;
+  }
+  function getFlowerBlight() {
+    return {x:O+blightCenter.value.x,z:O+blightCenter.value.y,radius:blightRadius.value,strength:blightStrength.value};
+  }
+  function queueLowPlant(key,x,z,h,planting,{spread=1,yRatio=.42,shade=1,recovery=0,scenicGround=null}={}) {
+    const img=IM[key]; if(!img) return null;
+    const frames=key.startsWith('meadow_grass_')?4:1;
+    const aspect=(img.naturalWidth||img.width)/((img.naturalHeight||img.height)*frames);
+    const localGround=villageElevationLocal(x,z),groundY=Number.isFinite(scenicGround)?scenicGround:localGround,w=h*aspect*spread;
+    const site={key,x,z,h,w,y:groundY+h*yRatio,groundY,groundOffset:groundY-localGround+h*yRatio,planting,shade,recovery,yRatio};
+    lowPlantSites.push(site); return site;
+  }
+  function buildLowPlantBatches() {
+    const byKey=new Map();
+    for (const p of lowPlantSites) {
+      if(!byKey.has(p.key)) byKey.set(p.key,[]);
+      byKey.get(p.key).push(p);
+    }
+    const plane=new T.PlaneGeometry(1,1), dummy=new T.Object3D(), color=new T.Color();
+    for(const [key,items] of byKey) {
+      const tex=getTex(key), flowerKind=/^fol_(meadow|rose)_/.test(key)?1:0;
+      const grassStrip=key.startsWith('meadow_grass_')?1:0;
+      if(!tex)continue;
+      const mat=new T.MeshBasicMaterial({
+        map:tex,color:0xa7b2a0,alphaTest:.48,transparent:false,
+        side:T.DoubleSide,fog:true,depthWrite:true,
+      });
+      mat.customProgramCacheKey=()=> 'village-grounded-native-billboard-v13';
+      mat.onBeforeCompile=shader=>{
+        shader.uniforms.uMeadowTime=lowPlantTime;
+        shader.uniforms.uGrassStrip={value:grassStrip};
+        shader.uniforms.uMeadowAirDay=u.day;shader.uniforms.uMeadowAirColor=u.uMeadowAirColor;shader.uniforms.uMeadowAirRange=u.uMeadowAirRange;
+        shader.uniforms.uMeadowSway=lowPlantSway;
+        shader.uniforms.uMeadowWind=lowPlantWind;
+        shader.uniforms.uMeadowSpeed=lowPlantSpeed;
+        shader.uniforms.uGustOrigin=windUniforms.uGustOrigin;shader.uniforms.uGustPhase=windUniforms.uGustPhase;shader.uniforms.uGustEnv=windUniforms.uGustEnv;shader.uniforms.uStorm=windUniforms.uStorm;shader.uniforms.uWalker=windUniforms.uWalker;
+        shader.uniforms.uVolumeEye=volumeEye;shader.uniforms.uVolumeRadius=volumeRadius;
+        shader.uniforms.uMeadowBlood=u.uMeadowBlood;
+        shader.uniforms.uMeadowBloom=u.uMeadowBloom;
+        shader.uniforms.uMeadowSkyLift=u.uMeadowSkyLift;
+        shader.uniforms.uMeadowNightGlow=u.uMeadowNightGlow;
+        shader.uniforms.uMeadowSolar=u.uMeadowSolar;
+        shader.uniforms.uMeadowDirect=u.uMeadowDirect;
+        shader.uniforms.uMeadowWarm=u.uMeadowWarm;
+        shader.uniforms.uFlowerBlightCenter=blightCenter;
+        shader.uniforms.uFlowerBlightRadius=blightRadius;
+        shader.uniforms.uFlowerBlightStrength=blightStrength;
+        shader.uniforms.uFlowerKind={value:flowerKind};
+        shader.vertexShader=`
+uniform float uMeadowTime,uMeadowSway,uFlowerBlightRadius,uFlowerBlightStrength,uFlowerKind,uGrassStrip;
+${GUST_GLSL}
+uniform vec4 uWalker;
+uniform vec2 uFlowerBlightCenter,uMeadowWind;
+uniform float uMeadowSpeed,uMeadowBlood,uMeadowBloom,uMeadowSkyLift;
+uniform vec3 uMeadowSolar;
+varying float vPlantTip,vPlantLightSide;
+attribute vec2 meadowRecovery;
+attribute float meadowVolume;
+uniform vec2 uVolumeEye;
+uniform float uVolumeRadius;
+${MEADOW_VOLUME_LOD_GLSL}
+varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,vMeadowFlowerRegion;
+`+shader.vertexShader.replace('#include <uv_vertex>',`
+ #include <uv_vertex>
+ #ifdef USE_MAP
+ if(uGrassStrip>.5){float phase=fract(sin(dot(instanceMatrix[3].xz,vec2(3.891,7.213)))*1531.19)*4.;float frame=mod(floor(uMeadowTime*(.48+.24*uMeadowSpeed)+phase),6.);frame=frame<=3.?frame:6.-frame;if(uMeadowSway<=.001)frame=floor(phase);vMapUv.x=(vMapUv.x*.985+.0075+frame)*.25;}
+ #endif
+`).replace('#include <project_vertex>',`
+ vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
+ vec2 localGround=instanceMatrix[3].xz;
+ float billboardWidth=length(instanceMatrix[0].xyz);
+ float billboardHeight=length(instanceMatrix[1].xyz);
+ float tip=clamp(transformed.y+.5,0.,1.);
+ vPlantTip=tip;
+ vec3 solarView=(modelViewMatrix*vec4(uMeadowSolar,0.)).xyz;
+ vPlantLightSide=clamp(.5+transformed.x*solarView.x+abs(solarView.z)*.23,0.,1.);
+ // Wind carries coherent travelling waves across world X/Z. Project the
+ // actual weather bearing into the current view, not a left/right screen wobble.
+ float along=dot(localGround,uMeadowWind);
+ float across=dot(localGround,vec2(-uMeadowWind.y,uMeadowWind.x));
+ float wave=sin(along*.38-uMeadowTime*(1.25+uMeadowSpeed*.65)+sin(across*.13)*.7);
+ float gust=.22+.45*gustWaveAt(localGround+vec2(${O}.0),uMeadowWind,uGustPhase,uGustEnv)+.16*wave;
+ vec3 bend=(modelViewMatrix*vec4(uMeadowWind.x,0.,uMeadowWind.y,0.)).xyz;
+ vec3 bendOffset=bend*gust*uMeadowSway*.25*billboardHeight*tip*tip;
+ vec2 trail=uWalker.zw-uWalker.xy;
+ vec2 worldPlant=localGround+vec2(${O}.0);
+ float kTrail=clamp(dot(worldPlant-uWalker.xy,trail)/max(.001,dot(trail,trail)),0.,1.);
+ vec2 away=worldPlant-uWalker.xy-kTrail*trail;
+ float tread=(1.-smoothstep(.10,1.0,length(away)))*(1.-.5*kTrail)*tip*tip;
+ bendOffset+=(modelViewMatrix*vec4(away.x*.21,-.36,away.y*.21,0.)).xyz*tread*billboardHeight;
+ float growth=meadowRecovery.x<=0.?1.:smoothstep(meadowRecovery.x-.045,meadowRecovery.x+.045,uMeadowBloom);
+ vMeadowReveal=growth*(1.-meadowVolume*meadowVolumePick(localGround,uVolumeRadius,uVolumeEye));
+ mvPosition+=vec4(transformed.x*billboardWidth*growth, (transformed.y+meadowRecovery.y)*billboardHeight*growth-meadowRecovery.y*billboardHeight,0.,0.);
+ mvPosition.xyz+=bendOffset*growth;
+ gl_Position=projectionMatrix*mvPosition;
+ float distFlower=length(localGround-uFlowerBlightCenter);
+ float flowerRadius=max(.001,uFlowerBlightRadius);
+ vFlowerBlight=uFlowerKind*uFlowerBlightStrength*(1.-smoothstep(flowerRadius*.58,flowerRadius,distFlower));
+ float meadowR=length((localGround-vec2(95.,25.))/vec2(27.,16.));
+ float meadow=1.-smoothstep(.62,1.15,meadowR);
+ float horizon=smoothstep(103.,132.,localGround.x)*(1.-smoothstep(50.,81.,abs(localGround.y-25.)))*(1.-smoothstep(239.,286.,localGround.x));
+ vMeadowFlowerRegion=max(meadow,horizon)*uFlowerKind;
+ vMeadowLift=max(meadow,horizon)*uMeadowSkyLift;
+ vMeadowBlood=(1.-smoothstep(.77,1.14,meadowR))*uMeadowBlood;
+ vMeadowBloom=meadow*uMeadowBloom*uFlowerKind;
+`);
+        shader.fragmentShader=MEADOW_AIR_GLSL+'\nuniform float uMeadowAirDay;\n'+'varying float vFlowerBlight,vMeadowBlood,vMeadowBloom,vMeadowLift,vMeadowReveal,vPlantTip,vPlantLightSide,vMeadowFlowerRegion;uniform float uMeadowDirect,uMeadowWarm,uMeadowNightGlow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ #include <color_fragment>
+ if(vMeadowReveal<.012)discard;
+ diffuseColor.rgb*=1.+vMeadowLift*.28+vMeadowBloom*vMeadowLift*.17;
+ diffuseColor.rgb*=mix(.65,1.,smoothstep(.02,.48,vPlantTip));
+ // Sunrise through petal tips, stronger on the side facing the sun.
+ // RGB luminance separates the bright painted petals from dark stems.
+ float petal=smoothstep(.08,.46,dot(diffuseColor.rgb,vec3(.30,.59,.11)));
+ float transmission=vPlantTip*vPlantLightSide*petal*vMeadowLift*uMeadowDirect;
+ diffuseColor.rgb*=1.+uMeadowDirect*vMeadowLift*(.14+.40*vPlantTip*vPlantLightSide);
+ diffuseColor.rgb+=diffuseColor.rgb*transmission*vec3(.88,.55,.22)*(.45+uMeadowWarm);
+ diffuseColor.rgb*=mix(1.,mix(.72,1.,smoothstep(.0,.43,vPlantTip)),vMeadowLift*uMeadowDirect);
+ // Petal-only bioluminescence: preserve color pattern, not green leaves
+ // or stems. The brightness lives on moving native flower geometry.
+ vec3 pigmentRGB=sqrt(max(diffuseColor.rgb,vec3(0.)));
+ float pigment=smoothstep(.045,.20,max(pigmentRGB.r,pigmentRGB.b)-pigmentRGB.g*.70);
+ float emission=pigment*smoothstep(.16,.54,vPlantTip)*vMeadowFlowerRegion*uMeadowNightGlow;
+ vec3 petalEmission=pigmentRGB/max(.18,max(max(pigmentRGB.r,pigmentRGB.g),pigmentRGB.b));
+ diffuseColor.rgb+=mix(petalEmission,vec3(.45,.82,1.),.22)*emission*1.95;
+ float deadTone=dot(diffuseColor.rgb,vec3(.30,.59,.11));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(deadTone*.085),clamp(vFlowerBlight,0.,1.));
+ vec3 bloodTone=vec3(deadTone*.30+.045,deadTone*.026,deadTone*.04);
+ diffuseColor.rgb=mix(diffuseColor.rgb,bloodTone,vMeadowBlood*.92);
+ `).replace('#include <fog_fragment>','#include <fog_fragment>\n#ifdef USE_FOG\n gl_FragColor.rgb=meadowAerial(gl_FragColor.rgb,vFogDepth,uMeadowAirDay,vMeadowBlood);\n#endif');
+      };
+      const batchGeometry=plane.clone();
+      const recovery=new Float32Array(items.length*2),vol=new Float32Array(items.length);
+      for(let i=0;i<items.length;i++){recovery[i*2]=items[i].recovery;recovery[i*2+1]=items[i].yRatio;vol[i]=isVolumetricFlower(items[i])?1:0;}
+      batchGeometry.setAttribute('meadowRecovery',new T.InstancedBufferAttribute(recovery,2));
+      batchGeometry.setAttribute('meadowVolume',new T.InstancedBufferAttribute(vol,1));
+      const mesh=new T.InstancedMesh(batchGeometry,mat,items.length);
+      mesh.name='fol_village_low_'+key;
+      mesh.userData.key=key;
+      mesh.userData.villageLowPlantBatch=true;
+      for(let i=0;i<items.length;i++){
+        const p=items[i];
+        dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.h,1);
+        dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+        color.setRGB(p.shade,p.shade,p.shade);mesh.setColorAt(i,color);
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      mesh.computeBoundingSphere();group.add(mesh);lowPlantMats.push(mat);lowPlantMeshes.push(mesh);
+    }
+  }
+
+  // 3c. Straggling wild grass and individual flowers spilling across the
+  // shoulders of actual lanes. The middle stays readable and doors stay open.
+  const shoulderPlantCount = 3;
+  const shoulderCenters = new Set();
+  for (let li = 0; li < VILLAGE_LANES.segments.length; li++) {
+    const road = VILLAGE_LANES.segments[li], dx = road.x1-road.x0, dz = road.z1-road.z0;
+    const len = Math.hypot(dx,dz);
+    if (len < 1.2) continue;
+    const nx = -dz/len, nz = dx/len;
+    const n = Math.max(1, Math.floor(len/2.25));
+    for (let i=0;i<n;i++) {
+      for (let side of [-1,1]) {
+        const seed = li*11713+i*607+side*211+17403;
+        // Patches are interrupted by ruts, not a tidy repeated border.
+        if (hash(seed+1) < .22) continue;
+        const t=(i+.42+(hash(seed+2)-.5)*.55)/n;
+        const cx=road.x0+dx*t+nx*road.halfW*side*.92;
+        const cz=road.z0+dz*t+nz*road.halfW*side*.92;
+        const sk = Math.round(cx*1.15)+':'+Math.round(cz*1.15);
+        if (shoulderCenters.has(sk)) continue;
+        shoulderCenters.add(sk);
+        const count = 1+Math.floor(hash(seed+5)*shoulderPlantCount);
+        for(let j=0;j<count;j++) {
+          const px = cx+(hash(seed+j*17+7)-.5)*1.20;
+          const pz = cz+(hash(seed+j*19+11)-.5)*1.20;
+          if (isVillageRoseMeadow(px,pz,.3) || isVillageLane(px,pz,-.70)) continue;
+          if (nearAnyDoor(px,pz,1.45) || nearAnyInspect(px,pz,1.1) || overlapsSolid(px,pz,.20)) continue;
+          const pick = hash(seed+j*31+17);
+          const key = pick < .69 ? 'fol_tall_wild_grass' : pick < .87 ?
+            'fol_creeping_groundcover' : WILDFLOWER_POOL[pick < .945 ? 0 : 1];
+          const h=.23+hash(seed+j*37+19)*.36;
+          queueLowPlant(key,px,pz,h,'lane_shoulder',{yRatio:key==='fol_creeping_groundcover'?.30:.42,shade:.91+hash(seed+j*41+23)*.13});
+        }
+      }
+    }
+  }
+
+  // Overgrown low flowerbeds near the homes and school. The rough ellipse in
+  // the surface texture underlies this mixed scatter, rather than an opaque
+  // rectangle or a new obstacle that could obstruct an entrance.
+  for (let i=0;i<VILLAGE_FLOWERBEDS.length;i++) {
+    const b=VILLAGE_FLOWERBEDS[i];
+    const count=Math.max(9,Math.round(b.rx*b.rz*13));
+    for (let j=0;j<count;j++) {
+      const seed=i*733+j*83+18831, angle=hash(seed+1)*Math.PI*2, q=Math.sqrt(hash(seed+3))*.91;
+      const px=b.x+Math.cos(angle)*b.rx*q,pz=b.z+Math.sin(angle)*b.rz*q;
+      if (nearAnyDoor(px,pz,1.30) || nearAnyInspect(px,pz,1.05) || overlapsSolid(px,pz,.11)) continue;
+      const pick=hash(seed+7);
+      const key=pick<.30?'fol_tall_wild_grass':pick<.48?'fol_creeping_groundcover':
+        pick<.74?'fol_white_wildflower_patch':'fol_yellow_flower_patch';
+      const h=.30+hash(seed+11)*.33;
+      queueLowPlant(key,px,pz,h,'flowerbed:'+b.id,{yRatio:key==='fol_creeping_groundcover'?.30:.42,shade:.94+hash(seed+17)*.12});
+    }
+  }
+
+
+  // 3d. A large, low wildflower carpet: multiple softly interleaved color
+  // drifts on a jittered spacing, not formal shrub rows or an arena ring.
+  const meadow=VILLAGE_ROSE_MEADOW;
+  const flowerColors=['blue','white','yellow','pink','red','lavender','orange','lupine','cream'];
+  function carpetPlant(x,z,seed,planting,recovery=0,spreadScale=1) {
+    const d=meadowDrift(x,z),pick=hash(seed+3);
+    const horizon=planting==='meadow_horizon';
+    if(pick>Math.min(.98,d.cover*(recovery?1.35:1)))return;
+    const color=d.color,variant=hash(seed+13)<.71?'a':'b';
+    const h=Math.min(.64,(.30+hash(seed+17)*.31)*(.84+.27*d.cover));
+    queueLowPlant('fol_meadow_'+color+'_'+variant,x,z,h,planting,{
+      spread:(variant==='a'?1.32:1.24)*spreadScale,shade:.83+hash(seed+23)*.23,recovery,
+    });
+  }
+  // Small blossoms across the entire valley floor (including its center);
+  // leave just the faint western footpath clear. No collidable flower props.
+  for(let row=0;row<45;row++)for(let col=0;col<76;col++){
+    const seed=row*761+col*97+20903;
+    if(hash(seed+1)<.04)continue;
+    const x=meadow.x-26.5+col*.72+(hash(seed+7)-.5)*.55;
+    const z=meadow.z-15.6+row*.72+(hash(seed+9)-.5)*.55;
+    if(!isVillageRoseMeadow(x,z,-.30) || isVillageLane(x,z,-.50) || overlapsSolid(x,z,.20))continue;
+    carpetPlant(x,z,seed,'wildflower_meadow');
+    // A pre-authored offset blossom emerges after the encounter; no rebuild
+    // or new colliders when the meadow recovers.
+    if(hash(seed+87)<.46){
+      const xx=x+.43+(hash(seed+34)-.5)*.25,zz=z+.40+(hash(seed+67)-.5)*.26;
+      if(isVillageRoseMeadow(xx,zz,-.3)&&!isVillageLane(xx,zz,-.5)&&!overlapsSolid(xx,zz,.20))
+        carpetPlant(xx,zz,seed+37333,'meadow_recovery',.10+hash(seed+53)*.82);
+    }
+  }
+  // Sparse original rose bushes at the edges, never a surrounding uniform
+  // ring. Red/yellow/pink alternate in little pockets among the small blooms.
+  const roseColors=['red','yellow','pink'];
+  const rosePockets=[[-18,-10],[-8,-13],[14,-10],[18,10],[-15,10],[-23,5]];
+  const rosePoints=[];
+  for(let i=0;i<rosePockets.length;i++)for(let j=0;j<6;j++){
+    const seed=i*733+j*89+23011, [ox,oz]=rosePockets[i];
+    const x=meadow.x+ox+(hash(seed+3)-.5)*3.3,z=meadow.z+oz+(hash(seed+5)-.5)*2.35;
+    if(!isVillageRoseMeadow(x,z,-.5) || isVillageLane(x,z,.15) || overlapsSolid(x,z,.2) ||
+       rosePoints.some(p=>Math.hypot(x-p.x,z-p.z)<1.05))continue;
+    const key='fol_rose_'+roseColors[i%3]+(hash(seed+7)<.65?'_a':'_b');
+    const site=queueLowPlant(key,x,z,.44+hash(seed+13)*.17,'rose_fringe',{spread:1.06});
+    if(site)rosePoints.push({x,z});
+  }
+  // Distant flowers carry the same field beyond the playable east boundary
+  // toward the native rising sun. Horizon cards have no colliders or markers.
+  for(let row=0;row<66;row++)for(let col=0;col<69;col++){
+    const seed=row*797+col*103+24103;
+    const x=124.5+col*1.65+(hash(seed+3)-.5)*1.14,z=-31+row*1.65+(hash(seed+5)-.5)*1.14;
+    const fade=clamp01((x-172)/65),side=clamp01((Math.abs(z-25)-40)/27);
+    const density=(1-.48*fade)*(1-.42*side);
+    if(hash(seed+1)>density*.92 || x<=VILLAGE_LOCAL_BOUNDS.x1)continue;
+    carpetPlant(x,z,seed,'meadow_horizon',0,1.37+fade*.70);
+  }
+  // Lush, art-directed grass tufts fill the spaces between flowers. The
+  // close 3D grass remains; the new detailed alpha clusters replace the
+  // expensive distant physical blade layer. No new colliders or map decals.
+  if(IM.meadow_grass_lush){
+   const kinds=['meadow_grass_lush','meadow_grass_fine','meadow_grass_broad'];
+   for(let iz=0;iz<58;iz++)for(let ix=0;ix<82;ix++){
+    const seed=ix*7349+iz*1117+817;
+    const x=66+ix*.76+(hash(seed+3)-.5)*.64,z=4+iz*.76+(hash(seed+5)-.5)*.64;
+    if(!isVillageRoseMeadow(x,z,.65)||isVillageLane(x,z,-.35)||overlapsSolid(x,z,.16))continue;
+    const grassy=meadowNoise(x*.17,z*.17,36);
+    const density=MEADOW_LOOK.grassDensity*(.38+.62*smooth(.24,.68,grassy))*(1-meadowClearing(x,z)*.78);
+    if(hash(seed+7)>density)continue;
+    const key=kinds[Math.floor(hash(seed+9)*3)],h=.60+hash(seed+11)*.49;
+    queueLowPlant(key,x,z,h,'meadow_grass',{spread:.86+hash(seed+17)*.58,yRatio:.48,shade:.73+hash(seed+13)*.23});
+   }
+   for(let iz=0;iz<63;iz++)for(let ix=0;ix<68;ix++){
+    const seed=ix*8171+iz*1213+9179;
+    const x=124.5+ix*1.7+(hash(seed+3)-.5)*1.5,z=-28+iz*1.7+(hash(seed+5)-.5)*1.5;
+    if(Math.abs(z-25)>51||hash(seed+7)>MEADOW_LOOK.grassDensity*(.39+.35*meadowNoise(x*.10,z*.10,43))*(1-.5*smooth(165,240,x)))continue;
+    queueLowPlant(kinds[Math.floor(hash(seed+9)*3)],x,z,.66+hash(seed+11)*.43,'meadow_grass_horizon',{spread:1.20+hash(seed+19)*.57,yRatio:.48,shade:.75+hash(seed+13)*.22});
+   }
+  }
+  // Fill the bald bands between the existing bowl, grass drifts, and
+  // rolling distant valley. Every new instance is a native art card in
+  // an existing material batch (not another high-poly flower).
+  const coverGround=new Map();
+  const coverPlan=makeMeadowCoverLocations({
+    existing:lowPlantSites.filter(s=>/^fol_(meadow|rose)_/.test(s.key)||s.key.startsWith('meadow_grass_')),
+    nearSpacing:.60,farSpacing:1.18,
+    allow(x,z,far){
+      if(!far&&(overlapsSolid(x,z,.19)||nearAnyDoor(x,z,1.1)||nearAnyInspect(x,z,1.0)))return false;
+      if(x>=164){
+        const base=villageElevationLocal(x,z),top=meadowRidgeGroundAt(x,z,villageElevationLocal);
+        // Don't plant flowers on the steep exposed alpine cliffs.
+        if(top-base>8.5)return false;
+        coverGround.set(x+':'+z,top);
+      }
+      return true;
+    }
+  });
+  for(const p of coverPlan){
+    const {x,z,seed,far}=p,drift=meadowDrift(x,z),mix=hash(seed+17);
+    const low=meadowClearing(x,z),road=isVillageLane(x,z,-.35);
+    const isFlower=mix<.32+.34*drift.cover && !road;
+    const scenicGround=coverGround.get(x+':'+z);
+    if(isFlower){
+      const variant=hash(seed+13)<.72?'a':'b',height=(.33+hash(seed+19)*.25)*(1-.25*low);
+      queueLowPlant('fol_meadow_'+drift.color+'_'+variant,x,z,height,'meadow_fill_flower',{
+        spread:far?1.84:1.25,shade:.83+hash(seed+23)*.19,scenicGround
+      });
+    }else{
+      const kinds=['meadow_grass_lush','meadow_grass_fine','meadow_grass_broad'];
+      const key=IM.meadow_grass_lush?kinds[Math.floor(hash(seed+9)*3)]:'fol_tall_wild_grass';
+      // Short cover around player and paths keeps the silhouette readable,
+      // without carving a bald patch into the grass.
+      const h=(.63+hash(seed+11)*.39)*(1-.36*low)*(road?.44:1);
+      queueLowPlant(key,x,z,h,'meadow_fill_grass',{
+        spread:far?1.61:1.13,yRatio:.48,shade:.74+hash(seed+13)*.22,scenicGround
+      });
+    }
+  }
+  // Low, actual native groundcover lies against the terrain underneath
+  // the flowers and animated tufts; the old exposed ground in between them
+  // is now a living carpet rather than a larger upright billboard.
+  const underGround=new Map(),underPlan=makeMeadowUnderstoryLocations({
+    existing:lowPlantSites,
+    allow(x,z,far){
+     if(!far&&(overlapsSolid(x,z,.20)||nearAnyDoor(x,z,1.0)||nearAnyInspect(x,z,.9)))return false;
+     const base=villageElevationLocal(x,z);
+     const h=x>=164?meadowRidgeGroundAt(x,z,villageElevationLocal):base;
+     if(h-base>9.5)return false;
+     underGround.set(x+':'+z,h);return true;
+    }
+  });
+  const underTexture=getTex('fol_creeping_groundcover');
+  let underMesh=null;
+  if(underTexture&&underPlan.length){
+    const geo=new T.PlaneGeometry(1,1);
+    const mat=new T.MeshBasicMaterial({map:underTexture,color:0xa7b2a0,alphaTest:.46,side:T.DoubleSide,depthWrite:true,fog:true});
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.uUnderBlood=u.uMeadowBlood;
+      shader.vertexShader='varying vec2 vUnderGround;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\n vUnderGround=instanceMatrix[3].xz;`);
+      shader.fragmentShader='uniform float uUnderBlood;varying vec2 vUnderGround;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\n float q=1.-smoothstep(.77,1.14,length((vUnderGround-vec2(95.,25.))/vec2(27.,16.)));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.38,.12,.17),q*uUnderBlood);`);
+    };
+    mat.customProgramCacheKey=()=> 'native-meadow-understory';
+    const mesh=new T.InstancedMesh(geo,mat,underPlan.length);
+    const dummy=new T.Object3D(),normal=new T.Vector3(),forward=new T.Vector3(0,0,1),turn=new T.Quaternion(),color=new T.Color();
+    const surface=(x,z)=>x>=164?meadowRidgeGroundAt(x,z,villageElevationLocal):villageElevationLocal(x,z);
+    for(let i=0;i<underPlan.length;i++){
+     const p=underPlan[i],h=underGround.get(p.x+':'+p.z);
+     const nx=(surface(p.x-.20,p.z)-surface(p.x+.20,p.z))/.40,nz=(surface(p.x,p.z-.20)-surface(p.x,p.z+.20))/.40;
+     normal.set(nx,1,nz).normalize();dummy.quaternion.setFromUnitVectors(forward,normal);
+     turn.setFromAxisAngle(normal,p.angle);dummy.quaternion.premultiply(turn);
+     dummy.position.set(p.x,h+.055,p.z);
+     dummy.scale.set(p.scale*1.32,p.scale,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+     mesh.setColorAt(i,color.setRGB(p.tint,p.tint,p.tint));
+    }
+    mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    mesh.name='Meadow native living groundcover';mesh.userData.scenicOnly=true;mesh.userData.instanceCount=underPlan.length;
+    mesh.computeBoundingSphere();group.add(mesh);lowPlantMats.push(mat);underMesh=mesh;
+  }
+  buildLowPlantBatches();
+  const meadowGrass=buildMeadowGrass({T,group,elevLocal:villageElevationLocal,uniforms:{
+    uTime:lowPlantTime,uWind:lowPlantWind,uSway:lowPlantSway,
+    uSolar:u.uMeadowSolar,uDirect:u.uMeadowDirect,uDay:u.day,uBlood:u.uMeadowBlood,
+    uFogColor:u.fogColor,uFogDensity:u.fogDensity,uMeadowAirColor:u.uMeadowAirColor,uMeadowAirRange:u.uMeadowAirRange,
+  }});
+  const volumeFlowers=buildMeadowVolumetricFlowers({T,group,sites:lowPlantSites,uniforms:{
+    uVolumeEye:volumeEye,uVolumeRadius:volumeRadius,uTime:lowPlantTime,uWind:lowPlantWind,uSway:lowPlantSway,uSpeed:lowPlantSpeed,
+    uSolar:u.uMeadowSolar,uDirect:u.uMeadowDirect,uWarm:u.uMeadowWarm,uDay:u.day,uNight:u.uMeadowNightGlow,
+    uBloom:u.uMeadowBloom,uBlood:u.uMeadowBlood,uBlightCenter:blightCenter,uBlightRadius:blightRadius,uBlightStrength:blightStrength,
+    uFogColor:u.fogColor,uFogDensity:u.fogDensity,uMeadowAirColor:u.uMeadowAirColor,uMeadowAirRange:u.uMeadowAirRange,
+  }});
+  const plantShadows=buildMeadowPlantShadows({T,group,sites:lowPlantSites,elevLocal:villageElevationLocal,bloom:u.uMeadowBloom});
+
 
   // 4. Layered wall-hugging shrubs, thorny briars, ferns, groundcover & mossy stones around buildings
   for (const b of VILLAGE_BUILDINGS) {
@@ -1073,6 +1732,13 @@ void main(){
       [ruin ? ruin.x : -19.5, ruin ? ruin.z : -16.5, 4, 5.8, 8.2, 0.52],
       [effigy ? effigy.x : -8.8, effigy ? effigy.z : -5.2, 3, 4.4, 6.4, 0.46],
       [VILLAGE_WELL.x, VILLAGE_WELL.z, 3, 4.8, 7.0, 0.42],
+      [-64, -43, 2, 5.6, 7.8, 0.33],
+      [64, -43, 2, 5.6, 7.8, 0.33],
+      [-39, -82, 3, 6.2, 9.2, 0.37],
+      [42, -82, 3, 6.2, 9.2, 0.37],
+      [-22, -115, 3, 6.4, 9.4, 0.40],
+      [22, -115, 3, 6.4, 9.4, 0.40],
+      [VILLAGE_ROSE_MEADOW.x, VILLAGE_ROSE_MEADOW.z, 4, 5.4, 8.2, 0.30],
     ];
     let mi = 0;
     for (const [cx, cz, count, wMin, wMax, aBase] of mistZones) {
@@ -1089,7 +1755,7 @@ void main(){
         const oz = (hash(mi * 31 + 8609) - 0.5) * 3.8;
         const w = wMin + hash(mi * 37 + 8713) * (wMax - wMin);
         const y = 0.55 + hash(mi * 41 + 8819) * 0.95;
-        s.position.set(cx + ox, y, cz + oz);
+        s.position.set(cx + ox, villageElevationLocal(cx+ox,cz+oz)+y, cz + oz);
         s.scale.set(w, w * 0.24, 1);
         s.renderOrder = 2;
         s.userData = {
@@ -1126,8 +1792,8 @@ void main(){
     }
   }
 
-  // Low native grass fills the village lawns. Keep authored lanes, door
-  // landings, inspection points, garden soil, well and solid footprints clear.
+  // Retain the shared native-grass treatment of the original village.
+  // The V15 meadow has its own much denser native understory and is excluded.
   if(bladeMap){
     const grid=1.36;let k=0;
     for(let gz=-41;gz<41;gz+=grid)for(let gx=-41;gx<41;gx+=grid){
@@ -1136,11 +1802,24 @@ void main(){
       if(hash(j*29+741)>patch||villageSurfaceAt(O+x,O+z)!=='grass'||isVillageKeepClear(x,z,.28)||
         isVillageLane(x,z,.30)||nearAnyDoor(x,z,1.6)||nearAnyInspect(x,z,1.1)||overlapsSolid(x,z,.25))continue;
       const h=.22+.29*hash(j*37+1231);
-      rootedPlants.push({x,z,y:-.036,h,spread:h*1.5,ry:hash(j*41+1329)*Math.PI*2,tone:.84+.26*hash(j+1328)});
+      rootedPlants.push({x,z,y:villageElevationLocal(x,z)-.036,h,spread:h*1.5,ry:hash(j*41+1329)*Math.PI*2,tone:.84+.26*hash(j+1328)});
     }
   }
   const liveGrass=rootedPlants.length?createNativeGrassBatch({T,group,IM,map:bladeMap,records:rootedPlants,name:'Village rooted grass',detail:true}):null;
-  const allMats = [...sharedMats.values(), ...perSpriteMats];
+  // Short actual blades underneath the approved dense painted flower cover.
+  // Separate tint preserves the authored blood/bloom state.
+  const meadowRibbonSites=[];
+  if(bladeMap){
+    const m=VILLAGE_ROSE_MEADOW;let j=0;
+    for(let z=m.z-m.rz;z<m.z+m.rz;z+=1.02)for(let x=m.x-m.rx;x<m.x+m.rx;x+=1.02){
+      const i=j++,px=x+hash(i*17+673)*.9,pz=z+hash(i*29+489)*.9;
+      if(!isVillageRoseMeadow(px,pz)||overlapsSolid(px,pz,.18)||hash(i*31+724)>.78)continue;
+      const h=.21+hash(i*41+937)*.23;
+      meadowRibbonSites.push({x:px,z:pz,y:villageElevationLocal(px,pz)-.035,h,spread:h*1.5,ry:hash(i*47+98)*Math.PI*2,tone:.90+hash(i*59+122)*.20});
+    }
+  }
+  const meadowRibbon=meadowRibbonSites.length?createNativeGrassBatch({T,group,IM,map:bladeMap,records:meadowRibbonSites,name:'Flower meadow native blades',detail:true}):null;
+  const allMats = [...sharedMats.values(), ...perSpriteMats, ...lowPlantMats];
   if(liveGrass?.material)allMats.push(liveGrass.material);
   let lastTintR = 0.72;
   let lastTintG = 0.75;
@@ -1190,7 +1869,7 @@ void main(){
                 mat.color.setRGB(lastTintR, lastTintG, lastTintB);
                 const s = new T.Sprite(mat);
                 const span = spec.h * (w / h);
-                s.position.set(spec.x, spec.h * spec.yRatio, spec.z);
+                s.position.set(spec.x, villageElevationLocal(spec.x,spec.z) + spec.h * spec.yRatio, spec.z);
                 s.scale.set(span, spec.h, 1);
                 s.userData.key = key;
                 s.userData.h = spec.h;
@@ -1207,8 +1886,30 @@ void main(){
         )
       : Promise.resolve();
 
-  function update(t, W, tod, lighting) {
+  function update(t, W, tod, lighting, fogColor) {
     const w = W || {};
+    const sunshine=sampleMeadowPlantLight(tod,w,lighting??{});
+    u.uMeadowSolar.value.set(...sunshine.dir);u.uMeadowDirect.value=sunshine.direct;u.uMeadowWarm.value=sunshine.warmth;u.uMeadowNightGlow.value=sunshine.nightGlow;
+    plantShadows.update(sunshine);
+    landscape.update(t,W,tod,lighting,fogColor);
+    // Preserve other isometric compositing, but make real topography occlude
+    // distant terrain correctly whenever the camera is at ground level.
+    const low=!!lighting?.meadowVista;
+    ground.material.depthWrite=low;ground.material.depthTest=low;
+    u.uMeadowAirRange.value.set(MEADOW_LOOK.fogStart,MEADOW_LOOK.fogEnd);u.uMeadowAirColor.value.set(MEADOW_LOOK.fogColor);
+    meadowGrass.update(low,lighting?.qualityTier??1,!!IM.meadow_grass_lush);
+    landscape.setVisible(low);
+    lowPlantTime.value=t;
+    const dirW=windUniforms.uWindDir.value;
+    lowPlantWind.value.set(dirW.x,dirW.y);
+    lowPlantSpeed.value=Math.max(0,Math.min(5,windUniforms.uSwayW.value));
+    lowPlantSway.value=lighting?.reducedMotion?0:Math.min(1.75,lowPlantSpeed.value*.68);
+    const player=lighting?.playerPos,px=(player?.x??O)-O,pz=(player?.z??O)-O;
+    const nearby=!!player&&px>62&&px<128&&pz>2&&pz<48;
+    const tier=Math.max(0,lighting?.qualityTier??1);
+    // Close-range actual flowers in either camera; the isometric combat
+    // frame and low quality tier keep a smaller physical geometry radius.
+    volumeFlowers.update({enabled:nearby,radius:low?(tier>0?17:10):(tier>0?12:8),x:px,z:pz});
     u.time.value = t;
     u.wet.value = clamp01(w.wet ?? 0);
     u.rain.value = clamp01(w.rain ?? 0);
@@ -1229,6 +1930,11 @@ void main(){
     }
 
     u.directDay.value = Math.max(0, 1 - 0.8 * (w.cloud ?? 0) - 0.6 * (w.rain ?? 0));
+    // At sunrise and daylight, the open bowl receives unobstructed sky light.
+    // No night lift; cloud and storm attenuate it.
+    u.uMeadowSkyLift.value=clamp01((u.dayRaw.value+u.dayTwil.value*.46)*1.6)*
+      Math.max(0,1-.65*clamp01(w.cloud??0)-.75*clamp01(w.rain??0)-clamp01(w.black??0))*
+      (u.daySunY.value>-.12?1:0);
     const dir = lighting?.dl
       ? lighting.dl.position.clone().sub(lighting.dl.target.position)
       : tod?.lightDir;
@@ -1250,6 +1956,8 @@ void main(){
     lastTintG = light * 0.98;
     lastTintB = light * 1.02;
     for (const mat of allMats) mat.color.setRGB(lastTintR, lastTintG, lastTintB);
+    if(meadowRibbon?.material){const blood=u.uMeadowBlood.value;
+      meadowRibbon.material.color.setRGB(lastTintR*(1-.30*blood),lastTintG*(1-.74*blood),lastTintB*(1-.65*blood));}
 
     // Subtle low drifting ground mist wisps driven by shared mist, rain & daylight.
     if (mistSprites.length) {
@@ -1262,7 +1970,7 @@ void main(){
         s.material.opacity = clamp01(d.amp * mistEnv * dayMute * pulse);
         if (!still) {
           s.position.x = d.baseX + Math.sin(t * 0.14 + d.phase) * d.drift;
-          s.position.y = d.baseY + Math.cos(t * 0.21 + d.phase * 1.3) * 0.08;
+          s.position.y = villageElevationLocal(s.position.x,s.position.z)+d.baseY + Math.cos(t * 0.21 + d.phase * 1.3) * 0.08;
         }
       }
     }
@@ -1270,7 +1978,13 @@ void main(){
 
   return {
     ground,
+    horizonGround,landscape,plantShadows,volumeFlowers,
     foliage,
+    lowPlantSites,
+    lowPlantMeshes,
+    setFlowerBlight,
+    getFlowerBlight,
+    setMeadowBlood,setMeadowBloom,getMeadowState,getMeadowNightGlow:()=>u.uMeadowNightGlow.value,
     update,
     reflectionSprites: foliage,
     rootedGrassCount:rootedPlants.length,

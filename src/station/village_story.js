@@ -152,6 +152,21 @@ export const VILLAGE_INTERIOR_NOTES = Object.freeze({
       'Rusted seed tins and tangled balls of garden twine fill the open crate. Yellowed planting cards lie bent in the damp cardboard box beside it.',
     ),
   ]),
+  village_w4: Object.freeze([
+    read(-2.1,-1.5,'Carpenter’s workbench','The vice is still holding a short strip of oak. Fine shavings have swollen into a dark mat beneath it.'),
+    read(2.0,-1.6,'Tool rack','Two tools are missing from the dusty outlines. The rest are hanging exactly where they were left.'),
+    read(1.6,1.2,'Unfinished wooden box','One side is neatly sanded; the other still has a pencil line across it.'),
+  ]),
+  village_e3: Object.freeze([
+    read(-2.95,0.2,'Village shop counter','The drawer is empty. Beside it, a curled tally sheet lists flour, lamp oil, and soap.'),
+    read(2.1,-1.3,'Bare shop shelves','Dust has settled in rings where jars once stood. A small paper packet has split open.'),
+    read(1.0,2.15,'Empty delivery crate','The label has dissolved. Someone wrapped its corners with old packing twine.'),
+  ]),
+  village_e4: Object.freeze([
+    read(-0.4,-3.5,'Classroom board','A few chalk marks have survived the damp. There is no date that I can read.'),
+    read(0.0,0.0,'Empty classroom','The desks are still facing the board. A wet leaf has found its way onto one of them.'),
+    read(4.45,-2.95,'School bookcase','Rain has buckled the pages of the exercise books. Their covers have faded to the same grey.'),
+  ]),
   village_east_house: Object.freeze([
     read(
       1.75,

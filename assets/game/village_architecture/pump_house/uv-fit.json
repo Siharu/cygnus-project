@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "asset": "pump_house",
+  "source": "approved Village V2 art, orthographic crop and nearest-texel UV fit",
+  "ridgeAxis": "x",
+  "eaveRatio": 0.66,
+  "fitted": {
+    "front": {
+      "sourceCrop": [
+        18,
+        91,
+        312,
+        238
+      ],
+      "pixels": [
+        153,
+        76
+      ],
+      "mainRoofExcluded": true
+    },
+    "back": {
+      "sourceCrop": [
+        19,
+        91,
+        318,
+        238
+      ],
+      "pixels": [
+        155,
+        76
+      ],
+      "mainRoofExcluded": true
+    },
+    "left": {
+      "sourceCrop": [
+        19,
+        20,
+        184,
+        240,
+        95
+      ],
+      "pixels": [
+        86,
+        114
+      ],
+      "mainRoofExcluded": true
+    },
+    "right": {
+      "sourceCrop": [
+        19,
+        20,
+        188,
+        241,
+        96
+      ],
+      "pixels": [
+        88,
+        115
+      ],
+      "mainRoofExcluded": true
+    },
+    "roof": {
+      "sourceCrop": [
+        3,
+        2,
+        332,
+        200,
+        89
+      ],
+      "pixels": [
+        171,
+        102
+      ],
+      "ridgeAligned": true,
+      "physicalChimneyOnly": false,
+      "slopeAlignment": false
+    },
+    "fascia": {
+      "pixels": [
+        150,
+        10
+      ],
+      "sourceCrop": [
+        21,
+        82,
+        309,
+        101
+      ]
+    }
+  }
+}

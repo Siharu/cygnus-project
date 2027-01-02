@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "asset": "village_store",
+  "source": "approved Village V2 art, orthographic crop and nearest-texel UV fit",
+  "ridgeAxis": "z",
+  "eaveRatio": 0.73,
+  "fitted": {
+    "front": {
+      "sourceCrop": [
+        20,
+        14,
+        334,
+        218,
+        69
+      ],
+      "pixels": [
+        163,
+        106
+      ],
+      "mainRoofExcluded": true
+    },
+    "back": {
+      "sourceCrop": [
+        20,
+        14,
+        315,
+        216,
+        64
+      ],
+      "pixels": [
+        153,
+        105
+      ],
+      "mainRoofExcluded": true
+    },
+    "left": {
+      "sourceCrop": [
+        22,
+        77,
+        222,
+        212
+      ],
+      "pixels": [
+        104,
+        70
+      ],
+      "mainRoofExcluded": true
+    },
+    "right": {
+      "sourceCrop": [
+        26,
+        75,
+        230,
+        212
+      ],
+      "pixels": [
+        106,
+        71
+      ],
+      "mainRoofExcluded": true
+    },
+    "roof": {
+      "sourceCrop": [
+        3,
+        2,
+        288,
+        201,
+        146
+      ],
+      "pixels": [
+        114,
+        88
+      ],
+      "ridgeAligned": true,
+      "physicalChimneyOnly": false,
+      "slopeAlignment": true,
+      "leftSlopeCrop": [
+        13,
+        6,
+        223,
+        59
+      ],
+      "rightSlopeCrop": [
+        34,
+        6,
+        247,
+        61
+      ],
+      "alphaFringeExcluded": true
+    },
+    "fascia": {
+      "pixels": [
+        159,
+        11
+      ],
+      "sourceCrop": [
+        25,
+        70,
+        330,
+        91
+      ]
+    }
+  }
+}

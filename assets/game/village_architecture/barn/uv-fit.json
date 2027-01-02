@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "asset": "barn",
+  "source": "approved Village V2 art, orthographic crop and nearest-texel UV fit",
+  "ridgeAxis": "x",
+  "eaveRatio": 0.7,
+  "fitted": {
+    "front": {
+      "sourceCrop": [
+        19,
+        91,
+        386,
+        286
+      ],
+      "pixels": [
+        191,
+        101
+      ],
+      "mainRoofExcluded": true
+    },
+    "back": {
+      "sourceCrop": [
+        20,
+        90,
+        386,
+        286
+      ],
+      "pixels": [
+        190,
+        102
+      ],
+      "mainRoofExcluded": true
+    },
+    "left": {
+      "sourceCrop": [
+        20,
+        16,
+        232,
+        295,
+        98
+      ],
+      "pixels": [
+        110,
+        145
+      ],
+      "mainRoofExcluded": true
+    },
+    "right": {
+      "sourceCrop": [
+        19,
+        16,
+        231,
+        295,
+        98
+      ],
+      "pixels": [
+        110,
+        145
+      ],
+      "mainRoofExcluded": true
+    },
+    "roof": {
+      "sourceCrop": [
+        2,
+        2,
+        370,
+        278,
+        134
+      ],
+      "pixels": [
+        191,
+        144
+      ],
+      "ridgeAligned": true,
+      "physicalChimneyOnly": false,
+      "slopeAlignment": false
+    },
+    "fascia": {
+      "pixels": [
+        191,
+        11
+      ],
+      "sourceCrop": [
+        19,
+        84,
+        386,
+        106
+      ]
+    }
+  }
+}

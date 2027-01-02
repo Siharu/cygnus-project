@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "asset": "schoolhouse",
+  "source": "approved Village V2 art, orthographic crop and nearest-texel UV fit",
+  "ridgeAxis": "x",
+  "eaveRatio": 0.65,
+  "fitted": {
+    "front": {
+      "sourceCrop": [
+        18,
+        119,
+        397,
+        267
+      ],
+      "pixels": [
+        197,
+        77
+      ],
+      "mainRoofExcluded": true
+    },
+    "back": {
+      "sourceCrop": [
+        15,
+        120,
+        384,
+        267
+      ],
+      "pixels": [
+        192,
+        76
+      ],
+      "mainRoofExcluded": true
+    },
+    "left": {
+      "sourceCrop": [
+        18,
+        20,
+        188,
+        248,
+        102
+      ],
+      "pixels": [
+        88,
+        119
+      ],
+      "mainRoofExcluded": true
+    },
+    "right": {
+      "sourceCrop": [
+        16,
+        38,
+        193,
+        267,
+        120
+      ],
+      "pixels": [
+        92,
+        119
+      ],
+      "mainRoofExcluded": true
+    },
+    "roof": {
+      "sourceCrop": [
+        3,
+        2,
+        344,
+        182,
+        86
+      ],
+      "pixels": [
+        177,
+        94
+      ],
+      "ridgeAligned": true,
+      "physicalChimneyOnly": true,
+      "slopeAlignment": false
+    },
+    "fascia": {
+      "pixels": [
+        193,
+        9
+      ],
+      "sourceCrop": [
+        22,
+        111,
+        394,
+        128
+      ]
+    },
+    "chimney": {
+      "pixels": [
+        17,
+        30
+      ],
+      "sourceCrop": [
+        340,
+        3,
+        373,
+        60
+      ]
+    }
+  }
+}

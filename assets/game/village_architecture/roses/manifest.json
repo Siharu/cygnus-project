@@ -1,0 +1,342 @@
+{
+  "version": 1,
+  "provenance": "Original rose and meadow wildflower variants generated with existing native foliage sprites as direct style reference; separate transparent nearest-neighbor extraction. No map raster.",
+  "sprites": {
+    "fol_rose_red_a": {
+      "file": "fol_rose_red_a.png",
+      "size": [
+        260,
+        119
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        258,
+        117
+      ],
+      "sha256": "84e15fc161e992dc442be528b25061e51aea7f37a65ad3c0601a4f3d9ba44956"
+    },
+    "fol_rose_yellow_a": {
+      "file": "fol_rose_yellow_a.png",
+      "size": [
+        260,
+        121
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        258,
+        119
+      ],
+      "sha256": "5c62f5d0be1aea6c41fdb5cfb36b3a9b805847e3922b910fe71f0e1ea60e86a5"
+    },
+    "fol_rose_pink_a": {
+      "file": "fol_rose_pink_a.png",
+      "size": [
+        260,
+        114
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        258,
+        112
+      ],
+      "sha256": "a317abebaa773bbc894c9ad02bad8f368353faca663dbb57db79eadf08f8e712"
+    },
+    "fol_rose_red_b": {
+      "file": "fol_rose_red_b.png",
+      "size": [
+        224,
+        194
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        222,
+        192
+      ],
+      "sha256": "ca5df434e2955631b2b2a77310359d3e89c0d409ee002e9d2f65d675c82aabf3"
+    },
+    "fol_rose_yellow_b": {
+      "file": "fol_rose_yellow_b.png",
+      "size": [
+        229,
+        194
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        227,
+        192
+      ],
+      "sha256": "0e843ae7c0c3382c6896a03dc07efde939b7fb2d03f04ed4df44a36b0e2db09f"
+    },
+    "fol_rose_pink_b": {
+      "file": "fol_rose_pink_b.png",
+      "size": [
+        228,
+        194
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        226,
+        192
+      ],
+      "sha256": "5fe734db22931b2c2fbe76dc7da6a9f9249bb4bfadbde3693aec1a13d506249a"
+    },
+    "fol_meadow_blue_a": {
+      "file": "fol_meadow_blue_a.png",
+      "size": [
+        196,
+        103
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        101
+      ],
+      "sha256": "c6c2cd39f38cccecfbff94cdb89842f29696edb3ecfe93a093f7548a19747296"
+    },
+    "fol_meadow_yellow_a": {
+      "file": "fol_meadow_yellow_a.png",
+      "size": [
+        196,
+        101
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        99
+      ],
+      "sha256": "e8dd237e327de1691606eb7ad417c02b4dc945537eae66ceccd6787dd7408735"
+    },
+    "fol_meadow_pink_a": {
+      "file": "fol_meadow_pink_a.png",
+      "size": [
+        196,
+        104
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        102
+      ],
+      "sha256": "42f2427a5dea34fbbf19972901a7a4809ba8610da9643662944e69e16e057f84"
+    },
+    "fol_meadow_white_a": {
+      "file": "fol_meadow_white_a.png",
+      "size": [
+        196,
+        106
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        104
+      ],
+      "sha256": "6dfe8de9c91f0a9365bbc1da515d2e7fea96a0c45457dcba9a819bf698fbdb8d"
+    },
+    "fol_meadow_red_a": {
+      "file": "fol_meadow_red_a.png",
+      "size": [
+        196,
+        95
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        93
+      ],
+      "sha256": "a56ab429b0ad5a7926dd23c9502e7fecd8368832316b72d5bf419ae9e9e39724"
+    },
+    "fol_meadow_blue_b": {
+      "file": "fol_meadow_blue_b.png",
+      "size": [
+        184,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        182,
+        150
+      ],
+      "sha256": "6d37e9a0dfe1146fb267fb460592e30ba4adf9f717022be2e5459e51f5d2f451"
+    },
+    "fol_meadow_yellow_b": {
+      "file": "fol_meadow_yellow_b.png",
+      "size": [
+        176,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        174,
+        150
+      ],
+      "sha256": "bc8f2fc3d195ae20b1d2914a4ebc59221eb3f4a23150c203b464e68e2f6e956f"
+    },
+    "fol_meadow_pink_b": {
+      "file": "fol_meadow_pink_b.png",
+      "size": [
+        196,
+        147
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        145
+      ],
+      "sha256": "d7e440f176cdc1963dab06acbf872212d8915f6104074b7cc9f059ee82bb97bb"
+    },
+    "fol_meadow_white_b": {
+      "file": "fol_meadow_white_b.png",
+      "size": [
+        188,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        186,
+        150
+      ],
+      "sha256": "ac67303fec52bc412760aa9246a879d717e1bd1e9c5cd35a034676db80b644d7"
+    },
+    "fol_meadow_red_b": {
+      "file": "fol_meadow_red_b.png",
+      "size": [
+        189,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        187,
+        150
+      ],
+      "sha256": "d88442d8d63dc45cf9824a3c3aae9efcb42a4c3e8ad7809634458772d22f3f1a"
+    },
+    "fol_meadow_lavender_a": {
+      "file": "fol_meadow_lavender_a.png",
+      "size": [
+        196,
+        99
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        97
+      ],
+      "sha256": "dd7812c10299c8138dc4a45aae1b3492c87959a041890abe04e646acf9ed5b2d"
+    },
+    "fol_meadow_orange_a": {
+      "file": "fol_meadow_orange_a.png",
+      "size": [
+        196,
+        90
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        88
+      ],
+      "sha256": "0e0d6a97345130c629012da71e0bff972c12c55f75da58bb1c83ead3fee05a21"
+    },
+    "fol_meadow_lupine_a": {
+      "file": "fol_meadow_lupine_a.png",
+      "size": [
+        196,
+        99
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        97
+      ],
+      "sha256": "7d7a283d86a304fe1d31610c109e453c28f13187064f6e87262c40d7ce465b69"
+    },
+    "fol_meadow_cream_a": {
+      "file": "fol_meadow_cream_a.png",
+      "size": [
+        196,
+        93
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        194,
+        91
+      ],
+      "sha256": "8c1c7fcad523d346fa044c591c3c2631274482f9e3bf1e5c3606496a94764642"
+    },
+    "fol_meadow_lavender_b": {
+      "file": "fol_meadow_lavender_b.png",
+      "size": [
+        146,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        144,
+        150
+      ],
+      "sha256": "c9a4bb5e8763fda1aa406a9d1514f7daf9a45c00106c58b45808e4dd7612ecaa"
+    },
+    "fol_meadow_orange_b": {
+      "file": "fol_meadow_orange_b.png",
+      "size": [
+        159,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        157,
+        150
+      ],
+      "sha256": "822138d65e763735b48581c93a29db6fb200d187012dcb3f441b0171bdfb2205"
+    },
+    "fol_meadow_lupine_b": {
+      "file": "fol_meadow_lupine_b.png",
+      "size": [
+        157,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        155,
+        150
+      ],
+      "sha256": "f6bf9032e9935246a80935498bff3bb8038a5fbcea33e0e369fc0c5f04d07606"
+    },
+    "fol_meadow_cream_b": {
+      "file": "fol_meadow_cream_b.png",
+      "size": [
+        158,
+        152
+      ],
+      "alpha_bbox": [
+        2,
+        2,
+        156,
+        150
+      ],
+      "sha256": "b47ddedd24e9f8863cc715ae58281c43971047d953521e4ab1a5150cd1f07f8b"
+    }
+  }
+}

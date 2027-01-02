@@ -1,3 +1,4 @@
+import {loadImage} from './safe_img.js';
 // Secluded Overgrown Village (Map 10) zone builder.
 // Reuses existing shared ENV, MAP_ENV, MAP_LOOK, LIGHT, STORM, contact shadows,
 // canopy shadow field, roof height atlas, and swept station collision solver.
@@ -7,13 +8,16 @@ import { bakeRoofs, showRoofs } from '../env/roof_height.js';
 import {
   VILLAGE_ORIGIN,
   VILLAGE_BOUNDS,
+  VILLAGE_LOCAL_FIELD,
   VILLAGE_SPAWN,
   VILLAGE_EXIT,
+  villageElevationAt,
 } from './village_layout.js';
 import { buildVillageArchitecture } from './village_architecture.js';
 import { buildVillageTerrain, villageSurfaceAt } from './village_terrain.js';
 import { moveVillagePlayer } from './village_collision.js';
 import { villageDoorObjects } from './village_interiors.js';
+import { loadVillageRoses } from './village_rose_assets.js';
 import { VILLAGE_EXTERIOR_NOTES } from './village_story.js';
 
 const O = VILLAGE_ORIGIN;
@@ -30,20 +34,16 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
   const environmentObjects = [];
 
   const contact = createDayContactField(T, {
-    x0: -68,
-    z0: -68,
-    x1: 68,
-    z1: 68,
-    width: 384,
-    height: 384,
+    ...VILLAGE_LOCAL_FIELD,
+    // Maintain ~0.35m texels over the enlarged village.
+    width: 752,
+    height: 640,
   });
   const canopy = createCanopyShadowField(T, {
-    x0: -68,
-    z0: -68,
-    x1: 68,
-    z1: 68,
-    width: 768,
-    height: 768,
+    ...VILLAGE_LOCAL_FIELD,
+    // Same canopy silhouette sampling density, not a stretched old atlas.
+    width: 1500,
+    height: 1280,
   });
 
   progress(0.24, 'Raising the cottages and stone walls…');
@@ -57,9 +57,17 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
   });
 
   progress(0.58, 'Clearing the moss and hedgerows…');
+  const roseImages = await loadVillageRoses();
+  for(const v of ['a','b']){
+    const key='fol_pine_'+v+'_tree';
+    roseImages[key]=await loadImage(new URL('../../assets/game/village_architecture/woodland/pine_'+v+'.png',import.meta.url).href,{label:key,w:80,h:138,required:true});
+  }
+  for(const n of ['turf_atlas','path_atlas','grass_lush','grass_fine','grass_broad']){
+    roseImages['meadow_'+n]=await loadImage(new URL('../../assets/game/village_architecture/meadow_ground/'+n+'.png',import.meta.url).href,{label:'meadow_'+n,w:n.endsWith('atlas')?512:416,h:n.endsWith('atlas')?512:80,required:true});
+  }
   const terrain = buildVillageTerrain({
     T,
-    IM,
+    IM: { ...IM, ...roseImages },
     ren,
     group,
     contact,
@@ -73,7 +81,7 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
   contact.finish();
 
   progress(0.86, 'Mapping rain shelter under the eaves…');
-  const roofs = bakeRoofs(T, group, VILLAGE_BOUNDS, 512, 512, T.RedFormat);
+  const roofs = bakeRoofs(T, group, VILLAGE_BOUNDS, 1280, 1024, T.RedFormat);
 
   sc.add(group);
   progress(1, 'The village lies quiet.');
@@ -87,6 +95,7 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
   // Authoritative world-space colliders shared by gameplay and diagnostics.
   const worldSolids = solids.map(b => ({ ...b, x: O + b.x, z: O + b.z }));
 
+  let meadowCameraPhase='peaceful';
   return {
     objects,
     spawn: { x: VILLAGE_SPAWN.x, z: VILLAGE_SPAWN.z },
@@ -99,6 +108,16 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
     environmentObjects,
     rootedGrassCount:terrain.rootedGrassCount,
     surfaceAt: villageSurfaceAt,
+    elev: villageElevationAt,
+    setFlowerBlight: terrain.setFlowerBlight,
+    getFlowerBlight: terrain.getFlowerBlight,
+    setMeadowBlood: terrain.setMeadowBlood,
+    setMeadowBloom: terrain.setMeadowBloom,
+    getMeadowState: terrain.getMeadowState,
+    get meadowNightGlow(){return terrain.getMeadowNightGlow();},
+    // Visual phase only; a future authoritative encounter driver owns these calls.
+    get meadowCameraPhase(){return meadowCameraPhase;},
+    setMeadowCameraPhase(phase){if(['peaceful','reveal','combat','recovery'].includes(phase))meadowCameraPhase=phase;},
     diagnosticColliders() {
       return worldSolids.map(b => ({ ...b }));
     },
@@ -114,7 +133,7 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
       for (const caster of shadowCasters) caster.visible = v;
     },
     update(t, cam, W, tod, fog = null, lighting = null) {
-      terrain.update(t, W, tod, lighting);
+      terrain.update(t, W, tod, lighting, fog);
     },
   };
 }

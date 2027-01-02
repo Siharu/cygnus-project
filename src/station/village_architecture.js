@@ -5,9 +5,12 @@
 import { buildGableGeometry, buildRuinGeometry } from './city_modular.js';
 import { tagStaticShadow } from '../env/shadow_casters.js';
 import { loadImage } from './safe_img.js';
+import {loadV2VillageBuildingAssets,buildV2VillageBuilding,isV2VillageStyle} from './village_v2_buildings.js';
+import {loadVillageV2Props,buildVillageV2Prop} from './village_v2_props.js';
 import {
   VILLAGE_ORIGIN,
   VILLAGE_BUILDINGS,
+  VILLAGE_EXPANSION_PROPS,
   VILLAGE_WELL,
   VILLAGE_GARDENS,
   VILLAGE_FENCES,
@@ -131,7 +134,7 @@ export async function buildVillageArchitecture({
   };
 
   // Load native architecture sheets & tile surfaces concurrently.
-  const [cottageImgs, ruinImgs, paveImg, soilImg, grassImg] = await Promise.all([
+  const [cottageImgs, ruinImgs, paveImg, soilImg, grassImg,v2Assets,v2Props] = await Promise.all([
     Promise.all(['right', 'left', 'roof', 'front', 'back'].map((f) =>
       loadImage(urlAsset(`architecture/cottage/${f}.png`), { label: `village_cottage_${f}`, w: 168, h: 142 })
     )),
@@ -141,6 +144,8 @@ export async function buildVillageArchitecture({
     loadImage(urlAsset('tile_pave0.jpg'), { label: 'village_pave', w: 256, h: 256 }),
     loadImage(urlAsset('tile_soil0.jpg'), { label: 'village_soil', w: 256, h: 256 }),
     loadImage(urlAsset('tile_grass0.jpg'), { label: 'village_grass', w: 256, h: 256 }),
+    loadV2VillageBuildingAssets(T),
+    loadVillageV2Props(T),
   ]);
 
   const alignedRoofCanvas = buildAlignedCottageRoofCanvas(cottageImgs[2]);
@@ -352,9 +357,16 @@ export async function buildVillageArchitecture({
     addBox(0.32, 0.24, 0.32, wx, baseY + chH + 0.22, wz, matIron);
   };
 
-  // 1. Place all 5 buildings.
+  // 1. Preserve the old five buildings and place the dedicated expansion kit.
   for (const b of VILLAGE_BUILDINGS) {
     const owner = `village:${b.id}`;
+    if(b.expanded&&isV2VillageStyle(b.style)){
+      const {mesh,roofMesh}=buildV2VillageBuilding({T,group,building:b,assets:v2Assets});
+      roofMeshes.push(roofMesh??mesh);
+      buildings.push(mesh);
+      registerSolid(b.x,b.z,b.rx,b.rz,b.id,owner,b.h,true);
+      continue;
+    }
     if (b.style === 'ruin') {
       const mats = makeRuinMaterials(b.tint);
       const mesh = new T.Mesh(ruinGeo, mats);
@@ -368,7 +380,7 @@ export async function buildVillageArchitecture({
       roofMeshes.push(mesh);
       buildings.push(mesh);
 
-      addBox(2.8, 0.08, 1.35, b.x, 0.025, b.z + b.rz + 0.45, matStoneDark, { receive: true });
+      if(!b.expanded)addBox(2.8, 0.08, 1.35, b.x, 0.025, b.z + b.rz + 0.45, matStoneDark, { receive: true });
       addBox(1.4, 0.46, 0.55, b.x - 0.9, 0.23, b.z + 0.5, matStoneDark, { ry: 0.18 });
       addBox(0.68, 0.34, 0.52, b.x + 1.1, 0.17, b.z + 0.2, matStone, { ry: -0.25 });
       registerSolid(b.x, b.z, b.rx, b.rz, b.id, owner, b.h, true);
@@ -400,6 +412,13 @@ export async function buildVillageArchitecture({
 
     registerSolid(b.x, b.z, b.rx, b.rz, b.id, owner, b.h, true);
     buildPorch(b);
+  }
+
+  // V2 props share one authored footprint with terrain and collision. The
+  // builder owns the rendered mesh and native static shadow registration.
+  for(const p of VILLAGE_EXPANSION_PROPS){
+    const built=buildVillageV2Prop({T,group,prop:p,library:v2Props});
+    registerSolid(p.x,p.z,p.rx,p.rz,p.id,`village:${p.id}`,built.height??p.h,true);
   }
 
   // 2. Covered stone well / rainwater cistern on the green.

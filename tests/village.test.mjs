@@ -386,7 +386,7 @@ test('travel.js round-trip, villageRoomRestore clamping, and Chapter 1 gate safe
   assert.deepEqual(onMessTable, { id: 'village_gardener', x: IX + gard.spawn[0], z: IZ + gard.spawn[1] });
   assert.ok(!gard.items.some(i => i.k === 'cottage_p_stove' || i.k === 'cottage_p_table'));
 
-  assert.equal(villageDoorObjects(VILLAGE_ORIGIN).length, 3);
+  assert.equal(villageDoorObjects(VILLAGE_ORIGIN).length, 6);
   assert.equal(villageSurfaceAt(VILLAGE_ORIGIN, VILLAGE_ORIGIN + 6), 'paving');
   assert.equal(villageSurfaceAt(VILLAGE_ORIGIN, VILLAGE_ORIGIN + 30), 'earth');
   assert.equal(villageSurfaceAt(VILLAGE_ORIGIN - 35, VILLAGE_ORIGIN - 35), 'grass');
