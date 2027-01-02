@@ -133,7 +133,9 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   if(key==='grass_tuft')tex.repeat.x=.25
   const mat=new T.MeshBasicMaterial({map:tex,alphaTest:.42,fog:false,side:T.DoubleSide})
   // Dither tall silhouettes only where they would cover the player.
-  if(rows.some(q=>q.h>1.6)){
+  // The reef entrance pier is a short, nonblocking shoreline landmark.
+  // Its alpha silhouette must not vanish when standing at the dive prompt.
+  if(!/^drift_pier_(?:[0-7])$/.test(key)&&rows.some(q=>q.h>1.6)){
    mat.onBeforeCompile=s=>{
     s.uniforms.uHero={value:focus}
     s.vertexShader='uniform vec2 uHero;varying float coverage;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>

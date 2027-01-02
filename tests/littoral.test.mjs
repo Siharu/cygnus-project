@@ -63,6 +63,7 @@ test('native reef samples true world position without double-transforming visibl
  assert.match(reef,/gl_Position=projectionMatrix\*modelViewMatrix\*w/);
  assert.match(reef,/rotateDomeDir\(body\?\?\[\.54,\.75,\.3\],Math.PI/);
  assert.doesNotMatch(reef,/function makeGate\(/);
+ assert.match(reef,/const face=\[0,0,4,6,7,2,4,6\]/,'pier uses an actual oblique isometric view');
 });
 test('imported directional variants use identical physical grounding and shared shadows',()=>{
  const scene=readFileSync(new URL('../src/station/tide/scenery.js',import.meta.url),'utf8');
@@ -75,4 +76,5 @@ test('imported directional variants use identical physical grounding and shared 
  assert.match(scene,/tagBatchShadow\(mesh\)/);assert.match(scene,/\(\?:_\[0-7\]\)\?\$/);
  assert.match(build,/groundingFootprints:sprites\.groundingFootprints/);
  assert.doesNotMatch(build,/castPlate\(/,'shore art must not add a duplicate per-prop shadow');
+ assert.match(scene,/!\/\^drift_pier_/,'approach landmark is not dithered away by the player fade');
 });

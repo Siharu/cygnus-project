@@ -167,7 +167,7 @@ async function placeArt(T,group,U,IM,makeCanvas,q){
  function place(k,x,z,w,h,name,off=0){
   w=h=Math.max(w,h)
   const geo=new T.PlaneGeometry(w,h),uv=geo.attributes.uv
-  const face=[0,1,4,6,7,2,4,6][k];plateUV(geo,k,face)
+  const face=[0,0,4,6,7,2,4,6][k];plateUV(geo,k,face)
   const obj=new T.Mesh(geo,mat)
   obj.name=name;obj.quaternion.copy(q)
   obj.position.set(x,reefFloor(x,z)+off,z);obj.translateY(h*.2375)
