@@ -116,10 +116,10 @@ export function reefRng(seed){
 export function generateReefColonies(count=390,seed=584){
  const rng=reefRng(seed),out=[];
  // Native authored reef plates with clustered gardens; clear the routes and notes.
- const featured=[[-12,42],[11,42],[-8,31],[13,34],[-19,5],[23,-7],[-18,-24],[8,-32],[-32,20],[33,10]];
+ const featured=[[-12,42,11,7],[11,42,9,11],[-8,31,12,6],[13,34,8,4],[-19,5,10,13],[23,-7,9,6],[-18,-24,11,8],[8,-32,12,9],[-32,20,8,12],[33,10,9,7],[-26,39,7,4],[32,-25,8,6],[5,22,6,8]];
  for(let i=0;i<count*8&&out.length<count;i++){
   let x,z;
-  if(i%3===0){const p=featured[Math.floor(rng()*featured.length)];x=p[0]+(rng()-.5)*14;z=p[1]+(rng()-.5)*14;}
+  if(i%5!==0){const p=featured[Math.floor(rng()*featured.length)],a=rng()*tau,r=Math.sqrt(rng());x=p[0]+Math.cos(a)*p[2]*r;z=p[1]+Math.sin(a)*p[3]*r;}
   else{x=(rng()-.5)*108;z=(rng()-.5)*108;}
   if(Math.hypot(x,z)>53||REEF_LINKS.some(p=>center(x,z,p.x,p.z)<5.2)
    ||REEF_SITES.some(p=>center(x,z,p[0],p[1])<2.65)
@@ -127,7 +127,7 @@ export function generateReefColonies(count=390,seed=584){
    ||(Math.abs(x)<2.1&&z>35))continue;
   if(out.some(p=>center(x,z,p.x,p.z)<1.25))continue;
   const kind=x<-8&&z>-20&&rng()<.55?3:Math.floor(rng()*5);
-  out.push({x,z,kind,variant:kind+5*Math.floor(rng()*3),height:1.05+rng()*(kind===3?3.6:2.35),phase:rng()*tau});
+  out.push({x,z,kind,variant:kind+5*Math.floor(rng()*3),height:.8+rng()*(kind===3?4.1:2.6),phase:rng()*tau});
  }
  return out;
 }

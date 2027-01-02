@@ -15,7 +15,8 @@ const CAUSTICS=`
    vec2 b=p*.61-vec2(t*.13,t*.21);
    float v=sin(b.x*1.7+b.y*.73+cos(b.y*1.34+t*.18)*1.8)+sin(b.y*1.57-b.x*.34);
    float fine=pow(max(0.,1.-abs(u)*1.9),3.8);
-   return clamp(.63*fine+.55*pow(max(0.,1.-abs(v)*2.25),4.),0.,1.);
+   float pools=.22+.78*smoothstep(-.35,.85,sin(p.x*.095+p.y*.085+t*.068)+.65*cos(p.y*.148-p.x*.041));
+   return pools*clamp(.58*fine+.48*pow(max(0.,1.-abs(v)*2.25),4.),0.,1.);
  }
 `;
 const UNDERWATER=`
@@ -24,12 +25,12 @@ const UNDERWATER=`
  uniform vec3 uWaterColor;
  ${CAUSTICS}
  float depthLit(vec3 p){return exp(-max(0.,uOceanY-p.y)*.092);}
- float clarity(vec3 p){return exp(-length(p.xz-uFocus)*(.023+.014*uWeather));}
+ float clarity(vec3 p){return exp(-(length(p.xz-uFocus)*(.027+.016*uWeather)+max(0.,uOceanY-p.y)*.021));}
  vec3 waterGrade(vec3 c,vec3 p){
    float d=depthLit(p),day=.25+.75*uDay;
    vec3 spectral=mix(vec3(.34,.71,.92),vec3(.89,1.,.91),d*uDay);
    c*=spectral*(.65+.45*day);
-   c+=vec3(.035,.13,.15)*caustic(p.xz,uTime)*d*day;
+   c+=vec3(.018,.062,.072)*caustic(p.xz,uTime)*d*day;
    return mix(uWaterColor,c,clarity(p)*(.79+.21*d));
  }
 `;
@@ -64,7 +65,7 @@ function materialGround(T,U,map){
     float ripple=.5+.5*sin(p.y*6.5+sin(p.x*1.5)*1.65+p.x*.57);
     c*=slope*(.86+.10*veins+.09*ripple);
     float beam=caustic(p,uTime)*depthLit(vP)*(.18+.82*uDay);
-    c+=vec3(.23,.36,.26)*beam;
+    c+=vec3(.095,.17,.12)*beam;
     gl_FragColor=vec4(waterGrade(c,vP),1.);
   }
  `});
@@ -135,9 +136,9 @@ function createWreck(T,group,U){
  // share the same authored hull centre, yaw, width and physical depth.
  const w=REEF_WRECK,g=new T.Group();g.position.set(w.x,reefFloor(w.x,w.z),w.z);g.rotation.y=-w.yaw;
  g.name='Submerged wreck · physical hull';group.add(g);
- const rusty=new T.MeshStandardMaterial({color:0x805a43,roughness:.97,metalness:.25,flatShading:true});
- const green=new T.MeshStandardMaterial({color:0x2b625e,roughness:.93,metalness:.23,flatShading:true});
- const dark=new T.MeshStandardMaterial({color:0x17383d,roughness:.99,flatShading:true});
+ const rusty=new T.MeshStandardMaterial({color:0x805a43,emissive:0x3e2d21,emissiveIntensity:.33,roughness:.97,metalness:.25,flatShading:true});
+ const green=new T.MeshStandardMaterial({color:0x2b625e,emissive:0x245a51,emissiveIntensity:.32,roughness:.93,metalness:.23,flatShading:true});
+ const dark=new T.MeshStandardMaterial({color:0x17383d,emissive:0x1a3030,emissiveIntensity:.32,roughness:.99,flatShading:true});
  // Wreck is kept open: five ribs show the negative space below the missing deck.
  const cube=new T.BoxGeometry(1,1,1);
  function box(x,y,z,dx,dy,dz,m,rz=0){const p=new T.Mesh(cube,m);p.position.set(x,y,z);p.scale.set(dx,dy,dz);p.rotation.z=rz;g.add(p);return p;}
