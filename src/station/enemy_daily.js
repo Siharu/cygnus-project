@@ -152,6 +152,13 @@ export function stepDailyLife(a,dt,{hour=12,env={},world={},opts={},actors=[]}={
   life.phase=phase;life.weatherKey=weatherKey;life.serial++;life.decisionCount++;life.stall=0;
   const roll=hash(life.id+':choice:'+life.serial),list=a.zone==='optional_shop_contact'?['watch']:role[phase];
   let mode=list[Math.floor(roll*list.length)];
+  // Sociable individuals seek the pack / other Strayed more often; loners
+  // continue listening or observing. Neither changes sensory abilities.
+  const groupMode=a.kind==='jawie'?'rally':a.kind==='infected_talk'?'social':null;
+  if(groupMode&&list.includes(groupMode)){
+   if(life.social>.7&&roll<.7)mode=groupMode;
+   if(life.social<.25&&mode===groupMode)mode=a.kind==='jawie'?'listen':'watch';
+  }
   if(weatherKey==='obsedia')mode='obsedia';
   else if(a.kind!=='glowbub'&&a.kind!=='noire'){
    if(badWeather&&roll<.42+life.caution*.42)mode='shelter';
