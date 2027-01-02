@@ -19,13 +19,14 @@ import { createSky, SKY_GLSL, createSkyUniforms, syncSkyUniforms } from './city_
 import { createWet, WET_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { createMoonShadow, MOON_GLSL } from './moon_shadow.js';
 import { windUniforms, GUST_GLSL, CARD_WIND_GLSL } from './wind.js';
+import {createNativeGrassBatch,prepareNativeGrassMap} from './native_grass.js';
+import {createHerbCardGeometry,bindHerbGrassWind} from './grass_motion.js';
 
 export const OX = 3000, OZ = 3000;      // far from the station (0,0), Silvan (1000,0), the city (0,1000) and the overlook (2000,2000)
 const SKY_YAW = Math.PI;
 const Z_START = 34;                     // south end of the walk: the road back to the station
 const Z_END = -102;                     // north end: the mouth of the forest trail
 const X_HALF = 26;                      // how far left / right the drifter may wander (the field is never narrower than ~29)
-const FRAME = 1.4;                      // seconds per grass wind frame (same slow pace as the station meadow)
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -186,7 +187,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
   for (const k in stones) cards(stones[k], k, [.34, .38, .48], .6, { rim: .5 });
 
   // ---------- the grass: four wind-animated species, one instanced mesh each ----------
-  const SPECIES = { tuft: { key: 'grass_tuft', h: 1.5 }, reeds: { key: 'grass_reeds', h: 2.05 }, broad: { key: 'grass_broadleaf', h: 1.4 }, flower: { key: 'grass_flowering', h: 1.65 } };
+  const SPECIES = { tuft: { key: 'grass_tuft', h: 1.5 }, reeds: { key: 'grass_reeds', h: 1.28 }, broad: { key: 'grass_broadleaf', h: .92 }, flower: { key: 'grass_flowering', h: 1.06 } };
   const list = { tuft: [], reeds: [], broad: [], flower: [] };
   for (let gz = Z_START + 4; gz > -114; gz -= 1.15) for (let gx = -56; gx < 56; gx += 1.15) {
     const x = gx + (R() - .5) * 1.15, z = gz + (R() - .5) * 1.15;
@@ -194,62 +195,45 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
     if (Math.abs(x - trailX(z)) < 1.5 && z < -30) continue;                    // the worn path stays bare
     if (R() > .8) continue;
     const tall = vnoise(x * .16 + 5, z * .16 + 2), bloom = vnoise(x * .22 + 31, z * .22 + 17), r = R();
-    const sp = tall > .6 && r < .8 ? 'reeds' : bloom > .64 && r < .65 ? 'flower' : r < .1 ? 'broad' : 'tuft';
+    const sp = tall > .6 && r < .38 ? 'reeds' : bloom > .64 && r < .40 ? 'flower' : r < .07 ? 'broad' : 'tuft';
     list[sp].push({ x, z, s: .85 + R() * .65 });
   }
   const dew = { value: new T.Vector3() };
-  const gTime = { value: 0 }, gWind = { value: 1 }, walker = { value: new T.Vector2(1e4, 1e4) }, camL = { value: new T.Vector2(1e4, 1e4) };
-  const identity = new T.Quaternion();
-  const meshes = Object.keys(list).map(sp => {
-    const { key, h } = SPECIES[sp], items = list[sp];
-    const geo = new T.PlaneGeometry(h * 1.5, h); geo.translate(0, h * (.5 - 8 / 256), 0);   // roots sit on the ground point
-    const phase = new Float32Array(items.length), speed = new Float32Array(items.length), flipA = new Float32Array(items.length);
-    const mat = new T.MeshBasicMaterial({ map: texOf(key), alphaTest: .45, side: T.DoubleSide, fog: true });
-    mat.onBeforeCompile = sh => {
-      // A wet tuft catches the key briefly as it bends. Keep the glint
-      // attached to pale blade tips and fade it before the distant tree line.
-      sh.uniforms.uDew = dew;
-      sh.fragmentShader = 'varying float vBead; uniform vec3 uDew;\n' +
-        sh.fragmentShader.replace('#include <fog_fragment>', `
-          float tip=smoothstep(.36,.87,vMapUv.y);
-          float pale=smoothstep(.085,.32,gl_FragColor.g);
-          gl_FragColor.rgb+=uDew*vBead*tip*pale;
-          #include <fog_fragment>`);
-      sh.uniforms.uWalker=windUniforms.uWalker; sh.uniforms.uT = gTime; sh.uniforms.uWd = gWind; sh.uniforms.uP = walker; sh.uniforms.uC = camL; sh.uniforms.uH = { value: h };
-      sh.uniforms.uWindDir = windUniforms.uWindDir; sh.uniforms.uGustOrigin = windUniforms.uGustOrigin; sh.uniforms.uGustPhase = windUniforms.uGustPhase; sh.uniforms.uGustEnv = windUniforms.uGustEnv; sh.uniforms.uStorm = windUniforms.uStorm;
-      sh.vertexShader = 'varying float vBead;\nattribute float aPhase;\nattribute float aSpeed;\nattribute float aFlip;\nuniform float uT;\nuniform vec4 uWalker; uniform vec2 uP,uC,uWindDir;\nuniform float uH;\nuniform float uWd;\n' + GUST_GLSL + sh.vertexShader.replace('#include <uv_vertex>',
-        `#include <uv_vertex>\n vMapUv.x = (vMapUv.x + mod(floor(uT * aSpeed / ${FRAME} + aPhase), 4.0)) * 0.25;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
- vec2 wp = instanceMatrix[3].xz;
- float gw = gustWaveAt(wp + vec2(${OX}.0, ${OZ}.0), uWindDir, uGustPhase, uGustEnv);
- float sway = sin(uT * 0.55 - dot(wp, uWindDir) * 0.16) * 0.5 + sin(uT * 1.45 - dot(wp, vec2(0.31, 0.2)) + aPhase * 1.57) * (0.14 + 0.30 * uStorm) * (0.4 + gw);
- float lean = ((0.35 + 0.90 * gw) * uWindDir.x * (1.0 + uStorm * 0.75) + sway * (0.6 + 0.75 * gw)) * uWd;
- float facet=fract(aPhase*.7563)-.5;
- float catchLight=1.-smoothstep(.018,.17,abs(facet+.19*lean));
- vBead=(.055+.92*catchLight*catchLight)*(1.-smoothstep(16.,54.,distance(wp,uC)));
- float bend = clamp(transformed.y / uH, 0.0, 1.0); bend *= bend;
- transformed.x += lean * 0.28 * uH * bend * aFlip;
- transformed.y *= (1.0 - min(0.38, abs(lean) * 0.09 * uStorm) * bend);
- vec2 tail=uWalker.zw-uWalker.xy;
- float trail=clamp(dot(wp+vec2(${OX}.0,${OZ}.0)-uWalker.xy,tail)/max(.001,dot(tail,tail)),0.,1.);
- vec2 dp = wp - uP - tail*trail; if (dp.y > 0.0) dp.y *= 0.38;   // reach further on the camera side, so tufts in front do not bury the drifter
- transformed.y *= mix(0.28, 1.0, smoothstep(1.3, 4.2, length(dp)));
- transformed.y *= smoothstep(3.0, 9.0, distance(wp, uC));`);   // grass flattens round the drifter and melts away right at the camera
-    };
-    const mesh = new T.InstancedMesh(geo, mat, Math.max(1, items.length)); mesh.count = items.length;
-    const m = new T.Matrix4(), pos = new T.Vector3(), scl = new T.Vector3(), col = new T.Color();
-    items.forEach((g, i) => {
-      const fl = R() < .5; pos.set(g.x, 0, g.z); scl.set(fl ? -g.s : g.s, g.s, g.s); flipA[i] = fl ? -1 : 1;
-      mesh.setMatrixAt(i, m.compose(pos, identity, scl));
-      const v = .86 + R() * .28, patch = .85 + .3 * vnoise(g.x * .09 + 11, g.z * .09 + 4);
-      mesh.setColorAt(i, col.setRGB(.36 * v * patch, .56 * v * patch, .46 * v * patch));
-      phase[i] = ((g.x + g.z * .5) * .28 + R() * 1.2 + 400) % 4; speed[i] = .94 + R() * .12;   // a slow wave across the field, with a little jitter
+  const identity=new T.Quaternion(),meshes=[],bladeMap=prepareNativeGrassMap(T,IM);
+  let rooted=null;
+  for(const sp of Object.keys(list)){
+    const {key,h}=SPECIES[sp],items=list[sp];
+    if(sp==='tuft'&&bladeMap&&items.length){
+      const records=items.map(g=>{const fl=R()<.5,v=.86+R()*.28,patch=.85+.3*vnoise(g.x*.09+11,g.z*.09+4),ph=R(),speed=R();
+        return {x:g.x,z:g.z,y:hill(g.x,g.z)-.04,h:g.s*.72,spread:g.s*1.18,ry:ph*Math.PI*2,rgb:[.36*v*patch,.56*v*patch,.46*v*patch]};});
+      // Low blades connect the larger plants and keep the rooted carpet
+      // continuous; leave the authored worn trail visible, not bare polygons.
+      const fillers=[];
+      for(let gz=-112;gz<Z_START+4;gz+=1.35)for(let gx=-38;gx<38;gx+=1.35){
+        const ix=Math.floor(gx*10),iz=Math.floor(gz*10);
+        const x=gx+(hash2(ix+43,iz+91)-.5)*1.35,z=gz+(hash2(ix+17,iz+51)-.5)*1.35;
+        if(!inField(x,z)||z<-30&&Math.abs(x-trailX(z))<1.5||hash2(ix+71,iz+9)>.63)continue;
+        const v=.82+hash2(ix+93,iz+63)*.28,h=.26+hash2(ix+18,iz+102)*.21;
+        fillers.push({x,z,y:hill(x,z)-.04,h,spread:h*1.85,ry:hash2(ix+31,iz+12)*Math.PI*2,rgb:[.40*v,.58*v,.46*v],order:hash2(ix+187,iz+443)});
+      }
+      records.push(...fillers.sort((a,b)=>a.order-b.order).slice(0,2600));
+      rooted=createNativeGrassBatch({T,group:grp,IM,map:bladeMap,records,chunkSize:32,name:'Meadow native grass'});continue;
+    }
+    const geo=createHerbCardGeometry(T,h*1.5,h);geo.translate(0,-h/128,0);
+    const phase=new Float32Array(items.length),speed=new Float32Array(items.length),flipA=new Float32Array(items.length);
+    const mat=bindHerbGrassWind(new T.MeshBasicMaterial({map:texOf(key),alphaTest:.45,side:T.DoubleSide,fog:true}),{height:h,dew,fadeNearCamera:true});
+    const mesh=new T.InstancedMesh(geo,mat,Math.max(1,items.length));mesh.count=items.length;
+    const m=new T.Matrix4(),pos=new T.Vector3(),scl=new T.Vector3(),col=new T.Color();
+    items.forEach((g,i)=>{
+      const fl=R()<.5;pos.set(g.x,hill(g.x,g.z),g.z);scl.set(fl?-g.s:g.s,g.s,g.s);flipA[i]=fl?-1:1;
+      mesh.setMatrixAt(i,m.compose(pos,identity,scl));
+      const v=.86+R()*.28,patch=.85+.3*vnoise(g.x*.09+11,g.z*.09+4);
+      mesh.setColorAt(i,col.setRGB(.36*v*patch,.56*v*patch,.46*v*patch));
+      phase[i]=((g.x+g.z*.5)*.28+R()*1.2+400)%4;speed[i]=.94+R()*.12;
     });
-    geo.setAttribute('aPhase', new T.InstancedBufferAttribute(phase, 1));
-    geo.setAttribute('aSpeed', new T.InstancedBufferAttribute(speed, 1));
-    geo.setAttribute('aFlip', new T.InstancedBufferAttribute(flipA, 1));
-    mesh.frustumCulled = false; grp.add(mesh); return mesh;
-  });
+    geo.setAttribute('aPhase',new T.InstancedBufferAttribute(phase,1));geo.setAttribute('aSpeed',new T.InstancedBufferAttribute(speed,1));geo.setAttribute('aFlip',new T.InstancedBufferAttribute(flipA,1));
+    mesh.frustumCulled=false;grp.add(mesh);meshes.push(mesh);
+  }
   progress(.8, 'Letting the wind in…'); await wait();
 
   // ---------- air: mist along the tree line and low over the grass, fireflies, the moon's glow ----------
@@ -290,6 +274,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       return Math.abs(x - OX - trailX(localZ)) < width * .72 ? 'earth' : 'grass';
     },
     environmentCards,elev:(x,z)=>hill(x-OX,z-OZ),
+    grassStats:()=>({clumps:rooted?.count??0,batches:rooted?.meshes.length??0,visibleBatches:rooted?.meshes.filter(m=>m.visible).length??0,herbs:meshes.reduce((n,m)=>n+m.count,0)}),
     bounds: { x0: OX - X_HALF, x1: OX + X_HALF, z0: OZ + Z_END, z1: OZ + Z_START },
     amb: [.5, .62, .74], fog: 0x1a1f36, fogD: .0045,
     skyYaw: SKY_YAW,
@@ -314,7 +299,7 @@ void main(){vec4 t=texture2D(map,q);if(t.a<.42)discard;vec3 c=t.rgb*tint*s*(.5+.
       moonS.uniforms.uMoon.value = shadows ? (tod ? tod.shadowStrength : 1) * wxSh : 0;
       sky.position.set(cam.x - OX, cam.y, cam.z - OZ);
       syncSkyUniforms(u, tod, W, t, fog);
-      gTime.value = t; gWind.value = Math.min(3.4, wind); walker.value.set(P.x - OX, P.z - OZ); camL.value.set(cam.x - OX, cam.z - OZ);
+      rooted?.update(cam,amb);
       for (const m of meshes) m.material.color.setRGB(amb[0], amb[1], amb[2]);
       {
         if (tod) tod.dirForYaw(tod.moonDir, SKY_YAW, _moonW); else _moonW.set(0.2, 0.22, -0.95);

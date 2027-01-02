@@ -97,6 +97,7 @@ export async function buildVillage({ T, sc, IM, PUD, ren }, progress = () => {})
     skyYaw: 0,
     shadowCasters,
     environmentObjects,
+    rootedGrassCount:terrain.rootedGrassCount,
     surfaceAt: villageSurfaceAt,
     diagnosticColliders() {
       return worldSolids.map(b => ({ ...b }));

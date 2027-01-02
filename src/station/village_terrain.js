@@ -22,6 +22,8 @@ import { terrainAtlasCanvas, setTerrainFilters } from './terrain_pixels.js';
 import { DAY_CONTACT_GLSL, DAY_SURFACE_GLSL } from './wet.js';
 import { isCanopyTree, canopyLightState, CANOPY_SHADOW_GLSL } from './day_canopy_shadow.js';
 import { loadImage } from './safe_img.js';
+import {createNativeGrassBatch,prepareNativeGrassMap} from './native_grass.js';
+import {addSway} from './wind.js';
 
 const GROUND_SIZE = 200;
 const GROUND_HALF = GROUND_SIZE * 0.5;
@@ -481,6 +483,7 @@ void main(){
 
   // --- Layered vegetation & rocks (deterministic PRNG) ---
   const foliage = [];
+  const rootedPlants=[],bladeMap=prepareNativeGrassMap(T,IM);
   const texCache = new Map();
   const sharedMats = new Map();
   const perSpriteMats = [];
@@ -525,6 +528,7 @@ void main(){
       transparent: false,
       color: 0xa7b2a0,
     });
+    if(/grass|fern|flower_patch|broadleaf|reeds|cattails/.test(key))addSway(mat,key);
     sharedMats.set(cacheKey, mat);
     return mat;
   };
@@ -566,6 +570,12 @@ void main(){
   function placeSprite(key, x, z, height, { baseY = 0, yRatio = 0.44, shadow = true, rock = false, ownMat = false, flip = false, alphaTest = 0.48 } = {}) {
     const img = IM[key];
     if (!img) return null;
+    if(key==='fol_tall_wild_grass'&&bladeMap){
+      const id=rootedPlants.length;
+      rootedPlants.push({x,z,y:baseY-.025,h:height*.94,spread:height*.95,ry:hash(id*31+19)*Math.PI*2,tone:.86+hash(id+51)*.22});
+      if(shadow&&contact)contact.stamp(x,z,Math.max(.22,height*.32),Math.max(.22,height*.26),.19);
+      return null;
+    }
     const isTree = isCanopyTree(key, height);
     const mat = ownMat || isTree
       ? new T.SpriteMaterial({ map: getTex(key, flip), alphaTest, transparent: false, color: 0xa7b2a0 })
@@ -1116,7 +1126,22 @@ void main(){
     }
   }
 
+  // Low native grass fills the village lawns. Keep authored lanes, door
+  // landings, inspection points, garden soil, well and solid footprints clear.
+  if(bladeMap){
+    const grid=1.36;let k=0;
+    for(let gz=-41;gz<41;gz+=grid)for(let gx=-41;gx<41;gx+=grid){
+      const j=k++,x=gx+hash(j*17+1841)*grid,z=gz+hash(j*23+2399)*grid;
+      const patch=.52+.22*Math.sin(x*.46+z*.27)+.16*Math.cos(x*.58-z*.35);
+      if(hash(j*29+741)>patch||villageSurfaceAt(O+x,O+z)!=='grass'||isVillageKeepClear(x,z,.28)||
+        isVillageLane(x,z,.30)||nearAnyDoor(x,z,1.6)||nearAnyInspect(x,z,1.1)||overlapsSolid(x,z,.25))continue;
+      const h=.22+.29*hash(j*37+1231);
+      rootedPlants.push({x,z,y:-.036,h,spread:h*1.5,ry:hash(j*41+1329)*Math.PI*2,tone:.84+.26*hash(j+1328)});
+    }
+  }
+  const liveGrass=rootedPlants.length?createNativeGrassBatch({T,group,IM,map:bladeMap,records:rootedPlants,name:'Village rooted grass',detail:true}):null;
   const allMats = [...sharedMats.values(), ...perSpriteMats];
+  if(liveGrass?.material)allMats.push(liveGrass.material);
   let lastTintR = 0.72;
   let lastTintG = 0.75;
   let lastTintB = 0.78;
@@ -1248,6 +1273,7 @@ void main(){
     foliage,
     update,
     reflectionSprites: foliage,
+    rootedGrassCount:rootedPlants.length,
     ready,
   };
 }

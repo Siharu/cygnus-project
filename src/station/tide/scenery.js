@@ -3,6 +3,7 @@ import {projectScenery} from './lighting.js'
 import {buildings,fixtures,mooring,isoRotation} from './native.js'
 import {surface} from './banks.js'
 import {distantShipGeometry} from '../city_distant_ship.js'
+import {createNativeGrassBatch,prepareNativeGrassMap} from '../native_grass.js'
 const {cos,sin,min,max,abs}=Math
 export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  const batches={},rot=isoRotation(T),shadows=[],flares=[],mats=[],eye=new T.Vector3(1,1,1).normalize()
@@ -108,7 +109,15 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
  cable.name='receiver lead';if(!L.span)group.add(cable)
  const project=projectScenery(T,IM,batches,uniforms,makeCanvas,L.span)
  const obj=new T.Object3D(),col=new T.Color()
+ const rooted=[],bladeMap=prepareNativeGrassMap(T,IM)
  for(const [key,rows] of Object.entries(batches)){
+  if((key==='grass_tuft'||key==='fol_tall_wild_grass')&&bladeMap){
+   rows.forEach((q,i)=>{
+    const terrain=surface(L,q.x,q.z),y=terrain.edge>0?max(-1.6,-terrain.edge*.81):-.034;
+    const size=q.h*(key==='grass_tuft'?.65:.9);
+    rooted.push({x:q.x,z:q.z,y:y-.018,h:size,spread:size*1.12,ry:(i*2.399963+q.x*.16),tone:q.b});
+   });continue;
+  }
   const tex=new T.Texture(IM[key]);tex.magFilter=T.NearestFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true
   // This source is a four-cell wind strip, not a wide cluster.
   if(key==='grass_tuft')tex.repeat.x=.25
@@ -154,6 +163,8 @@ export function scenery(T,group,L,IM,META,rng,uniforms,makeCanvas){
   // Grass, low reeds, glows and contact sprites stay out of the fixed pass.
   if (/^bld_|tree|^rok_|^street_lamp$/.test(key) && rows.some(q=>q.h>1.45)) tagBatchShadow(mesh);
  }
+ const liveGrass=rooted.length?createNativeGrassBatch({T,group,IM,map:bladeMap,records:rooted,name:'Coastal rooted grass',fog:false,detail:false}):null
+ if(liveGrass?.material)mats.push(liveGrass.material)
  function spot(rows,glow){
   const material=new T.ShaderMaterial({
    transparent:true,depthWrite:false,blending:glow?T.AdditiveBlending:T.NormalBlending,

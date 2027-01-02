@@ -30,7 +30,7 @@ export function clearRelayPowerGrass(T,grass,layout){
  for(const m of grass.meshes){let j=0;const n=m.count;
   const attrs=['aPhase','aSpeed','aFlip'].map(k=>m.geometry.getAttribute(k)).filter(Boolean);
   for(let i=0;i<n;i++){
-   m.getMatrixAt(i,mat);const x=mat.elements[12]-.3,z=mat.elements[14]-.3;
+   m.getMatrixAt(i,mat);const offset=m.userData?.grassRootOffset??.3,x=mat.elements[12]-offset,z=mat.elements[14]-offset;
    if(layout.boxes.some(b=>nearRect(x,z,.16,b))){removed++;continue;}
    if(j!==i){m.setMatrixAt(j,mat);if(m.instanceColor){m.getColorAt(i,col);m.setColorAt(j,col);}for(const a of attrs)a.setX(j,a.getX(i));}j++;
   }

@@ -2,6 +2,7 @@
 // The blade strip atlas samples existing, painted grass artwork; not a new
 // global tint, fake ground decal, or camera-facing grass/bush sprite.
 import {DW_X,DW_Z,DW_LAKE,dwElevation,dwLakeDistance,dwNearest,dwRand} from './deepwood_layout.js';
+import {bindRootedGrassWind} from './grass_motion.js';
 
 const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -148,7 +149,7 @@ export function extractNativeBladeAtlas(data,w,h,{strip=12,rows=64}={}){
  }
  return {width,height:rows,bytes};
 }
-function nativeBladeMap(T,IM){
+export function nativeBladeMap(T,IM){
  const im=IM.fol_tall_wild_grass;
  if(!im?.width||!im?.height)throw new Error('Deepwood requires the native painted grass texture');
  const cvs=document.createElement('canvas');cvs.width=im.width;cvs.height=im.height;
@@ -202,26 +203,8 @@ export function createGrassClumpGeometry(T,{variant=0,detail=true}={}){
  * blade count and thinned instances. Both share native textures/lighting.
  * Coordinates relative to Deepwood group. */
 export function createDeepwoodGrassCarpet({T,group,IM,trees=[],rockSites=[],naturalLight,maxClumps=77000}={}){
- const records=planDeepwoodGrassCarpet({trees,rockSites,maxClumps}),map=nativeBladeMap(T,IM),
- clock={value:0},wind={value:0},dir={value:new T.Vector2(.82,-.57)};
- const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,fog:true});
- mat.onBeforeCompile=sh=>{
-  sh.uniforms.uGCClock=clock;sh.uniforms.uGCWind=wind;sh.uniforms.uGCDir=dir;
-  sh.vertexShader='attribute float aGCBend;uniform float uGCClock,uGCWind;uniform vec2 uGCDir;\n'+
-   sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    // Coherent world-wide gusts plus soft high-frequency individual motion.
-    // aGCBend is exactly zero at the actual root, so nothing floats/slides.
-    vec2 gcP=instanceMatrix[3].xz;
-    float gcAlong=dot(gcP,uGCDir);
-    float gcWave=sin(uGCClock*1.20-gcAlong*.48)*.34
-       +sin(uGCClock*2.26-gcAlong*.98+dot(gcP,vec2(.45,.27)))*.22;
-    vec2 gcWorld=uGCDir*(.24+gcWave)*uGCWind;
-    vec2 gcLocal=vec2(dot(gcWorld,normalize(instanceMatrix[0].xz)),dot(gcWorld,normalize(instanceMatrix[2].xz)));
-    transformed.xz+=gcLocal*aGCBend*.18;
-    transformed.y*=1.-min(.18,uGCWind*.045)*aGCBend;
-   `);
- };
- mat.customProgramCacheKey=()=> 'deepwood-native-grass-ribbon-v1';
+ const records=planDeepwoodGrassCarpet({trees,rockSites,maxClumps}),map=nativeBladeMap(T,IM);
+ const mat=bindRootedGrassWind(new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,fog:true}));
  naturalLight.bind(mat,{kind:'foliage',wind:false,receiveCanopy:true,gain:.92});
  const geos=[0,1,2].map(variant=>[createGrassClumpGeometry(T,{variant,detail:true}),createGrassClumpGeometry(T,{variant,detail:false})]);
  const chunks=new Map(),dummy=new T.Object3D(),color=new T.Color();
@@ -248,9 +231,6 @@ export function createDeepwoodGrassCarpet({T,group,IM,trees=[],rockSites=[],natu
  }
  let visibleNear=0,visibleFar=0;
  function update(t,cam,W={},opts={}){
-  clock.value=t;wind.value=opts.sway===false?0:clamp(W.windNow||0,0,3.4);
-  dir.value.set(Number.isFinite(W.wdx)?W.wdx:.82,Number.isFinite(W.wdz)?W.wdz:-.57);
-  if(dir.value.lengthSq()<.01)dir.value.set(.82,-.57);else dir.value.normalize();
   const x=cam.x-DW_X,z=cam.z-DW_Z;visibleNear=visibleFar=0;
   for(const c of chunks.values()){
    const d=Math.hypot((c.ix+.5)*CHUNK-x,(c.iz+.5)*CHUNK-z),near=d<36,far=!near&&d<112;

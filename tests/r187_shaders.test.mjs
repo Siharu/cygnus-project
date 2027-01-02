@@ -1,3 +1,4 @@
+import {bindHerbGrassWind} from '../src/station/grass_motion.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -44,8 +45,11 @@ test('legacy foliage and phasing use r187 map-specific UV varyings', ()=>{
 test('grass atlas hooks and painted window masks use the actual r187 map UVs', ()=>{
   for (const file of ['field.js','grassland.js']) {
     const code=readFileSync(new URL('../src/station/'+file,import.meta.url),'utf8');
-    assert.match(code,/vMapUv\.x = \(vMapUv\.x/);
+    assert.match(code,/bindHerbGrassWind\(/);
   }
+  const herbs=inject(bindHerbGrassWind(new T.MeshBasicMaterial({map:new T.Texture()})),T.ShaderLib.basic);
+  assert.match(herbs.vertexShader,/vMapUv\.x=\(frameIndex\*192/);
+  assert.doesNotMatch(herbs.vertexShader,/\bvUv\b/);
   for(const shader of [T.ShaderLib.basic,T.ShaderLib.sprite]) {
     const material=new T.MeshBasicMaterial({map:new T.Texture()});
     const pane={material};
